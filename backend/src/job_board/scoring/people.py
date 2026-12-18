@@ -79,9 +79,9 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
 
 
 async def unscored_postings(
-    session: AsyncSession, person_id: int, limit: int
-) -> Sequence[Row[int, str, str | None, str | None, str | None]]:
-    """The newest open postings this person has no score for, at most ``limit``.
+    session: AsyncSession, person_id: int
+) -> Sequence[Row[int, str, str | None, str | None]]:
+    """Every open posting this person has no score for, newest first, without its description.
 
     Newest by when the source first published them; postings without that date
     come after every dated one. Ties fall to the newest first seen, then the
@@ -89,15 +89,12 @@ async def unscored_postings(
     """
     scored = exists().where(Score.person_id == person_id, Score.posting_id == Posting.id)
     rows = await session.execute(
-        select(
-            Posting.id, Posting.title, Posting.company_name, Posting.location, Posting.content_html
-        )
+        select(Posting.id, Posting.title, Posting.company_name, Posting.location)
         .where(Posting.closed_at.is_(None), ~scored)
         .order_by(
             Posting.first_published_at.desc().nulls_last(),
             Posting.first_seen_at.desc(),
             Posting.id.desc(),
         )
-        .limit(limit)
     )
     return rows.all()

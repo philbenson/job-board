@@ -1,0 +1,94 @@
+"""Reading a job title: its whole words, the part that names the role, and phrases in it."""
+
+import pytest
+
+from job_board.titles import contains, role_part, words
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Senior Software Engineer", ("senior", "software", "engineer")),
+        ("Opportunity Manager", ("opportunity", "manager")),
+        ("C++ and C# Developer", ("c++", "and", "c#", "developer")),
+        ("C++17 Engineer", ("c++", "17", "engineer")),
+        (".NET Developer", (".net", "developer")),
+        ("C#.NET Developer", ("c#", ".net", "developer")),
+        ("Engineer (.NET, Node.js)", ("engineer", ".net", "node.js")),
+        ("Go-to-Market Lead", ("go-to-market", "lead")),
+        ("Go\u2011to\u2011Market Lead", ("go-to-market", "lead")),  # non-breaking hyphens
+        ("Python/Java Engineer", ("python", "java", "engineer")),
+        ("Jr. Engineer", ("jr", "engineer")),
+        ("Engineer - Payments", ("engineer", "payments")),
+        ("Engineer--Payments", ("engineer", "payments")),
+        ("Senior+ Engineer #2", ("senior", "engineer", "2")),
+        ("Driver\u2019s Aide", ("driver's", "aide")),
+        ("R&D Engineer", ("r", "d", "engineer")),
+        ("snake_case", ("snake", "case")),
+        ("Engi\u00adneer", ("engineer",)),  # a soft hyphen shows nothing
+        ("\U0001f3f3\ufe0f Pilot", ("pilot",)),  # an emoji's own mark is no word
+        ("", ()),
+        ("-- / ++ ##", ()),
+    ],
+)
+def test_words_are_whole_and_folded(title: str, expected: tuple[str, ...]) -> None:
+    assert words(title) == expected
+
+
+def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
+    assert words("CAFE\u0301 Manager") == words("café manager") == ("café", "manager")
+    assert words("STRASSE") == words("Straße")
+    # A vowel sign is part of its word, though it is a mark and not a letter.
+    assert words("हिन्दी Editor") == ("हिन्दी", "editor")
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Senior Fullstack Engineer, Customer Context", "Senior Fullstack Engineer"),
+        ("Engineer - Growth", "Engineer"),
+        ("Engineer- Growth", "Engineer"),
+        ("Engineer -Growth", "Engineer"),
+        ("Engineer \u2013 Growth", "Engineer"),
+        ("Engineer\u2014Growth", "Engineer"),
+        ("Engineer: Growth", "Engineer"),
+        ("Engineer (Growth)", "Engineer"),
+        ("Engineer [Growth]", "Engineer"),
+        ("Full-Stack Engineer", "Full-Stack Engineer"),
+        ("Front- and Back-End Engineer", "Front- and Back-End Engineer"),
+        ("Backend/Platform Engineer", "Backend/Platform Engineer"),
+        ("[Remote] Engineer", "Engineer"),
+        ("(Contract) Engineer, Growth", "Engineer"),
+        ("[Remote] (Contract) - Engineer - Growth", "Engineer"),
+        ("[Remote (US)] Engineer", "Engineer"),
+        ("(Remote (US)) Engineer", "Engineer"),
+        # With nothing else to read, what is there stands.
+        ("(Contract Engineer", "Contract Engineer"),
+        ("[Software Engineer]", "Software Engineer"),
+        ("(" * 5000 + "Engineer" + ")" * 5000, "Engineer"),  # any depth, without recursion
+        ("  Engineer  ", "Engineer"),
+        ("", ""),
+    ],
+)
+def test_the_role_part_ends_where_the_team_or_place_begins(title: str, expected: str) -> None:
+    assert role_part(title) == expected
+
+
+@pytest.mark.parametrize(
+    ("title", "phrase", "expected"),
+    [
+        ("Data Source Engineer", "source", True),
+        ("Data Resource Engineer", "source", False),
+        ("Opportunity Engineer", "unity", False),
+        ("Senior Data Engineer", "data engineer", True),
+        ("Data Platform Engineer", "data engineer", False),
+        ("Engineer, Data", "data engineer", False),
+        ("Data", "data engineer", False),
+        ("C++ Engineer", "c", False),
+        ("Anything", "!", False),  # a phrase with no words is in no title
+    ],
+)
+def test_a_phrase_is_found_as_consecutive_whole_words(
+    title: str, phrase: str, expected: bool
+) -> None:
+    assert contains(words(title), words(phrase)) is expected

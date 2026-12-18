@@ -24,7 +24,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from job_board.interview.failures import failure_is_known
@@ -270,6 +270,44 @@ class Score(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)  # the model id that gave the rating
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FilterWordsRow(Base):
+    """The words a person has ruled out of a job title, in the order they listed them.
+
+    One list per person, replaced whole; no row means no words. Its rules are
+    ``job_board.title_filters.own_words``'s.
+    """
+
+    __tablename__ = "filter_words"
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    words: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DroppedPosting(Base):
+    """An open posting kept from the model for one person, and the word that did it.
+
+    Invariant: after each selection the person's rows are exactly the open,
+    unscored postings their rules drop, so one the rules let back has no row
+    and is scored. The kinds are ``job_board.title_filters.checks``' own.
+    """
+
+    __tablename__ = "dropped_postings"
+    __table_args__ = (CheckConstraint("kind IN ('word', 'level', 'language')", name="kind"),)
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    word: Mapped[str] = mapped_column(Text)
+    dropped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class InterviewRow(Base):
