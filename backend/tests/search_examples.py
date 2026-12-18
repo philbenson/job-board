@@ -1,0 +1,252 @@
+"""Four made-up people and the invented postings their searches should and should not reach.
+
+Every person, title and place here is invented, so this measures the rules
+against what they were written for. A saved day of real postings is the better
+test of what they miss.
+"""
+
+from dataclasses import dataclass
+from typing import Any
+
+type Posting = tuple[str, str | None]  # its title and its place
+
+
+@dataclass(frozen=True)
+class Example:
+    """One person, and the postings inside their search, outside by title and outside by place."""
+
+    document: dict[str, Any]
+    kept: tuple[Posting, ...]
+    other_titles: tuple[Posting, ...]
+    other_places: tuple[Posting, ...]
+
+
+def _places(*cities: str, remote: bool, states: list[str]) -> dict[str, Any]:
+    return {
+        "remote_ok": remote,
+        "offices": [{"city": city, "days_a_week": 3} for city in cities],
+        "states": states,
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+
+
+OPERATIONS_COORDINATOR = Example(
+    document={
+        "target_titles": ["Operations Coordinator"],
+        "places": _places("Chicago", remote=False, states=["IL"]),
+    },
+    kept=(
+        ("Operations Coordinator", "Chicago, IL"),
+        ("Coordinator, Operations", "Chicago"),
+        ("Sales Operations Coordinator", "Hybrid - Chicago"),
+        ("Senior Operations Coordinator", "Chicago, Illinois, United States"),
+        ("Ops Coordinator", "New York, NY; Chicago, IL"),
+        ("Operations Co-ordinator (Temporary)", "Chicago, IL"),
+        ("Operations Associate", "Evanston, IL"),
+        ("Associate, Clinical Operations", "Chicago, IL"),
+        ("Business Operations Specialist", "Chicago or Remote"),
+        ("Program Coordinator, Youth Services", "Chicago, IL"),
+        ("Project Coordinator II", "Chicago, IL (HQ)"),
+        ("Operations Administrator - Night Shift", None),
+        ("Office Coordinator", "Oak Park, IL"),
+        ("Operations Coordinator, Events", "Multiple Locations"),
+        ("Operations & Logistics Coordinator", "United States"),
+    ),
+    other_titles=(
+        ("Operations Manager", "Chicago, IL"),
+        ("Vice President, Operations", "Chicago, IL"),
+        ("DevOps Engineer", "Chicago, IL"),
+        ("Marketing Coordinator", "Chicago, IL"),
+        ("Coordinated Care Nurse", "Chicago, IL"),
+        ("Cooperations Specialist", "Chicago, IL"),
+        ("Program Manager", "Chicago, IL"),
+        ("Programming Coordinator", "Chicago, IL"),
+        ("Software Engineer, Operations", "Chicago, IL"),
+        ("Sales Associate", "Chicago, IL"),
+        ("Warehouse Lead", "Chicago, IL"),
+        ("Chief Operating Officer", "Chicago, IL"),
+    ),
+    other_places=(
+        ("Operations Coordinator", "Austin, TX"),
+        ("Operations Coordinator", "Remote"),
+        ("Operations Associate", "Remote - US"),
+        ("Operations Specialist", "New York, NY"),
+        ("Program Coordinator", "San Francisco, CA; Austin, TX"),
+        ("Project Coordinator", "London, United Kingdom"),
+        ("Operations Coordinator", "Milwaukee, WI"),
+        ("Operations Coordinator", "Toronto, ON"),
+        ("Operations Assistant", "Dublin, Ireland"),
+        ("Office Coordinator", "California"),
+        ("Operations Coordinator", "Springfield, MA"),
+        ("Operations Coordinator", "Hybrid - Denver"),
+        ("Operations Associate", "Bengaluru, India"),
+    ),
+)
+
+CLIENT_SERVICES = Example(
+    document={
+        "target_titles": ["Client Services Associate"],
+        "title_range": {"nearby_titles": ["Patient Advocate"], "lower_level_ok": True},
+        "places": _places("New York", remote=True, states=["NY", "NJ"]),
+    },
+    kept=(
+        ("Client Services Associate", "New York, NY"),
+        ("Associate Director, Client Services", "NYC"),
+        ("Client Success Manager", "Remote"),
+        ("Customer Success Manager, Enterprise", "Remote - US"),
+        ("Manager, Customer Success", "New York, NY or Remote"),
+        ("Senior Customer Success Manager", "Brooklyn, NY"),
+        ("Customer Success Associate", "Jersey City, NJ"),
+        ("Account Manager", "San Francisco or New York"),
+        ("Technical Account Manager", "Remote, United States"),
+        ("Account Coordinator", "Remote (NY, NJ, CT)"),
+        ("Engagement Manager", "Remote - New Jersey"),
+        ("Client Relationship Manager", "United States"),
+        ("Patient Advocate", "Manhattan"),
+        ("Customer Experience Manager", "Flexible"),
+        ("Client Partner", "Boston, MA (Remote)"),
+    ),
+    other_titles=(
+        ("Customer Success Engineer", "New York, NY"),
+        ("Accounting Manager", "New York, NY"),
+        ("Account Executive", "New York, NY"),
+        ("Software Engineer, Client Platform", "New York, NY"),
+        ("Product Manager", "New York, NY"),
+        ("Accounts Payable Clerk", "New York, NY"),
+        ("Social Services Coordinator", "New York, NY"),
+        ("Customer Support Representative", "New York, NY"),
+        ("Patient Care Technician", "New York, NY"),
+        ("Success Coach", "New York, NY"),
+        ("Data Analyst", "Remote"),
+        ("Services Architect", "Remote"),
+    ),
+    other_places=(
+        ("Customer Success Manager", "London, United Kingdom"),
+        ("Customer Success Manager", "Remote - UK"),
+        ("Customer Success Manager", "Remote, EMEA"),
+        ("Client Services Manager", "Chicago, IL"),
+        ("Account Manager", "Remote (TX or CA)"),
+        ("Account Manager", "Remote - Texas"),
+        ("Account Coordinator", "San Francisco, CA; Austin, TX"),
+        ("Client Success Manager", "Buffalo, NY"),
+        ("Client Success Manager", "Sydney, Australia"),
+        ("Engagement Manager", "Toronto, Canada (Remote)"),
+        ("Patient Advocate", "Los Angeles, CA"),
+        ("Account Manager", "Paris"),
+        ("Customer Success Specialist", "Hybrid - Seattle"),
+    ),
+)
+
+IMPLEMENTATION_MANAGER = Example(
+    document={
+        "target_titles": ["Implementation Manager"],
+        "places": _places(remote=True, states=["CO"]),
+    },
+    kept=(
+        ("Implementation Manager", "Remote"),
+        ("Senior Implementation Manager", "Remote - US"),
+        ("Manager, Implementation", "Remote - Colorado"),
+        ("Implementation Project Manager", "Remote (CO, UT, AZ)"),
+        ("Product Manager, Implementation", "Remote"),
+        ("Implementation Specialist", "Denver, CO or Remote"),
+        ("Implementation Consultant II", "Anywhere in the US"),
+        ("Software Implementation Consultant", "US-Remote"),
+        ("Onboarding Manager", "United States"),
+        ("Customer On-boarding Specialist", "Remote, North America"),
+        ("Implementation Lead", "Austin, TX (Remote)"),
+        ("Implementation Coordinator", None),
+        ("Associate Implementation Manager", "Work from home"),
+        ("Implementation Manager - Healthcare", "London or Remote"),
+    ),
+    other_titles=(
+        ("Implementation Engineer", "Remote"),
+        ("Project Manager", "Remote"),
+        ("Product Manager", "Remote"),
+        ("Engineering Manager", "Remote"),
+        ("Customer Success Manager", "Remote"),
+        ("Solutions Consultant", "Remote"),
+        ("Policy Analyst", "Remote"),
+        ("Deployment Strategist", "Remote"),
+        ("Onboard Systems Technician", "Remote"),
+        ("Operations Coordinator", "Remote"),
+        ("Manager", "Remote"),
+        ("Tax Consultant", "Remote"),
+        ("Training Specialist", "Remote"),
+    ),
+    other_places=(
+        ("Implementation Manager", "Denver, CO"),
+        ("Implementation Manager", "New York, NY"),
+        ("Implementation Specialist", "Hybrid - Chicago"),
+        ("Implementation Manager", "Remote - Canada"),
+        ("Implementation Manager", "Remote - California"),
+        ("Implementation Consultant", "Remote - Germany"),
+        ("Implementation Consultant", "London, United Kingdom"),
+        ("Onboarding Manager", "Remote (NY or NJ only)"),
+        ("Onboarding Manager", "San Francisco, CA; Austin, TX"),
+        ("Onboarding Specialist", "Remote, LATAM"),
+        ("Implementation Lead", "Mumbai, India"),
+        ("Implementation Associate", "Salt Lake City, UT"),
+        ("Implementation Manager", "Tokyo, Japan"),
+    ),
+)
+
+BACK_END_ENGINEER = Example(
+    document={
+        "target_titles": ["Senior Back-End Engineer"],
+        "places": _places("Boston", "San Francisco Bay Area", remote=True, states=["MA"]),
+    },
+    kept=(
+        ("Backend Engineer", "Boston, MA"),
+        ("Back End Engineer", "Cambridge, MA"),
+        ("Staff Back-End Engineer", "Remote - US"),
+        ("Engineer, Backend", "San Francisco, CA; Austin, TX"),
+        ("Software Engineer", "Remote"),
+        ("Sr. Software Engineer (Payments)", "SF"),
+        ("Software Engineer II", "Palo Alto, CA"),
+        ("Software Engineer, Customer Success Tools", "Boston"),
+        ("Principal Software Development Engineer", "Remote - Massachusetts"),
+        ("Full-Stack Engineer", "New York, NY or Remote"),
+        ("Full Stack Developer", "Worcester, MA"),
+        ("Front End Engineer", "Remote, USA"),
+        ("Product Engineer", "Boston, Massachusetts, United States"),
+        ("Python/Django Backend Developer", "Remote (US or Canada)"),
+        ("Software Engineers, All Levels", "Remote - Springfield"),
+    ),
+    other_titles=(
+        ("Customer Success Engineer", "Boston, MA"),
+        ("Sales Engineer", "Boston, MA"),
+        ("Mechanical Engineer", "Boston, MA"),
+        ("Production Engineer", "Boston, MA"),
+        ("Software Engineering Manager", "Boston, MA"),
+        ("Product Manager, Backend", "Boston, MA"),
+        ("Software Account Executive", "Boston, MA"),
+        ("Engineering Recruiter", "Remote"),
+        ("Data Scientist", "Remote"),
+        ("Product Designer", "Remote"),
+        ("Business Developer", "Remote"),
+        ("Operations Coordinator", "Remote"),
+    ),
+    other_places=(
+        ("Backend Engineer", "New York, NY"),
+        ("Backend Engineer", "London, United Kingdom"),
+        ("Backend Engineer", "Berlin, DE"),
+        ("Software Engineer", "Remote - UK"),
+        ("Software Engineer", "Remote in Canada"),
+        ("Software Engineer", "Remote - Washington State, Oregon"),
+        ("Software Engineer", "Austin, TX"),
+        ("Full-Stack Engineer", "Warsaw, Poland"),
+        ("Full-Stack Engineer", "Los Angeles, CA"),
+        ("Frontend Engineer", "São Paulo, Brazil"),
+        ("Product Engineer", "Portland, OR and Seattle, WA"),
+        ("Product Engineer", "Remote, APAC"),
+        ("Software Developer", "Naperville, IL"),
+    ),
+)
+
+EXAMPLES = {
+    "operations coordinator": OPERATIONS_COORDINATOR,
+    "client services": CLIENT_SERVICES,
+    "implementation manager": IMPLEMENTATION_MANAGER,
+    "back-end engineer": BACK_END_ENGINEER,
+}
