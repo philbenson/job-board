@@ -213,7 +213,7 @@ function LeadItem({ lead }: { lead: Lead }) {
       </p>
       <Facts
         facts={[
-          `${lead.score} out of ${HIGHEST_SCORE}`,
+          `Score ${lead.score} out of ${HIGHEST_SCORE}`,
           lead.fit !== null && `Fit ${lead.fit} out of ${HIGHEST_FIT}`,
           `Rank ${lead.rank} out of ${HIGHEST_RANK}`,
         ]}

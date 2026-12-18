@@ -184,7 +184,7 @@ describe('LeadsPanel', () => {
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(lead.getByText('Example Co · Remote')).toBeInTheDocument()
-    expect(lead.getByText('5 out of 5')).toBeInTheDocument()
+    expect(lead.getByText('Score 5 out of 5')).toBeInTheDocument()
     expect(lead.getByText('Right on target.')).toBeInTheDocument()
     expect(
       lead.getByText(`Published ${shownDate(PLATFORM_LEAD.published_at)}`),
@@ -202,7 +202,7 @@ describe('LeadsPanel', () => {
     const lead = within(item as HTMLElement)
 
     expect(lead.getByText('example-board')).toBeInTheDocument()
-    expect(lead.getByText('4 out of 5')).toBeInTheDocument()
+    expect(lead.getByText('Score 4 out of 5')).toBeInTheDocument()
     expect(lead.queryByText(/Published/)).not.toBeInTheDocument()
     expect(
       lead.getByText(`Rated ${shownDate(STAFF_ENGINEER.scored_at)}`),
@@ -277,7 +277,7 @@ describe('LeadsPanel', () => {
     expect([...lead.children].map((line) => line.textContent)).toEqual([
       'Staff Engineer',
       'example-board',
-      '4 out of 5 · Rank 41 out of 100',
+      'Score 4 out of 5 · Rank 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
     ])
