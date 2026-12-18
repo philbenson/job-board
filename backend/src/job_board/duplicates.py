@@ -17,11 +17,10 @@ many boards list it. The choice of what to rate has two steps:
    first: one last seen more than ``SLACK`` before the newest open posting of
    its job, on a board nobody reads any more. It would hold back a live copy.
 
-``to_be_rated`` is both steps in SQL. Use it when the query alone decides.
-``one_board_each`` is the second step on rows already read. Use it after
-``still_to_be_rated`` when something drops postings in between: a posting
-dropped after the second step would hold back its twins for good. The two
-give the same answer for the same postings.
+   ``one_board_each`` makes this choice, on rows already read.
+
+What the person's checks drop is dropped between the two: a posting dropped
+after the second step would hold back its twins for good.
 
 Invariant: each job is one lead. Its posting is the open one that has the
 rating, or on the first board when several have; its two openings on that
@@ -29,6 +28,9 @@ board are two leads. Once the rated posting closes, or goes stale while a
 twin does not, an open twin takes its place and reads the same rating, so the
 person keeps the lead and pays nothing more. The rating was then made from the
 other posting's words, which can differ from those of the one shown.
+
+Invariant: a job a person's checks drop on several boards is counted once
+wherever the dropped are listed (``shown_among``).
 
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
@@ -50,8 +52,19 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from sqlalchemy import ColumnElement, Subquery, and_, exists, func, literal_column, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    Subquery,
+    and_,
+    exists,
+    func,
+    literal_column,
+    or_,
+    select,
+)
 from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import Posting, Score
 
@@ -81,8 +94,8 @@ class Listing(Protocol):
 def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[str], ...]:
     """A board's place in the fixed order.
 
-    By the characters alone, as Python sorts them: the database's language
-    could pass over a dash or a capital, and ``one_board_each`` would differ.
+    By the characters alone, as ``one_board_each`` sorts them in Python: the
+    database's language could pass over a dash or a capital.
     """
     return (source.collate("C"), board.collate("C"))
 
@@ -90,6 +103,23 @@ def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[str
 def _fresh(last_seen_at: _Column[datetime], job_key: _Column[str]) -> ColumnElement[bool]:
     """Whether a posting was seen within ``SLACK`` of the newest of its job among the rows."""
     return last_seen_at >= func.max(last_seen_at).over(partition_by=job_key) - SLACK
+
+
+def _on_the_board_shown(
+    rows: ReadOnlyColumnCollection[str, Any], *, first: tuple[ColumnElement[Any], ...] = ()
+) -> ColumnElement[bool]:
+    """Whether a row is on the board its job is shown from, of the boards among the rows.
+
+    A fresh posting goes before a stale one, then by ``first``, then by the fixed order.
+    """
+
+    def shown(value: ColumnElement[str]) -> ColumnElement[str]:
+        return func.first_value(value).over(
+            partition_by=rows.job_key,
+            order_by=(rows.fresh.desc(), *first, *_place(rows.source, rows.board)),
+        )
+
+    return and_(rows.source == shown(rows.source), rows.board == shown(rows.board))
 
 
 def still_to_be_rated(person_id: int) -> Subquery:
@@ -143,24 +173,8 @@ def still_to_be_rated(person_id: int) -> Subquery:
     )
 
 
-def to_be_rated(person_id: int) -> ColumnElement[bool]:
-    """Whether ``Posting`` is one to rate its job by, for this person: both steps in SQL."""
-    left = still_to_be_rated(person_id).c
-    ranked = (
-        select(
-            left.posting_id,
-            func.rank()
-            .over(partition_by=left.job_key, order_by=_place(left.source, left.board))
-            .label("turn"),
-        )
-        .where(left.fresh)
-        .subquery()
-    )
-    return Posting.id.in_(select(ranked.c.posting_id).where(ranked.c.turn == 1))
-
-
 def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
-    """The second step alone: of the postings left for each job, those to rate it by.
+    """The second step: of the postings left for each job, those to rate it by.
 
     In the order given. Drop what must not be rated before this, never after.
     """
@@ -216,23 +230,30 @@ def leads_of(person_id: int) -> Subquery:
         .subquery()
     )
     columns = candidates.c
-
-    def shown(value: ColumnElement[Any]) -> ColumnElement[Any]:
-        """The value on the board the job is shown from."""
-        return func.first_value(value).over(
-            partition_by=columns.job_key,
-            order_by=(
-                columns.fresh.desc(),
-                columns.own.desc(),
-                *_place(columns.source, columns.board),
-            ),
-        )
-
     placed = select(
         columns.posting_id,
         columns.score_id,
-        and_(columns.source == shown(columns.source), columns.board == shown(columns.board)).label(
-            "shown"
-        ),
+        _on_the_board_shown(columns, first=(columns.own.desc(),)).label("shown"),
     ).subquery()
     return select(placed.c.posting_id, placed.c.score_id).where(placed.c.shown).subquery()
+
+
+def shown_among(postings: Select[int]) -> Subquery:
+    """Of these open postings, given by id, the ``posting_id`` of each to show.
+
+    For a list of postings nobody rated: each job is in it once, from the board
+    ``leads_of`` would show it from, and two openings on that board are two.
+    """
+    given = (
+        select(
+            Posting.id.label("posting_id"),
+            Posting.job_key,
+            Posting.source,
+            Posting.board,
+            _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
+        )
+        .where(Posting.id.in_(postings))
+        .subquery()
+    )
+    placed = select(given.c.posting_id, _on_the_board_shown(given.c).label("shown")).subquery()
+    return select(placed.c.posting_id).where(placed.c.shown).subquery()

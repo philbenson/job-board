@@ -20,6 +20,8 @@ from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.store import open_store
 from job_board.resumes.text_reading import ResumeTextReader
 from job_board.settings import Settings
+from job_board.title_filters import routes as filter_routes
+from job_board.title_filters.preview_turns import PreviewTurns
 from job_board.validation_answers import answer_refused_requests
 
 
@@ -71,9 +73,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.check_limits = CheckLimits()
     # One per worker process, so each worker reads one resume's text at a time.
     app.state.resume_text_reader = ResumeTextReader()
+    app.state.preview_turns = PreviewTurns()  # one per worker process too
     app.state.interview_runs = InterviewRuns()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
+    app.include_router(filter_routes.router)
     app.include_router(health.router)
     app.include_router(interview_routes.router)
     app.include_router(leads.router)
