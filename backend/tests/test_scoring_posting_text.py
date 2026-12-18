@@ -44,7 +44,7 @@ def test_cuts_the_description_to_its_limit() -> None:
 def test_gives_the_title_company_location_and_description() -> None:
     text = posting_text(
         title="Staff Engineer",
-        company_name="Example Co",
+        company="Example Co",
         location="Remote",
         content_html="<p>Build things.</p>",
     )
@@ -54,9 +54,38 @@ def test_gives_the_title_company_location_and_description() -> None:
 
 
 def test_says_what_the_source_left_out() -> None:
-    text = posting_text(title="Engineer", company_name=None, location=None, content_html=None)
+    text = posting_text(title="Engineer", company=" ", location=None, content_html=None)
     assert text == (
         "Title: Engineer\nCompany: not given\nLocation: not given\nDescription: not given"
+    )
+
+
+def test_says_when_the_company_is_only_the_name_of_its_board() -> None:
+    text = posting_text(
+        title="Engineer",
+        company="ottermere-analytics",
+        company_is_the_board=True,
+        location="Lisbon",
+        content_html="<p>Build things.</p>",
+    )
+    assert text == (
+        "Title: Engineer\nCompany: ottermere-analytics (the name of its job board)\n"
+        "Location: Lisbon\nDescription: Build things."
+    )
+
+
+def test_gives_the_workplace_and_the_pay_when_the_source_does() -> None:
+    text = posting_text(
+        title="Engineer",
+        company="Example Co",
+        location="Lisbon",
+        workplace="hybrid",
+        pay_summary="EUR 62000\n to 74500 per year",
+        content_html="<p>Build things.</p>",
+    )
+    assert text == (
+        "Title: Engineer\nCompany: Example Co\nLocation: Lisbon\nWorkplace: hybrid\n"
+        "Pay: EUR 62000 to 74500 per year\nDescription: Build things."
     )
 
 
@@ -64,20 +93,25 @@ def test_keeps_words_apart_where_a_block_or_a_break_opens() -> None:
     assert plain_text("one<br>two<br/>three<div>four</div>five") == "one two three four five"
 
 
-def test_cuts_the_title_company_and_location_so_the_whole_text_has_a_bound() -> None:
+def test_cuts_every_field_so_the_whole_text_has_a_bound() -> None:
     text = posting_text(
         title="t" * MEGABYTE,
-        company_name="c" * MEGABYTE,
+        company="c" * MEGABYTE,
+        company_is_the_board=True,
         location="l" * MEGABYTE,
+        workplace="w" * MEGABYTE,
+        pay_summary="p" * MEGABYTE,
         content_html="<p>" + "d" * MEGABYTE + "</p>",
     )
     assert len(text) == MAX_POSTING_TEXT_CHARACTERS
-    title, company, location, _ = text.split("\n")
+    title, company, location, workplace, pay, _ = text.split("\n")
     assert title == "Title: " + "t" * MAX_FIELD_CHARACTERS
-    assert company == "Company: " + "c" * MAX_FIELD_CHARACTERS
+    assert company == ("Company: " + "c" * MAX_FIELD_CHARACTERS + " (the name of its job board)")
     assert location == "Location: " + "l" * MAX_FIELD_CHARACTERS
+    assert workplace == "Workplace: " + "w" * MAX_FIELD_CHARACTERS
+    assert pay == "Pay: " + "p" * MAX_FIELD_CHARACTERS
 
 
 def test_bounds_the_text_of_a_megabyte_title_alone() -> None:
-    text = posting_text(title="t" * MEGABYTE, company_name=None, location=None, content_html=None)
+    text = posting_text(title="t" * MEGABYTE, company=" ", location=None, content_html=None)
     assert len(text) < MAX_POSTING_TEXT_CHARACTERS

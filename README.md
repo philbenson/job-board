@@ -6,15 +6,15 @@ A job board that reads postings for you. You describe the work you want; every d
 
 It is early. What exists today is the skeleton of the backend and the web app, sign-in, the model key, the profile, saved through the service, the posting fetcher, scoring, resume upload, with the resume's text read and checked, the leads list, and the onboarding interview:
 
-- a FastAPI service with `GET /health`, which reports whether the database answers, `GET /me`, which answers the signed-in person's id, `/model-key`, where the signed-in person reads, saves and removes their own Anthropic API key, `GET /profile`, which reads the signed-in person's profile, with a `PUT` route under `/profile/` for each of its sections, `GET /leads`, which answers the open postings scored for the signed-in person, best first, the best 100 with a count of all, and `/interview`, where the signed-in person starts, answers, retries, reads and removes their onboarding interview;
+- a FastAPI service with `GET /health`, which reports whether the database answers, `GET /me`, which answers the signed-in person's id, `/model-key`, where the signed-in person reads, saves and removes their own Anthropic API key, `GET /profile`, which reads the signed-in person's profile, with a `PUT` route under `/profile/` for each of its sections, `GET /leads`, which answers the open postings scored for the signed-in person, best first, the best 100 with a count of all, a job found on several boards once, and `/interview`, where the signed-in person starts, answers, retries, reads and removes their onboarding interview;
 - sign-in through Clerk: the web app signs a person in, and the service checks their session token on every request that needs a person and keeps one row per person, added on their first request;
 - the profile, in ten sections, each replaced whole through its own route: the job titles they are looking for; nearby titles and whether a role one level down is fine; where they will work; pay; skills and years of each; requirements they lack but would apply without, and what they would give up; deal-breakers among industries, company sizes and recruiting agencies; companies to watch and jobs already applied to; how many postings a day, and from what score a posting gets a written brief; and rules of their own. Every section but the titles reads as null until its first save, each has its own limits, and saving one leaves the rest as they were. Pay is annual base pay in whole US dollars, and places are US states, by postal code, and city names as the person typed them;
 - the model key: the service checks a person's Anthropic API key with Anthropic before saving it, keeps it sealed so only the service can open it, and from then on shows only its last four characters;
 - the resume: `/resume`, where the signed-in person uploads one PDF of up to 5 MB, replacing any before it, reads its size and when it was uploaded, and removes it; the service keeps the file in an S3-compatible bucket, such as Cloudflare R2 or Amazon S3, with a row describing it in PostgreSQL. At upload the service reads the file's text, up to 15,000 characters, and keeps it beside that row; `/resume/text` reads it back and saves the person's checked copy, corrected or typed in where nothing could be read, and refuses a save once a newer file has replaced the one the text came from. The web app has a panel for all of it;
-- scoring: a command that rates each open posting from 1 to 5 against the person's profile, with a one-line reason, for each person with a working key and at least one target title, on that person's own key, up to 25 new postings per person each run, and exits; when Anthropic refuses a key, it stops using that key and the model key panel tells the person why, until they save a new one;
+- scoring: a command that rates each open posting from 1 to 5 against the person's profile, with a one-line reason, for each person with a working key and at least one target title, on that person's own key, up to 25 new postings per person each run, rating a job found on several boards once, and exits; when Anthropic refuses a key, it stops using that key and the model key panel tells the person why, until they save a new one;
 - the onboarding interview: once a person has a working key and has checked their resume's text, `POST /interview` starts an interviewer that reads the resume and their profile and asks one question at a time, on the person's own key, saving what it learns into the profile a section at a time, each save held to the rules of that section's own route. `POST /interview/answer` sends an answer, `POST /interview/retry` runs a failed interview again from its last saved step, `GET /interview` reads its status, the question it waits on and the conversation so far, and `DELETE /interview` removes it with every step saved of it. Each turn runs in the service after the route has answered, one at a time per person, and the interview stops after 60 model calls;
 - PostgreSQL for local development in Docker, with Alembic migrations (so far, the tables of people, of model keys, of profiles, of postings, of fetch runs, of scores, of resumes and of interviews, and those in which the interviewer keeps its steps);
-- a Go command that reads Greenhouse job boards into PostgreSQL once and exits, storing each board whole or not at all and recording every attempt;
+- a Go command that reads Greenhouse, Lever and Ashby job boards into PostgreSQL once and exits, storing each board whole or not at all and recording every attempt;
 - a React and TypeScript web app that shows whether the service answers, offers sign-in, and once signed in says whether the service recognised the person, lets them save, replace or remove their model key, lets them edit every section of their profile (target titles, nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, pace and rules of their own), each saved on its own, all of them read by scoring except pace, lets them upload, replace or remove their resume, see its size and when it was uploaded, and check, correct and save the text read from it, holds the onboarding interview, which says what is missing before it can start, starts it, shows the conversation with each speaker named, takes each answer, tries a failed turn again and deletes the conversation after asking, beside their profile on a wide screen, the profile showing each section the interviewer saves while keeping any edits not yet saved, and lists their leads: the open postings scored for them, best first, each with its score, its one-line reason and a link to the posting;
 - tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part, and on every push to `main` for the parts that are deployed together;
 - a check that keeps personal contact details and private names out of this public repository.
@@ -74,12 +74,14 @@ npm run dev                           # serves the app and passes /api/… to th
 
 Open `http://localhost:5173`. The page says "Service is up"; stop the backend and switch away from the tab and back, or reload, and it says "Service is unavailable". Sign in, and it says "Signed in" once the service has recognised you.
 
-The fetcher needs [Go](https://go.dev/dl/) 1.27.3 or newer. With the database migrated as above, it reads the Greenhouse boards you name, by their tokens, and exits (see [fetcher/README.md](fetcher/README.md)):
+The fetcher needs [Go](https://go.dev/dl/) 1.27.3 or newer. With the database migrated as above, it reads the Greenhouse, Lever and Ashby boards you name, by their tokens, and exits (see [fetcher/README.md](fetcher/README.md)):
 
 ```sh
 cd fetcher
 DATABASE_URL=postgresql://job_board:job_board@127.0.0.1:55432/job_board \
 GREENHOUSE_BOARDS=<token>,<another token> \
+LEVER_BOARDS=<token> \
+ASHBY_BOARDS=<token> \
 go run ./cmd/fetcher
 ```
 
@@ -114,7 +116,7 @@ npm test
 npm run build
 ```
 
-Fetcher, from `fetcher/`, with the database running and uv installed (each test package creates its own database and migrates it with the backend's migrations; the tests serve an invented board and never ask Greenhouse):
+Fetcher, from `fetcher/`, with the database running and uv installed (each test package creates its own database and migrates it with the backend's migrations; the tests serve invented boards and never ask a source):
 
 ```sh
 test -z "$(gofmt -l .)"
