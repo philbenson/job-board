@@ -12,7 +12,7 @@ A board is stored whole or not at all: if the request fails, the answer is not t
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
-The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks both tables exist before it tries any board, and stops if they do not.
+The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that both tables and the newest column it writes exist before it tries any board, and stops if they do not.
 
 ## What each source gives
 
