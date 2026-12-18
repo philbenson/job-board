@@ -129,6 +129,7 @@ async def add_posting(
     seen: datetime = START,
     closed: bool = False,
     content: str | None = "<p>Build the platform.</p>",
+    title: str = "Staff Engineer",
 ) -> int:
     async with engine.begin() as connection:
         posting: int = (
@@ -137,12 +138,13 @@ async def add_posting(
                     "INSERT INTO postings (source, board, external_id, title, company_name, "
                     "location, url, content_html, first_published_at, source_updated_at, "
                     "first_seen_at, last_seen_at, closed_at) VALUES ('greenhouse', 'example', "
-                    ":external, 'Staff Engineer', 'Example Co', 'Remote', "
+                    ":external, :title, 'Example Co', 'Remote', "
                     "'https://boards.example.com/1', :content, :published, :seen, :seen, :seen, "
                     "CASE WHEN :closed THEN now() END) RETURNING id"
                 ),
                 {
                     "external": secrets.randbelow(10**12),
+                    "title": title,
                     "content": content,
                     "published": published,
                     "seen": seen,
@@ -329,6 +331,26 @@ async def test_rates_nothing_twice_unreadable_replies_included(engine: AsyncEngi
     assert (second.rated, second.unreadable, second.end) == (0, 0, "finished")
     assert fake.calls == 0
     assert fake.keys == []  # no postings, so no model is built
+
+
+async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    intern = await add_posting(engine, title="Engineering Intern")
+    fake = Fake(GOOD)
+
+    only_dropped = await run(engine, person, fake)
+    assert (only_dropped.rated, only_dropped.end) == (0, "finished")
+    assert fake.keys == []  # nothing left to rate, so no model is built
+
+    kept = await add_posting(engine)
+    assert (await run(engine, person, fake)).rated == 1
+    assert fake.calls == 1
+    assert [posting for posting, _, _ in await scores_of(engine, person)] == [kept]
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("SELECT person_id, posting_id, kind, word FROM dropped_postings")
+        )
+        assert [tuple(row) for row in rows] == [(person, intern, "level", "intern")]
 
 
 async def test_another_persons_scores_do_not_count_as_this_persons(engine: AsyncEngine) -> None:
