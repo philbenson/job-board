@@ -18,6 +18,7 @@ from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from job_board.database import make_sessionmaker
+from job_board.evaluation.data_set import Row
 from job_board.evaluation.marking import mark
 from job_board.evaluation.person import MadeUpPerson
 from job_board.evaluation.player import Chooser, NoChoice, Player
@@ -145,4 +146,31 @@ def marked(person: MadeUpPerson, interviewed: Interviewed) -> Case:
         person.slug,
         mark(expected_fields(person), found_fields(interviewed.profile), interviewed.given),
         {"questions": interviewed.questions, "ended": interviewed.ended},
+    )
+
+
+def as_row(person: MadeUpPerson) -> Row:
+    """The person as a row of the data set, for a reader of it; a run plays them from the files."""
+    return Row(
+        person.slug,
+        {
+            "resume": person.resume,
+            "answers": [
+                {
+                    "topic": answer.topic,
+                    "about": answer.about,
+                    "says": answer.says,
+                    "gives": list(answer.gives),
+                    "vague_first": answer.vague_first,
+                }
+                for answer in person.answers
+            ],
+            "declines": person.declines,
+        },
+        {
+            "profile": person.expected.model_dump(mode="json"),
+            "key_words": {
+                field: [list(words) for words in items] for field, items in person.key_words.items()
+            },
+        },
     )
