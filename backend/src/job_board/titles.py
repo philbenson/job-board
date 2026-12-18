@@ -33,8 +33,8 @@ _WORD = re.compile(
 _BRACKETS = {"(": ")", "[": "]", "{": "}"}
 # What ends the role part. A hyphen does only with white space beside it or
 # doubled, and not when it hangs for a second half: "Front- and Back-End".
-_ROLE_END = re.compile(r"[,:(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
-_BEFORE_A_ROLE = " \t\r\n\u00a0,:-\u2013\u2014)]}"
+_ROLE_END = re.compile(r"[,:|(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
+_BEFORE_A_ROLE = " \t\r\n\u00a0,:|-\u2013\u2014)]}"
 
 
 def _shown(title: str) -> str:
@@ -68,7 +68,7 @@ def words(title: str) -> tuple[str, ...]:
 def role_part(title: str) -> str:
     """The title up to where a team, a place or a remark begins, as it was written.
 
-    It ends at the first comma, spaced hyphen, dash, colon or opening bracket.
+    It ends at the first comma, spaced hyphen, dash, colon, bar or opening bracket.
     Brackets a title starts with ("[Remote] Engineer") are passed over first.
     A title that is nothing but brackets is read from inside the first.
     """

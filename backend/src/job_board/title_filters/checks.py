@@ -67,21 +67,29 @@ class Seeker:
 
 type Check = Callable[[PostingHead], Drop | None]
 
+_SHORTENED = {"sr": "senior", "jr": "junior"}
+
+
+def _in_full(title_words: tuple[str, ...]) -> tuple[str, ...]:
+    """The words with a shortened level written out."""
+    return tuple(_SHORTENED.get(word, word) for word in title_words)
+
 
 def by_own_words(seeker: Seeker) -> Check:
     """Drops a title whose role part holds a word or phrase on the person's list.
 
     Only the role part, so a team's name after it drops nothing. A role part
     that holds one of their target or nearby titles is what they asked for,
-    whatever else it says, and is kept.
+    whatever else it says, and is kept; "Sr." there is "Senior", and "Jr."
+    "Junior", on either side.
     """
     phrases = [(entry, words(entry)) for entry in seeker.own_words]
-    wanted = seeker.wanted_titles
+    wanted = [_in_full(title) for title in seeker.wanted_titles]
 
     def check(posting: PostingHead) -> Drop | None:
         role = posting.role_words
         found = next((entry for entry, phrase in phrases if contains(role, phrase)), None)
-        if found is None or any(contains(role, title) for title in wanted):
+        if found is None or any(contains(_in_full(role), title) for title in wanted):
             return None
         return Drop("word", found)
 

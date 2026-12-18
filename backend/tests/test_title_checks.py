@@ -181,6 +181,26 @@ def test_a_higher_word_not_joined_to_junior_changes_nothing(title: str) -> None:
     assert drop(seeker(nearby=()), title) == Drop("level", "junior")
 
 
+@pytest.mark.parametrize(
+    ("wanted", "title"),
+    [
+        ("Senior Product Engineer", "Sr. Product Engineer"),
+        ("Sr Product Engineer", "Senior Product Engineer"),
+        ("Junior Product Engineer", "Jr. Product Engineer"),
+        ("Jr Product Engineer", "Junior Product Engineer, Payments"),
+    ],
+)
+def test_their_title_is_found_however_its_level_is_shortened(wanted: str, title: str) -> None:
+    person = seeker("product", titles=(wanted,), lower_level_ok=True)
+    assert drop(person, title) is None
+    assert drop(person, "Product Engineer") == Drop("word", "product")
+
+
+def test_their_words_pass_over_a_team_named_after_a_bar() -> None:
+    assert drop(seeker("sales"), "Platform Engineer | Sales Tools") is None
+    assert drop(seeker("sales"), "Sales Engineer | Platform") == Drop("word", "sales")
+
+
 def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() -> None:
     person = seeker("sales", titles=("Platform Lead",), nearby=(), skills=("Python",))
 
