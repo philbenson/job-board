@@ -27,6 +27,9 @@ What this misses:
 - A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
   limit given only in the posting's description.
 - "US, CA" reads as California, never as the United States and Canada.
+- A source may name no company, and the board's name stands in, run together. A
+  company they would move for is known by it only when typed whole: "Acme" is
+  not found in "acmerobotics", since no break says where a name ends.
 """
 
 import re
