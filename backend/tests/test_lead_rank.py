@@ -36,7 +36,8 @@ class Posted:
     fit: int | None = 50
     published: datetime | None = NOW
     pay: tuple[int | None, int | None] = (None, None)
-    workplace: str | None = None
+    workplace: str | None = None  # as the rating says
+    source_workplace: str | None = None  # as the job board says
     office_days: int | None = None
     location: str | None = "Fairview, OH"
     company: str | None = "Example Co"
@@ -69,15 +70,16 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
     posting_id = connection.execute(
         text(
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
-            "url, content_html, first_published_at, source_updated_at, first_seen_at, "
+            "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
             "last_seen_at) VALUES ('greenhouse', :board, '1', 'Staff Engineer', :company, "
-            ":location, 'https://boards.example.com/jobs/1', '<p>Build.</p>', :published, :now, "
-            ":now, :now) RETURNING id"
+            ":location, 'https://boards.example.com/jobs/1', '<p>Build.</p>', :workplace, "
+            ":published, :now, :now, :now) RETURNING id"
         ),
         {
             "board": posted.board,
             "company": posted.company,
             "location": posted.location,
+            "workplace": posted.source_workplace,
             "published": posted.published,
             "now": NOW,
         },
@@ -245,6 +247,27 @@ def test_a_company_named_only_by_its_board_can_be_one_the_person_would_move_for(
     asker = Asker(places=places(moving_for=("Example-Board",)), weights=PLACE)
 
     assert rank_of(connection, posted, asker) == 30
+
+
+@pytest.mark.parametrize(
+    ("source", "rating", "rank"),
+    [
+        ("remote", None, "100"),
+        ("remote", "on-site", "100"),
+        ("on-site", "remote", "55"),  # 0.8 less five days
+        ("hybrid", "on-site", "65"),  # 0.8 less three
+        ("hybrid", None, "65"),
+        ("on-site", None, "55"),
+        (None, "remote", "100"),
+    ],
+)
+def test_the_job_boards_own_workplace_wins_over_the_ratings(
+    connection: Connection, source: str | None, rating: str | None, rank: str
+) -> None:
+    posted = Posted(source_workplace=source, workplace=rating)
+    asker = Asker(places=places("Fairview"), weights=PLACE)
+
+    assert rank_of(connection, posted, asker) == Decimal(rank)
 
 
 @pytest.mark.parametrize(

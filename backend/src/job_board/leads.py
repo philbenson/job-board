@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.duplicates import leads_of
-from job_board.lead_rank import lead_rank
+from job_board.lead_rank import WORKPLACE, lead_rank
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
@@ -49,8 +49,10 @@ MAX_LEADS = 100
 class Lead(BaseModel):
     """One open posting scored for the person: enough to judge it and follow the link.
 
-    The details from ``fit`` to ``workplace`` are each null when the rating
-    has none: every one of them on a rating made before they were asked for.
+    The details from ``fit`` to ``posted_pay_high`` are each null when the
+    rating has none: every one of them on a rating made before they were asked
+    for. The ``workplace`` is the job board's own, or else the rating's, and
+    null when neither gives one.
     """
 
     posting_id: int
@@ -111,7 +113,7 @@ def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tup
             Score.pay_ask,
             Score.posted_pay_low,
             Score.posted_pay_high,
-            Score.workplace,
+            WORKPLACE.label("workplace"),
             cast(func.round(rank), Integer).label("rank"),
             func.count().over().label("total"),
         )

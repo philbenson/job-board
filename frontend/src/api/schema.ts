@@ -698,8 +698,10 @@ export interface components {
          * Lead
          * @description One open posting scored for the person: enough to judge it and follow the link.
          *
-         *     The details from ``fit`` to ``workplace`` are each null when the rating
-         *     has none: every one of them on a rating made before they were asked for.
+         *     The details from ``fit`` to ``posted_pay_high`` are each null when the
+         *     rating has none: every one of them on a rating made before they were asked
+         *     for. The ``workplace`` is the job board's own, or else the rating's, and
+         *     null when neither gives one.
          */
         Lead: {
             /** Posting Id */

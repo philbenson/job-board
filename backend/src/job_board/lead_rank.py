@@ -15,10 +15,18 @@ application scores, and no pay or newness makes up for either.
 - Place: whether the work is remote, or else whether the office is in a city
   the person named, less a little for each day a week in it.
 
-Nearness is judged by the city's name, because this service has no map. That
-misses a suburb or the next town over, another spelling or a short form of the
-name, and it takes two cities of one name, or a longer name that holds the
-shorter one as a whole word, for the same place.
+Nearness is judged by the city's name alone, without the metropolitan areas a
+person's search reads (see ``job_board.searches.places``). That misses a suburb
+or the next town over, another spelling or a short form of the name, and it
+takes two cities of one name, or a longer name that holds the shorter one as a
+whole word, for the same place.
+
+A lead may show an open posting while its rating was read from another copy of
+the same job, closed or gone stale since (see ``job_board.duplicates``). Then
+the newness, the location, the company and the workplace the job board gives
+come from the open posting shown, and the fit, the posted pay, the office days
+and the workplace used when the board gives none come from the rating, so from
+the copy it read.
 
 Every amount, city and company comes from the person's own profile and goes in
 as a bound value.
@@ -63,6 +71,10 @@ LOST_A_DAY = _mark("0.05")
 HYBRID_DAYS = 3  # when a hybrid posting does not say how many
 REMOTE = _mark("1")
 PLACE_UNKNOWN = _mark("0.5")
+
+# The job board's own word before what the model read in the description. The
+# rank and the page both use this, so a lead is ranked by the workplace it shows.
+WORKPLACE: ColumnElement[str | None] = func.coalesce(Posting.workplace, Score.workplace)
 
 
 def _fit() -> Mark:
@@ -120,13 +132,13 @@ def _place(places: Places | None) -> Mark:
         else_=ELSEWHERE,
     )
     days = func.coalesce(
-        Score.office_days, case((Score.workplace == "hybrid", HYBRID_DAYS), else_=DAYS_ON_SITE)
+        Score.office_days, case((WORKPLACE == "hybrid", HYBRID_DAYS), else_=DAYS_ON_SITE)
     )
     stated = func.coalesce(Posting.location.regexp_match(r"\S"), False)
     return case(
-        (Score.workplace == "remote", REMOTE if places.remote_ok else PLACE_UNKNOWN),
+        (WORKPLACE == "remote", REMOTE if places.remote_ok else PLACE_UNKNOWN),
         (
-            and_(Score.workplace.is_not(None), stated),
+            and_(WORKPLACE.is_not(None), stated),
             # Five days somewhere else would come to less than nothing.
             func.greatest(start - LOST_A_DAY * days, 0),
         ),

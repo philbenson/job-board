@@ -2235,7 +2235,7 @@
           "rank"
         ],
         "title": "Lead",
-        "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``workplace`` are each null when the rating\nhas none: every one of them on a rating made before they were asked for."
+        "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
       },
       "LeadWeights": {
         "properties": {

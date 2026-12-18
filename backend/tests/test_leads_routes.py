@@ -78,22 +78,24 @@ class Planted:
         board: str = "example",
         location: str | None = "Remote",
         url: str = "https://boards.example.com/jobs/1",
+        workplace: str | None = None,
         published: datetime | None = START,
         seen: datetime = START,
         closed: bool = False,
     ) -> int:
         posting_id = self._one(
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
-            "url, content_html, first_published_at, source_updated_at, first_seen_at, "
+            "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
             "last_seen_at, closed_at) VALUES ('greenhouse', :board, :external, :title, "
-            ":company, :location, :url, '<p>Build the platform.</p>', :published, :seen, :seen, "
-            ":seen, CASE WHEN :closed THEN now() END) RETURNING id",
+            ":company, :location, :url, '<p>Build the platform.</p>', :workplace, :published, "
+            ":seen, :seen, :seen, CASE WHEN :closed THEN now() END) RETURNING id",
             board=board,
             external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
             location=location,
             url=url,
+            workplace=workplace,
             published=published,
             seen=seen,
             closed=closed,
@@ -354,6 +356,47 @@ async def test_answers_the_best_100_and_counts_every_lead(planted: Planted) -> N
     assert len(body["leads"]) == 100
     assert worst not in [lead["posting_id"] for lead in body["leads"]]
     assert body["total"] == 101
+
+
+@pytest.mark.parametrize(
+    ("source", "rating", "shown"),
+    [("remote", None, "remote"), ("remote", "on-site", "remote"), (None, "hybrid", "hybrid")],
+)
+async def test_shows_the_job_boards_own_workplace_or_else_the_ratings(
+    planted: Planted, source: str | None, rating: str | None, shown: str
+) -> None:
+    reader = planted.person()
+    planted.score(reader, planted.posting(workplace=source), workplace=rating)
+
+    [lead] = (await leads_for(planted, reader))["leads"]
+
+    assert lead["workplace"] == shown
+
+
+async def test_a_rating_read_from_a_closed_copy_keeps_the_open_ones_place_and_date(
+    planted: Planted,
+) -> None:
+    places = {
+        "remote_ok": True,
+        "offices": [{"city": "Fairview", "days_a_week": 3}],
+        "states": [],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    reader = planted.person({"places": places})
+    rated = planted.posting(board="first", workplace="on-site", closed=True)
+    shown = planted.posting(board="second", workplace="remote", published=LATER)
+    planted.score(reader, rated, fit=50, workplace="on-site", office_days=5, posted_pay_high=1000)
+    async with client_for(planted.database_url) as client:
+        only_place = {"fit": 0, "newness": 0, "pay": 0, "place": 100}
+        await client.put("/lead-weights", headers=reader.headers, json=only_place)
+
+    [lead] = (await leads_for(planted, reader))["leads"]
+
+    assert lead["posting_id"] == shown
+    assert with_times_read(lead)["published_at"] == LATER
+    assert (lead["workplace"], lead["rank"]) == ("remote", 100)
+    assert (lead["fit"], lead["posted_pay_high"]) == (50, 1000)
 
 
 async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_given(
