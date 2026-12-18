@@ -106,6 +106,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Links
+         * @description The signed-in person's links, newest first, each with how it stands now.
+         */
+        get: operations["read_links_links_get"];
+        put?: never;
+        /**
+         * Add Pasted Link
+         * @description Add the posting an address names to the person's links, or answer the one there is.
+         */
+        post: operations["add_pasted_link_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Pasted Link
+         * @description Take one of the person's links off their list; its row stays, marked removed.
+         */
+        delete: operations["remove_pasted_link_links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -586,6 +630,73 @@ export interface components {
             leads: components["schemas"]["Lead"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Link
+         * @description One link: the posting it names, when it was pasted, and how it stands.
+         */
+        Link: {
+            /** Id */
+            id: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "greenhouse" | "lever" | "ashby";
+            /** Board */
+            board: string;
+            /** External Id */
+            external_id: string;
+            /**
+             * Pasted At
+             * Format: date-time
+             */
+            pasted_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "open" | "closed" | "not_listed" | "unreadable";
+            posting: components["schemas"]["LinkedPosting"] | null;
+        };
+        /** LinkRefused */
+        LinkRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "too-long" | "employer-page" | "not-a-job-address" | "too-many-links" | "too-many-today";
+        };
+        /** LinkToAdd */
+        LinkToAdd: {
+            /** Address */
+            address: string;
+        };
+        /**
+         * LinkedPosting
+         * @description What the board says of the posting, and whether it is scored for the person.
+         */
+        LinkedPosting: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Url */
+            url: string;
+            /**
+             * Scoring
+             * @enum {string}
+             */
+            scoring: "not_yet" | "scored" | "unreadable";
+        };
+        /** Links */
+        Links: {
+            /** Links */
+            links: components["schemas"]["Link"][];
         };
         /** Me */
         Me: {
@@ -1192,6 +1303,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_links_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Links"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    add_pasted_link_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToAdd"];
+            };
+        };
+        responses: {
+            /** @description The link there already is to that posting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description As many links as one person can have */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+            /** @description Not the address of one job on a known source */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+            /** @description As many links as one person can add in a day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+        };
+    };
+    remove_pasted_link_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
