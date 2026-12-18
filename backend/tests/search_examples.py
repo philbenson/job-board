@@ -106,6 +106,8 @@ CLIENT_SERVICES = Example(
         ("Patient Advocate", "Manhattan"),
         ("Customer Experience Manager", "Flexible"),
         ("Client Partner", "Boston, MA (Remote)"),
+        ("Client Service Representative", "Hoboken, NJ"),
+        ("Customer Success Lead", "Remote"),
     ),
     other_titles=(
         ("Customer Success Engineer", "New York, NY"),
@@ -158,6 +160,9 @@ IMPLEMENTATION_MANAGER = Example(
         ("Implementation Coordinator", None),
         ("Associate Implementation Manager", "Work from home"),
         ("Implementation Manager - Healthcare", "London or Remote"),
+        ("Implementations Manager", "Remote"),
+        ("Implementation Analyst", "Remote - US"),
+        ("Customer Onboarding Lead", "US Remote"),
     ),
     other_titles=(
         ("Implementation Engineer", "Remote"),

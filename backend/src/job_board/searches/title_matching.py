@@ -48,6 +48,7 @@ _SPELLINGS = {
     "managers": "manager",
     "coordinators": "coordinator",
     "specialists": "specialist",
+    "implementations": "implementation",
 }
 
 # Words that only ever say how senior a role is.
