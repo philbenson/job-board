@@ -3,6 +3,9 @@
 Invariant: a person sees only leads scored for them. Every row comes through
 a score whose ``person_id`` is the signed-in person's.
 
+Invariant: a job listed on several boards is one lead, and the total counts it
+once. ``job_board.duplicates`` says which of its postings is shown.
+
 Invariant: the order is total and stable. Best score first, then the order
 scoring itself uses for the newest postings: newest published, undated ones
 after every dated one, then newest first seen, then the highest id.
@@ -17,6 +20,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
+from job_board.duplicates import leads_of
 from job_board.models import Person, Posting, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
 
@@ -55,7 +59,8 @@ router = APIRouter()
 def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     """The best MAX_LEADS of the person's leads, each row carrying the count of all."""
     # One statement for the page and the count, so the two always agree. The
-    # window counts every row the filter keeps, before the limit cuts the page.
+    # window counts every row the joins keep, before the limit cuts the page.
+    mine = leads_of(person_id)
     return (
         select(
             Posting.id.label("posting_id"),
@@ -69,12 +74,8 @@ def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             Score.scored_at,
             func.count().over().label("total"),
         )
-        .join(Score, Score.posting_id == Posting.id)
-        .where(
-            Score.person_id == person_id,
-            Score.outcome == "scored",
-            Posting.closed_at.is_(None),
-        )
+        .join(mine, mine.c.posting_id == Posting.id)
+        .join(Score, Score.id == mine.c.score_id)
         .order_by(
             Score.score.desc(),
             Posting.first_published_at.desc().nulls_last(),
