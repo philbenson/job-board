@@ -35,6 +35,14 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 - `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; tests never ask Greenhouse, they serve `internal/greenhouse/testdata/board.json`
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
 
+Container image, from the repository root (it serves the pages at `/` and the API under `/api`):
+
+- `docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=<key> -t job-board .` builds it; without the argument the pages say sign-in is not configured
+- `.dockerignore` lets in only the files it names, so a new file the build needs is added there
+- `uvicorn job_board.pages:create_site --factory` is what it runs; it also needs `PAGES_DIRECTORY`, the folder of the front end's build, which the image sets. `job_board.app:create_app` still serves the API alone, at the root
+- The image's command gives requests 30 seconds at shutdown and the interview's turns get 20 more; `maxShutdownDelaySeconds` in `render.yaml` must stay above the sum
+- `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; CI runs it, and builds, migrates with and runs the image
+
 Public-content check, from the repository root:
 
 - `python3 -m unittest discover -s tools/tests`
