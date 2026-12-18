@@ -1,0 +1,82 @@
+// Package fetch is one whole run of the fetcher, from its settings to its last
+// board. The command and the scheduled function both call it, so a run does
+// the same whichever starts it.
+package fetch
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/run"
+	"github.com/philbenson/job-board/fetcher/internal/settings"
+	"github.com/philbenson/job-board/fetcher/internal/store"
+)
+
+// ErrBoardFailed: the run started, and at least one board was not fetched and
+// stored. Any other error means no board was tried.
+var ErrBoardFailed = errors.New("at least one board failed: the log and fetch_runs say which, and why")
+
+// Once reads the settings through getenv, then fetches every configured board
+// once, with one line per board on logs.
+//
+// Invariant: no error it returns carries the database's address, a server's
+// message or a posting's text, so any of them can be printed or reported.
+func Once(ctx context.Context, getenv func(string) string, logs io.Writer, feed *greenhouse.Client) error {
+	config, err := settings.Load(getenv)
+	if err != nil {
+		return err
+	}
+	db, err := store.Connect(ctx, config.DatabaseURL)
+	if err != nil {
+		return errors.New(connectProblem(err))
+	}
+	defer db.Close(context.WithoutCancel(ctx))
+	if err := db.CheckMigrated(ctx); err != nil {
+		if errors.Is(err, store.ErrNotMigrated) {
+			return errors.New("the database DATABASE_URL names is not migrated: " +
+				"run `uv run alembic upgrade head` in backend/")
+		}
+		return errors.New("could not check the database DATABASE_URL names is migrated" + condition(err))
+	}
+
+	runner := &run.Runner{Feed: feed, Store: db, Log: slog.New(slog.NewTextHandler(logs, nil))}
+	if !runner.Boards(ctx, config.Boards) {
+		return ErrBoardFailed
+	}
+	return nil
+}
+
+// connectProblem says why the connection failed. The driver's message names
+// the server and user, so it is never printed: a server that answered gives
+// its PostgreSQL condition code, and one that did not is most likely not
+// running.
+func connectProblem(err error) string {
+	var refused *pgconn.PgError
+	if !errors.As(err, &refused) {
+		return "could not reach the database DATABASE_URL names; " +
+			"for the local one, start it from the repository root with: docker compose up -d --wait db"
+	}
+	switch refused.Code {
+	case "28P01", "28000": // invalid_password, invalid_authorization_specification
+		return "the database server refused the user name or password in DATABASE_URL" + condition(err)
+	case "3D000": // invalid_catalog_name
+		return "the database DATABASE_URL names does not exist" + condition(err)
+	default:
+		return "the database server refused the connection" + condition(err)
+	}
+}
+
+// condition is the PostgreSQL condition code an error carries, in words to
+// end a message with, or nothing when it carries none.
+func condition(err error) string {
+	var refused *pgconn.PgError
+	if errors.As(err, &refused) {
+		return " (PostgreSQL condition " + refused.Code + ")"
+	}
+	return ""
+}
