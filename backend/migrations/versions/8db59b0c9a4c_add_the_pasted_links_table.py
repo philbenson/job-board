@@ -5,7 +5,7 @@ person and posting, and an index that finds the attempts at one board since a
 moment, which each link's state asks for.
 
 Revision ID: 8db59b0c9a4c
-Revises: 50c620da5598
+Revises: 8cc49b5d4cb4
 Create Date: 2026-12-18 16:21:22.718431
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "8db59b0c9a4c"
-down_revision: str | Sequence[str] | None = "50c620da5598"
+down_revision: str | Sequence[str] | None = "8cc49b5d4cb4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

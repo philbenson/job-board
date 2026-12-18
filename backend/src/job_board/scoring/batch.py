@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, a
 from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
+from job_board.profile_sections import Pay
 from job_board.scoring.graph import rate
 from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
 from job_board.scoring.people import candidate, eligible_people
@@ -126,7 +127,21 @@ async def _record(
     person_id: int,
     posting_id: int,
     rating: Rating | None,
+    pay: Pay | None,
 ) -> None:
+    """Write the rating, or that there was none, with a pay ask only ``pay`` allows."""
+    ask = None if rating is None else rating.ask_within(pay)
+    if rating is not None and rating.pay_ask is not None and ask is None and pay is not None:
+        # No figure in it: the floor is the person's, and the ask is drawn from it.
+        log.info(
+            "person %d, posting %d: pay ask left out, "
+            "below the person's floor or above the top of the posted pay",
+            person_id,
+            posting_id,
+        )
+    details = (
+        {} if rating is None else {**rating.model_dump(exclude={"score", "reason"}), "pay_ask": ask}
+    )
     async with sessionmaker() as session, session.begin():
         await session.execute(
             insert(Score)
@@ -137,6 +152,7 @@ async def _record(
                 score=None if rating is None else rating.score,
                 reason=None if rating is None else rating.reason,
                 model=SCORING_MODEL,
+                **details,
             )
             .on_conflict_do_nothing(index_elements=["person_id", "posting_id"])
         )
@@ -223,7 +239,7 @@ async def _rate_batch(
         if not await _still_locked(lock):
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
-        await _record(sessionmaker, person_id, posting.id, scored)
+        await _record(sessionmaker, person_id, posting.id, scored, found.profile.pay)
         if scored is None:
             tally.unreadable += 1
         else:

@@ -112,7 +112,9 @@ resource "aws_lambda_function" "scoring" {
     command = ["job_board.functions.scoring.handler"]
   }
 
-  # A batch is up to 25 model calls, and a slow model must not cut one off.
+  # A batch is up to 25 model calls, each allowed about four minutes. None starts
+  # without the time to finish, so a slow model ends a batch early but never cuts a
+  # rating off.
   timeout = local.scoring_timeout_seconds
 
   # The same libraries as dispatch, and one small batch of postings. It spends its

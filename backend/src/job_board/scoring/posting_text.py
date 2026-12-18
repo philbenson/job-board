@@ -6,6 +6,10 @@ whitespace collapsed to single spaces. Every field is cut, the description at
 its own length and the rest at a shorter one, so the whole text never passes
 MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
 
+A description that is too long loses its middle, and a mark says where. Its
+start says what the work is, and its last paragraphs are often where a posting
+states the pay and the days in the office.
+
 The workplace and the pay are lines of their own only when the source gives
 them, which most postings do not. "Not given" would say that neither is known,
 and the description often says both.
@@ -17,7 +21,11 @@ times not the company's at all.
 
 from html.parser import HTMLParser
 
-MAX_DESCRIPTION_CHARACTERS = 6000  # a long posting's substance, at a bounded cost
+# What is kept of a long description: its substance, at a bounded cost.
+KEPT_FROM_THE_START = 4500
+KEPT_FROM_THE_END = 1500
+_LEFT_OUT = " [part of the description is left out here] "
+MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(_LEFT_OUT) + KEPT_FROM_THE_END
 MAX_FIELD_CHARACTERS = 300  # a title, company, location, workplace or pay; far past any real one
 NOT_GIVEN = "not given"
 _LABELS = ("Title: ", "Company: ", "Location: ", "Workplace: ", "Pay: ", "Description: ")
@@ -73,11 +81,14 @@ class _Words(HTMLParser):
 
 
 def plain_text(html: str) -> str:
-    """The words of an HTML description on one line, cut at the limit."""
+    """The words of an HTML description on one line, without the middle when it is too long."""
     words = _Words()
     words.feed(html)
     words.close()
-    return " ".join("".join(words.parts).split())[:MAX_DESCRIPTION_CHARACTERS]
+    text = " ".join("".join(words.parts).split())
+    if len(text) <= MAX_DESCRIPTION_CHARACTERS:
+        return text
+    return text[:KEPT_FROM_THE_START] + _LEFT_OUT + text[-KEPT_FROM_THE_END:]
 
 
 def _field(value: str | None) -> str:

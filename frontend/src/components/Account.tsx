@@ -10,6 +10,7 @@ import { AccountPanel } from './AccountPanel.tsx'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 import { InterviewPanel } from './InterviewPanel.tsx'
 import { LeadsPanel } from './LeadsPanel.tsx'
+import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
 import { LinksPanel } from './LinksPanel.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 import { ProfilePanel } from './ProfilePanel.tsx'
@@ -18,16 +19,17 @@ import { ResumePanel } from './ResumePanel.tsx'
 /**
  * Clerk's sign-in button when signed out; its user button, what the backend
  * made of the sign-in, the person's model key, their resume, the interview
- * beside their profile, their leads, the jobs they added by link, and what
- * their filters dropped when signed in. Until Clerk has loaded neither shows,
- * so the area says it is loading, or that Clerk could not load, rather than
- * standing empty.
+ * beside their profile, the weights their leads are ranked by, the leads, the
+ * jobs they added by link, and what their filters dropped when signed in. Until
+ * Clerk has loaded neither shows, so the area says it is loading, or that Clerk
+ * could not load, rather than standing empty.
  *
  * The page counts the changes the key and resume panels report, and the
  * interview reads itself again for each, so what it says is missing stays
  * current without a reload. It counts the interviewer's saves the same way,
  * and the profile reads itself again for each, so they show beside the
- * conversation.
+ * conversation; and the saves of the weights, for the leads to show in their
+ * new order.
  */
 export function Account() {
   const [changes, setChanges] = useState(0)
@@ -37,6 +39,10 @@ export function Account() {
   const [saves, setSaves] = useState(0)
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
+  }, [])
+  const [weightSaves, setWeightSaves] = useState(0)
+  const weightsSaved = useCallback(() => {
+    setWeightSaves((count) => count + 1)
   }, [])
 
   return (
@@ -62,7 +68,8 @@ export function Account() {
           <InterviewPanel changes={changes} onSaved={saved} />
           <ProfilePanel saves={saves} />
         </div>
-        <LeadsPanel />
+        <LeadWeightsPanel onSaved={weightsSaved} />
+        <LeadsPanel weightSaves={weightSaves} />
         <LinksPanel />
         <FilteredOutPanel />
       </Show>

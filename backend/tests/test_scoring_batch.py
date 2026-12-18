@@ -281,7 +281,9 @@ async def test_scores_a_person_whose_section_holds_a_key_this_code_does_not_name
         assert (await run(engine, person, real(server.url))).rated == 1
     [block] = server.received[0].body["system"]
     assert "What they ask for: $120,000" in block["text"]
-    assert "currency" not in block["text"]
+    # The instructions have the word too; the profile is what must not.
+    _, profile = block["text"].split("\n<profile>\n")
+    assert "currency" not in profile.lower()
 
 
 async def test_keeps_the_persons_profile_out_of_the_candidates_repr(engine: AsyncEngine) -> None:
@@ -531,6 +533,74 @@ async def test_keeps_a_rating_and_an_unreadable_reply(engine: AsyncEngine) -> No
     result = await run(engine, person, Fake(Rating(score=5, reason="Exact."), UNREADABLE))
     assert result == BatchResult(person, rated=1, unreadable=1, end="finished")
     assert await scores_of(engine, person) == [(first, "scored", 5), (second, "unreadable", None)]
+
+
+DETAILS: dict[str, Any] = {
+    "fit": 82,
+    "matches": ["Five years of Go"],
+    "gaps": ["No Kubernetes"],
+    "pay_ask": 190_000,
+    "posted_pay_low": 160_000,
+    "posted_pay_high": 200_000,
+    "workplace": "hybrid",
+    "office_days": 2,
+}
+
+
+async def details_by_posting(engine: AsyncEngine, person: int) -> dict[int, dict[str, Any]]:
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(f"SELECT posting_id, {', '.join(DETAILS)} FROM scores WHERE person_id = :person"),
+            {"person": person},
+        )
+        return {posting: dict(zip(DETAILS, rest, strict=True)) for posting, *rest in rows}
+
+
+async def test_stores_every_detail_of_a_rating_and_none_of_an_unreadable_reply(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine, WHOLE_PROFILE)
+    first, second, third = [
+        await add_posting(engine, seen=START - timedelta(days=age)) for age in range(3)
+    ]
+    bare: dict[str, Any] = {**dict.fromkeys(DETAILS), "matches": [], "gaps": []}
+    replies = rating(4, "Close.", **DETAILS), message("five"), rating(3, "Fair.", **bare)
+    with canned_anthropic(*replies) as server:
+        await run(engine, person, real(server.url))
+
+    assert await details_by_posting(engine, person) == {
+        first: DETAILS,
+        second: dict.fromkeys(DETAILS),
+        third: bare,
+    }
+
+
+@pytest.mark.parametrize(
+    ("document", "ask", "logged"),
+    [(WHOLE_PROFILE, 149_999, True), (WHOLE_PROFILE, 200_001, True), (TITLES, 190_000, False)],
+    ids=["below-the-floor", "above-the-posted-top", "no-pay-given"],
+)
+async def test_leaves_out_only_a_pay_ask_the_person_could_not_use(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    document: dict[str, Any],
+    ask: int,
+    logged: bool,
+) -> None:
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    person = await add_person(engine, document)
+    posting = await add_posting(engine)
+    with canned_anthropic(rating(4, "Close.", **{**DETAILS, "pay_ask": ask})) as server:
+        result = await run(engine, person, real(server.url))
+
+    assert result == BatchResult(person, rated=1, unreadable=0, end="finished")
+    assert await details_by_posting(engine, person) == {posting: {**DETAILS, "pay_ask": None}}
+    left_out = (
+        f"person {person}, posting {posting}: pay ask left out, "
+        "below the person's floor or above the top of the posted pay"
+    )
+    assert (left_out in caplog.messages) == logged
+    assert str(ask) not in caplog.text
 
 
 async def test_records_nothing_more_for_a_posting_scored_while_its_rating_was_asked(
@@ -812,7 +882,7 @@ async def test_sends_the_persons_key_the_model_the_cap_and_the_schema_to_anthrop
     [request] = server.received
     assert request.headers["authorization"] == f"Bearer {key}"
     assert request.body["model"] == CHECK_MODEL
-    assert request.body["max_tokens"] == 4096
+    assert request.body["max_tokens"] == 5120
     assert request.body["output_config"]["effort"] == "low"
     assert request.body["output_config"]["format"]["type"] == "json_schema"
     assert "tools" not in request.body and "tool_choice" not in request.body

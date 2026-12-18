@@ -52,8 +52,8 @@ def message(text: str | None, *, stop_reason: str = "end_turn") -> Reply:
     )
 
 
-def rating(score: int, reason: str) -> Reply:
-    return message(json.dumps({"score": score, "reason": reason}))
+def rating(score: int, reason: str, **details: Any) -> Reply:
+    return message(json.dumps({"score": score, "reason": reason, **details}))
 
 
 # What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the person set.
