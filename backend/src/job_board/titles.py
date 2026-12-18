@@ -1,0 +1,96 @@
+"""Reading a job title: its whole words, and the part of it that names the role.
+
+Pure functions of text: no database, no profile and no list of words.
+
+Invariant: words are compared whole and folded as the profile folds its texts,
+so "unity" is not in "Opportunity", and case or the way an accent was typed
+never matters. Both sides of a comparison go through ``words``.
+
+What this reading gets wrong: "front-end", "front end" and "frontend" are three
+different readings, a typing slip such as "Jr.Engineer" is one word, and a
+title that puts the place first ("Remote - Engineer") has the place for its
+role part.
+"""
+
+import re
+import unicodedata
+
+from job_board.profile_rules import fold
+
+# Other characters that show as a hyphen or an apostrophe, written as the plain one.
+_PLAIN = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2019": "'"})
+
+# One character of a word's body, once _separated has left only letters,
+# digits, marks, white space and the five characters that can join or end a word.
+_BODY = r"[^\s.+#'\-]"
+_WORD = re.compile(
+    rf"{_BODY}(?:\+\+|\#)"  # one letter and its sign: c++, c#
+    # A body, joined by single points, hyphens or apostrophes, with the one
+    # leading point of .net kept: node.js, go-to-market, driver's.
+    rf"|\.?{_BODY}+(?:[.'\-]{_BODY}+)*"
+)
+
+_BRACKETS = {"(": ")", "[": "]", "{": "}"}
+# What ends the role part. A hyphen does only with white space beside it or
+# doubled, and not when it hangs for a second half: "Front- and Back-End".
+_ROLE_END = re.compile(r"[,:(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
+_BEFORE_A_ROLE = " \t\r\n\u00a0,:-\u2013\u2014)]}"
+
+
+def _shown(title: str) -> str:
+    """The title without format characters, which show nothing, and with plain hyphens."""
+    return "".join(c for c in title if unicodedata.category(c) != "Cf").translate(_PLAIN)
+
+
+def _separated(text: str) -> str:
+    """The text with every character that cannot be in a word made a space."""
+    kept: list[str] = []
+    for character in text:
+        in_a_word = character.isalnum() or (
+            # A mark belongs to the letter before it, and alone is no word.
+            unicodedata.category(character).startswith("M")
+            and bool(kept)
+            and (kept[-1].isalnum() or unicodedata.category(kept[-1]).startswith("M"))
+        )
+        kept.append(character if in_a_word or character in ".+#'-" else " ")
+    return "".join(kept)
+
+
+def words(title: str) -> tuple[str, ...]:
+    """The title's whole words in order, folded.
+
+    ``c++``, ``c#``, ``.net``, ``node.js`` and hyphenated words are one word
+    each, so "go-to-market" never holds the word "go". A slash separates.
+    """
+    return tuple(_WORD.findall(_separated(fold(_shown(title)))))
+
+
+def role_part(title: str) -> str:
+    """The title up to where a team, a place or a remark begins, as it was written.
+
+    It ends at the first comma, spaced hyphen, dash, colon or opening bracket.
+    Brackets a title starts with ("[Remote] Engineer") are passed over first.
+    A title that is nothing but brackets is read from inside the first.
+    """
+    rest = _shown(title).lstrip(_BEFORE_A_ROLE)
+    inside = ""
+    while rest and rest[0] in _BRACKETS:
+        # The first closing bracket of its kind; one left over from brackets
+        # inside brackets is passed over with the separators.
+        end = rest.find(_BRACKETS[rest[0]])
+        if end == -1:  # never closed, so there is no telling where it ends: only it goes
+            end = 0
+        inside = inside or rest[1:end]
+        rest = rest[end + 1 :].lstrip(_BEFORE_A_ROLE)
+    rest = rest or inside.lstrip(_BEFORE_A_ROLE + "".join(_BRACKETS))
+    end_of_role = _ROLE_END.search(rest)
+    return (rest if end_of_role is None else rest[: end_of_role.start()]).strip()
+
+
+def contains(title_words: tuple[str, ...], phrase_words: tuple[str, ...]) -> bool:
+    """Whether the phrase is in the title as consecutive whole words; an empty one never is."""
+    length = len(phrase_words)
+    return length > 0 and any(
+        title_words[start : start + length] == phrase_words
+        for start in range(len(title_words) - length + 1)
+    )
