@@ -17,6 +17,7 @@ import pytest
 from canned_anthropic import canned_anthropic, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
 from canned_tool_use import tool_use
+from langsmith import Client
 from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
 from scripted_model import ScriptedModel, scripted
@@ -32,6 +33,7 @@ from job_board.evaluation.command import (
     EXIT_STOPPED,
     main,
 )
+from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
@@ -445,3 +447,38 @@ def test_the_marks_are_printed_and_the_run_fails_when_langsmith_refuses_any_of_i
     assert (langsmith.runs if refused == "traces" else langsmith.feedback) in ({}, [])
     [line] = [each for each in caplog.messages if each.startswith("LangSmith refused")]
     assert line == "LangSmith refused part of the run: LangSmithError"
+
+
+def twice_over(monkeypatch: pytest.MonkeyPatch, langsmith: CannedLangSmith) -> None:
+    """Holds each person twice once the data set is brought up to date, as two first runs can."""
+
+    def update(client: Client, *described: Any) -> None:
+        update_data_set(client, *described)
+        for held in list(langsmith.examples.values()):
+            again = str(uuid.uuid4())
+            langsmith.examples[again] = {**held, "id": again}
+
+    monkeypatch.setattr("job_board.evaluation.command.update_data_set", update)
+
+
+def test_a_person_the_data_set_holds_twice_is_interviewed_once_and_marked_on_both_traces(
+    monkeypatch: pytest.MonkeyPatch, langsmith: CannedLangSmith, capsys: pytest.CaptureFixture[str]
+) -> None:
+    twice_over(monkeypatch, langsmith)
+    code, model = run(replies=good_run() * 2)
+    assert len(langsmith.examples) == 2 * len(PEOPLE)
+    assert len(model.requests) == len(good_run())
+    assert code == EXIT_FINISHED
+    assert named_rows(capsys) == [*SLUGS, "overall"]
+    tops = {each["id"] for each in langsmith.runs.values() if not each.get("parent_run_id")}
+    assert len(tops) == 2 * len(PEOPLE)
+    assert {each["run_id"] for each in langsmith.feedback} == tops
+
+
+def test_a_person_held_twice_whose_interview_broke_is_not_paid_for_again(
+    monkeypatch: pytest.MonkeyPatch, langsmith: CannedLangSmith
+) -> None:
+    twice_over(monkeypatch, langsmith)
+    code, model = run(replies=[RuntimeError(), GOODBYE, GOODBYE, GOODBYE])
+    assert code == EXIT_STOPPED
+    assert model.script == [GOODBYE]

@@ -11,8 +11,9 @@ directory; ``--without-langsmith`` needs no LangSmith key, sends LangSmith
 nothing and traces nothing. Tracing is turned on in code for the interviews
 alone, so the settings that trace a whole process are refused here too.
 
-An interview that breaks leaves the next person's to go on. The marks got so
-far are printed whatever ends the run, Ctrl-C included.
+A person is interviewed at most once a run, however often the data set holds
+them, and an interview that breaks leaves the next person's to go on. The marks
+got so far are printed whatever ends the run, Ctrl-C included.
 
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
@@ -118,15 +119,25 @@ async def _interview_everyone(
     """
     people = {person.slug: person for person in PEOPLE}
     failed = False
+    begun: set[str] = set()
+    measured: dict[str, Measured] = {}
     async with interviews(database_url) as made:
 
         async def measure(slug: str) -> Measured:
             nonlocal failed
+            # A data set can hold a person twice, but what a run may cost counts them once.
+            if slug in measured:
+                return measured[slug]
+            if slug in begun:
+                raise RuntimeError(f"the interview of {slug} broke earlier in this run")
+            begun.add(slug)
             interviewed = await made.interview(people[slug], interviewer, choose)
             case = marked(people[slug], interviewed)
             cases.append(case)
             failed = failed or interviewed.failed
-            return Measured(case, {"profile": interviewed.profile.model_dump(mode="json")})
+            profile = interviewed.profile.model_dump(mode="json")
+            measured[slug] = Measured(case, {"profile": profile})
+            return measured[slug]
 
         if client is None:
             for slug in people:
