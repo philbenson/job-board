@@ -3,6 +3,9 @@
 Invariant: a person sees only leads scored for them. Every row comes through
 a score whose ``person_id`` is the signed-in person's.
 
+Invariant: a job listed on several boards is one lead, and the total counts it
+once. ``job_board.duplicates`` says which of its postings is shown.
+
 Invariant: the order is total, and the same for every row at one moment.
 Highest rank first, by the person's own weights (see ``lead_rank``), then the
 best score, then the order scoring itself uses for the newest postings: newest
@@ -25,7 +28,8 @@ from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.lead_rank import COMPANY, lead_rank
+from job_board.duplicates import leads_of
+from job_board.lead_rank import lead_rank
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
@@ -88,12 +92,13 @@ router = APIRouter()
 def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     """The MAX_LEADS of the person's leads that rank highest, each carrying the count of all."""
     # One statement for the page and the count, so the two always agree. The
-    # window counts every row the filter keeps, before the limit cuts the page.
+    # window counts every row the joins keep, before the limit cuts the page.
+    mine = leads_of(person_id)
     return (
         select(
             Posting.id.label("posting_id"),
             Posting.title,
-            COMPANY.label("company"),
+            Posting.company,
             Posting.location,
             Posting.url,
             Posting.first_published_at.label("published_at"),
@@ -110,12 +115,8 @@ def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tup
             cast(func.round(rank), Integer).label("rank"),
             func.count().over().label("total"),
         )
-        .join(Score, Score.posting_id == Posting.id)
-        .where(
-            Score.person_id == person_id,
-            Score.outcome == "scored",
-            Posting.closed_at.is_(None),
-        )
+        .join(mine, mine.c.posting_id == Posting.id)
+        .join(Score, Score.id == mine.c.score_id)
         .order_by(
             rank.desc(),
             Score.score.desc(),

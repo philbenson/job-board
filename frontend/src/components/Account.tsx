@@ -7,6 +7,7 @@ import {
 } from '@clerk/react'
 import { useCallback, useState } from 'react'
 import { AccountPanel } from './AccountPanel.tsx'
+import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 import { InterviewPanel } from './InterviewPanel.tsx'
 import { LeadsPanel } from './LeadsPanel.tsx'
 import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
@@ -17,9 +18,10 @@ import { ResumePanel } from './ResumePanel.tsx'
 /**
  * Clerk's sign-in button when signed out; its user button, what the backend
  * made of the sign-in, the person's model key, their resume, the interview
- * beside their profile, the weights their leads are ranked by, and the leads
- * when signed in. Until Clerk has loaded neither shows, so the area says it is loading, or that Clerk could
- * not load, rather than standing empty.
+ * beside their profile, the weights their leads are ranked by, the leads, and
+ * what their filters dropped when signed in. Until Clerk has loaded neither
+ * shows, so the area says it is loading, or that Clerk could not load, rather
+ * than standing empty.
  *
  * The page counts the changes the key and resume panels report, and the
  * interview reads itself again for each, so what it says is missing stays
@@ -67,6 +69,7 @@ export function Account() {
         </div>
         <LeadWeightsPanel onSaved={weightsSaved} />
         <LeadsPanel weightSaves={weightSaves} />
+        <FilteredOutPanel />
       </Show>
     </section>
   )

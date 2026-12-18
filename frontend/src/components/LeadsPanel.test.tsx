@@ -20,7 +20,7 @@ const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_YET =
-  'No leads yet. Leads appear once your model key and at least one target title are saved and scoring next runs.'
+  'No leads yet. Leads appear once your model key and at least one target title are saved and scoring next runs. Only postings that match your titles and places are scored; if none appear, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
   'Each lead was rated against your profile as it was when the lead was scored. A change to your profile applies to postings rated after it.'
 const NEWER_FIRST =

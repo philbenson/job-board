@@ -7,7 +7,7 @@ are how much each part of a lead's rank counts, one row for each person who
 changed them.
 
 Revision ID: 8cc49b5d4cb4
-Revises: 48bc4265d5af
+Revises: 50c620da5598
 Create Date: 2026-12-18 16:19:58.140635
 """
 
@@ -18,7 +18,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "8cc49b5d4cb4"
-down_revision: str | Sequence[str] | None = "48bc4265d5af"
+down_revision: str | Sequence[str] | None = "50c620da5598"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

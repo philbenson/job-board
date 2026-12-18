@@ -64,9 +64,6 @@ HYBRID_DAYS = 3  # when a hybrid posting does not say how many
 REMOTE = _mark("1")
 PLACE_UNKNOWN = _mark("0.5")
 
-# The company a lead shows: the posting's, or its board's token without one.
-COMPANY = func.coalesce(Posting.company_name, Posting.board)
-
 
 def _fit() -> Mark:
     return func.coalesce(
@@ -111,7 +108,7 @@ def _names_a_city(cities: Sequence[str]) -> ColumnElement[bool]:
 def _would_move(places: Places) -> ColumnElement[bool]:
     if places.will_relocate:
         return literal(True)
-    return func.lower(COMPANY).in_([company.lower() for company in places.relocate_for])
+    return func.lower(Posting.company).in_([company.lower() for company in places.relocate_for])
 
 
 def _place(places: Places | None) -> Mark:

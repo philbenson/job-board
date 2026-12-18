@@ -1,0 +1,143 @@
+name: deploy to AWS
+
+# Only a person starts this, from the Actions page, so nothing runs or fails
+# before there is an AWS account to deploy to. infra/README.md has the setup.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false  # a deployment cut off halfway leaves a locked state and half a change
+
+jobs:
+  # A job of its own, so that a start that cannot work fails at once, before the
+  # environment asks anyone to approve it.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse any branch but main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Deploy from main: this run was started from $GITHUB_REF."
+            exit 1
+          fi
+
+      - name: Check the repository variables
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          TERRAFORM_STATE_BUCKET: ${{ vars.TERRAFORM_STATE_BUCKET }}
+          ALL_BOARDS: ${{ vars.GREENHOUSE_BOARDS }}${{ vars.LEVER_BOARDS }}${{ vars.ASHBY_BOARDS }}
+        run: |
+          missing=""
+          for name in AWS_DEPLOY_ROLE_ARN AWS_REGION TERRAFORM_STATE_BUCKET; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set these repository variables first, as infra/README.md shows:$missing"
+            exit 1
+          fi
+          if [ -z "$ALL_BOARDS" ]; then
+            echo "::error::Set at least one of the repository variables GREENHOUSE_BOARDS, LEVER_BOARDS and ASHBY_BOARDS: the fetcher does not start without a board."
+            exit 1
+          fi
+
+  deploy:
+    needs: check
+    # The processor the functions run on, so nothing is built by emulation.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    # The deploy role trusts this environment and no other. Adding a required
+    # reviewer to it in the repository's settings makes every deployment wait.
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write  # lets the job ask GitHub for the token that AWS checks
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_INPUT: "false"
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_image_tag: ${{ github.sha }}
+      TF_VAR_fetcher_package: ${{ github.workspace }}/fetcher/fetcher.zip
+      TF_VAR_greenhouse_boards: ${{ vars.GREENHOUSE_BOARDS }}
+      TF_VAR_lever_boards: ${{ vars.LEVER_BOARDS }}
+      TF_VAR_ashby_boards: ${{ vars.ASHBY_BOARDS }}
+      TF_VAR_schedule_time_zone: ${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: fetcher/go.mod
+          cache: false  # what is deployed is built from nothing but this commit
+
+      # The same code gives the same file, byte for byte, so a deployment that
+      # did not change the fetcher leaves its function alone: the commit is kept
+      # out of the program and the file's time is fixed.
+      - name: Build the fetcher
+        working-directory: fetcher
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: arm64
+        run: |
+          go build -trimpath -buildvcs=false -tags lambda.norpc -o bootstrap ./cmd/fetcher-lambda
+          touch -d "2000-01-01T00:00:00Z" bootstrap
+          TZ=UTC zip -X fetcher.zip bootstrap
+
+      # The actions from outside GitHub are pinned by commit, which nobody can move.
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47  # v2.2.1
+        id: registry
+
+      # A tag is never pushed twice, so a second run of the same commit uses the
+      # image the first one pushed.
+      - name: Build and push the functions' image
+        env:
+          IMAGE: ${{ steps.registry.outputs.registry }}/job-board-functions
+        run: |
+          if found=$(aws ecr describe-images --repository-name job-board-functions --image-ids "imageTag=$GITHUB_SHA" 2>&1); then
+            echo "The image of this commit is already in the registry."
+            exit 0
+          elif [[ "$found" != *ImageNotFoundException* ]]; then
+            echo "$found" >&2
+            exit 1
+          fi
+          # Lambda takes a plain image, and refuses one with build records attached.
+          docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
+            --file backend/functions.Dockerfile --tag "$IMAGE:$GITHUB_SHA" --load backend
+          docker push "$IMAGE:$GITHUB_SHA"
+
+      - name: Connect to the state
+        working-directory: infra/app
+        env:
+          STATE_BUCKET: ${{ vars.TERRAFORM_STATE_BUCKET }}
+        run: terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$AWS_REGION"
+
+      - name: Plan
+        working-directory: infra/app
+        run: terraform plan -out="$RUNNER_TEMP/deploy.tfplan"
+
+      # The plan that was just shown, and not a second one. It stays on this
+      # runner: a file kept with the run could be downloaded by anyone.
+      - name: Apply the plan
+        working-directory: infra/app
+        run: terraform apply "$RUNNER_TEMP/deploy.tfplan"

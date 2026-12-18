@@ -70,7 +70,7 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
         text(
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
             "url, content_html, first_published_at, source_updated_at, first_seen_at, "
-            "last_seen_at) VALUES ('greenhouse', :board, 1, 'Staff Engineer', :company, "
+            "last_seen_at) VALUES ('greenhouse', :board, '1', 'Staff Engineer', :company, "
             ":location, 'https://boards.example.com/jobs/1', '<p>Build.</p>', :published, :now, "
             ":now, :now) RETURNING id"
         ),

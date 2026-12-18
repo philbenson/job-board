@@ -14,7 +14,9 @@ HEAD_TABLES = [
     "checkpoint_migrations",
     "checkpoint_writes",
     "checkpoints",
+    "dropped_postings",
     "fetch_runs",
+    "filter_words",
     "interviews",
     "lead_weights",
     "model_keys",
@@ -28,6 +30,7 @@ HEAD_TABLES = [
 # each named by the models' naming convention.
 FETCHER_CONSTRAINTS = [
     "ck_fetch_runs_outcome",
+    "ck_postings_workplace",
     "pk_fetch_runs",
     "pk_postings",
     "uq_postings_source_board_external_id",
@@ -38,6 +41,9 @@ OPEN_POSTINGS_INDEX = (
     "CREATE INDEX ix_postings_open_newest_published ON public.postings USING btree "
     "(first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC) WHERE (closed_at IS NULL)"
 )
+# Finds the postings of one job. A hash index, because its entries are of one
+# size, while an ordinary one refuses a key past about 2,700 bytes.
+JOB_KEY_INDEX = "CREATE INDEX ix_postings_job_key ON public.postings USING hash (job_key)"
 
 
 def query(database_url: str, sql: str) -> list[str]:
@@ -62,7 +68,8 @@ def postings_indexes(database_url: str) -> list[str]:
     return query(
         database_url,
         "SELECT indexdef FROM pg_indexes WHERE tablename = 'postings' "
-        "AND indexname NOT IN ('pk_postings', 'uq_postings_source_board_external_id')",
+        "AND indexname NOT IN ('pk_postings', 'uq_postings_source_board_external_id') "
+        "ORDER BY indexname",
     )
 
 
@@ -98,7 +105,7 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     command.upgrade(config, "head")
     assert recorded_revisions(database_url) == [head]
     assert public_tables(database_url) == HEAD_TABLES
-    assert postings_indexes(database_url) == [OPEN_POSTINGS_INDEX]
+    assert postings_indexes(database_url) == [JOB_KEY_INDEX, OPEN_POSTINGS_INDEX]
     assert fetcher_constraints(database_url) == FETCHER_CONSTRAINTS
 
 

@@ -89,7 +89,7 @@ class Planted:
             ":company, :location, :url, '<p>Build the platform.</p>', :published, :seen, :seen, "
             ":seen, CASE WHEN :closed THEN now() END) RETURNING id",
             board=board,
-            external=secrets.randbelow(10**12),
+            external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
             location=location,
@@ -336,7 +336,7 @@ def test_breaks_every_remaining_tie_by_the_highest_posting_id() -> None:
     # key missing every time.
     rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
     compiled = str(leads_statement(1, rank))
-    order_by = compiled.split("ORDER BY", 1)[1].split("LIMIT", 1)[0].strip()
+    order_by = compiled.rsplit("ORDER BY", 1)[1].split("LIMIT", 1)[0].strip()
 
     assert order_by.endswith("postings.id DESC")
 

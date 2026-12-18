@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -8,23 +9,42 @@ import (
 
 const goodURL = "postgresql://job_board:s3cret@db.example.com:5432/job_board"
 
+var boardSettings = []string{"GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS"}
+
 func environment(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
-func TestLoadReadsBothSettings(t *testing.T) {
+func TestLoadReadsEachSourcesBoards(t *testing.T) {
 	got, err := Load(environment(map[string]string{
 		"DATABASE_URL":      goodURL,
 		"GREENHOUSE_BOARDS": " ottermere , larkspur-ferry,quill_2 ",
+		"LEVER_BOARDS":      "larkspur",
+		"ASHBY_BOARDS":      "quillfeather, ottermere",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got.DatabaseURL != goodURL {
-		t.Errorf("DatabaseURL %q", got.DatabaseURL)
+	want := Settings{
+		DatabaseURL:      goodURL,
+		GreenhouseBoards: []string{"ottermere", "larkspur-ferry", "quill_2"},
+		LeverBoards:      []string{"larkspur"},
+		AshbyBoards:      []string{"quillfeather", "ottermere"}, // a name may be on two sources
 	}
-	if want := []string{"ottermere", "larkspur-ferry", "quill_2"}; !slices.Equal(got.Boards, want) {
-		t.Errorf("Boards %q, want %q", got.Boards, want)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Load gave %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadNeedsBoardsFromOneSourceOnly(t *testing.T) {
+	for _, name := range boardSettings {
+		got, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, name: "ottermere"}))
+		if err != nil {
+			t.Errorf("%s alone: %v", name, err)
+		}
+		if all := slices.Concat(got.GreenhouseBoards, got.LeverBoards, got.AshbyBoards); !slices.Equal(all, []string{"ottermere"}) {
+			t.Errorf("%s alone gave the boards %q", name, all)
+		}
 	}
 }
 
@@ -63,11 +83,16 @@ func TestLoadRefusesABadDatabaseURLByNameWithoutQuotingIt(t *testing.T) {
 	}
 }
 
-func TestLoadRefusesAnEmptyBoardList(t *testing.T) {
-	for _, value := range []string{"", "  ", ","} {
-		_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "GREENHOUSE_BOARDS": value}))
-		if err == nil || !strings.Contains(err.Error(), "GREENHOUSE_BOARDS") {
-			t.Errorf("GREENHOUSE_BOARDS=%q: error %v, want one naming the setting", value, err)
+func TestLoadRefusesNoBoardsAtAllNamingEverySetting(t *testing.T) {
+	for _, value := range []string{"", "  "} {
+		_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "GREENHOUSE_BOARDS": value, "ASHBY_BOARDS": value}))
+		if err == nil {
+			t.Fatalf("Load accepted %q for every list", value)
+		}
+		for _, name := range boardSettings {
+			if !strings.Contains(err.Error(), name) {
+				t.Errorf("the message %q does not name %s", err, name)
+			}
 		}
 	}
 }
@@ -79,30 +104,33 @@ func TestLoadRefusesABadBoardTokenQuotingIt(t *testing.T) {
 		"a leading hyphen":    "-ottermere",
 		"a space inside":      "otter mere",
 		"an empty entry":      "ottermere,,larkspur",
+		"only empty entries":  ",",
 		"over 100 characters": strings.Repeat("a", 101),
 	}
 	for name, value := range cases {
-		t.Run(name, func(t *testing.T) {
-			_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "GREENHOUSE_BOARDS": value}))
-			if err == nil {
-				t.Fatal("Load accepted it")
-			}
-			message := err.Error()
-			if !strings.Contains(message, "GREENHOUSE_BOARDS") || !strings.Contains(message, `^[a-z0-9][a-z0-9_-]{0,99}$`) {
-				t.Errorf("the message %q does not name the setting and the pattern", message)
-			}
-			if bad := strings.Split(value, ",")[0]; name != "an empty entry" && !strings.Contains(message, `"`+bad+`"`) {
-				t.Errorf("the message %q does not quote the token", message)
-			}
-		})
+		for _, setting := range boardSettings {
+			t.Run(setting+" "+name, func(t *testing.T) {
+				_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, setting: value}))
+				if err == nil {
+					t.Fatal("Load accepted it")
+				}
+				message := err.Error()
+				if !strings.Contains(message, setting) || !strings.Contains(message, `^[a-z0-9][a-z0-9_-]{0,99}$`) {
+					t.Errorf("the message %q does not name the setting and the pattern", message)
+				}
+				if bad := strings.Split(value, ",")[0]; !strings.Contains(name, "empty") && !strings.Contains(message, `"`+bad+`"`) {
+					t.Errorf("the message %q does not quote the token", message)
+				}
+			})
+		}
 	}
 }
 
 func TestLoadAcceptsATokenOfExactlyOneHundredCharacters(t *testing.T) {
 	token := strings.Repeat("a", 100)
 	got, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "GREENHOUSE_BOARDS": token}))
-	if err != nil || !slices.Equal(got.Boards, []string{token}) {
-		t.Errorf("Load gave %q and %v", got.Boards, err)
+	if err != nil || !slices.Equal(got.GreenhouseBoards, []string{token}) {
+		t.Errorf("Load gave %q and %v", got.GreenhouseBoards, err)
 	}
 }
 
@@ -116,6 +144,11 @@ func TestLoadRefusesABoardNamedTwice(t *testing.T) {
 func TestLoadReportsEverySettingThatIsWrong(t *testing.T) {
 	_, err := Load(environment(map[string]string{}))
 	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") || !strings.Contains(err.Error(), "GREENHOUSE_BOARDS") {
-		t.Errorf("error %v, want both settings named", err)
+		t.Errorf("error %v, want the database and the boards named", err)
+	}
+
+	_, err = Load(environment(map[string]string{"DATABASE_URL": goodURL, "LEVER_BOARDS": "Larkspur", "ASHBY_BOARDS": "Quill"}))
+	if err == nil || !strings.Contains(err.Error(), `"Larkspur"`) || !strings.Contains(err.Error(), `"Quill"`) {
+		t.Errorf("error %v, want both bad boards quoted", err)
 	}
 }

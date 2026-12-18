@@ -12,11 +12,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import Row, Select, and_, exists, select
+from sqlalchemy import Row, Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.duplicates import still_to_be_rated
 from job_board.model_errors import PROVIDER
-from job_board.models import ModelKey, Person, Posting, ProfileRow, Score
+from job_board.models import ModelKey, Person, Posting, ProfileRow
 from job_board.profiles import Profile, stored_profile
 
 log = logging.getLogger(__name__)
@@ -79,25 +80,35 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
 
 
 async def unscored_postings(
-    session: AsyncSession, person_id: int, limit: int
-) -> Sequence[Row[int, str, str | None, str | None, str | None]]:
-    """The newest open postings this person has no score for, at most ``limit``.
+    session: AsyncSession, person_id: int
+) -> Sequence[Row[int, str, str, str | None, str | None, str, str, str, bool]]:
+    """Every open posting left to rate for this person, newest first, without its description.
+
+    Each comes with the four values ``job_board.duplicates.one_board_each``
+    reads: of a job listed on several boards, every posting left is here.
 
     Newest by when the source first published them; postings without that date
     come after every dated one. Ties fall to the newest first seen, then the
     highest id, so the order is total and a batch never depends on chance.
     """
-    scored = exists().where(Score.person_id == person_id, Score.posting_id == Posting.id)
+    left = still_to_be_rated(person_id)
     rows = await session.execute(
         select(
-            Posting.id, Posting.title, Posting.company_name, Posting.location, Posting.content_html
+            Posting.id,
+            Posting.title,
+            Posting.company,
+            Posting.location,
+            Posting.workplace,
+            left.c.job_key,
+            left.c.source,
+            left.c.board,
+            left.c.fresh,
         )
-        .where(Posting.closed_at.is_(None), ~scored)
+        .join(left, left.c.posting_id == Posting.id)
         .order_by(
             Posting.first_published_at.desc().nulls_last(),
             Posting.first_seen_at.desc(),
             Posting.id.desc(),
         )
-        .limit(limit)
     )
     return rows.all()

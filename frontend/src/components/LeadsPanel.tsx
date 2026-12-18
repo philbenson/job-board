@@ -149,7 +149,9 @@ export function LeadsPanel({ weightSaves = 0 }: { weightSaves?: number }) {
         (loaded.leads.length === 0 ? (
           <p>
             No leads yet. Leads appear once your model key and at least one
-            target title are saved and scoring next runs.
+            target title are saved and scoring next runs. Only postings that
+            match your titles and places are scored; if none appear, try a
+            shorter or more common title.
           </p>
         ) : (
           <LeadList leads={loaded.leads} total={loaded.total} />

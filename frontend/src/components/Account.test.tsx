@@ -133,7 +133,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights and the leads when signed in', () => {
+  it('shows the resume, then the interview and the profile, then the weights, the leads and what was filtered out when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -141,12 +141,13 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-5)).toEqual([
+    expect(headings.slice(-6)).toEqual([
       'Resume',
       'Interview',
       'Your profile',
       'How your leads are ranked',
       'Your leads',
+      'Filtered out',
     ])
   })
 
@@ -296,5 +297,6 @@ describe('Account', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your profile' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your leads' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Filtered out' })).not.toBeInTheDocument()
   })
 })
