@@ -34,11 +34,27 @@ def test_collapses_whitespace() -> None:
     assert plain_text("  one\n\n\ttwo  <br>  three&nbsp; four ") == "one two three four"
 
 
-def test_cuts_the_description_to_its_limit() -> None:
-    long = "<p>" + "word " * MAX_DESCRIPTION_CHARACTERS + "</p>"
-    text = plain_text(long)
+def test_keeps_the_start_and_the_end_of_a_description_that_is_too_long() -> None:
+    start, middle, end = "s" * 4500, "m" * 4000, "e" * 1500
+    text = plain_text(f"<p>{start}{middle}{end}</p>")
+    assert text == f"{start} [part of the description is left out here] {end}"
     assert len(text) == MAX_DESCRIPTION_CHARACTERS
-    assert text.startswith("word word")
+
+
+def test_keeps_a_description_of_the_longest_length_whole() -> None:
+    longest = "d" * MAX_DESCRIPTION_CHARACTERS
+    assert plain_text(longest) == longest
+    assert "left out here" in plain_text(longest + "d")
+
+
+def test_reads_the_pay_and_the_office_days_in_the_last_paragraph_of_a_long_posting() -> None:
+    closing = "The base pay range is $150,000 to $180,000 a year. Three days a week in the office."
+    html = "<p>We make maps for ferries.</p>" * 240 + f"<p>{closing}</p>"
+    text = posting_text(
+        title="Engineer", company="Example Co", location="Fairview", content_html=html
+    )
+    assert text.endswith(closing)
+    assert "Description: We make maps for ferries. We make" in text
 
 
 def test_gives_the_title_company_location_and_description() -> None:
