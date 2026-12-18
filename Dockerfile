@@ -5,8 +5,14 @@
 #
 # The same image migrates a database, with `alembic upgrade head` as its command.
 # Every setting is read when the container starts; none is in the image.
+#
+# Each base image is named by its tag, for the reader, and its digest, which is
+# what is used: a tag is rebuilt when Debian updates, and the host must build
+# from what the tests ran on. So a security update takes a commit here, with the
+# digest `docker buildx imagetools inspect <image>:<tag>` prints. Python's is
+# written twice and must match.
 
-FROM node:24.24.0-trixie-slim AS pages
+FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS pages
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -18,9 +24,9 @@ COPY frontend/ ./
 ARG VITE_CLERK_PUBLISHABLE_KEY=""
 RUN npm run build
 
-FROM ghcr.io/astral-sh/uv:0.11.4 AS uv
+FROM ghcr.io/astral-sh/uv:0.11.4@sha256:5164bf84e7b4e2e08ce0b4c66b4a8c996a286e6959f72ac5c6e0a3c80e8cb04a AS uv
 
-FROM python:3.14.11-slim-trixie AS service
+FROM python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS service
 COPY --from=uv /uv /usr/local/bin/uv
 # The final stage starts from this same Python, so the environment made here
 # works there unchanged. Copied rather than linked files leave the cache behind.
@@ -36,7 +42,7 @@ COPY backend/src/ src/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
-FROM python:3.14.11-slim-trixie
+FROM python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 # A fixed number, so a host can require it. The account owns nothing, has no
 # home and no shell, and every file below belongs to root: the service can read
 # its own code and never rewrite it.
