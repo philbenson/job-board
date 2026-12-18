@@ -1,3 +1,5 @@
+import json
+import logging
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -12,6 +14,8 @@ from settings_for_tests import make_settings
 from sqlalchemy import create_engine, text
 
 from job_board.app import create_app
+from job_board.lead_rank import lead_rank
+from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
@@ -50,12 +54,19 @@ class Planted:
             found: int = connection.execute(text(sql), values).scalar_one()
         return found
 
-    def person(self) -> Reader:
+    def person(self, profile: dict[str, Any] | None = None) -> Reader:
         clerk_user_id = f"user_{secrets.token_hex(12)}"
         person_id = self._one(
             "INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id", user=clerk_user_id
         )
         self.people.append(person_id)
+        if profile is not None:
+            self._one(
+                "INSERT INTO profiles (person_id, document) "
+                "VALUES (:person, CAST(:document AS jsonb)) RETURNING person_id",
+                person=person_id,
+                document=json.dumps(profile),
+            )
         token = signed(claims(sub=clerk_user_id))
         return Reader(person_id, {"Authorization": f"Bearer {token}"})
 
@@ -99,17 +110,22 @@ class Planted:
         reason: str | None = "A fair match.",
         outcome: str = "scored",
         scored_at: datetime = LATER,
+        **details: Any,
     ) -> None:
+        """One rating; with no details it is one made before they were asked for."""
+        columns = "".join(f", {name}" for name in details)
+        values = "".join(f", :{name}" for name in details)
         self._one(
-            "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, scored_at) "
-            "VALUES (:person, :posting, :outcome, :score, :reason, 'a-model', :scored_at) "
-            "RETURNING id",
+            "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, scored_at"
+            f"{columns}) VALUES (:person, :posting, :outcome, :score, :reason, 'a-model', "
+            f":scored_at{values}) RETURNING id",
             person=reader.id,
             posting=posting_id,
             outcome=outcome,
             score=score,
             reason=reason,
             scored_at=scored_at,
+            **details,
         )
 
     def remove(self) -> None:
@@ -193,45 +209,133 @@ async def test_leaves_out_unreadable_ratings_and_closed_postings(planted: Plante
     assert body["total"] == 1
 
 
-async def test_orders_best_first_then_newest_published_then_newest_seen_then_highest_id(
+async def test_orders_by_rank_then_score_then_newest_published_then_newest_seen_then_highest_id(
     planted: Planted,
 ) -> None:
     reader = planted.person()
+    # A future date earns the same newness as today's, so with nothing else to
+    # tell them apart these dated postings tie on rank whenever the test runs.
+    today = datetime.now(UTC) + timedelta(days=1)
     # Planted out of order, so the answer's order cannot be the order of
     # insertion, and each one seen later has the lower id, so only the time
     # seen can put it first.
     undated_seen_later = planted.posting(published=None, seen=LATER)
-    seen_later = planted.posting(published=START, seen=LATER)
-    worst_and_newest = planted.posting(published=LATER + timedelta(days=1))
+    seen_later = planted.posting(published=today, seen=LATER)
+    least_fit = planted.posting(published=today + timedelta(days=9))
     undated = planted.posting(published=None, seen=START)
-    lower_id = planted.posting(published=START, seen=START)
-    newest = planted.posting(published=LATER)
-    higher_id = planted.posting(published=START, seen=START)
-    best_and_undated = planted.posting(published=None)
-    planted.score(reader, best_and_undated, score=5)
-    planted.score(reader, worst_and_newest, score=1)
+    lower_id = planted.posting(published=today, seen=START)
+    lower_score = planted.posting(published=today + timedelta(days=9))
+    newest = planted.posting(published=today + timedelta(days=1))
+    higher_id = planted.posting(published=today, seen=START)
+    best_fit = planted.posting(published=today, seen=START - timedelta(days=9))
+    planted.score(reader, best_fit, score=3, fit=90)
+    planted.score(reader, lower_score, score=2, fit=50)
+    planted.score(reader, least_fit, score=5, fit=0)
     for posting in (undated, lower_id, newest, undated_seen_later, higher_id, seen_later):
-        planted.score(reader, posting, score=3)
+        planted.score(reader, posting, score=3, fit=50)
 
     body = await leads_for(planted, reader)
 
-    assert [lead["posting_id"] for lead in body["leads"]] == [
-        best_and_undated,
-        newest,
-        seen_later,
-        higher_id,
-        lower_id,
-        undated_seen_later,
-        undated,
-        worst_and_newest,
+    # Fit, newness, pay, place: 35 x fit + 25 + 15 x 0.4 + 15 x 0.5, over 90.
+    assert [(lead["posting_id"], lead["rank"]) for lead in body["leads"]] == [
+        (best_fit, 78),
+        (newest, 62),
+        (seen_later, 62),
+        (higher_id, 62),
+        (lower_id, 62),
+        (lower_score, 62),
+        (undated_seen_later, 44),
+        (undated, 44),
+        (least_fit, 43),
     ]
+
+
+async def test_an_old_score_takes_its_place_among_new_ratings(planted: Planted) -> None:
+    reader = planted.person()
+    below, old, above = planted.posting(), planted.posting(), planted.posting()
+    planted.score(reader, below, score=4, fit=74)
+    planted.score(reader, old, score=4)  # stands in for a fit of 75
+    planted.score(reader, above, score=4, fit=76)
+
+    body = await leads_for(planted, reader)
+
+    assert [(lead["posting_id"], lead["fit"]) for lead in body["leads"]] == [
+        (above, 76),
+        (old, None),
+        (below, 74),
+    ]
+
+
+async def test_ranks_by_the_persons_own_pay_and_places(planted: Planted) -> None:
+    places = {
+        "remote_ok": True,
+        "offices": [{"city": "Fairview", "days_a_week": 3}],
+        "states": [],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    paid_for = planted.person({"pay": {"floor_usd": 100_000, "ask_usd": 140_000}})
+    placed = planted.person({"places": places})
+    high_pay = planted.posting(location="Lakeside, OH")
+    near = planted.posting(location="Fairview, OH")
+    for reader in (paid_for, placed):
+        planted.score(reader, high_pay, fit=50, workplace="hybrid", posted_pay_high=150_000)
+        planted.score(reader, near, fit=50, workplace="hybrid", posted_pay_high=90_000)
+
+    for reader, best_first in ((paid_for, [high_pay, near]), (placed, [near, high_pay])):
+        body = await leads_for(planted, reader)
+        assert [lead["posting_id"] for lead in body["leads"]] == best_first
+
+
+async def test_a_persons_weights_order_their_own_leads_and_nobody_elses(planted: Planted) -> None:
+    tuned, untouched = planted.person(), planted.person()
+    best_fit = planted.posting(published=None)
+    newest = planted.posting(published=datetime.now(UTC))
+    for reader in (tuned, untouched):
+        planted.score(reader, best_fit, score=5, fit=90)
+        planted.score(reader, newest, score=3, fit=45)
+    before = await leads_for(planted, untouched)
+
+    async with client_for(planted.database_url) as client:
+        saved = await client.put(
+            "/lead-weights",
+            headers=tuned.headers,
+            json={"fit": 100, "newness": 0, "pay": 0, "place": 0},
+        )
+        assert saved.status_code == 200
+    theirs = await leads_for(planted, tuned)
+
+    # By the defaults the newest is first: 35 x 0.45 + 25 against 35 x 0.9 + 25 x 0.35.
+    assert [lead["posting_id"] for lead in before["leads"]] == [newest, best_fit]
+    assert [(lead["posting_id"], lead["rank"]) for lead in theirs["leads"]] == [
+        (best_fit, 90),
+        (newest, 45),
+    ]
+    assert await leads_for(planted, untouched) == before
+
+
+async def test_lists_the_leads_of_someone_whose_profile_cannot_be_read(
+    planted: Planted, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="job_board.leads")
+    reader = planted.person({"pay": {"floor_usd": 98_765, "ask_usd": "plenty"}})
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    body = await leads_for(planted, reader)
+
+    assert [lead["posting_id"] for lead in body["leads"]] == [posting]
+    said = [record.getMessage() for record in caplog.records if record.name == "job_board.leads"]
+    assert said == [f"person {reader.id}: profile unreadable, leads ranked without it"]
+    assert "98765" not in caplog.text and "plenty" not in caplog.text
 
 
 def test_breaks_every_remaining_tie_by_the_highest_posting_id() -> None:
     # Read from the statement, not from an answer: at these sizes PostgreSQL
     # may happen to list ties by id anyway, so no planted rows could show the
     # key missing every time.
-    compiled = str(leads_statement(1))
+    rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
+    compiled = str(leads_statement(1, rank))
     order_by = compiled.split("ORDER BY", 1)[1].split("LIMIT", 1)[0].strip()
 
     assert order_by.endswith("postings.id DESC")
@@ -271,13 +375,29 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
         url="https://boards.example.com/jobs/8",
         published=None,
     )
-    planted.score(reader, named, score=5, reason="Right on target.", scored_at=LATER)
     planted.score(
-        reader, unnamed, score=4, reason="A close match.", scored_at=LATER + timedelta(hours=1)
+        reader,
+        named,
+        score=5,
+        reason="Right on target.",
+        scored_at=LATER,
+        fit=92,
+        matches=["Eight years of Go", "Led a platform team"],
+        gaps=[],
+        pay_ask=210_000,
+        posted_pay_low=180_000,
+        posted_pay_high=220_000,
+        workplace="hybrid",
+        office_days=2,
+    )
+    planted.score(
+        reader, unnamed, score=2, reason="A stretch.", scored_at=LATER + timedelta(hours=1)
     )
 
     body = await leads_for(planted, reader)
 
+    # The rank moves with the day, so it is checked where its arithmetic is.
+    assert all(isinstance(lead.pop("rank"), int) for lead in body["leads"])
     assert [with_times_read(lead) for lead in body["leads"]] == [
         {
             "posting_id": named,
@@ -289,6 +409,13 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "score": 5,
             "reason": "Right on target.",
             "scored_at": LATER,
+            "fit": 92,
+            "matches": ["Eight years of Go", "Led a platform team"],
+            "gaps": [],
+            "pay_ask": 210_000,
+            "posted_pay_low": 180_000,
+            "posted_pay_high": 220_000,
+            "workplace": "hybrid",
         },
         {
             "posting_id": unnamed,
@@ -297,9 +424,16 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "location": None,
             "url": "https://boards.example.com/jobs/8",
             "published_at": None,
-            "score": 4,
-            "reason": "A close match.",
+            "score": 2,
+            "reason": "A stretch.",
             "scored_at": LATER + timedelta(hours=1),
+            "fit": None,
+            "matches": None,
+            "gaps": None,
+            "pay_ask": None,
+            "posted_pay_low": None,
+            "posted_pay_high": None,
+            "workplace": None,
         },
     ]
     assert body["total"] == 2

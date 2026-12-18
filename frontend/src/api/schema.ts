@@ -577,6 +577,9 @@ export interface components {
         /**
          * Lead
          * @description One open posting scored for the person: enough to judge it and follow the link.
+         *
+         *     The details from ``fit`` to ``workplace`` are each null when the rating
+         *     has none: every one of them on a rating made before they were asked for.
          */
         Lead: {
             /** Posting Id */
@@ -600,6 +603,25 @@ export interface components {
              * Format: date-time
              */
             scored_at: string;
+            /** Fit */
+            fit: number | null;
+            /** Matches */
+            matches: string[] | null;
+            /** Gaps */
+            gaps: string[] | null;
+            /** Pay Ask */
+            pay_ask: number | null;
+            /** Posted Pay Low */
+            posted_pay_low: number | null;
+            /** Posted Pay High */
+            posted_pay_high: number | null;
+            /** Workplace */
+            workplace: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Rank
+             * @description The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ.
+             */
+            rank: number;
         };
         /**
          * LeadWeights
@@ -639,7 +661,7 @@ export interface components {
         };
         /**
          * Leads
-         * @description A page of the person's leads, best first, and how many they have in all.
+         * @description A page of the person's leads, highest rank first, and how many they have in all.
          */
         Leads: {
             /** Leads */

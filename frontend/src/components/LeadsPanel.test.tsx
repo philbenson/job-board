@@ -36,8 +36,17 @@ const PLATFORM_LEAD = {
   score: 5,
   reason: 'Right on target.',
   scored_at: '2026-09-02T12:00:00Z',
+  fit: 92,
+  matches: ['Eight years of Go', 'Led a platform team'],
+  gaps: ['No Kubernetes'],
+  pay_ask: 210_000,
+  posted_pay_low: 180_000,
+  posted_pay_high: 220_000,
+  workplace: 'hybrid',
+  rank: 87,
 } satisfies Lead
 
+// Rated before the details were asked for, so it has none.
 const STAFF_ENGINEER = {
   posting_id: 8,
   title: 'Staff Engineer',
@@ -48,6 +57,14 @@ const STAFF_ENGINEER = {
   score: 4,
   reason: 'A close match.',
   scored_at: '2026-09-03T12:00:00Z',
+  fit: null,
+  matches: null,
+  gaps: null,
+  pay_ask: null,
+  posted_pay_low: null,
+  posted_pay_high: null,
+  workplace: null,
+  rank: 41,
 } satisfies Lead
 
 // A body the contract allows, typed so it changes when the backend's does.
