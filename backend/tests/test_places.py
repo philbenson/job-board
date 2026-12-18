@@ -157,6 +157,29 @@ def test_leaves_out_a_place_that_is_clearly_somewhere_else(places: Places, locat
     assert not place_suits(places, "Example Co", location)
 
 
+@pytest.mark.parametrize(
+    "places",
+    [REMOTE_IN_MA, answer(remote=True), NEW_YORK_OR_REMOTE],
+    ids=["another state", "no state given", "an office elsewhere"],
+)
+def test_a_posting_marked_remote_is_remote_whatever_office_its_place_names(places: Places) -> None:
+    # A source that marks the way of working apart writes the team's city here.
+    assert place_suits(places, "Example Co", "Texas - Austin", "remote")
+
+
+@pytest.mark.parametrize("workplace", ["hybrid", "on-site", None])
+def test_any_other_mark_leaves_the_place_to_speak_for_itself(workplace: str | None) -> None:
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "Texas - Austin", workplace)
+    assert place_suits(REMOTE_IN_MA, "Example Co", "Remote - US", workplace)
+
+
+def test_a_posting_marked_remote_is_still_held_to_the_places_it_is_limited_to() -> None:
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "Texas", "remote")
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "London, UK", "remote")
+    # One offer of the list suits, and the mark speaks for all of them.
+    assert place_suits(REMOTE_IN_MA, "Example Co", "Texas; Chicago, IL", "remote")
+
+
 def test_keeps_every_place_for_someone_who_would_move() -> None:
     assert place_suits(answer("New York", moves=True), None, "Berlin, Germany")
 

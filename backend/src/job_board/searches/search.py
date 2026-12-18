@@ -27,11 +27,13 @@ class Search:
     titles: TitleSearch = field(repr=False)
     places: Places | None = field(repr=False)
 
-    def outside(self, title: str, company: str | None, location: str | None) -> Outside | None:
+    def outside(
+        self, title: str, company: str | None, location: str | None, workplace: str | None
+    ) -> Outside | None:
         """Why a posting is outside this search, or None when it is inside."""
         if not self.titles.finds(title):
             return "title"
-        if self.places is not None and not place_suits(self.places, company, location):
+        if self.places is not None and not place_suits(self.places, company, location, workplace):
             return "place"
         return None
 

@@ -1,15 +1,17 @@
 """Which postings a batch rates: the newest in the person's search that their checks keep.
 
 A posting outside their search, by its title or its place, is counted and not
-recorded: that is most of every board.
+recorded: that is most of every board. A job on several boards is judged by the
+one posting it would be rated by, so a job that only a later board marks remote
+can be left out by the place the first board gives.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
-open postings without a score, inside their search, that the checks drop today.
-A posting they let back has no row and can be picked; one already scored is
-never dropped.
+open postings still to be rated, inside their search, that the checks drop
+today. A posting they let back has no row and can be picked; one already scored
+is never dropped.
 
 What it costs: every open title is read and judged on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000
@@ -53,6 +55,8 @@ class ChosenPosting:
     title: str
     company_name: str | None
     location: str | None
+    workplace: str | None
+    pay_summary: str | None
     content_html: str | None = field(repr=False)
 
 
@@ -78,7 +82,7 @@ def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Dr
 
 
 async def open_heads(session: AsyncSession, person_id: int) -> list[PostingHead]:
-    """Every open posting the person has no score for, newest first."""
+    """Every open posting still to be rated for this person, newest first."""
     return [PostingHead(*row) for row in await unscored_postings(session, person_id)]
 
 
@@ -90,7 +94,7 @@ def within_search(
     inside: list[PostingHead] = []
     outside: Counter[Outside] = Counter()
     for posting in postings:
-        reason = search.outside(posting.title, posting.company, posting.place)
+        reason = search.outside(posting.title, posting.company, posting.place, posting.workplace)
         if reason is None:
             inside.append(posting)
         else:
@@ -142,11 +146,22 @@ async def select_batch(
     await _record(session, person_id, drops)
     chosen = [head for head in heads if head.id not in drops][:limit]
     rows = await session.execute(
-        select(Posting.id, Posting.content_html).where(Posting.id.in_([head.id for head in chosen]))
+        select(Posting.id, Posting.pay_summary, Posting.content_html).where(
+            Posting.id.in_([head.id for head in chosen])
+        )
     )
-    descriptions = {posting_id: content_html for posting_id, content_html in rows}
+    bodies = {
+        posting_id: (pay_summary, content_html) for posting_id, pay_summary, content_html in rows
+    }
     postings = [
-        ChosenPosting(head.id, head.title, head.company, head.place, descriptions.get(head.id))
+        ChosenPosting(
+            head.id,
+            head.title,
+            head.company,
+            head.place,
+            head.workplace,
+            *bodies.get(head.id, (None, None)),
+        )
         for head in chosen
     ]
     return Selection(postings, outside)

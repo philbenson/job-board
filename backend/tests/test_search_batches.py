@@ -79,7 +79,7 @@ async def add_postings(engine: AsyncEngine, postings: Iterable[Posting]) -> None
             ),
             [
                 {
-                    "number": number,
+                    "number": str(number),
                     "title": title,
                     "place": place,
                     "published": START + timedelta(days=number),

@@ -48,10 +48,11 @@ func answer(body []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(body) }
 }
 
-// harness is a Runner wired to a stand-in feed and the test database, with its
-// log captured. Both tables are emptied when the test ends.
+// harness is a Runner wired to a stand-in for Greenhouse and the test database,
+// with its log captured. Both tables are emptied when the test ends.
 type harness struct {
 	runner *Runner
+	client greenhouse.Client
 	feeds  feeds
 	log    *bytes.Buffer
 	conn   *pgx.Conn
@@ -70,8 +71,8 @@ func newHarness(t *testing.T) *harness {
 	}
 	h := &harness{feeds: feeds{}, log: &bytes.Buffer{}, conn: conn}
 	server := httptest.NewServer(h.feeds)
+	h.client = greenhouse.Client{BaseURL: server.URL}
 	h.runner = &Runner{
-		Feed:  &greenhouse.Client{BaseURL: server.URL},
 		Store: s,
 		Log:   slog.New(slog.NewTextHandler(h.log, nil)),
 	}
@@ -84,6 +85,11 @@ func newHarness(t *testing.T) *harness {
 		_ = conn.Close(ctx)
 	})
 	return h
+}
+
+// greenhouse is these Greenhouse boards, read from the stand-in.
+func (h *harness) greenhouse(boards ...string) Source {
+	return Source{Name: greenhouse.Source, Feed: h.client, Boards: boards}
 }
 
 // useStore replaces the runner's store with one connected to databaseURL.
@@ -147,7 +153,7 @@ func TestARunOverTheFixtureStoresItsPostingsAndASucceededRun(t *testing.T) {
 	h := newHarness(t)
 	h.feeds["ottermere"] = answer(fixture)
 
-	if ok := h.runner.Boards(context.Background(), []string{"ottermere"}); !ok {
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
 		t.Errorf("Boards reported a failure; log:\n%s", h.log)
 	}
 
@@ -175,32 +181,34 @@ func TestAFailedBoardKeepsItsPostingsAndRecordsWhy(t *testing.T) {
 		{name: "malformed JSON", failure: "decode", answer: answer([]byte(`{"jobs": [`))},
 		{name: "an invalid posting", failure: "invalid-posting", detail: "posting=1 check=title",
 			answer: answer([]byte(`{"jobs": [{"id": 1, "title": " ", "absolute_url": "https://jobs.example.com/1", "updated_at": "2026-11-01T00:00:00Z"}]}`))},
+		{name: "a posting whose id is refused", failure: "invalid-posting", detail: "position=1 check=id",
+			answer: answer([]byte(`{"jobs": [{"id": -1}]}`))},
 		{name: "a body over the cap", failure: "too-large", answer: answer(fixture),
-			adjust: func(t *testing.T, h *harness) { h.runner.Feed.MaxBodyBytes = int64(len(fixture)) - 1 }},
+			adjust: func(t *testing.T, h *harness) { h.client.MaxBodyBytes = int64(len(fixture)) - 1 }},
 		{name: "a server that never answers", failure: "request", detail: "timed_out=true",
 			answer: func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
-			adjust: func(t *testing.T, h *harness) { h.runner.Feed.Timeout = 50 * time.Millisecond }},
+			adjust: func(t *testing.T, h *harness) { h.client.Timeout = 50 * time.Millisecond }},
 		{name: "a server that hangs up", failure: "request", detail: "timed_out=false",
 			answer: func(w http.ResponseWriter, r *http.Request) { panic(http.ErrAbortHandler) }},
 		{name: "a row the write cannot lock in time", failure: "database", detail: "condition=55P03",
 			answer: answer(fixture),
 			adjust: func(t *testing.T, h *harness) {
 				h.useStore(t, withParameter(t, testdb.URL(), "lock_timeout", "100"))
-				holdRow(t, 1001)
+				holdRow(t, "1001")
 			}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)
 			h.feeds["ottermere"] = answer(fixture)
-			h.runner.Boards(context.Background(), []string{"ottermere"})
+			h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
 			before := h.postings(t, "ottermere")
 
 			h.feeds["ottermere"] = c.answer
 			if c.adjust != nil {
 				c.adjust(t, h)
 			}
-			if ok := h.runner.Boards(context.Background(), []string{"ottermere"}); ok {
+			if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); ok {
 				t.Error("Boards reported success")
 			}
 
@@ -219,12 +227,34 @@ func TestAFailedBoardKeepsItsPostingsAndRecordsWhy(t *testing.T) {
 	}
 }
 
+func TestABoardWithNoPostingsIsRecordedAsEmptyAndClosesWhatItNoLongerLists(t *testing.T) {
+	h := newHarness(t)
+	h.feeds["ottermere"] = answer(fixture)
+	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
+
+	h.feeds["ottermere"] = answer([]byte(`{"jobs": []}`))
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+
+	want := []string{"ottermere succeeded - 3/3/0", "ottermere empty - 0/0/3"}
+	if got := h.runs(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+	if open := h.strings(t, "SELECT external_id FROM postings WHERE closed_at IS NULL"); len(open) != 0 {
+		t.Errorf("postings %q are still open", open)
+	}
+	if line := h.log.String(); !strings.Contains(line, `level=WARN msg="board fetched" source=greenhouse board=ottermere outcome=empty seen=0 new=0 closed=3`) {
+		t.Errorf("log %q does not warn of the empty board", line)
+	}
+}
+
 func TestAPostingWithANULCharacterIsStoredWithoutIt(t *testing.T) {
 	h := newHarness(t)
 	// PostgreSQL refuses the NUL character in text; the feed's decoding strips it.
 	h.feeds["ottermere"] = answer([]byte(`{"jobs": [{"id": 1, "title": "Engineer\u0000", "absolute_url": "https://jobs.example.com/1", "content": "&lt;p&gt;Hi\u0000&lt;/p&gt;", "updated_at": "2026-11-01T00:00:00Z"}]}`))
 
-	if ok := h.runner.Boards(context.Background(), []string{"ottermere"}); !ok {
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
 		t.Errorf("Boards reported a failure; log:\n%s", h.log)
 	}
 
@@ -241,7 +271,7 @@ func TestOneBoardFailingNeverStopsAnother(t *testing.T) {
 	h.feeds["larkspur"] = func(w http.ResponseWriter, r *http.Request) { http.Error(w, "oops", http.StatusBadGateway) }
 	h.feeds["ottermere"] = answer(fixture)
 
-	if ok := h.runner.Boards(context.Background(), []string{"larkspur", "ottermere"}); ok {
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("larkspur", "ottermere")); ok {
 		t.Error("Boards reported success")
 	}
 
@@ -264,7 +294,7 @@ func TestAnInterruptedRunRecordsTheBoardItWasOnAndStartsNoOther(t *testing.T) {
 	}
 	h.feeds["ottermere"] = answer(fixture)
 
-	if ok := h.runner.Boards(ctx, []string{"larkspur", "ottermere"}); ok {
+	if ok := h.runner.Boards(ctx, h.greenhouse("larkspur", "ottermere")); ok {
 		t.Error("Boards reported success")
 	}
 
@@ -293,7 +323,7 @@ func TestADroppedConnectionFailsOnlyTheBoardInHand(t *testing.T) {
 	}
 	h.feeds["ottermere"] = answer(fixture)
 
-	if ok := h.runner.Boards(context.Background(), []string{"larkspur", "ottermere"}); ok {
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("larkspur", "ottermere")); ok {
 		t.Error("Boards reported success")
 	}
 
@@ -312,9 +342,9 @@ func TestADroppedConnectionFailsOnlyTheBoardInHand(t *testing.T) {
 func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 	h := newHarness(t)
 	h.feeds["ottermere"] = answer(fixture)
-	h.runner.Boards(context.Background(), []string{"ottermere"})
+	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
 	before := h.postings(t, "ottermere")
-	holdRow(t, 1001) // so the next write waits inside its transaction
+	holdRow(t, "1001") // so the next write waits inside its transaction
 
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
@@ -323,7 +353,7 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 		defer close(waited)
 		interruptOnceWaiting(t, interrupt)
 	}()
-	ok := h.runner.Boards(ctx, []string{"ottermere"})
+	ok := h.runner.Boards(ctx, h.greenhouse("ottermere"))
 	<-waited
 
 	if ok {
@@ -340,7 +370,7 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 
 // holdRow locks one posting's row from a connection of its own until the test
 // ends, so any write that touches it waits.
-func holdRow(t *testing.T, externalID int64) {
+func holdRow(t *testing.T, externalID string) {
 	t.Helper()
 	ctx := context.Background()
 	holder, err := pgx.Connect(ctx, testdb.URL())
@@ -407,7 +437,7 @@ func TestABoardAnotherRunIsFetchingIsRecordedAsLockedAndNotFetched(t *testing.T)
 	}
 	h.feeds["ottermere"] = answer(fixture)
 
-	if ok := h.runner.Boards(ctx, []string{"larkspur", "ottermere"}); ok {
+	if ok := h.runner.Boards(ctx, h.greenhouse("larkspur", "ottermere")); ok {
 		t.Error("Boards reported success")
 	}
 
@@ -418,7 +448,7 @@ func TestABoardAnotherRunIsFetchingIsRecordedAsLockedAndNotFetched(t *testing.T)
 	if got := h.runs(t); !reflect.DeepEqual(got, want) {
 		t.Errorf("runs %q, want %q; log:\n%s", got, want, h.log)
 	}
-	if line := h.log.String(); !strings.Contains(line, `level=WARN msg="board fetched" board=larkspur outcome=failed failure=locked`) {
+	if line := h.log.String(); !strings.Contains(line, `level=WARN msg="board fetched" source=greenhouse board=larkspur outcome=failed failure=locked`) {
 		t.Errorf("log %q does not warn of the locked board", line)
 	}
 }

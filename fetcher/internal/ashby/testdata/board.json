@@ -1,0 +1,72 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "7d20e6b4-0000-4000-8000-000000000001",
+      "title": "Field Recordist",
+      "department": "Sound",
+      "team": "Birdsong",
+      "employmentType": "FullTime",
+      "location": "Toronto",
+      "secondaryLocations": [
+        { "location": "Remote, Canada", "address": { "postalAddress": { "addressCountry": "Canada" } } },
+        { "location": "Toronto", "address": null }
+      ],
+      "publishedAt": "2026-10-05T14:30:00.123+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": { "postalAddress": { "addressLocality": "Toronto", "addressCountry": "Canada" } },
+      "jobUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000001",
+      "applyUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000001/application",
+      "descriptionHtml": "<h2>About the role</h2><p>Record warblers &amp; wrens at dawn.</p>",
+      "descriptionPlain": "About the role\nRecord warblers & wrens at dawn.",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "compensation": {
+        "compensationTierSummary": "CA$81K – CA$87K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "CA$81K - CA$87K",
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "7d20e6b4-0000-4000-8000-000000000002",
+      "title": "Archivist",
+      "department": "Library",
+      "team": "Library",
+      "employmentType": "PartTime",
+      "location": "Halifax",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-19T09:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": null,
+      "jobUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000002",
+      "applyUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000002/application",
+      "descriptionHtml": "<p>Label ten thousand tapes.</p>",
+      "descriptionPlain": "Label ten thousand tapes.",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "7d20e6b4-0000-4000-8000-000000000003",
+      "title": "Chief Ornithologist (by invitation)",
+      "location": "Toronto",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-20T09:00:00.000+00:00",
+      "isListed": false,
+      "isRemote": false,
+      "workplaceType": null,
+      "jobUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000003",
+      "applyUrl": "https://jobs.example.com/quillfeather/7d20e6b4-0000-4000-8000-000000000003/application",
+      "descriptionHtml": "<p>Open only to those sent the link.</p>",
+      "descriptionPlain": "Open only to those sent the link."
+    }
+  ]
+}

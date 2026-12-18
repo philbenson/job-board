@@ -14,7 +14,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.database import make_sessionmaker
-from job_board.profiles import Profile
+from job_board.profiles import Profile, stored_profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
@@ -58,16 +58,26 @@ async def set_words(engine: AsyncEngine, person: int, *own_words: str) -> None:
     )
 
 
-async def add_posting(engine: AsyncEngine, title: str, day: int = 0) -> int:
+async def add_posting(
+    engine: AsyncEngine,
+    title: str,
+    day: int = 0,
+    *,
+    place: str = "Remote",
+    workplace: str | None = None,
+) -> int:
     """An open posting, published this many days after the start."""
     rows = await run(
         engine,
         "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
-        "content_html, first_published_at, source_updated_at, first_seen_at, last_seen_at) "
-        "VALUES ('greenhouse', 'example', :external, :title, 'Example Co', 'Remote', "
-        "'https://boards.example.com/1', :content, :published, now(), now(), now()) RETURNING id",
-        external=secrets.randbelow(10**12),
+        "workplace, pay_summary, content_html, first_published_at, source_updated_at, "
+        "first_seen_at, last_seen_at) VALUES ('greenhouse', 'example', :external, :title, "
+        "'Example Co', :place, 'https://boards.example.com/1', :workplace, '$150,000 a year', "
+        ":content, :published, now(), now(), now()) RETURNING id",
+        external=str(secrets.randbelow(10**12)),
         title=title,
+        place=place,
+        workplace=workplace,
         content=f"<p>About {title}</p>",
         published=START + timedelta(days=day),
     )
@@ -112,7 +122,7 @@ async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEn
 
 async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    posting = await add_posting(engine, "Backend Engineer")
+    posting = await add_posting(engine, "Backend Engineer", workplace="remote")
 
     async with make_sessionmaker(engine)() as session, session.begin():
         (chosen,) = (await select_batch(session, person, PROFILE, 25)).postings
@@ -123,7 +133,27 @@ async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEng
         "Example Co",
         "Remote",
     )
-    assert chosen.content_html == "<p>About Backend Engineer</p>"
+    assert (chosen.workplace, chosen.pay_summary, chosen.content_html) == (
+        "remote",
+        "$150,000 a year",
+        "<p>About Backend Engineer</p>",
+    )
+
+
+async def test_the_search_reads_where_the_source_says_the_work_is_done(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    places = {
+        "remote_ok": True,
+        "offices": [],
+        "states": ["MA"],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    marked = await add_posting(engine, "Backend Engineer", place="Austin, TX", workplace="remote")
+    await add_posting(engine, "Backend Engineer", place="Austin, TX", workplace="hybrid")
+
+    assert await select(engine, person, profile=profile) == [marked]
 
 
 async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(
@@ -200,9 +230,10 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     person = await add_person(engine, "sales")
     await run(
         engine,
-        "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-        "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number, 'Sales Engineer', "
-        "'https://boards.example.com/1', now(), now(), now() "
+        "INSERT INTO postings (source, board, external_id, title, location, url, "
+        "source_updated_at, first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number, "
+        "'Sales Engineer', 'Building ' || number, 'https://boards.example.com/1', now(), now(), "
+        "now() "
         "FROM generate_series(1, :many) AS number",
         many=many,
     )

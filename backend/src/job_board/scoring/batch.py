@@ -189,6 +189,8 @@ async def _rate_batch(
             title=posting.title,
             company_name=posting.company_name,
             location=posting.location,
+            workplace=posting.workplace,
+            pay_summary=posting.pay_summary,
             content_html=posting.content_html,
         )
         try:

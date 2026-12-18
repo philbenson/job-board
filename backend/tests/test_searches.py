@@ -14,7 +14,7 @@ def titles_only(*titles: str, nearby: tuple[str, ...] = ()) -> Profile:
 
 
 def outside(profile: Profile, title: str, place: str | None = None) -> Outside | None:
-    return search_for(profile).outside(title, "Example Co", place)
+    return search_for(profile).outside(title, "Example Co", place, None)
 
 
 def _cases() -> list[object]:
@@ -101,4 +101,4 @@ def test_finds_every_title_of_a_family_from_any_one_of_them(family: object) -> N
     titles = next(known.titles for known in FAMILIES if known is family)
     for searched in titles:
         search = search_for(titles_only(searched))
-        assert [title for title in titles if search.outside(title, None, None)] == []
+        assert [title for title in titles if search.outside(title, None, None, None)] == []

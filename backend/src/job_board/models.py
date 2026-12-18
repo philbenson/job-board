@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Identity,
@@ -84,30 +85,81 @@ class ModelKey(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+# What two spellings of one job may differ by, as PostgreSQL regular expressions
+# over lower case text. Between words: spaces, no-break and zero-width ones
+# included, and punctuation, general punctuation's dashes, quotes and bullets
+# included. Left standing are the signs that tell two titles apart, such as
+# C++ and C#. Written out, not as [:punct:] or "not a letter", because those
+# depend on the database's locale, and under a plain one "not a letter" would
+# empty every title in another alphabet and make them all one job.
+_BETWEEN_WORDS = (
+    r"""[\s!"'()*,\-./:;?\[\\\]^_`{|}~\u00a0\u00ab\u00b7\u00bb\u200b\u2010-\u2027\u2060\ufeff]+"""
+)
+# Endings that name a kind of company and not the company, each after a break.
+_COMPANY_ENDINGS = (
+    r"([\s,.\-_()]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
+    r"|co|company|plc|gmbh))+[\s,.\-_()]*$"
+)
+
+
+def _run_together(sql: str) -> str:
+    """SQL for the words of ``sql``, in lower case with nothing between them."""
+    pattern = _BETWEEN_WORDS.replace("'", "''")
+    return f"regexp_replace({sql}, '{pattern}', '', 'g')"
+
+
+# Company, title and place, each run together. No part can hold the bar that
+# joins them, so words never pass from one part to the next unseen.
+_JOB_KEY = " || '|' || ".join(
+    (
+        _run_together(
+            f"regexp_replace(lower(coalesce(company_name, board)), '{_COMPANY_ENDINGS}', '')"
+        ),
+        _run_together("lower(title)"),
+        _run_together("lower(coalesce(location, ''))"),
+    )
+)
+
+
 class Posting(Base):
     """One job post on one board of one source, as the posting fetcher last read it.
 
     The fetcher writes this table: a posting is closed when a later fetch of
     its board no longer lists it, and reopened if it comes back.
+
+    ``job_key`` is the same for two postings of one job, on the rule in
+    ``job_board.duplicates``. PostgreSQL works it out on every write, so it
+    cannot differ from the columns it is made of, whoever wrote them.
     """
 
     __tablename__ = "postings"
-    __table_args__ = (UniqueConstraint("source", "board", "external_id"),)
+    __table_args__ = (
+        UniqueConstraint("source", "board", "external_id"),
+        CheckConstraint("workplace IN ('remote', 'hybrid', 'on-site')", name="workplace"),
+        # Finds the postings of one job. A hash index, because its entries are
+        # of one size, while an ordinary one refuses a key past about 2,700
+        # bytes, and the board's whole fetch with it.
+        Index(None, "job_key", postgresql_using="hash"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     source: Mapped[str] = mapped_column(Text)
     board: Mapped[str] = mapped_column(Text)
-    external_id: Mapped[int] = mapped_column(BigInteger)
+    external_id: Mapped[str] = mapped_column(Text)  # the source's own id, of whatever shape
     title: Mapped[str] = mapped_column(Text)
     company_name: Mapped[str | None] = mapped_column(Text)
     location: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str] = mapped_column(Text)
     content_html: Mapped[str | None] = mapped_column(Text)  # the source's HTML, untrusted
     first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    source_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Null when the source does not say when a posting last changed.
+    source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pay_summary: Mapped[str | None] = mapped_column(Text)  # the pay as the source states it
+    workplace: Mapped[str | None] = mapped_column(Text)  # null when the source does not say
+    job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
 
 
 # Open postings, newest published first: undated ones after every dated one,
@@ -124,10 +176,16 @@ Index(
 
 
 class FetchRun(Base):
-    """One attempt to fetch one board, successful or not."""
+    """One attempt to fetch one board, successful or not.
+
+    ``empty`` is a fetch that worked and found no posting at all, which is
+    either a company hiring nobody or a board that has moved away.
+    """
 
     __tablename__ = "fetch_runs"
-    __table_args__ = (CheckConstraint("outcome IN ('succeeded', 'failed')", name="outcome"),)
+    __table_args__ = (
+        CheckConstraint("outcome IN ('succeeded', 'empty', 'failed')", name="outcome"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     source: Mapped[str] = mapped_column(Text)

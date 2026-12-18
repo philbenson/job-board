@@ -11,7 +11,8 @@ either, so "Remote - CA" is California and Canada. A country or a state with no
 city may be an office anywhere in it or a remote role for people there, and
 suits as either; with "remote" beside it, it is only the second. "Remote"
 beside a city is also a remote role open to that city's whole country, since
-boards write the team's city there as often as a limit.
+boards write the team's city there as often as a limit. A posting its source marks
+as remote has "remote" beside every place it names; any other mark adds nothing.
 
 What this misses:
 
@@ -252,7 +253,9 @@ def _goes_to(company: str | None, relocate_for: Iterable[str]) -> bool:
     return any(_company_words(listed) in posted for listed in relocate_for)
 
 
-def place_suits(section: Places, company: str | None, location: str | None) -> bool:
+def place_suits(
+    section: Places, company: str | None, location: str | None, workplace: str | None = None
+) -> bool:
     """Whether a posting of ``company`` at ``location`` is somewhere this person would work.
 
     True, too, when there is no telling: see the module's description. A
@@ -264,6 +267,8 @@ def place_suits(section: Places, company: str | None, location: str | None) -> b
     if not (section.remote_ok or section.offices or section.relocate_for):
         return True
     read = offers(location or "")
+    if workplace == "remote":
+        read = [replace(offer, remote=True) for offer in read]
     if not read:
         return True
     offices = _offices(section)
