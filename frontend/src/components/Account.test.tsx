@@ -133,7 +133,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights, the leads and what was filtered out when signed in', () => {
+  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs added by link and what was filtered out when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -141,12 +141,13 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-6)).toEqual([
+    expect(headings.slice(-7)).toEqual([
       'Resume',
       'Interview',
       'Your profile',
       'How your leads are ranked',
       'Your leads',
+      'Add a job by its link',
       'Filtered out',
     ])
   })
@@ -289,7 +290,7 @@ describe('Account', () => {
     expect(leadsReads).toBe(2)
   })
 
-  it('shows no target titles and no leads when signed out', () => {
+  it('shows no target titles, no leads and no links when signed out', () => {
     clerk.signedIn = false
 
     render(<Account />)
@@ -297,6 +298,7 @@ describe('Account', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your profile' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your leads' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add a job by its link' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Filtered out' })).not.toBeInTheDocument()
   })
 })

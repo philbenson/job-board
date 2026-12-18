@@ -1,0 +1,330 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Link } from '../api/links.ts'
+import { linkWith, linksAnswer, openLink } from '../test/linkAnswers.ts'
+import { LinksPanel } from './LinksPanel.tsx'
+
+// Clerk replaced by a stand-in, so no test reaches Clerk.
+const clerk = vi.hoisted(() => ({ getToken: vi.fn<() => Promise<string | null>>() }))
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
+}))
+
+const ADDRESS = 'https://job-boards.greenhouse.io/ottermere/jobs/1001?gh_src=campaign'
+const NUMBERED = 'Job 1001 on the Greenhouse board ottermere'
+const REFUSAL = 'That is not the address of one job.'
+const ADD_FAILED = 'Could not add the job. Try again.'
+const REMOVE_FAILED = 'Could not remove the job. Try again.'
+const NOT_LOADED = 'Could not load your links.'
+const NOT_REFRESHED = 'Could not refresh your links.'
+
+type Reply = () => Promise<Response>
+
+// The panel's routes, answered per method; each reply is used once, the last
+// one again and again, and a method a test does not answer never answers.
+function service(replies: { get?: Reply[]; post?: Reply[]; delete?: Reply[] }) {
+  const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+    const method = (init?.method ?? 'GET').toLowerCase() as keyof typeof replies
+    const queue = replies[method]
+    const reply = queue !== undefined && queue.length > 1 ? queue.shift() : queue?.[0]
+    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function listed(...links: Link[]): Reply {
+  return () => linksAnswer(200, { links })
+}
+
+const broken: Reply = () => linksAnswer(500, { detail: 'no' })
+const removed: Reply = () => Promise.resolve(new Response(null, { status: 204 }))
+
+// A reply that waits until the test gives it.
+function heldReply() {
+  let give: (response: Promise<Response>) => void = () => {}
+  const waiting = new Promise<Response>((resolve) => {
+    give = resolve
+  })
+  return { reply: () => waiting, give: (response: Promise<Response>) => act(async () => give(response)) }
+}
+
+function callsWith(fetchMock: ReturnType<typeof service>, method: string) {
+  return fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === method)
+}
+
+function addressInput(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>('Job address')
+}
+
+function button(name: string): HTMLElement {
+  return screen.getByRole('button', { name })
+}
+
+async function add(user: ReturnType<typeof userEvent.setup>, text = ADDRESS): Promise<void> {
+  await user.type(addressInput(), text)
+  await user.click(button('Add'))
+}
+
+describe('LinksPanel', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('says it is loading, what to paste, and that boards are read once a day', () => {
+    service({})
+
+    render(<LinksPanel />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Add a job by its link' })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your links…')
+    expect(screen.getByText(/Greenhouse, Lever or Ashby/)).toHaveTextContent('read once a day')
+  })
+
+  it('says when nothing has been added', async () => {
+    service({ get: [listed()] })
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText('No jobs added yet.')).toBeVisible()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    [linkWith(), 'Waiting for its board to be read.'],
+    [openLink(), 'Open. Not scored yet.'],
+    [openLink({ scoring: 'scored' }), 'Open, and scored.'],
+    [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
+    [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
+    [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
+    [linkWith({ state: 'unreadable' }), 'Its board could not be read. It is tried again each day.'],
+  ])('says how each link stands in a plain sentence (%#)', async (link, sentence) => {
+    service({ get: [listed(link)] })
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText(sentence)).toBeVisible()
+  })
+
+  it("shows a listed job by its title, linked to the board's own address", async () => {
+    service({ get: [listed(openLink(), linkWith({ id: 3, source: 'ashby', external_id: 'ab-12' }))] })
+
+    render(<LinksPanel />)
+
+    const link = await screen.findByRole('link', { name: 'Harbour Engineer' })
+    expect(link).toHaveAttribute('href', 'https://jobs.example.com/1001')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByText('Ottermere Example · Remote')).toBeVisible()
+    // One no board has given yet is named by what is known, and links nowhere.
+    expect(screen.getByRole('heading', { name: 'Job ab-12 on the Ashby board ottermere' })).toBeVisible()
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('does not link to an address that is not a web page', async () => {
+    service({ get: [listed(openLink({ url: 'javascript:alert(1)' }))] })
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText('Harbour Engineer')).toBeVisible()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('adds a job, shows it first, empties the input and reads the list again', async () => {
+    const user = userEvent.setup()
+    const other = linkWith({ id: 3, external_id: '3003' })
+    const fetchMock = service({
+      get: [listed(other), () => new Promise<Response>(() => {})],
+      post: [() => linksAnswer(201, linkWith())],
+    })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Job added')
+    })
+    const names = screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent)
+    expect(names).toEqual([NUMBERED, 'Job 3003 on the Greenhouse board ottermere'])
+    expect(addressInput()).toHaveValue('')
+    const [sent] = callsWith(fetchMock, 'POST')
+    expect(sent?.[1]?.body).toBe(JSON.stringify({ address: ADDRESS }))
+    expect(callsWith(fetchMock, 'GET')).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent('campaign')
+  })
+
+  it('says a job already there is there, and lists it once', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith())], post: [() => linksAnswer(200, linkWith())] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('That job is already in your links')
+    })
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it.each([
+    ['a refusal, in its own words', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
+    ['no answer', broken, ADD_FAILED],
+  ])('says %s beside the input and keeps what was typed', async (_name, reply, sentence) => {
+    const user = userEvent.setup()
+    service({ get: [listed()], post: [reply] })
+    render(<LinksPanel />)
+
+    await add(user)
+
+    expect(await screen.findByText(sentence)).toBeVisible()
+    expect(addressInput()).toHaveValue(ADDRESS)
+    expect(addressInput()).toHaveFocus()
+    expect(addressInput()).toBeInvalid()
+    expect(addressInput()).toHaveAccessibleDescription(sentence)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('sends nothing when nothing was pasted', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+
+    await user.click(button('Add'))
+
+    expect(addressInput()).toHaveAccessibleDescription("Paste the job's address first.")
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
+  it('holds its buttons while an add runs, and sends it once', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get: [listed(linkWith())] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+    await user.click(button('Add'))
+    await user.click(button(`Remove ${NUMBERED}`))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Adding the job…')
+    for (const held of [button('Add'), button(`Remove ${NUMBERED}`)]) {
+      expect(held).toHaveAttribute('aria-disabled', 'true')
+      expect(held).not.toBeDisabled()
+    }
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(1)
+    expect(callsWith(fetchMock, 'DELETE')).toHaveLength(0)
+  })
+
+  it('gives up on an add that never answers, and keeps what was typed', async () => {
+    vi.useFakeTimers()
+    service({ get: [listed()] })
+    render(<LinksPanel />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    fireEvent.change(addressInput(), { target: { value: ADDRESS } })
+    fireEvent.click(button('Add'))
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+
+    expect(screen.getByText(ADD_FAILED)).toBeVisible()
+    expect(addressInput()).toHaveValue(ADDRESS)
+  })
+
+  it('never shows a read sent before an add, whose list does not hold it', async () => {
+    const user = userEvent.setup()
+    const early = heldReply()
+    service({
+      get: [early.reply, listed(linkWith())],
+      post: [() => linksAnswer(201, linkWith())],
+    })
+    render(<LinksPanel />)
+
+    await add(user)
+    expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
+    await early.give(linksAnswer(200, { links: [] }))
+
+    expect(screen.getByRole('heading', { name: NUMBERED })).toBeVisible()
+  })
+
+  it('removes a job by a button that names it, and puts focus on the heading', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({
+      get: [listed(openLink(), linkWith({ id: 3, external_id: '3003' })), () => new Promise<Response>(() => {})],
+      delete: [removed],
+    })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await user.click(button('Remove Harbour Engineer, Ottermere Example'))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Job removed')
+    })
+    expect(callsWith(fetchMock, 'DELETE').map(([url]) => url)).toEqual(['/api/links/7'])
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByText('Harbour Engineer')).toBeNull()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
+  it('keeps a job whose removal failed, says so, and keeps what was typed', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith())], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    await user.type(addressInput(), ADDRESS)
+
+    await user.click(button(`Remove ${NUMBERED}`))
+
+    expect(await screen.findByText(REMOVE_FAILED)).toBeVisible()
+    expect(screen.getByRole('heading', { name: NUMBERED })).toBeVisible()
+    expect(button(`Remove ${NUMBERED}`)).toHaveFocus()
+    expect(addressInput()).toHaveValue(ADDRESS)
+  })
+
+  it('offers Retry when the list does not load, and still takes an address', async () => {
+    const user = userEvent.setup()
+    service({ get: [broken, listed(linkWith())] })
+    render(<LinksPanel />)
+    expect(await screen.findByText(NOT_LOADED)).toBeVisible()
+    expect(button('Add')).toHaveAttribute('aria-disabled', 'false')
+
+    await user.click(button('Retry'))
+
+    expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
+    expect(screen.queryByText(NOT_LOADED)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
+  it('reads again as the page comes back into view, and keeps the list when that fails', async () => {
+    service({ get: [listed(linkWith()), listed(openLink()), broken] })
+    render(<LinksPanel />)
+    expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
+
+    fireEvent(document, new Event('visibilitychange'))
+    expect(await screen.findByText('Harbour Engineer')).toBeVisible()
+
+    fireEvent(document, new Event('visibilitychange'))
+    expect(await screen.findByText(NOT_REFRESHED)).toBeVisible()
+    expect(screen.getByText('Harbour Engineer')).toBeVisible()
+  })
+
+  it('gives up its requests when it goes', async () => {
+    const fetchMock = service({})
+    const { unmount } = render(<LinksPanel />)
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled()
+    })
+
+    unmount()
+
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+  })
+})

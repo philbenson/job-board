@@ -20,6 +20,7 @@ HEAD_TABLES = [
     "interviews",
     "lead_weights",
     "model_keys",
+    "pasted_links",
     "people",
     "postings",
     "profiles",

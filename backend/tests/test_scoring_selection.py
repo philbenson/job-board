@@ -109,6 +109,19 @@ async def dropped(engine: AsyncEngine, person: int) -> dict[int, tuple[str, str]
     return {row.posting_id: (row.kind, row.word) for row in rows}
 
 
+async def paste(engine: AsyncEngine, person: int, posting: int, *, removed: bool = False) -> None:
+    """A link of this person's to a posting already in the table."""
+    await run(
+        engine,
+        "INSERT INTO pasted_links (person_id, source, board, external_id, removed_at) "
+        "SELECT :person, source, board, external_id, CASE WHEN :removed THEN now() END "
+        "FROM postings WHERE id = :posting",
+        person=person,
+        posting=posting,
+        removed=removed,
+    )
+
+
 async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEngine) -> None:
     person = await add_person(engine, "sales")
     oldest = await add_posting(engine, "Platform Engineer", day=0)
@@ -294,6 +307,161 @@ async def test_a_closed_posting_leaves_the_record(engine: AsyncEngine) -> None:
     await run(engine, "UPDATE postings SET closed_at = now()")
     await select(engine, person)
 
+    assert await dropped(engine, person) == {}
+
+
+async def test_a_pasted_posting_comes_first_whatever_its_title_says(engine: AsyncEngine) -> None:
+    person = await add_person(engine, "sales")
+    newest = await add_posting(engine, "Platform Engineer", day=3)
+    sales = await add_posting(engine, "Junior Ruby Sales Software Engineer", day=0)
+    kept = await add_posting(engine, "Backend Engineer", day=1)
+    assert await select(engine, person) == [newest, kept]
+    assert sales in await dropped(engine, person)
+
+    await paste(engine, person, sales)
+    await paste(engine, person, kept)
+
+    assert await select(engine, person) == [kept, sales, newest]
+    assert await dropped(engine, person) == {}
+    # It takes a place in the batch like any other.
+    assert await select(engine, person, limit=2) == [kept, sales]
+
+
+async def test_a_pasted_posting_is_rated_in_place_of_its_copy_on_an_earlier_board(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    earlier = await add_posting(engine, "Backend Engineer", source="ashby", day=1)
+    pasted = await add_posting(engine, "Backend Engineer", source="greenhouse")
+    assert await select(engine, person) == [earlier]
+
+    await paste(engine, person, pasted)
+
+    assert await select(engine, person) == [pasted]
+
+
+async def test_a_pasted_posting_is_rated_though_a_word_drops_its_copy_on_an_earlier_board(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine, "sales")
+    copies = [
+        await add_posting(engine, "Sales Software Engineer", source=source)
+        for source in ("ashby", "greenhouse", "lever")
+    ]
+    assert await select(engine, person) == []
+    assert set(await dropped(engine, person)) == set(copies)
+
+    await paste(engine, person, copies[1])
+
+    assert await select(engine, person) == [copies[1]]
+    # The job is being rated, so no copy of it is listed as filtered out.
+    assert await dropped(engine, person) == {}
+
+
+async def test_a_posting_pasted_on_two_boards_at_once_is_rated_on_one(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    later = await add_posting(engine, "Backend Engineer", source="lever", day=1)
+    first = await add_posting(engine, "Backend Engineer", source="greenhouse")
+    for posting in (later, first):
+        await paste(engine, person, posting)
+
+    assert await select(engine, person) == [first]
+
+
+async def test_a_pasted_posting_its_board_stopped_showing_is_still_rated(
+    engine: AsyncEngine,
+) -> None:
+    # Old beside its copy, so the choice of a board would pass it over.
+    person = await add_person(engine)
+    old = await add_posting(engine, "Backend Engineer", source="ashby")
+    await add_posting(engine, "Backend Engineer", source="lever")
+    await run(
+        engine,
+        "UPDATE postings SET last_seen_at = now() - interval '9 days' WHERE id = :id",
+        id=old,
+    )
+    await paste(engine, person, old)
+
+    assert await select(engine, person) == [old]
+
+
+async def test_a_pasted_posting_reads_the_rating_its_copy_has(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    rated = await add_posting(engine, "Backend Engineer", source="ashby")
+    await paste(engine, person, await add_posting(engine, "Backend Engineer", source="lever"))
+    await run(
+        engine,
+        "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
+        "VALUES (:person, :posting, 'scored', 3, 'A fair match.', 'a-model')",
+        person=person,
+        posting=rated,
+    )
+
+    assert await select(engine, person) == []
+
+
+async def test_a_pasted_posting_must_still_be_open_and_unscored(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    scored = await add_posting(engine, "Junior Engineer", day=1)
+    closed = await add_posting(engine, "Junior Designer", day=2)
+    for posting in (scored, closed):
+        await paste(engine, person, posting)
+    await run(engine, "UPDATE postings SET closed_at = now() WHERE id = :id", id=closed)
+    await run(
+        engine,
+        "INSERT INTO scores (person_id, posting_id, outcome, model) "
+        "VALUES (:person, :posting, 'unreadable', 'a-model')",
+        person=person,
+        posting=scored,
+    )
+
+    assert await select(engine, person) == []
+
+
+async def test_only_a_live_link_of_the_person_s_own_puts_a_posting_first(
+    engine: AsyncEngine,
+) -> None:
+    person, other = await add_person(engine, "sales"), await add_person(engine)
+    sales = await add_posting(engine, "Sales Software Engineer", day=0)
+    newest = await add_posting(engine, "Platform Engineer", day=1)
+    await paste(engine, other, sales)
+    await paste(engine, person, sales, removed=True)
+
+    assert await select(engine, person) == [newest]
+    assert await dropped(engine, person) == {sales: ("word", "sales")}
+    assert await select(engine, other) == [sales, newest]
+
+
+@pytest.mark.parametrize(
+    ("title", "place"),
+    [("Pastry Chef", "Remote"), ("Platform Engineer", "Austin, TX")],
+    ids=["by title", "by place"],
+)
+async def test_a_pasted_posting_outside_the_search_is_rated_and_not_counted(
+    engine: AsyncEngine, title: str, place: str
+) -> None:
+    person = await add_person(engine)
+    places = {
+        "remote_ok": True,
+        "offices": [],
+        "states": ["MA"],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    pasted = await add_posting(engine, title, place=place)
+    inside = await add_posting(engine, "Backend Engineer", day=1)
+
+    async def selected() -> tuple[list[int], int]:
+        async with make_sessionmaker(engine)() as session, session.begin():
+            selection = await select_batch(session, person, profile, 25)
+        return [posting.id for posting in selection.postings], selection.outside.total()
+
+    assert await selected() == ([inside], 1)
+
+    await paste(engine, person, pasted)
+
+    assert await selected() == ([pasted, inside], 0)
     assert await dropped(engine, person) == {}
 
 

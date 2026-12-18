@@ -57,7 +57,9 @@ type Runner struct {
 }
 
 // Boards fetches every board in turn, source by source in the order given,
-// and reports whether all of them succeeded.
+// then the boards that only links people pasted name, and reports whether all
+// of them succeeded. Sources must hold every source a link can name, with no
+// boards if the settings name none on it.
 //
 // Invariant: one board failing never stops another, on its source or the
 // next, and a dropped database connection fails at most the board in hand.
@@ -67,21 +69,44 @@ type Runner struct {
 // further board is started.
 //
 // A board that lists nothing succeeds, with the outcome empty.
+//
+// A board a link names is read like any other, so every posting on it is
+// stored, not only the one pasted, and the others can reach other people
+// through their own searches. Once its last link is removed no run reads it
+// again, so its open postings are closed here, after every board is read.
+//
+// Links that cannot be read fail the run, but only once the settings' boards
+// have been read, and then nothing is closed on their account.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
+	linked, linksErr := r.Store.LinkedBoards(ctx)
 	allSucceeded := true
 	for _, source := range sources {
 		for _, board := range source.Boards {
-			if ctx.Err() != nil {
-				r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
-				allSucceeded = false
-				continue
-			}
-			if !r.board(ctx, source, board) {
+			if !r.boardOrSkip(ctx, source, board) {
 				allSucceeded = false
 			}
 		}
 	}
+	if linksErr != nil {
+		r.linksProblem(ctx, "links not read", linksErr)
+		return false
+	}
+	if !r.linkedBoards(ctx, sources, linked) {
+		allSucceeded = false
+	}
+	if !r.closeLeftBoards(ctx, sources) {
+		allSucceeded = false
+	}
 	return allSucceeded
+}
+
+// boardOrSkip is board, unless the run was interrupted before it.
+func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string) bool {
+	if ctx.Err() != nil {
+		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
+		return false
+	}
+	return r.board(ctx, source, board)
 }
 
 // board fetches, stores and records one board, and reports whether all three
