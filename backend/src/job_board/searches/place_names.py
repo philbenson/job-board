@@ -102,6 +102,7 @@ METROS = (
                 *("brooklyn", "queens", "bronx", "staten island", "long island city"),
             ),
             "NJ": ("jersey city", "hoboken", "newark"),
+            "CT": ("stamford", "greenwich", "norwalk", "westport", "darien", "bridgeport"),
         },
     ),
     Metro(
@@ -221,7 +222,8 @@ COUNTRIES = (
     Country(
         US,
         "north america",
-        ("united states", "united states of america", "usa", "america"),
+        # New England is six states, read as the whole country.
+        ("united states", "united states of america", "usa", "america", "new england"),
     ),
     Country(
         "CA",

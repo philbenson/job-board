@@ -162,20 +162,22 @@ def _offer(text: str) -> Offer:
     places: list[Meanings] = []
     unread: list[str] = []
     town: str | None = None  # the name just before, when it was not read
-    for step in _STEP.split(text):
-        for name in _names(_without_noise(step)):
-            meanings = NAMES.get(name)
-            if meanings is None:
-                unread.append(name)
-                town = name
-                continue
-            if town is not None:
-                meanings = _town(town, meanings)
-                town = None
-            if places and (both := _narrowed(places[-1], meanings)):
-                places[-1] = both
-            else:
-                places.append(meanings)
+    names = [name for step in _STEP.split(text) for name in _names(_without_noise(step))]
+    if remote and names == ["ok"]:
+        names = []  # "Remote OK" says remote is fine, not that it is in Oklahoma
+    for name in names:
+        meanings = NAMES.get(name)
+        if meanings is None:
+            unread.append(name)
+            town = name
+            continue
+        if town is not None:
+            meanings = _town(town, meanings)
+            town = None
+        if places and (both := _narrowed(places[-1], meanings)):
+            places[-1] = both
+        else:
+            places.append(meanings)
     return Offer(remote, tuple(places), frozenset(unread))
 
 
