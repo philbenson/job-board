@@ -9,10 +9,14 @@ import pytest
 from session_tokens import claims, signed
 from settings_for_tests import make_settings
 from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse, Response
+from starlette.routing import Route
+from starlette.types import Message, Receive, Scope, Send
 
 from job_board.app import create_app
 from job_board.body_limit import LARGEST_BODY_BYTES
-from job_board.pages import create_site
+from job_board.pages import SafeAnswers, Site, create_site
 
 INDEX = "<!doctype html><title>Job board</title><div id='root'></div>"
 SCRIPT = "/assets/index-Ab12Cd34.js"
@@ -127,21 +131,105 @@ async def test_a_built_asset_is_kept_for_a_year_and_a_fixed_name_is_not(pages: P
     assert (icon.status_code, icon.headers["cache-control"]) == (200, "no-cache")
 
 
-async def test_every_page_carries_the_safe_headers(pages: Path) -> None:
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("/", 200),
+        (SCRIPT, 200),
+        ("/icon.svg", 200),
+        ("/gone", 404),
+        ("/api/docs", 200),
+        ("/api/me", 401),
+        ("/api/nowhere", 404),
+    ],
+)
+async def test_every_answer_carries_the_safe_headers(pages: Path, path: str, status: int) -> None:
     site = create_site(make_settings(pages_directory=str(pages)))
 
     async with browsing(site) as client:
-        answers = [await client.get(path) for path in ("/", SCRIPT, "/icon.svg")]
+        answer = await client.get(path)
 
-    for answer in answers:
-        assert {name: answer.headers.get(name) for name in SAFE_HEADERS} == SAFE_HEADERS
+    assert answer.status_code == status
+    assert {name: answer.headers.get(name) for name in SAFE_HEADERS} == SAFE_HEADERS
+    assert answer.headers.get("cache-control") == (ONE_YEAR if path == SCRIPT else "no-cache")
+
+
+async def test_an_answer_to_a_failure_nothing_caught_carries_them_too() -> None:
+    def broken(_request: Request) -> Response:
+        raise RuntimeError("broken on purpose")
+
+    transport = httpx.ASGITransport(
+        app=Site(routes=[Route("/", broken)]), raise_app_exceptions=False
+    )
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        answer = await client.get("/")
+
+    assert answer.status_code == 500
+    assert {name: answer.headers.get(name) for name in SAFE_HEADERS} == SAFE_HEADERS
+    assert answer.headers.get("cache-control") == "no-cache"
+
+
+async def test_an_answer_that_says_how_long_to_keep_it_is_believed() -> None:
+    def private(_request: Request) -> Response:
+        return PlainTextResponse("yours", headers={"Cache-Control": "no-store"})
+
+    transport = httpx.ASGITransport(app=Site(routes=[Route("/", private)]))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        answer = await client.get("/")
+
+    assert answer.headers.get_list("cache-control") == ["no-store"]
+    assert answer.headers.get("x-frame-options") == "DENY"
+
+
+async def test_a_streamed_answer_goes_out_piece_by_piece() -> None:
+    sent: list[Message] = []
+    seen_before_the_second_piece: list[bytes] = []
+
+    async def streaming(_scope: Scope, _receive: Receive, send: Send) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"one", "more_body": True})
+        seen_before_the_second_piece.extend(m["body"] for m in sent if "body" in m)
+        await send({"type": "http.response.body", "body": b"two", "more_body": False})
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    await SafeAnswers(streaming)({"type": "http"}, receive, send)
+
+    assert seen_before_the_second_piece == [b"one"]
+    assert [(m["body"], m["more_body"]) for m in sent[1:]] == [(b"one", True), (b"two", False)]
+    assert (b"x-frame-options", b"DENY") in sent[0]["headers"]
+
+
+@pytest.mark.parametrize("kind", ["lifespan", "websocket"])
+async def test_what_is_not_a_request_passes_through_untouched(kind: str) -> None:
+    reached: list[tuple[Scope, Receive, Send]] = []
+
+    async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+        reached.append((scope, receive, send))
+
+    async def receive() -> Message:
+        return {"type": f"{kind}.connect"}
+
+    async def send(_message: Message) -> None:
+        return None
+
+    scope: Scope = {"type": kind}
+    await SafeAnswers(inner)(scope, receive, send)
+
+    assert reached == [(scope, receive, send)]
 
 
 @pytest.mark.parametrize(
     "path",
     ["/profile", "/api", "/assets", "/assets/index-gone.js", "/%2e%2e/outside.txt", "/health"],
 )
-async def test_a_path_with_no_page_is_not_found_and_never_kept(pages: Path, path: str) -> None:
+async def test_a_path_with_no_page_is_not_found_and_is_asked_for_again_each_time(
+    pages: Path, path: str
+) -> None:
     # The front end has no addresses of its own past "/", so nothing else answers with it.
     site = create_site(make_settings(pages_directory=str(pages)))
 
@@ -149,7 +237,7 @@ async def test_a_path_with_no_page_is_not_found_and_never_kept(pages: Path, path
         answer = await client.get(path)
 
     assert answer.status_code == 404
-    assert "immutable" not in answer.headers.get("cache-control", "")
+    assert answer.headers.get("cache-control") == "no-cache"
 
 
 async def test_an_unknown_path_under_the_prefix_gets_the_api_s_own_answer(pages: Path) -> None:

@@ -15,10 +15,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from starlette.applications import Starlette
+from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
 from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
-from starlette.types import Scope
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from job_board.app import create_app
 from job_board.settings import PAGES_REFUSAL, Settings
@@ -28,8 +29,8 @@ API_PREFIX = "/api"
 # changed file has a new name and an old one can be kept.
 HASHED_FILES = "assets/"
 KEEP_A_YEAR = "public, max-age=31536000, immutable"
-# Kept, but checked with the service before each use: a fixed name whose
-# content changes with a deploy, index.html above all, which names the hashed files.
+# Kept, but checked with the service before each use: every answer that does not
+# say otherwise, index.html above all, which names the hashed files.
 CHECK_EACH_TIME = "no-cache"
 SAFE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -38,8 +39,45 @@ SAFE_HEADERS = {
 }
 
 
+class SafeAnswers:
+    """Puts the safe headers on every answer, and how long to keep it where the answer is silent.
+
+    It changes only the message that starts an answer and passes each piece of
+    the body on as it comes, so a streamed answer still streams. A scope that
+    is not a request goes through untouched.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_safely(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.update(SAFE_HEADERS)
+                headers.setdefault("Cache-Control", CHECK_EACH_TIME)
+            await send(message)
+
+        await self.app(scope, receive, send_safely)
+
+
+class Site(Starlette):
+    """An application whose every answer is a safe one.
+
+    Starlette answers a failure nothing caught from outside the middleware it
+    is given, so the wrapper goes around the whole stack instead.
+    """
+
+    def build_middleware_stack(self) -> ASGIApp:
+        return SafeAnswers(super().build_middleware_stack())
+
+
 class Pages(StaticFiles):
-    """The files of the front end's build, each with how long to keep it and the safe headers.
+    """The files of the front end's build, those with a hash in their name kept for a year.
 
     A path that names no file is not found: the front end has one page and no
     addresses of its own past it, so index.html answers only for ``/``.
@@ -47,14 +85,12 @@ class Pages(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
-        response.headers.update(SAFE_HEADERS)
-        response.headers["Cache-Control"] = (
-            KEEP_A_YEAR if path.startswith(HASHED_FILES) else CHECK_EACH_TIME
-        )
+        if path.startswith(HASHED_FILES):
+            response.headers["Cache-Control"] = KEEP_A_YEAR
         return response
 
 
-def create_site(settings: Settings | None = None) -> Starlette:
+def create_site(settings: Settings | None = None) -> Site:
     """Build the application that serves the pages at ``/`` and the API under ``/api``.
 
     With no settings it reads them from the environment, which is how
@@ -74,4 +110,4 @@ def create_site(settings: Settings | None = None) -> Starlette:
             yield
 
     pages = Pages(directory=resolved.pages_directory, html=True)
-    return Starlette(routes=[Mount(API_PREFIX, api), Mount("/", pages)], lifespan=lifespan)
+    return Site(routes=[Mount(API_PREFIX, api), Mount("/", pages)], lifespan=lifespan)
