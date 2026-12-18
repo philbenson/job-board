@@ -239,6 +239,7 @@ Replacing the secrets is not enough. Whoever ran that deployment could also have
    The roles should be `job-board-fetcher`, `job-board-dispatch`, `job-board-scoring`, `job-board-fetcher-schedule` and `job-board-dispatch-schedule`, and the functions the first three of those names. Delete any other role, and any other function that uses a role of this project, in the AWS console.
 3. Deploy the new commit. Terraform puts back what it manages, such as who may take each role.
 4. Only now replace both secrets, as above. Change the database's password itself, and not only the copy of it here.
+5. Tell each person to replace their model key at Anthropic, then to enter the new one. Such a deployment could have read every key saved here, and a key that was read works until it is withdrawn there.
 
 Terraform does not see what was added beside its own work, such as a second policy on one of its roles. If you cannot tell what was changed, remove everything in `app/` with the first step of *Taking it all down*, delete whatever of this project the two lists still show, and deploy again before replacing the secrets.
 
