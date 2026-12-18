@@ -433,7 +433,7 @@ def test_each_job_has_a_choice_of_its_own_and_the_order_given_is_kept() -> None:
     assert one_board_each([]) == []
 
 
-async def test_both_forms_of_the_choice_pick_the_same_postings(jobs: Jobs) -> None:
+async def test_each_of_many_jobs_at_once_is_chosen_by_its_own_boards(jobs: Jobs) -> None:
     person = await jobs.person()
     later = START + timedelta(days=30)
     expected: list[int] = []
@@ -463,7 +463,4 @@ async def test_both_forms_of_the_choice_pick_the_same_postings(jobs: Jobs) -> No
     await jobs.posting(("ashby", "quillb"), title="Seven", company="Quill")
     expected.append(await jobs.posting(("ashby", "quill-c"), title="Seven", company="Quill"))
 
-    picked = one_board_each(await jobs.still_to_rate(person))
-
-    assert sorted(posting.posting_id for posting in picked) == expected
     assert sorted(await jobs.to_rate(person)) == expected

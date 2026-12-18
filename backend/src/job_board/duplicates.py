@@ -17,11 +17,10 @@ many boards list it. The choice of what to rate has two steps:
    first: one last seen more than ``SLACK`` before the newest open posting of
    its job, on a board nobody reads any more. It would hold back a live copy.
 
-``to_be_rated`` is both steps in SQL. Use it when the query alone decides.
-``one_board_each`` is the second step on rows already read. Use it after
-``still_to_be_rated`` when something drops postings in between: a posting
-dropped after the second step would hold back its twins for good. The two
-give the same answer for the same postings.
+   ``one_board_each`` makes this choice, on rows already read.
+
+What the person's checks drop is dropped between the two: a posting dropped
+after the second step would hold back its twins for good.
 
 Invariant: each job is one lead. Its posting is the open one that has the
 rating, or on the first board when several have; its two openings on that
@@ -95,8 +94,8 @@ class Listing(Protocol):
 def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[str], ...]:
     """A board's place in the fixed order.
 
-    By the characters alone, as Python sorts them: the database's language
-    could pass over a dash or a capital, and ``one_board_each`` would differ.
+    By the characters alone, as ``one_board_each`` sorts them in Python: the
+    database's language could pass over a dash or a capital.
     """
     return (source.collate("C"), board.collate("C"))
 
@@ -174,24 +173,8 @@ def still_to_be_rated(person_id: int) -> Subquery:
     )
 
 
-def to_be_rated(person_id: int) -> ColumnElement[bool]:
-    """Whether ``Posting`` is one to rate its job by, for this person: both steps in SQL."""
-    left = still_to_be_rated(person_id).c
-    ranked = (
-        select(
-            left.posting_id,
-            func.rank()
-            .over(partition_by=left.job_key, order_by=_place(left.source, left.board))
-            .label("turn"),
-        )
-        .where(left.fresh)
-        .subquery()
-    )
-    return Posting.id.in_(select(ranked.c.posting_id).where(ranked.c.turn == 1))
-
-
 def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
-    """The second step alone: of the postings left for each job, those to rate it by.
+    """The second step: of the postings left for each job, those to rate it by.
 
     In the order given. Drop what must not be rated before this, never after.
     """
