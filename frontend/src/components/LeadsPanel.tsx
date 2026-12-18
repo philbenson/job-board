@@ -1,20 +1,24 @@
 import { useAuth } from '@clerk/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import {
   fetchLeads,
   type Lead,
   type LeadsRead,
   type Loaded,
+  WORKPLACE_NAMES,
 } from '../api/leads.ts'
 import { withToken } from '../api/withToken.ts'
+import { grouped } from './profileText.ts'
 
 // One limit for each exchange, Clerk's session token included, so a token
 // that never comes is no reply too. The request's own limit is as long and
 // starts later, so this one is always the one that gives up.
 const EXCHANGE_TIMEOUT_MS = 5_000
 
-// The top of the backend's scale, said with every score.
+// The tops of the backend's scales, said with every score, fit and rank.
 const HIGHEST_SCORE = 5
+const HIGHEST_FIT = 100
+const HIGHEST_RANK = 100
 
 // The person's own locale, from the browser.
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
@@ -167,6 +171,11 @@ function LeadList({ leads, total }: { leads: Lead[]; total: number }) {
         Newer postings are rated first; older ones follow on later runs while
         there is room.
       </p>
+      {/* Unlike the ratings, the order is worked out again at each read. */}
+      <p>
+        The order follows your weights, and the pay and places in your profile,
+        as they were when this list last loaded.
+      </p>
       <ol aria-label="Your leads, best first">
         {leads.map((lead) => (
           <LeadItem key={lead.posting_id} lead={lead} />
@@ -181,6 +190,8 @@ function LeadList({ leads, total }: { leads: Lead[]; total: number }) {
   )
 }
 
+// A rating made before the details were asked for has none of them, and a
+// posting may state no pay or workplace, so each shows only when there is one.
 function LeadItem({ lead }: { lead: Lead }) {
   return (
     <li>
@@ -198,21 +209,89 @@ function LeadItem({ lead }: { lead: Lead }) {
           ? lead.company
           : `${lead.company} · ${lead.location}`}
       </p>
-      <p>
-        {lead.score} out of {HIGHEST_SCORE}
-      </p>
+      <Facts
+        facts={[
+          `${lead.score} out of ${HIGHEST_SCORE}`,
+          lead.fit !== null && `Fit ${lead.fit} out of ${HIGHEST_FIT}`,
+          `Rank ${lead.rank} out of ${HIGHEST_RANK}`,
+        ]}
+      />
       <p>{lead.reason}</p>
-      <p>
-        {lead.published_at !== null && (
-          <>
-            <span>Published {formatDate(lead.published_at)}</span>
-            {' · '}
-          </>
-        )}
-        <span>Rated {formatDate(lead.scored_at)}</span>
-      </p>
+      <NamedLines name="Matches" lines={lead.matches} />
+      <NamedLines name="Gaps" lines={lead.gaps} />
+      <Facts
+        facts={[
+          lead.workplace !== null && WORKPLACE_NAMES[lead.workplace],
+          postedPayWords(lead.posted_pay_low, lead.posted_pay_high),
+          lead.pay_ask !== null && `Ask for ${dollars(lead.pay_ask)} a year`,
+        ]}
+      />
+      <Facts
+        facts={[
+          lead.published_at !== null && `Published ${formatDate(lead.published_at)}`,
+          `Rated ${formatDate(lead.scored_at)}`,
+        ]}
+      />
     </li>
   )
+}
+
+/** The facts there are, on one line with a dot between each two; no line for none. */
+function Facts({ facts }: { facts: (string | false)[] }) {
+  const said = facts.filter((fact) => fact !== false)
+  if (said.length === 0) {
+    return null
+  }
+  return (
+    <p>
+      {said.map((fact, place) => (
+        <Fragment key={fact}>
+          {place > 0 && ' · '}
+          <span>{fact}</span>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/**
+ * A list under its own name, which is shown and is the list's own name too, so
+ * a screen reader tells a lead's matches from its gaps. Nothing to list shows
+ * nothing.
+ */
+function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
+  const nameId = useId()
+  if (lines === null || lines.length === 0) {
+    return null
+  }
+  return (
+    <>
+      <p id={nameId}>{name}</p>
+      <ul aria-labelledby={nameId}>
+        {/* Keyed by place: a rating may say one line twice. */}
+        {lines.map((line, place) => (
+          <li key={place}>{line}</li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** The pay a posting states, or false when it states none. */
+function postedPayWords(low: number | null, high: number | null): string | false {
+  if (low !== null && high !== null) {
+    return low === high
+      ? `Posted pay ${dollars(low)} a year`
+      : `Posted pay ${dollars(low)} to ${dollars(high)} a year`
+  }
+  if (low !== null) {
+    return `Posted pay from ${dollars(low)} a year`
+  }
+  return high !== null && `Posted pay up to ${dollars(high)} a year`
+}
+
+function dollars(amount: number): string {
+  return `$${grouped(amount)}`
 }
 
 // The fetcher stores only absolute http and https addresses, but the page

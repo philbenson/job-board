@@ -25,6 +25,8 @@ const PROFILE_AS_IT_WAS =
   'Each lead was rated against your profile as it was when the lead was scored. A change to your profile applies to postings rated after it.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
+const ORDERED_BY =
+  'The order follows your weights, and the pay and places in your profile, as they were when this list last loaded.'
 
 const PLATFORM_LEAD = {
   posting_id: 7,
@@ -127,7 +129,16 @@ function shownDate(iso: string): string {
 
 async function shownLeads(): Promise<HTMLElement[]> {
   const list = await screen.findByRole('list', { name: 'Your leads, best first' })
-  return within(list).getAllByRole('listitem')
+  // The list's own items: a lead may hold lists of its matches and gaps.
+  return within(list)
+    .getAllByRole('listitem')
+    .filter((item) => item.parentElement === list)
+}
+
+function linesOf(list: HTMLElement): (string | null)[] {
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
 }
 
 function titlesShown(items: HTMLElement[]): string[] {
@@ -198,6 +209,81 @@ describe('LeadsPanel', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows the fit, the rank, the workplace, the posted pay and what to ask for', async () => {
+    service(() => leads(PLATFORM_LEAD))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+    const lead = within(item as HTMLElement)
+
+    expect(lead.getByText('Fit 92 out of 100')).toBeInTheDocument()
+    expect(lead.getByText('Rank 87 out of 100')).toBeInTheDocument()
+    expect(lead.getByText('Hybrid')).toBeInTheDocument()
+    expect(lead.getByText('Posted pay $180,000 to $220,000 a year')).toBeInTheDocument()
+    expect(lead.getByText('Ask for $210,000 a year')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['one figure given as both ends', 180_000, 180_000, 'Posted pay $180,000 a year'],
+    ['only the lowest', 180_000, null, 'Posted pay from $180,000 a year'],
+    ['only the highest', null, 220_000, 'Posted pay up to $220,000 a year'],
+  ])('says the posted pay plainly for %s', async (_case, low, high, words) => {
+    service(() =>
+      leads({ ...PLATFORM_LEAD, posted_pay_low: low, posted_pay_high: high }),
+    )
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+
+    expect(within(item as HTMLElement).getByText(words)).toBeInTheDocument()
+  })
+
+  it('lists the matches and the gaps apart, each list under its own name', async () => {
+    service(() => leads(PLATFORM_LEAD))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+    const lead = within(item as HTMLElement)
+
+    expect(linesOf(lead.getByRole('list', { name: 'Matches' }))).toEqual([
+      'Eight years of Go',
+      'Led a platform team',
+    ])
+    expect(linesOf(lead.getByRole('list', { name: 'Gaps' }))).toEqual(['No Kubernetes'])
+    // The names are on the page too, not only in the accessibility tree.
+    expect(lead.getByText('Matches')).toBeInTheDocument()
+    expect(lead.getByText('Gaps')).toBeInTheDocument()
+  })
+
+  it('leaves out a list with nothing in it, and its name', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, gaps: [] }))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+    const lead = within(item as HTMLElement)
+
+    expect(lead.getByRole('list', { name: 'Matches' })).toBeInTheDocument()
+    expect(lead.queryByRole('list', { name: 'Gaps' })).not.toBeInTheDocument()
+    expect(lead.queryByText('Gaps')).not.toBeInTheDocument()
+  })
+
+  it('shows a lead rated before the details were asked for whole, with no empty line', async () => {
+    service(() => leads(STAFF_ENGINEER))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+    const lead = item as HTMLElement
+
+    expect([...lead.children].map((line) => line.textContent)).toEqual([
+      'Staff Engineer',
+      'example-board',
+      '4 out of 5 · Rank 41 out of 100',
+      'A close match.',
+      `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
+    ])
+    expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
+  })
+
   it('shows markup from a posting and its rating as text, never as HTML', async () => {
     const markup = '<img src=x onerror=alert(1)>'
     service(() =>
@@ -207,6 +293,8 @@ describe('LeadsPanel', () => {
         company: `Company ${markup}`,
         location: `Location ${markup}`,
         reason: `Reason ${markup}`,
+        matches: [`Match ${markup}`],
+        gaps: [`Gap ${markup}`],
       }),
     )
 
@@ -218,6 +306,8 @@ describe('LeadsPanel', () => {
     expect(lead.getByRole('link', { name: `Title ${markup}` })).toBeInTheDocument()
     expect(lead.getByText(`Company ${markup} · Location ${markup}`)).toBeInTheDocument()
     expect(lead.getByText(`Reason ${markup}`)).toBeInTheDocument()
+    expect(lead.getByText(`Match ${markup}`)).toBeInTheDocument()
+    expect(lead.getByText(`Gap ${markup}`)).toBeInTheDocument()
   })
 
   it.each([
@@ -243,6 +333,7 @@ describe('LeadsPanel', () => {
 
     expect(screen.getByText(PROFILE_AS_IT_WAS)).toBeInTheDocument()
     expect(screen.getByText(NEWER_FIRST)).toBeInTheDocument()
+    expect(screen.getByText(ORDERED_BY)).toBeInTheDocument()
   })
 
   it('says there are no leads yet and when to expect them, and nothing about how they are rated', async () => {
@@ -254,6 +345,7 @@ describe('LeadsPanel', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText(PROFILE_AS_IT_WAS)).not.toBeInTheDocument()
     expect(screen.queryByText(NEWER_FIRST)).not.toBeInTheDocument()
+    expect(screen.queryByText(ORDERED_BY)).not.toBeInTheDocument()
   })
 
   it('says how many of all the leads it shows when there are more than shown', async () => {
