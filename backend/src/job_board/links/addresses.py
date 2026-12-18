@@ -1,0 +1,125 @@
+"""Which posting a pasted address names, read from its text alone.
+
+Invariant: nothing here, or anywhere in the service, asks for an address a
+person pasted. The address is matched whole against the forms below, and all
+that is kept of it is which source, which board and which posting. The fetcher
+builds every address it asks for itself, from those and its own fixed hosts.
+
+The whole address is matched by one pattern per source, rather than taken
+apart by a URL parser and checked in pieces: a parser drops tabs and line
+breaks, and different ones disagree about where a host ends. Only the query
+string and the fragment are cut off first, since neither says which job it is.
+
+Where each form comes from, read from each source's public boards:
+
+- Greenhouse writes ``job-boards.greenhouse.io/<board>/jobs/<number>``, and
+  ``boards.greenhouse.io`` redirects there. Its European boards have the same
+  two hosts under ``eu.greenhouse.io``, and the same one API answers for them.
+- Lever writes ``jobs.lever.co/<site>/<id>``, or ``jobs.eu.lever.co`` for a
+  European site, with ``/apply`` for the form.
+- Ashby writes ``jobs.ashbyhq.com/<name>/<id>``, with ``/application`` for the
+  form.
+
+Greenhouse and Ashby answer a board's name in any letter case, so it is kept in
+lower case and two spellings are one board. Lever does not: a name or an id in
+another case names nothing there.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+Source = Literal["greenhouse", "lever", "ashby"]
+RefusalReason = Literal["too-long", "employer-page", "not-a-job-address"]
+
+# Longer than any job's address with the tracking a campaign adds to it.
+LONGEST_ADDRESS = 2048
+
+# A board's name as the fetcher's settings take one, in either case here and
+# folded below where the source folds it.
+BOARD = r"(?P<board>[A-Za-z0-9][A-Za-z0-9_-]{0,99})"
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# A Greenhouse number, positive and without leading zeros, so one job has one spelling.
+NUMBER = r"[1-9][0-9]{0,18}"
+
+
+class AddressRefused(Exception):
+    """The pasted text does not name a posting; only why, never the text."""
+
+    def __init__(self, reason: RefusalReason) -> None:
+        super().__init__(reason)
+        self.reason: RefusalReason = reason
+
+
+@dataclass(frozen=True)
+class PostingAddress:
+    """One posting on one board of one source, as the postings table names it."""
+
+    source: Source
+    board: str
+    external_id: str
+
+
+@dataclass(frozen=True)
+class _Form:
+    """One source's job address: its exact hosts, and the path after them."""
+
+    source: Source
+    hosts: tuple[str, ...]
+    path: re.Pattern[str]
+    fold: Callable[[str], str]
+
+
+def _as_written(text: str) -> str:
+    return text
+
+
+FORMS = (
+    _Form(
+        "greenhouse",
+        (
+            "boards.greenhouse.io",
+            "job-boards.greenhouse.io",
+            "boards.eu.greenhouse.io",
+            "job-boards.eu.greenhouse.io",
+        ),
+        re.compile(rf"/{BOARD}/jobs/(?P<id>{NUMBER})/?"),
+        str.lower,
+    ),
+    _Form(
+        "lever",
+        ("jobs.lever.co",),
+        re.compile(rf"/{BOARD}/(?P<id>{UUID})(?:/apply)?/?"),
+        _as_written,
+    ),
+    _Form(
+        "ashby",
+        ("jobs.ashbyhq.com",),
+        re.compile(rf"/{BOARD}/(?P<id>(?i:{UUID}))(?:/application)?/?"),
+        str.lower,
+    ),
+)
+BY_HOST = {host: form for form in FORMS for host in form.hosts}
+
+SCHEME_HOST_PATH = re.compile(r"https://([^/]*)(.*)", re.IGNORECASE | re.DOTALL)
+# An employer's own page showing one of its Greenhouse jobs names it by number alone.
+GREENHOUSE_NUMBER = re.compile(r"[?&]gh_jid=[0-9]")
+
+
+def read_address(pasted: str) -> PostingAddress:
+    """The posting ``pasted`` names, or ``AddressRefused`` saying why it names none."""
+    if len(pasted) > LONGEST_ADDRESS:
+        raise AddressRefused("too-long")
+    text = pasted.strip()
+    address = re.split(r"[?#]", text, maxsplit=1)[0]
+    # ASCII alone, so no letter that folds to another can pass for part of a host.
+    found = SCHEME_HOST_PATH.fullmatch(address) if address.isascii() else None
+    form = BY_HOST.get(found[1].lower()) if found is not None else None
+    if found is None or form is None:
+        employer = GREENHOUSE_NUMBER.search(text) is not None
+        raise AddressRefused("employer-page" if employer else "not-a-job-address")
+    named = form.path.fullmatch(found[2])
+    if named is None:
+        raise AddressRefused("not-a-job-address")
+    return PostingAddress(form.source, form.fold(named["board"]), form.fold(named["id"]))
