@@ -214,7 +214,32 @@ The next deployment puts the descriptions back.
 
 **The database's address.** When its password changes, change it here and in the web service.
 
-**The key that opens people's model keys lives in two places, here and in the web service, and the two must match.** Replacing it makes every saved model key unreadable, for good: each person has to enter theirs again. Do it only when the key may have leaked. Change the web service first, then this copy straight after. Until both match, scoring cannot open the keys saved under the other one and raises an alarm.
+**The key that opens people's model keys lives in two places, here and in the web service, and the two must match.** Replacing it makes every saved model key unreadable, for good: each person has to enter theirs again. Do it only when the key may have leaked. Change the web service first, then this copy straight after. Until both match, scoring skips each person whose key was saved under the other one, with a warning in its log and no alarm. It fails, and so raises an alarm, only when it can open nobody's saved key. So read the scoring log after changing the key:
+
+```sh
+aws logs tail /aws/lambda/job-board-scoring --since 1h \
+  --filter-pattern '"not-sealed-with-this-service-key"'
+```
+
+Each line it prints names a person by number. Somebody who has not entered their key again since the change belongs there, and stays there until they do. If it names somebody who has, the two places still differ.
+
+## After a deployment nobody meant
+
+Replacing the secrets is not enough. Whoever ran that deployment could also have changed who may take a role, or made a role or a function of their own, and it would read the new secrets too. So in this order:
+
+1. Close the way in: take back the access that was used, and put `main` right with a new commit. An image is never built twice for one commit, so deploying an old commit could start an image they made for it.
+2. List the roles and the functions:
+
+   ```sh
+   aws iam list-roles --path-prefix /job-board/ --query 'Roles[].[RoleName,CreateDate]' --output text
+   aws lambda list-functions --query 'Functions[].[FunctionName,Role]' --output text
+   ```
+
+   The roles should be `job-board-fetcher`, `job-board-dispatch`, `job-board-scoring`, `job-board-fetcher-schedule` and `job-board-dispatch-schedule`, and the functions the first three of those names. Delete any other role, and any other function that uses a role of this project, in the AWS console.
+3. Deploy the new commit. Terraform puts back what it manages, such as who may take each role.
+4. Only now replace both secrets, as above. Change the database's password itself, and not only the copy of it here.
+
+Terraform does not see what was added beside its own work, such as a second policy on one of its roles. If you cannot tell what was changed, remove everything in `app/` with the first step of *Taking it all down*, delete whatever of this project the two lists still show, and deploy again before replacing the secrets.
 
 ## When an alarm comes
 
