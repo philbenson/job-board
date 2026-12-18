@@ -83,6 +83,33 @@ async function type(user: ReturnType<typeof userEvent.setup>, name: string, text
 const save = () => screen.getByRole('button', { name: 'Save' })
 const useDefaults = () => screen.getByRole('button', { name: 'Use the defaults' })
 
+function showPage(state: DocumentVisibilityState): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+// Lets settled requests reach the component before the page is read.
+async function settle(): Promise<void> {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+// A reply sent when the test says.
+function held(): { reply: Reply; send: (reply: Reply) => Promise<void> } {
+  let resolve: (response: Response) => void = () => {}
+  const later = new Promise<Response>((settled) => {
+    resolve = settled
+  })
+  return {
+    reply: () => later,
+    send: async (reply) => {
+      resolve(await reply())
+      await settle()
+    },
+  }
+}
+
 describe('LeadWeightsPanel', () => {
   beforeEach(() => {
     clerk.getToken.mockReset()
@@ -90,6 +117,7 @@ describe('LeadWeightsPanel', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
@@ -398,6 +426,148 @@ describe('LeadWeightsPanel', () => {
     await act(() => vi.advanceTimersByTimeAsync(5_000))
 
     expect(screen.getByRole('alert')).toHaveTextContent(NOT_LOADED)
+  })
+
+  it('says that a job rated 1 comes last whatever the weights', async () => {
+    service({})
+
+    render(<LeadWeightsPanel />)
+
+    expect(
+      await screen.findByText(/A job rated 1 out of 5 always comes last, whatever the weights\./),
+    ).toBeVisible()
+  })
+
+  it('reads the weights again as the page comes back into view, and shows those saved elsewhere', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ reads: [stored(OWN), stored(DEFAULTS)], saves: [stored(OWN)] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await user.click(save())
+    await screen.findByText('Weights saved')
+
+    showPage('hidden')
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    showPage('visible')
+    expect(screen.queryByText(LOADING)).toBeNull()
+    await settle()
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+    // It spoke of the weights that were here before.
+    expect(screen.queryByText('Weights saved')).toBeNull()
+  })
+
+  it('keeps unsaved weights as the page comes back into view, and reads again once they are saved', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({
+      reads: [stored(OWN), stored(DEFAULTS)],
+      saves: [stored({ ...OWN, pay: 40 })],
+    })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '40')
+
+    showPage('visible')
+    await settle()
+
+    expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '40', Place: '20' })
+
+    await user.click(save())
+    await screen.findByText('Weights saved')
+    showPage('visible')
+    await settle()
+
+    expect(sentBodies(fetchMock)).toEqual([{ ...OWN, pay: 40 }])
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+  })
+
+  it('keeps the defaults filled in but not saved as the page comes back into view', async () => {
+    const user = userEvent.setup()
+    service({ reads: [stored(OWN), stored(OWN)] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await user.click(useDefaults())
+
+    showPage('visible')
+    await settle()
+
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+  })
+
+  it('keeps a weight typed while the weights are read again', async () => {
+    const user = userEvent.setup()
+    const again = held()
+    const fetchMock = service({ reads: [stored(OWN), again.reply] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    showPage('visible')
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    await type(user, 'Pay', '40')
+    await again.send(stored(DEFAULTS))
+
+    expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '40', Place: '20' })
+  })
+
+  it('shows what was saved, not weights read before the save', async () => {
+    const user = userEvent.setup()
+    const again = held()
+    const saving = held()
+    const fetchMock = service({ reads: [stored(DEFAULTS), again.reply], saves: [saving.reply] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    showPage('visible')
+    await settle()
+    await user.click(save())
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    await again.send(stored(OWN))
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+
+    // Nor are they read while the save is out.
+    showPage('visible')
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await saving.send(stored(DEFAULTS))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Weights saved')
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+  })
+
+  it('says nothing when the weights cannot be read again, and keeps those shown', async () => {
+    service({ reads: [stored(OWN), down] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+
+    showPage('visible')
+    await settle()
+
+    expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '30', Place: '20' })
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('loads weights that could not be loaded before as the page comes back into view, taking focus from Retry', async () => {
+    service({ reads: [down, down, stored(OWN)] })
+    render(<LeadWeightsPanel />)
+    await screen.findByText(NOT_LOADED)
+    act(() => {
+      screen.getByRole('button', { name: 'Retry' }).focus()
+    })
+
+    showPage('visible')
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent(NOT_LOADED)
+    showPage('visible')
+    await settle()
+
+    expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '30', Place: '20' })
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(screen.getByRole('heading', { name: 'How your leads are ranked' })).toHaveFocus()
   })
 
   it('aborts the read when the panel goes', async () => {

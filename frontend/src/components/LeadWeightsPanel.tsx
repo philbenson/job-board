@@ -1,7 +1,8 @@
 import { useAuth } from '@clerk/react'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   fetchLeadWeights,
+  type LeadWeightsBody,
   type LeadWeightsRead,
   type LeadWeightsSave,
   type Part,
@@ -55,8 +56,12 @@ type Busy = 'loading' | 'retrying' | 'saving' | null
  * order: four weights, each with its share of their total, so they need not
  * add to 100.
  *
- * The weights are read once, so no later answer replaces an edit, and a
- * failed or refused save keeps what was typed. "Use the defaults" only fills
+ * The weights are read again each time the page comes back into view, as the
+ * leads are, because another tab may have saved others. That happens quietly,
+ * and never while a weight on the page is unsaved or a save is out: an edit or
+ * a save abandons such a read, so no answer replaces an edit or undoes a save.
+ *
+ * A failed or refused save keeps what was typed. "Use the defaults" only fills
  * the inputs in: the leads keep their order until Save. `onSaved` is called
  * after each save, for the page to have the leads read again.
  *
@@ -68,6 +73,8 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const { getToken } = useAuth()
   // Null until the weights have loaded.
   const [typed, setTyped] = useState<Typed | null>(null)
+  // The weights as last read or saved, to tell an unsaved edit by.
+  const [stored, setStored] = useState<Weights | null>(null)
   const [defaults, setDefaults] = useState<Weights | null>(null)
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
@@ -79,6 +86,26 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const retryButton = useRef<HTMLButtonElement>(null)
   // Aborted when the panel goes, so a save's answer reaches nothing that has gone.
   const lifetime = useRef<AbortController | null>(null)
+
+  const held = busy !== null
+  const unsaved =
+    typed !== null &&
+    stored !== null &&
+    PARTS.some(({ part }) => typed[part] !== String(stored[part]))
+
+  // What the lines say is about the weights before these.
+  const show = useCallback(({ weights, defaults }: LeadWeightsBody): void => {
+    setTyped(typedFrom(weights))
+    setStored(weights)
+    setDefaults(defaults)
+    setStatus('')
+    setProblem('')
+    // Retry leaves the page with this answer. The heading stays, so it can
+    // take focus now, before Retry goes.
+    if (retryButton.current !== null && document.activeElement === retryButton.current) {
+      heading.current?.focus()
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -94,26 +121,50 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
         return
       }
       setBusy(null)
-      setStatus('')
       if (read === 'unavailable') {
+        setStatus('')
         setProblem(NOT_LOADED)
         return
       }
-      setProblem('')
-      setTyped(typedFrom(read.weights))
-      setDefaults(read.defaults)
-      // Retry leaves the page with this answer. The heading stays, so it can
-      // take focus now, before Retry goes.
-      if (retryButton.current !== null && document.activeElement === retryButton.current) {
-        heading.current?.focus()
-      }
+      show(read)
     })
     return () => {
       controller.abort()
     }
-  }, [getToken, attempt])
+  }, [getToken, attempt, show])
 
-  const held = busy !== null
+  useEffect(() => {
+    if (held || unsaved) {
+      return
+    }
+    let controller: AbortController | null = null
+
+    function readWhenVisible(): void {
+      if (document.visibilityState !== 'visible') {
+        return
+      }
+      controller?.abort()
+      controller = new AbortController()
+      void withToken(
+        getToken,
+        EXCHANGE_TIMEOUT_MS,
+        controller.signal,
+        fetchLeadWeights,
+        'unavailable',
+      ).then((read: LeadWeightsRead) => {
+        // Nobody asked for this read, so one that fails changes nothing.
+        if (read !== 'aborted' && read !== 'unavailable') {
+          show(read)
+        }
+      })
+    }
+
+    document.addEventListener('visibilitychange', readWhenVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', readWhenVisible)
+      controller?.abort()
+    }
+  }, [getToken, held, unsaved, show])
 
   function retry(): void {
     if (held) {
@@ -163,8 +214,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
       setProblem(outcome === 'unavailable' ? NOT_SAVED : refusal(outcome))
       return
     }
-    setTyped(typedFrom(outcome.weights))
-    setDefaults(outcome.defaults)
+    show(outcome)
     setStatus(SAVED)
     onSaved?.()
   }
@@ -182,7 +232,8 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
         >
           <p>
             Give each part a whole number from 0 to 100; 0 leaves it out. They need not add to
-            100: each part counts for its share of the total.
+            100: each part counts for its share of the total. A job rated 1 out of 5 always
+            comes last, whatever the weights.
           </p>
           {PARTS.map(({ part, label, counts }) => (
             <WholeNumberField
