@@ -533,6 +533,42 @@ describe('LeadsPanel', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Your leads' })).not.toHaveFocus()
   })
 
+  it('reads the list again each time the weights are saved, keeping the old list and quiet meanwhile', async () => {
+    const later = laterAnswer()
+    const fetchMock = service(() => leads(PLATFORM_LEAD, STAFF_ENGINEER), () => later.reply)
+    const { rerender } = render(<LeadsPanel weightSaves={0} />)
+    expect(await shownLeads()).toHaveLength(2)
+
+    rerender(<LeadsPanel weightSaves={1} />)
+    await settle()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await shownLeads()).toHaveLength(2)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    later.send(leads(STAFF_ENGINEER))
+    await settle()
+
+    expect(await shownLeads()).toHaveLength(1)
+    rerender(<LeadsPanel weightSaves={1} />)
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('never shows an answer asked for before the weights were saved over one asked for after', async () => {
+    const before = laterAnswer()
+    service(() => before.reply, () => leads(STAFF_ENGINEER))
+    const { rerender } = render(<LeadsPanel weightSaves={0} />)
+    await settle()
+    rerender(<LeadsPanel weightSaves={1} />)
+    expect(await shownLeads()).toHaveLength(1)
+
+    before.send(leads(PLATFORM_LEAD, STAFF_ENGINEER))
+    await settle()
+
+    expect(await shownLeads()).toHaveLength(1)
+  })
+
   it('cancels a request still out when the page comes into view again, and shows only the newest answer', async () => {
     const stale = laterAnswer()
     const newest = laterAnswer()

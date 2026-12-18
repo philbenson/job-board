@@ -28,15 +28,17 @@ const NOT_LOADED = 'Could not load your leads.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 
 // What the person is waiting on: the first load, or a read they asked for
-// with Retry. A refresh as the page comes back into view keeps quiet.
+// with Retry. A refresh as the page comes back into view, or after the weights
+// are saved, keeps quiet.
 type Reading = 'first' | 'retry' | null
 
 /**
  * The signed-in person's leads, best first, as the backend ordered them.
  * Asks on mount, and again each time the page comes back into view, so a tab
- * left open picks up the postings scored meanwhile. Only the newest answer is
- * ever shown, and a list already shown stays until a new list replaces it: a
- * refresh that fails keeps it, says so, and offers Retry.
+ * left open picks up the postings scored meanwhile, and each time `weightSaves`
+ * changes, since a save of the weights puts the leads in another order. Only
+ * the newest answer is ever shown, and a list already shown stays until a new
+ * list replaces it: a refresh that fails keeps it, says so, and offers Retry.
  * Everything from a posting is shown as text.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
@@ -47,7 +49,7 @@ type Reading = 'first' | 'retry' | null
  * held focus, focus goes to the heading rather than to the page; otherwise
  * focus stays where it is.
  */
-export function LeadsPanel() {
+export function LeadsPanel({ weightSaves = 0 }: { weightSaves?: number }) {
   const { getToken } = useAuth()
   // The newest list the service gave, kept through any failure since.
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -110,7 +112,7 @@ export function LeadsPanel() {
       document.removeEventListener('visibilitychange', loadWhenVisible)
       controller?.abort()
     }
-  }, [getToken, attempt])
+  }, [getToken, attempt, weightSaves])
 
   function retry(): void {
     if (reading !== null) {
