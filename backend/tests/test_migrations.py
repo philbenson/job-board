@@ -16,6 +16,7 @@ HEAD_TABLES = [
     "checkpoints",
     "fetch_runs",
     "interviews",
+    "lead_weights",
     "model_keys",
     "people",
     "postings",

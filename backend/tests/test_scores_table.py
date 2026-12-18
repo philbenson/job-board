@@ -1,5 +1,6 @@
 import secrets
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from sqlalchemy import Connection, create_engine, text
@@ -70,6 +71,40 @@ def scores_of(connection: Connection, person_id: int) -> list[tuple[str, int | N
     return [(outcome, score) for outcome, score in rows]
 
 
+def add_detailed(connection: Connection, person_id: int, outcome: str, **details: Any) -> None:
+    """A score of a new posting holding these of the columns a newer rating fills."""
+    rated = outcome == "scored"
+    names = list(details)
+    connection.execute(
+        text(
+            f"INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, "
+            f"{', '.join(names)}) VALUES (:person, :posting, :outcome, :score, :reason, :model, "
+            f"{', '.join(f':{name}' for name in names)})"
+        ),
+        {
+            "person": person_id,
+            "posting": new_posting(connection),
+            "outcome": outcome,
+            "score": 4 if rated else None,
+            "reason": "A close match." if rated else None,
+            "model": CHECK_MODEL,
+            **details,
+        },
+    )
+
+
+DETAILS: dict[str, Any] = {
+    "fit": 82,
+    "matches": ["Five years of Go"],
+    "gaps": [],
+    "pay_ask": 190_000,
+    "posted_pay_low": 160_000,
+    "posted_pay_high": 200_000,
+    "workplace": "hybrid",
+    "office_days": 2,
+}
+
+
 def test_keeps_a_score_and_an_unreadable_reply_stamped(connection: Connection) -> None:
     person = new_person(connection)
     add_score(connection, person, new_posting(connection))
@@ -134,3 +169,56 @@ def test_belongs_to_a_person_and_a_posting_that_exist(connection: Connection) ->
     connection.rollback()
     with pytest.raises(IntegrityError, match="fk_scores_posting_id_postings"):
         add_score(connection, new_person(connection), -1)
+
+
+def test_keeps_a_rating_with_every_detail_beside_one_with_none(connection: Connection) -> None:
+    person = new_person(connection)
+    add_detailed(connection, person, "scored", **DETAILS)
+    add_score(connection, person, new_posting(connection))
+    rows = connection.execute(
+        text(f"SELECT {', '.join(DETAILS)} FROM scores WHERE person_id = :person ORDER BY id"),
+        {"person": person},
+    )
+    assert [tuple(row) for row in rows] == [tuple(DETAILS.values()), (None,) * len(DETAILS)]
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "constraint"),
+    [
+        ("fit", -1, "fit_out_of_100"),
+        ("fit", 101, "fit_out_of_100"),
+        ("matches", ["A line"] * 6, "few_matches_and_gaps"),
+        ("gaps", ["A line"] * 6, "few_matches_and_gaps"),
+        ("matches", [None], "few_matches_and_gaps"),
+        ("gaps", [None], "few_matches_and_gaps"),
+        ("pay_ask", 0, "pay_within_the_limit"),
+        ("pay_ask", 10_000_001, "pay_within_the_limit"),
+        ("posted_pay_low", 0, "pay_within_the_limit"),
+        ("posted_pay_high", 10_000_001, "pay_within_the_limit"),
+        ("workplace", "onsite", "workplace"),
+        ("office_days", 0, "office_days_in_a_week"),
+        ("office_days", 6, "office_days_in_a_week"),
+    ],
+)
+def test_refuses_a_detail_outside_its_bounds(
+    connection: Connection, column: str, value: object, constraint: str
+) -> None:
+    with pytest.raises(IntegrityError, match=f"ck_scores_{constraint}"):
+        add_detailed(connection, new_person(connection), "scored", **{column: value})
+
+
+def test_refuses_posted_pay_with_its_low_above_its_high(connection: Connection) -> None:
+    with pytest.raises(IntegrityError, match="ck_scores_posted_pay_in_order"):
+        add_detailed(
+            connection,
+            new_person(connection),
+            "scored",
+            posted_pay_low=200_000,
+            posted_pay_high=160_000,
+        )
+
+
+@pytest.mark.parametrize("column", list(DETAILS))
+def test_holds_no_detail_for_an_unreadable_reply(connection: Connection, column: str) -> None:
+    with pytest.raises(IntegrityError, match="ck_scores_details_only_when_scored"):
+        add_detailed(connection, new_person(connection), "unreadable", **{column: DETAILS[column]})
