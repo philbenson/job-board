@@ -125,6 +125,16 @@ async def test_a_job_whose_first_board_is_dropped_is_rated_by_its_second(
     assert await dropped(engine, person) == {first: ("word", "sales")}
 
 
+async def test_a_job_dropped_on_two_boards_has_a_row_for_each_posting(engine: AsyncEngine) -> None:
+    person = await add_person(engine, "sales")
+    twins = [
+        await add_posting(engine, "Sales Engineer", source=source) for source in ("ashby", "lever")
+    ]
+
+    assert await select(engine, person) == []
+    assert await dropped(engine, person) == dict.fromkeys(twins, ("word", "sales"))
+
+
 async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEngine) -> None:
     person = await add_person(engine)
     posting = await add_posting(engine, "Backend Engineer")

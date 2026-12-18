@@ -8,6 +8,11 @@ A dropped posting is recorded as the last scoring run found it (see
 ``job_board.scoring.selection``), so a list just saved shows there after the
 next run. The preview judges the open titles when asked, one preview at a time
 (see ``preview_turns``), and records nothing.
+
+Invariant: a job dropped on several boards is one posting in every list here
+and in its total, the one ``job_board.duplicates`` picks. A job one board's
+title drops and another's does not is rated by the other, and stays listed as
+dropped until the run after that rating.
 """
 
 from collections.abc import Sequence
@@ -16,10 +21,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, func, select
+from sqlalchemy import BigInteger, Select, and_, any_, func, literal, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
+from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profiles import read_profile
@@ -97,32 +104,46 @@ def compared(
     )
 
 
+# The order scoring reads open postings in.
+_NEWEST_FIRST = (
+    Posting.first_published_at.desc().nulls_last(),
+    Posting.first_seen_at.desc(),
+    Posting.id.desc(),
+)
+
+
+def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, int]:
+    """What to show of these open postings, each row carrying the count of all shown."""
+    # One statement for the rows and the count, so the two always agree.
+    shown = shown_among(postings)
+    return select(
+        Posting.id.label("posting_id"),
+        Posting.title,
+        Posting.company,
+        Posting.url,
+        func.count().over().label("total"),
+    ).join(shown, shown.c.posting_id == Posting.id)
+
+
 async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPostings:
-    """The first MAX_PREVIEWED of ``drops``, in the order given, and their number."""
-    shown = list(drops)[:MAX_PREVIEWED]
-    rows = await session.execute(
-        select(
-            Posting.id,
-            Posting.title,
-            func.coalesce(Posting.company_name, Posting.board).label("company"),
-            Posting.url,
-        ).where(Posting.id.in_(shown))
-    )
-    found = {row.id: row for row in rows}
+    """The newest MAX_PREVIEWED of the jobs ``drops`` names, and how many there are."""
+    # One array, so no number of drops passes PostgreSQL's limit on parameters.
+    named = select(Posting.id).where(Posting.id == any_(literal(list(drops), ARRAY(BigInteger))))
+    statement = _each_job_once(named).order_by(*_NEWEST_FIRST).limit(MAX_PREVIEWED)
+    found = (await session.execute(statement)).all()
     return FilteredPostings(
         postings=[
             FilteredPosting(
-                posting_id=posting_id,
-                title=found[posting_id].title,
-                company=found[posting_id].company,
-                url=found[posting_id].url,
-                kind=drops[posting_id].kind,
-                word=drops[posting_id].word,
+                posting_id=row.posting_id,
+                title=row.title,
+                company=row.company,
+                url=row.url,
+                kind=drops[row.posting_id].kind,
+                word=drops[row.posting_id].word,
             )
-            for posting_id in shown
-            if posting_id in found
+            for row in found
         ],
-        total=len(drops),
+        total=found[0].total if found else 0,
     )
 
 
@@ -160,26 +181,18 @@ async def preview_filter_words(
 
 def dropped_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     """The newest MAX_DROPPED of the person's drops, each row carrying the count of all."""
-    # One statement for the page and the count, so the two always agree.
-    return (
-        select(
-            Posting.id.label("posting_id"),
-            Posting.title,
-            func.coalesce(Posting.company_name, Posting.board).label("company"),
-            Posting.url,
-            DroppedPosting.kind,
-            DroppedPosting.word,
-            func.count().over().label("total"),
-        )
+    mine = DroppedPosting.person_id == person_id
+    still_open = (
+        select(Posting.id)
         .join(DroppedPosting, DroppedPosting.posting_id == Posting.id)
-        .where(DroppedPosting.person_id == person_id, Posting.closed_at.is_(None))
+        .where(mine, Posting.closed_at.is_(None))
+    )
+    return (
+        _each_job_once(still_open)
+        .add_columns(DroppedPosting.kind, DroppedPosting.word)
+        .join(DroppedPosting, and_(DroppedPosting.posting_id == Posting.id, mine))
         # One run drops many at once, so those follow the order scoring reads.
-        .order_by(
-            DroppedPosting.dropped_at.desc(),
-            Posting.first_published_at.desc().nulls_last(),
-            Posting.first_seen_at.desc(),
-            Posting.id.desc(),
-        )
+        .order_by(DroppedPosting.dropped_at.desc(), *_NEWEST_FIRST)
         .limit(MAX_DROPPED)
     )
 

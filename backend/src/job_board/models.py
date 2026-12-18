@@ -323,9 +323,10 @@ class FilterWordsRow(Base):
 class DroppedPosting(Base):
     """An open posting kept from the model for one person, and the word that did it.
 
-    Invariant: after each selection the person's rows are exactly the open,
-    unscored postings their rules drop, so one the rules let back has no row
-    and is scored. The kinds are ``job_board.title_filters.checks``' own.
+    Invariant: after each selection the person's rows are exactly the postings
+    still to be rated that their rules drop, so one the rules let back has no
+    row and can be rated. A job on several boards can have a row for each.
+    The kinds are ``job_board.title_filters.checks``' own.
     """
 
     __tablename__ = "dropped_postings"
