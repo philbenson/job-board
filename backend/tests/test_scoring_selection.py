@@ -80,7 +80,8 @@ async def select(
 ) -> list[int]:
     """The ids of one selection's batch, its drops recorded."""
     async with make_sessionmaker(engine)() as session, session.begin():
-        return [posting.id for posting in await select_batch(session, person, profile, limit)]
+        selection = await select_batch(session, person, profile, limit)
+    return [posting.id for posting in selection.postings]
 
 
 async def dropped(engine: AsyncEngine, person: int) -> dict[int, tuple[str, str]]:
@@ -99,7 +100,7 @@ async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEn
     sales = await add_posting(engine, "Sales Engineer", day=2)
     newest = await add_posting(engine, "Backend Engineer", day=3)
     # Past the batch's end, and still recorded: every open posting is judged.
-    intern = await add_posting(engine, "Engineering Intern", day=-1)
+    intern = await add_posting(engine, "Engineer Intern", day=-1)
 
     assert await select(engine, person, limit=2) == [newest, middle]
     assert await dropped(engine, person) == {
@@ -114,7 +115,7 @@ async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEng
     posting = await add_posting(engine, "Backend Engineer")
 
     async with make_sessionmaker(engine)() as session, session.begin():
-        (chosen,) = await select_batch(session, person, PROFILE, 25)
+        (chosen,) = (await select_batch(session, person, PROFILE, 25)).postings
 
     assert (chosen.id, chosen.title, chosen.company_name, chosen.location) == (
         posting,
@@ -130,7 +131,7 @@ async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(
 ) -> None:
     person, other = await add_person(engine, "sales", "lead"), await add_person(engine, "sales")
     sales = await add_posting(engine, "Sales Engineer", day=2)
-    lead = await add_posting(engine, "Sales Lead", day=1)
+    lead = await add_posting(engine, "Lead Sales Engineer", day=1)
     await select(engine, person)
     await select(engine, other)
     first_dropped = await run(

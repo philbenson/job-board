@@ -1,11 +1,15 @@
-"""Which postings a batch rates: the newest open ones the person's checks keep.
+"""Which postings a batch rates: the newest in the person's search that their checks keep.
+
+A posting outside their search, by its title or its place, is counted and not
+recorded: that is most of every board.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
-open postings without a score that the checks drop today. A posting they let
-back has no row and can be picked; one already scored is never dropped.
+open postings without a score, inside their search, that the checks drop today.
+A posting they let back has no row and can be picked; one already scored is
+never dropped.
 
 What it costs: every open title is read and judged on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000
@@ -14,6 +18,7 @@ person, measured on a laptop. Descriptions, the bulk of a posting, are read for
 the postings chosen alone.
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -24,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.models import DroppedPosting, Posting
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
+from job_board.searches.search import Outside, search_for
 from job_board.title_filters.checks import (
     Check,
     Drop,
@@ -50,6 +56,14 @@ class ChosenPosting:
     content_html: str | None = field(repr=False)
 
 
+@dataclass(frozen=True)
+class Selection:
+    """One batch, and how many open postings were left out of it as outside the person's search."""
+
+    postings: Sequence[ChosenPosting]
+    outside: Counter[Outside]
+
+
 def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Drop]:
     """Each dropped posting's id, with the first reason to drop it."""
     checks = [make(seeker) for make in CHECKS]
@@ -66,6 +80,22 @@ def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Dr
 async def open_heads(session: AsyncSession, person_id: int) -> list[PostingHead]:
     """Every open posting the person has no score for, newest first."""
     return [PostingHead(*row) for row in await unscored_postings(session, person_id)]
+
+
+def within_search(
+    profile: Profile, postings: Iterable[PostingHead]
+) -> tuple[list[PostingHead], Counter[Outside]]:
+    """The postings the person's titles and places reach, and how many each left outside."""
+    search = search_for(profile)
+    inside: list[PostingHead] = []
+    outside: Counter[Outside] = Counter()
+    for posting in postings:
+        reason = search.outside(posting.title, posting.company, posting.place)
+        if reason is None:
+            inside.append(posting)
+        else:
+            outside[reason] += 1
+    return inside, outside
 
 
 async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop]) -> None:
@@ -105,9 +135,9 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
 
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
-) -> Sequence[ChosenPosting]:
-    """The newest ``limit`` postings the person's checks keep, every drop recorded."""
-    heads = await open_heads(session, person_id)
+) -> Selection:
+    """The newest ``limit`` in the person's search that their checks keep, every drop recorded."""
+    heads, outside = within_search(profile, await open_heads(session, person_id))
     drops = drops_among(Seeker(profile, await stored_words(session, person_id)), heads)
     await _record(session, person_id, drops)
     chosen = [head for head in heads if head.id not in drops][:limit]
@@ -115,7 +145,8 @@ async def select_batch(
         select(Posting.id, Posting.content_html).where(Posting.id.in_([head.id for head in chosen]))
     )
     descriptions = {posting_id: content_html for posting_id, content_html in rows}
-    return [
+    postings = [
         ChosenPosting(head.id, head.title, head.company, head.place, descriptions.get(head.id))
         for head in chosen
     ]
+    return Selection(postings, outside)
