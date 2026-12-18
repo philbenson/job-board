@@ -19,6 +19,8 @@ Backend, from `backend/`:
 - An upload reads the PDF's text in a child process, `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory; macOS refuses the memory limit, so the tests of it run only on Linux, in CI
 - The interview's turns run as tasks of the web service, after the route has answered: the tests wait on them with `InterviewRuns.settle()` and script the model through `tests/scripted_model.py`. The interviewer's steps live in the tables of LangGraph's PostgreSQL saver, which the migrations make; the service never calls the saver's `setup()`, and `tests/test_checkpoint_tables.py` fails when a saver upgrade would build them differently, so a new saver version needs its revision first
 - `uv run python -m job_board.scoring` rates up to 25 unscored open postings for each person with a working key and a target title, on their own key, and exits: 0 finished, 1 a batch stopped on a failure or no key opened under this service key, 2 refused to start. It needs only `DATABASE_URL` and `MODEL_KEY_ENCRYPTION_KEY`, and refuses to start while any of `LANGSMITH_TRACING`, `LANGCHAIN_TRACING` or either with `_V2` is `true`, `1` or `yes`, or while `ANTHROPIC_CUSTOM_HEADERS` is set or `ANTHROPIC_LOG` is set to anything but empty; the tests run with all six unset
+- `src/job_board/functions/` holds two AWS Lambda handlers in one image: `dispatch.handler` queues one message for each person with a posting to be scored, `scoring.handler` runs one person's batch. They read `DATABASE_URL_PARAMETER`, `SCORING_QUEUE_URL` and `MODEL_KEY_ENCRYPTION_KEY_PARAMETER`, where a `..._PARAMETER` names an encrypted Systems Manager parameter, and refuse a database address that does not demand encryption, and the same six settings the scoring command refuses
+- `docker buildx build --platform linux/arm64 --provenance=false -f functions.Dockerfile -t job-board-functions .` builds that image
 
 Front end, from `frontend/` (Node 24.15 or newer on the 24 line, or 26 or newer):
 
@@ -33,6 +35,7 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 - `test -z "$(gofmt -l .)"`, `go vet ./...` and `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`
 - `go test -race ./...` (needs the database and uv: each test package creates its own database, migrates it with `uv run --locked alembic upgrade head` in `backend/`, and drops it; the server is `DATABASE_URL`'s, or else `backend/.env.example`'s)
 - `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; tests never ask Greenhouse, they serve `internal/greenhouse/testdata/board.json`
+- `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap ./cmd/fetcher-lambda` builds the same run as an AWS Lambda function, which reads the database's address from the Systems Manager parameter `DATABASE_URL_PARAMETER` names
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
 
 Public-content check, from the repository root:
