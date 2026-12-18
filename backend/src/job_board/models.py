@@ -159,6 +159,10 @@ class Posting(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     pay_summary: Mapped[str | None] = mapped_column(Text)  # the pay as the source states it
     workplace: Mapped[str | None] = mapped_column(Text)  # null when the source does not say
+    # The source's own tag, such as "Senior", which is often wrong: shown to the
+    # scoring model as a hint, and never used to filter.
+    source_level: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # if it says
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
 
 
