@@ -1,6 +1,6 @@
 """Which stored posting a link names."""
 
-from sqlalchemy import Text, and_, cast, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import PastedLink, Posting
@@ -9,7 +9,7 @@ from job_board.models import PastedLink, Posting
 NAMED_BY_LINK = and_(
     Posting.source == PastedLink.source,
     Posting.board == PastedLink.board,
-    cast(Posting.external_id, Text) == PastedLink.external_id,
+    Posting.external_id == PastedLink.external_id,
 )
 
 
