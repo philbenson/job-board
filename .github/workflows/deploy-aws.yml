@@ -68,6 +68,7 @@ jobs:
       TF_VAR_greenhouse_boards: ${{ vars.GREENHOUSE_BOARDS }}
       TF_VAR_lever_boards: ${{ vars.LEVER_BOARDS }}
       TF_VAR_ashby_boards: ${{ vars.ASHBY_BOARDS }}
+      TF_VAR_schedule_time_zone: ${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}
     steps:
       - uses: actions/checkout@v7
         with:

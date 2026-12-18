@@ -374,6 +374,26 @@ run "alarms_hear_failure_and_silence" {
   }
 }
 
+run "schedules_follow_the_time_zone_that_is_set" {
+  command = plan
+
+  variables {
+    schedule_time_zone = "America/New_York"
+  }
+
+  assert {
+    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "America/New_York"])
+    error_message = "Every schedule must be read in the time zone that was set."
+  }
+
+  # The workflow is the only way to set it. A repository variable that is not
+  # there reads as empty, which is no time zone.
+  assert {
+    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_schedule_time_zone: $${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}\n")
+    error_message = "The deploy workflow must pass the time zone, and UTC when none is set."
+  }
+}
+
 run "a_fetcher_with_no_board_is_refused" {
   command = plan
 
