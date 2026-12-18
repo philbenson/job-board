@@ -281,6 +281,92 @@
         ]
       }
     },
+    "/lead-weights": {
+      "get": {
+        "summary": "Read Lead Weights",
+        "description": "The signed-in person's weights, the defaults before their first save.",
+        "operationId": "read_lead_weights_lead_weights_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save Lead Weights",
+        "description": "Replaces the signed-in person's four weights and answers them as stored.",
+        "operationId": "save_lead_weights_lead_weights_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadWeights"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/leads": {
       "get": {
         "summary": "Read Leads",
@@ -1752,6 +1838,65 @@
         ],
         "title": "Lead",
         "description": "One open posting scored for the person: enough to judge it and follow the link."
+      },
+      "LeadWeights": {
+        "properties": {
+          "fit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fit",
+            "description": "How well the posting fits the person's profile."
+          },
+          "newness": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Newness",
+            "description": "How recently the posting was first published."
+          },
+          "pay": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Pay",
+            "description": "The posted pay against the person's floor and ask."
+          },
+          "place": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Place",
+            "description": "Remote work, or an office in a city the person named and few days in it. Nearness is judged by the city's name, not by distance."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fit",
+          "newness",
+          "pay",
+          "place"
+        ],
+        "title": "LeadWeights",
+        "description": "How much each part counts, as whole numbers from 0 to 100, not all of them 0.\n\nThey need not add to 100: a part's share is its weight over their sum."
+      },
+      "LeadWeightsAnswer": {
+        "properties": {
+          "weights": {
+            "$ref": "#/components/schemas/LeadWeights"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/LeadWeights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weights",
+          "defaults"
+        ],
+        "title": "LeadWeightsAnswer",
+        "description": "The weights the person's leads are ranked by, and the defaults to go back to."
       },
       "Leads": {
         "properties": {

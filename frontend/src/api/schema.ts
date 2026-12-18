@@ -86,6 +86,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lead-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Lead Weights
+         * @description The signed-in person's weights, the defaults before their first save.
+         */
+        get: operations["read_lead_weights_lead_weights_get"];
+        /**
+         * Save Lead Weights
+         * @description Replaces the signed-in person's four weights and answers them as stored.
+         */
+        put: operations["save_lead_weights_lead_weights_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/leads": {
         parameters: {
             query?: never;
@@ -576,6 +600,42 @@ export interface components {
              * Format: date-time
              */
             scored_at: string;
+        };
+        /**
+         * LeadWeights
+         * @description How much each part counts, as whole numbers from 0 to 100, not all of them 0.
+         *
+         *     They need not add to 100: a part's share is its weight over their sum.
+         */
+        LeadWeights: {
+            /**
+             * Fit
+             * @description How well the posting fits the person's profile.
+             */
+            fit: number;
+            /**
+             * Newness
+             * @description How recently the posting was first published.
+             */
+            newness: number;
+            /**
+             * Pay
+             * @description The posted pay against the person's floor and ask.
+             */
+            pay: number;
+            /**
+             * Place
+             * @description Remote work, or an office in a city the person named and few days in it. Nearness is judged by the city's name, not by distance.
+             */
+            place: number;
+        };
+        /**
+         * LeadWeightsAnswer
+         * @description The weights the person's leads are ranked by, and the defaults to go back to.
+         */
+        LeadWeightsAnswer: {
+            weights: components["schemas"]["LeadWeights"];
+            defaults: components["schemas"]["LeadWeights"];
         };
         /**
          * Leads
@@ -1163,6 +1223,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_lead_weights_lead_weights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadWeightsAnswer"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    save_lead_weights_lead_weights_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadWeights"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadWeightsAnswer"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
