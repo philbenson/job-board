@@ -127,6 +127,16 @@
               }
             }
           },
+          "503": {
+            "description": "Too many lists are being checked at once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

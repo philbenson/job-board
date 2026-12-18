@@ -183,3 +183,16 @@ describe.each([
     expect(await send(TOKEN, ['sales'])).toBe('unavailable')
   })
 })
+
+describe('previewFilterWords', () => {
+  it('is busy for the 503 that says too many lists are being checked, and no other', async () => {
+    const busy = { detail: 'Too many lists are being checked; try again in a moment' }
+    stubFetch(() => answer(503, busy))
+    expect(await previewFilterWords(TOKEN, ['sales'])).toBe('busy')
+
+    for (const body of [{ detail: 'down' }, {}, null, 'not json']) {
+      stubFetch(() => answer(503, body))
+      expect(await previewFilterWords(TOKEN, ['sales'])).toBe('unavailable')
+    }
+  })
+})

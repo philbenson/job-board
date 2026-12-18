@@ -23,6 +23,8 @@ const NO_WORDS_LOADED = 'Could not load your words. Reload the page to try again
 const SAVED = 'Saved. Your list applies from the next scoring run.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
+const CHECKS_BUSY =
+  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 const LOADING_DROPPED = 'Loading the postings filtered out…'
 const DROPPED_NOT_LOADED = 'Could not load the postings filtered out.'
@@ -320,6 +322,20 @@ describe('the words', () => {
 
     expect(within(wordsPart()).getByText(line)).toBeVisible()
     expect(wordsShown()).toEqual(['sales', 'manager'])
+  })
+
+  it('says when the service is busy checking other lists, keeping the change', async () => {
+    const busy = { detail: 'Too many lists are being checked; try again in a moment' }
+    service({ [WORDS]: [() => list('sales')], [CHECK]: [() => answer(503, busy)] })
+    const user = await opened()
+    await add(user, 'manager')
+
+    await user.click(check())
+    await settle()
+
+    expect(within(wordsPart()).getByText(CHECKS_BUSY)).toBeVisible()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(check()).toHaveAttribute('aria-disabled', 'false')
   })
 
   it.each([

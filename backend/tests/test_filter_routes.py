@@ -321,6 +321,38 @@ async def test_the_service_answers_others_while_a_preview_judges_titles(
     assert await preview == {"drops": NOTHING, "lets_back": NOTHING}
 
 
+async def test_a_fourth_preview_at_once_is_refused_as_busy_and_the_rest_are_answered(
+    service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    people = [await service.person() for _ in range(4)]
+    judging, let_go = threading.Event(), threading.Event()
+    real = routes.compared
+
+    def held(*given: Any) -> Any:
+        judging.set()
+        assert let_go.wait(10)
+        return real(*given)
+
+    monkeypatch.setattr(routes, "compared", held)
+    previews = [asyncio.create_task(service.preview(person, "sales")) for person in people]
+    try:
+        async with asyncio.timeout(5):
+            [refused], _ = await asyncio.wait(previews, return_when=asyncio.FIRST_COMPLETED)
+        with pytest.raises(AssertionError, match="try again in a moment"):
+            await refused
+        assert judging.is_set()
+        # Saving is not judging, so it needs no turn.
+        await service.ask("PUT", "/filters/words", people[0], {"words": ["sales"]})
+    finally:
+        let_go.set()
+
+    answered = await asyncio.gather(*previews, return_exceptions=True)
+    assert sorted(type(answer).__name__ for answer in answered) == [
+        "AssertionError",
+        *["dict"] * 3,
+    ]
+
+
 async def test_dropped_postings_read_newest_first_with_the_reason(service: Service) -> None:
     person = await service.person()
     older = await service.posting("Junior Engineer", day=9)

@@ -6,28 +6,32 @@ have no rating of theirs.
 
 A dropped posting is recorded as the last scoring run found it (see
 ``job_board.scoring.selection``), so a list just saved shows there after the
-next run. The preview judges the open titles when asked, and records nothing.
+next run. The preview judges the open titles when asked, one preview at a time
+(see ``preview_turns``), and records nothing.
 """
 
-import asyncio
 from collections.abc import Sequence
+from functools import partial
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import DroppedPosting, Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profiles import read_profile
 from job_board.scoring.selection import drops_among, open_heads
 from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
+from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
 
 MAX_PREVIEWED = 50  # of each kind of change: enough to see what a word does
 MAX_DROPPED = 100  # as many as a page of leads
+
+CHECKING_BUSY = "Too many lists are being checked; try again in a moment"
 
 
 class FilteredPosting(BaseModel):
@@ -122,20 +126,33 @@ async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPosti
     )
 
 
-@router.post("/filters/words/preview", responses=SIGN_IN_REQUIRED)
+@router.post(
+    "/filters/words/preview",
+    responses={
+        **SIGN_IN_REQUIRED,
+        503: {"model": Refused, "description": "Too many lists are being checked at once"},
+    },
+)
 async def preview_filter_words(
-    body: FilterWords, person: SignedIn, session: Database
+    request: Request, body: FilterWords, person: SignedIn, session: Database
 ) -> FilterPreview:
     """What saving this list would drop and let back among the person's open, unrated postings."""
     profile = await read_profile(person, session)
     now = Seeker(profile, await stored_words(session, person.id))
     heads = await open_heads(session, person.id)
     # Judging every title twice takes most of a second at 10,000 of them: long
-    # enough to hold neither a database connection nor the other requests.
+    # enough to hold neither a database connection, while it waits for its turn
+    # too, nor the other requests.
+    person_id = person.id
     await session.close()
-    drops, lets_back = await asyncio.to_thread(
-        compared, now, Seeker(profile, tuple(body.words)), heads
-    )
+    turns: PreviewTurns = request.app.state.preview_turns
+    judge = partial(compared, now, Seeker(profile, tuple(body.words)), heads)
+    try:
+        drops, lets_back = await turns.judged(person_id, judge)
+    except PreviewBusy:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=CHECKING_BUSY
+        ) from None
     return FilterPreview(
         drops=await _first(session, drops), lets_back=await _first(session, lets_back)
     )
