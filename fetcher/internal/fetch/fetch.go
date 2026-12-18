@@ -22,7 +22,8 @@ import (
 var ErrBoardFailed = errors.New("at least one board failed: the log and fetch_runs say which, and why")
 
 // Once reads the settings through getenv, then fetches every configured board
-// once, with one line per board on logs.
+// and every board only a pasted link names, once, with one line per board on
+// logs.
 //
 // Invariant: no error it returns carries the database's address, a server's
 // message or a posting's text, so any of them can be printed or reported.
