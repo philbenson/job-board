@@ -11,7 +11,7 @@ The one exception is a method and path in ``READS_ITS_OWN_BODY``: its route
 takes a body larger than this cap, so it is passed through unread, and the
 route checks the sign-in before it reads a byte and caps the body itself.
 
-The service has no proxy in front of it yet to cap bodies; this is that cap.
+The host's proxy documents no limit on bodies, so this is the cap.
 """
 
 import json

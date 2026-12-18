@@ -9,6 +9,10 @@ MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
 The workplace and the pay are lines of their own only when the source gives
 them, which most postings do not. "Not given" would say that neither is known,
 and the description often says both.
+
+Some sources name no company, and the posting goes by its board's name. The
+line says so, because that name is often the company's run together, and at
+times not the company's at all.
 """
 
 from html.parser import HTMLParser
@@ -17,9 +21,15 @@ MAX_DESCRIPTION_CHARACTERS = 6000  # a long posting's substance, at a bounded co
 MAX_FIELD_CHARACTERS = 300  # a title, company, location, workplace or pay; far past any real one
 NOT_GIVEN = "not given"
 _LABELS = ("Title: ", "Company: ", "Location: ", "Workplace: ", "Pay: ", "Description: ")
-# The labels, five fields, the description and the line breaks between them.
+_THE_BOARDS_NAME = " (the name of its job board)"
+# The labels, five fields, the words on the company, the description and the
+# line breaks between them.
 MAX_POSTING_TEXT_CHARACTERS = (
-    sum(map(len, _LABELS)) + 5 * MAX_FIELD_CHARACTERS + MAX_DESCRIPTION_CHARACTERS + 5
+    sum(map(len, _LABELS))
+    + 5 * MAX_FIELD_CHARACTERS
+    + len(_THE_BOARDS_NAME)
+    + MAX_DESCRIPTION_CHARACTERS
+    + 5
 )
 
 # Elements whose contents are never words a reader sees.
@@ -77,16 +87,20 @@ def _field(value: str | None) -> str:
 def posting_text(
     *,
     title: str,
-    company_name: str | None,
+    company: str,
     location: str | None,
     content_html: str | None,
     workplace: str | None = None,
     pay_summary: str | None = None,
+    company_is_the_board: bool = False,
 ) -> str:
     """The posting's fields and description, one to a line, each cut."""
+    named = _field(company)
+    if named and company_is_the_board:
+        named += _THE_BOARDS_NAME
     values = (
         _field(title) or NOT_GIVEN,
-        _field(company_name) or NOT_GIVEN,
+        named or NOT_GIVEN,
         _field(location) or NOT_GIVEN,
         _field(workplace),
         _field(pay_summary),

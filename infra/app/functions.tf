@@ -1,0 +1,153 @@
+# Nothing here forbids two copies of the fetcher, or of dispatch, at one time.
+# Reserving a single copy for each would, but AWS refuses a reservation that
+# leaves fewer than 100 unreserved, and a new account may have only 10 in all. The
+# schedules are what keep the copies apart: each one stops long before the next
+# start.
+
+locals {
+  log_group_names = { for name in local.functions : name => "/aws/lambda/${local.name}-${name}" }
+
+  # A list that is empty is left out, because the fetcher takes a setting that is
+  # there and empty as a mistake.
+  boards = {
+    for name, boards in {
+      GREENHOUSE_BOARDS = var.greenhouse_boards
+      LEVER_BOARDS      = var.lever_boards
+      ASHBY_BOARDS      = var.ashby_boards
+    } : name => boards if boards != ""
+  }
+}
+
+resource "aws_cloudwatch_log_group" "function" {
+  for_each = local.log_group_names
+
+  name              = each.value
+  retention_in_days = 30
+}
+
+resource "aws_lambda_function" "fetcher" {
+  function_name = "${local.name}-fetcher"
+  description   = "Reads the job boards once and saves their postings"
+  role          = aws_iam_role.function["fetcher"].arn
+
+  package_type     = "Zip"
+  filename         = var.fetcher_package
+  source_code_hash = filebase64sha256(var.fetcher_package)
+  runtime          = "provided.al2023"
+  handler          = "bootstrap"
+  architectures    = ["arm64"]
+
+  timeout = 900 # the longest a scheduled start of a function may take
+
+  # The fetcher reads one board at a time, and accepts an answer of up to 64 MB.
+  # It then holds the answer and its decoded postings together, about 200 MB at
+  # worst, and Go lets that double before it clears up. The rest is room to
+  # spare, and buys a faster processor, which AWS hands out with the memory.
+  memory_size = 1024
+
+  environment {
+    variables = merge({ DATABASE_URL_PARAMETER = local.database_url_parameter }, local.boards)
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.function["fetcher"].name
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(local.boards) > 0
+      error_message = "Name at least one board, for Greenhouse, Lever or Ashby: the fetcher does not start without one."
+    }
+  }
+
+  # A function started before its policy is in place could not read its settings.
+  depends_on = [aws_iam_role_policy.function]
+}
+
+resource "aws_lambda_function" "dispatch" {
+  function_name = "${local.name}-dispatch"
+  description   = "Queues each person whose postings are waiting for a score"
+  role          = aws_iam_role.function["dispatch"].arn
+
+  package_type  = "Image"
+  image_uri     = local.function_image
+  architectures = ["arm64"]
+
+  image_config {
+    command = ["job_board.functions.dispatch.handler"]
+  }
+
+  timeout = 60 # one query and a message per person
+
+  # Python takes about 175 MB once the scoring code's libraries are loaded, which
+  # leaves too little of 256 to work in. More memory also brings a faster start.
+  memory_size = 512
+
+  environment {
+    variables = {
+      DATABASE_URL_PARAMETER = local.database_url_parameter
+      SCORING_QUEUE_URL      = aws_sqs_queue.scoring.url
+    }
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.function["dispatch"].name
+  }
+
+  depends_on = [aws_iam_role_policy.function]
+}
+
+resource "aws_lambda_function" "scoring" {
+  function_name = "${local.name}-scoring"
+  description   = "Scores one person's waiting postings, on their own model key"
+  role          = aws_iam_role.function["scoring"].arn
+
+  package_type  = "Image"
+  image_uri     = local.function_image
+  architectures = ["arm64"]
+
+  image_config {
+    command = ["job_board.functions.scoring.handler"]
+  }
+
+  # A batch is up to 25 model calls, and a slow model must not cut one off.
+  timeout = local.scoring_timeout_seconds
+
+  # The same libraries as dispatch, and one small batch of postings. It spends its
+  # time waiting for the model, which more memory would not hurry.
+  memory_size = 512
+
+  environment {
+    variables = {
+      DATABASE_URL_PARAMETER             = local.database_url_parameter
+      MODEL_KEY_ENCRYPTION_KEY_PARAMETER = local.model_key_parameter
+    }
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.function["scoring"].name
+  }
+
+  depends_on = [aws_iam_role_policy.function]
+}
+
+# Unless told otherwise, Lambda runs a failed function twice more. The next
+# scheduled start is the retry here. Scoring's messages are retried by the queue,
+# so for it this covers only a start by hand.
+resource "aws_lambda_function_event_invoke_config" "function" {
+  for_each = {
+    fetcher  = aws_lambda_function.fetcher.function_name
+    dispatch = aws_lambda_function.dispatch.function_name
+    scoring  = aws_lambda_function.scoring.function_name
+  }
+
+  function_name          = each.value
+  maximum_retry_attempts = 0
+
+  # A start that finds no room to run is not a failure, and would wait up to six
+  # hours. One dispatch interval later it is stale.
+  maximum_event_age_in_seconds = 900
+}

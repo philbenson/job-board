@@ -21,8 +21,11 @@ const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
 const NOT_LOADED = 'Could not load your words. Reload the page to try again.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
+const CHECKS_BUSY =
+  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
-const SAVED = 'Saved. Your list applies from the next scoring run.'
+const SAVED =
+  'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
@@ -112,6 +115,8 @@ export function FilterWords() {
     setOut(null)
     if (checked === 'unavailable') {
       setSaid(NOT_CHECKED)
+    } else if (checked === 'busy') {
+      setSaid(CHECKS_BUSY)
     } else if (checked.kind === 'refused') {
       setSaid(refusalSentence(checked.message, checked.at, { words }))
     } else {
@@ -156,8 +161,8 @@ export function FilterWords() {
         <>
           <p>
             Each is matched as whole words against the part of a title that names the role, up to its
-            first comma, colon, bracket or dash; a hyphen inside a word ends nothing. A role that
-            holds one of your target or nearby titles is never dropped by these words.
+            first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
+            role that holds one of your target or nearby titles is never dropped by these words.
           </p>
           <TextListEditor
             items={words}

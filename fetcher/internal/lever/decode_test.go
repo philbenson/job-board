@@ -134,10 +134,44 @@ func TestDecodeWritesThePayFromWhatTheRangeHolds(t *testing.T) {
 		{"only a highest", map[string]any{"max": 90000, "currency": "USD", "interval": "one-time"}, "up to USD 90000 one time"},
 		{"no interval", map[string]any{"min": 90000, "max": 90000, "currency": "USD"}, "USD 90000"},
 		{"no amount", map[string]any{"currency": "USD", "interval": "per-year-salary"}, ""},
+		{"no bound but zeros", map[string]any{"min": 0, "max": 0, "currency": "USD", "interval": "per-year-salary"}, ""},
+		{"a zero, then an amount", map[string]any{"min": 0, "max": 90000, "currency": "USD"}, "up to USD 90000"},
+		{"an amount below zero", map[string]any{"min": -1, "max": 90000, "currency": "USD"}, "up to USD 90000"},
+		{"an empty string", map[string]any{"min": "", "max": 90000, "currency": "USD"}, "up to USD 90000"},
+		{"words", map[string]any{"min": "90,000", "max": "competitive", "currency": "USD"}, ""},
+		{"a number in quotes", map[string]any{"min": "90000", "currency": "USD"}, ""},
+		{"an amount of another shape", map[string]any{"min": []any{1}, "max": map[string]any{}, "currency": "USD"}, ""},
+		{"a number no table could hold", map[string]any{"min": json.Number("1e999"), "currency": "USD"}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := decodeOne(t, func(job map[string]any) { job["salaryRange"] = c.given })
+			if got.PaySummary != c.want {
+				t.Errorf("pay %q, want %q", got.PaySummary, c.want)
+			}
+		})
+	}
+}
+
+func TestDecodeTakesTheWordsOnPayWhenTheRangeSaysNothing(t *testing.T) {
+	long := strings.Repeat("é", 2*maxPayWords)
+	cases := []struct {
+		name         string
+		words, given any
+		want         string
+	}{
+		{"no range", "Between $50 and $60\n an hour, \x00plus tips ", nil, "Between $50 and $60 an hour, plus tips"},
+		{"a range of zeros", "$50 an hour", map[string]any{"min": 0, "max": 0, "currency": "USD"}, "$50 an hour"},
+		{"a range", "plus tips", map[string]any{"min": 50, "currency": "USD", "interval": "per-hour-wage"}, "from USD 50 per hour"},
+		{"neither", nil, nil, ""},
+		{"long words", long, nil, strings.Repeat("é", maxPayWords)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := decodeOne(t, func(job map[string]any) {
+				job["salaryRange"] = c.given
+				job["salaryDescriptionPlain"] = c.words
+			})
 			if got.PaySummary != c.want {
 				t.Errorf("pay %q, want %q", got.PaySummary, c.want)
 			}

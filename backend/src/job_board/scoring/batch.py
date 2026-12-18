@@ -187,7 +187,8 @@ async def _rate_batch(
     for posting in selection.postings:
         text = posting_text(
             title=posting.title,
-            company_name=posting.company_name,
+            company=posting.company,
+            company_is_the_board=posting.company_is_the_board,
             location=posting.location,
             workplace=posting.workplace,
             pay_summary=posting.pay_summary,

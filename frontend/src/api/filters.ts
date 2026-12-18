@@ -21,12 +21,19 @@ export type WordsLoaded = { kind: 'loaded'; words: string[] }
 /** The list as the backend stored it, which may differ from what was sent. */
 export type WordsSaved = { kind: 'saved'; words: string[] }
 export type Previewed = { kind: 'previewed'; preview: FilterPreview }
+/** The service is checking as many lists as it can at once. */
+export type Busy = 'busy'
 export type DroppedLoaded = { kind: 'loaded'; dropped: FilteredPostings }
+
+// What the backend says with the preview's 503, as its own description types it.
+type BusyBody =
+  paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
+const CHECKING_BUSY_DETAIL = 'Too many lists are being checked; try again in a moment'
 
 type NoAnswer = 'unavailable' | 'aborted'
 export type WordsRead = WordsLoaded | NoAnswer
 export type WordsSave = WordsSaved | Refused | NoAnswer
-export type WordsPreview = Previewed | Refused | NoAnswer
+export type WordsPreview = Previewed | Refused | Busy | NoAnswer
 export type DroppedRead = DroppedLoaded | NoAnswer
 
 // The backend checks a token without a network call and reads or writes one
@@ -82,7 +89,10 @@ export function saveFilterWords(
   )
 }
 
-/** Asks what saving `words` would change, saving nothing; a 422 resolves as a save's does. */
+/**
+ * Asks what saving `words` would change, saving nothing; a 422 resolves as a
+ * save's does, and the service's refusal for want of a turn to "busy".
+ */
 export function previewFilterWords(
   token: string,
   words: string[],
@@ -97,6 +107,8 @@ export function previewFilterWords(
     (body): Previewed | 'unavailable' =>
       isPreview(body) ? { kind: 'previewed', preview: body } : 'unavailable',
     refusedFrom,
+    (body) =>
+      fieldsOf<BusyBody>(body).detail === CHECKING_BUSY_DETAIL ? 'busy' : 'unavailable',
   )
 }
 
@@ -115,8 +127,9 @@ function sending(method: string, words: string[]): RequestInit {
   }
 }
 
-// `refused` reads a 422; a route that takes no body has none to read.
-function exchange<Answer, Refusal = never>(
+// `refused` reads a 422; a route that takes no body has none to read. `busy`
+// reads a 503, which only a preview's route gives of its own.
+function exchange<Answer, Refusal = never, Full = never>(
   token: string,
   route: Extract<keyof paths, `/filters/${string}`>,
   request: RequestInit,
@@ -124,11 +137,12 @@ function exchange<Answer, Refusal = never>(
   signal: AbortSignal | undefined,
   read: (body: unknown) => Answer | 'unavailable',
   refused?: (body: unknown) => Refusal | 'unavailable',
-): Promise<Answer | Refusal | NoAnswer> {
+  busy?: (body: unknown) => Full | 'unavailable',
+): Promise<Answer | Refusal | Full | NoAnswer> {
   return askWithin(
     limitMs,
     signal,
-    async (requestSignal): Promise<Answer | Refusal | 'unavailable'> => {
+    async (requestSignal): Promise<Answer | Refusal | Full | 'unavailable'> => {
       try {
         const response = await fetch(`/api${route}`, {
           ...request,
@@ -137,6 +151,9 @@ function exchange<Answer, Refusal = never>(
         })
         if (response.status === 422 && refused !== undefined) {
           return refused(await response.json())
+        }
+        if (response.status === 503 && busy !== undefined) {
+          return busy(await response.json())
         }
         return response.status === 200 ? read(await response.json()) : 'unavailable'
       } catch {

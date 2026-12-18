@@ -20,9 +20,12 @@ const CHECK = 'POST /api/filters/words/preview'
 const DROPPED = 'GET /api/filters/dropped'
 
 const NO_WORDS_LOADED = 'Could not load your words. Reload the page to try again.'
-const SAVED = 'Saved. Your list applies from the next scoring run.'
+const SAVED =
+  'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
+const CHECKS_BUSY =
+  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 const LOADING_DROPPED = 'Loading the postings filtered out…'
 const DROPPED_NOT_LOADED = 'Could not load the postings filtered out.'
@@ -322,6 +325,20 @@ describe('the words', () => {
     expect(wordsShown()).toEqual(['sales', 'manager'])
   })
 
+  it('says when the service is busy checking other lists, keeping the change', async () => {
+    const busy = { detail: 'Too many lists are being checked; try again in a moment' }
+    service({ [WORDS]: [() => list('sales')], [CHECK]: [() => answer(503, busy)] })
+    const user = await opened()
+    await add(user, 'manager')
+
+    await user.click(check())
+    await settle()
+
+    expect(within(wordsPart()).getByText(CHECKS_BUSY)).toBeVisible()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(check()).toHaveAttribute('aria-disabled', 'false')
+  })
+
   it.each([
     ['check', check, CHECK],
     ['save', save, SAVE],
@@ -398,6 +415,24 @@ describe('the postings filtered out', () => {
     expect(within(droppedPart()).getByText('Showing the newest 2 of 140.')).toBeVisible()
   })
 
+  it('says what lets each kind back, that it is rated in its turn, and how many are shown', async () => {
+    service({ [DROPPED]: [() => postings(SALES)] })
+
+    await opened()
+
+    expect(itemsIn('What lets a posting back')).toEqual([
+      'For a word in your list: take the word off it, or add the job to your target or nearby titles.',
+      'For a level below yours: add a target or nearby title that names the level. For junior, entry-level and new graduate jobs, ticking “A lower level than my target titles is fine” under Nearby titles does it too.',
+      'For a programming language: add a skill the title names, if you have it.',
+    ])
+    expect(within(droppedPart()).getByText(/lets back every posting like it/)).toHaveTextContent(
+      'Each of these lets back every posting like it, not one alone, and each is then rated in its turn, newest first.',
+    )
+    expect(
+      within(droppedPart()).getByText(/the newest 100 are shown when there are more/),
+    ).toBeVisible()
+  })
+
   it('says when none is filtered out', async () => {
     service({ [DROPPED]: [() => postings()] })
 
@@ -418,7 +453,8 @@ describe('the postings filtered out', () => {
     await opened()
 
     const part = within(droppedPart())
-    expect(part.getByRole('listitem').querySelector('img')).toBeNull()
+    const shown = part.getByRole('list', { name: 'Postings filtered out, newest first' })
+    expect(shown.querySelector('img')).toBeNull()
     expect(part.getByText(`Title ${markup}`)).toBeVisible()
     expect(part.queryByRole('link')).toBeNull()
   })
