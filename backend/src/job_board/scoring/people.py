@@ -81,7 +81,7 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
 
 async def unscored_postings(
     session: AsyncSession, person_id: int, limit: int
-) -> Sequence[Row[int, str, str | None, str | None, str | None]]:
+) -> Sequence[Row[int, str, str | None, str | None, str | None, str | None, str | None]]:
     """The newest open postings still to be rated for this person, at most ``limit``.
 
     A job listed on several boards is rated by one of its postings alone, which
@@ -93,7 +93,13 @@ async def unscored_postings(
     """
     rows = await session.execute(
         select(
-            Posting.id, Posting.title, Posting.company_name, Posting.location, Posting.content_html
+            Posting.id,
+            Posting.title,
+            Posting.company_name,
+            Posting.location,
+            Posting.workplace,
+            Posting.pay_summary,
+            Posting.content_html,
         )
         .where(Posting.closed_at.is_(None), to_be_rated(person_id))
         .order_by(
