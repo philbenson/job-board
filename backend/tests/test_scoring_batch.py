@@ -31,6 +31,7 @@ from job_board.model_key.sealing import seal
 from job_board.scoring.batch import (
     BATCH_SIZE,
     LOCK_CLASS,
+    TIME_FOR_ONE_RATING,
     BatchResult,
     score_everyone,
     score_person,
@@ -985,3 +986,65 @@ async def test_stops_a_batch_that_fails_in_an_unforeseen_way_naming_only_the_kin
     assert f"person {person}: 0 rated, 0 unreadable, stopped: unexpected: RuntimeError" in (
         caplog.messages
     )
+
+
+# The time a function has
+
+
+class Remaining:
+    """What ``time_left`` answers, one value per question, the last one again."""
+
+    def __init__(self, *seconds: float) -> None:
+        self.seconds = list(seconds)
+
+    def __call__(self) -> float:
+        return self.seconds.pop(0) if len(self.seconds) > 1 else self.seconds[0]
+
+
+async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_goes_on(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    person = await add_person(engine)
+    oldest, middle, newest = [
+        await add_posting(engine, published=START + timedelta(days=day)) for day in range(3)
+    ]
+    fake = Fake(GOOD)
+    first = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=fake,
+        time_left=Remaining(TIME_FOR_ONE_RATING, TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert first == BatchResult(person, rated=1, unreadable=0, end="out of time")
+    assert not first.failed
+    assert fake.calls == 1  # the second request was never sent, so never paid for
+    assert await scores_of(engine, person) == [(newest, "scored", 4)]
+    assert caplog.messages[-1] == f"person {person}: 1 rated, 0 unreadable, out of time"
+    assert caplog.records[-1].levelno == logging.INFO
+
+    second = await run(engine, person, fake)  # the lock was let go, and no limit is given
+    assert second == BatchResult(person, rated=2, unreadable=0, end="finished")
+    assert [posting for posting, _, _ in await scores_of(engine, person)] == [
+        newest,
+        middle,
+        oldest,
+    ]
+
+
+async def test_a_batch_with_every_posting_rated_is_finished_however_little_time_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=Fake(GOOD),
+        time_left=Remaining(TIME_FOR_ONE_RATING, 0),
+    )
+    assert result == BatchResult(person, rated=1, unreadable=0, end="finished")
