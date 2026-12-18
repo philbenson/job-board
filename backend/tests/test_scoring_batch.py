@@ -142,6 +142,7 @@ async def add_posting(
     title: str = "Staff Engineer",
     workplace: str | None = None,
     pay: str | None = None,
+    board: str = "example",
 ) -> int:
     async with engine.begin() as connection:
         posting: int = (
@@ -150,13 +151,14 @@ async def add_posting(
                     "INSERT INTO postings (source, board, external_id, title, company_name, "
                     "location, url, content_html, first_published_at, source_updated_at, "
                     "first_seen_at, last_seen_at, workplace, pay_summary, closed_at) "
-                    "VALUES ('greenhouse', 'example', "
+                    "VALUES ('greenhouse', :board, "
                     ":external, :title, :company, 'Remote', "
                     "'https://boards.example.com/1', :content, :published, :seen, :seen, :fetched, "
                     ":workplace, :pay, "
                     "CASE WHEN :closed THEN now() END) RETURNING id"
                 ),
                 {
+                    "board": board,
                     "external": str(secrets.randbelow(10**12)),
                     "title": title,
                     "company": company,
@@ -1135,6 +1137,32 @@ async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_g
         middle,
         oldest,
     ]
+
+
+async def test_a_batch_out_of_time_before_its_first_rating_has_recorded_every_drop(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    interns = [await add_posting(engine, title="Engineering Intern") for _ in range(3)]
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=fake,
+        time_left=Remaining(TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert result == BatchResult(person, rated=0, unreadable=0, end="out of time")
+    assert fake.calls == 0
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("SELECT person_id, posting_id, kind, word FROM dropped_postings ORDER BY 2")
+        )
+        assert [tuple(row) for row in rows] == [
+            (person, intern, "level", "intern") for intern in interns
+        ]
 
 
 async def test_a_batch_with_every_posting_rated_is_finished_however_little_time_is_left(

@@ -1,10 +1,15 @@
-"""The dispatch function: one queued message for each person with postings to be scored.
+"""The dispatch function: one queued message for each person with postings left to rate.
 
 Invariants:
 
 - A message is ``{"person_id": <id>}`` and nothing else: nobody's words, no
   address and no key ever enter the queue.
 - Every message is tried, and one that was not taken fails the run.
+- A person is queued while ``duplicates.still_to_be_rated`` has a posting for
+  them. What the batch then leaves out in plain code is not known here: the
+  postings their title checks drop, and an old copy of a job on a board nobody
+  reads any more. Someone with nothing else left is queued every time, for a run
+  that asks the model nothing.
 - A person still waiting in the queue, or whose runs are failing, is queued
   again: nothing here looks at the queue. No posting is recorded twice for it,
   since one batch runs at a time under the person's lock and each rates only
@@ -20,16 +25,15 @@ from itertools import batched
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
-from sqlalchemy import URL, BigInteger, any_, exists, literal, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import URL, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import make_sessionmaker
+from job_board.duplicates import still_to_be_rated
 from job_board.functions.database import one_runs_engine
 from job_board.functions.function_settings import database_address
 from job_board.functions.parameters import AWS_LIMITS
 from job_board.functions.start import RunFailed, failing_by_kind, setting, start
-from job_board.models import Person, Posting, Score
 from job_board.scoring.people import eligible_people
 
 MESSAGES_PER_REQUEST = 10  # the most SendMessageBatch takes
@@ -38,22 +42,12 @@ log = logging.getLogger(__name__)
 
 
 async def people_to_score(session: AsyncSession) -> list[int]:
-    """Everyone to score who has at least one open posting without a score, in order of id."""
-    eligible = await eligible_people(session)
-    # Tied by name to the outer person: two levels down, SQLAlchemy would otherwise
-    # list the people again, and anyone's score would count as everyone's.
-    scored = (
-        exists()
-        .where(Score.person_id == Person.id, Score.posting_id == Posting.id)
-        .correlate(Person, Posting)
-    )
-    waiting = exists().where(Posting.closed_at.is_(None), ~scored)
-    rows = await session.scalars(
-        select(Person.id)
-        .where(Person.id == any_(literal(eligible, ARRAY(BigInteger))), waiting)
-        .order_by(Person.id)
-    )
-    return list(rows)
+    """Everyone to score with a posting ``still_to_be_rated`` gives, in order of id."""
+    return [
+        person
+        for person in await eligible_people(session)
+        if await session.scalar(select(exists(select(still_to_be_rated(person)))))
+    ]
 
 
 async def _find(address: URL) -> list[int]:
@@ -97,6 +91,10 @@ def handler(event: object, context: object) -> None:
         queue_url = setting("SCORING_QUEUE_URL")
         people = asyncio.run(_find(database_address()))
         failed = _send(people, queue_url)
-        log.info("%d people to score, %d messages sent", len(people), len(people) - failed)
+        log.info(
+            "%d people with postings left to rate, before their title checks; %d messages sent",
+            len(people),
+            len(people) - failed,
+        )
         if failed:
             raise RunFailed(f"{failed} of {len(people)} messages were not sent")

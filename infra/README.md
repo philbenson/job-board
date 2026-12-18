@@ -55,6 +55,8 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day of two minutes each. A gigabyte-second is one second of a function that has one gigabyte of memory.
 
+Dispatch queues everyone with a posting left to rate, before the scoring function applies the filters on titles. So a person whose filters drop every posting left is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
+
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
 | [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 120 s × 0.5 GB = 18,000; together 27,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
@@ -137,7 +139,7 @@ cd ..
 
 Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
 
-The database's address, in the form `postgresql://user:password@host:port/database?sslmode=require`. The functions refuse an address that does not demand an encrypted connection:
+The database's address, in the form `postgresql://user:password@host:port/database?sslmode=require`. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432, which can lose the locks that keep two runs from rating one person at once:
 
 ```sh
 read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
@@ -285,7 +287,7 @@ Find the cause in the log and mend it. Then delete the messages:
 aws sqs purge-queue --queue-url "$QUEUE"
 ```
 
-Nobody loses a score by this: dispatch queues everyone who still has a posting waiting. To try the old messages again instead, move them back:
+Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate. To try the old messages again instead, move them back:
 
 ```sh
 aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --queue-url "$QUEUE" \

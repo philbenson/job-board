@@ -38,14 +38,23 @@ async def run() -> None:
     await off_the_loop(lambda: dispatch.handler({"source": "aws.scheduler"}, None))
 
 
-async def mark_scored(engine: AsyncEngine, person: int, posting: int) -> None:
+async def mark_scored(
+    engine: AsyncEngine, person: int, posting: int, outcome: str = "scored"
+) -> None:
+    read = outcome == "scored"
     async with engine.begin() as connection:
         await connection.execute(
             text(
                 "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
-                "VALUES (:person, :posting, 'scored', 4, 'A match.', 'a-model')"
+                "VALUES (:person, :posting, :outcome, :score, :reason, 'a-model')"
             ),
-            {"person": person, "posting": posting},
+            {
+                "person": person,
+                "posting": posting,
+                "outcome": outcome,
+                "score": 4 if read else None,
+                "reason": "A match." if read else None,
+            },
         )
 
 
@@ -70,7 +79,31 @@ async def test_queues_one_message_for_each_person_with_a_posting_to_be_scored(
         f'{{"person_id": {nothing_scored}}}',
         f'{{"person_id": {one_left}}}',
     ]
-    assert "2 people to score, 2 messages sent" in caplog.messages
+    assert (
+        "2 people with postings left to rate, before their title checks; 2 messages sent"
+        in caplog.messages
+    )
+
+
+async def test_a_copy_of_a_rated_posting_on_another_board_queues_nobody(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    rated = await add_posting(engine)
+    await add_posting(engine, board="another-example")
+    read, unreadable = await add_person(engine), await add_person(engine)
+    await mark_scored(engine, read, rated)
+    await mark_scored(engine, unreadable, rated, "unreadable")  # so the copy is still to be rated
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {unreadable}}}']
+
+
+async def test_queues_a_person_whose_title_checks_would_drop_every_posting_left(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine, title="Engineering Intern")
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {person}}}']
 
 
 async def test_sends_nothing_when_every_posting_is_closed(
