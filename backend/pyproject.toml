@@ -34,7 +34,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",
     "ruff>=0.17.4",
-    "types-boto3[s3]>=1.43.126",
+    "types-boto3[s3,sqs,ssm]>=1.43.126",
 ]
 
 [tool.ruff]

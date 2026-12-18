@@ -1,0 +1,131 @@
+"""The scoring function: one queued person's batch.
+
+A failed run leaves its message in the queue, whose own settings say when it is
+delivered again and after how many tries it is set aside, so a run fails only
+for what an operator must see. What the next dispatch will try again anyway
+ends well: above all a limit the person's key has just reached.
+
+A person may have several messages at once, since dispatch does not know what is
+already queued. No posting is rated twice for it: a message that finds the
+person's lock held ends well and rates nothing, and a later one rates only
+postings that still have no score, up to one batch of them. While a person's
+runs fail, though, each of their messages fails and is set aside on its own.
+"""
+
+import asyncio
+import logging
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, PositiveInt, ValidationError
+from sqlalchemy import URL, BigInteger, any_, literal, select
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from job_board.database import make_sessionmaker
+from job_board.functions.database import one_runs_engine
+from job_board.functions.function_settings import database_address_and_service_key
+from job_board.functions.start import RunFailed, failing_by_kind, start
+from job_board.model_errors import PROVIDER
+from job_board.model_key.sealing import sealed_with
+from job_board.models import ModelKey
+from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
+from job_board.scoring.model import ModelFactory, anthropic_model
+from job_board.scoring.people import eligible_people
+
+# The reasons a batch stops that are the person's own key's or that pass by
+# themselves. Any other, one added later included, fails the run.
+LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
+    {
+        "rejected",
+        "not-permitted",
+        "no-credit",
+        "rate-limited",
+        "server-error",
+        "timed-out",
+        "connection-error",
+    }
+)
+
+log = logging.getLogger(__name__)
+
+
+class Context(Protocol):
+    """The part of Lambda's context object this function uses."""
+
+    def get_remaining_time_in_millis(self) -> int: ...
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", hide_input_in_errors=True)
+
+
+class _Message(_Strict):
+    person_id: PositiveInt
+
+
+class _Record(BaseModel):
+    body: str
+
+
+class _Event(BaseModel):
+    Records: tuple[_Record]
+
+
+def _person(event: object) -> int:
+    """The person the event's one message names; anything else is refused unquoted."""
+    try:
+        [record] = _Event.model_validate(event).Records
+        return _Message.model_validate_json(record.body).person_id
+    except ValidationError:
+        raise RunFailed(
+            'malformed message: expected one record whose body is {"person_id": <positive integer>}'
+        ) from None
+
+
+async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
+    eligible = await eligible_people(session)
+    sealed_keys = await session.scalars(
+        select(ModelKey.sealed_key).where(
+            ModelKey.person_id == any_(literal(eligible, ARRAY(BigInteger))),
+            ModelKey.provider == PROVIDER,
+        )
+    )
+    return any(sealed_with(sealed, service_key=service_key) for sealed in sealed_keys)
+
+
+async def _score(
+    address: URL, person: int, service_key: bytes, model_factory: ModelFactory, context: Context
+) -> tuple[BatchResult, bool]:
+    """The batch's result, and whether its key is sealed under a service key nobody's is here."""
+    async with one_runs_engine(address) as engine:
+        sessionmaker = make_sessionmaker(engine)
+        result = await score_person(
+            engine,
+            sessionmaker,
+            person,
+            service_key=service_key,
+            model_factory=model_factory,
+            time_left=lambda: context.get_remaining_time_in_millis() / 1000,
+        )
+        if not result.sealed_elsewhere:
+            return result, False
+        async with sessionmaker() as session:
+            return result, not await _any_key_is_sealed_here(session, service_key)
+
+
+def handler(event: object, context: Context, model_factory: ModelFactory = anthropic_model) -> None:
+    """Score one person once. ``model_factory`` is for the tests; Lambda passes the other two."""
+    with failing_by_kind():
+        start()
+        person = _person(event)
+        address, service_key = database_address_and_service_key()
+        result, no_key_opens = asyncio.run(
+            _score(address, person, service_key, model_factory, context)
+        )
+        if no_key_opens:
+            raise RunFailed(
+                f"person {person}: {NOT_SEALED_HERE}, and neither is anyone's: "
+                "does MODEL_KEY_ENCRYPTION_KEY_PARAMETER name the service's own key?"
+            )
+        if result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH:
+            raise RunFailed(f"person {person}: {result.reason}")
