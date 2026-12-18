@@ -1,0 +1,83 @@
+# The service and its database on Render (render.com), as one blueprint:
+# https://render.com/docs/blueprint-spec. README.md, under Deploying, says what
+# to have ready and what each value asked for should be.
+#
+# No value of a secret is written here. `sync: false` makes Render ask for the
+# value once, when the blueprint is first created, and keep it.
+
+services:
+  - type: web
+    name: job-board
+    runtime: docker  # the Dockerfile beside this file; its CMD starts the service
+    # Half a processor and 512 MB, the smallest plan that is always on: the free one
+    # sleeps after fifteen quiet minutes. Run under these limits the service held
+    # 190 MB at rest and 430 MB at the worst moment of reading a resume, a file made
+    # to be as costly as one can be. One resume is read at a time.
+    plan: 0.5c-512mb
+    # In Virginia, as the database must be for the two to talk privately, and
+    # near Amazon's us-east-1. Neither can be moved once it is made.
+    region: virginia
+    # A deploy waits for every check on the commit, so a failing test never ships.
+    autoDeployTrigger: checksPass
+    # Runs in the new image before the old one is replaced. A migration that
+    # fails stops the deploy, and the running service stays as it was.
+    preDeployCommand: alembic upgrade head
+    healthCheckPath: /api/health  # answers 200 only when the database does too
+    # How long a stopping service is left before it is killed. It must cover, in turn:
+    #   30 s  requests in flight, uvicorn's --timeout-graceful-shutdown in the Dockerfile
+    #   20 s  interview turns in flight, SHUTDOWN_GRACE_SECONDS in interview/runs.py
+    #    5 s  closing the interview's database connections
+    # That is 55 at the very longest; a service with nothing in flight stops at once.
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-board-db
+          property: connectionString  # the private address, inside Render's network
+
+      # Sign-in, from the Clerk application's API keys page.
+      # The publishable key is not a secret: it goes into the pages when the image
+      # is built, as the Dockerfile's build argument of the same name.
+      - key: VITE_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_ISSUER
+        sync: false
+      - key: CLERK_JWT_KEY
+        sync: false
+      # This service's own address: the pages and the API share it.
+      - key: CLERK_AUTHORIZED_PARTIES
+        sync: false
+
+      # Seals each person's model key. Not `generateValue`, for two reasons: Render
+      # writes base64 in the alphabet the service refuses, and a key nobody holds
+      # a copy of is lost with the service.
+      - key: MODEL_KEY_ENCRYPTION_KEY
+        sync: false
+
+      # Where resumes are kept: all five, or none to run without uploads.
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+databases:
+  - name: job-board-db
+    plan: 0.1c-256mb  # the smallest that is kept; the free one is deleted after a month
+    region: virginia
+    postgresMajorVersion: "18"  # what the tests run against
+    diskSizeGB: 5  # it can grow later and never shrink
+    # Open to any address, on purpose. Two scheduled functions on AWS, the fetcher
+    # and the scorer, write to this database from addresses that change, and a
+    # fixed one would mean paying AWS for a network gateway. So what protects it
+    # is the long random password Render makes and the encryption Render requires
+    # on every connection from outside, not the address a connection comes from.
+    # The web service does not use this way in.
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: everywhere, for the scheduled functions on AWS
