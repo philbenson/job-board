@@ -270,7 +270,7 @@ function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
     <>
       <p id={nameId}>{name}</p>
       <ul aria-labelledby={nameId}>
-        {/* Keyed by place: a rating may say one line twice. */}
+        {/* Keyed by place: the contract does not promise lines that differ. */}
         {lines.map((line, place) => (
           <li key={place}>{line}</li>
         ))}
