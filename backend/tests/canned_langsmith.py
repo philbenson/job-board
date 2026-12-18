@@ -1,8 +1,10 @@
 """A local HTTP server that keeps data sets and takes traces as LangSmith's API does.
 
 The real client is pointed at it, so the tests drive what the client really
-sends while no request leaves the machine. It says it takes plain batches of
-runs, never the compressed form, so every request it receives can be read.
+sends while no request leaves the machine. It takes runs in plain batches, with
+each mark posted alone, or, told to say so, both together as the parts of one
+multipart request. It never offers the compressed form, so every request it
+receives can be read.
 """
 
 import json
@@ -12,25 +14,32 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from email.parser import Parser
+from email.policy import HTTP
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-INFO = {
-    "version": "0.14.0",
-    "batch_ingest_config": {
-        "use_multipart_endpoint": False,
-        "size_limit": 100,
-        "size_limit_bytes": 20_000_000,
-        "scale_up_nthreads_limit": 1,
-        "scale_up_qsize_trigger": 1000,
-        "scale_down_nempty_trigger": 4,
-    },
+BATCH_LIMITS = {
+    "size_limit": 100,
+    "size_limit_bytes": 20_000_000,
+    "scale_up_nthreads_limit": 1,
+    "scale_up_qsize_trigger": 1000,
+    "scale_down_nempty_trigger": 4,
 }
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _parts(content_type: str, raw: str) -> dict[str, Any]:
+    """The JSON parts of a multipart body, by name: ``post.<run>``, ``post.<run>.inputs``…"""
+    whole = Parser(policy=HTTP).parsestr(f"Content-Type: {content_type}\r\n\r\n{raw}")
+    return {
+        str(part.get_param("name", header="content-disposition")): json.loads(part.get_content())
+        for part in whole.iter_parts()
+    }
 
 
 @dataclass
@@ -48,7 +57,9 @@ class CannedLangSmith:
     """Its data sets and examples outlive a run, as an account's do."""
 
     url: str = ""
-    refuse: dict[tuple[str, str], int] = field(default_factory=dict)  # (method, path) to status
+    multipart: bool = False  # whether it offers to take runs and marks as multipart
+    # (method, path) to status. Marks are refused under /feedback however they come.
+    refuse: dict[tuple[str, str], int] = field(default_factory=dict)
     received: list[Received] = field(default_factory=list)
     data_sets: dict[str, dict[str, Any]] = field(default_factory=dict)
     examples: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -80,6 +91,19 @@ class CannedLangSmith:
         held.update(body, modified_at=_now())
         return held
 
+    def _take_parts(self, parts: dict[str, Any]) -> tuple[int, Any]:
+        refused = self.refuse.get(("POST", "/feedback"))
+        if refused is not None and any(name.startswith("feedback.") for name in parts):
+            return refused, {"detail": "refused in a test"}
+        for name, body in parts.items():
+            kind, held_id, *field_name = name.split(".")
+            if kind == "feedback":
+                self.feedback.append(body)
+            else:
+                run = self.runs.setdefault(held_id, {})
+                run.update({field_name[0]: body} if field_name else body)
+        return 202, {}
+
     def answer(self, request: Received) -> tuple[int, Any]:
         self.received.append(request)
         body, query = request.body, request.query
@@ -87,7 +111,8 @@ class CannedLangSmith:
             return status, {"detail": "refused in a test"}
         match request.method, request.path.strip("/").split("/"):
             case "GET", ["info"]:
-                return 200, INFO
+                limits = {**BATCH_LIMITS, "use_multipart_endpoint": self.multipart}
+                return 200, {"version": "0.14.0", "batch_ingest_config": limits}
             case "GET", ["datasets"]:
                 names = query.get("name", [])
                 return 200, [each for each in self.data_sets.values() if each["name"] in names]
@@ -114,6 +139,8 @@ class CannedLangSmith:
                 for run in [*body.get("post", []), *body.get("patch", [])]:
                     self.runs.setdefault(run["id"], {}).update(run)
                 return 202, {}
+            case "POST", ["runs", "multipart"]:
+                return self._take_parts(body)
             case "POST", ["feedback"]:
                 self.feedback.append(body)
                 return 200, body
@@ -132,17 +159,15 @@ def canned_langsmith() -> Iterator[CannedLangSmith]:
             raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode()
             url = urlsplit(self.path)
             headers = {name.lower(): value for name, value in self.headers.items()}
-            request = Received(
-                self.command,
-                url.path,
-                parse_qs(url.query),
-                headers,
-                json.loads(raw) if raw else None,
-                raw,
-            )
+            kind = headers.get("content-type", "")
+            if kind.startswith("multipart/"):
+                body: Any = _parts(kind, raw)
+            else:
+                body = json.loads(raw) if raw else None
+            request = Received(self.command, url.path, parse_qs(url.query), headers, body, raw)
             with one_at_a_time:
-                status, body = canned.answer(request)
-                encoded = json.dumps(body).encode()
+                status, answer = canned.answer(request)
+                encoded = json.dumps(answer).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(encoded)))

@@ -1,8 +1,8 @@
 """``python -m job_board.evaluation``: interviews the made-up people and prints the marks.
 
 Every run makes a database of its own on DATABASE_URL's server and drops it at
-the end. The database that URL names is never opened, so no real person's row
-can be read, marked or traced. That is what lets this command trace at all,
+the end. It reads no table of the database that URL names, so no real person's
+row can be read, marked or traced. That is what lets this command trace at all,
 where the web service and the scoring command refuse to start.
 
 A run kept in LangSmith needs LANGSMITH_API_KEY beside ANTHROPIC_API_KEY, read
@@ -11,9 +11,12 @@ directory; ``--without-langsmith`` needs no LangSmith key, sends LangSmith
 nothing and traces nothing. Tracing is turned on in code for the interviews
 alone, so the settings that trace a whole process are refused here too.
 
+An interview that breaks leaves the next person's to go on. The marks got so
+far are printed whatever ends the run, Ctrl-C included.
+
 Exits 0 when every interview ended as an interview does, at the goodbye or at
-the limit, whatever its marks; 1 when one failed or LangSmith refused part of
-the run; 2 when it refused to start.
+the limit, whatever its marks; 1 when one failed or LangSmith did not take every
+trace and mark; 2 when it refused to start.
 """
 
 import argparse
@@ -89,6 +92,11 @@ def _settings[S: EvaluationSettings](kind: type[S]) -> S | None:
         return None
 
 
+def _kind(error: Exception) -> str:
+    """All that is logged of an error, whose text can quote a request or what was said."""
+    return type(error).__name__
+
+
 def _make_tables(database_url: str) -> None:
     engine = create_engine(database_url)
     try:
@@ -104,7 +112,10 @@ async def _interview_everyone(
     client: Client | None,
     cases: list[Case],
 ) -> bool:
-    """Interviews each person, adding their marks to ``cases``; True when an interview failed."""
+    """Interviews each person, adding their marks to ``cases``; True when an interview failed.
+
+    One that breaks, for a reason no interview is meant to end for, adds none.
+    """
     people = {person.slug: person for person in PEOPLE}
     failed = False
     async with interviews(database_url) as made:
@@ -119,7 +130,10 @@ async def _interview_everyone(
 
         if client is None:
             for slug in people:
-                await measure(slug)
+                try:
+                    await measure(slug)
+                except Exception as error:  # LangSmith's own runner goes on to the next too
+                    log.error("the interview of %s failed: %s", slug, _kind(error))
         else:
             await run_experiment(
                 client,
@@ -131,12 +145,30 @@ async def _interview_everyone(
     return failed
 
 
+def _tell(cases: Sequence[Case], refusals: Sequence[str]) -> list[str]:
+    """Prints the marks there are and logs what is missing; gives the people with no marks."""
+    if cases:
+        print(report(cases))
+    if refusals:
+        log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))
+    marked_people = {case.name for case in cases}
+    unmarked = [person.slug for person in PEOPLE if person.slug not in marked_people]
+    if unmarked:
+        log.error("no marks for %s", ", ".join(unmarked))
+    return unmarked
+
+
 def _run(
-    settings: EvaluationSettings, interviewer: BaseChatModel, choose: Chooser, client: Client | None
+    settings: EvaluationSettings,
+    interviewer: BaseChatModel,
+    choose: Chooser,
+    client: Client | None,
+    refusals: list[str],
 ) -> int:
     cases: list[Case] = []
-    stopped = False
-    # The server's own database, so the service's is never connected to.
+    failed = False
+    # Databases are made and dropped from the server's own. Where DATABASE_URL names
+    # that one too, it is connected to, but none of its tables is read.
     server = make_url(settings.database_url.get_secret_value()).set(database="postgres")
     with run_database(server, DATABASE_PREFIX) as database_url:
         _make_tables(database_url)
@@ -144,19 +176,14 @@ def _run(
             if client is not None:
                 rows = [as_row(person) for person in PEOPLE]
                 update_data_set(client, DATA_SET, DATA_SET_DESCRIPTION, rows)
-            stopped = asyncio.run(
+            failed = asyncio.run(
                 _interview_everyone(database_url, interviewer, choose, client, cases)
             )
         except LangSmithError as error:
-            # Its text quotes the request and the answer, so only its kind is logged.
-            log.error("LangSmith refused part of the run: %s", type(error).__name__)
-            stopped = True
-        if cases:  # what was paid for is printed, whatever came after
-            print(report(cases))
-    missing = [person.slug for person in PEOPLE if person.slug not in {case.name for case in cases}]
-    if missing:
-        log.error("no marks for %s", ", ".join(missing))
-    return EXIT_STOPPED if stopped or missing else EXIT_FINISHED
+            refusals.append(_kind(error))
+        finally:  # what was paid for is printed, whatever ended the run
+            unmarked = _tell(cases, refusals)
+    return EXIT_STOPPED if failed or refusals or unmarked else EXIT_FINISHED
 
 
 def main(
@@ -176,14 +203,19 @@ def main(
     if settings is None:
         return EXIT_REFUSED
     client = None
+    # What LangSmith did not take, by kind. The client sends traces, and marks when
+    # it can, from threads of its own, where a failure is never raised: it calls back
+    # from that thread instead, once it has given up, and before a flush returns.
+    refusals: list[str] = []
     if isinstance(settings, LangSmithRunSettings):
         client = Client(
             api_url=settings.langsmith_endpoint,
             api_key=settings.langsmith_api_key.get_secret_value(),
+            tracing_error_callback=lambda error: refusals.append(_kind(error)),
         )
     key = settings.anthropic_api_key.get_secret_value()
     try:
-        return _run(settings, interviewer_factory(key), chooser_factory(key), client)
+        return _run(settings, interviewer_factory(key), chooser_factory(key), client, refusals)
     except NoDatabase as error:
         log.error("refusing to start: %s", error)
         return EXIT_REFUSED

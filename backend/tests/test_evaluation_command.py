@@ -1,9 +1,10 @@
 """The evaluation command: what it refuses, what it prints, and what LangSmith is sent."""
 
+import gc
 import json
-import logging
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import uuid
@@ -32,6 +33,7 @@ from job_board.evaluation.command import (
     main,
 )
 from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.settings import LANGSMITH_API, LangSmithRunSettings
 from job_board.interview.model import anthropic_interviewer
@@ -75,7 +77,9 @@ def environment(
     return monkeypatch
 
 
-def run(*arguments: str, replies: Sequence[Reply]) -> tuple[int, ScriptedModel]:
+def run(
+    *arguments: str, replies: Sequence[Reply], choose: Chooser = by_name
+) -> tuple[int, ScriptedModel]:
     """The command's exit code, every interview answered in turn from one script."""
     model = scripted()
     model.script.extend(replies)
@@ -86,7 +90,7 @@ def run(*arguments: str, replies: Sequence[Reply]) -> tuple[int, ScriptedModel]:
 
     def chooser(key: str) -> Chooser:
         assert key == ANTHROPIC_KEY
-        return by_name
+        return choose
 
     code = main(list(arguments), interviewer_factory=interviewer, chooser_factory=chooser)
     assert model.key == ANTHROPIC_KEY
@@ -100,6 +104,12 @@ def never_built(key: str) -> NoReturn:
 def refused(*arguments: str) -> bool:
     code = main(list(arguments), interviewer_factory=never_built, chooser_factory=never_built)
     return code == EXIT_REFUSED
+
+
+def named_rows(capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """Who has a row in the printed table, after what LangSmith's library prints of its own."""
+    _, _, table = capsys.readouterr().out.partition("fields right")
+    return [line.split("  ")[0] for line in table.splitlines()[1:] if "(" in line]
 
 
 def run_databases() -> list[str]:
@@ -264,6 +274,40 @@ def test_the_run_leaves_no_database_behind() -> None:
     assert set(run_databases()) <= set(before)
 
 
+def test_an_interview_that_breaks_is_named_by_its_kind_and_the_next_person_still_runs(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    first, _, third = PEOPLE
+    replies = [*good_interview(first), RuntimeError("said in confidence"), *good_interview(third)]
+    code, model = run(*ALONE, replies=replies)
+    assert code == EXIT_STOPPED
+    assert model.script == []
+    assert named_rows(capsys) == [first.slug, third.slug, "overall"]
+    assert caplog.messages[-2:] == [
+        f"the interview of {SLUGS[1]} failed: RuntimeError",
+        f"no marks for {SLUGS[1]}",
+    ]
+    assert "said in confidence" not in caplog.text
+
+
+@pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
+def test_the_marks_got_so_far_are_printed_when_the_owner_stops_the_run(
+    capsys: pytest.CaptureFixture[str], arguments: list[str]
+) -> None:
+    before = run_databases()
+
+    async def then_stop(question: str, answers: Sequence[Answer]) -> str | None:
+        signal.raise_signal(signal.SIGINT)  # what Ctrl-C sends
+        return await by_name(question, answers)
+
+    replies = [GOODBYE, asking("titles"), *[GOODBYE] * 2]
+    with pytest.raises(KeyboardInterrupt):
+        run(*arguments, replies=replies, choose=then_stop)
+    assert named_rows(capsys) == [SLUGS[0], "overall"]
+    gc.collect()  # a connection left open is an error here, not in whichever test comes next
+    assert set(run_databases()) <= set(before)
+
+
 # In LangSmith
 
 
@@ -271,9 +315,16 @@ def example_names(langsmith: CannedLangSmith) -> list[str]:
     return [each["inputs"]["name"] for each in langsmith.examples.values()]
 
 
+as_batches_and_as_multipart = pytest.mark.parametrize(
+    "multipart", [False, True], ids=["batches", "multipart"]
+)
+
+
+@as_batches_and_as_multipart
 def test_it_makes_the_data_set_and_one_experiment_with_the_marks_on_each_trace(
-    langsmith: CannedLangSmith, capsys: pytest.CaptureFixture[str]
+    langsmith: CannedLangSmith, capsys: pytest.CaptureFixture[str], multipart: bool
 ) -> None:
+    langsmith.multipart = multipart
     code, _ = run(replies=good_run())
     assert code == EXIT_FINISHED
     assert "overall" in capsys.readouterr().out
@@ -290,7 +341,7 @@ def test_it_makes_the_data_set_and_one_experiment_with_the_marks_on_each_trace(
     assert [each["outputs"]["profile"] for each in tops] == expected
     for top, person in zip(tops, PEOPLE, strict=True):
         scores: dict[str, Any] = {
-            each["key"]: each.get("score", each.get("value"))
+            each["key"]: each["value"] if each.get("score") is None else each["score"]
             for each in langsmith.feedback
             if each["run_id"] == top["id"]
         }
@@ -376,11 +427,21 @@ def test_a_refused_langsmith_key_stops_the_run_before_any_interview(
     assert LANGSMITH_KEY not in caplog.text
 
 
-def test_marks_already_paid_for_are_printed_when_langsmith_refuses_them(
-    langsmith: CannedLangSmith, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
+@as_batches_and_as_multipart
+@pytest.mark.parametrize("refused", ["traces", "marks"])
+def test_the_marks_are_printed_and_the_run_fails_when_langsmith_refuses_any_of_it(
+    langsmith: CannedLangSmith,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    multipart: bool,
+    refused: str,
 ) -> None:
-    langsmith.refuse["POST", "/feedback"] = 403
-    caplog.set_level(logging.ERROR)
+    langsmith.multipart = multipart
+    traces = "/runs/multipart" if multipart else "/runs/batch"
+    langsmith.refuse["POST", traces if refused == "traces" else "/feedback"] = 403
     code, _ = run(replies=good_run())
     assert code == EXIT_STOPPED
-    assert "back-end engineer" in capsys.readouterr().out
+    assert SLUGS[0] in capsys.readouterr().out
+    assert (langsmith.runs if refused == "traces" else langsmith.feedback) in ({}, [])
+    [line] = [each for each in caplog.messages if each.startswith("LangSmith refused")]
+    assert line == "LangSmith refused part of the run: LangSmithError"

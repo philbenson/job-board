@@ -49,7 +49,9 @@ async def run_experiment(
 ) -> None:
     """Measures each row in turn and records its marks as feedback on its trace.
 
-    A row whose ``measure`` raises is kept in LangSmith as an error, with no
+    What LangSmith does not take of the traces and marks, the client reports to
+    its ``tracing_error_callback`` from another thread, by the time this returns,
+    or raises here. A row whose ``measure`` raises is kept in LangSmith as an error, with no
     marks, and the next row goes on; LangSmith's own log line says why.
     """
     cases: dict[str, Case] = {}
@@ -81,11 +83,18 @@ async def run_experiment(
         max_concurrency=0,  # one at a time, as one key's rate limit is shared by every row
         blocking=False,
     )
-    # Recorded here and not by an evaluator of LangSmith's, whose feedback goes
-    # out from threads nothing waits for, so a command that ends can lose it.
-    async for row in results:
-        name = (row["example"].inputs or {}).get(NAME)
-        if name in cases:
-            run = row["run"]
-            await asyncio.to_thread(record, run.id, run.trace_id, run.start_time, name)
+    # The rows are measured in a task of the runner's own. It is stopped, and waited
+    # for, when this call is cut short, or ``measure`` would run on without its caller.
+    runner = asyncio.create_task(results.wait())
+    try:
+        # Recorded here and not by an evaluator of LangSmith's, whose feedback goes
+        # out from threads nothing waits for, so a command that ends can lose it.
+        async for row in results:
+            name = (row["example"].inputs or {}).get(NAME)
+            if name in cases:
+                run = row["run"]
+                await asyncio.to_thread(record, run.id, run.trace_id, run.start_time, name)
+    finally:
+        runner.cancel()
+        await asyncio.gather(runner, return_exceptions=True)
     await asyncio.to_thread(client.flush)
