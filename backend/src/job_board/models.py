@@ -274,6 +274,10 @@ class Score(Base):
     Invariant: at most one row per person and posting; the per-person lock is
     what keeps a run from paying twice for one rating. An unreadable reply
     holds the place too, and is not retried.
+
+    Every rating has a score and a reason. The details after them may each be
+    null: a rating made before they were asked for has none, and one whose
+    detail could not be used keeps the rest.
     """
 
     __tablename__ = "scores"
@@ -286,6 +290,25 @@ class Score(Base):
             "OR (outcome <> 'scored' AND score IS NULL AND reason IS NULL)",
             name="rated_exactly_when_scored",
         ),
+        CheckConstraint("fit BETWEEN 0 AND 100", name="fit_out_of_100"),
+        CheckConstraint(
+            "cardinality(matches) <= 5 AND array_position(matches, NULL) IS NULL "
+            "AND cardinality(gaps) <= 5 AND array_position(gaps, NULL) IS NULL",
+            name="few_matches_and_gaps",
+        ),
+        CheckConstraint(
+            "pay_ask BETWEEN 1 AND 10000000 AND posted_pay_low BETWEEN 1 AND 10000000 "
+            "AND posted_pay_high BETWEEN 1 AND 10000000",
+            name="pay_within_the_limit",
+        ),
+        CheckConstraint("posted_pay_low <= posted_pay_high", name="posted_pay_in_order"),
+        CheckConstraint("workplace IN ('remote', 'hybrid', 'on-site')", name="workplace"),
+        CheckConstraint("office_days BETWEEN 1 AND 5", name="office_days_in_a_week"),
+        CheckConstraint(
+            "outcome = 'scored' OR num_nonnulls(fit, matches, gaps, pay_ask, posted_pay_low, "
+            "posted_pay_high, workplace, office_days) = 0",
+            name="details_only_when_scored",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -296,8 +319,45 @@ class Score(Base):
     outcome: Mapped[str] = mapped_column(Text)
     score: Mapped[int | None] = mapped_column(SmallInteger)
     reason: Mapped[str | None] = mapped_column(Text)
+    fit: Mapped[int | None] = mapped_column(SmallInteger)
+    matches: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    gaps: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # Pay is whole US dollars a year: what to ask for, then the range the posting states.
+    pay_ask: Mapped[int | None] = mapped_column(Integer)
+    posted_pay_low: Mapped[int | None] = mapped_column(Integer)
+    posted_pay_high: Mapped[int | None] = mapped_column(Integer)
+    workplace: Mapped[str | None] = mapped_column(Text)
+    office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week, as the posting says
     model: Mapped[str] = mapped_column(Text)  # the model id that gave the rating
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LeadWeightsRow(Base):
+    """How much each part of a lead's rank counts for one person, once they have changed it.
+
+    A person with no row has the defaults, which ``job_board.lead_weights``
+    holds, so a change to those reaches everyone who never chose their own.
+    """
+
+    __tablename__ = "lead_weights"
+    __table_args__ = (
+        CheckConstraint(
+            "fit BETWEEN 0 AND 100 AND newness BETWEEN 0 AND 100 "
+            "AND pay BETWEEN 0 AND 100 AND place BETWEEN 0 AND 100",
+            name="each_from_0_to_100",
+        ),
+        # The rank divides by their sum.
+        CheckConstraint("fit + newness + pay + place > 0", name="not_all_zero"),
+    )
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    fit: Mapped[int] = mapped_column(SmallInteger)
+    newness: Mapped[int] = mapped_column(SmallInteger)
+    pay: Mapped[int] = mapped_column(SmallInteger)
+    place: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class FilterWordsRow(Base):

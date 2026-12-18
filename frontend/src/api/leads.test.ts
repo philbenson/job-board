@@ -13,9 +13,30 @@ const LEAD = {
   score: 5,
   reason: 'Right on target.',
   scored_at: '2026-09-02T12:00:00Z',
+  fit: 92,
+  matches: ['Eight years of Go', 'Led a platform team'],
+  gaps: ['No Kubernetes'],
+  pay_ask: 210_000,
+  posted_pay_low: 180_000,
+  posted_pay_high: 220_000,
+  workplace: 'hybrid',
+  rank: 87,
 } satisfies Lead
 
-const LEADS = { leads: [LEAD], total: 3 } satisfies LeadsBody
+// A rating made before its details were asked for.
+const OLD_LEAD = {
+  ...LEAD,
+  fit: null,
+  matches: null,
+  gaps: null,
+  pay_ask: null,
+  posted_pay_low: null,
+  posted_pay_high: null,
+  workplace: null,
+  rank: 41,
+} satisfies Lead
+
+const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: LeadsBody): Response {
@@ -67,7 +88,7 @@ describe('fetchLeads', () => {
 
     await expect(fetchLeads(TOKEN)).resolves.toEqual({
       kind: 'loaded',
-      leads: [LEAD],
+      leads: [LEAD, OLD_LEAD],
       total: 3,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/leads', expect.anything())
@@ -95,6 +116,18 @@ describe('fetchLeads', () => {
     ['a score above the scale', () => withLead({ score: 6 })],
     ['a location that is not text', () => withLead({ location: 7 })],
     ['a title that is not text', () => withLead({ title: null })],
+    ['a fit above 100', () => withLead({ fit: 101 })],
+    ['a fit that is not a whole number', () => withLead({ fit: 71.5 })],
+    ['a lead without its fit', () => withLead({ fit: undefined })],
+    ['a lead without its rank', () => withLead({ rank: undefined })],
+    ['a rank that is null', () => withLead({ rank: null })],
+    ['a rank below 0', () => withLead({ rank: -1 })],
+    ['matches that are not a list', () => withLead({ matches: 'Go' })],
+    ['a gap that is not text', () => withLead({ gaps: [7] })],
+    ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],
+    ['posted pay that is not a whole number', () => withLead({ posted_pay_low: 1.5 })],
+    ['a workplace it does not know', () => withLead({ workplace: 'anywhere' })],
+    ['a workplace every object inherits', () => withLead({ workplace: 'toString' })],
   ])('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 

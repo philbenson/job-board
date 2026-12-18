@@ -6,23 +6,37 @@ a score whose ``person_id`` is the signed-in person's.
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.duplicates`` says which of its postings is shown.
 
-Invariant: the order is total and stable. Best score first, then the order
-scoring itself uses for the newest postings: newest published, undated ones
-after every dated one, then newest first seen, then the highest id.
+Invariant: the order is total, and the same for every row at one moment.
+Highest rank first, by the person's own weights (see ``lead_rank``), then the
+best score, then the order scoring itself uses for the newest postings: newest
+published, undated ones after every dated one, then newest first seen, then
+the highest id. One clock is read per request, so every lead is as old as that
+moment makes it.
+
+The rank judges whether an office is near by the name of its city, not by
+distance, and ``lead_rank`` says what that misses.
 """
 
-from datetime import datetime
+import logging
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-from sqlalchemy import Select, func, select
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.duplicates import leads_of
-from job_board.models import Person, Posting, Score
+from job_board.lead_rank import WORKPLACE, lead_rank
+from job_board.lead_weights import weights_of
+from job_board.models import Person, Posting, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.profiles import Profile, stored_profile
+from job_board.scoring.model import Workplace
+
+log = logging.getLogger(__name__)
 
 # No index orders the leads: the sort runs over one person's scored rows,
 # which the unique (person_id, posting_id) index finds, and scoring adds at
@@ -33,7 +47,13 @@ MAX_LEADS = 100
 
 
 class Lead(BaseModel):
-    """One open posting scored for the person: enough to judge it and follow the link."""
+    """One open posting scored for the person: enough to judge it and follow the link.
+
+    The details from ``fit`` to ``posted_pay_high`` are each null when the
+    rating has none: every one of them on a rating made before they were asked
+    for. The ``workplace`` is the job board's own, or else the rating's, and
+    null when neither gives one.
+    """
 
     posting_id: int
     title: str
@@ -44,10 +64,25 @@ class Lead(BaseModel):
     score: int = Field(ge=1, le=5)
     reason: str
     scored_at: datetime
+    fit: int | None = Field(ge=0, le=100)
+    matches: list[str] | None  # what the posting asks for that the person has
+    gaps: list[str] | None  # what it asks for that their profile does not show
+    pay_ask: int | None  # like the posted pay, whole US dollars a year
+    posted_pay_low: int | None
+    posted_pay_high: int | None
+    workplace: Workplace | None
+    rank: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "The weighted share of the four parts the leads are ordered by, rounded: two leads "
+            "that show one rank may still differ."
+        ),
+    )
 
 
 class Leads(BaseModel):
-    """A page of the person's leads, best first, and how many they have in all."""
+    """A page of the person's leads, highest rank first, and how many they have in all."""
 
     leads: list[Lead]
     total: int
@@ -56,8 +91,8 @@ class Leads(BaseModel):
 router = APIRouter()
 
 
-def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
-    """The best MAX_LEADS of the person's leads, each row carrying the count of all."""
+def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
+    """The MAX_LEADS of the person's leads that rank highest, each carrying the count of all."""
     # One statement for the page and the count, so the two always agree. The
     # window counts every row the joins keep, before the limit cuts the page.
     mine = leads_of(person_id)
@@ -72,11 +107,20 @@ def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             Score.score,
             Score.reason,
             Score.scored_at,
+            Score.fit,
+            Score.matches,
+            Score.gaps,
+            Score.pay_ask,
+            Score.posted_pay_low,
+            Score.posted_pay_high,
+            WORKPLACE.label("workplace"),
+            cast(func.round(rank), Integer).label("rank"),
             func.count().over().label("total"),
         )
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
         .order_by(
+            rank.desc(),
             Score.score.desc(),
             Posting.first_published_at.desc().nulls_last(),
             Posting.first_seen_at.desc(),
@@ -86,13 +130,32 @@ def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     )
 
 
+async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
+    """The person's profile, or an empty one when there is none or it cannot be read."""
+    document = await session.scalar(
+        select(ProfileRow.document).where(ProfileRow.person_id == person_id)
+    )
+    if document is None:
+        return Profile()
+    try:
+        return stored_profile(document)
+    except ValidationError:
+        # The leads are still theirs to read. The error would quote the
+        # document, so this names the person alone.
+        log.warning("person %d: profile unreadable, leads ranked without it", person_id)
+        return Profile()
+
+
 @router.get("/leads", responses=SIGN_IN_REQUIRED)
 async def read_leads(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Leads:
     """The signed-in person's leads: open postings with a rating for them, best first."""
-    rows = await session.execute(leads_statement(person.id))
+    profile = await _profile_of(session, person.id)
+    weights = await weights_of(session, person.id)
+    rank = lead_rank(weights, pay=profile.pay, places=profile.places, now=datetime.now(UTC))
+    rows = await session.execute(leads_statement(person.id, rank))
     found = rows.all()
     return Leads(
         leads=[Lead.model_validate(row, from_attributes=True) for row in found],

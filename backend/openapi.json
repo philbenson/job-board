@@ -465,6 +465,92 @@
         ]
       }
     },
+    "/lead-weights": {
+      "get": {
+        "summary": "Read Lead Weights",
+        "description": "The signed-in person's weights, the defaults before their first save.",
+        "operationId": "read_lead_weights_lead_weights_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save Lead Weights",
+        "description": "Replaces the signed-in person's four weights and answers them as stored.",
+        "operationId": "save_lead_weights_lead_weights_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadWeights"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/leads": {
       "get": {
         "summary": "Read Leads",
@@ -2029,6 +2115,103 @@
             "type": "string",
             "format": "date-time",
             "title": "Scored At"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
+          },
+          "gaps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps"
+          },
+          "pay_ask": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Ask"
+          },
+          "posted_pay_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay Low"
+          },
+          "posted_pay_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay High"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "on-site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "rank": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "description": "The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ."
           }
         },
         "type": "object",
@@ -2041,10 +2224,77 @@
           "published_at",
           "score",
           "reason",
-          "scored_at"
+          "scored_at",
+          "fit",
+          "matches",
+          "gaps",
+          "pay_ask",
+          "posted_pay_low",
+          "posted_pay_high",
+          "workplace",
+          "rank"
         ],
         "title": "Lead",
-        "description": "One open posting scored for the person: enough to judge it and follow the link."
+        "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
+      },
+      "LeadWeights": {
+        "properties": {
+          "fit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fit",
+            "description": "How well the posting fits the person's profile."
+          },
+          "newness": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Newness",
+            "description": "How recently the posting was first published."
+          },
+          "pay": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Pay",
+            "description": "The posted pay against the person's floor and ask."
+          },
+          "place": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Place",
+            "description": "Remote work, or an office in a city the person named and few days in it. Nearness is judged by the city's name, not by distance."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fit",
+          "newness",
+          "pay",
+          "place"
+        ],
+        "title": "LeadWeights",
+        "description": "How much each part counts, as whole numbers from 0 to 100, not all of them 0.\n\nThey need not add to 100: a part's share is its weight over their sum."
+      },
+      "LeadWeightsAnswer": {
+        "properties": {
+          "weights": {
+            "$ref": "#/components/schemas/LeadWeights"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/LeadWeights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weights",
+          "defaults"
+        ],
+        "title": "LeadWeightsAnswer",
+        "description": "The weights the person's leads are ranked by, and the defaults to go back to."
       },
       "Leads": {
         "properties": {
@@ -2066,7 +2316,7 @@
           "total"
         ],
         "title": "Leads",
-        "description": "A page of the person's leads, best first, and how many they have in all."
+        "description": "A page of the person's leads, highest rank first, and how many they have in all."
       },
       "Me": {
         "properties": {
