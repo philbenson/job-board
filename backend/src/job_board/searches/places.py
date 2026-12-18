@@ -71,6 +71,9 @@ _NOISE = frozenset(
         *("statewide", "various", "multiple", "several", "location", "locations", "cities"),
     }
 )
+# No step names this many words of places. Its names are sought at every split
+# of it, so a longer one, which a board may send, would take minutes to read.
+_LONGEST_STEP = 12
 _COMPANY_ENDINGS = frozenset({"inc", "llc", "ltd", "limited", "corp", "co", "gmbh", "plc"})
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
@@ -89,11 +92,16 @@ def _without_noise(step: str) -> str:
 
 
 def _names(step: str) -> list[str]:
-    """One step of an offer as the names in it: "Austin TX" is a city and its state."""
+    """One step of an offer as the names in it: "Austin TX" is a city and its state.
+
+    A step of too many words is one name, which nothing knows, so it is not read.
+    """
     name = folded(step)
     if not name or name in NAMES:
         return [name] if name else []
     words = step.split()
+    if len(words) > _LONGEST_STEP:
+        return [name]
     for at in range(1, len(words)):
         head, tail = words[:at], words[at:]
         ends, rest = folded(" ".join(tail)), folded(" ".join(head))

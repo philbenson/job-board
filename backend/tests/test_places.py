@@ -186,6 +186,18 @@ def test_a_posting_marked_remote_is_still_held_to_the_places_it_is_limited_to() 
     assert place_suits(REMOTE_IN_MA, "Example Co", "Texas; Chicago, IL", "remote")
 
 
+@pytest.mark.parametrize("times", [100, 4_000])
+def test_a_place_that_runs_on_is_not_read_and_takes_no_time(times: int) -> None:
+    # Splitting it at every word, again for each split, would take hours.
+    assert place_suits(REMOTE_IN_MA, "Example Co", "CA " * times)
+
+
+def test_a_long_list_of_places_is_read_to_its_end() -> None:
+    offices = ", ".join(["Austin, TX", "Chicago, IL"] * 40)
+    assert not place_suits(NEW_YORK, "Example Co", offices)
+    assert place_suits(NEW_YORK, "Example Co", f"{offices}, New York, NY")
+
+
 def test_keeps_every_place_for_someone_who_would_move() -> None:
     assert place_suits(answer("New York", moves=True), None, "Berlin, Germany")
 
