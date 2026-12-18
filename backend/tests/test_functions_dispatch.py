@@ -1,0 +1,204 @@
+"""The dispatch function: who gets a message, what it holds, and what fails the run."""
+
+import json
+import logging
+import threading
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+from lambda_surroundings import Surroundings, off_the_loop
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from test_scoring_batch import TITLES, add_person, add_posting
+
+from job_board.functions import dispatch
+from job_board.functions.start import RunFailed
+from job_board.logging_setup import LOGGER_NAME
+
+
+@pytest.fixture
+async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(module_database_url)
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+def dispatching(surroundings: Surroundings, encrypted_database_url: str) -> Surroundings:
+    surroundings.keep("DATABASE_URL_PARAMETER", encrypted_database_url)
+    surroundings.environment.setenv("SCORING_QUEUE_URL", surroundings.queue_url)
+    return surroundings
+
+
+async def run() -> None:
+    await off_the_loop(lambda: dispatch.handler({"source": "aws.scheduler"}, None))
+
+
+async def mark_scored(
+    engine: AsyncEngine, person: int, posting: int, outcome: str = "scored"
+) -> None:
+    read = outcome == "scored"
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
+                "VALUES (:person, :posting, :outcome, :score, :reason, 'a-model')"
+            ),
+            {
+                "person": person,
+                "posting": posting,
+                "outcome": outcome,
+                "score": 4 if read else None,
+                "reason": "A match." if read else None,
+            },
+        )
+
+
+async def test_queues_one_message_for_each_person_with_a_posting_to_be_scored(
+    engine: AsyncEngine, dispatching: Surroundings, caplog: pytest.LogCaptureFixture
+) -> None:
+    first_posting, second_posting = await add_posting(engine), await add_posting(engine)
+    await add_posting(engine, closed=True)
+    nothing_scored = await add_person(engine)
+    one_left = await add_person(engine)
+    await mark_scored(engine, one_left, first_posting)
+    all_scored = await add_person(engine)  # only the closed posting has no score
+    await mark_scored(engine, all_scored, first_posting)
+    await mark_scored(engine, all_scored, second_posting)
+    await add_person(engine, key="")
+    await add_person(engine, failure="no-credit")
+    await add_person(engine, {})
+
+    await run()
+    bodies = dispatching.queued()
+    assert sorted(bodies) == [
+        f'{{"person_id": {nothing_scored}}}',
+        f'{{"person_id": {one_left}}}',
+    ]
+    assert (
+        "2 people with postings left to rate, before their search and title filters; "
+        "2 messages sent" in caplog.messages
+    )
+
+
+async def test_a_copy_of_a_rated_posting_on_another_board_queues_nobody(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    rated = await add_posting(engine)
+    await add_posting(engine, board="another-example")
+    read, unreadable = await add_person(engine), await add_person(engine)
+    await mark_scored(engine, read, rated)
+    await mark_scored(engine, unreadable, rated, "unreadable")  # so the copy is still to be rated
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {unreadable}}}']
+
+
+async def test_queues_a_person_whose_search_and_title_filters_leave_out_every_posting_left(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine, title="Software Engineer Intern")
+    await add_posting(engine, title="Office Coordinator")
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {person}}}']
+
+
+async def test_sends_nothing_when_every_posting_is_closed(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    await add_person(engine)
+    await add_posting(engine, closed=True)
+    await run()
+    assert dispatching.queued() == []
+
+
+async def test_sends_everyone_past_the_ten_one_request_takes(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    await add_posting(engine)
+    people = [await add_person(engine, TITLES) for _ in range(21)]
+    await run()
+    sent = [json.loads(body)["person_id"] for body in dispatching.queued()]
+    assert sorted(sent) == people
+
+
+async def test_a_queue_that_refuses_fails_the_run_without_repeating_its_answer(
+    engine: AsyncEngine, dispatching: Surroundings, caplog: pytest.LogCaptureFixture
+) -> None:
+    await add_posting(engine)
+    await add_person(engine)
+    dispatching.environment.setenv("SCORING_QUEUE_URL", f"{dispatching.queue_url}-gone")
+    with pytest.raises(RunFailed, match="1 of 1 messages were not sent"):
+        await run()
+    [line] = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert line.startswith("1 messages not sent: ") and "-gone" not in line
+
+
+@contextmanager
+def a_queue_refusing(person: int) -> Iterator[tuple[str, list[list[str]]]]:
+    """A queue that takes every message but this person's, and what each request held."""
+    requests: list[list[str]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            sent = [entry["Id"] for entry in body["Entries"]]
+            requests.append(sent)
+            refused = {
+                "Id": str(person),
+                "SenderFault": False,
+                "Code": "InternalError",
+                "Message": "repeats what it was sent",
+            }
+            answer = {
+                "Successful": [
+                    {"Id": each, "MessageId": each, "MD5OfMessageBody": "0" * 32}
+                    for each in sent
+                    if each != str(person)
+                ],
+                "Failed": [refused] if str(person) in sent else [],
+            }
+            encoded = json.dumps(answer).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-amz-json-1.0")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Nothing: the tests' output is theirs."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", requests
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+async def test_one_message_not_taken_fails_the_run_after_every_other_is_sent(
+    engine: AsyncEngine, dispatching: Surroundings, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    await add_posting(engine)
+    people = [await add_person(engine) for _ in range(12)]
+    with a_queue_refusing(people[0]) as (address, requests):
+        dispatching.environment.setenv("AWS_ENDPOINT_URL_SQS", address)
+        with pytest.raises(RunFailed, match="1 of 12 messages were not sent"):
+            await run()
+    assert [len(request) for request in requests] == [10, 2]
+    assert f"person {people[0]}: message not sent: InternalError" in caplog.messages
+    assert "repeats what it was sent" not in caplog.text
+
+
+async def test_needs_the_queues_address(dispatching: Surroundings) -> None:
+    dispatching.environment.delenv("SCORING_QUEUE_URL")
+    with pytest.raises(RunFailed, match="SCORING_QUEUE_URL is required"):
+        await run()

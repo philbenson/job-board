@@ -66,3 +66,10 @@ jobs:
 
       - name: Test
         run: go test -race ./...
+
+      - name: Build the scheduled function
+        run: go build -tags lambda.norpc -o "$RUNNER_TEMP/bootstrap" ./cmd/fetcher-lambda
+        env:
+          GOOS: linux
+          GOARCH: arm64
+          CGO_ENABLED: "0"

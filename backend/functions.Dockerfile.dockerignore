@@ -1,0 +1,6 @@
+# Only what the image is made of reaches the build: no .env, no tests, no local folders.
+*
+!pyproject.toml
+!uv.lock
+!src
+**/__pycache__

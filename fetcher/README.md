@@ -83,6 +83,21 @@ Two runs never fetch the same board at once: each run holds a lock on a board, i
 
 Lever's API can also answer a board in pages. The fetcher never asks for pages: the board could change between two of them, and a posting that slipped from one to the other would be closed while it is still open. One answer is one moment of the board.
 
+## Running it on a schedule
+
+`cmd/fetcher-lambda` is the same run as an AWS Lambda function: the same boards, locks, records and log lines. From this folder, this builds the file Lambda starts, for its `provided.al2023` runtime on arm64; it goes alone into a zip archive:
+
+```sh
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap ./cmd/fetcher-lambda
+```
+
+It differs from the command in four ways:
+
+- **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it, which the function reads once per cold start and keeps in memory only, so a changed address is used from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS` and `ASHBY_BOARDS` are set as for the command.
+- **The address must demand encryption**, with `sslmode=require`, `verify-ca` or `verify-full` in its query part; any other is refused, by the parameter's name. `require` encrypts without checking whose certificate the server shows. `verify-full&sslrootcert=system` checks it, for a database whose certificate a public authority signed.
+- **It stops early.** Ten seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
+- **Any failure fails the invocation**: a board that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
+
 ## Testing it
 
 The tests need the database running (`docker compose up -d --wait db` from the repository root) and [uv](https://docs.astral.sh/uv/). Each test package creates its own database, migrates it with the backend's migrations, and drops it at the end, so test runs never share one. They use `DATABASE_URL`'s server, or else the one in `backend/.env.example`.
