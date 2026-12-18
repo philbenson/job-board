@@ -435,7 +435,9 @@ async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
                         text(
                             "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
                             "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
-                            "AND objsubid = 2"
+                            "AND objsubid = 2 AND database = "
+                            # Every database on the server numbers its people alike.
+                            "(SELECT oid FROM pg_database WHERE datname = current_database())"
                         ),
                         {"lock_class": LOCK_CLASS, "id": first},
                     )
