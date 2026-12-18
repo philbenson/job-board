@@ -1,0 +1,241 @@
+import { useAuth } from '@clerk/react'
+import { useEffect, useId, useRef, useState } from 'react'
+import {
+  fetchFilterWords,
+  FILTERS_TIMEOUT_MS,
+  previewFilterWords,
+  PREVIEW_TIMEOUT_MS,
+  saveFilterWords,
+  type FilterPreview,
+  type WordsPreview,
+  type WordsRead,
+  type WordsSave,
+} from '../api/filters.ts'
+import { withToken } from '../api/withToken.ts'
+import { FilteredList } from './FilteredList.tsx'
+import { MAX_TITLE_LENGTH } from './profileLimits.ts'
+import { refusalSentence } from './profileRefusals.ts'
+import { TextListEditor } from './TextListEditor.tsx'
+
+const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
+
+const NOT_LOADED = 'Could not load your words. Reload the page to try again.'
+const NOT_CHECKED = 'Could not check your words; your changes are still here'
+const CHECKS_BUSY =
+  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
+const NOT_SAVED = 'Could not save your words; your changes are still here'
+const SAVED =
+  'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
+const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
+
+/**
+ * The words the signed-in person rules out of a title: reads them once on
+ * mount, and checks or saves the list as it stands on the page.
+ *
+ * Invariant: what the page says of the list is about the list shown. At most
+ * one check or save is out, the part is held while it is, and any edit takes
+ * the last answer off the page. After a save the list shown is the one stored.
+ *
+ * A list that could not be read offers nothing to change: a save replaces the
+ * whole list, so one made from an empty page would drop the words unseen. The
+ * controls are held with aria-disabled and guarded handlers, so focus stays.
+ */
+export function FilterWords() {
+  const { getToken } = useAuth()
+  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'loaded'>('loading')
+  const [words, setWords] = useState<string[]>([])
+  // The editor's line, and the line under Check and Save.
+  const [notice, setNotice] = useState('')
+  const [said, setSaid] = useState('')
+  const [out, setOut] = useState<'check' | 'save' | null>(null)
+  const [preview, setPreview] = useState<FilterPreview | null>(null)
+  const asking = useRef<AbortController | null>(null)
+  const headingId = useId()
+  const held = out !== null
+
+  useEffect(() => {
+    const controller = new AbortController()
+    // No token to give is no answer either.
+    void withToken(
+      getToken,
+      FILTERS_TIMEOUT_MS,
+      controller.signal,
+      fetchFilterWords,
+      'unavailable',
+    ).then((read: WordsRead) => {
+      // An aborted load belongs to an effect that has been cleaned up; see
+      // ServiceStatus for why its answer must not be shown.
+      if (read === 'aborted') {
+        return
+      }
+      if (read === 'unavailable') {
+        setLoading('unavailable')
+      } else {
+        setLoading('loaded')
+        setWords(read.words)
+      }
+    })
+    return () => {
+      controller.abort()
+    }
+  }, [getToken])
+
+  // A check or save still out when the part goes has nobody to tell.
+  useEffect(
+    () => () => {
+      asking.current?.abort()
+    },
+    [],
+  )
+
+  function start(what: 'check' | 'save'): AbortSignal {
+    const controller = new AbortController()
+    asking.current = controller
+    setOut(what)
+    setNotice('')
+    setSaid('')
+    setPreview(null)
+    return controller.signal
+  }
+
+  async function check(): Promise<void> {
+    if (held) {
+      return
+    }
+    const checked: WordsPreview = await withToken(
+      getToken,
+      PREVIEW_TIMEOUT_MS,
+      start('check'),
+      (token, signal) => previewFilterWords(token, words, signal),
+      'unavailable',
+    )
+    if (checked === 'aborted') {
+      return
+    }
+    setOut(null)
+    if (checked === 'unavailable') {
+      setSaid(NOT_CHECKED)
+    } else if (checked === 'busy') {
+      setSaid(CHECKS_BUSY)
+    } else if (checked.kind === 'refused') {
+      setSaid(refusalSentence(checked.message, checked.at, { words }))
+    } else {
+      setPreview(checked.preview)
+      setSaid(foundLine(checked.preview))
+    }
+  }
+
+  async function save(): Promise<void> {
+    if (held) {
+      return
+    }
+    const saved: WordsSave = await withToken(
+      getToken,
+      FILTERS_TIMEOUT_MS,
+      start('save'),
+      (token, signal) => saveFilterWords(token, words, signal),
+      'unavailable',
+    )
+    if (saved === 'aborted') {
+      return
+    }
+    setOut(null)
+    if (saved === 'unavailable') {
+      setSaid(NOT_SAVED)
+    } else if (saved.kind === 'refused') {
+      setSaid(refusalSentence(saved.message, saved.at, { words }))
+    } else {
+      setWords(saved.words)
+      setSaid(SAVED)
+    }
+  }
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId}>Words that rule a title out</h3>
+      {/* Each line stays on the page and changes its words, which is what a
+          screen reader announces. */}
+      <p role="status">{loading === 'loading' ? 'Loading your words…' : ''}</p>
+      <p role="alert">{loading === 'unavailable' ? NOT_LOADED : ''}</p>
+      {loading === 'loaded' && (
+        <>
+          <p>
+            Each is matched as whole words against the part of a title that names the role, up to its
+            first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
+            role that holds one of your target or nearby titles is never dropped by these words.
+          </p>
+          <TextListEditor
+            items={words}
+            onChange={(next) => {
+              setWords(next)
+              setNotice('')
+              setSaid('')
+              setPreview(null)
+            }}
+            onNotice={setNotice}
+            held={held}
+            inputLabel="Add a word or phrase"
+            itemNoun="word"
+            listLabel="Your words"
+            oneNoun="A word"
+            pluralNoun="words"
+            cap={MAX_FILTER_WORDS}
+            maxLength={MAX_TITLE_LENGTH}
+            emptyText="No words yet, so no title is ruled out by one."
+          />
+          <p role="status">{notice}</p>
+          {/* Named for the list, after the word each shows, as a profile part's Save is. */}
+          <button type="button" aria-disabled={held} onClick={() => void check()}>
+            Check <span className="visually-hidden">words</span>
+          </button>{' '}
+          <button type="button" aria-disabled={held} onClick={() => void save()}>
+            Save <span className="visually-hidden">words</span>
+          </button>
+          <p role="status">
+            {out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : said}
+          </p>
+          {preview !== null && <PreviewLists preview={preview} />}
+        </>
+      )}
+    </section>
+  )
+}
+
+function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: FilterPreview }) {
+  return (
+    <>
+      {drops.total > 0 && (
+        <>
+          <h4>Would be dropped</h4>
+          <FilteredList label="Would be dropped, newest first" list="this list" filtered={drops} />
+        </>
+      )}
+      {letsBack.total > 0 && (
+        <>
+          <h4>Would come back</h4>
+          <FilteredList
+            label="Would come back, newest first"
+            list="your saved list"
+            filtered={letsBack}
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+/** What a check found, in one line. */
+function foundLine({ drops, lets_back: letsBack }: FilterPreview): string {
+  if (drops.total === 0 && letsBack.total === 0) {
+    return NO_CHANGE
+  }
+  if (drops.total === 0) {
+    return `This list would let ${counted(letsBack.total)} back.`
+  }
+  const more = `This list would drop ${drops.total} more ${drops.total === 1 ? 'posting' : 'postings'}`
+  return letsBack.total === 0 ? `${more}.` : `${more} and let ${letsBack.total} back.`
+}
+
+function counted(postings: number): string {
+  return postings === 1 ? '1 posting' : `${postings} postings`
+}

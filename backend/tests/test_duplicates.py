@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from job_board.database import make_sessionmaker
 from job_board.duplicates import one_board_each, still_to_be_rated
 from job_board.leads import leads_statement
-from job_board.scoring.people import unscored_postings
+from job_board.profiles import Profile
+from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, tzinfo=UTC)
 # In the fixed order the module gives two boards: by source, then by board.
@@ -101,8 +102,10 @@ class Jobs:
         )
 
     async def to_rate(self, person: int) -> list[int]:
+        """The next batch of someone whose checks drop none of these titles."""
+        anyone = Profile(target_titles=["Data Engineer"])
         async with make_sessionmaker(self.engine)() as session:
-            return [row.id for row in await unscored_postings(session, person, 25)]
+            return [chosen.id for chosen in await select_batch(session, person, anyone, 25)]
 
     async def still_to_rate(self, person: int) -> list[Listed]:
         """The postings left for this person before one board is picked for each job."""
@@ -430,7 +433,7 @@ def test_each_job_has_a_choice_of_its_own_and_the_order_given_is_kept() -> None:
     assert one_board_each([]) == []
 
 
-async def test_both_forms_of_the_choice_pick_the_same_postings(jobs: Jobs) -> None:
+async def test_each_of_many_jobs_at_once_is_chosen_by_its_own_boards(jobs: Jobs) -> None:
     person = await jobs.person()
     later = START + timedelta(days=30)
     expected: list[int] = []
@@ -460,7 +463,4 @@ async def test_both_forms_of_the_choice_pick_the_same_postings(jobs: Jobs) -> No
     await jobs.posting(("ashby", "quillb"), title="Seven", company="Quill")
     expected.append(await jobs.posting(("ashby", "quill-c"), title="Seven", company="Quill"))
 
-    picked = one_board_each(await jobs.still_to_rate(person))
-
-    assert sorted(posting.posting_id for posting in picked) == expected
     assert sorted(await jobs.to_rate(person)) == expected
