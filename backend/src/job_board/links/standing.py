@@ -22,14 +22,18 @@ from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, case, func, select
+from sqlalchemy import Select, and_, case, func, or_, select
+from sqlalchemy.orm import aliased
 
+from job_board.duplicates import twins
 from job_board.links.addresses import Source
 from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, PastedLink, Posting, Score
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "unreadable"]
-# "unreadable" when a rating came back that could not be used, which is never asked for again.
+# "scored" when the posting has a rating, or reads the one its twin on another board
+# has. "unreadable" when the answer about this posting could not be used: it is never
+# asked about again, though a twin still can be.
 Scoring = Literal["not_yet", "scored", "unreadable"]
 
 
@@ -74,6 +78,22 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (tried_since.exists(), "unreadable"),
         else_="waiting",
     )
+    copy, copys_score = aliased(Posting), aliased(Score)
+    twin_scored = (
+        select(copys_score.id)
+        .join(copy, copy.id == copys_score.posting_id)
+        .where(
+            twins(Posting, copy),
+            copys_score.person_id == PastedLink.person_id,
+            copys_score.outcome == "scored",
+        )
+        .correlate(Posting, PastedLink)
+        .exists()
+    )
+    scoring = case(
+        (or_(Score.outcome == "scored", twin_scored), "scored"),
+        else_=func.coalesce(Score.outcome, "not_yet"),
+    )
     return (
         select(
             PastedLink.id,
@@ -83,10 +103,10 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             PastedLink.pasted_at,
             state.label("state"),
             Posting.title,
-            func.coalesce(Posting.company_name, Posting.board).label("company"),
+            Posting.company,
             Posting.location,
             Posting.url,
-            func.coalesce(Score.outcome, "not_yet").label("scoring"),
+            scoring.label("scoring"),
         )
         .outerjoin(Posting, NAMED_BY_LINK)
         .outerjoin(

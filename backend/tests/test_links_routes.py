@@ -82,12 +82,24 @@ class Planted:
         found: int = link_id
         return found
 
-    def posting(self, number: int = 1001, *, closed: bool = False) -> int:
+    def posting(
+        self,
+        number: int = 1001,
+        *,
+        closed: bool = False,
+        source: str = "greenhouse",
+        listed_for: timedelta = timedelta(0),
+        ago: timedelta = timedelta(0),
+    ) -> int:
+        """A posting listed for this long until this long ago, when it closed if it did."""
         [posting_id] = self.run(
             "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
-            "source_updated_at, first_seen_at, last_seen_at, closed_at) VALUES ('greenhouse', "
-            ":board, :external, 'Harbour Engineer', 'Example Co', 'Remote', :url, now(), now(), "
-            "now(), CASE WHEN :closed THEN now() END) RETURNING id",
+            "source_updated_at, first_seen_at, last_seen_at, closed_at) VALUES (:source, "
+            ":board, :external, 'Harbour Engineer', 'Example Co', 'Remote', :url, now(), "
+            ":first, :last, CASE WHEN :closed THEN CAST(:last AS timestamptz) END) RETURNING id",
+            source=source,
+            first=datetime.now(UTC) - ago - listed_for,
+            last=datetime.now(UTC) - ago,
             board=self.board,
             external=str(number),
             url=f"https://boards.example.com/jobs/{number}",
@@ -373,6 +385,47 @@ async def test_says_whether_the_posting_is_scored(planted: Planted, outcome: str
     assert (await only_link(planted, reader))["posting"]["scoring"] == outcome
 
 
+@pytest.mark.parametrize(
+    ("outcome", "closed", "scoring"),
+    [("scored", False, "scored"), ("scored", True, "scored"), ("unreadable", False, "not_yet")],
+)
+async def test_is_scored_once_a_copy_on_another_board_is(
+    planted: Planted, outcome: str, closed: bool, scoring: str
+) -> None:
+    # An answer nobody could read stops only the posting it was about, so this
+    # one is still to be rated.
+    reader = planted.person()
+    planted.link(reader)
+    planted.posting()
+    planted.score(reader, planted.posting(7, source="lever", closed=closed), outcome)
+
+    assert (await only_link(planted, reader))["posting"]["scoring"] == scoring
+
+
+async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Planted) -> None:
+    reader, other = planted.person(), planted.person()
+    planted.link(reader)
+    planted.posting()
+    planted.score(reader, planted.posting(7))  # another opening on the same board
+    # The same words on another board, gone long before this one was listed.
+    month, week = timedelta(days=30), timedelta(days=7)
+    earlier = planted.posting(8, source="lever", closed=True, listed_for=week, ago=month)
+    planted.score(reader, earlier)
+    planted.score(other, planted.posting(9, source="ashby"))
+
+    assert (await only_link(planted, reader))["posting"]["scoring"] == "not_yet"
+
+
+async def test_a_closed_job_is_not_scored_by_a_copy_listed_long_after_it(planted: Planted) -> None:
+    reader = planted.person()
+    planted.link(reader)
+    planted.posting(closed=True, listed_for=timedelta(days=7), ago=timedelta(days=30))
+    planted.attempt(EARLIER + timedelta(hours=1))
+    planted.score(reader, planted.posting(7, source="lever"))
+
+    assert (await only_link(planted, reader))["posting"]["scoring"] == "not_yet"
+
+
 async def test_is_closed_once_a_reading_since_no_longer_lists_it(planted: Planted) -> None:
     reader = planted.person()
     planted.link(reader)
@@ -410,6 +463,14 @@ async def test_is_not_listed_once_a_reading_since_never_had_it(planted: Planted)
     link = await only_link(planted, reader)
 
     assert (link["state"], link["posting"]) == ("not_listed", None)
+
+
+async def test_a_reading_that_finds_an_empty_board_is_a_reading(planted: Planted) -> None:
+    reader = planted.person()
+    planted.link(reader)
+    planted.attempt(EARLIER + timedelta(hours=1), "empty")
+
+    assert (await only_link(planted, reader))["state"] == "not_listed"
 
 
 async def test_is_unreadable_while_every_attempt_since_has_failed(planted: Planted) -> None:

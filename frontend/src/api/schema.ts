@@ -42,6 +42,7 @@ export interface paths {
          * @description What saving this list would drop and let back, of the open postings still to be rated.
          *
          *     Only postings inside the person's search count: the rest are never scored.
+         *     Those they pasted do not: no list keeps them out.
          */
         post: operations["preview_filter_words_filters_words_preview_post"];
         delete?: never;

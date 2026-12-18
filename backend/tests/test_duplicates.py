@@ -15,7 +15,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.database import make_sessionmaker
-from job_board.duplicates import one_board_each, still_to_be_rated
+from job_board.duplicates import asked_for_first, one_board_each, still_to_be_rated
 from job_board.leads import leads_statement
 from job_board.profiles import Profile
 from job_board.scoring.selection import select_batch
@@ -433,6 +433,25 @@ def test_each_job_has_a_choice_of_its_own_and_the_order_given_is_kept() -> None:
 
     assert one_board_each(left) == left
     assert one_board_each([]) == []
+
+
+def test_what_was_asked_for_goes_by_one_board_and_takes_its_copies_out_of_the_rest() -> None:
+    asked = [listed(1, THIRD), listed(2, SECOND), listed(3, SECOND), listed(4, THIRD, job="b")]
+    another_opening = listed(5, SECOND)
+    copies = [listed(6, FIRST), listed(7, ("greenhouse", "a")), listed(8, FIRST, job="b")]
+    another_job = listed(9, FIRST, job="c")
+
+    chosen, rest = asked_for_first(asked, [*copies, another_opening, another_job])
+
+    assert [row.posting_id for row in chosen] == [2, 3, 4]
+    assert rest == [another_opening, another_job]
+
+
+def test_a_stale_posting_asked_for_gives_way_only_to_another_asked_for() -> None:
+    stale, live = listed(1, FIRST, fresh=False), listed(2, SECOND)
+
+    assert asked_for_first([stale], [live]) == ([stale], [])
+    assert asked_for_first([stale, live], []) == ([live], [])
 
 
 async def test_each_of_many_jobs_at_once_is_chosen_by_its_own_boards(jobs: Jobs) -> None:

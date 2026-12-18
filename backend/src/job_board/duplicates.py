@@ -20,7 +20,9 @@ many boards list it. The choice of what to rate has two steps:
    ``one_board_each`` makes this choice, on rows already read.
 
 What the person's checks drop is dropped between the two: a posting dropped
-after the second step would hold back its twins for good.
+after the second step would hold back its twins for good. What they asked for by
+name is taken out between the two as well, before the checks, with its twins
+(``asked_for_first``): it is rated itself, on the board they named.
 
 Invariant: each job is one lead. Its posting is the open one that has the
 rating, or on the first board when several have; its two openings on that
@@ -122,6 +124,25 @@ def _on_the_board_shown(
     return and_(rows.source == shown(rows.source), rows.board == shown(rows.board))
 
 
+def _on_another_board(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
+    return or_(other.source != one.source, other.board != one.board)
+
+
+def _still_open_when_first_seen(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
+    """Whether ``other`` was open when ``one`` was first seen, or closed after."""
+    return or_(other.closed_at.is_(None), other.closed_at >= one.first_seen_at - SLACK)
+
+
+def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
+    """Whether two postings, open or closed, are one job on two boards."""
+    return and_(
+        other.job_key == one.job_key,
+        _on_another_board(one, other),
+        _still_open_when_first_seen(one, other),
+        _still_open_when_first_seen(other, one),
+    )
+
+
 def still_to_be_rated(person_id: int) -> Subquery:
     """The open postings this person has neither an answer for nor a twin's rating.
 
@@ -186,6 +207,29 @@ def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
     return [row for row in fresh if first[row.job_key] == (row.source, row.board)]
 
 
+def asked_for_first[Row: Listing](
+    asked: Iterable[Row], others: Iterable[Row]
+) -> tuple[list[Row], list[Row]]:
+    """Of the postings left that a person asked for, those to rate; and the others but their twins.
+
+    One board for each job, as ``one_board_each`` picks it, save that a stale
+    posting is rated when they asked for no fresh one: they named it. A second
+    opening on the board picked stays among the others. In the orders given.
+    """
+    asked = list(asked)
+    first: dict[str, tuple[bool, str, str]] = {}
+    for row in asked:
+        place = (not row.fresh, row.source, row.board)
+        first[row.job_key] = min(first.get(row.job_key, place), place)
+    board = {job_key: (source, name) for job_key, (_, source, name) in first.items()}
+
+    def on_its_board(row: Row) -> bool:
+        here = (row.source, row.board)
+        return board.get(row.job_key, here) == here
+
+    return list(filter(on_its_board, asked)), list(filter(on_its_board, others))
+
+
 def leads_of(person_id: int) -> Subquery:
     """The person's leads: the id of each open posting to show, and of the score it reads.
 
@@ -193,10 +237,8 @@ def leads_of(person_id: int) -> Subquery:
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
-    twin = and_(
-        or_(rated.source != Posting.source, rated.board != Posting.board),
-        or_(rated.closed_at.is_(None), rated.closed_at >= Posting.first_seen_at - SLACK),
-    )
+    # The rest of ``twins``, for a posting that is open.
+    twin = and_(_on_another_board(Posting, rated), _still_open_when_first_seen(Posting, rated))
     # Each open posting with every rating it can read. The first is the one it
     # does: its own, or else the twin's on the first board.
     readable = (

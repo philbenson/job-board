@@ -94,7 +94,7 @@
     "/filters/words/preview": {
       "post": {
         "summary": "Preview Filter Words",
-        "description": "What saving this list would drop and let back, of the open postings still to be rated.\n\nOnly postings inside the person's search count: the rest are never scored.",
+        "description": "What saving this list would drop and let back, of the open postings still to be rated.\n\nOnly postings inside the person's search count: the rest are never scored.\nThose they pasted do not: no list keeps them out.",
         "operationId": "preview_filter_words_filters_words_preview_post",
         "requestBody": {
           "content": {
