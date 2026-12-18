@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,11 +104,11 @@ func (j job) posting() (posting.Posting, string) {
 		published = &parsed
 	}
 	checked := posting.Posting{
-		ExternalID:       j.ID,
+		ExternalID:       strconv.FormatInt(j.ID, 10),
 		Title:            title,
 		URL:              address,
 		FirstPublishedAt: published,
-		SourceUpdatedAt:  updated,
+		SourceUpdatedAt:  &updated,
 	}
 	if j.CompanyName != nil {
 		checked.CompanyName = strings.TrimSpace(withoutNUL(*j.CompanyName))

@@ -78,7 +78,7 @@ class Planted:
             ":company, :location, :url, '<p>Build the platform.</p>', :published, :seen, :seen, "
             ":seen, CASE WHEN :closed THEN now() END) RETURNING id",
             board=board,
-            external=secrets.randbelow(10**12),
+            external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
             location=location,

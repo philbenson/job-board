@@ -142,7 +142,7 @@ async def add_posting(
                     "CASE WHEN :closed THEN now() END) RETURNING id"
                 ),
                 {
-                    "external": secrets.randbelow(10**12),
+                    "external": str(secrets.randbelow(10**12)),
                     "content": content,
                     "published": published,
                     "seen": seen,

@@ -146,8 +146,9 @@ type Counts struct {
 const (
 	upsertPosting = `
 		INSERT INTO postings (source, board, external_id, title, company_name, location, url,
-		                      content_html, first_published_at, source_updated_at, first_seen_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), now())
+		                      content_html, first_published_at, source_updated_at, pay_summary, workplace,
+		                      first_seen_at, last_seen_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), now())
 		ON CONFLICT (source, board, external_id) DO UPDATE SET
 			title = excluded.title,
 			company_name = excluded.company_name,
@@ -156,6 +157,8 @@ const (
 			content_html = excluded.content_html,
 			first_published_at = excluded.first_published_at,
 			source_updated_at = excluded.source_updated_at,
+			pay_summary = excluded.pay_summary,
+			workplace = excluded.workplace,
 			last_seen_at = excluded.last_seen_at,
 			closed_at = NULL`
 	countWritten = `
@@ -189,7 +192,8 @@ func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, postings []post
 		batch := &pgx.Batch{}
 		for _, p := range postings {
 			batch.Queue(upsertPosting, source, board, p.ExternalID, p.Title, nullIfEmpty(p.CompanyName),
-				nullIfEmpty(p.Location), p.URL, nullIfEmpty(p.ContentHTML), p.FirstPublishedAt, p.SourceUpdatedAt)
+				nullIfEmpty(p.Location), p.URL, nullIfEmpty(p.ContentHTML), p.FirstPublishedAt, p.SourceUpdatedAt,
+				nullIfEmpty(p.PaySummary), nullIfEmpty(string(p.Workplace)))
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return err
@@ -215,6 +219,7 @@ type Outcome string
 
 const (
 	Succeeded Outcome = "succeeded"
+	Empty     Outcome = "empty" // fetched and stored, and the board listed nothing at all
 	Failed    Outcome = "failed"
 )
 
@@ -224,7 +229,7 @@ type Run struct {
 	StartedAt, FinishedAt time.Time
 	Outcome               Outcome
 	Counts                Counts
-	Failure               string // a short code naming what failed; empty when the run succeeded
+	Failure               string // a short code naming what failed; empty unless the run failed
 }
 
 // RecordRun writes one fetch_runs row, in its own statement, so a failed

@@ -186,7 +186,7 @@ func TestAFailedBoardKeepsItsPostingsAndRecordsWhy(t *testing.T) {
 			answer: answer(fixture),
 			adjust: func(t *testing.T, h *harness) {
 				h.useStore(t, withParameter(t, testdb.URL(), "lock_timeout", "100"))
-				holdRow(t, 1001)
+				holdRow(t, "1001")
 			}},
 	}
 	for _, c := range cases {
@@ -314,7 +314,7 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 	h.feeds["ottermere"] = answer(fixture)
 	h.runner.Boards(context.Background(), []string{"ottermere"})
 	before := h.postings(t, "ottermere")
-	holdRow(t, 1001) // so the next write waits inside its transaction
+	holdRow(t, "1001") // so the next write waits inside its transaction
 
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
@@ -340,7 +340,7 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 
 // holdRow locks one posting's row from a connection of its own until the test
 // ends, so any write that touches it waits.
-func holdRow(t *testing.T, externalID int64) {
+func holdRow(t *testing.T, externalID string) {
 	t.Helper()
 	ctx := context.Background()
 	holder, err := pgx.Connect(ctx, testdb.URL())

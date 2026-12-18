@@ -5,12 +5,12 @@ package posting
 import "time"
 
 // Posting is one job post read from a source's feed and checked: its ID is
-// positive, its title non-empty, its URL absolute http or https.
+// present, its title non-empty, its URL absolute http or https.
 //
 // An optional text field the source left out or left empty is the empty
 // string, and is stored as NULL.
 type Posting struct {
-	ExternalID  int64 // the source's own id for the post, unique within one board
+	ExternalID  string // the source's own id for the post, unique within one board
 	Title       string
 	CompanyName string
 	Location    string
@@ -19,5 +19,18 @@ type Posting struct {
 	// must be sanitised before any page renders it.
 	ContentHTML      string
 	FirstPublishedAt *time.Time // nil when the source gives no date
-	SourceUpdatedAt  time.Time
+	SourceUpdatedAt  *time.Time // nil when the source does not say
+	PaySummary       string     // the pay as the source states it, on one line
+	Workplace        Workplace
 }
+
+// Workplace is where the source says the work is done. The table takes these
+// values and no other.
+type Workplace string
+
+const (
+	Remote  Workplace = "remote"
+	Hybrid  Workplace = "hybrid"
+	OnSite  Workplace = "on-site"
+	NotSaid Workplace = "" // stored as NULL
+)

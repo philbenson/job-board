@@ -60,8 +60,9 @@ func TestDecodeReadsTheFixtureIntoTypedPostings(t *testing.T) {
 		t.Fatalf("decoded %d postings, want 3", len(postings))
 	}
 	published := mustTime(t, "2026-09-14T09:30:00-04:00")
+	updated := mustTime(t, "2026-10-29T10:42:09-04:00")
 	want := posting.Posting{
-		ExternalID:  1001,
+		ExternalID:  "1001",
 		Title:       "Senior Data Engineer",
 		CompanyName: "Ottermere Analytics",
 		Location:    "Remote, United States",
@@ -69,14 +70,14 @@ func TestDecodeReadsTheFixtureIntoTypedPostings(t *testing.T) {
 		// Unescaped once: the feed's &amp;amp; stays the HTML entity &amp;.
 		ContentHTML:      "<h2>About the role</h2><p>Build the pipelines that count otters &amp; their rivers.</p>",
 		FirstPublishedAt: &published,
-		SourceUpdatedAt:  mustTime(t, "2026-10-29T10:42:09-04:00"),
+		SourceUpdatedAt:  &updated,
 	}
 	if !reflect.DeepEqual(postings[0], want) {
 		t.Errorf("first posting:\n got %+v\nwant %+v", postings[0], want)
 	}
-	for i, id := range []int64{1001, 1002, 1003} {
+	for i, id := range []string{"1001", "1002", "1003"} {
 		if postings[i].ExternalID != id {
-			t.Errorf("posting %d has id %d, want %d", i, postings[i].ExternalID, id)
+			t.Errorf("posting %d has id %s, want %s", i, postings[i].ExternalID, id)
 		}
 	}
 }
