@@ -25,6 +25,10 @@ ENCRYPTED_MODES = frozenset({"require", "verify-ca", "verify-full"})
 # connection, and the server's own default is normally two hours: until the
 # session ends it holds the person's lock, and their next batch finds it held.
 KEEPALIVES = "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_keepalives_count=3"
+# A proxy in front of the server may answer those questions itself for a function
+# that has gone, so the server also ends a session that has asked for nothing for
+# 900 seconds: longer than any one rating, and as long as a function may run.
+SILENCE = "-c idle_session_timeout=900000"  # milliseconds
 
 
 def encrypted(address: str, parameter: str) -> URL:
@@ -39,7 +43,7 @@ def encrypted(address: str, parameter: str) -> URL:
         )
     given = url.query.get("options", ())
     options = [given] if isinstance(given, str) else [*given]
-    return url.update_query_dict({"options": " ".join([*options, KEEPALIVES])})
+    return url.update_query_dict({"options": " ".join([*options, KEEPALIVES, SILENCE])})
 
 
 @asynccontextmanager

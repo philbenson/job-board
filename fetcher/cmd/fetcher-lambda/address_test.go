@@ -62,14 +62,19 @@ func TestTheServerDropsASessionWhoseClientHasGoneWithinAMinute(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	var idle, interval, count int
+	var silent string
 	err = conn.QueryRow(ctx, "SELECT current_setting('tcp_keepalives_idle')::int, "+
-		"current_setting('tcp_keepalives_interval')::int, current_setting('tcp_keepalives_count')::int").
-		Scan(&idle, &interval, &count)
+		"current_setting('tcp_keepalives_interval')::int, current_setting('tcp_keepalives_count')::int, "+
+		"current_setting('idle_session_timeout')").
+		Scan(&idle, &interval, &count, &silent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Zero would be the server's default, normally two hours before the first probe.
 	if idle == 0 || interval == 0 || count == 0 || idle+interval*count > 60 {
 		t.Errorf("idle %d, interval %d, count %d: a dead client is kept too long", idle, interval, count)
+	}
+	if silent != "15min" { // for a proxy that answers the probes for a client that has gone
+		t.Errorf("idle_session_timeout is %s, want 15min", silent)
 	}
 }

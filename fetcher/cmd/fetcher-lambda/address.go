@@ -12,6 +12,12 @@ import (
 // until the session ends it holds the lock on the board it was fetching.
 const keepalives = "tcp_keepalives_idle=30&tcp_keepalives_interval=10&tcp_keepalives_count=3"
 
+// A proxy in front of the server may answer those probes itself for a function
+// that has gone, so the server also ends a session that has asked for nothing
+// for 900 seconds, in milliseconds here: as long as a function may run, so a live
+// run is never silent for that long.
+const silence = "idle_session_timeout=900000"
+
 // encrypted is the database's address with those settings added, or a refusal
 // when the address does not demand encryption: the function reaches the
 // database over the internet, and every weaker mode may send the password and
@@ -28,7 +34,7 @@ func encrypted(address, parameter string) (string, error) {
 	if modes := parsed.Query()["sslmode"]; len(modes) == 1 {
 		switch modes[0] {
 		case "require", "verify-ca", "verify-full":
-			parsed.RawQuery += "&" + keepalives
+			parsed.RawQuery += "&" + keepalives + "&" + silence
 			return parsed.String(), nil
 		}
 	}

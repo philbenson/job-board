@@ -13,7 +13,7 @@ from lambda_surroundings import Surroundings, off_the_loop
 from langchain_core.exceptions import OutputParserException
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from test_scoring_batch import (
     GOOD,
     SERVICE_KEY,
@@ -30,6 +30,7 @@ from job_board.functions import scoring
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
+from job_board.scoring import batch
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
 from job_board.scoring.model import ModelFactory, Rating, anthropic_model
 
@@ -208,6 +209,26 @@ async def test_a_person_already_being_scored_is_left_to_that_run(
         await holder.execute(text("SELECT pg_advisory_unlock_all()"))
     assert fake.calls == 0
     assert f"person {person}: 0 rated, 0 unreadable, locked" in caplog.messages
+
+
+async def test_the_locks_own_session_ends_by_itself_once_a_killed_run_leaves_it_silent(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    timeouts: list[object] = []
+
+    async def asked(lock: AsyncConnection) -> bool:
+        held = text(
+            "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND objid = :person"
+        )
+        assert await lock.scalar(held, {"person": person}) == 1
+        timeouts.append(await lock.scalar(text("SHOW idle_session_timeout")))
+        return True
+
+    monkeypatch.setattr(batch, "_still_locked", asked)
+    await run(person, Fake(GOOD))
+    assert timeouts == ["15min"]
 
 
 async def test_a_person_gone_since_the_dispatch_ends_the_run_well(engine: AsyncEngine) -> None:

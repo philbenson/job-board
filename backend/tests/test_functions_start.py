@@ -112,9 +112,11 @@ async def test_the_server_drops_a_session_whose_client_has_gone_within_a_minute(
             int(await connection.scalar(text(f"SELECT current_setting('tcp_keepalives_{part}')")))
             for part in ("idle", "interval", "count")
         ]
+        silent = await connection.scalar(text("SHOW idle_session_timeout"))
     # Zero would be the server's default, normally two hours before the first question.
     assert idle and interval and count
     assert idle + interval * count <= 60
+    assert silent == "15min"  # for a proxy that answers the questions for a client that has gone
 
 
 @each_function
