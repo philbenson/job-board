@@ -5,6 +5,180 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/filters/words": {
+      "get": {
+        "summary": "Read Filter Words",
+        "description": "The words the signed-in person has ruled out; none before their first save.",
+        "operationId": "read_filter_words_filters_words_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterWords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save Filter Words",
+        "description": "Replaces the list, and answers it as stored. It takes effect at the next scoring run.",
+        "operationId": "save_filter_words_filters_words_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterWords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/filters/words/preview": {
+      "post": {
+        "summary": "Preview Filter Words",
+        "description": "What saving this list would drop and let back, of the open postings still to be rated.\n\nOnly postings inside the person's search count: the rest are never scored.",
+        "operationId": "preview_filter_words_filters_words_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/filters/dropped": {
+      "get": {
+        "summary": "Read Dropped Postings",
+        "description": "The open postings the last scoring run dropped for the person, newest drop first.",
+        "operationId": "read_dropped_postings_filters_dropped_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilteredPostings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1501,6 +1675,115 @@
         ],
         "title": "DealBreakers",
         "description": "What rules a posting out for a person whatever else it offers."
+      },
+      "DropKind": {
+        "type": "string",
+        "enum": [
+          "word",
+          "level",
+          "language"
+        ]
+      },
+      "FilterPreview": {
+        "properties": {
+          "drops": {
+            "$ref": "#/components/schemas/FilteredPostings",
+            "description": "Kept now; the new list would drop them."
+          },
+          "lets_back": {
+            "$ref": "#/components/schemas/FilteredPostings",
+            "description": "Dropped now, for the reason given; the new list would keep them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "drops",
+          "lets_back"
+        ],
+        "title": "FilterPreview",
+        "description": "What saving a list would change, against the list saved now."
+      },
+      "FilterWords": {
+        "properties": {
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Words",
+            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "words"
+        ],
+        "title": "FilterWords",
+        "description": "The person's list, replaced whole. An empty one rules nothing out."
+      },
+      "FilteredPosting": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DropKind",
+            "description": "What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills."
+          },
+          "word": {
+            "type": "string",
+            "title": "Word",
+            "description": "The word, level or language that did it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "url",
+          "kind",
+          "word"
+        ],
+        "title": "FilteredPosting",
+        "description": "One open posting, and what about its title drops it."
+      },
+      "FilteredPostings": {
+        "properties": {
+          "postings": {
+            "items": {
+              "$ref": "#/components/schemas/FilteredPosting"
+            },
+            "type": "array",
+            "title": "Postings"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "postings",
+          "total"
+        ],
+        "title": "FilteredPostings",
+        "description": "The first of some filtered postings, and how many there are in all."
       },
       "Gaps": {
         "properties": {
