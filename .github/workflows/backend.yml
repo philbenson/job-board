@@ -65,3 +65,20 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+  functions-image:
+    runs-on: ubuntu-24.04-arm  # the functions run on arm64, so they are built there
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the scheduled functions' image
+        working-directory: backend
+        run: docker buildx build --load --provenance=false -f functions.Dockerfile -t functions:check .
+
+      # The names below are the ones the functions are deployed with.
+      - name: Import both handlers
+        run: >-
+          docker run --rm --entrypoint python functions:check -c
+          "from job_board.functions.dispatch import handler;
+          from job_board.functions.scoring import handler"

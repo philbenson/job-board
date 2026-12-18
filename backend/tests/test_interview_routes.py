@@ -23,6 +23,7 @@ import anthropic
 import httpx
 import httpx2
 import pytest
+from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT
 from fastapi import FastAPI
 from langchain_core.messages import AIMessage
 from profile_requests import Someone, run
@@ -744,6 +745,23 @@ async def test_a_failed_run_records_why_leaves_the_key_and_can_be_retried(
     await service.settled()
     interview = await read(service, ready)
     assert (interview["status"], interview["question"]) == ("waiting", FIRST_QUESTION)
+
+
+@pytest.mark.parametrize(
+    ("said", "marked"),
+    [(EMPTY_BALANCE, "no-credit"), (OWN_LIMIT, None)],
+    ids=["empty balance", "own limit"],
+)
+async def test_an_empty_balance_and_the_persons_own_limit_stop_the_run_as_no_credit(
+    service: Service, ready: Someone, said: str, marked: str | None
+) -> None:
+    service.script(status_error(400, said))
+    await start(service, ready)
+    await service.settled()
+
+    failed = await read(service, ready)
+    assert (failed["status"], failed["failure"]) == ("failed", "no-credit")
+    assert key_failure(ready) == marked  # the person's own limit lifts by itself
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,8 @@ import botocore.session
 import pytest
 from alembic import command
 from alembic.config import Config
+from encrypted_database import encrypted_database
+from lambda_surroundings import Surroundings, lambda_surroundings
 from local_s3 import LocalBucket, local_s3_server
 from per_run_database import per_run_database, server_url
 
@@ -113,3 +115,19 @@ def s3_bucket(local_s3: str) -> Iterator[LocalBucket]:
             client.delete_object(Bucket=bucket.name, Key=key)
         client.delete_bucket(Bucket=bucket.name)
         client.close()
+
+
+@pytest.fixture
+def surroundings(local_s3: str, tmp_path: Path) -> Iterator[Surroundings]:
+    """A new Lambda environment; moto's one server answers for every AWS service."""
+    with lambda_surroundings(local_s3, tmp_path) as made:
+        yield made
+
+
+@pytest.fixture(scope="module")
+def encrypted_database_url(
+    module_database_url: str, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[str]:
+    """The module's database, at an address that demands encryption."""
+    with encrypted_database(module_database_url, tmp_path_factory.mktemp("certificate")) as url:
+        yield url

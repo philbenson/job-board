@@ -20,12 +20,18 @@ Invariants:
 - A posting outside the person's search costs none either and is not recorded:
   the batch's log line counts them, by title and by place. It counts postings,
   so a job outside on two boards is two.
-- A posting is rated once: each result is a row, unreadable replies included,
-  and a failed request writes nothing, leaving the posting for the next run.
+- A posting is recorded once: each result is a row, unreadable replies included,
+  and a failed request writes nothing, leaving the posting for the next run. A
+  batch that fails between a reply and its row has paid for that one posting,
+  and the next run pays for it again.
+- Where the caller can be cut off at a set time, as a scheduled function is, no
+  rating starts without time for a whole one: a rating cut off midway would be
+  paid for and lost.
 """
 
 import logging
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -38,7 +44,7 @@ from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.scoring.graph import rate
-from job_board.scoring.model import SCORING_MODEL, ModelFactory, Rating
+from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
 from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
@@ -50,20 +56,24 @@ BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run 
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
+# The model's own time limit, and a margin to record the answer and let go of the lock.
+TIME_FOR_ONE_RATING = TIMEOUT_SECONDS + 15
 
 log = logging.getLogger(__name__)
 
-type End = Literal["finished", "locked", "skipped", "stopped"]
+type End = Literal["finished", "out of time", "locked", "skipped", "stopped"]
 
 
 @dataclass(frozen=True)
 class BatchResult:
     """How one person's batch went.
 
-    ``finished``: every posting picked was rated. ``locked``: another run holds
-    the person. ``skipped``: nothing to do with this key here, such as a key
-    sealed under another service key. ``stopped``: a failure, named by
-    ``reason``, ended the batch early, and the run exits 1.
+    ``finished``: every posting picked was rated. ``out of time``: too little
+    time was left to rate another, so the rest wait for the next run; an
+    ordinary end, not a failure. ``locked``: another run holds the person.
+    ``skipped``: nothing to do with this key here, such as a key sealed under
+    another service key. ``stopped``: a failure, named by ``reason``, ended the
+    batch early, and the command exits 1.
 
     The last two count the open postings, not the jobs, outside the person's search. Both are
     0 as well when the batch ended before it read any.
@@ -105,7 +115,7 @@ class _Tally:
 
 
 class _Stopped(Exception):
-    def __init__(self, reason: str, end: End = "stopped") -> None:
+    def __init__(self, reason: str | None, end: End = "stopped") -> None:
         super().__init__(reason)
         self.reason = reason
         self.end: End = end
@@ -156,6 +166,7 @@ async def _rate_batch(
     *,
     service_key: bytes,
     model_factory: ModelFactory,
+    time_left: Callable[[], float] | None,
 ) -> None:
     async with sessionmaker() as session, session.begin():
         found = await candidate(session, person_id)
@@ -186,6 +197,8 @@ async def _rate_batch(
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
     for posting in selection.postings:
+        if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
+            raise _Stopped(None, end="out of time")
         text = posting_text(
             title=posting.title,
             company=posting.company,
@@ -242,8 +255,13 @@ async def score_person(
     *,
     service_key: bytes,
     model_factory: ModelFactory,
+    time_left: Callable[[], float] | None = None,
 ) -> BatchResult:
-    """Rate up to BATCH_SIZE of this person's unscored open postings, and log how it went."""
+    """Rate up to BATCH_SIZE of this person's unscored open postings, and log how it went.
+
+    ``time_left`` gives the seconds until the caller is cut off; without it
+    nothing cuts the batch off, as when the scoring command runs it.
+    """
     async with engine.connect() as connection:
         lock = await connection.execution_options(isolation_level="AUTOCOMMIT")
         if not await lock.scalar(select(func.pg_try_advisory_lock(LOCK_CLASS, person_id))):
@@ -257,6 +275,7 @@ async def score_person(
                 tally,
                 service_key=service_key,
                 model_factory=model_factory,
+                time_left=time_left,
             )
         except _Stopped as stopped:
             result = tally.result(person_id, stopped.end, stopped.reason)
