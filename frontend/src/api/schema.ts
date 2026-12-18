@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/filters/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Filter Words
+         * @description The words the signed-in person has ruled out; none before their first save.
+         */
+        get: operations["read_filter_words_filters_words_get"];
+        /**
+         * Save Filter Words
+         * @description Replaces the list, and answers it as stored. It takes effect at the next scoring run.
+         */
+        put: operations["save_filter_words_filters_words_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filters/words/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Filter Words
+         * @description What saving this list would drop and let back among the person's open, unrated postings.
+         */
+        post: operations["preview_filter_words_filters_words_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filters/dropped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Dropped Postings
+         * @description The open postings the last scoring run dropped for the person, newest drop first.
+         */
+        get: operations["read_dropped_postings_filters_dropped_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -533,6 +597,60 @@ export interface components {
              */
             no_agencies: boolean;
         };
+        /** @enum {string} */
+        DropKind: "word" | "level" | "language";
+        /**
+         * FilterPreview
+         * @description What saving a list would change, against the list saved now.
+         */
+        FilterPreview: {
+            /** @description Kept now; the new list would drop them. */
+            drops: components["schemas"]["FilteredPostings"];
+            /** @description Dropped now, for the reason given; the new list would keep them. */
+            lets_back: components["schemas"]["FilteredPostings"];
+        };
+        /**
+         * FilterWords
+         * @description The person's list, replaced whole. An empty one rules nothing out.
+         */
+        FilterWords: {
+            /**
+             * Words
+             * @description Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50.
+             */
+            words: string[];
+        };
+        /**
+         * FilteredPosting
+         * @description One open posting, and what about its title drops it.
+         */
+        FilteredPosting: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Url */
+            url: string;
+            /** @description What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills. */
+            kind: components["schemas"]["DropKind"];
+            /**
+             * Word
+             * @description The word, level or language that did it.
+             */
+            word: string;
+        };
+        /**
+         * FilteredPostings
+         * @description The first of some filtered postings, and how many there are in all.
+         */
+        FilteredPostings: {
+            /** Postings */
+            postings: components["schemas"]["FilteredPosting"][];
+            /** Total */
+            total: number;
+        };
         /**
          * Gaps
          * @description Where a person falls short of a posting and still applies, and what they would give up.
@@ -1030,6 +1148,148 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_filter_words_filters_words_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterWords"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    save_filter_words_filters_words_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterWords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterWords"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_filter_words_filters_words_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterWords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterPreview"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_dropped_postings_filters_dropped_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilteredPostings"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
