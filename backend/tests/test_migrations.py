@@ -17,6 +17,7 @@ HEAD_TABLES = [
     "fetch_runs",
     "interviews",
     "model_keys",
+    "pasted_links",
     "people",
     "postings",
     "profiles",
