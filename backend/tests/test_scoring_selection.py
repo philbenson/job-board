@@ -153,12 +153,12 @@ async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(
 
 async def test_a_change_to_the_profile_lets_a_posting_back(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    junior = await add_posting(engine, "Junior Engineer")
+    intern = await add_posting(engine, "Engineering Intern")
     assert await select(engine, person) == []
 
-    wanted = Profile(target_titles=["Junior Engineer"])
+    wanted = Profile(target_titles=["Engineering Intern"])
 
-    assert await select(engine, person, profile=wanted) == [junior]
+    assert await select(engine, person, profile=wanted) == [intern]
     assert await dropped(engine, person) == {}
 
 

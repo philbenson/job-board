@@ -18,6 +18,7 @@ from typing import Literal
 
 from job_board.profiles import Profile
 from job_board.title_filters.languages import counts_as, languages_in
+from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.titles import contains, role_part, words
 
 # What dropped a posting: a word on the person's own list, a level below the
@@ -87,39 +88,29 @@ def by_own_words(seeker: Seeker) -> Check:
     return check
 
 
-# Both lists leave out words that as often name something else: "co-op" a shop,
-# "graduate" and "student" a university's own staff.
-_IN_TRAINING = (
-    *("intern", "interns", "internship", "internships"),
-    *("apprentice", "apprentices", "apprenticeship", "apprenticeships"),
-    *("trainee", "trainees", "traineeship", "traineeships"),
-    *("new grad", "new grads", "new graduate", "new graduates"),
-)
-_JUNIOR = ("junior", "jr", "jnr", "entry-level", "entry level")
-
-
 def by_level(seeker: Seeker) -> Check:
     """Drops a title that names a level below the person's, anywhere in it.
 
-    A level named by one of their own target or nearby titles is one they want,
-    and junior is fine when they said a role one level down is. Someone whose
-    title is "Internship Coordinator" is dropped too: the word is all it reads.
+    Training is the lowest level and junior the next, so someone whose target
+    or nearby title names training loses neither, and someone who wants junior,
+    by such a title or by saying a role one level down is fine, loses training
+    alone. Junior waits for an answer on how far they will look: until there is
+    one, nothing says it is below them, and a job lost unseen is the worse
+    mistake. ``levels`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
-    lower_ok = title_range is not None and title_range.lower_level_ok
-    levels = [_IN_TRAINING] if lower_ok else [_IN_TRAINING, _JUNIOR]
-    unwanted: list[tuple[str, tuple[str, ...]]] = []
-    for names in levels:
-        level = [(name, words(name)) for name in names]
-        wanted = any(contains(title, name) for title in seeker.wanted_titles for _, name in level)
-        if not wanted:
-            unwanted += level
+    wanted = seeker.wanted_titles
+    wants_training = any(names_a_level(title, TRAINING) for title in wanted)
+    wants_junior = any(names_a_level(title, JUNIOR) for title in wanted)
+    lower_ok = title_range is None or title_range.lower_level_ok
 
     def check(posting: PostingHead) -> Drop | None:
-        for name, phrase in unwanted:
-            if contains(posting.title_words, phrase):
-                return Drop("level", name)
-        return None
+        if wants_training:
+            return None
+        found = training_in(posting.title_words)
+        if found is None and not (wants_junior or lower_ok):
+            found = junior_in(posting.title, posting.title_words)
+        return None if found is None else Drop("level", found)
 
     return check
 

@@ -51,6 +51,8 @@ PEOPLE = {
         nearby=("Junior Developer",),
         skills=("C", "Spreadsheets"),
     ),
+    "dev": seeker(titles=("Software Engineering Intern",), nearby=()),
+    "eli": seeker(titles=("New Grad Software Engineer",), nearby=()),
 }
 
 
@@ -88,21 +90,33 @@ def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_a_person_with_nothing_but_a_title_loses_only_the_levels_below() -> None:
+def test_a_person_with_nothing_but_a_title_loses_only_training() -> None:
     plain = seeker()
 
     assert drop(plain, "Sales Manager, Java") is None
-    assert drop(plain, "Junior Engineer") == Drop("level", "junior")
+    assert drop(plain, "Engineering Intern") == Drop("level", "intern")
 
 
-def test_a_level_named_in_a_target_or_nearby_title_is_wanted_and_only_that_level() -> None:
-    by_target = seeker(titles=("Jr. Developer",))
-    by_nearby = seeker(nearby=("Engineering Intern",))
+def test_junior_waits_until_the_person_says_how_far_they_will_look() -> None:
+    assert drop(seeker(), "Junior Engineer") is None
+    assert drop(seeker(), "Engineer, New Grad") is None
+    assert drop(seeker(nearby=()), "Junior Engineer") == Drop("level", "junior")
 
-    assert drop(by_target, "Junior Engineer") is None
-    assert drop(by_target, "Engineering Trainee") == Drop("level", "trainee")
-    assert drop(by_nearby, "Apprentice Engineer") is None
-    assert drop(by_nearby, "Junior Engineer") == Drop("level", "junior")
+
+@pytest.mark.parametrize("wanted", ["Engineering Intern", "Apprentice Engineer"])
+def test_wanting_training_keeps_every_level(wanted: str) -> None:
+    for person in (seeker(titles=(wanted,), nearby=()), seeker(nearby=(wanted,))):
+        assert drop(person, "Engineering Trainee") is None
+        assert drop(person, "Junior Engineer") is None
+        assert drop(person, "Engineer, New Grad") is None
+
+
+@pytest.mark.parametrize("wanted", ["Jr. Developer", "Entry-Level Developer", "New Grad Developer"])
+def test_wanting_a_junior_role_keeps_that_level_and_not_training(wanted: str) -> None:
+    for person in (seeker(titles=(wanted,), nearby=()), seeker(nearby=(wanted,))):
+        assert drop(person, "Junior Engineer") is None
+        assert drop(person, "Engineer, New Graduate") is None
+        assert drop(person, "Engineering Trainee") == Drop("level", "trainee")
 
 
 def test_a_level_down_being_fine_lets_in_junior_and_not_an_internship() -> None:
@@ -110,11 +124,65 @@ def test_a_level_down_being_fine_lets_in_junior_and_not_an_internship() -> None:
 
     assert drop(flexible, "Junior Engineer") is None
     assert drop(flexible, "Entry-Level Engineer") is None
+    assert drop(flexible, "Engineer, New Grad") is None
     assert drop(flexible, "Engineering Intern") == Drop("level", "intern")
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Internship Coordinator",
+        "Internship Program Coordinator",
+        "Manager, Apprenticeship Programmes Lead",
+        "Traineeships Administrator",
+        "Junior High Math Teacher",
+        "Junior Varsity Coach",
+    ],
+)
+def test_a_level_word_that_names_a_programme_or_a_school_drops_nothing(title: str) -> None:
+    assert drop(seeker(nearby=()), title) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "word"),
+    [
+        ("Intern, Program Manager", "intern"),  # an intern's job, and "Intern Program Manager" too
+        ("Internship Program, Engineering", "internship"),
+        ("Internship Coordinator Intern", "intern"),
+        ("Internship Coordinator, Summer Internship", "internship"),
+        ("Junior High School Liaison, Junior Grade", "junior"),
+    ],
+)
+def test_a_level_word_still_drops_where_it_is_the_level(title: str, word: str) -> None:
+    assert drop(seeker(nearby=()), title) == Drop("level", word)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Junior/Senior Software Engineer",
+        "Jr/Sr Software Engineer",
+        "Sr. or Jr. Software Engineer",
+        "Software Engineer (Junior, Mid or Senior)",
+        "Software Engineer (Junior, Mid-Level, and Staff)",
+        "Entry Level to Senior Software Engineer",
+        "Junior to Principal Engineer",
+    ],
+)
+def test_a_title_open_from_junior_up_to_a_higher_level_is_kept(title: str) -> None:
+    assert drop(seeker(nearby=()), title) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Junior Staff Accountant", "Junior Engineer, Senior Living", "Junior or Mid Engineer"],
+)
+def test_a_higher_word_not_joined_to_junior_changes_nothing(title: str) -> None:
+    assert drop(seeker(nearby=()), title) == Drop("level", "junior")
+
+
 def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() -> None:
-    person = seeker("sales", titles=("Platform Lead",), skills=("Python",))
+    person = seeker("sales", titles=("Platform Lead",), nearby=(), skills=("Python",))
 
     assert drop(person, "Sales Platform Lead") is None
     assert drop(person, "Sales Associate, Platform Lead") == Drop("word", "sales")

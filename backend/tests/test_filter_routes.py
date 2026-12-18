@@ -253,7 +253,7 @@ async def test_a_posting_another_rule_drops_is_not_put_down_to_the_list(service:
     person = await service.person(
         "sales", profile='{"skills": {"skills": [{"name": "Python", "years": 5}]}}'
     )
-    await service.posting("Junior Sales Engineer")
+    await service.posting("Sales Engineering Intern")
     await service.posting("Ruby Support Engineer")
 
     # Taking sales off lets nothing back, and support would drop nothing new:

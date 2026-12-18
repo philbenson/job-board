@@ -15,6 +15,10 @@
 #         fine. Knows TypeScript. His own list: data, staff, embedded, qa, lead.
 #   cleo  Wants an internship in software, or a junior developer's job. Names no
 #         programming language this code knows, and keeps no list.
+#   dev   Wants an internship in software and nothing nearby. Said nothing of
+#         skills, and keeps no list. Every level is above the one wanted.
+#   eli   Wants a new graduate's job in software and nothing nearby. Said
+#         nothing of skills, and keeps no list.
 
 # Plainly wanted
 Staff Engineer | ben: word staff
@@ -149,19 +153,25 @@ JUNIOR WEB DEVELOPER | ada: level junior
 Junior Product Engineer | ada: level junior
 Junior Sales Engineer | ada: word sales
 Junior Data Engineer | ada: level junior | ben: word data
-Software Engineering Intern | ada: level intern | ben: level intern
-Software Engineer Intern | ada: level intern | ben: level intern
-Frontend Engineer, Summer Internship | ada: level internship | ben: level internship
-Intern, Platform Team | ada: level intern | ben: level intern
-Engineering Interns (Spring) | ada: level interns | ben: level interns
-Apprentice Developer | ada: level apprentice | ben: level apprentice
-Software Apprenticeship | ada: level apprenticeship | ben: level apprenticeship
-Trainee Systems Engineer | ada: level trainee | ben: level trainee
-Software Engineer, New Grad | ada: level new grad | ben: level new grad
-Software Engineer - New Graduate (Remote) | ada: level new graduate | ben: level new graduate
-# Wrongly dropped, and known to be: these run the programme or name a school.
-Internship Program Coordinator | ada: level internship | ben: level internship
-Junior High Math Teacher | ada: level junior
+Software Engineering Intern | ada: level intern | ben: level intern | eli: level intern
+Software Engineer Intern | ada: level intern | ben: level intern | eli: level intern
+Frontend Engineer, Summer Internship | ada: level internship | ben: level internship | eli: level internship
+Intern, Platform Team | ada: level intern | ben: level intern | eli: level intern
+Engineering Interns (Spring) | ada: level interns | ben: level interns | eli: level interns
+Apprentice Developer | ada: level apprentice | ben: level apprentice | eli: level apprentice
+Software Apprenticeship | ada: level apprenticeship | ben: level apprenticeship | eli: level apprenticeship
+Trainee Systems Engineer | ada: level trainee | ben: level trainee | eli: level trainee
+Software Engineer, New Grad | ada: level new grad
+Software Engineer - New Graduate (Remote) | ada: level new graduate
+# The level's word, where it names a programme or a school
+Internship Program Coordinator
+Traineeships Manager | ada: word manager
+Junior High Math Teacher
+# Wrongly dropped, and known to be: the word after says nothing of it.
+Apprenticeship Training Manager | ada: word manager | ben: level apprenticeship | eli: level apprenticeship
+# Open from one level up to a higher one
+Junior/Senior Software Engineer
+Software Engineer (Junior, Mid or Senior)
 
 # Higher levels are the scorer's to judge
 Senior Frontend Engineer
