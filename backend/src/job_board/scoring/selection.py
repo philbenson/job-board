@@ -19,9 +19,10 @@ after.
 
 What it costs: every open title is read and judged on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000
-open postings that is about 400 kilobytes read and under a second for each
-person, measured on a laptop. Descriptions, the bulk of a posting, are read for
-the postings chosen alone.
+open postings, none yet rated, that is under two megabytes read and 0.4 to 0.6
+seconds for each person, most of it the search's reading of titles and places.
+Measured on a laptop, with the planner's statistics gathered and without.
+Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """
 
 from collections import Counter
