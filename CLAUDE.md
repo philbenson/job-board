@@ -33,7 +33,7 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 
 - `test -z "$(gofmt -l .)"`, `go vet ./...` and `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`
 - `go test -race ./...` (needs the database and uv: each test package creates its own database, migrates it with `uv run --locked alembic upgrade head` in `backend/`, and drops it; the server is `DATABASE_URL`'s, or else `backend/.env.example`'s)
-- `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; tests never ask Greenhouse, they serve `internal/greenhouse/testdata/board.json`
+- `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; `LEVER_BOARDS` and `ASHBY_BOARDS` do the same for theirs, and at least one of the three is needed. Tests never ask a source, they serve each source's `testdata/board.json` under `internal/`
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
 
 Public-content check, from the repository root:
@@ -45,6 +45,7 @@ Public-content check, from the repository root:
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
+- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Tests at every layer, written first; tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.

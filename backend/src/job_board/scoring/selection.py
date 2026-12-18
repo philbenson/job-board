@@ -15,7 +15,7 @@ What it costs: every open title is read and judged on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000
 open postings that is about 400 kilobytes read and under a second for each
 person, measured on a laptop. Descriptions, the bulk of a posting, are read for
-the postings chosen alone.
+the postings chosen alone, with their pay and workplace.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -52,6 +52,8 @@ class ChosenPosting:
     title: str
     company_name: str | None
     location: str | None
+    workplace: str | None
+    pay_summary: str | None
     content_html: str | None = field(repr=False)
 
 
@@ -124,10 +126,15 @@ async def select_batch(
     await _record(session, person_id, drops)
     chosen = (pasted + [head for head in others if head.id not in drops])[:limit]
     rows = await session.execute(
-        select(Posting.id, Posting.content_html).where(Posting.id.in_([head.id for head in chosen]))
+        select(
+            Posting.id,
+            Posting.title,
+            Posting.company_name,
+            Posting.location,
+            Posting.workplace,
+            Posting.pay_summary,
+            Posting.content_html,
+        ).where(Posting.id.in_([head.id for head in chosen]))
     )
-    descriptions = {posting_id: content_html for posting_id, content_html in rows}
-    return [
-        ChosenPosting(head.id, head.title, head.company, head.place, descriptions.get(head.id))
-        for head in chosen
-    ]
+    read = {row.id: ChosenPosting(*row) for row in rows}
+    return [read[head.id] for head in chosen if head.id in read]

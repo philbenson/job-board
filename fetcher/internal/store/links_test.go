@@ -73,9 +73,9 @@ func TestLeftBoardsAreThoseOnlyRemovedLinksNameWithPostingsStillOpen(t *testing.
 	s := open(t)
 	l := newLinks(t, s)
 	for _, board := range []string{"left", "still-named", "never-linked"} {
-		write(t, s, board, sample(1, "Data Engineer"))
+		write(t, s, board, sample("1", "Data Engineer"))
 	}
-	write(t, s, "already-closed", sample(1, "Data Engineer"))
+	write(t, s, "already-closed", sample("1", "Data Engineer"))
 	write(t, s, "already-closed")
 	for _, board := range []string{"left", "still-named", "already-closed", "never-read"} {
 		l.paste(t, "greenhouse", board, "1", 0, true)
@@ -98,9 +98,9 @@ func TestLeftBoardsAreThoseOnlyRemovedLinksNameWithPostingsStillOpen(t *testing.
 func TestCloseLeftBoardClosesItsOpenPostingsAndNoOthers(t *testing.T) {
 	s := open(t)
 	l := newLinks(t, s)
-	write(t, s, "left", sample(1, "Data Engineer"), sample(2, "Designer"))
-	write(t, s, "left", sample(1, "Data Engineer"))
-	write(t, s, "ottermere", sample(1, "Data Engineer"))
+	write(t, s, "left", sample("1", "Data Engineer"), sample("2", "Designer"))
+	write(t, s, "left", sample("1", "Data Engineer"))
+	write(t, s, "ottermere", sample("1", "Data Engineer"))
 	l.paste(t, "greenhouse", "left", "1", 0, true)
 	closedBefore := rows(t, s, "left", 2)[1].ClosedAt
 
@@ -121,7 +121,7 @@ func TestCloseLeftBoardClosesNothingOnceALiveLinkNamesItOrWhenNoneEverDid(t *tes
 	s := open(t)
 	l := newLinks(t, s)
 	for _, board := range []string{"pasted-again", "never-linked"} {
-		write(t, s, board, sample(1, "Data Engineer"))
+		write(t, s, board, sample("1", "Data Engineer"))
 	}
 	l.paste(t, "greenhouse", "pasted-again", "1", 0, true)
 	l.paste(t, "greenhouse", "pasted-again", "1", 1, false)

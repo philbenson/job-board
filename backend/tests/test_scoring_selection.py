@@ -66,7 +66,7 @@ async def add_posting(engine: AsyncEngine, title: str, day: int = 0) -> int:
         "content_html, first_published_at, source_updated_at, first_seen_at, last_seen_at) "
         "VALUES ('greenhouse', 'example', :external, :title, 'Example Co', 'Remote', "
         "'https://boards.example.com/1', :content, :published, now(), now(), now()) RETURNING id",
-        external=secrets.randbelow(10**12),
+        external=str(secrets.randbelow(10**12)),
         title=title,
         content=f"<p>About {title}</p>",
         published=START + timedelta(days=day),
@@ -262,8 +262,8 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     await run(
         engine,
         "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-        "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number, 'Sales Engineer', "
-        "'https://boards.example.com/1', now(), now(), now() "
+        "first_seen_at, last_seen_at, location) SELECT 'greenhouse', 'example', number::text, "
+        "'Sales Engineer', 'https://boards.example.com/1', now(), now(), now(), 'Place ' || number "
         "FROM generate_series(1, :many) AS number",
         many=many,
     )

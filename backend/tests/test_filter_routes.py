@@ -84,7 +84,7 @@ class Service:
             "first_published_at, source_updated_at, first_seen_at, last_seen_at, closed_at) "
             "VALUES ('greenhouse', 'example-board', :external, :title, :company, :url, "
             ":published, now(), :seen, now(), CASE WHEN :closed THEN now() END) RETURNING id",
-            external=secrets.randbelow(10**12),
+            external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
             url=url,

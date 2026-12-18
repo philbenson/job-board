@@ -89,7 +89,7 @@ class Planted:
             ":board, :external, 'Harbour Engineer', 'Example Co', 'Remote', :url, now(), now(), "
             "now(), CASE WHEN :closed THEN now() END) RETURNING id",
             board=self.board,
-            external=number,
+            external=str(number),
             url=f"https://boards.example.com/jobs/{number}",
             closed=closed,
         )

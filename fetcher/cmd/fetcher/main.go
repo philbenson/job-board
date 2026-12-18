@@ -1,5 +1,5 @@
-// Command fetcher reads the configured Greenhouse boards once into PostgreSQL
-// and exits.
+// Command fetcher reads the configured Greenhouse, Lever and Ashby boards once
+// into PostgreSQL and exits.
 //
 // It exits 0 when every board was fetched and stored, 1 when any board
 // failed, and 2 when its settings are refused, the database cannot be
@@ -18,9 +18,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
@@ -33,14 +33,14 @@ const (
 func main() {
 	// An interrupt cancels the context, so the board in hand rolls back.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := execute(ctx, os.Getenv, os.Stderr, &greenhouse.Client{})
+	code := execute(ctx, os.Getenv, os.Stderr, sources.Clients{})
 	stop()
 	os.Exit(code)
 }
 
 // execute is the whole command, with its surroundings passed in so tests can
-// give it their own environment, standard error and feed.
-func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, feed *greenhouse.Client) int {
+// give it their own environment, standard error and feeds.
+func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, clients sources.Clients) int {
 	config, err := settings.Load(getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -62,8 +62,8 @@ func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return exitCannotStart
 	}
 
-	runner := &run.Runner{Feed: feed, Store: db, Log: slog.New(slog.NewTextHandler(stderr, nil))}
-	if !runner.Boards(ctx, config.Boards) {
+	runner := &run.Runner{Store: db, Log: slog.New(slog.NewTextHandler(stderr, nil))}
+	if !runner.Boards(ctx, clients.Configured(config)...) {
 		return exitBoardFailed
 	}
 	return exitSucceeded

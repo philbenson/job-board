@@ -3,20 +3,23 @@
 A posting's description arrives as HTML. The model gets its words only: tags
 gone, entities decoded, scripts and styles dropped with their contents, and
 whitespace collapsed to single spaces. Every field is cut, the description at
-its own length and the title, company and location at a shorter one, so the
-whole text never passes MAX_POSTING_TEXT_CHARACTERS and one long posting costs
-no more than any other.
+its own length and the rest at a shorter one, so the whole text never passes
+MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
+
+The workplace and the pay are lines of their own only when the source gives
+them, which most postings do not. "Not given" would say that neither is known,
+and the description often says both.
 """
 
 from html.parser import HTMLParser
 
 MAX_DESCRIPTION_CHARACTERS = 6000  # a long posting's substance, at a bounded cost
-MAX_FIELD_CHARACTERS = 300  # a title, company or location; far past any real one
+MAX_FIELD_CHARACTERS = 300  # a title, company, location, workplace or pay; far past any real one
 NOT_GIVEN = "not given"
-_LABELS = ("Title: ", "Company: ", "Location: ", "Description: ")
-# The labels, three fields, the description and the line breaks between them.
+_LABELS = ("Title: ", "Company: ", "Location: ", "Workplace: ", "Pay: ", "Description: ")
+# The labels, five fields, the description and the line breaks between them.
 MAX_POSTING_TEXT_CHARACTERS = (
-    sum(map(len, _LABELS)) + 3 * MAX_FIELD_CHARACTERS + MAX_DESCRIPTION_CHARACTERS + 3
+    sum(map(len, _LABELS)) + 5 * MAX_FIELD_CHARACTERS + MAX_DESCRIPTION_CHARACTERS + 5
 )
 
 # Elements whose contents are never words a reader sees.
@@ -72,15 +75,23 @@ def _field(value: str | None) -> str:
 
 
 def posting_text(
-    *, title: str, company_name: str | None, location: str | None, content_html: str | None
+    *,
+    title: str,
+    company_name: str | None,
+    location: str | None,
+    content_html: str | None,
+    workplace: str | None = None,
+    pay_summary: str | None = None,
 ) -> str:
-    """The posting's title, company, location and description, one to a line, each cut."""
-    fields = (
-        _field(title),
-        _field(company_name),
-        _field(location),
-        plain_text(content_html) if content_html else "",
+    """The posting's fields and description, one to a line, each cut."""
+    values = (
+        _field(title) or NOT_GIVEN,
+        _field(company_name) or NOT_GIVEN,
+        _field(location) or NOT_GIVEN,
+        _field(workplace),
+        _field(pay_summary),
+        (plain_text(content_html) if content_html else "") or NOT_GIVEN,
     )
     return "\n".join(
-        f"{label}{value or NOT_GIVEN}" for label, value in zip(_LABELS, fields, strict=True)
+        f"{label}{value}" for label, value in zip(_LABELS, values, strict=True) if value
     )

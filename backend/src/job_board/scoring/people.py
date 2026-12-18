@@ -12,11 +12,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import Row, Select, and_, exists, select
+from sqlalchemy import Row, Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.duplicates import to_be_rated
 from job_board.model_errors import PROVIDER
-from job_board.models import ModelKey, Person, Posting, ProfileRow, Score
+from job_board.models import ModelKey, Person, Posting, ProfileRow
 from job_board.profiles import Profile, stored_profile
 
 log = logging.getLogger(__name__)
@@ -81,16 +82,18 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
 async def unscored_postings(
     session: AsyncSession, person_id: int
 ) -> Sequence[Row[int, str, str | None, str | None]]:
-    """Every open posting this person has no score for, newest first, without its description.
+    """Every open posting still to be rated for this person, newest first, without its description.
+
+    A job listed on several boards is rated by one of its postings alone, which
+    ``job_board.duplicates`` picks.
 
     Newest by when the source first published them; postings without that date
     come after every dated one. Ties fall to the newest first seen, then the
     highest id, so the order is total and a batch never depends on chance.
     """
-    scored = exists().where(Score.person_id == person_id, Score.posting_id == Posting.id)
     rows = await session.execute(
         select(Posting.id, Posting.title, Posting.company_name, Posting.location)
-        .where(Posting.closed_at.is_(None), ~scored)
+        .where(Posting.closed_at.is_(None), to_be_rated(person_id))
         .order_by(
             Posting.first_published_at.desc().nulls_last(),
             Posting.first_seen_at.desc(),
