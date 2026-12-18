@@ -29,6 +29,8 @@ type row struct {
 	SourceUpdatedAt  *time.Time `db:"source_updated_at"`
 	PaySummary       *string    `db:"pay_summary"`
 	Workplace        *string    `db:"workplace"`
+	SourceLevel      *string    `db:"source_level"`
+	ExpiresAt        *time.Time `db:"expires_at"`
 	FirstSeenAt      time.Time  `db:"first_seen_at"`
 	LastSeenAt       time.Time  `db:"last_seen_at"`
 	ClosedAt         *time.Time `db:"closed_at"`
@@ -56,8 +58,9 @@ func rows(t *testing.T, s *Store, board string, want int) []row {
 	t.Helper()
 	result, err := s.conn.Query(context.Background(), `
 		SELECT external_id, title, company_name, location, url, content_html, first_published_at,
-		       source_updated_at, pay_summary, workplace, first_seen_at, last_seen_at, closed_at
-		FROM postings WHERE source = 'greenhouse' AND board = $1 ORDER BY external_id`, board)
+		       source_updated_at, pay_summary, workplace, source_level, expires_at, first_seen_at,
+		       last_seen_at, closed_at
+		FROM postings WHERE board = $1 ORDER BY external_id`, board)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +77,7 @@ func rows(t *testing.T, s *Store, board string, want int) []row {
 func sample(id, title string) posting.Posting {
 	published := time.Date(2026, 10, 1, 13, 0, 0, 0, time.UTC)
 	updated := time.Date(2026, 10, 2, 13, 0, 0, 0, time.UTC)
+	expires := time.Date(2099, 1, 15, 9, 0, 0, 0, time.UTC)
 	return posting.Posting{
 		ExternalID:       id,
 		Title:            title,
@@ -85,6 +89,8 @@ func sample(id, title string) posting.Posting {
 		SourceUpdatedAt:  &updated,
 		PaySummary:       "USD 120000 to 150000 per year",
 		Workplace:        posting.Hybrid,
+		SourceLevel:      "Senior",
+		ExpiresAt:        &expires,
 	}
 }
 
@@ -105,7 +111,11 @@ func writeLocked(s *Store, board string, postings []posting.Posting) (Counts, er
 		return Counts{}, err
 	}
 	defer func() { _ = s.Unlock(ctx, lock) }()
-	return s.WriteBoard(ctx, lock, postings)
+	return s.WriteBoard(ctx, lock, everyOpen(postings...))
+}
+
+func everyOpen(postings ...posting.Posting) Reading {
+	return Reading{Lists: EveryOpen, Postings: postings}
 }
 
 func TestWriteBoardStoresNewPostings(t *testing.T) {
@@ -127,12 +137,14 @@ func TestWriteBoardStoresNewPostings(t *testing.T) {
 		*full.ContentHTML != "<p>Count the otters.</p>" || !full.FirstPublishedAt.Equal(*sample("1", "").FirstPublishedAt) ||
 		!full.SourceUpdatedAt.Equal(*sample("1", "").SourceUpdatedAt) || full.ClosedAt != nil ||
 		*full.PaySummary != "USD 120000 to 150000 per year" || *full.Workplace != "hybrid" ||
+		*full.SourceLevel != "Senior" || !full.ExpiresAt.Equal(*sample("1", "").ExpiresAt) ||
 		!full.FirstSeenAt.Equal(full.LastSeenAt) {
 		t.Errorf("stored %+v", full)
 	}
 	empty := stored[1]
 	if empty.CompanyName != nil || empty.Location != nil || empty.ContentHTML != nil || empty.FirstPublishedAt != nil ||
-		empty.SourceUpdatedAt != nil || empty.PaySummary != nil || empty.Workplace != nil {
+		empty.SourceUpdatedAt != nil || empty.PaySummary != nil || empty.Workplace != nil ||
+		empty.SourceLevel != nil || empty.ExpiresAt != nil {
 		t.Errorf("absent fields should be NULL, got %+v", empty)
 	}
 }
@@ -197,6 +209,7 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 	first := rows(t, s, "ottermere", 1)[0]
 	republished := time.Date(2026, 10, 20, 9, 30, 0, 0, time.UTC)
 	updated := time.Date(2026, 10, 21, 9, 30, 0, 0, time.UTC)
+	expires := time.Date(2099, 3, 1, 9, 30, 0, 0, time.UTC)
 	changed := posting.Posting{
 		ExternalID:       "1",
 		Title:            "Senior Data Engineer",
@@ -208,6 +221,8 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 		SourceUpdatedAt:  &updated,
 		PaySummary:       "USD 160000 to 190000 per year",
 		Workplace:        posting.Remote,
+		SourceLevel:      "", // an optional field emptied, as above
+		ExpiresAt:        &expires,
 	}
 
 	write(t, s, "ottermere", changed)
@@ -225,6 +240,7 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 		SourceUpdatedAt:  got.SourceUpdatedAt,
 		PaySummary:       &pay,
 		Workplace:        &workplace,
+		ExpiresAt:        got.ExpiresAt,
 		FirstSeenAt:      first.FirstSeenAt,
 		LastSeenAt:       got.LastSeenAt,
 		ClosedAt:         nil,
@@ -235,6 +251,9 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 	}
 	if got.SourceUpdatedAt == nil || !got.SourceUpdatedAt.Equal(updated) {
 		t.Errorf("source_updated_at %v, want %v", got.SourceUpdatedAt, updated)
+	}
+	if got.ExpiresAt == nil || !got.ExpiresAt.Equal(expires) {
+		t.Errorf("expires_at %v, want %v", got.ExpiresAt, expires)
 	}
 	if !got.LastSeenAt.After(first.LastSeenAt) {
 		t.Errorf("last_seen_at did not advance from %v", first.LastSeenAt)
@@ -313,7 +332,7 @@ func TestWriteBoardRefusesALockWhoseConnectionClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.WriteBoard(ctx, lock, []posting.Posting{sample("1", "Data Engineer")}); err == nil {
+	if _, err := s.WriteBoard(ctx, lock, everyOpen(sample("1", "Data Engineer"))); err == nil {
 		t.Error("WriteBoard wrote without the board's lock")
 	}
 	rows(t, s, "ottermere", 0)

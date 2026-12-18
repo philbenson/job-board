@@ -22,6 +22,8 @@ type Posting struct {
 	SourceUpdatedAt  *time.Time // nil when the source does not say
 	PaySummary       string     // the pay as the source states it, which is never parsed
 	Workplace        Workplace
+	SourceLevel      string     // the source's own level tag, such as "Senior"; often wrong, so only ever a hint
+	ExpiresAt        *time.Time // when the source says the post expires; nil when it does not say
 }
 
 // Workplace is where the source says the work is done. The table takes these
@@ -33,4 +35,13 @@ const (
 	Hybrid  Workplace = "hybrid"
 	OnSite  Workplace = "on-site"
 	NotSaid Workplace = "" // stored as NULL
+)
+
+// Status is what a source answers when asked whether one post is still open.
+type Status string
+
+const (
+	Open    Status = "open"
+	Closed  Status = "closed"
+	Unknown Status = "unknown" // the source no longer knows the post, which does not say it closed
 )

@@ -20,14 +20,14 @@ import (
 // error's text, which can carry a URL or a server's message. The log line
 // adds a safe detail beside some of them; see detail.
 const (
-	FailureRequest        = "request"         // the request failed or timed out
-	FailureStatus         = "status"          // the board answered with a status other than 200
-	FailureTooLarge       = "too-large"       // the answer was over the size cap
-	FailureDecode         = "decode"          // the answer was not the feed's JSON
-	FailureInvalidPosting = "invalid-posting" // a posting failed a check
-	FailureDatabase       = "database"        // the board could not be stored
-	FailureInterrupted    = "interrupted"     // the run was interrupted while the board was fetched or written
-	FailureLocked         = "locked"          // another run was fetching the board, so this one did not
+	FailureRequest        = "request"                // the request failed or timed out
+	FailureStatus         = "status"                 // the board answered with a status other than 200
+	FailureTooLarge       = "too-large"              // the answer was over the size cap
+	FailureDecode         = "decode"                 // the answer was not the feed's JSON
+	FailureInvalidPosting = "invalid-posting"        // a posting failed a check
+	FailureDatabase       = "database"               // the board could not be stored
+	FailureInterrupted    = store.FailureInterrupted // the run was interrupted while the board was fetched or written
+	FailureLocked         = store.FailureLocked      // another run was fetching the board, so this one did not
 )
 
 // Long enough to reconnect and insert one row on a healthy database. The
@@ -47,6 +47,7 @@ type Feed interface {
 type Source struct {
 	Name   string // as the postings and fetch_runs tables name it
 	Feed   Feed
+	Lists  store.Listing // what a posting missing from the feed means; the store refuses a source that does not say
 	Boards []string
 }
 
@@ -90,7 +91,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 	record := store.Run{Source: source.Name, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
 	lock, err := r.Store.LockBoard(ctx, source.Name, board)
 	if err == nil {
-		record.Counts, err = r.fetchAndWrite(ctx, lock, source.Feed, board)
+		record.Counts, err = r.fetchAndWrite(ctx, lock, source, board)
 	}
 	switch {
 	case err != nil:
@@ -141,12 +142,12 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 // fetchAndWrite fetches one board and stores it while holding its lock. A
 // connection that closes after the lock was taken takes the lock with it and
 // fails the board.
-func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, from Feed, board string) (store.Counts, error) {
-	postings, err := from.Fetch(ctx, board)
+func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
+	postings, err := source.Feed.Fetch(ctx, board)
 	if err != nil {
 		return store.Counts{}, err
 	}
-	return r.Store.WriteBoard(ctx, lock, postings)
+	return r.Store.WriteBoard(ctx, lock, store.Reading{Lists: source.Lists, Postings: postings})
 }
 
 // detail is what the log says beside a failure code to help act on it: the

@@ -89,7 +89,7 @@ func newHarness(t *testing.T) *harness {
 
 // greenhouse is these Greenhouse boards, read from the stand-in.
 func (h *harness) greenhouse(boards ...string) Source {
-	return Source{Name: greenhouse.Source, Feed: h.client, Boards: boards}
+	return Source{Name: greenhouse.Source, Feed: h.client, Lists: store.EveryOpen, Boards: boards}
 }
 
 // useStore replaces the runner's store with one connected to databaseURL.

@@ -8,6 +8,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/lever"
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
+	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
 // Clients is one client for each source. Its zero value asks the sources
@@ -22,8 +23,8 @@ type Clients struct {
 // order a run reads them. A source with no boards is read not at all.
 func (c Clients) Configured(config settings.Settings) []run.Source {
 	return []run.Source{
-		{Name: greenhouse.Source, Feed: c.Greenhouse, Boards: config.GreenhouseBoards},
-		{Name: lever.Source, Feed: c.Lever, Boards: config.LeverBoards},
-		{Name: ashby.Source, Feed: c.Ashby, Boards: config.AshbyBoards},
+		{Name: greenhouse.Source, Feed: c.Greenhouse, Lists: store.EveryOpen, Boards: config.GreenhouseBoards},
+		{Name: lever.Source, Feed: c.Lever, Lists: store.EveryOpen, Boards: config.LeverBoards},
+		{Name: ashby.Source, Feed: c.Ashby, Lists: store.EveryOpen, Boards: config.AshbyBoards},
 	}
 }
