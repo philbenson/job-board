@@ -1,4 +1,5 @@
 import base64
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -239,3 +240,25 @@ def test_never_shows_the_encryption_key() -> None:
     for shown in (repr(settings), str(settings), settings.model_dump_json()):
         assert MODEL_KEY_ENCRYPTION_KEY not in shown
         assert repr(raw) not in shown
+
+
+def test_the_pages_folder_is_read_from_the_environment(
+    environment: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    environment.setenv("PAGES_DIRECTORY", str(tmp_path))
+    assert Settings(_env_file=None).pages_directory == tmp_path
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_the_service_starts_without_pages(value: str | None) -> None:
+    assert make_settings(pages_directory=value).pages_directory is None
+
+
+@pytest.mark.parametrize("folder", ["missing", "empty", "a-file"])
+def test_refuses_a_pages_folder_that_holds_no_first_page(tmp_path: Path, folder: str) -> None:
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "a-file").write_text("not a folder")
+    with pytest.raises(ValidationError) as raised:
+        make_settings(pages_directory=str(tmp_path / folder))
+    assert "PAGES_DIRECTORY must be" in str(raised.value)
