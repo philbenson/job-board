@@ -1,0 +1,38 @@
+"""The table of marks, on cases that have nothing to do with interviews."""
+
+from job_board.evaluation.marking import Marks, Outcome
+from job_board.evaluation.report import Case, report
+
+ALL_RIGHT = Case("first", Marks({"a": "right", "b": "right"}, 2), {"tries": 3, "ended": "done"})
+MIXED = Case(
+    "second",
+    Marks({"a": "missing", "b": "wrong", "c": "guess", "d": "guess"}, 3),
+    {"tries": 4, "ended": "gave up"},
+)
+
+
+def test_a_line_per_case_and_one_overall_then_what_went_wrong_the_worst_first() -> None:
+    assert report([ALL_RIGHT, MIXED]) == "\n".join(
+        [
+            "         fields right   guesses  tries  ended",
+            "first    2 of 2 (100%)  0        3      done",
+            "second   0 of 3 (0%)    2        4      gave up",
+            "overall  2 of 5 (40%)   2        7      1 done, 1 gave up",
+            "",
+            "second",
+            "  guess: c, d",
+            "  wrong: b",
+            "  missing: a",
+        ]
+    )
+
+
+def test_nothing_follows_the_table_when_every_field_is_right() -> None:
+    assert report([ALL_RIGHT]).splitlines()[-1].startswith("overall  2 of 2 (100%)")
+
+
+def test_a_share_is_cut_so_only_every_field_right_says_100_percent() -> None:
+    outcomes: dict[str, Outcome] = {str(number): "right" for number in range(299)}
+    outcomes["last"] = "missing"
+    nearly = Case("nearly", Marks(outcomes, 300), {})
+    assert "299 of 300 (99%)" in report([nearly])
