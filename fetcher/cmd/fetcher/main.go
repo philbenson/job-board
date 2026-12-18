@@ -1,5 +1,5 @@
-// Command fetcher reads the configured Greenhouse boards once into PostgreSQL
-// and exits.
+// Command fetcher reads the configured Greenhouse, Lever and Ashby boards once
+// into PostgreSQL and exits.
 //
 // It exits 0 when every board was fetched and stored, 1 when any board
 // failed, and 2 when its settings are refused, the database cannot be
@@ -16,7 +16,7 @@ import (
 	"syscall"
 
 	"github.com/philbenson/job-board/fetcher/internal/fetch"
-	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 )
 
 const (
@@ -28,15 +28,15 @@ const (
 func main() {
 	// An interrupt cancels the context, so the board in hand rolls back.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := execute(ctx, os.Getenv, os.Stderr, &greenhouse.Client{})
+	code := execute(ctx, os.Getenv, os.Stderr, sources.Clients{})
 	stop()
 	os.Exit(code)
 }
 
 // execute runs the fetcher once and gives the exit code, with its surroundings
-// passed in so tests can give it their own environment, standard error and feed.
-func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, feed *greenhouse.Client) int {
-	err := fetch.Once(ctx, getenv, stderr, feed)
+// passed in so tests can give it their own environment, standard error and feeds.
+func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, clients sources.Clients) int {
+	err := fetch.Once(ctx, getenv, stderr, clients)
 	switch {
 	case err == nil:
 		return exitSucceeded

@@ -1,0 +1,63 @@
+import type { FilteredPosting, FilteredPostings } from '../api/filters.ts'
+import { isWebAddress } from './webAddress.ts'
+
+/**
+ * Filtered postings, newest first as the backend ordered them, each with the
+ * sentence that says why, and how many there are past those shown. Everything
+ * from a posting is shown as text.
+ */
+export function FilteredList({
+  label,
+  list,
+  filtered,
+}: {
+  label: string
+  /** The list a word came from, as a sentence ends: "your list". */
+  list: string
+  filtered: FilteredPostings
+}) {
+  return (
+    <>
+      <ul aria-label={label}>
+        {filtered.postings.map((posting) => (
+          <li key={posting.posting_id}>
+            <div>
+              {isWebAddress(posting.url) ? (
+                <a href={posting.url} target="_blank" rel="noopener noreferrer">
+                  {posting.title}
+                </a>
+              ) : (
+                posting.title
+              )}
+            </div>
+            <div>{posting.company}</div>
+            <div>
+              <Reason posting={posting} list={list} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {filtered.total > filtered.postings.length && (
+        <p>
+          Showing the newest {filtered.postings.length} of {filtered.total}.
+        </p>
+      )}
+    </>
+  )
+}
+
+function Reason({ posting, list }: { posting: FilteredPosting; list: string }) {
+  const word = <em>{posting.word}</em>
+  switch (posting.kind) {
+    case 'word':
+      return (
+        <>
+          The {/\s/.test(posting.word) ? 'words' : 'word'} {word} in {list}
+        </>
+      )
+    case 'level':
+      return <>Says {word}, a level below the ones you want</>
+    case 'language':
+      return <>Asks for {posting.word}, which is not in your skills</>
+  }
+}

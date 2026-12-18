@@ -14,8 +14,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/fetch"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/lever"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
@@ -25,53 +28,66 @@ func TestMain(m *testing.M) {
 	testdb.Main(m)
 }
 
-// boards serves the fixture for every board but two: "larkspur" answers 502,
-// and "stillwater" never answers.
-func boards(t *testing.T) *greenhouse.Client {
+// boards serves each source's fixture for every board but two: "larkspur"
+// answers 502, and "stillwater" never answers. One address stands in for all
+// three sources, since their paths differ.
+func boards(t *testing.T) sources.Clients {
 	t.Helper()
-	fixture, err := os.ReadFile("../../internal/greenhouse/testdata/board.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/larkspur/"):
-			http.Error(w, "oops", http.StatusBadGateway)
-		case strings.Contains(r.URL.Path, "/stillwater/"):
-			<-r.Context().Done()
-		default:
-			_, _ = w.Write(fixture)
+	mux := http.NewServeMux()
+	for path, source := range map[string]string{
+		"/v1/boards/{board}/jobs":        "greenhouse",
+		"/v0/postings/{board}":           "lever",
+		"/posting-api/job-board/{board}": "ashby",
+	} {
+		fixture, err := os.ReadFile("../../internal/" + source + "/testdata/board.json")
+		if err != nil {
+			t.Fatal(err)
 		}
-	}))
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			switch r.PathValue("board") {
+			case "larkspur":
+				http.Error(w, "oops", http.StatusBadGateway)
+			case "stillwater":
+				<-r.Context().Done()
+			default:
+				_, _ = w.Write(fixture)
+			}
+		})
+	}
+	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return &greenhouse.Client{BaseURL: server.URL}
+	return sources.Clients{
+		Greenhouse: greenhouse.Client{BaseURL: server.URL},
+		Lever:      lever.Client{BaseURL: server.URL},
+		Ashby:      ashby.Client{BaseURL: server.URL},
+	}
 }
 
 // scheduled is the function as Lambda would start it, for these boards, with
 // a parameter store that answers from values in turn, the last one again.
 type scheduled struct {
 	*function
-	logs  bytes.Buffer
-	reads []string
+	environment map[string]string
+	logs        bytes.Buffer
+	reads       []string
 }
 
 func schedule(t *testing.T, boardTokens string, answers ...func() (string, error)) *scheduled {
 	t.Helper()
-	s := &scheduled{}
-	environment := map[string]string{
+	s := &scheduled{environment: map[string]string{
 		"DATABASE_URL_PARAMETER": parameterName,
 		"GREENHOUSE_BOARDS":      boardTokens,
 		"DATABASE_URL":           "postgresql://never:read@db.example.com/never",
-	}
+	}}
 	s.function = &function{
-		getenv: func(name string) string { return environment[name] },
+		getenv: func(name string) string { return s.environment[name] },
 		readParameter: func(_ context.Context, name string) (string, error) {
 			answer := answers[min(len(s.reads), len(answers)-1)]
 			s.reads = append(s.reads, name)
 			return answer()
 		},
-		logs: &s.logs,
-		feed: boards(t),
+		logs:    &s.logs,
+		clients: boards(t),
 	}
 	return s
 }
@@ -117,6 +133,24 @@ func TestFetchesEveryBoardAndReadsTheParameterOnceForEveryRun(t *testing.T) {
 	}
 	if !slices.Equal(s.reads, []string{parameterName}) {
 		t.Errorf("read the parameters %q, want %q once", s.reads, parameterName)
+	}
+}
+
+func TestFetchesTheBoardsOfEverySource(t *testing.T) {
+	s := schedule(t, "ottermere", holding(encryptedDatabaseURL(t)))
+	s.environment["LEVER_BOARDS"] = "quillfeather"
+	s.environment["ASHBY_BOARDS"] = "marrowby"
+	if err := s.handle(context.Background()); err != nil {
+		t.Fatalf("%v; log:\n%s", err, &s.logs)
+	}
+	want := []string{"ottermere succeeded", "quillfeather succeeded", "marrowby succeeded"}
+	if got := recorded(t); !slices.Equal(got, want) {
+		t.Errorf("recorded %q, want %q", got, want)
+	}
+	for _, source := range []string{"source=greenhouse", "source=lever", "source=ashby"} {
+		if !strings.Contains(s.logs.String(), source) {
+			t.Errorf("no line names %s:\n%s", source, &s.logs)
+		}
 	}
 }
 

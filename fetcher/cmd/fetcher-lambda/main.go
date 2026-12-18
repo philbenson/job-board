@@ -18,7 +18,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 
 	"github.com/philbenson/job-board/fetcher/internal/fetch"
-	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 )
 
 // A run ends this long before Lambda stops the function: time to roll back
@@ -30,7 +30,7 @@ func main() {
 		getenv:        os.Getenv,
 		readParameter: fromParameterStore,
 		logs:          os.Stderr,
-		feed:          &greenhouse.Client{},
+		clients:       sources.Clients{},
 	}
 	lambda.Start(f.handle)
 }
@@ -41,7 +41,7 @@ type function struct {
 	getenv        func(string) string
 	readParameter func(ctx context.Context, name string) (string, error)
 	logs          io.Writer
-	feed          *greenhouse.Client
+	clients       sources.Clients
 
 	address string // the parameter's value once read: kept here alone, never logged or written
 }
@@ -77,7 +77,7 @@ func (f *function) handle(ctx context.Context) error {
 			return address
 		}
 		return f.getenv(name)
-	}, f.logs, f.feed)
+	}, f.logs, f.clients)
 	if err != nil && !errors.Is(err, fetch.ErrBoardFailed) {
 		return fmt.Errorf("%w; DATABASE_URL here is the value of the parameter %q", err, parameter)
 	}

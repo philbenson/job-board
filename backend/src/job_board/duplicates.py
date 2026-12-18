@@ -1,0 +1,259 @@
+"""One job listed on several boards: rated once for each person, and shown once.
+
+Every posting stays as its board gives it; nothing is merged or deleted. Two
+postings are the same job when their company, title and place match once
+capitals, spaces and punctuation are set aside (``Posting.job_key``), they are
+on different boards, and they were open at the same time. Such a posting is
+the other's twin. Two that match on one board are two openings, and stay two.
+
+Invariant: a person pays for one rating of a job that could be read, however
+many boards list it. The choice of what to rate has two steps:
+
+1. ``still_to_be_rated``: the open postings this person has no answer for, and
+   no twin of which, open or closed since, has a rating for them. An answer
+   that could not be read stops only the posting it was about.
+2. Of those left for one job, the ones on the first board. Boards are in a
+   fixed order, by source and then by name. A stale posting is set aside
+   first: one last seen more than ``SLACK`` before the newest open posting of
+   its job, on a board nobody reads any more. It would hold back a live copy.
+
+   ``one_board_each`` makes this choice, on rows already read.
+
+What the person's checks drop is dropped between the two: a posting dropped
+after the second step would hold back its twins for good.
+
+Invariant: each job is one lead. Its posting is the open one that has the
+rating, or on the first board when several have; its two openings on that
+board are two leads. Once the rated posting closes, or goes stale while a
+twin does not, an open twin takes its place and reads the same rating, so the
+person keeps the lead and pays nothing more. The rating was then made from the
+other posting's words, which can differ from those of the one shown.
+
+Invariant: a job a person's checks drop on several boards is counted once
+wherever the dropped are listed (``shown_among``).
+
+What this misses, so a job is rated and shown twice: a company under two
+names, which is common, since Lever and Ashby give no company name and the
+board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
+a title worded another way; a place written another way, or several places in
+another order; and a job that moves along three boards, never open on the
+first and the last at one time: the posting between reads the first one's
+rating, and has none of its own for the last to read.
+
+What it can wrongly merge: two openings of one company with the same title and
+place, each on its own board; two openings on a later board, while a twin on an
+earlier one holds their rating; two titles that differ only in punctuation or a
+space ("Engineer 1/2" and "Engineer 12", "Engineer I/II" and "Engineer III");
+and two companies whose names match. The person sees one of the two, and the
+other once that one closes.
+"""
+
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from typing import Any, Protocol
+
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    Subquery,
+    and_,
+    exists,
+    func,
+    literal_column,
+    or_,
+    select,
+)
+from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.sql.base import ReadOnlyColumnCollection
+
+from job_board.models import Posting, Score
+
+# What two boards say within this of each other counts as said at one time: a
+# run of the fetcher can be late, or miss a board, without the job changing.
+SLACK = timedelta(days=2)
+
+# Later than every closing time.
+_STILL_OPEN: ColumnElement[datetime] = literal_column("'infinity'::timestamptz")
+
+type _Column[T] = ColumnElement[T] | InstrumentedAttribute[T]
+
+
+class Listing(Protocol):
+    """A row of ``still_to_be_rated``, whatever else its reader adds to it."""
+
+    @property
+    def job_key(self) -> str: ...
+    @property
+    def source(self) -> str: ...
+    @property
+    def board(self) -> str: ...
+    @property
+    def fresh(self) -> bool: ...
+
+
+def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[str], ...]:
+    """A board's place in the fixed order.
+
+    By the characters alone, as ``one_board_each`` sorts them in Python: the
+    database's language could pass over a dash or a capital.
+    """
+    return (source.collate("C"), board.collate("C"))
+
+
+def _fresh(last_seen_at: _Column[datetime], job_key: _Column[str]) -> ColumnElement[bool]:
+    """Whether a posting was seen within ``SLACK`` of the newest of its job among the rows."""
+    return last_seen_at >= func.max(last_seen_at).over(partition_by=job_key) - SLACK
+
+
+def _on_the_board_shown(
+    rows: ReadOnlyColumnCollection[str, Any], *, first: tuple[ColumnElement[Any], ...] = ()
+) -> ColumnElement[bool]:
+    """Whether a row is on the board its job is shown from, of the boards among the rows.
+
+    A fresh posting goes before a stale one, then by ``first``, then by the fixed order.
+    """
+
+    def shown(value: ColumnElement[str]) -> ColumnElement[str]:
+        return func.first_value(value).over(
+            partition_by=rows.job_key,
+            order_by=(rows.fresh.desc(), *first, *_place(rows.source, rows.board)),
+        )
+
+    return and_(rows.source == shown(rows.source), rows.board == shown(rows.board))
+
+
+def still_to_be_rated(person_id: int) -> Subquery:
+    """The open postings this person has neither an answer for nor a twin's rating.
+
+    A row for each, with ``posting_id``, ``job_key``, ``source``, ``board`` and
+    ``fresh``, which is judged against every open posting of the job, rated or
+    not. Several can be twins of one another: ``one_board_each`` picks.
+    """
+    rated = aliased(Posting)
+    # When each board last had a posting of the job that this person has a
+    # rating for. One row for each job and board keeps the search below short
+    # however many openings one board repeats.
+    rating = (
+        select(
+            rated.job_key,
+            rated.source,
+            rated.board,
+            func.max(func.coalesce(rated.closed_at, _STILL_OPEN)).label("open_until"),
+        )
+        .join(Score, Score.posting_id == rated.id)
+        .where(Score.person_id == person_id, Score.outcome == "scored")
+        .group_by(rated.job_key, rated.source, rated.board)
+        .subquery()
+    )
+    listed = (
+        select(
+            Posting.id.label("posting_id"),
+            Posting.job_key,
+            Posting.source,
+            Posting.board,
+            Posting.first_seen_at,
+            _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
+        )
+        .where(Posting.closed_at.is_(None))
+        .subquery()
+    )
+    open_one = listed.c
+    answered = exists().where(Score.person_id == person_id, Score.posting_id == open_one.posting_id)
+    twin_rated = exists().where(
+        rating.c.job_key == open_one.job_key,
+        or_(rating.c.source != open_one.source, rating.c.board != open_one.board),
+        rating.c.open_until >= open_one.first_seen_at - SLACK,
+    )
+    return (
+        select(
+            open_one.posting_id, open_one.job_key, open_one.source, open_one.board, open_one.fresh
+        )
+        .where(~answered.correlate(listed), ~twin_rated.correlate(listed))
+        .subquery()
+    )
+
+
+def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
+    """The second step: of the postings left for each job, those to rate it by.
+
+    In the order given. Drop what must not be rated before this, never after.
+    """
+    fresh = [row for row in left if row.fresh]
+    first: dict[str, tuple[str, str]] = {}
+    for row in fresh:
+        place = (row.source, row.board)
+        first[row.job_key] = min(first.get(row.job_key, place), place)
+    return [row for row in fresh if first[row.job_key] == (row.source, row.board)]
+
+
+def leads_of(person_id: int) -> Subquery:
+    """The person's leads: the id of each open posting to show, and of the score it reads.
+
+    Every score in it is this person's and was read.
+    """
+    rated = aliased(Posting)
+    own = rated.id == Posting.id
+    twin = and_(
+        or_(rated.source != Posting.source, rated.board != Posting.board),
+        or_(rated.closed_at.is_(None), rated.closed_at >= Posting.first_seen_at - SLACK),
+    )
+    # Each open posting with every rating it can read. The first is the one it
+    # does: its own, or else the twin's on the first board.
+    readable = (
+        select(
+            Posting.id.label("posting_id"),
+            Posting.job_key,
+            Posting.source,
+            Posting.board,
+            Posting.last_seen_at,
+            Score.id.label("score_id"),
+            own.label("own"),
+            func.row_number()
+            .over(
+                partition_by=Posting.id,
+                order_by=(own.desc(), *_place(rated.source, rated.board), rated.id),
+            )
+            .label("choice"),
+        )
+        # The key is asked for on its own so that the index on it can answer:
+        # inside the "or" it could not.
+        .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
+        .join(Score, Score.posting_id == rated.id)
+        .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
+        .subquery()
+    )
+    # One row for each posting that could be shown.
+    one = readable.c
+    candidates = (
+        select(readable, _fresh(one.last_seen_at, one.job_key).label("fresh"))
+        .where(one.choice == 1)
+        .subquery()
+    )
+    columns = candidates.c
+    placed = select(
+        columns.posting_id,
+        columns.score_id,
+        _on_the_board_shown(columns, first=(columns.own.desc(),)).label("shown"),
+    ).subquery()
+    return select(placed.c.posting_id, placed.c.score_id).where(placed.c.shown).subquery()
+
+
+def shown_among(postings: Select[int]) -> Subquery:
+    """Of these open postings, given by id, the ``posting_id`` of each to show.
+
+    For a list of postings nobody rated: each job is in it once, from the board
+    ``leads_of`` would show it from, and two openings on that board are two.
+    """
+    given = (
+        select(
+            Posting.id.label("posting_id"),
+            Posting.job_key,
+            Posting.source,
+            Posting.board,
+            _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
+        )
+        .where(Posting.id.in_(postings))
+        .subquery()
+    )
+    placed = select(given.c.posting_id, _on_the_board_shown(given.c).label("shown")).subquery()
+    return select(placed.c.posting_id).where(placed.c.shown).subquery()

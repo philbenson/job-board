@@ -86,7 +86,7 @@ async def one_person_one_posting(module_database_url: str) -> AsyncIterator[int]
             text(
                 "INSERT INTO postings (source, board, external_id, title, url, "
                 "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
-                "'example', 1, 'Engineer', 'https://boards.example.com/1', now(), now(), now())"
+                "'example', '1', 'Engineer', 'https://boards.example.com/1', now(), now(), now())"
             )
         )
     await engine.dispose()
@@ -281,7 +281,7 @@ async def test_exits_one_when_no_key_opens_under_this_service_key(
             text(
                 "INSERT INTO postings (source, board, external_id, title, url, "
                 "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
-                "'example', 1, 'Engineer', 'https://boards.example.com/1', now(), now(), now())"
+                "'example', '1', 'Engineer', 'https://boards.example.com/1', now(), now(), now())"
             )
         )
     await engine.dispose()

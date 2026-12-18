@@ -1,0 +1,48 @@
+[
+  {
+    "additional": "<div>We reply to every application.</div>",
+    "additionalPlain": "We reply to every application.",
+    "applyUrl": "https://jobs.example.com/larkspur/3f1c5a52-0000-4000-8000-000000000001/apply",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Lisbon",
+      "team": "Routes",
+      "allLocations": ["Lisbon", "Remote, Portugal"]
+    },
+    "country": "PT",
+    "createdAt": 1789300800000,
+    "description": "<div>Keep the ferries &amp; their timetables running.</div>",
+    "descriptionBody": "<div>Keep the ferries &amp; their timetables running.</div>",
+    "descriptionBodyPlain": "Keep the ferries & their timetables running.",
+    "descriptionPlain": "Keep the ferries & their timetables running.",
+    "hostedUrl": "https://jobs.example.com/larkspur/3f1c5a52-0000-4000-8000-000000000001",
+    "id": "3f1c5a52-0000-4000-8000-000000000001",
+    "lists": [
+      { "text": "What you'll do", "content": "<li>Plan routes</li><li>Watch the tides</li>" },
+      { "text": "Boats & you", "content": "<li>Two years afloat</li>" }
+    ],
+    "opening": "",
+    "openingPlain": "",
+    "salaryDescription": "<p>Plus a yearly ferry pass.</p>",
+    "salaryDescriptionPlain": "Plus a yearly ferry pass.",
+    "salaryRange": { "min": 62000, "max": 74500.5, "currency": "EUR", "interval": "per-year-salary" },
+    "text": "Platform Engineer",
+    "workplaceType": "hybrid"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "applyUrl": "https://jobs.example.com/larkspur/3f1c5a52-0000-4000-8000-000000000002/apply",
+    "categories": { "commitment": "Part-time", "location": "Porto", "team": "Quayside", "allLocations": ["Porto"] },
+    "country": "PT",
+    "createdAt": 1790510400000,
+    "description": "<div>Greet passengers at the quay.</div>",
+    "descriptionPlain": "Greet passengers at the quay.",
+    "hostedUrl": "https://jobs.example.com/larkspur/3f1c5a52-0000-4000-8000-000000000002",
+    "id": "3f1c5a52-0000-4000-8000-000000000002",
+    "lists": [],
+    "text": "Quay Host",
+    "workplaceType": "onsite"
+  }
+]

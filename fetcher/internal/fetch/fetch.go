@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
@@ -26,7 +26,7 @@ var ErrBoardFailed = errors.New("at least one board failed: the log and fetch_ru
 //
 // Invariant: no error it returns carries the database's address, a server's
 // message or a posting's text, so any of them can be printed or reported.
-func Once(ctx context.Context, getenv func(string) string, logs io.Writer, feed *greenhouse.Client) error {
+func Once(ctx context.Context, getenv func(string) string, logs io.Writer, clients sources.Clients) error {
 	config, err := settings.Load(getenv)
 	if err != nil {
 		return err
@@ -44,8 +44,8 @@ func Once(ctx context.Context, getenv func(string) string, logs io.Writer, feed 
 		return errors.New("could not check the database DATABASE_URL names is migrated" + condition(err))
 	}
 
-	runner := &run.Runner{Feed: feed, Store: db, Log: slog.New(slog.NewTextHandler(logs, nil))}
-	if !runner.Boards(ctx, config.Boards) {
+	runner := &run.Runner{Store: db, Log: slog.New(slog.NewTextHandler(logs, nil))}
+	if !runner.Boards(ctx, clients.Configured(config)...) {
 		return ErrBoardFailed
 	}
 	return nil

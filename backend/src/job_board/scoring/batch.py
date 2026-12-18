@@ -15,6 +15,8 @@ Invariants:
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
   request.
+- A posting the person's checks drop is recorded as dropped, in the transaction
+  that picks the batch, and costs no request and no place in the batch.
 - A posting is recorded once: each result is a row, unreadable replies included,
   and a failed request writes nothing, leaving the posting for the next run. A
   batch that fails between a reply and its row has paid for that one posting,
@@ -39,9 +41,10 @@ from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_
 from job_board.models import Score
 from job_board.scoring.graph import rate
 from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
-from job_board.scoring.people import candidate, eligible_people, unscored_postings
+from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
+from job_board.scoring.selection import select_batch
 
 BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run costs them
 # The first key of every lock scoring takes, the person's id the second. Its bytes spell "SCOR".
@@ -60,7 +63,7 @@ type End = Literal["finished", "out of time", "locked", "skipped", "stopped"]
 class BatchResult:
     """How one person's batch went.
 
-    ``finished``: every posting found was rated. ``out of time``: too little
+    ``finished``: every posting picked was rated. ``out of time``: too little
     time was left to rate another, so the rest wait for the next run; an
     ordinary end, not a failure. ``locked``: another run holds the person.
     ``skipped``: nothing to do with this key here, such as a key sealed under
@@ -145,7 +148,11 @@ async def _rate_batch(
 ) -> None:
     async with sessionmaker() as session, session.begin():
         found = await candidate(session, person_id)
-        postings = [] if found is None else await unscored_postings(session, person_id, BATCH_SIZE)
+        postings = (
+            []
+            if found is None
+            else await select_batch(session, person_id, found.profile, BATCH_SIZE)
+        )
     if found is None:  # the key or the titles went since the run listed this person
         raise _Stopped("no-longer-eligible", end="skipped")
     if not sealed_with(found.sealed_key, service_key=service_key):
@@ -165,11 +172,17 @@ async def _rate_batch(
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting_id, title, company_name, location, content_html in postings:
+    for posting in postings:
         if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
             raise _Stopped(None, end="out of time")
         text = posting_text(
-            title=title, company_name=company_name, location=location, content_html=content_html
+            title=posting.title,
+            company=posting.company,
+            company_is_the_board=posting.company_is_the_board,
+            location=posting.location,
+            workplace=posting.workplace,
+            pay_summary=posting.pay_summary,
+            content_html=posting.content_html,
         )
         try:
             rating = await rate(model, profile, text)
@@ -181,12 +194,12 @@ async def _rate_batch(
         if rating == "cut-off":
             # One line each, quoting nothing: the sign that MAX_TOKENS is too low.
             log.warning(
-                "person %d, posting %d: reply cut off at the token limit", person_id, posting_id
+                "person %d, posting %d: reply cut off at the token limit", person_id, posting.id
             )
         if not await _still_locked(lock):
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
-        await _record(sessionmaker, person_id, posting_id, scored)
+        await _record(sessionmaker, person_id, posting.id, scored)
         if scored is None:
             tally.unreadable += 1
         else:
