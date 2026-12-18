@@ -2025,6 +2025,7 @@
             "enum": [
               "too-long",
               "employer-page",
+              "european-lever",
               "not-a-job-address",
               "too-many-links",
               "too-many-today"

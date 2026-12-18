@@ -30,7 +30,12 @@ from job_board.models import PastedLink, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 
 RefusalReason = Literal[
-    "too-long", "employer-page", "not-a-job-address", "too-many-links", "too-many-today"
+    "too-long",
+    "employer-page",
+    "european-lever",
+    "not-a-job-address",
+    "too-many-links",
+    "too-many-today",
 ]
 
 REFUSALS: dict[RefusalReason, tuple[int, str]] = {
@@ -44,6 +49,11 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
         "That is the employer's own page, which does not say which Greenhouse board the job is "
         "on. If it links to the job on Greenhouse, paste that address instead; it starts with "
         "https://job-boards.greenhouse.io/ or https://boards.greenhouse.io/.",
+    ),
+    "european-lever": (
+        422,
+        "That job is on Lever's European site, whose boards are not read yet. Jobs on "
+        "https://jobs.lever.co/ are.",
     ),
     "not-a-job-address": (
         422,

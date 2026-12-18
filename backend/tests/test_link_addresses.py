@@ -127,6 +127,15 @@ def test_refuses_anything_that_is_not_one_job_s_address_on_a_board_it_reads(past
     assert refusal(pasted) == "not-a-job-address"
 
 
+def test_a_european_lever_address_is_refused_by_name_since_the_fetcher_never_asks_that_host() -> (
+    None
+):
+    """The same name on Lever's main host can be another company's board."""
+    assert refusal(f"https://jobs.eu.lever.co/larkspur/{LEVER_ID}") == "european-lever"
+    assert refusal("https://jobs.eu.lever.co/") == "european-lever"
+    assert refusal("https://jobs.eu.lever.co.example.com/larkspur") == "not-a-job-address"
+
+
 def test_says_why_an_employer_s_own_page_with_a_greenhouse_number_is_not_enough() -> None:
     assert refusal("https://jobs.example.com/openings/?gh_jid=1001") == "employer-page"
     assert refusal("https://example.com/careers#/job?x=1&gh_jid=1001") == "employer-page"

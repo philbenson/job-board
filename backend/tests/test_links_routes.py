@@ -188,6 +188,7 @@ async def test_keeps_what_the_address_names_and_answers_the_link(planted: Plante
     [
         ("https://jobs.example.com/1", "not-a-job-address", "Greenhouse, Lever or Ashby"),
         ("https://jobs.example.com/?gh_jid=1001", "employer-page", "which Greenhouse board"),
+        ("https://jobs.eu.lever.co/larkspur/1", "european-lever", "not read yet"),
         ("https://" + "a" * 3000, "too-long", "too long"),
     ],
 )

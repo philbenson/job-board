@@ -15,8 +15,10 @@ Where each form comes from, read from each source's public boards:
 - Greenhouse writes ``job-boards.greenhouse.io/<board>/jobs/<number>``, and
   ``boards.greenhouse.io`` redirects there. Its European boards have the same
   two hosts under ``eu.greenhouse.io``, and the same one API answers for them.
-- Lever writes ``jobs.lever.co/<site>/<id>``, or ``jobs.eu.lever.co`` for a
-  European site, with ``/apply`` for the form.
+- Lever writes ``jobs.lever.co/<site>/<id>``, with ``/apply`` for the form. Its
+  European sites, on ``jobs.eu.lever.co``, are refused by name: the fetcher asks
+  Lever's main API alone, which does not know them, and where it knows the same
+  name it can be another company.
 - Ashby writes ``jobs.ashbyhq.com/<name>/<id>``, with ``/application`` for the
   form.
 
@@ -31,7 +33,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Source = Literal["greenhouse", "lever", "ashby"]
-RefusalReason = Literal["too-long", "employer-page", "not-a-job-address"]
+RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-job-address"]
 
 # Longer than any job's address with the tracking a campaign adds to it.
 LONGEST_ADDRESS = 2048
@@ -101,6 +103,7 @@ FORMS = (
     ),
 )
 BY_HOST = {host: form for form in FORMS for host in form.hosts}
+EUROPEAN_LEVER = "jobs.eu.lever.co"
 
 SCHEME_HOST_PATH = re.compile(r"https://([^/]*)(.*)", re.IGNORECASE | re.DOTALL)
 # An employer's own page showing one of its Greenhouse jobs names it by number alone.
@@ -115,7 +118,10 @@ def read_address(pasted: str) -> PostingAddress:
     address = re.split(r"[?#]", text, maxsplit=1)[0]
     # ASCII alone, so no letter that folds to another can pass for part of a host.
     found = SCHEME_HOST_PATH.fullmatch(address) if address.isascii() else None
-    form = BY_HOST.get(found[1].lower()) if found is not None else None
+    host = found[1].lower() if found is not None else None
+    if host == EUROPEAN_LEVER:
+        raise AddressRefused("european-lever")
+    form = BY_HOST.get(host) if host is not None else None
     if found is None or form is None:
         employer = GREENHOUSE_NUMBER.search(text) is not None
         raise AddressRefused("employer-page" if employer else "not-a-job-address")

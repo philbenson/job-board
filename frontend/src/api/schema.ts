@@ -667,7 +667,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "too-long" | "employer-page" | "not-a-job-address" | "too-many-links" | "too-many-today";
+            reason: "too-long" | "employer-page" | "european-lever" | "not-a-job-address" | "too-many-links" | "too-many-today";
         };
         /** LinkToAdd */
         LinkToAdd: {
