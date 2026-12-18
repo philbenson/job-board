@@ -9,8 +9,9 @@ A place reads as a list of offers, and one that suits is enough: "New York, NY
 or Remote" is an office and a remote role. A name with two meanings suits by
 either, so "Remote - CA" is California and Canada. A country or a state with no
 city may be an office anywhere in it or a remote role for people there, and
-suits as either. "Remote" beside a city is a remote role open to that city's
-whole country, since boards write the team's city there as often as a limit.
+suits as either; with "remote" beside it, it is only the second. "Remote"
+beside a city is also a remote role open to that city's whole country, since
+boards write the team's city there as often as a limit.
 
 What this misses:
 
@@ -276,7 +277,9 @@ def place_suits(section: Places, company: str | None, location: str | None) -> b
         if not offer.places and (offer.unread or (offer.remote and section.remote_ok)):
             return True
         for offered in (place for meanings in offer.places for place in meanings):
-            if any(_office_suits(office, offered) for office in offices):
+            # "Remote - US" is no office somewhere in the country.
+            by_office = not offer.remote or offered.city is not None
+            if by_office and any(_office_suits(office, offered) for office in offices):
                 return True
             by_remote = offer.remote or offered.city is None
             if by_remote and section.remote_ok and _home_suits(home, section.states, offered):

@@ -392,6 +392,8 @@ def _meanings() -> dict[str, tuple[Place, ...]]:
     for code, name in STATES.items():
         found[code.casefold()].append(Place(US, code))
         found[name].append(Place(US, code))
+        # "Washington State", said to mean neither the capital nor a city.
+        found[f"{name} state"].append(Place(US, code))
     for country in COUNTRIES:
         for name in {country.code.casefold(), *country.names}:
             found[name].append(Place(country.code))

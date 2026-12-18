@@ -48,6 +48,7 @@ KEPT = [
     (REMOTE_IN_MA, "Canada; Remote"),
     (REMOTE_IN_MA, "Remote - CA, MA, NY, or TX"),
     (REMOTE_IN_MA, "Remote - Massachusetts"),
+    (answer(remote=True, states=("WA",)), "Remote - Washington State"),
     (REMOTE_IN_MA, "London or Remote"),
     (REMOTE_IN_MA, "New York, NY or Remote"),
     (REMOTE_IN_MA, "Austin, TX (Remote)"),  # the team's city as likely as a limit
@@ -119,7 +120,10 @@ LEFT_OUT = [
     (REMOTE_IN_MA, "London (Remote)"),
     (REMOTE_IN_MA, "Remote, EMEA"),
     (REMOTE_IN_MA, "Remote - Central America"),
+    (REMOTE_IN_MA, "Remote - Washington State"),  # not the capital
     (NEW_YORK, "Remote"),
+    (NEW_YORK, "Remote - US"),
+    (NEW_YORK, "Remote - New Jersey"),
     (NEW_YORK, "San Francisco, CA; Austin, TX"),
     (NEW_YORK, "Hybrid - Chicago"),
     (NEW_YORK, "Buffalo, NY"),
