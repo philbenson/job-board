@@ -36,15 +36,19 @@ services:
         - backend/src/**
         - backend/uv.lock
         - frontend/**
-    # Runs in the new image before the old one is replaced. A migration that
-    # fails stops the deploy, and the running service stays as it was.
+    # Runs in the new image while the old version still serves. A migration that
+    # fails stops the deploy, and the old version stays up. One that succeeds is
+    # under the old version at once, so it must suit both: add first, and remove in
+    # a later deploy.
     preDeployCommand: alembic upgrade head
     healthCheckPath: /api/health  # answers 200 only when the database does too
     # How long a stopping service is left before it is killed. It must cover, in turn:
     #   30 s  requests in flight, uvicorn's --timeout-graceful-shutdown in the Dockerfile
     #   20 s  interview turns in flight, SHUTDOWN_GRACE_SECONDS in interview/runs.py
     #    5 s  closing the interview's database connections
-    # That is 55 at the very longest; a service with nothing in flight stops at once.
+    # That is 55 in the ordinary case, and a service with nothing in flight stops at
+    # once. If the database hangs, an interview turn cut off after its 20 seconds can
+    # wait on it past the 60; its claim then goes stale and the person retries.
     maxShutdownDelaySeconds: 60
     envVars:
       - key: DATABASE_URL

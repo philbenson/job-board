@@ -67,6 +67,7 @@ EXPOSE 10000
 #   model key checks each live in one process's memory.
 # - No header from a proxy is believed. Render does not document which it sets,
 #   and nothing in the service reads a visitor's address or scheme.
-# - Requests in flight get 30 seconds to finish when the host says stop, as long
-#   as the slowest takes. render.yaml adds up what follows that wait.
+# - Requests in flight get 30 seconds to finish when the host says stop, longer
+#   than any takes but an upload to a slow store, which is cut and can be sent
+#   again. render.yaml adds up what follows that wait.
 CMD ["/bin/sh", "-c", "exec uvicorn job_board.pages:create_site --factory --host 0.0.0.0 --port \"${PORT:-10000}\" --workers 1 --no-proxy-headers --timeout-graceful-shutdown 30"]
