@@ -76,6 +76,41 @@ def test_leaves_out_a_title_that_only_resembles_a_searched_one(searched: str, ti
     assert outside(titles_only(searched), title) == "title"
 
 
+@pytest.mark.parametrize(
+    ("typed", "titles"),
+    [
+        ("Product Manager (B2B SaaS)", ["Senior Product Manager"]),
+        ("Registered Nurse [RN]", ["Registered Nurse"]),
+        ("Data Analyst (Remote", ["Data Analyst"]),
+        ("(Data Analyst)", ["Data Analyst"]),
+        ("Data Analyst / Data Scientist", ["Data Analyst", "Data Scientist"]),
+        ("Data Analyst or Data Scientist", ["Data Analyst", "Data Scientist"]),
+        ("Data Analyst | Recruiter; Paralegal", ["Data Analyst", "Recruiter", "Paralegal"]),
+        ("UX / UI Designer", ["UX Designer", "UI Designer"]),
+        ("VP, Engineering", ["VP, Platform Engineering"]),
+    ],
+)
+def test_reads_a_remark_or_several_titles_in_what_a_person_typed(
+    typed: str, titles: list[str]
+) -> None:
+    assert [title for title in titles if outside(titles_only(typed), title)] == []
+    assert outside(titles_only(typed), "Warehouse Supervisor") == "title"
+
+
+@pytest.mark.parametrize(
+    ("typed", "title"),
+    [
+        ("Product Manager, Growth", "Product Manager"),
+        ("Product Manager - Growth", "Product Manager"),
+        ("VP, Engineering", "VP, Sales"),  # a comma cuts nothing, or this would be every VP
+        ("Mid / Senior Data Analyst", "Senior Accountant"),  # a level alone is no title
+        ("Orthodontist", "Dentist"),  # the "or" inside a word splits nothing
+    ],
+)
+def test_a_title_typed_with_more_words_still_needs_them(typed: str, title: str) -> None:
+    assert outside(titles_only(typed), title) == "title"
+
+
 def test_searches_for_nearby_titles_as_for_target_titles() -> None:
     profile = titles_only("Data Analyst", nearby=("Onboarding Manager",))
     assert outside(profile, "Implementation Specialist") is None

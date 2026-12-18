@@ -7,6 +7,12 @@ searched title that belongs to a family searches for the whole family. A
 searched title of one word ("Engineer") is broad, and matches only in the part
 of a title that names the role, never in a team's name.
 
+A person may type a remark, or several titles as one. Of what they typed, the
+text in brackets is left out, and what a slash, a bar, a semicolon or the word
+"or" separates is searched for title by title: "Data Analyst (Remote) / Data
+Scientist" is two searches. A comma and a dash separate nothing, since "VP,
+Engineering" is one title, so "Product Manager, Growth" needs all three words.
+
 The preference, where the two pull apart: a posting wrongly kept costs one
 rating, one wrongly left out is a lead never seen, so in doubt it is kept. So
 "Product Manager, Implementation" is kept for an implementation manager, and a
@@ -18,6 +24,7 @@ What this misses: a title that names the work in none of a family's words
 Payments" for a software engineer), unless the person lists such a title too.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -64,6 +71,11 @@ _LEVELS_AT_AN_END = frozenset({"staff", "principal", "lead", "associate", "disti
 _SMALL_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "the", "to", "with"})
 
 
+# One never closed runs to the end.
+_REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
+_BETWEEN_TITLES = re.compile(r"[/|;]|\bor\b", re.IGNORECASE)
+
+
 def _spelled(title: str) -> tuple[str, ...]:
     """The title's words with each spelling of one word made the same."""
     found: list[str] = []
@@ -85,6 +97,15 @@ def _without_levels(title: str) -> frozenset[str]:
     while len(named) > 1 and named[0] in _LEVELS_AT_AN_END:
         named.pop(0)
     return frozenset(named or whole)
+
+
+def _titles_in(typed: str) -> list[str]:
+    """Each title in what a person typed as one."""
+    without_remarks = _REMARK.sub(" ", typed)
+    parts = _BETWEEN_TITLES.split(without_remarks if words(without_remarks) else typed)
+    # "Mid / Senior Data Analyst" is one title: its first part alone would find every "Mid".
+    named = [part for part in parts if not set(_spelled(part)) <= _LEVELS | _LEVELS_AT_AN_END]
+    return named or parts
 
 
 _FAMILIES = tuple(tuple(_without_levels(title) for title in family.titles) for family in FAMILIES)
@@ -111,10 +132,10 @@ class TitleSearch:
         )
 
 
-def title_search(titles: Iterable[str]) -> TitleSearch:
-    """The search for these titles: each one, and the families they belong to."""
+def title_search(typed: Iterable[str]) -> TitleSearch:
+    """The search for the titles a person typed: each one, and the families they belong to."""
     searched: set[frozenset[str]] = set()
-    for title in titles:
+    for title in (title for each in typed for title in _titles_in(each)):
         named = _without_levels(title)
         if not named:  # nothing but signs: no word to look for
             continue
