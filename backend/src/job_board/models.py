@@ -147,6 +147,9 @@ class Posting(Base):
         # Finds the postings of one job. A hash index, because its entries are
         # of one size, while an ordinary one refuses a key past about 2,700
         # bytes, and the board's whole fetch with it.
+        # Reading a person's leads compares the postings of one job with each
+        # other. Measured at 10,000 open and all rated: 0.2 seconds with 25 to
+        # a job, and 20 with 2,000 to a job over two boards.
         Index(None, "job_key", postgresql_using="hash"),
     )
 

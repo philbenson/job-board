@@ -44,7 +44,7 @@ Public-content check, from the repository root:
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
-- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once.
+- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after the choice.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Tests at every layer, written first; tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
