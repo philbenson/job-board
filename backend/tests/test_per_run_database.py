@@ -6,8 +6,10 @@ from pathlib import Path
 
 import per_run_database as module
 import pytest
-from per_run_database import STALE_AFTER, START_COMMAND, per_run_database, server_url
+from per_run_database import START_COMMAND, per_run_database, server_url
 from sqlalchemy import URL, create_engine, make_url, text
+
+from job_board.evaluation.run_database import STALE_AFTER
 
 NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
 
