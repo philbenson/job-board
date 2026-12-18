@@ -1,7 +1,11 @@
-"""Which postings a batch rates: the newest open ones the person's checks keep.
+"""Which postings a batch rates: the person's pasted ones, then the newest their checks keep.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
+
+Invariant: a posting the person pasted the link of is never put to a check, so
+none can drop it, whatever its title. It must still be open and without a score,
+and it takes a place in the batch like any other.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
 open postings without a score that the checks drop today. A posting they let
@@ -21,6 +25,7 @@ from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.links.postings import pasted_postings
 from job_board.models import DroppedPosting, Posting
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
@@ -106,11 +111,18 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
 ) -> Sequence[ChosenPosting]:
-    """The newest ``limit`` postings the person's checks keep, every drop recorded."""
+    """The first ``limit`` postings to rate, every drop recorded.
+
+    The ones the person pasted come first, then the ones their checks keep, each
+    newest first.
+    """
     heads = await open_heads(session, person_id)
-    drops = drops_among(Seeker(profile, await stored_words(session, person_id)), heads)
+    pasted_ids = await pasted_postings(session, person_id)
+    pasted = [head for head in heads if head.id in pasted_ids]
+    others = [head for head in heads if head.id not in pasted_ids]
+    drops = drops_among(Seeker(profile, await stored_words(session, person_id)), others)
     await _record(session, person_id, drops)
-    chosen = [head for head in heads if head.id not in drops][:limit]
+    chosen = (pasted + [head for head in others if head.id not in drops])[:limit]
     rows = await session.execute(
         select(Posting.id, Posting.content_html).where(Posting.id.in_([head.id for head in chosen]))
     )

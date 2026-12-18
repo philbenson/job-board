@@ -22,9 +22,10 @@ from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel
-from sqlalchemy import Select, Text, and_, case, cast, func, select
+from sqlalchemy import Select, and_, case, func, select
 
 from job_board.links.addresses import Source
+from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, PastedLink, Posting, Score
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "unreadable"]
@@ -87,14 +88,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             Posting.url,
             func.coalesce(Score.outcome, "not_yet").label("scoring"),
         )
-        .outerjoin(
-            Posting,
-            and_(
-                Posting.source == PastedLink.source,
-                Posting.board == PastedLink.board,
-                cast(Posting.external_id, Text) == PastedLink.external_id,
-            ),
-        )
+        .outerjoin(Posting, NAMED_BY_LINK)
         .outerjoin(
             Score,
             and_(Score.posting_id == Posting.id, Score.person_id == PastedLink.person_id),

@@ -92,6 +92,19 @@ async def dropped(engine: AsyncEngine, person: int) -> dict[int, tuple[str, str]
     return {row.posting_id: (row.kind, row.word) for row in rows}
 
 
+async def paste(engine: AsyncEngine, person: int, posting: int, *, removed: bool = False) -> None:
+    """A link of this person's to a posting already in the table."""
+    await run(
+        engine,
+        "INSERT INTO pasted_links (person_id, source, board, external_id, removed_at) "
+        "SELECT :person, source, board, external_id::text, CASE WHEN :removed THEN now() END "
+        "FROM postings WHERE id = :posting",
+        person=person,
+        posting=posting,
+        removed=removed,
+    )
+
+
 async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEngine) -> None:
     person = await add_person(engine, "sales")
     oldest = await add_posting(engine, "Platform Engineer", day=0)
@@ -189,6 +202,55 @@ async def test_a_closed_posting_leaves_the_record(engine: AsyncEngine) -> None:
     await select(engine, person)
 
     assert await dropped(engine, person) == {}
+
+
+async def test_a_pasted_posting_comes_first_whatever_its_title_says(engine: AsyncEngine) -> None:
+    person = await add_person(engine, "sales")
+    newest = await add_posting(engine, "Platform Engineer", day=3)
+    sales = await add_posting(engine, "Junior Ruby Sales Engineer", day=0)
+    kept = await add_posting(engine, "Backend Engineer", day=1)
+    assert await select(engine, person) == [newest, kept]
+    assert sales in await dropped(engine, person)
+
+    await paste(engine, person, sales)
+    await paste(engine, person, kept)
+
+    assert await select(engine, person) == [kept, sales, newest]
+    assert await dropped(engine, person) == {}
+    # It takes a place in the batch like any other.
+    assert await select(engine, person, limit=2) == [kept, sales]
+
+
+async def test_a_pasted_posting_must_still_be_open_and_unscored(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    scored = await add_posting(engine, "Junior Engineer", day=1)
+    closed = await add_posting(engine, "Junior Designer", day=2)
+    for posting in (scored, closed):
+        await paste(engine, person, posting)
+    await run(engine, "UPDATE postings SET closed_at = now() WHERE id = :id", id=closed)
+    await run(
+        engine,
+        "INSERT INTO scores (person_id, posting_id, outcome, model) "
+        "VALUES (:person, :posting, 'unreadable', 'a-model')",
+        person=person,
+        posting=scored,
+    )
+
+    assert await select(engine, person) == []
+
+
+async def test_only_a_live_link_of_the_person_s_own_puts_a_posting_first(
+    engine: AsyncEngine,
+) -> None:
+    person, other = await add_person(engine, "sales"), await add_person(engine)
+    sales = await add_posting(engine, "Sales Engineer", day=0)
+    newest = await add_posting(engine, "Platform Engineer", day=1)
+    await paste(engine, other, sales)
+    await paste(engine, person, sales, removed=True)
+
+    assert await select(engine, person) == [newest]
+    assert await dropped(engine, person) == {sales: ("word", "sales")}
+    assert await select(engine, other) == [sales, newest]
 
 
 async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
