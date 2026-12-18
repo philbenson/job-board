@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import anthropic
 import pytest
+from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, canned_anthropic, error
 from lambda_surroundings import Surroundings, off_the_loop
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
@@ -28,6 +29,7 @@ from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
+from job_board.scoring.model import ModelFactory, anthropic_model
 
 FIFTEEN_MINUTES = 900.0
 
@@ -67,7 +69,7 @@ def event(*bodies: str) -> dict[str, object]:
     }
 
 
-async def run(person: int, fake: Fake, *seconds: float) -> None:
+async def run(person: int, fake: ModelFactory, *seconds: float) -> None:
     context = LimitedTime(list(seconds) or [FIFTEEN_MINUTES])
     message = event(json.dumps({"person_id": person}))
     await off_the_loop(lambda: scoring.handler(message, context, model_factory=fake))
@@ -135,6 +137,19 @@ async def test_what_the_next_dispatch_will_try_again_ends_the_run_well(
     await run(person, Fake(refusal))
     [line] = [r for r in caplog.records if r.getMessage().startswith(f"person {person}:")]
     assert "stopped: " in line.getMessage() and line.levelno == logging.WARNING
+
+
+@pytest.mark.parametrize(
+    ("said", "reason"), [(EMPTY_BALANCE, "no-credit"), (OWN_LIMIT, "spend-limit")]
+)
+async def test_an_empty_balance_and_the_persons_own_limit_end_the_run_well(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture, said: str, reason: str
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    with canned_anthropic(error(400, "invalid_request_error", said)) as server:
+        await run(person, lambda key: anthropic_model(key, base_url=server.url, timeout=5.0))
+    assert f"person {person}: 0 rated, 0 unreadable, stopped: {reason}" in caplog.messages
 
 
 @pytest.mark.parametrize(

@@ -56,8 +56,21 @@ def rating(score: int, reason: str) -> Reply:
     return message(json.dumps({"score": score, "reason": reason}))
 
 
-def error(status: int, kind: str) -> Reply:
-    return Reply(status, {"type": "error", "error": {"type": kind, "message": "refused in a test"}})
+# What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the person set.
+EMPTY_BALANCE = (
+    "Your credit balance is too low to access the Anthropic API. "
+    "Please go to Plans & Billing to upgrade or purchase credits."
+)
+OWN_LIMIT = (
+    "You have reached your specified API usage limits. "
+    "You will regain access on 2026-10-01 at 00:00 UTC."
+)
+
+
+def error(status: int, kind: str, said: object = "refused in a test") -> Reply:
+    """An error reply whose message is ``said``, or that holds no message when None."""
+    body = {"type": kind} if said is None else {"type": kind, "message": said}
+    return Reply(status, {"type": "error", "error": body})
 
 
 @dataclass

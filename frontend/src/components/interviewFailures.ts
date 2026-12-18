@@ -12,7 +12,7 @@ export const FAILURE_SENTENCES: Record<FailureCode, string> = {
   rejected: 'Anthropic did not accept your key. Save a working key above.',
   'not-permitted': 'Your key is not allowed to use this model.',
   'model-not-found': 'Anthropic no longer offers the model the interviewer uses.',
-  'no-credit': 'Your Anthropic account is out of credit.',
+  'no-credit': 'Your Anthropic account is out of credit, or has reached a spending limit you set.',
   'rate-limited': 'Anthropic is limiting requests on your key. Wait a minute.',
   'server-error': 'Anthropic had a problem on its side.',
   refused: 'Anthropic refused the request.',

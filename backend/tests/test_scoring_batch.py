@@ -16,7 +16,15 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
-from canned_anthropic import Reply, canned_anthropic, error, message, rating
+from canned_anthropic import (
+    EMPTY_BALANCE,
+    OWN_LIMIT,
+    Reply,
+    canned_anthropic,
+    error,
+    message,
+    rating,
+)
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
@@ -856,6 +864,40 @@ async def test_handles_each_answer_from_the_real_client(
     expected = [(posting, "unreadable", None)] if end == "finished" else []
     assert await scores_of(engine, person) == expected
     assert (await failure_of(engine, person))[0] == failure
+
+
+REFUSED = "refused-400 (invalid_request_error)"
+
+
+@pytest.mark.parametrize(
+    ("said", "reason", "failure"),
+    [
+        (EMPTY_BALANCE, "no-credit", "no-credit"),
+        (OWN_LIMIT, "spend-limit", None),  # it lifts by itself, so the key is not marked
+        (f"messages.0: {EMPTY_BALANCE}", REFUSED, None),  # quoted, rather than said
+        ("messages.0: text is too long", REFUSED, None),
+        (None, REFUSED, None),
+        ({"text": EMPTY_BALANCE}, REFUSED, None),
+    ],
+    ids=["empty balance", "own limit", "quoted", "another message", "no message", "not text"],
+)
+async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_400(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    said: object,
+    reason: str,
+    failure: str | None,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    with canned_anthropic(error(400, "invalid_request_error", said)) as server:
+        result = await run(engine, person, real(server.url))
+
+    assert (result.end, result.reason) == ("stopped", reason)
+    assert (await failure_of(engine, person))[0] == failure
+    assert await scores_of(engine, person) == []
+    ours = [record.getMessage() for record in caplog.records if record.name.startswith("job_board")]
+    assert ours == [f"person {person}: 0 rated, 0 unreadable, stopped: {reason}"]
 
 
 async def test_stops_when_anthropic_cannot_be_reached(

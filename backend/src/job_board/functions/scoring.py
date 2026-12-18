@@ -39,6 +39,7 @@ LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
         "rejected",
         "not-permitted",
         "no-credit",
+        "spend-limit",
         "rate-limited",
         "server-error",
         "timed-out",
