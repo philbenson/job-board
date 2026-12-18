@@ -6,20 +6,30 @@ whitespace collapsed to single spaces. Every field is cut, the description at
 its own length and the rest at a shorter one, so the whole text never passes
 MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
 
-The workplace and the pay are lines of their own only when the source gives
-them, which most postings do not. "Not given" would say that neither is known,
-and the description often says both.
+The workplace, the pay and the source's level tag are lines of their own only
+when the source gives them, which most postings do not. "Not given" would say
+that none is known, and the description often says all three. The level's label
+says whose tag it is and that it may be wrong, because a source that lists
+other employers' jobs tags many as senior that are not.
 """
 
 from html.parser import HTMLParser
 
 MAX_DESCRIPTION_CHARACTERS = 6000  # a long posting's substance, at a bounded cost
-MAX_FIELD_CHARACTERS = 300  # a title, company, location, workplace or pay; far past any real one
+MAX_FIELD_CHARACTERS = 300  # every other field; far past any real one
 NOT_GIVEN = "not given"
-_LABELS = ("Title: ", "Company: ", "Location: ", "Workplace: ", "Pay: ", "Description: ")
-# The labels, five fields, the description and the line breaks between them.
+_LABELS = (
+    "Title: ",
+    "Company: ",
+    "Location: ",
+    "Workplace: ",
+    "Pay: ",
+    "Level (the source's own tag, which may be wrong): ",
+    "Description: ",
+)
+# The labels, six fields, the description and the line breaks between them.
 MAX_POSTING_TEXT_CHARACTERS = (
-    sum(map(len, _LABELS)) + 5 * MAX_FIELD_CHARACTERS + MAX_DESCRIPTION_CHARACTERS + 5
+    sum(map(len, _LABELS)) + 6 * MAX_FIELD_CHARACTERS + MAX_DESCRIPTION_CHARACTERS + 6
 )
 
 # Elements whose contents are never words a reader sees.
@@ -82,6 +92,7 @@ def posting_text(
     content_html: str | None,
     workplace: str | None = None,
     pay_summary: str | None = None,
+    source_level: str | None = None,
 ) -> str:
     """The posting's fields and description, one to a line, each cut."""
     values = (
@@ -90,6 +101,7 @@ def posting_text(
         _field(location) or NOT_GIVEN,
         _field(workplace),
         _field(pay_summary),
+        _field(source_level),
         (plain_text(content_html) if content_html else "") or NOT_GIVEN,
     )
     return "\n".join(

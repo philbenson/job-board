@@ -154,13 +154,23 @@ async def _rate_batch(
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting_id, title, company_name, location, workplace, pay_summary, content_html in postings:
+    for (
+        posting_id,
+        title,
+        company_name,
+        location,
+        workplace,
+        pay_summary,
+        source_level,
+        content_html,
+    ) in postings:
         text = posting_text(
             title=title,
             company_name=company_name,
             location=location,
             workplace=workplace,
             pay_summary=pay_summary,
+            source_level=source_level,
             content_html=content_html,
         )
         try:
