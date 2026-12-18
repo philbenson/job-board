@@ -6,7 +6,6 @@ on:
       # What .dockerignore lets into the image, and the files that shape it.
       - "Dockerfile"
       - ".dockerignore"
-      - "render.yaml"
       - "backend/.python-version"
       - "backend/alembic.ini"
       - "backend/migrations/**"
@@ -25,21 +24,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  blueprint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
-        with:
-          enable-cache: false  # one small tool, and no lock file to key a cache on
-      - name: Check render.yaml against Render's published schema
-        run: >-
-          uvx check-jsonschema==0.40.0
-          --schemafile https://render.com/schema/render.yaml.json render.yaml
-
   image:
     # Builds the image and runs it as the host does. It is pushed nowhere: the
     # host builds its own from the same commit.
