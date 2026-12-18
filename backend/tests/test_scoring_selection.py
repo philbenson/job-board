@@ -64,6 +64,8 @@ async def add_posting(
     day: int = 0,
     source: str = "greenhouse",
     *,
+    board: str = "example",
+    company: str | None = "Example Co",
     place: str = "Remote",
     workplace: str | None = None,
 ) -> int:
@@ -72,10 +74,12 @@ async def add_posting(
         engine,
         "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
         "workplace, pay_summary, content_html, first_published_at, source_updated_at, "
-        "first_seen_at, last_seen_at) VALUES (:source, 'example', :external, :title, "
-        "'Example Co', :place, 'https://boards.example.com/1', :workplace, '$150,000 a year', "
+        "first_seen_at, last_seen_at) VALUES (:source, :board, :external, :title, "
+        ":company, :place, 'https://boards.example.com/1', :workplace, '$150,000 a year', "
         ":content, :published, now(), now(), now()) RETURNING id",
         source=source,
+        board=board,
+        company=company,
         external=str(secrets.randbelow(10**12)),
         title=title,
         place=place,
@@ -205,6 +209,26 @@ async def test_a_job_whose_first_board_is_outside_the_search_is_rated_by_its_sec
 
     assert await select(engine, person, profile=profile) == [second]
     assert await dropped(engine, person) == {}
+
+
+async def test_the_boards_name_stands_for_a_company_they_would_move_for(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    places = {
+        "remote_ok": False,
+        "offices": [{"city": "New York", "days_a_week": 3}],
+        "states": [],
+        "will_relocate": False,
+        "relocate_for": ["Acme Robotics"],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    moved_for = await add_posting(
+        engine, "Backend Engineer", board="acmerobotics", company=None, place="Austin, TX"
+    )
+    await add_posting(engine, "Backend Engineer", board="other", company=None, place="Austin, TX")
+
+    assert await select(engine, person, profile=profile) == [moved_for]
 
 
 async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(

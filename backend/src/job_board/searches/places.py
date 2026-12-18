@@ -30,9 +30,10 @@ What this misses:
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from job_board import company_names
 from job_board.profile_sections import Places
 from job_board.searches.place_names import METRO_STATES, NAMES, US, Place, folded
 
@@ -74,7 +75,7 @@ _NOISE = frozenset(
 # No step names this many words of places. Its names are sought at every split
 # of it, so a longer one, which a board may send, would take minutes to read.
 _LONGEST_STEP = 12
-_COMPANY_ENDINGS = frozenset({"inc", "llc", "ltd", "limited", "corp", "co", "gmbh", "plc"})
+_COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
 
@@ -250,18 +251,23 @@ def _home_suits(home: frozenset[str], states: Sequence[str], offered: Place) -> 
 
 def _company_words(name: str) -> str:
     """The company's name between spaces, without the ending its registration gives it."""
-    words = folded(name.replace(",", " ")).split()
-    while len(words) > 1 and words[-1] in _COMPANY_ENDINGS:
-        words.pop()
+    words = _COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split()
     return f" {' '.join(words)} "
 
 
-def _goes_to(company: str | None, relocate_for: Iterable[str]) -> bool:
-    """Whether the posting's company is one listed; a posting that names none is not."""
-    if company is None:
-        return False
-    posted = _company_words(company)
-    return any(_company_words(listed) in posted for listed in relocate_for)
+def _run_together(words: str) -> str:
+    return "".join(character for character in words if character.isalnum())
+
+
+def _same_company(listed: str, posted: str) -> bool:
+    """Whether ``posted``, a company or the name of its board, is the one ``listed``.
+
+    "Acme" is found in "Acme Robotics" by its words. A board's name has none,
+    so "acmerobotics" is "Acme Robotics" only where the two are equal whole.
+    """
+    listed, posted = _company_words(listed), _company_words(posted)
+    whole = _run_together(listed)
+    return bool(whole) and (listed in posted or whole == _run_together(posted))
 
 
 def place_suits(
@@ -273,7 +279,9 @@ def place_suits(
     person who said they would move, or whose answer names no way of working at
     all, is sent everything.
     """
-    if section.will_relocate or _goes_to(company, section.relocate_for):
+    if section.will_relocate or any(
+        _same_company(listed, company or "") for listed in section.relocate_for
+    ):
         return True
     if not (section.remote_ok or section.offices or section.relocate_for):
         return True

@@ -225,6 +225,27 @@ def test_keeps_any_place_for_a_company_they_would_move_for(company: str) -> None
     assert place_suits(places, company, "Austin, TX")
 
 
+@pytest.mark.parametrize(
+    ("typed", "company"),
+    [
+        # A board's name stands in for a company its source does not name.
+        ("Acme Robotics", "acmerobotics"),
+        ("Acme Robotics, Inc.", "acmerobotics"),
+        ("Acme Robotics", "acme-robotics"),
+        ("Acme Robotics Corporation", "Acme Robotics"),
+        ("acmerobotics", "Acme Robotics"),
+        ("Acme", "Acme Robotics"),
+    ],
+)
+def test_knows_a_company_by_its_boards_name(typed: str, company: str) -> None:
+    assert place_suits(answer("New York", moves_for=(typed,)), company, "Austin, TX")
+
+
+def test_part_of_a_name_run_together_is_no_company() -> None:
+    assert not place_suits(answer("New York", moves_for=("Acme",)), "acmerobotics", "Austin, TX")
+    assert not place_suits(answer("New York", moves_for=("***",)), "&&&", "Austin, TX")
+
+
 @pytest.mark.parametrize("company", ["Otter", "Ottermerely", None])
 def test_holds_every_other_company_to_their_places(company: str | None) -> None:
     places = answer("New York", moves_for=("Ottermere LLC",))
