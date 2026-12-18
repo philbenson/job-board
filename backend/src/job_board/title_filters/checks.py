@@ -17,7 +17,7 @@ from functools import cached_property
 from typing import Literal
 
 from job_board.profiles import Profile
-from job_board.title_filters.languages import counts_as, languages_in
+from job_board.title_filters.languages import known_from, languages_in, names_any
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.titles import contains, role_part, words
 
@@ -119,16 +119,18 @@ def by_language(seeker: Seeker) -> Check:
     """Drops a title that names programming languages, none of them among the person's skills.
 
     It waits until their skills name a language this code knows: before that,
-    nothing says which ones they lack.
+    nothing says which ones they lack. A title that holds any of their skills
+    as whole words is kept, so "C/C++" is for someone who knows C, and "Ruby on
+    Rails" for someone who knows Rails.
     """
-    skills = seeker.profile.skills.skills if seeker.profile.skills else []
-    known = {
-        counts_as(language) for skill in skills for language in languages_in(words(skill.name))
-    }
+    listed = seeker.profile.skills.skills if seeker.profile.skills else []
+    skills = [words(skill.name) for skill in listed]
+    known = {language for skill in skills for language in known_from(skill)}
 
     def check(posting: PostingHead) -> Drop | None:
-        asked = languages_in(posting.title_words) if known else []
-        if not asked or any(counts_as(language) in known for language in asked):
+        title = posting.title_words
+        asked = languages_in(title) if known else []
+        if not asked or names_any(title, known) or any(contains(title, skill) for skill in skills):
             return None
         return Drop("language", asked[0])
 

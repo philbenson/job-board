@@ -211,6 +211,44 @@ def test_a_language_known_under_another_name_is_known(skill: str, title: str) ->
     assert drop(seeker(skills=(skill,)), title) is None
 
 
+@pytest.mark.parametrize(
+    ("skills", "title"),
+    [
+        (("C", "Python"), "C/C++ Developer"),
+        (("R", "SQL", "Java"), "Data Analyst (SQL, Python)"),
+        (("R", "SQL", "Java"), "Data Scientist (R/Python)"),
+        (("Node", "Python"), "Node.js Engineer"),
+        (("Node", "Python"), "Senior Software Engineer (TypeScript, Node)"),
+        (("Rails", "Python"), "Ruby on Rails Engineer"),
+        (("Objective C", "Python"), "iOS Engineer (Objective-C)"),
+        (("Machine learning", "Python"), "Machine Learning Engineer, Scala"),
+        (("Golang",), "Python and Go Engineer"),
+        (("Python and Go",), "Go Engineer"),
+    ],
+)
+def test_a_title_that_names_a_skill_of_theirs_is_kept(skills: tuple[str, ...], title: str) -> None:
+    assert drop(seeker(skills=skills), title) is None
+
+
+def test_a_skill_is_read_as_whole_words() -> None:
+    person = seeker(skills=("Rail", "Python"))
+
+    assert drop(person, "Ruby on Rails Engineer") == Drop("language", "Ruby")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Go/No-Go Test Director",
+        "Go / No Go Analyst",
+        "Grab and Go Team Member",
+        "Ready to Go Retail Associate",
+    ],
+)
+def test_go_is_no_language_in_a_set_phrase(title: str) -> None:
+    assert drop(seeker(skills=("Python",)), title) is None
+
+
 def test_their_word_is_named_as_they_wrote_it() -> None:
     assert drop(seeker("Sales"), "SALES Engineer") == Drop("word", "Sales")
 
