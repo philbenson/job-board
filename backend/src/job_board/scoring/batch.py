@@ -154,14 +154,16 @@ async def _rate_batch(
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting_id, title, company_name, location, workplace, pay_summary, content_html in postings:
+    for posting in postings:
+        posting_id = posting.id
         text = posting_text(
-            title=title,
-            company_name=company_name,
-            location=location,
-            workplace=workplace,
-            pay_summary=pay_summary,
-            content_html=content_html,
+            title=posting.title,
+            company=posting.company,
+            company_is_the_board=posting.company_is_the_board,
+            location=posting.location,
+            workplace=posting.workplace,
+            pay_summary=posting.pay_summary,
+            content_html=posting.content_html,
         )
         try:
             rating = await rate(model, profile, text)

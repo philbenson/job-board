@@ -65,7 +65,7 @@ def leads_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         select(
             Posting.id.label("posting_id"),
             Posting.title,
-            func.coalesce(Posting.company_name, Posting.board).label("company"),
+            Posting.company,
             Posting.location,
             Posting.url,
             Posting.first_published_at.label("published_at"),

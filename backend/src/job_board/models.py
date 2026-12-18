@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     Computed,
     DateTime,
     ForeignKey,
@@ -22,11 +23,12 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    column,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 from job_board.interview.failures import failure_is_known
 
@@ -108,12 +110,18 @@ def _run_together(sql: str) -> str:
     return f"regexp_replace({sql}, '{pattern}', '', 'g')"
 
 
+def _company(company_name: Any, board: Any) -> ColumnElement[str]:
+    """A posting's company: the name its source gives, or else the name of its board."""
+    return func.coalesce(company_name, board, type_=Text)
+
+
 # Company, title and place, each run together. No part can hold the bar that
 # joins them, so words never pass from one part to the next unseen.
 _JOB_KEY = " || '|' || ".join(
     (
         _run_together(
-            f"regexp_replace(lower(coalesce(company_name, board)), '{_COMPANY_ENDINGS}', '')"
+            f"regexp_replace(lower({_company(column('company_name'), column('board'))}), "
+            f"'{_COMPANY_ENDINGS}', '')"
         ),
         _run_together("lower(title)"),
         _run_together("lower(coalesce(location, ''))"),
@@ -160,6 +168,9 @@ class Posting(Base):
     pay_summary: Mapped[str | None] = mapped_column(Text)  # the pay as the source states it
     workplace: Mapped[str | None] = mapped_column(Text)  # null when the source does not say
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
+    # Not stored: worked out where it is read. ``company_name`` is null when
+    # this is only the board's name.
+    company: Mapped[str] = column_property(_company(company_name, board))
 
 
 # Open postings, newest published first: undated ones after every dated one,
