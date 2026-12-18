@@ -136,7 +136,7 @@ sh tools/install-hooks.sh     # once per clone: run the check on every commit an
 
 ### Measuring the interviewer
 
-The tests prove the interviewer's steps on stand-in models; whether the real one learns the right things from a person is measured, not tested. Three made-up people, each with an invented resume, set answers by topic and the profile a good interview should leave behind, are interviewed by the same graph, tools and turn limit the service uses. A model plays the person, but only by picking which of their set answers fits the question; the words are always the set ones. Plain code then compares the saved profile with the expected one, field by field: right, wrong, missing, or a guess at something the person never said.
+The tests prove the interviewer's steps on stand-in models; whether the real one learns the right things from a person is measured, not tested. Three made-up people, each with an invented resume, set answers by topic and the profile a good interview should leave behind, are interviewed by the same graph, tools and turn limit the service uses. A model plays the person, but only by picking which of their set answers fits the question; the words are always the set ones. Plain code then compares the saved profile with the expected one, field by field: right, wrong, missing, or a guess at something the person never said. A field the interviewer filled before the person had said it, and the person gave later, keeps its mark and is counted beside it as an early guess.
 
 From `backend/`, with the database running and `ANTHROPIC_API_KEY` set in the environment or `backend/.env`:
 
@@ -145,9 +145,9 @@ uv run python -m job_board.evaluation --without-langsmith   # prints the marks, 
 uv run python -m job_board.evaluation                       # also needs LANGSMITH_API_KEY: keeps the run as a LangSmith experiment
 ```
 
-One run calls the model at most 360 times, on that key; `--help` says how the number is made up. `LANGSMITH_ENDPOINT` names another LangSmith address, for an account kept elsewhere than `https://api.smith.langchain.com`. Each run makes a database of its own on the `DATABASE_URL` server, which its user must be allowed to do, and drops it at the end; it never opens the database that URL names, so it cannot read or trace a real person's profile. Run from a git checkout, LangSmith's own library also records the checkout's remote address, branch and last commit, with that commit's author, beside the experiment.
+One run calls the model at most 360 times, on that key; `--help` says how the number is made up. `LANGSMITH_ENDPOINT` names another LangSmith address, for an account kept elsewhere than `https://api.smith.langchain.com`. Each run makes a database of its own on the `DATABASE_URL` server, which its user must be allowed to do, and drops it at the end; it reads no table of the database that URL names, so it cannot read or trace a real person's profile. The marks got so far are printed whatever ends the run, and it exits 1 when an interview failed or LangSmith did not take every trace and mark. Run from a git checkout, LangSmith's own library also records the checkout's remote address, branch and last commit, with that commit's author, beside the experiment.
 
-A mark is approximate: text a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite. The tests of all this use stand-in models and a small local server in LangSmith's place.
+A mark is approximate: text a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite, and a list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the guesses are a low count. The tests of all this use stand-in models and a small local server in LangSmith's place.
 
 ## How it's built
 
