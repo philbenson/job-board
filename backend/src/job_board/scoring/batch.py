@@ -18,7 +18,8 @@ Invariants:
 - A posting the person's checks drop is recorded as dropped, in the transaction
   that picks the batch, and costs no request and no place in the batch.
 - A posting outside the person's search costs none either and is not recorded:
-  the batch's log line counts them, by title and by place.
+  the batch's log line counts them, by title and by place. It counts postings,
+  so a job outside on two boards is two.
 - A posting is rated once: each result is a row, unreadable replies included,
   and a failed request writes nothing, leaving the posting for the next run.
 """
@@ -64,7 +65,7 @@ class BatchResult:
     sealed under another service key. ``stopped``: a failure, named by
     ``reason``, ended the batch early, and the run exits 1.
 
-    The last two count the open postings outside the person's search. Both are
+    The last two count the open postings, not the jobs, outside the person's search. Both are
     0 as well when the batch ended before it read any.
     """
 
@@ -220,7 +221,7 @@ def _logged(result: BatchResult) -> BatchResult:
     end = result.end if result.reason is None else f"{result.end}: {result.reason}"
     if result.outside_by_title or result.outside_by_place:
         end += (
-            f" (outside their search: {result.outside_by_title} by title, "
+            f" (postings outside their search: {result.outside_by_title} by title, "
             f"{result.outside_by_place} by place)"
         )
     log.log(

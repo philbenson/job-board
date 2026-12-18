@@ -140,7 +140,7 @@ async def test_rates_only_the_postings_a_person_searches_for(
     assert (result.outside_by_title, result.outside_by_place) == (by_title, by_place)
     assert (
         f"person {person}: {len(example.kept)} rated, 0 unreadable, finished "
-        f"(outside their search: {by_title} by title, {by_place} by place)"
+        f"(postings outside their search: {by_title} by title, {by_place} by place)"
     ) in caplog.messages
 
 
