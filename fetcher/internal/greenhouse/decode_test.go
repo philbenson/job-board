@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
@@ -145,7 +146,7 @@ func TestDecodeRefusesWhatIsNotTheFeed(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Decode(body); !errors.Is(err, ErrDecode) {
+			if _, err := Decode(body); !errors.Is(err, feed.ErrDecode) {
 				t.Errorf("Decode error = %v, want ErrDecode", err)
 			}
 		})
@@ -173,8 +174,8 @@ func TestDecodeRefusesAnInvalidPostingNamingTheCheckItFailed(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := Decode(feedWith(t, c.change))
-			var invalid *InvalidPostingError
-			if !errors.Is(err, ErrInvalidPosting) || !errors.As(err, &invalid) {
+			var invalid *feed.InvalidPostingError
+			if !errors.Is(err, feed.ErrInvalidPosting) || !errors.As(err, &invalid) {
 				t.Fatalf("Decode error = %v, want ErrInvalidPosting", err)
 			}
 			if invalid.Check != c.check || invalid.Position != 1 {

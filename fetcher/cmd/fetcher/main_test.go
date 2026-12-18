@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 }
 
 // feed serves the fixture for every board but "larkspur", which answers 502.
-func feed(t *testing.T) *greenhouse.Client {
+func feed(t *testing.T) greenhouse.Client {
 	t.Helper()
 	fixture, err := os.ReadFile("../../internal/greenhouse/testdata/board.json")
 	if err != nil {
@@ -38,7 +38,7 @@ func feed(t *testing.T) *greenhouse.Client {
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { emptyTables(t) })
-	return &greenhouse.Client{BaseURL: server.URL}
+	return greenhouse.Client{BaseURL: server.URL}
 }
 
 func emptyTables(t *testing.T) {

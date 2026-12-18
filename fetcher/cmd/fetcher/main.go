@@ -33,14 +33,14 @@ const (
 func main() {
 	// An interrupt cancels the context, so the board in hand rolls back.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := execute(ctx, os.Getenv, os.Stderr, &greenhouse.Client{})
+	code := execute(ctx, os.Getenv, os.Stderr, greenhouse.Client{})
 	stop()
 	os.Exit(code)
 }
 
 // execute is the whole command, with its surroundings passed in so tests can
 // give it their own environment, standard error and feed.
-func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, feed *greenhouse.Client) int {
+func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, client greenhouse.Client) int {
 	config, err := settings.Load(getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -62,8 +62,8 @@ func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 		return exitCannotStart
 	}
 
-	runner := &run.Runner{Feed: feed, Store: db, Log: slog.New(slog.NewTextHandler(stderr, nil))}
-	if !runner.Boards(ctx, config.Boards) {
+	runner := &run.Runner{Store: db, Log: slog.New(slog.NewTextHandler(stderr, nil))}
+	if !runner.Boards(ctx, run.Source{Name: greenhouse.Source, Feed: client, Boards: config.Boards}) {
 		return exitBoardFailed
 	}
 	return exitSucceeded

@@ -1,5 +1,5 @@
 // Package run fetches each configured board in turn, stores it and records
-// the attempt.
+// the attempt, whichever source the board is on.
 package run
 
 import (
@@ -11,7 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/feed"
+	"github.com/philbenson/job-board/fetcher/internal/posting"
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
@@ -35,31 +36,46 @@ const (
 // bounds how long the interrupt waits.
 const recordTimeout = 5 * time.Second
 
-// Runner fetches boards from Feed into Store and logs one line per board.
+// Feed fetches one board of one source whole: every open posting on it,
+// checked, or an error and nothing. The error is one of package feed's, which
+// is how the runner tells a board that failed from a database that did.
+type Feed interface {
+	Fetch(ctx context.Context, board string) ([]posting.Posting, error)
+}
+
+// Source is one source to read and the boards to read from it, in order.
+type Source struct {
+	Name   string // as the postings and fetch_runs tables name it
+	Feed   Feed
+	Boards []string
+}
+
+// Runner fetches boards into Store and logs one line per board.
 type Runner struct {
-	Feed  *greenhouse.Client
 	Store *store.Store
 	Log   *slog.Logger
 }
 
-// Boards fetches every board in turn and reports whether all of them
-// succeeded.
+// Boards fetches every board in turn, source by source in the order given,
+// and reports whether all of them succeeded.
 //
-// Invariant: one board failing never stops another, and a dropped database
-// connection fails at most the board in hand. Each board is written whole or
-// not at all, and each attempt is recorded in fetch_runs whether it succeeded
-// or not. Once ctx ends, the board in hand rolls back and is recorded as
+// Invariant: one board failing never stops another, on its source or the
+// next, and a dropped database connection fails at most the board in hand.
+// Each board is written whole or not at all, and each attempt is recorded in
+// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls back and is recorded as
 // failed with the code interrupted, and no further board is started.
-func (r *Runner) Boards(ctx context.Context, boards []string) bool {
+func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	allSucceeded := true
-	for _, board := range boards {
-		if ctx.Err() != nil {
-			r.Log.Warn("board not fetched", "board", board, "outcome", "skipped", "reason", "interrupted")
-			allSucceeded = false
-			continue
-		}
-		if !r.board(ctx, board) {
-			allSucceeded = false
+	for _, source := range sources {
+		for _, board := range source.Boards {
+			if ctx.Err() != nil {
+				r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
+				allSucceeded = false
+				continue
+			}
+			if !r.board(ctx, source, board) {
+				allSucceeded = false
+			}
 		}
 	}
 	return allSucceeded
@@ -67,11 +83,11 @@ func (r *Runner) Boards(ctx context.Context, boards []string) bool {
 
 // board fetches, stores and records one board, and reports whether all three
 // succeeded.
-func (r *Runner) board(ctx context.Context, board string) bool {
-	record := store.Run{Source: greenhouse.Source, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
-	lock, err := r.Store.LockBoard(ctx, greenhouse.Source, board)
+func (r *Runner) board(ctx context.Context, source Source, board string) bool {
+	record := store.Run{Source: source.Name, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
+	lock, err := r.Store.LockBoard(ctx, source.Name, board)
 	if err == nil {
-		record.Counts, err = r.fetchAndWrite(ctx, lock, board)
+		record.Counts, err = r.fetchAndWrite(ctx, lock, source.Feed, board)
 	}
 	if err != nil {
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
@@ -85,11 +101,11 @@ func (r *Runner) board(ctx context.Context, board string) bool {
 	if lock != nil {
 		// Released after the record. Should the release fail, the lock is held
 		// only until the process exits and its session ends, and no run visits
-		// a board twice.
+		// a source's board twice.
 		_ = r.Store.Unlock(recordCtx, lock)
 	}
 
-	attributes := []any{"board", board, "outcome", record.Outcome}
+	attributes := []any{"source", source.Name, "board", board, "outcome", record.Outcome}
 	if record.Outcome == store.Succeeded {
 		attributes = append(attributes, "seen", record.Counts.Seen, "new", record.Counts.New, "closed", record.Counts.Closed)
 	} else {
@@ -115,8 +131,8 @@ func (r *Runner) board(ctx context.Context, board string) bool {
 // fetchAndWrite fetches one board and stores it while holding its lock. A
 // connection that closes after the lock was taken takes the lock with it and
 // fails the board.
-func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, board string) (store.Counts, error) {
-	postings, err := r.Feed.Fetch(ctx, board)
+func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, from Feed, board string) (store.Counts, error) {
+	postings, err := from.Fetch(ctx, board)
 	if err != nil {
 		return store.Counts{}, err
 	}
@@ -129,14 +145,17 @@ func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, board
 // URL, a server's text or a posting's text, which an error's message can
 // carry, and fetch_runs keeps the code alone.
 func detail(code string, err error) []any {
-	var status *greenhouse.StatusError
-	var invalid *greenhouse.InvalidPostingError
+	var status *feed.StatusError
+	var invalid *feed.InvalidPostingError
 	var refused *pgconn.PgError
 	var network net.Error
 	switch {
 	case code == FailureStatus && errors.As(err, &status):
 		return []any{"http_status", status.Code}
 	case code == FailureInvalidPosting && errors.As(err, &invalid):
+		if invalid.ID == "" { // the id itself failed: it is not safe to log, so the place in the list is
+			return []any{"position", invalid.Position, "check", invalid.Check}
+		}
 		return []any{"posting", invalid.ID, "check", invalid.Check}
 	case code == FailureDatabase && errors.As(err, &refused):
 		return []any{"condition", refused.Code}
@@ -156,15 +175,15 @@ func failure(ctx context.Context, err error) string {
 		return FailureInterrupted
 	case errors.Is(err, store.ErrLocked):
 		return FailureLocked
-	case errors.Is(err, greenhouse.ErrRequest):
+	case errors.Is(err, feed.ErrRequest):
 		return FailureRequest
-	case errors.Is(err, greenhouse.ErrStatus):
+	case errors.Is(err, feed.ErrStatus):
 		return FailureStatus
-	case errors.Is(err, greenhouse.ErrTooLarge):
+	case errors.Is(err, feed.ErrTooLarge):
 		return FailureTooLarge
-	case errors.Is(err, greenhouse.ErrDecode):
+	case errors.Is(err, feed.ErrDecode):
 		return FailureDecode
-	case errors.Is(err, greenhouse.ErrInvalidPosting):
+	case errors.Is(err, feed.ErrInvalidPosting):
 		return FailureInvalidPosting
 	default: // every error the feed returns is one of the above, so this one came from the database
 		return FailureDatabase
