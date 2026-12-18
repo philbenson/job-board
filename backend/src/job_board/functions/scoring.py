@@ -3,7 +3,11 @@
 A failed run leaves its message in the queue, whose own settings say when it is
 delivered again and after how many tries it is set aside, so a run fails only
 for what an operator must see. What the next dispatch will try again anyway
-ends well: above all a limit the person's key has just reached.
+ends well: above all a limit the person's key has just reached. A lost
+connection to Anthropic is both. Midway through a batch it is a passing fault
+and ends well; before anything was rated or found unreadable it may be that no
+run can reach Anthropic, which nothing else would tell the operator, so it
+fails.
 
 A person may have several messages at once, since dispatch does not know what is
 already queued. No posting is rated twice for it: a message that finds the
@@ -33,7 +37,8 @@ from job_board.scoring.model import ModelFactory, anthropic_model
 from job_board.scoring.people import eligible_people
 
 # The reasons a batch stops that are the person's own key's or that pass by
-# themselves. Any other, one added later included, fails the run.
+# themselves. Any other, one added later included, fails the run, but for a lost
+# connection, which ``_fails_the_run`` judges by how far the batch had got.
 LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
     {
         "rejected",
@@ -43,7 +48,6 @@ LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
         "rate-limited",
         "server-error",
         "timed-out",
-        "connection-error",
     }
 )
 
@@ -81,6 +85,12 @@ def _person(event: object) -> int:
         raise RunFailed(
             'malformed message: expected one record whose body is {"person_id": <positive integer>}'
         ) from None
+
+
+def _fails_the_run(result: BatchResult) -> bool:
+    if result.reason == "connection-error":
+        return result.rated + result.unreadable == 0
+    return result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH
 
 
 async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
@@ -128,5 +138,5 @@ def handler(event: object, context: Context, model_factory: ModelFactory = anthr
                 f"person {person}: {NOT_SEALED_HERE}, and neither is anyone's: "
                 "does MODEL_KEY_ENCRYPTION_KEY_PARAMETER name the service's own key?"
             )
-        if result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH:
+        if _fails_the_run(result):
             raise RunFailed(f"person {person}: {result.reason}")

@@ -10,12 +10,14 @@ import anthropic
 import pytest
 from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, canned_anthropic, error
 from lambda_surroundings import Surroundings, off_the_loop
+from langchain_core.exceptions import OutputParserException
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from test_scoring_batch import (
     GOOD,
     SERVICE_KEY,
+    UNREADABLE,
     Fake,
     add_person,
     add_posting,
@@ -29,7 +31,7 @@ from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
-from job_board.scoring.model import ModelFactory, anthropic_model
+from job_board.scoring.model import ModelFactory, Rating, anthropic_model
 
 FIFTEEN_MINUTES = 900.0
 
@@ -125,7 +127,6 @@ async def test_stops_between_ratings_on_lambdas_own_clock_and_the_next_message_g
         status_error(500),
         status_error(529),
         connection_error(anthropic.APITimeoutError),
-        connection_error(anthropic.APIConnectionError),
     ],
     ids=lambda error: f"{type(error).__name__}-{getattr(error, 'status_code', 'none')}",
 )
@@ -137,6 +138,20 @@ async def test_what_the_next_dispatch_will_try_again_ends_the_run_well(
     await run(person, Fake(refusal))
     [line] = [r for r in caplog.records if r.getMessage().startswith(f"person {person}:")]
     assert "stopped: " in line.getMessage() and line.levelno == logging.WARNING
+
+
+@pytest.mark.parametrize("first", [GOOD, UNREADABLE], ids=["rated", "unreadable"])
+async def test_a_connection_lost_midway_ends_the_run_well(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    first: Rating | OutputParserException,
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    await run(person, Fake(first, connection_error(anthropic.APIConnectionError)))
+    assert len(await scores_of(engine, person)) == 1
+    assert caplog.messages[-1].endswith("stopped: connection-error")
 
 
 @pytest.mark.parametrize(
@@ -156,6 +171,8 @@ async def test_an_empty_balance_and_the_persons_own_limit_end_the_run_well(
     ("refusal", "reason"),
     [
         (status_error(404), "model-not-found"),
+        # Before anything was rated, so most likely nobody's run can reach Anthropic.
+        (connection_error(anthropic.APIConnectionError), "connection-error"),
         (status_error(400), "refused-400"),
         (RuntimeError("sk-ant-api03-quoted"), "unexpected: RuntimeError"),
     ],
