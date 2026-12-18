@@ -158,6 +158,18 @@ run "each_schedule_may_start_only_its_own_function" {
     error_message = "A schedule starts the wrong function or uses the wrong role."
   }
 
+  # As text, since a schedule that is well formed and wrong fails nothing: it
+  # only starts its function at another time, or almost never.
+  assert {
+    condition = {
+      for name, schedule in aws_scheduler_schedule.function : name => schedule.schedule_expression
+      } == {
+      fetcher  = "cron(0 9 * * ? *)"
+      dispatch = "cron(0/15 * * * ? *)"
+    }
+    error_message = "The fetcher must start once a day at nine, and dispatch every fifteen minutes."
+  }
+
   assert {
     condition     = alltrue([for role in aws_iam_role.schedule : strcontains(role.assume_role_policy, "schedule-group/default") && strcontains(role.assume_role_policy, "123456789012")])
     error_message = "Only this account's own schedules may take a schedule's role."

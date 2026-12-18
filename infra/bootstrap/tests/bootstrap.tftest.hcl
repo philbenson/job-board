@@ -186,6 +186,16 @@ run "deploy_role_cannot_give_itself_or_a_function_more" {
     error_message = "The deploy role may manage only the roles under this project's path, which its own is not."
   }
 
+  # Any statement that hands a role over counts, so a second one without the
+  # condition fails as surely as the first one losing it.
+  assert {
+    condition = jsonencode([
+      for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : try(s.Condition, null)
+      if contains(flatten([s.Action]), "iam:PassRole")
+    ]) == jsonencode([{ StringEquals = { "iam:PassedToService" = ["lambda.amazonaws.com", "scheduler.amazonaws.com"] } }])
+    error_message = "The deploy role may hand a role only to Lambda and to the scheduler."
+  }
+
   assert {
     condition     = !strcontains(aws_iam_role_policy.deploy.policy, "iam:DeleteRolePermissionsBoundary") && !strcontains(aws_iam_role_policy.deploy.policy, "ssm:")
     error_message = "The deploy role may neither lift a boundary nor touch the parameters."
