@@ -77,6 +77,10 @@ KEPT = [
     (NEW_YORK, "NY"),
     (NEW_YORK, "United States"),
     (NEW_YORK, "Yonkers, NY"),  # not listed, so perhaps next door
+    # Remote is one more choice in a list of offices.
+    (NEW_YORK, "SF, NY, Remote"),
+    (NEW_YORK, "SF, NY, SEA, Remote-US"),
+    (NEW_YORK, "US-SF, US-NY, US-Remote"),
     (answer("San Francisco Bay Area"), "Oakland, CA"),
     (answer("Washington, D.C."), "Washington, DC"),
     (answer("Washington DC"), "Arlington, Virginia"),
@@ -124,6 +128,8 @@ LEFT_OUT = [
     (NEW_YORK, "Remote"),
     (NEW_YORK, "Remote - US"),
     (NEW_YORK, "Remote - New Jersey"),
+    (NEW_YORK, "Remote, New York State, USA"),  # one place, however it is written
+    (NEW_YORK, "SF, Seattle, Remote"),
     (NEW_YORK, "San Francisco, CA; Austin, TX"),
     (NEW_YORK, "Hybrid - Chicago"),
     (NEW_YORK, "Buffalo, NY"),
