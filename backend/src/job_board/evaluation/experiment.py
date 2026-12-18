@@ -39,6 +39,7 @@ def feedback(case: Case) -> dict[str, float | int | str]:
     return {
         "fields_right": case.marks.share_right,
         "guesses": case.marks.count("guess"),
+        "early_guesses": len(case.marks.early),
         **case.measures,
     }
 

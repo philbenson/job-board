@@ -3,7 +3,7 @@
 The interviewer chooses its own questions, so what a person says is kept by
 topic, never as a list in order. Each answer names the profile fields it
 gives, so a field saved before anyone gave it can be told from one that was
-asked for, whatever value it holds.
+asked for, whatever value it holds and whatever the person says later.
 """
 
 from collections.abc import Mapping

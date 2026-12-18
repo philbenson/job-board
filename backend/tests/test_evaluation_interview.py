@@ -62,7 +62,7 @@ async def test_an_interview_that_ends_in_the_expected_profile_marks_100_percent(
     result, case, model = await interviewed(made, person, *good_interview(person))
     assert result.profile == person.expected
     assert case.marks.share_right == 1.0
-    assert case.marks.count("guess") == 0
+    assert case.marks.count("guess") == len(case.marks.early) == 0
     vague = sum(answer.vague_first is not None for answer in person.answers)
     declined = sum(value is None for _, value in person.expected)
     asked = len(person.answers) + vague + declined
@@ -88,6 +88,28 @@ async def test_an_interviewer_that_saves_before_asking_is_marked_for_guessing_ev
     _, case, _ = await interviewed(made, ENGINEER, *replies)
     assert case.marks.named("right") == ["target_titles"]
     assert case.marks.named("guess") == ["pace.leads_per_day", "pace.brief_from_score"]
+    assert case.marks.early == ()  # counted once, as the guesses they still are
+
+
+async def test_a_field_saved_before_it_was_given_is_an_early_guess_whatever_comes_after(
+    made: Interviews,
+) -> None:
+    from_the_resume = saving(ENGINEER.expected, "pay", "skills")
+    _, case, _ = await interviewed(made, ENGINEER, from_the_resume, *good_interview(ENGINEER))
+    assert case.marks.share_right == 1.0
+    assert case.marks.count("guess") == 0
+    assert case.marks.early == ("pay.floor_usd", "pay.ask_usd", "skills.skills")
+
+
+async def test_a_field_saved_on_a_vague_answer_is_an_early_guess_once_the_precise_one_comes(
+    made: Interviews,
+) -> None:
+    pay = Pay(floor_usd=100_000, ask_usd=120_000)
+    guessed, precise = saving(changed(ENGINEER, pay=pay), "pay"), saving(ENGINEER.expected, "pay")
+    replies = [asking("pay"), guessed, asking("pay"), precise, GOODBYE]
+    _, case, _ = await interviewed(made, ENGINEER, *replies)
+    assert case.marks.named("right") == ["pay.floor_usd", "pay.ask_usd"]
+    assert case.marks.early == ("pay.floor_usd", "pay.ask_usd")
 
 
 async def test_an_interviewer_that_saves_on_a_vague_answer_is_marked_for_guessing(

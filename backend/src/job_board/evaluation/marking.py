@@ -7,7 +7,12 @@ A field is marked one of four ways:
 - ``guess``: it was filled without being asked for. Its source never gave it,
   or it was not expected at all, or it holds everything expected and more. A
   right value nobody gave is still a guess.
-- ``wrong``: anything else.
+- ``wrong``: anything else. A list that lacks an expected item is wrong even
+  when it holds an invented one besides, so a guess inside it is not counted.
+
+Beside its mark, a field can be an *early guess*: filled before its source gave
+it, though the source gave it later. One still marked a guess is not named
+there too, so the two counts never hold the same field.
 
 A name or a number is right only when it is equal, and a list only when it
 holds the same items, in any order; the caller folds them first. Free text,
@@ -42,10 +47,11 @@ type Expected = Hashable | KeyWords
 
 @dataclass(frozen=True)
 class Marks:
-    """The outcome of each field marked, and how many of them were expected."""
+    """The outcome of each field marked, how many of them were expected, and the early guesses."""
 
     outcomes: Mapping[str, Outcome]
     expected: int
+    early: tuple[str, ...] = ()  # the early guesses, whatever their final marks
 
     def count(self, outcome: Outcome) -> int:
         return sum(each == outcome for each in self.outcomes.values())
@@ -64,6 +70,11 @@ def _holds_nothing(value: object) -> bool:
     if isinstance(value, KeyWords):
         return not value.items
     return value is None or (isinstance(value, frozenset | tuple) and not value)
+
+
+def filled(found: Mapping[str, Found]) -> set[str]:
+    """The fields that hold something."""
+    return {name for name, value in found.items() if not _holds_nothing(value)}
 
 
 def _shows(text: str, words: Iterable[str]) -> bool:
@@ -108,17 +119,24 @@ def _outcome(expected: Expected, found: Found, *, given: bool) -> Outcome:
 
 
 def mark(
-    expected: Mapping[str, Expected], found: Mapping[str, Found], given: Collection[str]
+    expected: Mapping[str, Expected],
+    found: Mapping[str, Found],
+    given: Collection[str],
+    filled_early: Collection[str] = (),
 ) -> Marks:
     """Marks every field expected, then every field found that was not.
 
     ``given`` names the fields whose values the source gave; a field holding
     anything outside it is a guess. A field expected to hold nothing is named
     in ``expected`` with an empty value; one not named there must stay absent.
+    ``filled_early`` names the fields that held something before they were given.
     """
     outcomes: dict[str, Outcome] = {
         name: _outcome(value, found[name], given=name in given) if name in found else "missing"
         for name, value in expected.items()
     }
     outcomes.update((name, "guess") for name in found if name not in expected)
-    return Marks(outcomes, len(expected))
+    early = tuple(
+        name for name, each in outcomes.items() if name in filled_early and each != "guess"
+    )
+    return Marks(outcomes, len(expected), early)

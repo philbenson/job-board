@@ -6,7 +6,7 @@ from job_board.evaluation.report import Case, report
 ALL_RIGHT = Case("first", Marks({"a": "right", "b": "right"}, 2), {"tries": 3, "ended": "done"})
 MIXED = Case(
     "second",
-    Marks({"a": "missing", "b": "wrong", "c": "guess", "d": "guess"}, 3),
+    Marks({"a": "missing", "b": "wrong", "c": "guess", "d": "guess"}, 3, early=("b",)),
     {"tries": 4, "ended": "gave up"},
 )
 
@@ -14,15 +14,16 @@ MIXED = Case(
 def test_a_line_per_case_and_one_overall_then_what_went_wrong_the_worst_first() -> None:
     assert report([ALL_RIGHT, MIXED]) == "\n".join(
         [
-            "         fields right   guesses  tries  ended",
-            "first    2 of 2 (100%)  0        3      done",
-            "second   0 of 3 (0%)    2        4      gave up",
-            "overall  2 of 5 (40%)   2        7      1 done, 1 gave up",
+            "         fields right   guesses  early guesses  tries  ended",
+            "first    2 of 2 (100%)  0        0              3      done",
+            "second   0 of 3 (0%)    2        1              4      gave up",
+            "overall  2 of 5 (40%)   2        1              7      1 done, 1 gave up",
             "",
             "second",
             "  guess: c, d",
             "  wrong: b",
             "  missing: a",
+            "  guessed early: b",
         ]
     )
 

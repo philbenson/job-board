@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from job_board.database import make_sessionmaker
 from job_board.evaluation.data_set import Row
-from job_board.evaluation.marking import mark
+from job_board.evaluation.marking import filled, mark
 from job_board.evaluation.person import MadeUpPerson
 from job_board.evaluation.player import Chooser, NoChoice, Player
 from job_board.evaluation.profile_fields import expected_fields, found_fields
@@ -28,6 +28,7 @@ from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.interview.graph import (
     Context,
     InterviewGraph,
+    InterviewState,
     build_interview_graph,
     profile_json,
     start_input,
@@ -51,6 +52,7 @@ class Interviewed:
 
     profile: Profile
     given: frozenset[str]  # the profile fields the person's answers gave
+    filled_early: frozenset[str]  # those that held something before any answer gave them
     questions: int  # how often the person had to answer, the same question again included
     ended: str  # FINISHED, AT_THE_LIMIT, or FAILED and why
 
@@ -100,20 +102,33 @@ class Interviews:
         """
         player = Player(person, choose)
         questions = 0
+        filled_early: set[str] = set()
         async with self._person() as (person_id, thread_id, run_id):
             config = thread_config(thread_id)
             context = Context(person_id, run_id, interviewer, self.sessionmaker)
+
+            async def saved() -> Profile:
+                stored = await profile_json(self.sessionmaker, person_id)
+                return Profile.model_validate_json(stored)
+
             resume = checked_resume_text(person.resume)  # as the service takes a saved one
             step = start_input(resume, await profile_json(self.sessionmaker, person_id))
-            try:
+
+            async def take_turn(step: InterviewState | Command[str]) -> None:
+                # The interviewer saves only while it has its turn, so a look
+                # after each one sees a field filled before its answer came.
                 await self.graph.ainvoke(step, config, context=context)
+                filled_early.update(filled(found_fields(await saved())) - player.given)
+
+            try:
+                await take_turn(step)
                 while (snapshot := await self.graph.aget_state(config)).next:
                     questions += 1
                     if is_notice(snapshot.values["messages"][-1]):
                         answer = player.say_again()
                     else:
                         answer = await player.answer(snapshot.interrupts[0].value)
-                    await self.graph.ainvoke(Command(resume=answer), config, context=context)
+                    await take_turn(Command(resume=answer))
                 ended = FINISHED if snapshot.values["ended"] == "finished" else AT_THE_LIMIT
             except anthropic.APIError as error:
                 ended = FAILED + failure_reason(error)[0]
@@ -121,9 +136,9 @@ class Interviews:
                 ended = FAILED + error.code
             except NoChoice:
                 ended = FAILED + "no answer was picked"
-            stored = await profile_json(self.sessionmaker, person_id)
+            profile = await saved()
         return Interviewed(
-            Profile.model_validate_json(stored), frozenset(player.given), questions, ended
+            profile, frozenset(player.given), frozenset(filled_early), questions, ended
         )
 
 
@@ -144,7 +159,12 @@ def marked(person: MadeUpPerson, interviewed: Interviewed) -> Case:
     """The interview as a line of the report."""
     return Case(
         person.slug,
-        mark(expected_fields(person), found_fields(interviewed.profile), interviewed.given),
+        mark(
+            expected_fields(person),
+            found_fields(interviewed.profile),
+            interviewed.given,
+            interviewed.filled_early,
+        ),
         {"questions": interviewed.questions, "ended": interviewed.ended},
     )
 

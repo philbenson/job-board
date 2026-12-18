@@ -296,7 +296,12 @@ def test_it_makes_the_data_set_and_one_experiment_with_the_marks_on_each_trace(
         }
         questions = scores.pop("questions")
         assert questions >= len(person.answers)
-        assert scores == {"fields_right": 1.0, "guesses": 0, "ended": "finished"}
+        assert scores == {
+            "fields_right": 1.0,
+            "guesses": 0,
+            "early_guesses": 0,
+            "ended": "finished",
+        }
     assert all(each["session_id"] == experiment["id"] for each in langsmith.feedback)
 
 

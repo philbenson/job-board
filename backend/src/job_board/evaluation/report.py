@@ -44,14 +44,15 @@ def _table(rows: Sequence[Sequence[str]]) -> list[str]:
 
 
 def report(cases: Sequence[Case]) -> str:
-    """The table of ``cases``, at least one, then a line for each case not wholly right."""
+    """The table of ``cases``, at least one, then a line for each thing that went wrong in each."""
     measures = list(cases[0].measures)
-    rows = [["", "fields right", "guesses", *measures]]
+    rows = [["", "fields right", "guesses", "early guesses", *measures]]
     rows += [
         [
             case.name,
             _fields_right(case.marks.count("right"), case.marks.expected),
             str(case.marks.count("guess")),
+            str(len(case.marks.early)),
             *(str(case.measures[measure]) for measure in measures),
         ]
         for case in cases
@@ -64,6 +65,7 @@ def report(cases: Sequence[Case]) -> str:
                 sum(case.marks.expected for case in cases),
             ),
             str(sum(case.marks.count("guess") for case in cases)),
+            str(sum(len(case.marks.early) for case in cases)),
             *(_overall([case.measures[measure] for case in cases]) for measure in measures),
         ]
     )
@@ -74,6 +76,8 @@ def report(cases: Sequence[Case]) -> str:
             for outcome in _NOT_RIGHT
             if (names := case.marks.named(outcome))
         ]
+        if case.marks.early:
+            problems.append(f"guessed early: {', '.join(case.marks.early)}")
         if problems:
             lines += ["", case.name, *(f"{_GAP}{problem}" for problem in problems)]
     return "\n".join(lines)

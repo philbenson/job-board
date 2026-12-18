@@ -2,7 +2,7 @@
 
 import pytest
 
-from job_board.evaluation.marking import Expected, Found, KeyWords, Marks, Outcome, mark
+from job_board.evaluation.marking import Expected, Found, KeyWords, Marks, Outcome, filled, mark
 
 
 def outcome(expected: Expected, found: Found, *, given: bool = True) -> Outcome:
@@ -94,6 +94,18 @@ def test_the_share_right_is_out_of_the_fields_expected_and_guesses_are_counted_a
     assert marks.named("guess") == ["d", "e"]
     assert marks.expected == 4
     assert marks.share_right == 0.25
+
+
+def test_an_early_guess_stands_beside_the_mark_and_one_still_a_guess_is_not_counted_twice() -> None:
+    expected = {"a": 1, "b": 2, "c": 3, "d": 4}
+    marks = mark(expected, {"a": 1, "b": 9, "c": 3, "d": 4}, {"a", "b", "d"}, {"c", "b", "a"})
+    assert marks.outcomes == {"a": "right", "b": "wrong", "c": "guess", "d": "right"}
+    assert marks.early == ("a", "b")
+
+
+def test_a_field_is_filled_when_it_holds_something() -> None:
+    found: dict[str, Found] = {"a": None, "b": frozenset(), "c": (), "d": False, "e": 0, "f": "x"}
+    assert filled(found) == {"d", "e", "f"}
 
 
 def test_nothing_expected_and_nothing_found_is_all_right() -> None:
