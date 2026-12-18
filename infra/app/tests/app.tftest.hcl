@@ -270,25 +270,67 @@ run "functions_match_what_the_code_reads" {
 }
 
 run "alarms_hear_failure_and_silence" {
+  # Each alarm is compared whole, since any one of these, changed, can leave it
+  # in place and deaf.
   assert {
-    condition = (
-      toset([for alarm in aws_cloudwatch_metric_alarm.errors : alarm.dimensions.FunctionName]) == toset(["job-board-fetcher", "job-board-dispatch", "job-board-scoring"])
-      && alltrue([for alarm in aws_cloudwatch_metric_alarm.errors : alarm.metric_name == "Errors" && alarm.treat_missing_data == "notBreaching"])
-    )
-    error_message = "Every function's errors must raise an alarm, and a quiet function must not."
+    condition = {
+      for name, alarm in aws_cloudwatch_metric_alarm.errors :
+      name => "${alarm.namespace} ${alarm.metric_name} of ${join(",", values(alarm.dimensions))}: ${alarm.statistic} ${alarm.comparison_operator} ${alarm.threshold}, missing is ${alarm.treat_missing_data}"
+      } == {
+      fetcher  = "AWS/Lambda Errors of job-board-fetcher: Sum GreaterThanThreshold 0, missing is notBreaching"
+      dispatch = "AWS/Lambda Errors of job-board-dispatch: Sum GreaterThanThreshold 0, missing is notBreaching"
+      scoring  = "AWS/Lambda Errors of job-board-scoring: Sum GreaterThanThreshold 0, missing is notBreaching"
+    }
+    error_message = "Every function's first error must raise an alarm, and a quiet function must not."
+  }
+
+  # An error carries the time its run started, so it can be as old as the longest
+  # run by the time anybody can count it.
+  assert {
+    condition = alltrue([
+      for alarm in aws_cloudwatch_metric_alarm.errors :
+      alarm.period >= 2 * max(aws_lambda_function.fetcher.timeout, aws_lambda_function.dispatch.timeout, aws_lambda_function.scoring.timeout)
+    ])
+    error_message = "The errors alarms must look back at least twice the longest function's timeout, or they miss a run that ran out of time."
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.dead_letter.dimensions.QueueName == "job-board-scoring-dead-letter" && aws_cloudwatch_metric_alarm.dead_letter.threshold == 0 && aws_cloudwatch_metric_alarm.dead_letter.treat_missing_data == "notBreaching"
+    condition = {
+      for alarm in [aws_cloudwatch_metric_alarm.dead_letter] :
+      alarm.alarm_name => "${alarm.namespace} ${alarm.metric_name} of ${join(",", values(alarm.dimensions))}: ${alarm.statistic} ${alarm.comparison_operator} ${alarm.threshold}, missing is ${alarm.treat_missing_data}"
+      } == {
+      job-board-scoring-dead-letter-not-empty = "AWS/SQS ApproximateNumberOfMessagesVisible of job-board-scoring-dead-letter: Maximum GreaterThanThreshold 0, missing is notBreaching"
+    }
     error_message = "Any message in the dead-letter queue must raise an alarm."
+  }
+
+  assert {
+    condition = {
+      for alarm in [aws_cloudwatch_metric_alarm.overdue] :
+      alarm.alarm_name => "${alarm.namespace} ${alarm.metric_name} of ${join(",", values(alarm.dimensions))}: ${alarm.statistic} ${alarm.comparison_operator} ${alarm.threshold}, missing is ${alarm.treat_missing_data}"
+      } == {
+      job-board-scoring-overdue = "AWS/SQS ApproximateAgeOfOldestMessage of job-board-scoring: Maximum GreaterThanThreshold 21600, missing is notBreaching"
+    }
+    error_message = "A message that has waited six hours must raise an alarm, or nothing tells that scoring is no longer started."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.overdue.threshold > 3 * aws_sqs_queue.scoring.visibility_timeout_seconds
+      && aws_cloudwatch_metric_alarm.overdue.threshold < aws_sqs_queue.scoring.message_retention_seconds
+    )
+    error_message = "The wait that raises an alarm must be longer than three tries take, and shorter than the queue keeps a message."
   }
 
   # A function that never ran has no measurement at all, so silence is missing data.
   assert {
-    condition = alltrue([
-      for alarm in aws_cloudwatch_metric_alarm.silence :
-      alarm.metric_name == "Invocations" && alarm.comparison_operator == "LessThanThreshold" && alarm.threshold == 1 && alarm.treat_missing_data == "breaching"
-    ])
+    condition = {
+      for name, alarm in aws_cloudwatch_metric_alarm.silence :
+      name => "${alarm.namespace} ${alarm.metric_name} of ${join(",", values(alarm.dimensions))}: ${alarm.statistic} ${alarm.comparison_operator} ${alarm.threshold}, missing is ${alarm.treat_missing_data}"
+      } == {
+      fetcher  = "AWS/Lambda Invocations of job-board-fetcher: Sum LessThanThreshold 1, missing is breaching"
+      dispatch = "AWS/Lambda Invocations of job-board-dispatch: Sum LessThanThreshold 1, missing is breaching"
+    }
     error_message = "Missing data must count as silence, or a stopped schedule is never noticed."
   }
 
@@ -297,10 +339,24 @@ run "alarms_hear_failure_and_silence" {
     error_message = "Silence means a day and a half for the fetcher and an hour for dispatch."
   }
 
+  # One bad period is enough: waiting for a second would lose a failure that
+  # happens once.
   assert {
     condition = alltrue([
-      for alarm in concat(values(aws_cloudwatch_metric_alarm.errors), values(aws_cloudwatch_metric_alarm.silence), [aws_cloudwatch_metric_alarm.dead_letter]) :
-      alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:job-board-alarms"])
+      for alarm in concat(values(aws_cloudwatch_metric_alarm.errors), [aws_cloudwatch_metric_alarm.dead_letter, aws_cloudwatch_metric_alarm.overdue]) :
+      alarm.evaluation_periods == 1
+    ])
+    error_message = "A failure must raise its alarm the first time it is seen."
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in concat(
+        values(aws_cloudwatch_metric_alarm.errors),
+        values(aws_cloudwatch_metric_alarm.silence),
+        [aws_cloudwatch_metric_alarm.dead_letter, aws_cloudwatch_metric_alarm.overdue],
+      ) :
+      alarm.actions_enabled != false && alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:job-board-alarms"])
     ])
     error_message = "Every alarm must go to the topic that emails the owner."
   }

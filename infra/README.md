@@ -24,7 +24,8 @@ Nothing here is needed to run job-board on your own machine. The web service, th
                           v
                    Anthropic, on that person's own key
 
- Any failure, any message in the dead-letter queue, or silence ---> an email to you
+ Any failure, any message in the dead-letter queue, any message that has waited
+ six hours, or silence ---> an email to you
 ```
 
 ## What each part is for
@@ -42,7 +43,7 @@ There are two Terraform folders, because the deployment needs some things to exi
 | A deploy role | What the workflow becomes inside AWS. GitHub signs a token for each run and AWS checks it, so there is no AWS key to store or leak. Only this repository, on `main`, in the `aws` environment, is trusted. |
 | A limit on roles | The most that any role the workflow creates can do, whatever the workflow asks for. |
 
-**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, six alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's model keys.
+**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's model keys.
 
 **Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values.
 
@@ -61,7 +62,7 @@ The table is for a month of 30 days in `us-east-1`. The lengths of the runs are 
 | [EventBridge Scheduler](https://aws.amazon.com/eventbridge/pricing/) | 30 + 2,880 = 2,910 starts | 14,000,000 | $1.00 a million | $0 |
 | [Queue](https://aws.amazon.com/sqs/pricing/) | Lambda asks the empty queue for work all day. At five askers waiting 20 seconds each, 5 × 3 × 43,200 minutes = 648,000 requests | 1,000,000 | $0.40 a million | $0 |
 | [Images](https://aws.amazon.com/ecr/pricing/) | ten images of about 0.3 GB = 3 GB, less what they share | 0.5 GB, in a new customer's first year | $0.10 a GB | up to $0.30 |
-| [Alarms](https://aws.amazon.com/cloudwatch/pricing/) | 6 | 10 | $0.10 each | $0 |
+| [Alarms](https://aws.amazon.com/cloudwatch/pricing/) | 7 | 10 | $0.10 each | $0 |
 | Logs | a few megabytes | 5 GB | $0.50 a GB | $0 |
 | [Alarm emails](https://aws.amazon.com/sns/pricing/) | a handful | 1,000 | $2.00 for 100,000 | $0 |
 | [Stored secrets](https://aws.amazon.com/systems-manager/pricing/) and [their key](https://aws.amazon.com/kms/pricing/) | 2 secrets, at most a few thousand reads | standard parameters, 20,000 uses of the key | $0.03 for 10,000 uses | $0 |
@@ -222,6 +223,7 @@ The next deployment puts the descriptions back.
 | `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. | That function's log |
 | `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
+| `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
 
 Read the last hours of a log:
 
@@ -236,7 +238,7 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
   --query 'MetricAlarms[].[AlarmName,StateReason]' --output text
 ```
 
-An alarm emails once when it starts ringing, and not again until it has cleared and rung anew.
+An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
 
 ### Emptying the dead-letter queue
 

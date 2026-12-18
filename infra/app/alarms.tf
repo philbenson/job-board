@@ -16,10 +16,16 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   metric_name         = "Errors"
   dimensions          = { FunctionName = each.value }
   statistic           = "Sum"
-  period              = 300
   evaluation_periods  = 1
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
+
+  # The last hour, looked at every minute. Lambda stamps an error with the time
+  # its run started, so a run that ran out of time reports one that is already
+  # fifteen minutes old, and a shorter look back can miss it. It also keeps the
+  # alarm ringing between two failed starts of dispatch, a quarter of an hour
+  # apart: one email for one cause, and not one for every start.
+  period = 3600
 
   # A function that is not running sends nothing, which is no failure. Silence
   # has its own alarm.
@@ -43,6 +49,31 @@ resource "aws_cloudwatch_metric_alarm" "dead_letter" {
 
   # AWS stops measuring a queue that nobody has used for a few hours, and this
   # one should go unused.
+  treat_missing_data = "notBreaching"
+}
+
+# Nothing fails when scoring is no longer started, because its connection to the
+# queue is switched off or it may no longer read the queue. Dispatch goes on
+# sending messages, and each one expires after a day without reaching the
+# dead-letter queue. The only sign is how long they have waited.
+resource "aws_cloudwatch_metric_alarm" "overdue" {
+  alarm_name        = "${aws_sqs_queue.scoring.name}-overdue"
+  alarm_description = "A person has waited six hours to be scored. Either the queue no longer starts scoring, or scoring cannot keep up."
+  alarm_actions     = [local.alarm_topic]
+
+  namespace           = "AWS/SQS"
+  metric_name         = "ApproximateAgeOfOldestMessage"
+  dimensions          = { QueueName = aws_sqs_queue.scoring.name }
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+
+  # Three tries take about four and a half hours, so a message that only keeps
+  # failing is in the dead-letter queue, with that queue's alarm, before this.
+  threshold = 6 * 60 * 60
+
+  # An empty queue has no oldest message.
   treat_missing_data = "notBreaching"
 }
 
