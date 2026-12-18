@@ -113,6 +113,12 @@ run "deploy_role_trusts_one_environment_of_one_repository_on_main" {
     }))
     error_message = "Only the aws environment of this repository, on main, may take the deploy role."
   }
+
+  # A job in another environment gets a token with another subject, which AWS refuses.
+  assert {
+    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n    environment: aws\n")
+    error_message = "The deploy workflow must run in the environment the role trusts."
+  }
 }
 
 run "subject_prefix_refuses_a_wildcard" {
