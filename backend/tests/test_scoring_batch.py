@@ -341,7 +341,7 @@ async def test_rates_nothing_twice_unreadable_replies_included(engine: AsyncEngi
 
 async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    intern = await add_posting(engine, title="Engineer Intern")
+    intern = await add_posting(engine, title="Software Engineer Intern")
     fake = Fake(GOOD)
 
     only_dropped = await run(engine, person, fake)

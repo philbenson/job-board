@@ -1,4 +1,4 @@
-"""Four made-up people and the invented postings their searches should and should not reach.
+"""Five made-up people and the invented postings their searches should and should not reach.
 
 Every person, title and place here is invented, so this measures the rules
 against what they were written for. A saved day of real postings is the better
@@ -108,9 +108,17 @@ CLIENT_SERVICES = Example(
         ("Client Partner", "Boston, MA (Remote)"),
         ("Client Service Representative", "Hoboken, NJ"),
         ("Customer Success Lead", "Remote"),
+        ("Customer Success Architect", "New York, NY"),
+        ("Head of Customer Success Management", "New York, NY"),
+        ("Customer Success Engineer", "New York, NY"),
+        ("Customer Experience Associate", "New York, NY"),
+        ("Customer Experience Specialist", "Remote"),
+        ("Lead, Customer Experience", "Remote"),
+        ("Customer Experience Representative", "New York, NY"),
+        ("Account Management Lead", "New York, NY"),
     ),
     other_titles=(
-        ("Customer Success Engineer", "New York, NY"),
+        ("Customer Experience Designer", "New York, NY"),
         ("Accounting Manager", "New York, NY"),
         ("Account Executive", "New York, NY"),
         ("Software Engineer, Client Platform", "New York, NY"),
@@ -118,6 +126,7 @@ CLIENT_SERVICES = Example(
         ("Accounts Payable Clerk", "New York, NY"),
         ("Social Services Coordinator", "New York, NY"),
         ("Customer Support Representative", "New York, NY"),
+        ("Customer Support Specialist", "Remote"),
         ("Patient Care Technician", "New York, NY"),
         ("Success Coach", "New York, NY"),
         ("Data Analyst", "Remote"),
@@ -163,9 +172,13 @@ IMPLEMENTATION_MANAGER = Example(
         ("Implementations Manager", "Remote"),
         ("Implementation Analyst", "Remote - US"),
         ("Customer Onboarding Lead", "US Remote"),
+        ("Implementation Engineer", "Remote"),
+        ("Post-Implementation Consultant", "Remote"),
+        ("Onboarding Coordinator", "Remote - US"),
+        ("Client Onboarding Associate", "Remote"),
     ),
     other_titles=(
-        ("Implementation Engineer", "Remote"),
+        ("Systems Engineer", "Remote"),
         ("Project Manager", "Remote"),
         ("Product Manager", "Remote"),
         ("Engineering Manager", "Remote"),
@@ -219,6 +232,11 @@ BACK_END_ENGINEER = Example(
         ("Software Engineers, All Levels", "Remote - Springfield"),
     ),
     other_titles=(
+        ("Machine Learning Engineer", "Boston, MA"),
+        ("Data Engineer", "Boston, MA"),
+        ("Support Engineer", "Boston, MA"),
+        ("Technical Staff Recruiter", "Boston, MA"),
+        ("Engineer in Training", "Boston, MA"),
         ("Customer Success Engineer", "Boston, MA"),
         ("Sales Engineer", "Boston, MA"),
         ("Mechanical Engineer", "Boston, MA"),
@@ -249,9 +267,54 @@ BACK_END_ENGINEER = Example(
     ),
 )
 
+# The same work under its other names, and two ways of naming it by the level alone.
+STAFF_ENGINEER = Example(
+    document={
+        "target_titles": ["Staff Engineer"],
+        "places": _places(remote=True, states=["MA"]),
+    },
+    kept=(
+        ("Software Engineer", "Remote"),
+        ("Senior Staff Engineer, Payments", "Remote"),
+        ("Founding Engineer, Verticals", "Remote"),
+        ("Engineer II", "Remote"),
+        ("Lead Developer - Storefront", "Remote"),
+        ("Forward Deployed Engineer", "Remote"),
+        ("Site Reliability Engineer", "Remote"),
+        ("Platform Engineer", "Remote"),
+        ("Senior Infrastructure Engineer", "Remote"),
+        ("Cloud Engineer", "Remote"),
+        ("Web Engineer", "Remote"),
+        ("Mobile Engineer", "Remote"),
+        ("Mobile Developer", "Remote"),
+        ("Senior iOS Engineer", "Remote"),
+        ("iOS Developer", "Remote"),
+        ("Android Engineer", "Remote"),
+        ("Android Developer", "Remote"),
+        ("Member of Technical Staff, Inference", "Remote"),
+        ("Senior Java Engineer", "Remote"),
+        ("Python Engineer", "Remote"),
+        ("Go Developer", "Remote"),
+        ("Ruby Developer", "Remote"),
+    ),
+    other_titles=(
+        ("Sales Engineer", "Remote"),
+        ("Security Engineer", "Remote"),
+        ("Mechanical Engineer", "Remote"),
+        ("Staff Accountant", "Remote"),
+        ("Customer Support Engineer", "Remote"),
+        ("Machine Learning Engineer", "Remote"),
+        ("Data Engineer", "Remote"),
+        ("Engineering Manager", "Remote"),
+        ("Curriculum Developer", "Remote"),
+    ),
+    other_places=(("Software Engineer", "Remote - Texas"),),
+)
+
 EXAMPLES = {
     "operations coordinator": OPERATIONS_COORDINATOR,
     "client services": CLIENT_SERVICES,
     "implementation manager": IMPLEMENTATION_MANAGER,
     "back-end engineer": BACK_END_ENGINEER,
+    "staff engineer": STAFF_ENGINEER,
 }

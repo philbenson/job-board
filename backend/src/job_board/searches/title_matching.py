@@ -5,7 +5,9 @@ any order and anywhere, so "Coordinator, Operations" is an operations
 coordinator. Level words are ignored, spellings of one word are one word, and a
 searched title that belongs to a family searches for the whole family. A
 searched title of one word ("Engineer") is broad, and matches only in the part
-of a title that names the role, never in a team's name.
+of a title that names the role, never in a team's name. With a level beside it
+("Staff Engineer") it is software work, the family it names: to search for, and
+to find.
 
 A person may type a remark, or several titles as one. Of what they typed, the
 text in brackets is left out, and what a slash, a bar, a semicolon or the word
@@ -20,8 +22,7 @@ person who searches for a narrow title of a family ("Python Back-End Engineer")
 is sent all of it.
 
 What this misses: a title that names the work in none of a family's words
-("Happiness Hero"), or leaves the kind of work out ("Senior Engineer,
-Payments" for a software engineer), unless the person lists such a title too.
+("Happiness Hero"), unless the person lists such a title too.
 """
 
 import re
@@ -56,12 +57,14 @@ _SPELLINGS = {
     "coordinators": "coordinator",
     "specialists": "specialist",
     "implementations": "implementation",
+    "post-implementation": "implementation",
 }
 
 # Words that only ever say how senior a role is.
 _LEVELS = frozenset(
     {
         *("senior", "junior", "mid", "mid-level", "midlevel", "entry-level", "intermediate"),
+        "founding",
         *("i", "ii", "iii", "iv", "v", "1", "2", "3", "4", "5", "l1", "l2", "l3", "l4", "l5"),
     }
 )
@@ -108,7 +111,31 @@ def _titles_in(typed: str) -> list[str]:
     return named or parts
 
 
-_FAMILIES = tuple(tuple(_without_levels(title) for title in family.titles) for family in FAMILIES)
+def _has_a_level(title: str) -> bool:
+    return not (_LEVELS | _LEVELS_AT_AN_END).isdisjoint(_spelled(title))
+
+
+@dataclass(frozen=True)
+class _FamilyWords:
+    """A family's titles, as the words to look for."""
+
+    titles: frozenset[frozenset[str]]
+    with_a_level: frozenset[frozenset[str]]
+
+    def holds(self, title: str, named: frozenset[str]) -> bool:
+        """Whether ``title``, whose words without its level are ``named``, is of this family."""
+        return any(member <= named for member in self.titles) or (
+            named in self.with_a_level and _has_a_level(title)
+        )
+
+
+_FAMILIES = tuple(
+    _FamilyWords(
+        frozenset(_without_levels(title) for title in family.titles),
+        frozenset(frozenset({word}) for word in family.with_a_level),
+    )
+    for family in FAMILIES
+)
 
 
 @dataclass(frozen=True)
@@ -116,6 +143,8 @@ class TitleSearch:
     """Every title a person searches for, as the words a posting's title must hold."""
 
     searched: frozenset[frozenset[str]]
+    # Found only where they are all a title's role says beside its level.
+    whole_roles: frozenset[frozenset[str]] = frozenset()
 
     def finds(self, title: str) -> bool:
         """Whether a posting's title is one of them.
@@ -129,18 +158,23 @@ class TitleSearch:
         return any(
             searched <= (in_the_role if len(searched) == 1 else anywhere)
             for searched in self.searched
-        )
+        ) or (bool(self.whole_roles) and _without_levels(role_part(title)) in self.whole_roles)
 
 
 def title_search(typed: Iterable[str]) -> TitleSearch:
     """The search for the titles a person typed: each one, and the families they belong to."""
     searched: set[frozenset[str]] = set()
+    whole_roles: set[frozenset[str]] = set()
     for title in (title for each in typed for title in _titles_in(each)):
         named = _without_levels(title)
         if not named:  # nothing but signs: no word to look for
             continue
-        searched.add(named)
-        for family in _FAMILIES:
-            if any(member <= named for member in family):
-                searched.update(family)
-    return TitleSearch(frozenset(searched))
+        families = [family for family in _FAMILIES if family.holds(title, named)]
+        for family in families:
+            searched.update(family.titles)
+            whole_roles.update(family.with_a_level)
+        # "Staff Engineer" is in its family by that one word, which alone would
+        # search for every engineer there is.
+        if named not in whole_roles or not _has_a_level(title):
+            searched.add(named)
+    return TitleSearch(frozenset(searched), frozenset(whole_roles))

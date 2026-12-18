@@ -111,6 +111,26 @@ def test_a_title_typed_with_more_words_still_needs_them(typed: str, title: str) 
     assert outside(titles_only(typed), title) == "title"
 
 
+@pytest.mark.parametrize(
+    "typed", ["Principal Engineer", "Developer II", "Senior Software Engineer"]
+)
+def test_a_level_before_engineer_or_developer_searches_for_software_work(typed: str) -> None:
+    profile = titles_only(typed)
+    for title in ("Backend Engineer", "Staff Engineer, Payments", "Engineer", "Senior Developer"):
+        assert outside(profile, title) is None
+    assert outside(profile, "Sales Engineer") == "title"
+    assert outside(profile, "Business Developer") == "title"
+
+
+def test_engineer_alone_stays_every_kind_of_engineer() -> None:
+    assert outside(titles_only("Engineer"), "Sales Engineer") is None
+    assert outside(titles_only("Engineers"), "Sales Engineer") is None
+
+
+def test_a_bare_level_and_engineer_is_no_other_familys_work() -> None:
+    assert outside(titles_only("Implementation Engineer"), "Staff Engineer, Payments") == "title"
+
+
 def test_searches_for_nearby_titles_as_for_target_titles() -> None:
     profile = titles_only("Data Analyst", nearby=("Onboarding Manager",))
     assert outside(profile, "Implementation Specialist") is None

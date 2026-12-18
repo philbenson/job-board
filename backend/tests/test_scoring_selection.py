@@ -107,10 +107,10 @@ async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEn
     person = await add_person(engine, "sales")
     oldest = await add_posting(engine, "Platform Engineer", day=0)
     middle = await add_posting(engine, "Staff Engineer, Sales", day=1)
-    sales = await add_posting(engine, "Sales Engineer", day=2)
+    sales = await add_posting(engine, "Sales Software Engineer", day=2)
     newest = await add_posting(engine, "Backend Engineer", day=3)
     # Past the batch's end, and still recorded: every open posting is judged.
-    intern = await add_posting(engine, "Engineer Intern", day=-1)
+    intern = await add_posting(engine, "Software Engineer Intern", day=-1)
 
     assert await select(engine, person, limit=2) == [newest, middle]
     assert await dropped(engine, person) == {
@@ -160,8 +160,8 @@ async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(
     engine: AsyncEngine,
 ) -> None:
     person, other = await add_person(engine, "sales", "lead"), await add_person(engine, "sales")
-    sales = await add_posting(engine, "Sales Engineer", day=2)
-    lead = await add_posting(engine, "Lead Sales Engineer", day=1)
+    sales = await add_posting(engine, "Sales Software Engineer", day=2)
+    lead = await add_posting(engine, "Lead Sales Software Engineer", day=1)
     await select(engine, person)
     await select(engine, other)
     first_dropped = await run(
@@ -195,7 +195,7 @@ async def test_a_change_to_the_profile_lets_a_posting_back(engine: AsyncEngine) 
 
 async def test_a_scored_posting_is_never_dropped_after_the_fact(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    posting = await add_posting(engine, "Sales Engineer")
+    posting = await add_posting(engine, "Sales Software Engineer")
     await run(
         engine,
         "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
@@ -212,7 +212,7 @@ async def test_a_scored_posting_is_never_dropped_after_the_fact(engine: AsyncEng
 
 async def test_a_closed_posting_leaves_the_record(engine: AsyncEngine) -> None:
     person = await add_person(engine, "sales")
-    posting = await add_posting(engine, "Sales Engineer")
+    posting = await add_posting(engine, "Sales Software Engineer")
     await select(engine, person)
     assert posting in await dropped(engine, person)
 
@@ -232,8 +232,8 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
         engine,
         "INSERT INTO postings (source, board, external_id, title, location, url, "
         "source_updated_at, first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number, "
-        "'Sales Engineer', 'Building ' || number, 'https://boards.example.com/1', now(), now(), "
-        "now() "
+        "'Sales Software Engineer', 'Building ' || number, 'https://boards.example.com/1', "
+        "now(), now(), now() "
         "FROM generate_series(1, :many) AS number",
         many=many,
     )
