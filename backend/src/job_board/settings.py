@@ -2,6 +2,7 @@ import base64
 import binascii
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Self
 from urllib.parse import urlsplit
 
@@ -57,6 +58,9 @@ REGION_REFUSAL = (
 BUCKET_REFUSAL = (
     "S3_BUCKET must be 3 to 63 lowercase letters, digits, dots and hyphens, "
     "starting and ending with a letter or digit"
+)
+PAGES_REFUSAL = (
+    "PAGES_DIRECTORY must be the folder of the front end's build, the one that holds index.html"
 )
 # Plain http would send the credentials' signatures and every resume in the
 # clear; on this machine it reaches only a local store, which the tests run.
@@ -219,12 +223,17 @@ class Settings(ScoringSettings):
     s3_access_key_id: SecretStr | None = None
     s3_secret_access_key: SecretStr | None = None
 
+    # The front end's build, which pages.py serves beside the API; optional,
+    # since in development the front end's own server serves the pages.
+    pages_directory: Path | None = None
+
     @field_validator(
         "s3_endpoint_url",
         "s3_region",
         "s3_bucket",
         "s3_access_key_id",
         "s3_secret_access_key",
+        "pages_directory",
         mode="before",
     )
     @classmethod
@@ -260,6 +269,15 @@ class Settings(ScoringSettings):
     def _bucket_name(cls, value: str | None) -> str | None:
         if value is not None and BUCKET_NAME.fullmatch(value) is None:
             raise ValueError(BUCKET_REFUSAL)
+        return value
+
+    @field_validator("pages_directory")
+    @classmethod
+    def _holds_the_first_page(cls, value: Path | None) -> Path | None:
+        # Looked at here, at start, so an image built without its pages stops
+        # the service instead of answering every visitor that nothing is there.
+        if value is not None and not (value / "index.html").is_file():
+            raise ValueError(PAGES_REFUSAL)
         return value
 
     @model_validator(mode="after")
