@@ -38,6 +38,29 @@ def test_reaches_the_postings_each_made_up_person_wants(
 
 
 @pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("VP, Sales", "Vice President of Sales"),
+        ("HR Generalist", "Generalist, Human Resources"),
+        ("AE, Healthcare", "Account Executive - Healthcare"),
+        ("SWE", "Software Engineer"),
+        ("Data Analyst", "Data Analysts"),
+        ("Legal Associate", "Legal Associates"),
+        ("Tax Consultant", "Tax Consultants"),
+        ("Sales Lead", "Sales Leads"),
+        ("Sales Representative", "Sales Representatives"),
+        ("Legal Assistant", "Legal Assistants"),
+        ("Benefits Administrator", "Benefits Administrators"),
+        ("Talent Partner", "Talent Partners"),
+        ("Crew Member", "Crew Members"),
+    ],
+)
+def test_one_spelling_of_a_title_finds_the_other(one: str, other: str) -> None:
+    assert outside(titles_only(one), other) is None
+    assert outside(titles_only(other), one) is None
+
+
+@pytest.mark.parametrize(
     ("searched", "title"),
     [
         ("Senior Data Analyst", "Data Analyst"),

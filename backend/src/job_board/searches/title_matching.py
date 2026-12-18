@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from job_board.searches.title_families import FAMILIES
 from job_board.titles import role_part, words
 
-# Spellings of one word. The two-word ones are read before the single words.
+# Spellings of one thing. The two-word ones are read before the single words.
 _PAIRS = {
     ("back", "end"): "backend",
     ("front", "end"): "frontend",
@@ -51,10 +51,23 @@ _SPELLINGS = {
     "mgr": "manager",
     "sr": "senior",
     "jr": "junior",
-    "engineers": "engineer",
-    "developers": "developer",
-    "managers": "manager",
+    "vp": "vice president",
+    "hr": "human resources",
+    "ae": "account executive",
+    "swe": "software engineer",
+    "administrators": "administrator",
+    "analysts": "analyst",
+    "assistants": "assistant",
+    "associates": "associate",
+    "consultants": "consultant",
     "coordinators": "coordinator",
+    "developers": "developer",
+    "engineers": "engineer",
+    "leads": "lead",
+    "managers": "manager",
+    "members": "member",
+    "partners": "partner",
+    "representatives": "representative",
     "specialists": "specialist",
     "implementations": "implementation",
     "post-implementation": "implementation",
@@ -80,13 +93,13 @@ _BETWEEN_TITLES = re.compile(r"[/|;]|\bor\b", re.IGNORECASE)
 
 
 def _spelled(title: str) -> tuple[str, ...]:
-    """The title's words with each spelling of one word made the same."""
+    """The title's words with every spelling of one thing made the same: "VP" is two words."""
     found: list[str] = []
     for word in words(title):
         if found and (joined := _PAIRS.get((found[-1], word))):
             found[-1] = joined
         else:
-            found.append(_SPELLINGS.get(word, word))
+            found.extend(_SPELLINGS.get(word, word).split())
     return tuple(found)
 
 
