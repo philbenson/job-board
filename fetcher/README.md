@@ -24,7 +24,7 @@ The three name things differently, and each leaves something out:
 | `location` | one place, as written | every place, parted by `; ` | every place, parted by `; ` |
 | `first_published_at` | when it was first published | when the posting was made, which can be long before it was published | when it was last published, so a posting taken down and put back looks new |
 | `source_updated_at` | when it last changed | not given | not given |
-| `pay_summary` | not given | the range, as `EUR 62000 to 74500 per year`, where the company fills it in | the board's own summary, as the company words it |
+| `pay_summary` | not given | the range, as `EUR 62000 to 74500 per year`, where the company fills it in, or else the start of its own words on pay | the board's own summary, as the company words it |
 | `workplace` | not given | `remote`, `hybrid` or `on-site` | `remote`, `hybrid` or `on-site` |
 
 Lever gives a description in parts; they are stored as one string of HTML, the opening first, then each list under its heading, then the closing words and the words on pay. Greenhouse's and Ashby's descriptions come whole.

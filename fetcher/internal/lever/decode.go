@@ -4,12 +4,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
+
+// maxPayWords is how much of a company's own words on pay stands as the pay, in
+// characters. The whole of them is in the description.
+const maxPayWords = 300
 
 // job is the part of one posting in the API's list that the fetcher reads;
 // every other field is ignored.
@@ -24,18 +29,21 @@ type job struct {
 	} `json:"categories"`
 	WorkplaceType string `json:"workplaceType"`
 	SalaryRange   struct {
-		Min      json.Number `json:"min"`
-		Max      json.Number `json:"max"`
-		Currency string      `json:"currency"`
-		Interval string      `json:"interval"`
+		// Raw, so that a bound written another way costs the bound and not the
+		// whole board.
+		Min      json.RawMessage `json:"min"`
+		Max      json.RawMessage `json:"max"`
+		Currency string          `json:"currency"`
+		Interval string          `json:"interval"`
 	} `json:"salaryRange"`
 	Description string `json:"description"` // HTML, the opening included
 	Lists       []struct {
 		Text    string `json:"text"`    // plain text
 		Content string `json:"content"` // HTML, the items without a list around them
 	} `json:"lists"`
-	Additional        string `json:"additional"`        // HTML
-	SalaryDescription string `json:"salaryDescription"` // HTML
+	Additional             string `json:"additional"`             // HTML
+	SalaryDescription      string `json:"salaryDescription"`      // HTML
+	SalaryDescriptionPlain string `json:"salaryDescriptionPlain"` // the same without its tags
 }
 
 // Decode reads a board's feed and checks every posting in it. An empty list is
@@ -101,14 +109,16 @@ func (j job) content() string {
 }
 
 // pay is the range in words, "EUR 62000 to 74500.5 per year", the numbers as
-// the feed writes them. One bound alone says which it is, and no bound is no
-// pay.
+// the feed writes them. One bound alone says which it is. With no bound it is
+// the start of the company's own words on pay, on one line: they also close
+// the description, where a reader of a long one may never come to them.
 func (j job) pay() string {
-	lowest, highest := j.SalaryRange.Min.String(), j.SalaryRange.Max.String()
+	lowest, highest := amountOf(j.SalaryRange.Min), amountOf(j.SalaryRange.Max)
 	var before, amount string
 	switch {
 	case lowest == "" && highest == "":
-		return ""
+		words := []rune(strings.Join(strings.Fields(feed.WithoutNUL(j.SalaryDescriptionPlain)), " "))
+		return string(words[:min(len(words), maxPayWords)])
 	case lowest == "":
 		before, amount = "up to ", highest
 	case highest == "":
@@ -121,6 +131,16 @@ func (j job) pay() string {
 	// The interval reads "per-year-salary" or "per-hour-wage".
 	interval := strings.TrimSuffix(strings.TrimSuffix(j.SalaryRange.Interval, "-salary"), "-wage")
 	return before + strings.TrimSpace(j.SalaryRange.Currency+" "+amount) + " " + strings.ReplaceAll(interval, "-", " ")
+}
+
+// amountOf is a bound as the feed writes it, or nothing unless it is a number
+// above zero: nobody offers zero, so it stands for a bound left out.
+func amountOf(bound json.RawMessage) string {
+	amount, err := strconv.ParseFloat(string(bound), 64)
+	if err != nil || amount <= 0 {
+		return ""
+	}
+	return string(bound)
 }
 
 // workplace reads both spellings of on-site: the API's documentation gives
