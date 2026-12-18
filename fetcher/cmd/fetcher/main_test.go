@@ -9,12 +9,16 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/lever"
+	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
@@ -22,23 +26,39 @@ func TestMain(m *testing.M) {
 	testdb.Main(m)
 }
 
-// feed serves the fixture for every board but "larkspur", which answers 502.
-func feed(t *testing.T) greenhouse.Client {
+// feeds serves each source's fixture for every board but "larkspur", which
+// answers 502. One address stands in for all three, since their paths differ.
+func feeds(t *testing.T) sources.Clients {
 	t.Helper()
-	fixture, err := os.ReadFile("../../internal/greenhouse/testdata/board.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/larkspur/") {
-			http.Error(w, "oops", http.StatusBadGateway)
-			return
+	fixture := func(source string) []byte {
+		body, err := os.ReadFile("../../internal/" + source + "/testdata/board.json")
+		if err != nil {
+			t.Fatal(err)
 		}
-		_, _ = w.Write(fixture)
-	}))
+		return body
+	}
+	mux := http.NewServeMux()
+	for path, body := range map[string][]byte{
+		"/v1/boards/{board}/jobs":        fixture("greenhouse"),
+		"/v0/postings/{board}":           fixture("lever"),
+		"/posting-api/job-board/{board}": fixture("ashby"),
+	} {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if r.PathValue("board") == "larkspur" {
+				http.Error(w, "oops", http.StatusBadGateway)
+				return
+			}
+			_, _ = w.Write(body)
+		})
+	}
+	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { emptyTables(t) })
-	return greenhouse.Client{BaseURL: server.URL}
+	return sources.Clients{
+		Greenhouse: greenhouse.Client{BaseURL: server.URL},
+		Lever:      lever.Client{BaseURL: server.URL},
+		Ashby:      ashby.Client{BaseURL: server.URL},
+	}
 }
 
 func emptyTables(t *testing.T) {
@@ -61,7 +81,7 @@ func TestExitsZeroWhenEveryBoardSucceeds(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere,quillfeather",
-	}), &stderr, feed(t))
+	}), &stderr, feeds(t))
 	if code != 0 {
 		t.Errorf("exit code %d, want 0; standard error:\n%s", code, &stderr)
 	}
@@ -71,9 +91,35 @@ func TestExitsOneWhenAnyBoardFails(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "larkspur,ottermere",
-	}), &stderr, feed(t))
+	}), &stderr, feeds(t))
 	if code != 1 {
 		t.Errorf("exit code %d, want 1; standard error:\n%s", code, &stderr)
+	}
+}
+
+func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "ASHBY_BOARDS": "quillfeather", "LEVER_BOARDS": "larkspur,ferry", "GREENHOUSE_BOARDS": "ottermere",
+	}), &stderr, feeds(t))
+	if code != 1 {
+		t.Errorf("exit code %d, want 1", code)
+	}
+
+	var reported []string
+	for line := range strings.Lines(stderr.String()) {
+		if _, report, found := strings.Cut(strings.TrimSpace(line), `msg="board fetched" `); found {
+			reported = append(reported, report)
+		}
+	}
+	want := []string{
+		"source=greenhouse board=ottermere outcome=succeeded seen=3 new=3 closed=0",
+		"source=lever board=larkspur outcome=failed failure=status http_status=502",
+		"source=lever board=ferry outcome=succeeded seen=2 new=2 closed=0",
+		"source=ashby board=quillfeather outcome=succeeded seen=2 new=2 closed=0",
+	}
+	if !slices.Equal(reported, want) {
+		t.Errorf("reported:\n%s\nwant:\n%s", strings.Join(reported, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -81,7 +127,7 @@ func TestExitsTwoWhenTheSettingsAreRefused(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "Not A Token",
-	}), &stderr, feed(t))
+	}), &stderr, feeds(t))
 	if code != 2 {
 		t.Errorf("exit code %d, want 2", code)
 	}
@@ -102,7 +148,7 @@ func TestExitsTwoWhenTheDatabaseCannotBeReached(t *testing.T) {
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL":      fmt.Sprintf("postgresql://job_board:s3cret@127.0.0.1:%d/job_board", port),
 		"GREENHOUSE_BOARDS": "ottermere",
-	}), &stderr, feed(t))
+	}), &stderr, feeds(t))
 	if code != 2 {
 		t.Errorf("exit code %d, want 2", code)
 	}
@@ -127,7 +173,7 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 	code := execute(ctx, environment(map[string]string{
 		"DATABASE_URL":      withParameter(t, testdb.URL(), "search_path", "unmigrated"),
 		"GREENHOUSE_BOARDS": "ottermere",
-	}), &stderr, feed(t))
+	}), &stderr, feeds(t))
 
 	if code != 2 {
 		t.Errorf("exit code %d, want 2; standard error:\n%s", code, &stderr)
@@ -152,7 +198,7 @@ func TestExitsTwoNamingTheCauseWhenTheServerRefusesTheConnection(t *testing.T) {
 			var stderr bytes.Buffer
 			code := execute(context.Background(), environment(map[string]string{
 				"DATABASE_URL": c.databaseURL, "GREENHOUSE_BOARDS": "ottermere",
-			}), &stderr, feed(t))
+			}), &stderr, feeds(t))
 
 			if code != 2 {
 				t.Errorf("exit code %d, want 2", code)
