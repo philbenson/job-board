@@ -16,7 +16,7 @@ It is early. What exists today is the skeleton of the backend and the web app, s
 - PostgreSQL for local development in Docker, with Alembic migrations (so far, the tables of people, of model keys, of profiles, of postings, of fetch runs, of scores, of resumes and of interviews, and those in which the interviewer keeps its steps);
 - a Go command that reads Greenhouse job boards into PostgreSQL once and exits, storing each board whole or not at all and recording every attempt;
 - a React and TypeScript web app that shows whether the service answers, offers sign-in, and once signed in says whether the service recognised the person, lets them save, replace or remove their model key, lets them edit every section of their profile (target titles, nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, pace and rules of their own), each saved on its own, all of them read by scoring except pace, lets them upload, replace or remove their resume, see its size and when it was uploaded, and check, correct and save the text read from it, holds the onboarding interview, which says what is missing before it can start, starts it, shows the conversation with each speaker named, takes each answer, tries a failed turn again and deletes the conversation after asking, beside their profile on a wide screen, the profile showing each section the interviewer saves while keeping any edits not yet saved, and lists their leads: the open postings scored for them, best first, each with its score, its one-line reason and a link to the posting;
-- tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part;
+- tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part, and on every push to `main` for the parts that are deployed together;
 - a check that keeps personal contact details and private names out of this public repository.
 
 Running the fetcher and scoring on a schedule comes next.
@@ -136,7 +136,7 @@ sh tools/install-hooks.sh     # once per clone: run the check on every commit an
 
 ## Deploying
 
-The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the browser never asks another site for anything but sign-in. [`render.yaml`](render.yaml) describes that service and its PostgreSQL database to [Render](https://render.com/), which builds the image from the [`Dockerfile`](Dockerfile).
+The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](render.yaml) describes that service and its PostgreSQL database to [Render](https://render.com/), which builds the image from the [`Dockerfile`](Dockerfile).
 
 | What | Where it runs |
 | --- | --- |
@@ -161,7 +161,7 @@ The blueprint does not start the fetcher or scoring. Each is a command meant for
 
 ### Creating it
 
-1. Fork this repository on GitHub. Render makes the service's address from `name` in `render.yaml`, which is `job-board`; change it there for another address.
+1. Fork this repository on GitHub. Render makes the service's address from `name` in `render.yaml`, which is `job-board`; change it there for another address. In the fork, open the Actions tab and turn workflows on, since GitHub leaves them off in a fork and Render deploys a push only once its checks have passed. Commit there under the no-reply address GitHub gives you (Settings, then Emails): the public-content check fails on any other, and a failing check stops the deploy.
 2. In the Render dashboard choose New, then Blueprint, and connect the repository.
 3. Render asks for the values the blueprint names but does not hold:
 
@@ -174,11 +174,17 @@ The blueprint does not start the fetcher or scoring. Each is a command meant for
    | `MODEL_KEY_ENCRYPTION_KEY` | the key you made above |
    | the five `S3_` values | as under [Running it](#running-it), or leave all five empty |
 
+   Two things about this form have not been seen on a real account: whether it accepts empty `S3_` values, and whether it keeps the line breaks in `CLERK_JWT_KEY`. If it refuses the empty values, type anything into all five, let the first deploy fail, delete the five on the service's Environment page and deploy again. If the service will not start and its log names `CLERK_JWT_KEY`, paste the key again on that page and deploy again.
+
 4. Deploy. Render builds the image, runs `alembic upgrade head` against the new database, starts the service, and sends it visitors once `/api/health` answers.
 5. Look at the address Render gave the service. If it added something to the name, put the real address in `CLERK_AUTHORIZED_PARTIES` and deploy again. While the two differ, the pages load but the service refuses everyone who signs in.
 6. Open the address and sign in with the email you invited. The page says "Signed in" once the service has recognised you. Then save your Anthropic API key and start on your profile.
 
-After that, a push to the connected branch deploys once every check on it has passed. If a migration fails, the deploy stops and the running version stays up. A value changed in `render.yaml` is applied on the next push; the ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages. With a domain of your own, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
+After that, a push to `main` that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
+
+A migration is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If a migration fails, the deploy stops and the old version stays up.
+
+A value changed in `render.yaml` is applied on the next push; the ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages. With a domain of your own, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
 
 ### What it costs
 

@@ -41,7 +41,10 @@ Container image, from the repository root (it serves the pages at `/` and the AP
 - `.dockerignore` lets in only the files it names, so a new file the build needs is added there
 - `uvicorn job_board.pages:create_site --factory` is what it runs; it also needs `PAGES_DIRECTORY`, the folder of the front end's build, which the image sets. `job_board.app:create_app` still serves the API alone, at the root
 - The image's command gives requests 30 seconds at shutdown and the interview's turns get 20 more; `maxShutdownDelaySeconds` in `render.yaml` must stay above the sum
-- `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; CI runs it, and builds, migrates with and runs the image
+- `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; CI runs it only when `render.yaml` or its own workflow changes
+- `.github/workflows/main.yml` calls the backend, frontend and image workflows on every push to `main`; on other branches each runs by its own path filter. A new workflow whose failure must stop a deploy is added there
+- The list of what the image is made of is in `.github/workflows/image.yml` and in `render.yaml`'s `buildFilter`: change both
+- The base images in `Dockerfile` are pinned by digest, Python's twice; `docker buildx imagetools inspect <image>:<tag>` prints the current one
 
 Infrastructure, from `infra/` (Terraform 1.17.3 or a later 1.17; no AWS account needed):
 
