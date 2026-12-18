@@ -1,0 +1,501 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
+import { FilteredOutPanel } from './FilteredOutPanel.tsx'
+
+// Clerk replaced by a stand-in that hands out a session token, so no test
+// reaches Clerk's servers.
+const clerk = vi.hoisted(() => ({
+  getToken: vi.fn<() => Promise<string | null>>(),
+}))
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
+}))
+
+const WORDS = 'GET /api/filters/words'
+const SAVE = 'PUT /api/filters/words'
+const CHECK = 'POST /api/filters/words/preview'
+const DROPPED = 'GET /api/filters/dropped'
+
+const NO_WORDS_LOADED = 'Could not load your words. Reload the page to try again.'
+const SAVED = 'Saved. Your list applies from the next scoring run.'
+const NOT_SAVED = 'Could not save your words; your changes are still here'
+const NOT_CHECKED = 'Could not check your words; your changes are still here'
+const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
+const LOADING_DROPPED = 'Loading the postings filtered out…'
+const DROPPED_NOT_LOADED = 'Could not load the postings filtered out.'
+const DROPPED_NOT_REFRESHED = 'Could not refresh the postings filtered out.'
+const NONE_DROPPED = 'No open posting is filtered out.'
+
+const SALES = {
+  posting_id: 7,
+  title: 'Sales Engineer',
+  company: 'Example Co',
+  url: 'https://boards.example.com/jobs/7',
+  kind: 'word',
+  word: 'sales',
+} satisfies FilteredPosting
+
+const RUBY = {
+  posting_id: 8,
+  title: 'Ruby Engineer',
+  company: 'example-board',
+  url: 'https://boards.example.com/jobs/8',
+  kind: 'language',
+  word: 'Ruby',
+} satisfies FilteredPosting
+
+const JUNIOR = {
+  posting_id: 9,
+  title: 'Junior Engineer',
+  company: 'Example Works',
+  url: 'https://boards.example.com/jobs/9',
+  kind: 'level',
+  word: 'junior',
+} satisfies FilteredPosting
+
+const NOTHING: FilteredPostings = { postings: [], total: 0 }
+
+function answer(status: number, body: unknown): Promise<Response> {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+}
+
+const list = (...words: string[]) => answer(200, { words })
+const postings = (...shown: FilteredPosting[]) =>
+  answer(200, { postings: shown, total: shown.length } satisfies FilteredPostings)
+const preview = (drops: FilteredPostings, lets_back: FilteredPostings) =>
+  answer(200, { drops, lets_back } satisfies FilterPreview)
+const down = () => answer(503, { detail: 'down' })
+
+// A reply the test sends when it chooses, after reading the page meanwhile.
+function laterAnswer(): {
+  reply: Promise<Response>
+  send: (response: Promise<Response>) => void
+} {
+  let send: (response: Promise<Response>) => void = () => {}
+  const reply = new Promise<Response>((resolve) => {
+    send = resolve
+  })
+  return { reply, send }
+}
+
+// Each route answers its requests with its next reply in turn, then never.
+function service(replies: Record<string, Array<() => Promise<Response>>>) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const reply = replies[`${init?.method ?? 'GET'} ${url}`]?.shift()
+    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return {
+    sent: (route: string): unknown[] =>
+      fetchMock.mock.calls
+        .filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === route)
+        .map(([, init]) =>
+          typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+        ),
+  }
+}
+
+function showPage(state: DocumentVisibilityState): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+// Lets settled requests reach the component before the page is read.
+async function settle(): Promise<void> {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+const wordsPart = () => screen.getByRole('region', { name: 'Words that rule a title out' })
+const droppedPart = () => screen.getByRole('region', { name: 'Postings filtered out' })
+
+function wordsShown(): string[] {
+  const shown = within(wordsPart()).queryByRole('list', { name: 'Your words' })
+  return shown === null
+    ? []
+    : within(shown)
+        .getAllByRole('button')
+        .map((button) => (button.getAttribute('aria-label') ?? '').replace('Remove ', ''))
+}
+
+function itemsIn(name: string): string[] {
+  return within(screen.getByRole('list', { name }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent ?? '')
+}
+
+async function opened(): Promise<ReturnType<typeof userEvent.setup>> {
+  const user = userEvent.setup()
+  render(<FilteredOutPanel />)
+  await settle()
+  return user
+}
+
+async function add(user: ReturnType<typeof userEvent.setup>, word: string): Promise<void> {
+  await user.type(screen.getByLabelText('Add a word or phrase'), word)
+  await user.click(screen.getByRole('button', { name: 'Add word' }))
+}
+
+const check = () => screen.getByRole('button', { name: 'Check words' })
+const save = () => screen.getByRole('button', { name: 'Save words' })
+
+beforeEach(() => {
+  clerk.getToken.mockReset()
+  clerk.getToken.mockResolvedValue('header.payload.signature')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the words', () => {
+  it('says it is loading, then lists the saved words', async () => {
+    service({ [WORDS]: [() => list('sales', 'account executive')] })
+
+    render(<FilteredOutPanel />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Filtered out' })).toBeInTheDocument()
+    expect(within(wordsPart()).getByText('Loading your words…')).toBeInTheDocument()
+    await settle()
+    expect(wordsShown()).toEqual(['sales', 'account executive'])
+    expect(screen.queryByText('Loading your words…')).not.toBeInTheDocument()
+  })
+
+  it('says a list nobody has saved is empty', async () => {
+    service({ [WORDS]: [() => list()] })
+
+    await opened()
+
+    expect(within(wordsPart()).getByText('No words yet, so no title is ruled out by one.')).toBeVisible()
+  })
+
+  it('offers no list to change when the saved one could not be read, so none is saved over', async () => {
+    service({ [WORDS]: [down] })
+
+    await opened()
+
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(NO_WORDS_LOADED)
+    expect(screen.queryByLabelText('Add a word or phrase')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save words' })).not.toBeInTheDocument()
+  })
+
+  it('shows what a change would drop and let back, saving nothing', async () => {
+    const sent = service({
+      [WORDS]: [() => list('ruby')],
+      [CHECK]: [
+        () => preview({ postings: [SALES], total: 3 }, { postings: [RUBY], total: 1 }),
+      ],
+    }).sent
+    const user = await opened()
+    await user.click(screen.getByRole('button', { name: 'Remove ruby' }))
+    await add(user, 'sales')
+
+    await user.click(check())
+    await settle()
+
+    expect(sent(CHECK)).toEqual([{ words: ['sales'] }])
+    expect(sent(SAVE)).toEqual([])
+    expect(
+      within(wordsPart()).getByText('This list would drop 3 more postings and let 1 back.'),
+    ).toHaveAttribute('role', 'status')
+    expect(itemsIn('Would be dropped, newest first')).toEqual([
+      'Sales EngineerExample CoThe word sales in this list',
+    ])
+    expect(screen.getByText('Showing the newest 1 of 3.')).toBeVisible()
+    expect(itemsIn('Would come back, newest first')).toEqual([
+      'Ruby Engineerexample-boardAsks for Ruby, which is not in your skills',
+    ])
+  })
+
+  it.each([
+    [{ postings: [SALES], total: 1 }, NOTHING, 'This list would drop 1 more posting.'],
+    [NOTHING, { postings: [SALES], total: 1 }, 'This list would let 1 posting back.'],
+    [NOTHING, NOTHING, NO_CHANGE],
+  ])('says in a line what a check found', async (drops, letsBack, line) => {
+    service({ [WORDS]: [() => list('sales')], [CHECK]: [() => preview(drops, letsBack)] })
+    const user = await opened()
+
+    await user.click(check())
+    await settle()
+
+    expect(within(wordsPart()).getByText(line)).toBeVisible()
+  })
+
+  it('names the saved list as what dropped a posting that would come back', async () => {
+    service({
+      [WORDS]: [() => list('sales')],
+      [CHECK]: [() => preview(NOTHING, { postings: [SALES], total: 1 })],
+    })
+    const user = await opened()
+    await user.click(screen.getByRole('button', { name: 'Remove sales' }))
+
+    await user.click(check())
+    await settle()
+
+    expect(itemsIn('Would come back, newest first')).toEqual([
+      'Sales EngineerExample CoThe word sales in your saved list',
+    ])
+  })
+
+  it('takes a check off the page once the list is changed, since it spoke of another', async () => {
+    service({
+      [WORDS]: [() => list('sales', 'manager')],
+      [CHECK]: [() => preview({ postings: [SALES], total: 1 }, NOTHING)],
+    })
+    const user = await opened()
+    await user.click(check())
+    await settle()
+    expect(screen.getByText('This list would drop 1 more posting.')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+
+    expect(screen.queryByText('This list would drop 1 more posting.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Would be dropped, newest first' })).toBeNull()
+  })
+
+  it('saves the list whole, shows it as stored, and says when it applies', async () => {
+    const sent = service({
+      [WORDS]: [() => list('sales')],
+      [CHECK]: [() => preview({ postings: [SALES], total: 1 }, NOTHING)],
+      [SAVE]: [() => list('sales', 'Account Manager')],
+    }).sent
+    const user = await opened()
+    await add(user, '  Account  Manager ')
+    await user.click(check())
+    await settle()
+
+    await user.click(save())
+    await settle()
+
+    expect(sent(SAVE)).toEqual([{ words: ['sales', 'Account  Manager'] }])
+    expect(wordsShown()).toEqual(['sales', 'Account Manager'])
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+    expect(screen.queryByRole('list', { name: 'Would be dropped, newest first' })).toBeNull()
+  })
+
+  it.each([
+    ['check', check, CHECK, 'Checking…'],
+    ['save', save, SAVE, 'Saving…'],
+  ])('holds the list while a %s is out, keeping focus', async (_name, button, route, line) => {
+    const later = laterAnswer()
+    const sent = service({ [WORDS]: [() => list('sales')], [route]: [() => later.reply] }).sent
+    const user = await opened()
+
+    await user.click(button())
+
+    expect(within(wordsPart()).getByText(line)).toBeVisible()
+    expect(button()).toHaveFocus()
+    expect(button()).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Remove sales' }))
+    await user.click(check())
+    await user.click(save())
+    expect(wordsShown()).toEqual(['sales'])
+    expect(sent(CHECK).length + sent(SAVE).length).toBe(1)
+
+    later.send(down())
+    await settle()
+    expect(button()).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it.each([
+    ['check', check, CHECK, NOT_CHECKED],
+    ['save', save, SAVE, NOT_SAVED],
+  ])('keeps an unsaved change when a %s fails, and says so', async (_name, button, route, line) => {
+    service({ [WORDS]: [() => list('sales')], [route]: [down] })
+    const user = await opened()
+    await add(user, 'manager')
+
+    await user.click(button())
+    await settle()
+
+    expect(within(wordsPart()).getByText(line)).toBeVisible()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+  })
+
+  it.each([
+    ['check', check, CHECK],
+    ['save', save, SAVE],
+  ])("says the service's own rule when it refuses a %s, naming the entry", async (_name, button, route) => {
+    const refusal = {
+      detail: [
+        {
+          type: 'word_unreadable',
+          loc: ['body', 'words', 1],
+          msg: 'A word must have a letter or a number in it',
+        },
+      ],
+    }
+    service({ [WORDS]: [() => list('sales')], [route]: [() => answer(422, refusal)] })
+    const user = await opened()
+    await add(user, '--')
+
+    await user.click(button())
+    await settle()
+
+    expect(
+      within(wordsPart()).getByText('A word must have a letter or a number in it: --'),
+    ).toBeVisible()
+    expect(wordsShown()).toEqual(['sales', '--'])
+  })
+
+  it('refuses a fifty-first word at once, keeping the list', async () => {
+    const full = Array.from({ length: 50 }, (_, number) => `word${number}`)
+    service({ [WORDS]: [() => list(...full)] })
+    const user = await opened()
+
+    await add(user, 'sales')
+
+    expect(within(wordsPart()).getByText('You can list at most 50 words')).toBeVisible()
+    expect(wordsShown()).toEqual(full)
+  })
+})
+
+describe('the postings filtered out', () => {
+  it('says it is loading, then lists each with a link, its company and why', async () => {
+    service({ [DROPPED]: [() => postings(SALES, RUBY, JUNIOR)] })
+
+    render(<FilteredOutPanel />)
+
+    expect(within(droppedPart()).getByRole('status')).toHaveTextContent(LOADING_DROPPED)
+    await settle()
+    expect(within(droppedPart()).getByRole('status')).toBeEmptyDOMElement()
+    expect(itemsIn('Postings filtered out, newest first')).toEqual([
+      'Sales EngineerExample CoThe word sales in your list',
+      'Ruby Engineerexample-boardAsks for Ruby, which is not in your skills',
+      'Junior EngineerExample WorksSays junior, a level below the ones you want',
+    ])
+    const link = screen.getByRole('link', { name: 'Sales Engineer' })
+    expect(link).toHaveAttribute('href', 'https://boards.example.com/jobs/7')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('speaks of words when the entry is a phrase', async () => {
+    service({ [DROPPED]: [() => postings({ ...SALES, word: 'account executive' })] })
+
+    await opened()
+
+    expect(itemsIn('Postings filtered out, newest first')).toEqual([
+      'Sales EngineerExample CoThe words account executive in your list',
+    ])
+  })
+
+  it('says how many there are in all when there are more than shown', async () => {
+    service({ [DROPPED]: [() => answer(200, { postings: [SALES, RUBY], total: 140 })] })
+
+    await opened()
+
+    expect(within(droppedPart()).getByText('Showing the newest 2 of 140.')).toBeVisible()
+  })
+
+  it('says when none is filtered out', async () => {
+    service({ [DROPPED]: [() => postings()] })
+
+    await opened()
+
+    expect(within(droppedPart()).getByText(NONE_DROPPED)).toBeVisible()
+    expect(within(droppedPart()).queryByRole('list')).toBeNull()
+  })
+
+  it('shows markup from a posting as text, and a title as plain text for a script address', async () => {
+    const markup = '<img src=x onerror=alert(1)>'
+    service({
+      [DROPPED]: [
+        () => postings({ ...SALES, title: `Title ${markup}`, url: 'javascript:alert(1)' }),
+      ],
+    })
+
+    await opened()
+
+    const part = within(droppedPart())
+    expect(part.getByRole('listitem').querySelector('img')).toBeNull()
+    expect(part.getByText(`Title ${markup}`)).toBeVisible()
+    expect(part.queryByRole('link')).toBeNull()
+  })
+
+  it('says it could not load them, holds Retry while it asks again, then moves focus to the heading', async () => {
+    const retried = laterAnswer()
+    const sent = service({ [DROPPED]: [down, () => retried.reply] }).sent
+    const user = await opened()
+    expect(within(droppedPart()).getByRole('alert')).toHaveTextContent(DROPPED_NOT_LOADED)
+
+    const retry = within(droppedPart()).getByRole('button', { name: 'Retry' })
+    await user.click(retry)
+    await user.click(retry)
+
+    expect(sent(DROPPED)).toHaveLength(2)
+    expect(retry).toHaveFocus()
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(within(droppedPart()).getByRole('status')).toHaveTextContent(LOADING_DROPPED)
+    retried.send(postings(SALES))
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 3, name: 'Postings filtered out' })).toHaveFocus()
+  })
+
+  it('asks again as the page comes back into view, and keeps the list shown when that fails', async () => {
+    const sent = service({ [DROPPED]: [() => postings(SALES), () => postings(RUBY), down] }).sent
+    await opened()
+
+    showPage('hidden')
+    showPage('visible')
+    await settle()
+    expect(sent(DROPPED)).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+    showPage('visible')
+    await settle()
+
+    expect(within(droppedPart()).getByRole('alert')).toHaveTextContent(DROPPED_NOT_REFRESHED)
+    expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+  })
+
+  it('never shows an older answer over a newer one', async () => {
+    const older = laterAnswer()
+    service({ [DROPPED]: [() => older.reply, () => postings(RUBY)] })
+    await opened()
+    showPage('visible')
+    await settle()
+
+    older.send(postings(SALES))
+    await settle()
+
+    expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Sales Engineer' })).toBeNull()
+  })
+
+  it('leaves an unsaved change to the words alone as it reads the postings again', async () => {
+    service({
+      [WORDS]: [() => list('sales')],
+      [DROPPED]: [() => postings(SALES), () => postings(RUBY)],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+  })
+})
+
+it('asks nothing of the service without a session token, and says each part could not load', async () => {
+  clerk.getToken.mockResolvedValue(null)
+  const sent = service({}).sent
+
+  await opened()
+
+  expect(sent(WORDS)).toEqual([])
+  expect(sent(DROPPED)).toEqual([])
+  expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(NO_WORDS_LOADED)
+  expect(within(droppedPart()).getByRole('alert')).toHaveTextContent(DROPPED_NOT_LOADED)
+})
