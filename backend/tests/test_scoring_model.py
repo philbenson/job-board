@@ -13,8 +13,11 @@ from langchain_core.runnables import RunnableBinding, RunnableParallel, Runnable
 from pydantic import ValidationError
 
 from job_board.model_key.check import CHECK_MODEL
+from job_board.profile_sections import MAX_PAY_USD, Pay
 from job_board.scoring.model import (
     INPUT_READING_SECONDS,
+    MAX_LINE_LENGTH,
+    MAX_LINES,
     MAX_REASON_LENGTH,
     MAX_TOKENS,
     SLOWEST_TOKENS_PER_SECOND,
@@ -79,27 +82,206 @@ def test_a_rating_keeps_a_reason_of_the_longest_length_trimmed() -> None:
     assert Rating.model_validate({"score": 3, "reason": f" {reason}\n"}).reason == reason
 
 
+BARE = {"score": 4, "reason": "A close match."}
+DETAILS: dict[str, Any] = {
+    "fit": 82,
+    "matches": ["Five years of Go", "Has led a platform team"],
+    "gaps": ["No Kubernetes"],
+    "pay_ask": 190_000,
+    "posted_pay_low": 160_000,
+    "posted_pay_high": 200_000,
+    "workplace": "hybrid",
+    "office_days": 2,
+}
+
+
+def details_of(rating: Rating) -> dict[str, Any]:
+    return rating.model_dump(exclude={"score", "reason"})
+
+
+def test_a_rating_takes_every_detail() -> None:
+    assert details_of(Rating.model_validate({**BARE, **DETAILS})) == DETAILS
+
+
+def test_a_rating_with_no_details_is_still_a_rating() -> None:
+    assert details_of(Rating.model_validate(BARE)) == {
+        **dict.fromkeys(DETAILS),
+        "matches": [],
+        "gaps": [],
+    }
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("fit", 0),
+        ("fit", 100),
+        ("pay_ask", 1),
+        ("pay_ask", MAX_PAY_USD),
+        ("posted_pay_low", 1),
+        ("posted_pay_high", MAX_PAY_USD),
+        ("workplace", "remote"),
+        ("workplace", "hybrid"),
+        ("workplace", "on-site"),
+        ("office_days", 1),
+        ("office_days", 5),
+    ],
+)
+def test_a_rating_takes_a_detail_at_each_end_of_its_bounds(field: str, value: object) -> None:
+    assert details_of(Rating.model_validate({**BARE, field: value}))[field] == value
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        *(("fit", value) for value in (-1, 101, 82.0, "82", True, [82])),
+        *(("pay_ask", value) for value in (0, -1, MAX_PAY_USD + 1, 190_000.0, "190000", True)),
+        *(("posted_pay_low", value) for value in (0, MAX_PAY_USD + 1, 160_000.5, "160k")),
+        *(("posted_pay_high", value) for value in (0, MAX_PAY_USD + 1, 200_000.5, "200k")),
+        *(("workplace", value) for value in ("onsite", "Remote", "", 1)),
+        *(("office_days", value) for value in (0, 6, 2.5, "2", True)),
+    ],
+)
+def test_a_detail_that_breaks_its_rule_is_left_out_and_the_rest_of_the_rating_kept(
+    field: str, value: object
+) -> None:
+    rating = Rating.model_validate({**BARE, **DETAILS, field: value})
+    assert (rating.score, rating.reason) == (4, "A close match.")
+    assert details_of(rating) == {**DETAILS, field: None}
+
+
+def test_posted_pay_with_its_low_above_its_high_is_left_out_whole() -> None:
+    backwards = {"posted_pay_low": 200_000, "posted_pay_high": 160_000}
+    rating = Rating.model_validate({**BARE, **DETAILS, **backwards})
+    assert details_of(rating) == {**DETAILS, "posted_pay_low": None, "posted_pay_high": None}
+
+
+@pytest.mark.parametrize("field", ["matches", "gaps"])
+def test_a_sixth_line_is_left_out_and_the_first_five_kept(field: str) -> None:
+    lines = [f"Fact {number}" for number in range(MAX_LINES + 1)]
+    rating = Rating.model_validate({**BARE, field: lines})
+    assert MAX_LINES == 5
+    assert details_of(rating)[field] == lines[:5]
+
+
+@pytest.mark.parametrize("field", ["matches", "gaps"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        "  ",
+        "x" * (MAX_LINE_LENGTH + 1),
+        "One\nand two",
+        "Nul\x00",
+        "Lone\ud800",
+        "Turned\u202e",
+        "Kept",  # a repeat
+        7,
+        None,
+    ],
+    ids=[
+        "empty",
+        "blank",
+        "too-long",
+        "two-lines",
+        "nul",
+        "surrogate",
+        "direction",
+        "repeat",
+        "number",
+        "null",
+    ],
+)
+def test_a_line_that_breaks_a_rule_is_left_out_and_the_others_kept(
+    field: str, line: object
+) -> None:
+    longest = "x" * MAX_LINE_LENGTH
+    rating = Rating.model_validate({**BARE, field: ["Kept", line, f" {longest} "]})
+    assert details_of(rating)[field] == ["Kept", longest]
+
+
+def test_lines_that_are_not_a_list_are_left_out() -> None:
+    rating = Rating.model_validate({**BARE, "matches": "Five years of Go", "gaps": None})
+    assert (rating.matches, rating.gaps) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("ask", "pay", "kept"),
+    [
+        (190_000, Pay(floor_usd=150_000, ask_usd=180_000), 190_000),
+        (150_000, Pay(floor_usd=150_000, ask_usd=180_000), 150_000),
+        (149_999, Pay(floor_usd=150_000, ask_usd=180_000), None),
+        (190_000, None, None),
+        (None, Pay(floor_usd=150_000, ask_usd=180_000), None),
+    ],
+    ids=["above", "at-the-floor", "below-the-floor", "no-pay-given", "no-ask"],
+)
+def test_a_pay_ask_is_kept_only_at_or_above_the_floor_the_person_gave(
+    ask: int | None, pay: Pay | None, kept: int | None
+) -> None:
+    assert Rating(score=4, reason="A close match.", pay_ask=ask).ask_within(pay) == kept
+
+
 async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_the_schema() -> (
     None
 ):
     key = fake_key()
-    with canned_anthropic(rating(4, "A close match for the profile.")) as server:
+    with canned_anthropic(rating(4, "A close match for the profile.", **DETAILS)) as server:
         result = await anthropic_model(key, base_url=server.url).ainvoke("Rate this.")
 
-    assert result == Rating(score=4, reason="A close match for the profile.")
+    assert result == Rating(score=4, reason="A close match for the profile.", **DETAILS)
     [request] = server.received
     assert request.path == "/v1/messages"
     assert request.headers["authorization"] == f"Bearer {key}"
     assert "x-api-key" not in request.headers
     body: dict[str, Any] = request.body
     assert body["model"] == CHECK_MODEL
-    assert body["max_tokens"] == 4096
+    assert body["max_tokens"] == 5120
     assert body["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert body["output_config"]["effort"] == "low"
     assert body["output_config"]["format"]["type"] == "json_schema"
-    assert set(body["output_config"]["format"]["schema"]["properties"]) == {"score", "reason"}
     assert "tools" not in body
     assert "tool_choice" not in body
+
+
+# What the API refuses in a schema with a 400, which would stop every batch.
+UNSUPPORTED = {"minimum", "maximum", "maxItems", "minLength", "maxLength", "default", "oneOf"}
+
+
+def keywords(schema: object) -> set[str]:
+    """Every key used anywhere in a schema, its properties' own names left out."""
+    if isinstance(schema, list):
+        return set().union(*map(keywords, schema))
+    if not isinstance(schema, dict):
+        return set()
+    inner = schema.get("properties", {})
+    rest = {key: value for key, value in schema.items() if key != "properties"}
+    return set(rest).union(*map(keywords, rest.values()), *map(keywords, inner.values()))
+
+
+async def test_the_schema_asks_for_every_field_in_a_form_the_api_takes() -> None:
+    with canned_anthropic(rating(4, "A close match.")) as server:
+        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+
+    schema = server.received[0].body["output_config"]["format"]["schema"]
+    fields = schema["properties"]
+    # Required, so the model always answers each, a null where it has nothing to say.
+    assert list(fields) == schema["required"] == ["score", "reason", *DETAILS]
+    assert fields["fit"]["type"] == "integer"
+    for lines in ("matches", "gaps"):
+        assert fields[lines]["type"] == "array"
+        assert fields[lines]["items"]["type"] == "string"
+    nullable = [name for name, field in fields.items() if "anyOf" in field]
+    assert nullable == [
+        "pay_ask",
+        "posted_pay_low",
+        "posted_pay_high",
+        "workplace",
+        "office_days",
+    ]
+    assert fields["workplace"]["anyOf"][0]["enum"] == ["remote", "hybrid", "on-site"]
+    assert all(field["description"] for field in fields.values())
+    assert keywords(schema).isdisjoint(UNSUPPORTED)
 
 
 async def test_the_real_model_ignores_environment_variables_that_would_send_the_key_elsewhere(

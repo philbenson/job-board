@@ -52,8 +52,8 @@ def message(text: str | None, *, stop_reason: str = "end_turn") -> Reply:
     )
 
 
-def rating(score: int, reason: str) -> Reply:
-    return message(json.dumps({"score": score, "reason": reason}))
+def rating(score: int, reason: str, **details: Any) -> Reply:
+    return message(json.dumps({"score": score, "reason": reason, **details}))
 
 
 def error(status: int, kind: str) -> Reply:
