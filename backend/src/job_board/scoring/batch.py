@@ -17,6 +17,9 @@ Invariants:
   request.
 - A posting the person's checks drop is recorded as dropped, in the transaction
   that picks the batch, and costs no request and no place in the batch.
+- A posting outside the person's search costs none either and is not recorded:
+  the batch's log line counts them, by title and by place. It counts postings,
+  so a job outside on two boards is two.
 - A posting is recorded once: each result is a row, unreadable replies included,
   and a failed request writes nothing, leaving the posting for the next run. A
   batch that fails between a reply and its row has paid for that one posting,
@@ -27,8 +30,9 @@ Invariants:
 """
 
 import logging
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import anthropic
@@ -45,6 +49,7 @@ from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import select_batch
+from job_board.searches.search import Outside
 
 BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run costs them
 # The first key of every lock scoring takes, the person's id the second. Its bytes spell "SCOR".
@@ -69,6 +74,9 @@ class BatchResult:
     ``skipped``: nothing to do with this key here, such as a key sealed under
     another service key. ``stopped``: a failure, named by ``reason``, ended the
     batch early, and the command exits 1.
+
+    The last two count the open postings, not the jobs, outside the person's search. Both are
+    0 as well when the batch ended before it read any.
     """
 
     person_id: int
@@ -76,6 +84,8 @@ class BatchResult:
     unreadable: int
     end: End
     reason: str | None = None
+    outside_by_title: int = 0
+    outside_by_place: int = 0
 
     @property
     def failed(self) -> bool:
@@ -90,6 +100,18 @@ class BatchResult:
 class _Tally:
     rated: int = 0
     unreadable: int = 0
+    outside: Counter[Outside] = field(default_factory=Counter)
+
+    def result(self, person_id: int, end: End, reason: str | None = None) -> BatchResult:
+        return BatchResult(
+            person_id,
+            self.rated,
+            self.unreadable,
+            end,
+            reason,
+            outside_by_title=self.outside["title"],
+            outside_by_place=self.outside["place"],
+        )
 
 
 class _Stopped(Exception):
@@ -148,17 +170,19 @@ async def _rate_batch(
 ) -> None:
     async with sessionmaker() as session, session.begin():
         found = await candidate(session, person_id)
-        postings = (
-            []
+        selection = (
+            None
             if found is None
             else await select_batch(session, person_id, found.profile, BATCH_SIZE)
         )
-    if found is None:  # the key or the titles went since the run listed this person
+    if found is None or selection is None:
+        # The key or the titles went since the run listed this person.
         raise _Stopped("no-longer-eligible", end="skipped")
+    tally.outside = selection.outside
     if not sealed_with(found.sealed_key, service_key=service_key):
         # Sealed under another service key, or too short to name one: not ours to open.
         raise _Stopped(NOT_SEALED_HERE, end="skipped")
-    if not postings:
+    if not selection.postings:
         return
     try:
         key = open_sealed(found.sealed_key, person_id, PROVIDER, service_key=service_key)
@@ -172,7 +196,7 @@ async def _rate_batch(
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting in postings:
+    for posting in selection.postings:
         if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
             raise _Stopped(None, end="out of time")
         text = posting_text(
@@ -208,6 +232,11 @@ async def _rate_batch(
 
 def _logged(result: BatchResult) -> BatchResult:
     end = result.end if result.reason is None else f"{result.end}: {result.reason}"
+    if result.outside_by_title or result.outside_by_place:
+        end += (
+            f" (postings outside their search: {result.outside_by_title} by title, "
+            f"{result.outside_by_place} by place)"
+        )
     log.log(
         logging.WARNING if result.failed or result.sealed_elsewhere else logging.INFO,
         "person %d: %d rated, %d unreadable, %s",
@@ -249,19 +278,11 @@ async def score_person(
                 time_left=time_left,
             )
         except _Stopped as stopped:
-            result = BatchResult(
-                person_id, tally.rated, tally.unreadable, stopped.end, stopped.reason
-            )
+            result = tally.result(person_id, stopped.end, stopped.reason)
         except Exception as error:  # named by kind only: its text may quote the key
-            result = BatchResult(
-                person_id,
-                tally.rated,
-                tally.unreadable,
-                "stopped",
-                f"unexpected: {type(error).__name__}",
-            )
+            result = tally.result(person_id, "stopped", f"unexpected: {type(error).__name__}")
         else:
-            result = BatchResult(person_id, tally.rated, tally.unreadable, "finished")
+            result = tally.result(person_id, "finished")
         finally:
             await _unlock(lock, person_id)
     return _logged(result)

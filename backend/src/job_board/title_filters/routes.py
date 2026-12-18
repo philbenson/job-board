@@ -2,7 +2,8 @@
 
 Invariant: a person sees and changes only what is theirs. Every read and write
 names the signed-in person, and a preview reads the postings open to them that
-have no rating of theirs.
+have no rating of theirs, and of those judges the ones inside their search, as a
+scoring run does.
 
 A dropped posting is recorded as the last scoring run found it (see
 ``job_board.scoring.selection``), so a list just saved shows there after the
@@ -16,7 +17,6 @@ dropped until the run after that rating.
 """
 
 from collections.abc import Sequence
-from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -30,7 +30,7 @@ from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profiles import read_profile
-from job_board.scoring.selection import drops_among, open_heads
+from job_board.scoring.selection import drops_among, open_heads, within_search
 from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
@@ -157,17 +157,24 @@ async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPosti
 async def preview_filter_words(
     request: Request, body: FilterWords, person: SignedIn, session: Database
 ) -> FilterPreview:
-    """What saving this list would drop and let back among the person's open, unrated postings."""
+    """What saving this list would drop and let back, of the open postings still to be rated.
+
+    Only postings inside the person's search count: the rest are never scored.
+    """
     profile = await read_profile(person, session)
     now = Seeker(profile, await stored_words(session, person.id))
     heads = await open_heads(session, person.id)
-    # Judging every title twice takes most of a second at 10,000 of them: long
-    # enough to hold neither a database connection, while it waits for its turn
-    # too, nor the other requests.
+    # Searching every title and judging it twice takes most of a second at
+    # 10,000 of them: long enough to hold neither a database connection, while
+    # it waits for its turn too, nor the other requests.
     person_id = person.id
     await session.close()
     turns: PreviewTurns = request.app.state.preview_turns
-    judge = partial(compared, now, Seeker(profile, tuple(body.words)), heads)
+
+    def judge() -> tuple[dict[int, Drop], dict[int, Drop]]:
+        inside, _ = within_search(profile, heads)
+        return compared(now, Seeker(profile, tuple(body.words)), inside)
+
     try:
         drops, lets_back = await turns.judged(person_id, judge)
     except PreviewBusy:

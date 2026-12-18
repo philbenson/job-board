@@ -356,7 +356,7 @@ async def test_rates_nothing_twice_unreadable_replies_included(engine: AsyncEngi
 
 async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    intern = await add_posting(engine, title="Engineering Intern")
+    intern = await add_posting(engine, title="Software Engineer Intern")
     fake = Fake(GOOD)
 
     only_dropped = await run(engine, person, fake)
@@ -1139,11 +1139,12 @@ async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_g
     ]
 
 
-async def test_a_batch_out_of_time_before_its_first_rating_has_recorded_every_drop(
+async def test_a_batch_out_of_time_before_its_first_rating_still_reports_what_was_left_out(
     engine: AsyncEngine,
 ) -> None:
     person = await add_person(engine)
-    interns = [await add_posting(engine, title="Engineering Intern") for _ in range(3)]
+    interns = [await add_posting(engine, title="Software Engineer Intern") for _ in range(3)]
+    await add_posting(engine, title="Office Coordinator")  # outside the person's search
     await add_posting(engine)
     fake = Fake(GOOD)
     result = await score_person(
@@ -1154,7 +1155,9 @@ async def test_a_batch_out_of_time_before_its_first_rating_has_recorded_every_dr
         model_factory=fake,
         time_left=Remaining(TIME_FOR_ONE_RATING - 0.001),
     )
-    assert result == BatchResult(person, rated=0, unreadable=0, end="out of time")
+    assert result == BatchResult(
+        person, rated=0, unreadable=0, end="out of time", outside_by_title=1
+    )
     assert fake.calls == 0
     async with engine.connect() as connection:
         rows = await connection.execute(

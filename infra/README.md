@@ -55,7 +55,7 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day of two minutes each. A gigabyte-second is one second of a function that has one gigabyte of memory.
 
-Dispatch queues everyone with a posting left to rate, before the scoring function applies the filters on titles. So a person whose filters drop every posting left is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
+Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|

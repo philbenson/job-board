@@ -40,6 +40,7 @@ class PostingHead:
     title: str
     company: str | None
     place: str | None
+    workplace: str | None  # as the source marks it: remote, hybrid or on-site
 
     @cached_property
     def title_words(self) -> tuple[str, ...]:

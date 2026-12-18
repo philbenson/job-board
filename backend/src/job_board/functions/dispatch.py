@@ -7,9 +7,10 @@ Invariants:
 - Every message is tried, and one that was not taken fails the run.
 - A person is queued while ``duplicates.still_to_be_rated`` has a posting for
   them. What the batch then leaves out in plain code is not known here: the
-  postings their title checks drop, and an old copy of a job on a board nobody
-  reads any more. Someone with nothing else left is queued every time, for a run
-  that asks the model nothing.
+  postings outside their search by title or by place, those their title filters
+  drop, and an old copy of a job on a board nobody reads any more.
+  Someone with nothing else left is queued every time, for a run that asks the
+  model nothing.
 - A person still waiting in the queue, or whose runs are failing, is queued
   again: nothing here looks at the queue. No posting is recorded twice for it,
   since one batch runs at a time under the person's lock and each rates only
@@ -92,7 +93,8 @@ def handler(event: object, context: object) -> None:
         people = asyncio.run(_find(database_address()))
         failed = _send(people, queue_url)
         log.info(
-            "%d people with postings left to rate, before their title checks; %d messages sent",
+            "%d people with postings left to rate, before their search and title filters; "
+            "%d messages sent",
             len(people),
             len(people) - failed,
         )

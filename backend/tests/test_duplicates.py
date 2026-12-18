@@ -102,10 +102,12 @@ class Jobs:
         )
 
     async def to_rate(self, person: int) -> list[int]:
-        """The next batch of someone whose checks drop none of these titles."""
-        anyone = Profile(target_titles=["Data Engineer"])
+        """The next batch of someone whose search and checks let every one of these titles by."""
+        numbers = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
+        anyone = Profile(target_titles=["Data Engineer", "Writer", *numbers])
         async with make_sessionmaker(self.engine)() as session:
-            return [chosen.id for chosen in await select_batch(session, person, anyone, 25)]
+            batch = await select_batch(session, person, anyone, 25)
+        return [chosen.id for chosen in batch.postings]
 
     async def still_to_rate(self, person: int) -> list[Listed]:
         """The postings left for this person before one board is picked for each job."""

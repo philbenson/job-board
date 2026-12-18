@@ -80,8 +80,8 @@ async def test_queues_one_message_for_each_person_with_a_posting_to_be_scored(
         f'{{"person_id": {one_left}}}',
     ]
     assert (
-        "2 people with postings left to rate, before their title checks; 2 messages sent"
-        in caplog.messages
+        "2 people with postings left to rate, before their search and title filters; "
+        "2 messages sent" in caplog.messages
     )
 
 
@@ -97,11 +97,12 @@ async def test_a_copy_of_a_rated_posting_on_another_board_queues_nobody(
     assert dispatching.queued() == [f'{{"person_id": {unreadable}}}']
 
 
-async def test_queues_a_person_whose_title_checks_would_drop_every_posting_left(
+async def test_queues_a_person_whose_search_and_title_filters_leave_out_every_posting_left(
     engine: AsyncEngine, dispatching: Surroundings
 ) -> None:
     person = await add_person(engine)
-    await add_posting(engine, title="Engineering Intern")
+    await add_posting(engine, title="Software Engineer Intern")
+    await add_posting(engine, title="Office Coordinator")
     await run()
     assert dispatching.queued() == [f'{{"person_id": {person}}}']
 

@@ -14,7 +14,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.database import make_sessionmaker
-from job_board.profiles import Profile
+from job_board.profiles import Profile, stored_profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
@@ -59,18 +59,31 @@ async def set_words(engine: AsyncEngine, person: int, *own_words: str) -> None:
 
 
 async def add_posting(
-    engine: AsyncEngine, title: str, day: int = 0, source: str = "greenhouse"
+    engine: AsyncEngine,
+    title: str,
+    day: int = 0,
+    source: str = "greenhouse",
+    *,
+    board: str = "example",
+    company: str | None = "Example Co",
+    place: str = "Remote",
+    workplace: str | None = None,
 ) -> int:
     """An open posting, published this many days after the start."""
     rows = await run(
         engine,
         "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
-        "content_html, first_published_at, source_updated_at, first_seen_at, last_seen_at) "
-        "VALUES (:source, 'example', :external, :title, 'Example Co', 'Remote', "
-        "'https://boards.example.com/1', :content, :published, now(), now(), now()) RETURNING id",
+        "workplace, pay_summary, content_html, first_published_at, source_updated_at, "
+        "first_seen_at, last_seen_at) VALUES (:source, :board, :external, :title, "
+        ":company, :place, 'https://boards.example.com/1', :workplace, '$150,000 a year', "
+        ":content, :published, now(), now(), now()) RETURNING id",
         source=source,
+        board=board,
+        company=company,
         external=str(secrets.randbelow(10**12)),
         title=title,
+        place=place,
+        workplace=workplace,
         content=f"<p>About {title}</p>",
         published=START + timedelta(days=day),
     )
@@ -83,7 +96,8 @@ async def select(
 ) -> list[int]:
     """The ids of one selection's batch, its drops recorded."""
     async with make_sessionmaker(engine)() as session, session.begin():
-        return [posting.id for posting in await select_batch(session, person, profile, limit)]
+        selection = await select_batch(session, person, profile, limit)
+    return [posting.id for posting in selection.postings]
 
 
 async def dropped(engine: AsyncEngine, person: int) -> dict[int, tuple[str, str]]:
@@ -99,10 +113,10 @@ async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEn
     person = await add_person(engine, "sales")
     oldest = await add_posting(engine, "Platform Engineer", day=0)
     middle = await add_posting(engine, "Staff Engineer, Sales", day=1)
-    sales = await add_posting(engine, "Sales Engineer", day=2)
+    sales = await add_posting(engine, "Sales Software Engineer", day=2)
     newest = await add_posting(engine, "Backend Engineer", day=3)
     # Past the batch's end, and still recorded: every open posting is judged.
-    intern = await add_posting(engine, "Engineering Intern", day=-1)
+    intern = await add_posting(engine, "Software Engineer Intern", day=-1)
 
     assert await select(engine, person, limit=2) == [newest, middle]
     assert await dropped(engine, person) == {
@@ -117,9 +131,9 @@ async def test_a_job_whose_first_board_is_dropped_is_rated_by_its_second(
 ) -> None:
     # One job, its title written two ways: only the first names sales in the role.
     person = await add_person(engine, "sales")
-    first = await add_posting(engine, "Engineer Sales", source="ashby")
-    second = await add_posting(engine, "Engineer, Sales", source="greenhouse")
-    await add_posting(engine, "Engineer, Sales", source="lever")
+    first = await add_posting(engine, "Software Engineer Sales", source="ashby")
+    second = await add_posting(engine, "Software Engineer, Sales", source="greenhouse")
+    await add_posting(engine, "Software Engineer, Sales", source="lever")
 
     assert await select(engine, person) == [second]
     assert await dropped(engine, person) == {first: ("word", "sales")}
@@ -128,7 +142,8 @@ async def test_a_job_whose_first_board_is_dropped_is_rated_by_its_second(
 async def test_a_job_dropped_on_two_boards_has_a_row_for_each_posting(engine: AsyncEngine) -> None:
     person = await add_person(engine, "sales")
     twins = [
-        await add_posting(engine, "Sales Engineer", source=source) for source in ("ashby", "lever")
+        await add_posting(engine, "Sales Software Engineer", source=source)
+        for source in ("ashby", "lever")
     ]
 
     assert await select(engine, person) == []
@@ -137,10 +152,10 @@ async def test_a_job_dropped_on_two_boards_has_a_row_for_each_posting(engine: As
 
 async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    posting = await add_posting(engine, "Backend Engineer")
+    posting = await add_posting(engine, "Backend Engineer", workplace="remote")
 
     async with make_sessionmaker(engine)() as session, session.begin():
-        (chosen,) = await select_batch(session, person, PROFILE, 25)
+        (chosen,) = (await select_batch(session, person, PROFILE, 25)).postings
 
     assert (chosen.id, chosen.title, chosen.company, chosen.location) == (
         posting,
@@ -148,15 +163,80 @@ async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEng
         "Example Co",
         "Remote",
     )
-    assert chosen.content_html == "<p>About Backend Engineer</p>"
+    assert (chosen.workplace, chosen.pay_summary, chosen.content_html) == (
+        "remote",
+        "$150,000 a year",
+        "<p>About Backend Engineer</p>",
+    )
+
+
+async def test_the_search_reads_where_the_source_says_the_work_is_done(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    places = {
+        "remote_ok": True,
+        "offices": [],
+        "states": ["MA"],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    marked = await add_posting(engine, "Backend Engineer", place="Austin, TX", workplace="remote")
+    await add_posting(engine, "Backend Engineer", place="Austin, TX", workplace="hybrid")
+
+    assert await select(engine, person, profile=profile) == [marked]
+
+
+async def test_a_job_whose_first_board_is_outside_the_search_is_rated_by_its_second(
+    engine: AsyncEngine,
+) -> None:
+    # One job at one place, which only the second board marks as remote.
+    person = await add_person(engine)
+    places = {
+        "remote_ok": True,
+        "offices": [],
+        "states": ["MA"],
+        "will_relocate": False,
+        "relocate_for": [],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    await add_posting(engine, "Backend Engineer", source="ashby", place="Austin, TX")
+    second, _third = [
+        await add_posting(
+            engine, "Backend Engineer", source=source, place="Austin, TX", workplace="remote"
+        )
+        for source in ("greenhouse", "lever")
+    ]
+
+    assert await select(engine, person, profile=profile) == [second]
+    assert await dropped(engine, person) == {}
+
+
+async def test_the_boards_name_stands_for_a_company_they_would_move_for(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    places = {
+        "remote_ok": False,
+        "offices": [{"city": "New York", "days_a_week": 3}],
+        "states": [],
+        "will_relocate": False,
+        "relocate_for": ["Acme Robotics"],
+    }
+    profile = stored_profile({"target_titles": ["Staff Engineer"], "places": places})
+    moved_for = await add_posting(
+        engine, "Backend Engineer", board="acmerobotics", company=None, place="Austin, TX"
+    )
+    await add_posting(engine, "Backend Engineer", board="other", company=None, place="Austin, TX")
+
+    assert await select(engine, person, profile=profile) == [moved_for]
 
 
 async def test_each_selection_makes_the_record_match_the_rules_as_they_stand(
     engine: AsyncEngine,
 ) -> None:
     person, other = await add_person(engine, "sales", "lead"), await add_person(engine, "sales")
-    sales = await add_posting(engine, "Sales Engineer", day=2)
-    lead = await add_posting(engine, "Sales Lead", day=1)
+    sales = await add_posting(engine, "Sales Software Engineer", day=2)
+    lead = await add_posting(engine, "Lead Sales Software Engineer", day=1)
     await select(engine, person)
     await select(engine, other)
     first_dropped = await run(
@@ -190,7 +270,7 @@ async def test_a_change_to_the_profile_lets_a_posting_back(engine: AsyncEngine) 
 
 async def test_a_scored_posting_is_never_dropped_after_the_fact(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    posting = await add_posting(engine, "Sales Engineer")
+    posting = await add_posting(engine, "Sales Software Engineer")
     await run(
         engine,
         "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
@@ -207,7 +287,7 @@ async def test_a_scored_posting_is_never_dropped_after_the_fact(engine: AsyncEng
 
 async def test_a_closed_posting_leaves_the_record(engine: AsyncEngine) -> None:
     person = await add_person(engine, "sales")
-    posting = await add_posting(engine, "Sales Engineer")
+    posting = await add_posting(engine, "Sales Software Engineer")
     await select(engine, person)
     assert posting in await dropped(engine, person)
 
@@ -227,7 +307,7 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
         engine,
         "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
         "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number::text, "
-        "'Sales Engineer', 'https://boards.example.com/1', now(), now(), now() "
+        "'Sales Software Engineer', 'https://boards.example.com/1', now(), now(), now() "
         "FROM generate_series(1, :many) AS number",
         many=many,
     )

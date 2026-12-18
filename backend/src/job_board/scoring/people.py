@@ -81,7 +81,7 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
 
 async def unscored_postings(
     session: AsyncSession, person_id: int
-) -> Sequence[Row[int, str, str, str | None, str, str, str, bool]]:
+) -> Sequence[Row[int, str, str, str | None, str | None, str, str, str, bool]]:
     """Every open posting left to rate for this person, newest first, without its description.
 
     Each comes with the four values ``job_board.duplicates.one_board_each``
@@ -98,6 +98,7 @@ async def unscored_postings(
             Posting.title,
             Posting.company,
             Posting.location,
+            Posting.workplace,
             left.c.job_key,
             left.c.source,
             left.c.board,
