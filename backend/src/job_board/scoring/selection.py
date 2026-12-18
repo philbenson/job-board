@@ -1,23 +1,38 @@
-"""Which postings a batch rates: the person's pasted ones, then the newest their checks keep.
+"""Which postings a batch rates: the person's pasted ones, then the newest that fit.
+
+One fits when it is inside their search and their checks keep it.
+
+A posting outside their search, by its title or its place, is counted and not
+recorded: that is most of every board.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
 
-Invariant: a posting the person pasted the link of is never put to a check, so
-none can drop it, whatever its title. It must still be open and without a score,
-and it takes a place in the batch like any other.
+Invariant: a posting the person pasted the link of is put to neither the search
+nor the checks, so nothing about its title or place keeps it out, and it is in
+no count of what is outside. It must still be left to rate, and it takes a
+place in the batch like any other.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
-open postings without a score that the checks drop today. A posting they let
-back has no row and can be picked; one already scored is never dropped.
+postings still to be rated, inside their search, that the checks drop today,
+one to a posting however many boards list its job. A posting they let back has
+no row and can be picked; one already scored is never dropped. An open posting
+with neither a score nor a row is outside the search, or waiting for a later
+batch, or its job is rated by a twin on another board (``job_board.duplicates``).
+
+Invariant: a job is picked once, by the first board whose posting is inside the
+search and kept by the checks. So both come before the choice of a board, never
+after.
 
 What it costs: every open title is read and judged on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000
-open postings that is about 400 kilobytes read and under a second for each
-person, measured on a laptop. Descriptions, the bulk of a posting, are read for
-the postings chosen alone, with their pay and workplace.
+open postings, none yet rated, that is under two megabytes read and 0.4 to 0.6
+seconds for each person, most of it the search's reading of titles and places.
+Measured on a laptop, with the planner's statistics gathered and without.
+Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -25,10 +40,12 @@ from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.duplicates import one_board_each
 from job_board.links.postings import pasted_postings
 from job_board.models import DroppedPosting, Posting
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
+from job_board.searches.search import Outside, search_for
 from job_board.title_filters.checks import (
     Check,
     Drop,
@@ -50,11 +67,30 @@ class ChosenPosting:
 
     id: int
     title: str
-    company_name: str | None
+    company: str
+    company_is_the_board: bool  # the source named none, so the board's name stands in
     location: str | None
     workplace: str | None
     pay_summary: str | None
     content_html: str | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Selection:
+    """One batch, and how many open postings were left out of it as outside the person's search."""
+
+    postings: Sequence[ChosenPosting]
+    outside: Counter[Outside]
+
+
+@dataclass(frozen=True)
+class OpenPosting(PostingHead):
+    """A posting still to be rated: what the checks read, then what the choice of a board does."""
+
+    job_key: str
+    source: str
+    board: str
+    fresh: bool
 
 
 def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Drop]:
@@ -70,9 +106,25 @@ def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Dr
     return drops
 
 
-async def open_heads(session: AsyncSession, person_id: int) -> list[PostingHead]:
-    """Every open posting the person has no score for, newest first."""
-    return [PostingHead(*row) for row in await unscored_postings(session, person_id)]
+async def open_heads(session: AsyncSession, person_id: int) -> list[OpenPosting]:
+    """Every open posting left to rate for the person, newest first."""
+    return [OpenPosting(*row) for row in await unscored_postings(session, person_id)]
+
+
+def within_search[Head: PostingHead](
+    profile: Profile, postings: Iterable[Head]
+) -> tuple[list[Head], Counter[Outside]]:
+    """The postings the person's titles and places reach, and how many each left outside."""
+    search = search_for(profile)
+    inside: list[Head] = []
+    outside: Counter[Outside] = Counter()
+    for posting in postings:
+        reason = search.outside(posting.title, posting.company, posting.place, posting.workplace)
+        if reason is None:
+            inside.append(posting)
+        else:
+            outside[reason] += 1
+    return inside, outside
 
 
 async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop]) -> None:
@@ -112,29 +164,33 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
 
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
-) -> Sequence[ChosenPosting]:
+) -> Selection:
     """The first ``limit`` postings to rate, every drop recorded.
 
-    The ones the person pasted come first, then the ones their checks keep, each
-    newest first.
+    The ones the person pasted come first, then the ones in their search that
+    their checks keep, each newest first.
     """
-    heads = await open_heads(session, person_id)
-    pasted_ids = await pasted_postings(session, person_id)
-    pasted = [head for head in heads if head.id in pasted_ids]
-    others = [head for head in heads if head.id not in pasted_ids]
-    drops = drops_among(Seeker(profile, await stored_words(session, person_id)), others)
+    every = await open_heads(session, person_id)
+    named = await pasted_postings(session, person_id)
+    pasted = [head for head in every if head.id in named]
+    heads, outside = within_search(profile, (head for head in every if head.id not in named))
+    drops = drops_among(Seeker(profile, await stored_words(session, person_id)), heads)
     await _record(session, person_id, drops)
-    chosen = (pasted + [head for head in others if head.id not in drops])[:limit]
+    # One board is picked for each job only now: picked before the search or the
+    # checks, a posting they leave out would hold back its twin for good.
+    kept = one_board_each(head for head in heads if head.id not in drops)
+    chosen = [*pasted, *kept][:limit]
     rows = await session.execute(
         select(
             Posting.id,
             Posting.title,
-            Posting.company_name,
+            Posting.company,
+            Posting.company_name.is_(None),
             Posting.location,
             Posting.workplace,
             Posting.pay_summary,
             Posting.content_html,
         ).where(Posting.id.in_([head.id for head in chosen]))
     )
-    read = {row.id: ChosenPosting(*row) for row in rows}
-    return [read[head.id] for head in chosen if head.id in read]
+    whole = {row[0]: ChosenPosting(*row) for row in rows}
+    return Selection([whole[head.id] for head in chosen], outside)

@@ -77,13 +77,18 @@ class Service:
         company: str | None = "Example Co",
         url: str = "https://boards.example.com/jobs/1",
         closed: bool = False,
+        source: str = "greenhouse",
+        unseen_for: int = 0,
     ) -> int:
-        """A posting published this many days after the start."""
+        """A posting published this many days after the start, last seen this many days ago."""
         rows = await self.run(
             "INSERT INTO postings (source, board, external_id, title, company_name, url, "
             "first_published_at, source_updated_at, first_seen_at, last_seen_at, closed_at) "
-            "VALUES ('greenhouse', 'example-board', :external, :title, :company, :url, "
-            ":published, now(), :seen, now(), CASE WHEN :closed THEN now() END) RETURNING id",
+            "VALUES (:source, 'example-board', :external, :title, :company, :url, "
+            ":published, now(), :seen, now() - make_interval(days => :unseen), "
+            "CASE WHEN :closed THEN now() END) RETURNING id",
+            source=source,
+            unseen=unseen_for,
             external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
@@ -253,7 +258,7 @@ async def test_a_posting_another_rule_drops_is_not_put_down_to_the_list(service:
     person = await service.person(
         "sales", profile='{"skills": {"skills": [{"name": "Python", "years": 5}]}}'
     )
-    await service.posting("Junior Sales Engineer")
+    await service.posting("Sales Engineering Intern")
     await service.posting("Ruby Support Engineer")
 
     # Taking sales off lets nothing back, and support would drop nothing new:
@@ -264,11 +269,11 @@ async def test_a_posting_another_rule_drops_is_not_put_down_to_the_list(service:
 async def test_a_preview_keeps_a_title_the_person_is_looking_for(service: Service) -> None:
     person = await service.person(profile='{"target_titles": ["Product Engineer"]}')
     await service.posting("Senior Product Engineer")
-    manager = await service.posting("Product Manager")
+    backend = await service.posting("Product Backend Engineer")
 
     preview = await service.preview(person, "product")
 
-    assert ids(preview["drops"]) == [manager]
+    assert ids(preview["drops"]) == [backend]
 
 
 async def test_a_preview_reads_only_open_postings_the_person_has_no_score_for(
@@ -284,6 +289,20 @@ async def test_a_preview_reads_only_open_postings_the_person_has_no_score_for(
     assert ids((await service.preview(person, "sales"))["drops"]) == [elsewhere]
 
 
+async def test_a_preview_reads_only_postings_the_person_searches_for(service: Service) -> None:
+    # The rest are never scored, so no word of theirs keeps them out or lets them back.
+    person = await service.person("night", profile='{"target_titles": ["Operations Coordinator"]}')
+    sales = await service.posting("Sales Operations Associate")
+    night = await service.posting("Night Operations Associate")
+    await service.posting("Sales Engineer")
+    await service.posting("Night Nurse")
+
+    preview = await service.preview(person, "sales")
+
+    assert (ids(preview["drops"]), preview["drops"]["total"]) == ([sales], 1)
+    assert (ids(preview["lets_back"]), preview["lets_back"]["total"]) == ([night], 1)
+
+
 async def test_a_preview_answers_the_newest_fifty_and_counts_the_rest(service: Service) -> None:
     person = await service.person("support")
     sales = [await service.posting(f"Sales Engineer {day}", day=day) for day in range(51)]
@@ -295,6 +314,19 @@ async def test_a_preview_answers_the_newest_fifty_and_counts_the_rest(service: S
     assert ids(preview["lets_back"]) == support[:0:-1]
     assert preview["drops"]["total"] == 51
     assert preview["lets_back"]["total"] == 51
+
+
+async def test_a_preview_counts_a_job_on_several_boards_once(service: Service) -> None:
+    person = await service.person("support")
+    await service.posting("Sales Engineer", source="lever", day=1)
+    sales = await service.posting("Sales Engineer", source="greenhouse")
+    await service.posting("Support Engineer", source="ashby", unseen_for=3)
+    support = await service.posting("Support Engineer", source="greenhouse")
+
+    preview = await service.preview(person, "sales")
+
+    assert (ids(preview["drops"]), preview["drops"]["total"]) == ([sales], 1)
+    assert (ids(preview["lets_back"]), preview["lets_back"]["total"]) == ([support], 1)
 
 
 async def test_the_service_answers_others_while_a_preview_judges_titles(
@@ -319,6 +351,38 @@ async def test_the_service_answers_others_while_a_preview_judges_titles(
 
     assert health.status_code == 200
     assert await preview == {"drops": NOTHING, "lets_back": NOTHING}
+
+
+async def test_a_fourth_preview_at_once_is_refused_as_busy_and_the_rest_are_answered(
+    service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    people = [await service.person() for _ in range(4)]
+    judging, let_go = threading.Event(), threading.Event()
+    real = routes.compared
+
+    def held(*given: Any) -> Any:
+        judging.set()
+        assert let_go.wait(10)
+        return real(*given)
+
+    monkeypatch.setattr(routes, "compared", held)
+    previews = [asyncio.create_task(service.preview(person, "sales")) for person in people]
+    try:
+        async with asyncio.timeout(5):
+            [refused], _ = await asyncio.wait(previews, return_when=asyncio.FIRST_COMPLETED)
+        with pytest.raises(AssertionError, match="try again in a moment"):
+            await refused
+        assert judging.is_set()
+        # Saving is not judging, so it needs no turn.
+        await service.ask("PUT", "/filters/words", people[0], {"words": ["sales"]})
+    finally:
+        let_go.set()
+
+    answered = await asyncio.gather(*previews, return_exceptions=True)
+    assert sorted(type(answer).__name__ for answer in answered) == [
+        "AssertionError",
+        *["dict"] * 3,
+    ]
 
 
 async def test_dropped_postings_read_newest_first_with_the_reason(service: Service) -> None:
@@ -354,6 +418,26 @@ async def test_dropped_postings_are_the_persons_own_and_open(service: Service) -
 
     assert await service.ask("GET", "/filters/dropped", person) == NOTHING
     assert ids(await service.ask("GET", "/filters/dropped", other)) == [theirs]
+
+
+async def test_a_job_dropped_on_several_boards_is_listed_and_counted_once(
+    service: Service,
+) -> None:
+    person = await service.person()
+    for source in ("lever", "greenhouse"):
+        await service.drop(person, await service.posting("Sales Engineer", source=source), day=1)
+    # Two openings on the first board are two jobs, as they are among the leads.
+    openings = [await service.posting("Sales Engineer", source="ashby", day=day) for day in (1, 0)]
+    for opening in openings:
+        await service.drop(person, opening)
+    await service.drop(person, await service.posting("Sales Lead", source="ashby", unseen_for=3))
+    live = await service.posting("Sales Lead", source="lever")
+    await service.drop(person, live)
+
+    dropped = await service.ask("GET", "/filters/dropped", person)
+
+    assert sorted(ids(dropped)) == sorted([*openings, live])
+    assert dropped["total"] == 3
 
 
 async def test_dropped_postings_stop_at_a_hundred_and_count_the_rest(service: Service) -> None:

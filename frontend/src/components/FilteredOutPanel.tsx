@@ -15,7 +15,7 @@ export function FilteredOutPanel() {
       <p>
         A posting is dropped by its title, before your model key is spent on it, when the title
         holds one of your words, names a level below the ones you want, or names programming
-        languages and none is in your skills.
+        languages and none of your skills.
       </p>
       <FilterWords />
       <DroppedPostings />

@@ -39,7 +39,9 @@ export interface paths {
         put?: never;
         /**
          * Preview Filter Words
-         * @description What saving this list would drop and let back among the person's open, unrated postings.
+         * @description What saving this list would drop and let back, of the open postings still to be rated.
+         *
+         *     Only postings inside the person's search count: the rest are never scored.
          */
         post: operations["preview_filter_words_filters_words_preview_post"];
         delete?: never;
@@ -1257,6 +1259,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many lists are being checked at once */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
                 };
             };
         };

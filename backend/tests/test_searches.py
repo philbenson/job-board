@@ -1,0 +1,182 @@
+"""What one person's search reaches, and why the rest is outside it."""
+
+import pytest
+from search_examples import EXAMPLES, Example, Posting
+
+from job_board.profiles import Profile, stored_profile
+from job_board.searches.search import Outside, search_for
+from job_board.searches.title_families import FAMILIES
+
+
+def titles_only(*titles: str, nearby: tuple[str, ...] = ()) -> Profile:
+    title_range = {"nearby_titles": list(nearby), "lower_level_ok": False}
+    return stored_profile({"target_titles": list(titles), "title_range": title_range})
+
+
+def outside(profile: Profile, title: str, place: str | None = None) -> Outside | None:
+    return search_for(profile).outside(title, "Example Co", place, None)
+
+
+def _cases() -> list[object]:
+    return [
+        pytest.param(example, posting, reason, id=f"{person}: {posting[0]} at {posting[1]}")
+        for person, example in EXAMPLES.items()
+        for reason, postings in (
+            (None, example.kept),
+            ("title", example.other_titles),
+            ("place", example.other_places),
+        )
+        for posting in postings
+    ]
+
+
+@pytest.mark.parametrize(("example", "posting", "reason"), _cases())
+def test_reaches_the_postings_each_made_up_person_wants(
+    example: Example, posting: Posting, reason: Outside | None
+) -> None:
+    assert outside(stored_profile(example.document), *posting) == reason
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("VP, Sales", "Vice President of Sales"),
+        ("HR Generalist", "Generalist, Human Resources"),
+        ("AE, Healthcare", "Account Executive - Healthcare"),
+        ("SWE", "Software Engineer"),
+        ("Data Analyst", "Data Analysts"),
+        ("Legal Associate", "Legal Associates"),
+        ("Tax Consultant", "Tax Consultants"),
+        ("Sales Lead", "Sales Leads"),
+        ("Sales Representative", "Sales Representatives"),
+        ("Legal Assistant", "Legal Assistants"),
+        ("Benefits Administrator", "Benefits Administrators"),
+        ("Talent Partner", "Talent Partners"),
+        ("Crew Member", "Crew Members"),
+    ],
+)
+def test_one_spelling_of_a_title_finds_the_other(one: str, other: str) -> None:
+    assert outside(titles_only(one), other) is None
+    assert outside(titles_only(other), one) is None
+
+
+@pytest.mark.parametrize(
+    ("searched", "title"),
+    [
+        ("Senior Data Analyst", "Data Analyst"),
+        ("Data Analyst", "Sr Data Analyst II"),
+        ("Data Analyst, Staff", "Data Analyst"),
+        ("Associate Data Analyst", "Data Analyst"),
+        ("Director, Revenue Ops", "Director of Revenue Operations"),
+        ("Engineer", "Senior Mechanical Engineer, Turbines"),
+        ("Staff Engineer", "Engineer, Payments"),
+        ("Chief of Staff", "Chief of Staff to the President"),
+        ("Principal", "School Principal"),
+        ("Full Stack Engineer", "Frontend Developer"),
+        ("Python Back-End Engineer", "Software Engineer"),  # a family's, however narrow
+        ("Responsable des Opérations", "RESPONSABLE DES OPE\u0301RATIONS"),
+        ("Data Analyst", "***"),  # no word to judge it by
+        ("***", "Data Analyst"),
+    ],
+)
+def test_finds_a_searched_title_however_it_is_written(searched: str, title: str) -> None:
+    assert outside(titles_only(searched), title) is None
+
+
+@pytest.mark.parametrize(
+    ("searched", "title"),
+    [
+        ("Engineer", "Executive Assistant, Engineer Programs"),
+        ("Manager", "Analyst (Manager Track)"),
+        ("Chief of Staff", "Chief Nurse"),
+        ("Operations Associate", "Associate Product Designer"),
+        ("Data Analyst", "Database Analyst"),
+        ("Go Engineer", "Go-to-Market Engineer"),
+        ("Data Analyst", "Software Engineer"),
+    ],
+)
+def test_leaves_out_a_title_that_only_resembles_a_searched_one(searched: str, title: str) -> None:
+    assert outside(titles_only(searched), title) == "title"
+
+
+@pytest.mark.parametrize(
+    ("typed", "titles"),
+    [
+        ("Product Manager (B2B SaaS)", ["Senior Product Manager"]),
+        ("Registered Nurse [RN]", ["Registered Nurse"]),
+        ("Data Analyst (Remote", ["Data Analyst"]),
+        ("(Data Analyst)", ["Data Analyst"]),
+        ("Data Analyst / Data Scientist", ["Data Analyst", "Data Scientist"]),
+        ("Data Analyst or Data Scientist", ["Data Analyst", "Data Scientist"]),
+        ("Data Analyst | Recruiter; Paralegal", ["Data Analyst", "Recruiter", "Paralegal"]),
+        ("UX / UI Designer", ["UX Designer", "UI Designer"]),
+        ("VP, Engineering", ["VP, Platform Engineering"]),
+    ],
+)
+def test_reads_a_remark_or_several_titles_in_what_a_person_typed(
+    typed: str, titles: list[str]
+) -> None:
+    assert [title for title in titles if outside(titles_only(typed), title)] == []
+    assert outside(titles_only(typed), "Warehouse Supervisor") == "title"
+
+
+@pytest.mark.parametrize(
+    ("typed", "title"),
+    [
+        ("Product Manager, Growth", "Product Manager"),
+        ("Product Manager - Growth", "Product Manager"),
+        ("VP, Engineering", "VP, Sales"),  # a comma cuts nothing, or this would be every VP
+        ("Mid / Senior Data Analyst", "Senior Accountant"),  # a level alone is no title
+        ("Orthodontist", "Dentist"),  # the "or" inside a word splits nothing
+    ],
+)
+def test_a_title_typed_with_more_words_still_needs_them(typed: str, title: str) -> None:
+    assert outside(titles_only(typed), title) == "title"
+
+
+@pytest.mark.parametrize(
+    "typed", ["Principal Engineer", "Developer II", "Senior Software Engineer"]
+)
+def test_a_level_before_engineer_or_developer_searches_for_software_work(typed: str) -> None:
+    profile = titles_only(typed)
+    for title in ("Backend Engineer", "Staff Engineer, Payments", "Engineer", "Senior Developer"):
+        assert outside(profile, title) is None
+    assert outside(profile, "Sales Engineer") == "title"
+    assert outside(profile, "Business Developer") == "title"
+
+
+def test_engineer_alone_stays_every_kind_of_engineer() -> None:
+    assert outside(titles_only("Engineer"), "Sales Engineer") is None
+    assert outside(titles_only("Engineers"), "Sales Engineer") is None
+
+
+def test_a_bare_level_and_engineer_is_no_other_familys_work() -> None:
+    assert outside(titles_only("Implementation Engineer"), "Staff Engineer, Payments") == "title"
+
+
+def test_searches_for_nearby_titles_as_for_target_titles() -> None:
+    profile = titles_only("Data Analyst", nearby=("Onboarding Manager",))
+    assert outside(profile, "Implementation Specialist") is None
+    assert outside(titles_only("Data Analyst"), "Implementation Specialist") == "title"
+
+
+@pytest.mark.parametrize("place", ["Remote - Germany", "Austin, TX", None])
+def test_sends_every_place_to_someone_who_has_not_said_where(place: str | None) -> None:
+    assert outside(titles_only("Data Analyst"), "Data Analyst", place) is None
+
+
+def test_gives_the_title_as_the_reason_when_the_place_is_wrong_too() -> None:
+    profile = stored_profile(EXAMPLES["operations coordinator"].document)
+    assert outside(profile, "Data Analyst", "Austin, TX") == "title"
+
+
+def test_keeps_the_persons_words_out_of_the_repr() -> None:
+    assert "analyst" not in repr(search_for(titles_only("Data Analyst"))).casefold()
+
+
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.work)
+def test_finds_every_title_of_a_family_from_any_one_of_them(family: object) -> None:
+    titles = next(known.titles for known in FAMILIES if known is family)
+    for searched in titles:
+        search = search_for(titles_only(searched))
+        assert [title for title in titles if search.outside(title, None, None, None)] == []

@@ -164,23 +164,37 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
-	// A schema with no tables in it stands in for a database nobody migrated.
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS unmigrated"); err != nil {
-		t.Fatal(err)
+	// A schema of its own stands in for each database.
+	cases := []struct{ name, schema, tables string }{
+		{"nobody migrated it", "unmigrated", ""},
+		{"its tables are from before the newest column", "outdated", `
+			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
+			CREATE TABLE outdated.postings (LIKE public.postings);
+			ALTER TABLE outdated.postings DROP COLUMN workplace`},
 	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := conn.Exec(ctx, "CREATE SCHEMA "+c.schema+";"+c.tables); err != nil {
+				t.Fatal(err)
+			}
 
-	var stderr bytes.Buffer
-	code := execute(ctx, environment(map[string]string{
-		"DATABASE_URL":      withParameter(t, testdb.URL(), "search_path", "unmigrated"),
-		"GREENHOUSE_BOARDS": "ottermere",
-	}), &stderr, feeds(t))
+			var stderr bytes.Buffer
+			code := execute(ctx, environment(map[string]string{
+				"DATABASE_URL":      withParameter(t, testdb.URL(), "search_path", c.schema),
+				"GREENHOUSE_BOARDS": "ottermere",
+			}), &stderr, feeds(t))
 
-	if code != 2 {
-		t.Errorf("exit code %d, want 2; standard error:\n%s", code, &stderr)
-	}
-	if message := stderr.String(); !strings.Contains(message, "not migrated") ||
-		!strings.Contains(message, "uv run alembic upgrade head") {
-		t.Errorf("standard error %q should say the database is not migrated and how to migrate it", message)
+			if code != 2 {
+				t.Errorf("exit code %d, want 2; standard error:\n%s", code, &stderr)
+			}
+			message := stderr.String()
+			if !strings.Contains(message, "not migrated") || !strings.Contains(message, "uv run alembic upgrade head") {
+				t.Errorf("standard error %q should say the database is not migrated and how to migrate it", message)
+			}
+			if strings.Contains(message, "ottermere") {
+				t.Errorf("standard error %q names a board, want none tried", message)
+			}
+		})
 	}
 }
 

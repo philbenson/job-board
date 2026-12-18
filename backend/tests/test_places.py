@@ -1,0 +1,253 @@
+"""Which places a person would work in, against the ways boards write them. All invented."""
+
+from typing import Any
+
+import pytest
+
+from job_board.profile_sections import Places
+from job_board.searches.places import place_suits
+
+
+def answer(
+    *cities: str,
+    remote: bool = False,
+    states: tuple[str, ...] = (),
+    moves: bool = False,
+    moves_for: tuple[str, ...] = (),
+) -> Places:
+    body: dict[str, Any] = {
+        "remote_ok": remote,
+        "offices": [{"city": city, "days_a_week": 3} for city in cities],
+        "states": list(states),
+        "will_relocate": moves,
+        "relocate_for": list(moves_for),
+    }
+    return Places.model_validate(body)
+
+
+REMOTE_IN_MA = answer(remote=True, states=("MA",))
+NEW_YORK = answer("New York")
+NEW_YORK_OR_REMOTE = answer("NYC", remote=True, states=("NY", "NJ"))
+PORTLAND_OREGON = answer("Portland, OR")
+LONDON = answer("London", remote=True)
+ASHEVILLE = answer("Asheville")  # a city the list of names lacks
+
+KEPT = [
+    # Remote, for someone who takes it.
+    (REMOTE_IN_MA, "Remote"),
+    (REMOTE_IN_MA, "Remote - US"),
+    (REMOTE_IN_MA, "US-Remote"),
+    (REMOTE_IN_MA, "Remote, United States"),
+    (REMOTE_IN_MA, "REMOTE IN US"),
+    (REMOTE_IN_MA, "Work from home"),
+    (REMOTE_IN_MA, "Anywhere in the U.S."),
+    (REMOTE_IN_MA, "United States"),
+    (REMOTE_IN_MA, "Various locations, United States"),
+    (REMOTE_IN_MA, "Remote (North America)"),
+    (REMOTE_IN_MA, "Remote - US or Canada"),
+    (REMOTE_IN_MA, "Canada; Remote"),
+    (REMOTE_IN_MA, "Remote - CA, MA, NY, or TX"),
+    (REMOTE_IN_MA, "Remote - Massachusetts"),
+    (REMOTE_IN_MA, "Remote - New England"),
+    (REMOTE_IN_MA, "Remote OK"),
+    (REMOTE_IN_MA, "Remote (OK)"),
+    (answer(remote=True, states=("OK",)), "Remote - OK, TX"),
+    (answer(remote=True, states=("WA",)), "Remote - Washington State"),
+    (REMOTE_IN_MA, "London or Remote"),
+    (REMOTE_IN_MA, "New York, NY or Remote"),
+    (REMOTE_IN_MA, "Austin, TX (Remote)"),  # the team's city as likely as a limit
+    (REMOTE_IN_MA, "Remote - Pacific time"),  # a limit in words is not read
+    (answer(remote=True), "Remote - Texas"),  # no state of theirs to hold against it
+    (answer(remote=True), "Remote - Germany"),
+    (LONDON, "Remote - UK"),
+    (LONDON, "Remote, EMEA"),
+    # A city they would go to, however it is written.
+    (NEW_YORK, "New York, NY"),
+    (NEW_YORK, "New York, New York, United States"),
+    (NEW_YORK, "US, NY, New York"),
+    (NEW_YORK, "US-NY-New York"),
+    (NEW_YORK, "NYC"),
+    (NEW_YORK, "New York NY"),
+    (NEW_YORK, "Greater New York City Area"),
+    (NEW_YORK, "Brooklyn, NY"),
+    (NEW_YORK, "Hoboken, NJ"),
+    (NEW_YORK, "Stamford, CT"),
+    (NEW_YORK, "Westport, Connecticut"),
+    (answer("Stamford, CT"), "New York, NY"),
+    (answer("Tulsa"), "Tulsa, OK"),
+    (NEW_YORK, "New York, Buffalo"),
+    (NEW_YORK, "New York, NY (HQ)"),
+    (NEW_YORK, "San Francisco, CA; New York, NY"),
+    (NEW_YORK, "SF / NYC"),
+    (NEW_YORK, "London, Berlin, New York"),
+    (NEW_YORK, "New York or Remote"),
+    (NEW_YORK, "New York (Remote)"),
+    (NEW_YORK, "NY"),
+    (NEW_YORK, "United States"),
+    (NEW_YORK, "Yonkers, NY"),  # not listed, so perhaps next door
+    # Remote is one more choice in a list of offices.
+    (NEW_YORK, "SF, NY, Remote"),
+    (NEW_YORK, "SF, NY, SEA, Remote-US"),
+    (NEW_YORK, "US-SF, US-NY, US-Remote"),
+    (answer("San Francisco Bay Area"), "Oakland, CA"),
+    (answer("Washington, D.C."), "Washington, DC"),
+    (answer("Washington DC"), "Arlington, Virginia"),
+    (answer("Chicago"), "Hybrid - Chicago"),
+    (answer("Chicago"), "On-site, Chicago, IL"),
+    (PORTLAND_OREGON, "Portland"),
+    (PORTLAND_OREGON, "Portland, Oregon"),
+    (PORTLAND_OREGON, "Portland, OR and Seattle, WA"),
+    (answer("Portland"), "Portland, Maine"),  # they did not say which
+    (answer("Montréal"), "Montreal, QC"),
+    (answer("Bangalore"), "Bengaluru, Karnataka, India"),
+    (answer("Manchester"), "Manchester, NH"),
+    (LONDON, "London, United Kingdom"),
+    (LONDON, "London, England, UK"),
+    (ASHEVILLE, "Asheville"),
+    (ASHEVILLE, "Asheville, NC"),
+    (ASHEVILLE, "Boston, Asheville"),
+    (ASHEVILLE, "North Carolina"),
+    (answer("Winston-Salem"), "Winston-Salem, NC"),
+    (NEW_YORK, "Remote in Ohio or New York"),
+    (answer("Asheville", states=("NC",)), "Black Mountain, NC"),
+    # Nothing here to read.
+    (NEW_YORK, None),
+    (NEW_YORK, "  "),
+    (NEW_YORK, "Hybrid"),
+    (NEW_YORK, "Multiple Locations"),
+    (NEW_YORK, "Springfield"),
+    (NEW_YORK, "Building 7"),
+    (NEW_YORK, "Boston or Springfield"),
+]
+
+LEFT_OUT = [
+    (REMOTE_IN_MA, "Boston, MA"),  # an office, and they named none
+    (REMOTE_IN_MA, "New York, NY"),
+    (REMOTE_IN_MA, "Sausalito, CA"),
+    (REMOTE_IN_MA, "California"),
+    (REMOTE_IN_MA, "Remote - Texas"),
+    (REMOTE_IN_MA, "Remote (CA, NY, or WA only)"),
+    (REMOTE_IN_MA, "Remote - Canada"),
+    (REMOTE_IN_MA, "Remote - OK, TX"),  # in a list, it is Oklahoma
+    (REMOTE_IN_MA, "Remote - Oklahoma"),
+    (REMOTE_IN_MA, "Tulsa, OK"),
+    (REMOTE_IN_MA, "Remote - UK"),
+    (REMOTE_IN_MA, "London (Remote)"),
+    (REMOTE_IN_MA, "Remote, EMEA"),
+    (REMOTE_IN_MA, "Remote - Central America"),
+    (REMOTE_IN_MA, "Remote - Washington State"),  # not the capital
+    (NEW_YORK, "Remote"),
+    (NEW_YORK, "Remote - US"),
+    (NEW_YORK, "Remote OK"),
+    (NEW_YORK, "Hartford, CT"),
+    (NEW_YORK, "Remote - New Jersey"),
+    (NEW_YORK, "Remote, New York State, USA"),  # one place, however it is written
+    (NEW_YORK, "SF, Seattle, Remote"),
+    (NEW_YORK, "San Francisco, CA; Austin, TX"),
+    (NEW_YORK, "Hybrid - Chicago"),
+    (NEW_YORK, "Buffalo, NY"),
+    (NEW_YORK, "London, United Kingdom"),
+    (NEW_YORK, "Naperville, IL"),
+    (NEW_YORK, "Texas"),
+    (NEW_YORK, "Canada"),
+    (NEW_YORK, "Shoreditch, London"),
+    (NEW_YORK_OR_REMOTE, "Remote - Texas"),
+    (NEW_YORK_OR_REMOTE, "Toronto, ON"),
+    (NEW_YORK_OR_REMOTE, "Toronto, CA"),
+    (NEW_YORK_OR_REMOTE, "Berlin, DE"),
+    (NEW_YORK_OR_REMOTE, "São Paulo, Brazil"),
+    (PORTLAND_OREGON, "Portland, ME"),
+    (answer("London, UK"), "New London, CT"),
+    (LONDON, "Remote - US"),
+    (LONDON, "Manchester, England"),
+    (ASHEVILLE, "Boston, MA"),
+    (ASHEVILLE, "Akron, OH"),
+    (ASHEVILLE, "Asheboro, North Carolina"),
+]
+
+
+@pytest.mark.parametrize(("places", "location"), KEPT)
+def test_keeps_a_place_that_suits_or_cannot_be_read(places: Places, location: str | None) -> None:
+    assert place_suits(places, "Example Co", location)
+
+
+@pytest.mark.parametrize(("places", "location"), LEFT_OUT)
+def test_leaves_out_a_place_that_is_clearly_somewhere_else(places: Places, location: str) -> None:
+    assert not place_suits(places, "Example Co", location)
+
+
+@pytest.mark.parametrize(
+    "places",
+    [REMOTE_IN_MA, answer(remote=True), NEW_YORK_OR_REMOTE],
+    ids=["another state", "no state given", "an office elsewhere"],
+)
+def test_a_posting_marked_remote_is_remote_whatever_office_its_place_names(places: Places) -> None:
+    # A source that marks the way of working apart writes the team's city here.
+    assert place_suits(places, "Example Co", "Texas - Austin", "remote")
+
+
+@pytest.mark.parametrize("workplace", ["hybrid", "on-site", None])
+def test_any_other_mark_leaves_the_place_to_speak_for_itself(workplace: str | None) -> None:
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "Texas - Austin", workplace)
+    assert place_suits(REMOTE_IN_MA, "Example Co", "Remote - US", workplace)
+
+
+def test_a_posting_marked_remote_is_still_held_to_the_places_it_is_limited_to() -> None:
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "Texas", "remote")
+    assert not place_suits(REMOTE_IN_MA, "Example Co", "London, UK", "remote")
+    # One offer of the list suits, and the mark speaks for all of them.
+    assert place_suits(REMOTE_IN_MA, "Example Co", "Texas; Chicago, IL", "remote")
+
+
+@pytest.mark.parametrize("times", [100, 4_000])
+def test_a_place_that_runs_on_is_not_read_and_takes_no_time(times: int) -> None:
+    # Splitting it at every word, again for each split, would take hours.
+    assert place_suits(REMOTE_IN_MA, "Example Co", "CA " * times)
+
+
+def test_a_long_list_of_places_is_read_to_its_end() -> None:
+    offices = ", ".join(["Austin, TX", "Chicago, IL"] * 40)
+    assert not place_suits(NEW_YORK, "Example Co", offices)
+    assert place_suits(NEW_YORK, "Example Co", f"{offices}, New York, NY")
+
+
+def test_keeps_every_place_for_someone_who_would_move() -> None:
+    assert place_suits(answer("New York", moves=True), None, "Berlin, Germany")
+
+
+def test_keeps_every_place_when_the_answer_names_no_way_of_working() -> None:
+    assert place_suits(answer(states=("MA",)), None, "Berlin, Germany")
+
+
+@pytest.mark.parametrize("company", ["Ottermere", "Ottermere, Inc.", "Ottermere Analytics"])
+def test_keeps_any_place_for_a_company_they_would_move_for(company: str) -> None:
+    places = answer("New York", moves_for=("Ottermere LLC",))
+    assert place_suits(places, company, "Austin, TX")
+
+
+@pytest.mark.parametrize(
+    ("typed", "company"),
+    [
+        # A board's name stands in for a company its source does not name.
+        ("Acme Robotics", "acmerobotics"),
+        ("Acme Robotics, Inc.", "acmerobotics"),
+        ("Acme Robotics", "acme-robotics"),
+        ("Acme Robotics Corporation", "Acme Robotics"),
+        ("acmerobotics", "Acme Robotics"),
+        ("Acme", "Acme Robotics"),
+    ],
+)
+def test_knows_a_company_by_its_boards_name(typed: str, company: str) -> None:
+    assert place_suits(answer("New York", moves_for=(typed,)), company, "Austin, TX")
+
+
+def test_part_of_a_name_run_together_is_no_company() -> None:
+    assert not place_suits(answer("New York", moves_for=("Acme",)), "acmerobotics", "Austin, TX")
+    assert not place_suits(answer("New York", moves_for=("***",)), "&&&", "Austin, TX")
+
+
+@pytest.mark.parametrize("company", ["Otter", "Ottermerely", None])
+def test_holds_every_other_company_to_their_places(company: str | None) -> None:
+    places = answer("New York", moves_for=("Ottermere LLC",))
+    assert not place_suits(places, company, "Austin, TX")
+    assert place_suits(places, company, "New York, NY")

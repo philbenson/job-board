@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     Computed,
     DateTime,
     ForeignKey,
@@ -22,12 +23,14 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    column,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
+from job_board import company_names
 from job_board.interview.failures import failure_is_known
 
 # Constraint names are derived, not left to the database, so a migration can
@@ -95,11 +98,6 @@ class ModelKey(Base):
 _BETWEEN_WORDS = (
     r"""[\s!"'()*,\-./:;?\[\\\]^_`{|}~\u00a0\u00ab\u00b7\u00bb\u200b\u2010-\u2027\u2060\ufeff]+"""
 )
-# Endings that name a kind of company and not the company, each after a break.
-_COMPANY_ENDINGS = (
-    r"([\s,.\-_()]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
-    r"|co|company|plc|gmbh))+[\s,.\-_()]*$"
-)
 
 
 def _run_together(sql: str) -> str:
@@ -108,12 +106,18 @@ def _run_together(sql: str) -> str:
     return f"regexp_replace({sql}, '{pattern}', '', 'g')"
 
 
+def _company(company_name: Any, board: Any) -> ColumnElement[str]:
+    """A posting's company: the name its source gives, or else the name of its board."""
+    return func.coalesce(company_name, board, type_=Text)
+
+
 # Company, title and place, each run together. No part can hold the bar that
 # joins them, so words never pass from one part to the next unseen.
 _JOB_KEY = " || '|' || ".join(
     (
         _run_together(
-            f"regexp_replace(lower(coalesce(company_name, board)), '{_COMPANY_ENDINGS}', '')"
+            f"regexp_replace(lower({_company(column('company_name'), column('board'))}), "
+            f"'{company_names.ENDINGS}', '')"
         ),
         _run_together("lower(title)"),
         _run_together("lower(coalesce(location, ''))"),
@@ -139,6 +143,9 @@ class Posting(Base):
         # Finds the postings of one job. A hash index, because its entries are
         # of one size, while an ordinary one refuses a key past about 2,700
         # bytes, and the board's whole fetch with it.
+        # Reading a person's leads compares the postings of one job with each
+        # other. Measured at 10,000 open and all rated: 0.2 seconds with 25 to
+        # a job, and 20 with 2,000 to a job over two boards.
         Index(None, "job_key", postgresql_using="hash"),
     )
 
@@ -160,6 +167,9 @@ class Posting(Base):
     pay_summary: Mapped[str | None] = mapped_column(Text)  # the pay as the source states it
     workplace: Mapped[str | None] = mapped_column(Text)  # null when the source does not say
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
+    # Not stored: worked out where it is read. ``company_name`` is null when
+    # this is only the board's name.
+    company: Mapped[str] = column_property(_company(company_name, board))
 
 
 # Open postings, newest published first: undated ones after every dated one,
@@ -349,9 +359,10 @@ class FilterWordsRow(Base):
 class DroppedPosting(Base):
     """An open posting kept from the model for one person, and the word that did it.
 
-    Invariant: after each selection the person's rows are exactly the open,
-    unscored postings their rules drop, so one the rules let back has no row
-    and is scored. The kinds are ``job_board.title_filters.checks``' own.
+    Invariant: after each selection the person's rows are exactly the postings
+    still to be rated that their rules drop, so one the rules let back has no
+    row and can be rated. A job on several boards can have a row for each.
+    The kinds are ``job_board.title_filters.checks``' own.
     """
 
     __tablename__ = "dropped_postings"

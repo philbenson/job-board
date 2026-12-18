@@ -4,10 +4,23 @@ import {
   fetchDropped,
   FILTERS_TIMEOUT_MS,
   type DroppedRead,
+  type FilteredPosting,
   type FilteredPostings,
 } from '../api/filters.ts'
 import { withToken } from '../api/withToken.ts'
 import { FilteredList } from './FilteredList.tsx'
+import { LOWER_LEVEL } from './NearbyTitlesPart.tsx'
+
+const MAX_DROPPED = 100 // MAX_DROPPED in the backend's title_filters/routes.py
+
+// What in the person's list or profile lets such a posting back. Keyed by the
+// backend's own kinds, so one it adds fails the type check here until the page
+// can say what undoes it.
+const LETS_BACK: Record<FilteredPosting['kind'], string> = {
+  word: 'For a word in your list: take the word off it, or add the job to your target or nearby titles.',
+  level: `For a level below yours: add a target or nearby title that names the level. For junior, entry-level and new graduate jobs, ticking “${LOWER_LEVEL}” under Nearby titles does it too.`,
+  language: 'For a programming language: add a skill the title names, if you have it.',
+}
 
 const LOADING = 'Loading the postings filtered out…'
 const NOT_LOADED = 'Could not load the postings filtered out.'
@@ -90,8 +103,8 @@ export function DroppedPostings() {
         Postings filtered out
       </h3>
       <p>
-        As the last scoring run found them. A change to your words, titles or skills shows here
-        after the next one.
+        As the last scoring run found them; the newest {MAX_DROPPED} are shown when there are more.
+        A change to your words, titles or skills shows here after the next run.
       </p>
       <p role="status">{reading === null ? '' : LOADING}</p>
       <p role="alert">{failed ? (dropped === null ? NOT_LOADED : NOT_REFRESHED) : ''}</p>
@@ -109,11 +122,22 @@ export function DroppedPostings() {
         (dropped.postings.length === 0 ? (
           <p>No open posting is filtered out.</p>
         ) : (
-          <FilteredList
-            label="Postings filtered out, newest first"
-            list="your list"
-            filtered={dropped}
-          />
+          <>
+            <ul aria-label="What lets a posting back">
+              {Object.entries(LETS_BACK).map(([kind, sentence]) => (
+                <li key={kind}>{sentence}</li>
+              ))}
+            </ul>
+            <p>
+              Each of these lets back every posting like it, not one alone, and each is then rated
+              in its turn, newest first.
+            </p>
+            <FilteredList
+              label="Postings filtered out, newest first"
+              list="your list"
+              filtered={dropped}
+            />
+          </>
         ))}
     </section>
   )

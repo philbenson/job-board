@@ -16,7 +16,15 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
-from canned_anthropic import Reply, canned_anthropic, error, message, rating
+from canned_anthropic import (
+    EMPTY_BALANCE,
+    OWN_LIMIT,
+    Reply,
+    canned_anthropic,
+    error,
+    message,
+    rating,
+)
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
@@ -31,6 +39,7 @@ from job_board.model_key.sealing import seal
 from job_board.scoring.batch import (
     BATCH_SIZE,
     LOCK_CLASS,
+    TIME_FOR_ONE_RATING,
     BatchResult,
     score_everyone,
     score_person,
@@ -128,10 +137,12 @@ async def add_posting(
     published: datetime | None = START,
     seen: datetime = START,
     closed: bool = False,
+    company: str | None = "Example Co",
     content: str | None = "<p>Build the platform.</p>",
     title: str = "Staff Engineer",
     workplace: str | None = None,
     pay: str | None = None,
+    board: str = "example",
 ) -> int:
     async with engine.begin() as connection:
         posting: int = (
@@ -140,18 +151,22 @@ async def add_posting(
                     "INSERT INTO postings (source, board, external_id, title, company_name, "
                     "location, url, content_html, first_published_at, source_updated_at, "
                     "first_seen_at, last_seen_at, workplace, pay_summary, closed_at) "
-                    "VALUES ('greenhouse', 'example', "
-                    ":external, :title, 'Example Co', 'Remote', "
-                    "'https://boards.example.com/1', :content, :published, :seen, :seen, :seen, "
+                    "VALUES ('greenhouse', :board, "
+                    ":external, :title, :company, 'Remote', "
+                    "'https://boards.example.com/1', :content, :published, :seen, :seen, :fetched, "
                     ":workplace, :pay, "
                     "CASE WHEN :closed THEN now() END) RETURNING id"
                 ),
                 {
+                    "board": board,
                     "external": str(secrets.randbelow(10**12)),
                     "title": title,
+                    "company": company,
                     "content": content,
                     "published": published,
                     "seen": seen,
+                    # One fetch of a board sees all its open postings at once.
+                    "fetched": START + timedelta(days=1),
                     "closed": closed,
                     "workplace": workplace,
                     "pay": pay,
@@ -341,7 +356,7 @@ async def test_rates_nothing_twice_unreadable_replies_included(engine: AsyncEngi
 
 async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncEngine) -> None:
     person = await add_person(engine)
-    intern = await add_posting(engine, title="Engineering Intern")
+    intern = await add_posting(engine, title="Software Engineer Intern")
     fake = Fake(GOOD)
 
     only_dropped = await run(engine, person, fake)
@@ -457,7 +472,9 @@ async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
                         text(
                             "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
                             "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
-                            "AND objsubid = 2"
+                            "AND objsubid = 2 AND database = "
+                            # Every database on the server numbers its people alike.
+                            "(SELECT oid FROM pg_database WHERE datname = current_database())"
                         ),
                         {"lock_class": LOCK_CLASS, "id": first},
                     )
@@ -814,6 +831,20 @@ async def test_sends_the_workplace_and_the_pay_as_lines_of_the_posting(engine: A
     assert sent.count("</posting>") == 1 and sent.endswith("</posting>")
 
 
+async def test_sends_the_boards_name_as_such_when_the_source_names_no_company(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine, company=None, published=START + timedelta(days=1))
+    await add_posting(engine)
+    with canned_anthropic(rating(3, "A partial match.")) as server:
+        await run(engine, person, real(server.url))
+
+    unnamed, named = [request.body["messages"][0]["content"] for request in server.received]
+    assert "\nCompany: example (the name of its job board)\n" in unnamed
+    assert "\nCompany: Example Co\n" in named
+
+
 async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_profile(
     engine: AsyncEngine,
 ) -> None:
@@ -896,6 +927,40 @@ async def test_handles_each_answer_from_the_real_client(
     expected = [(posting, "unreadable", None)] if end == "finished" else []
     assert await scores_of(engine, person) == expected
     assert (await failure_of(engine, person))[0] == failure
+
+
+REFUSED = "refused-400 (invalid_request_error)"
+
+
+@pytest.mark.parametrize(
+    ("said", "reason", "failure"),
+    [
+        (EMPTY_BALANCE, "no-credit", "no-credit"),
+        (OWN_LIMIT, "spend-limit", None),  # it lifts by itself, so the key is not marked
+        (f"messages.0: {EMPTY_BALANCE}", REFUSED, None),  # quoted, rather than said
+        ("messages.0: text is too long", REFUSED, None),
+        (None, REFUSED, None),
+        ({"text": EMPTY_BALANCE}, REFUSED, None),
+    ],
+    ids=["empty balance", "own limit", "quoted", "another message", "no message", "not text"],
+)
+async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_400(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    said: object,
+    reason: str,
+    failure: str | None,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    with canned_anthropic(error(400, "invalid_request_error", said)) as server:
+        result = await run(engine, person, real(server.url))
+
+    assert (result.end, result.reason) == ("stopped", reason)
+    assert (await failure_of(engine, person))[0] == failure
+    assert await scores_of(engine, person) == []
+    ours = [record.getMessage() for record in caplog.records if record.name.startswith("job_board")]
+    assert ours == [f"person {person}: 0 rated, 0 unreadable, stopped: {reason}"]
 
 
 async def test_stops_when_anthropic_cannot_be_reached(
@@ -1026,3 +1091,94 @@ async def test_stops_a_batch_that_fails_in_an_unforeseen_way_naming_only_the_kin
     assert f"person {person}: 0 rated, 0 unreadable, stopped: unexpected: RuntimeError" in (
         caplog.messages
     )
+
+
+# The time a function has
+
+
+class Remaining:
+    """What ``time_left`` answers, one value per question, the last one again."""
+
+    def __init__(self, *seconds: float) -> None:
+        self.seconds = list(seconds)
+
+    def __call__(self) -> float:
+        return self.seconds.pop(0) if len(self.seconds) > 1 else self.seconds[0]
+
+
+async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_goes_on(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    person = await add_person(engine)
+    oldest, middle, newest = [
+        await add_posting(engine, published=START + timedelta(days=day)) for day in range(3)
+    ]
+    fake = Fake(GOOD)
+    first = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=fake,
+        time_left=Remaining(TIME_FOR_ONE_RATING, TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert first == BatchResult(person, rated=1, unreadable=0, end="out of time")
+    assert not first.failed
+    assert fake.calls == 1  # the second request was never sent, so never paid for
+    assert await scores_of(engine, person) == [(newest, "scored", 4)]
+    assert caplog.messages[-1] == f"person {person}: 1 rated, 0 unreadable, out of time"
+    assert caplog.records[-1].levelno == logging.INFO
+
+    second = await run(engine, person, fake)  # the lock was let go, and no limit is given
+    assert second == BatchResult(person, rated=2, unreadable=0, end="finished")
+    assert [posting for posting, _, _ in await scores_of(engine, person)] == [
+        newest,
+        middle,
+        oldest,
+    ]
+
+
+async def test_a_batch_out_of_time_before_its_first_rating_still_reports_what_was_left_out(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    interns = [await add_posting(engine, title="Software Engineer Intern") for _ in range(3)]
+    await add_posting(engine, title="Office Coordinator")  # outside the person's search
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=fake,
+        time_left=Remaining(TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert result == BatchResult(
+        person, rated=0, unreadable=0, end="out of time", outside_by_title=1
+    )
+    assert fake.calls == 0
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("SELECT person_id, posting_id, kind, word FROM dropped_postings ORDER BY 2")
+        )
+        assert [tuple(row) for row in rows] == [
+            (person, intern, "level", "intern") for intern in interns
+        ]
+
+
+async def test_a_batch_with_every_posting_rated_is_finished_however_little_time_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=Fake(GOOD),
+        time_left=Remaining(TIME_FOR_ONE_RATING, 0),
+    )
+    assert result == BatchResult(person, rated=1, unreadable=0, end="finished")

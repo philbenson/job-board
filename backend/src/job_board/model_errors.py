@@ -2,7 +2,8 @@
 
 Shared by scoring and the interviewer, which both call the model on the
 person's own key. A reason names the failure's kind and never quotes the
-error's message, which may quote the request.
+error's message, which may quote the request: the message is compared with two
+known openings and goes nowhere else.
 """
 
 import re
@@ -17,6 +18,11 @@ from job_board.models import ModelKey
 PROVIDER = "anthropic"  # the provider of every key the model is called on
 # An error body's type or code is named only when it looks like one; its message never.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
+# How the message of a 400 opens when the account's prepaid balance is empty, and
+# when it has reached a spending limit its owner set. Anthropic documents no code
+# for either, so if the wording changes both are read as a plain refusal again.
+_EMPTY_BALANCE = "Your credit balance is too low"
+_OWN_LIMIT_REACHED = "You have reached your specified API usage limits"
 
 
 def failure_reason(error: anthropic.APIError) -> tuple[str, KeyFailure | None]:
@@ -44,6 +50,11 @@ def failure_reason(error: anthropic.APIError) -> tuple[str, KeyFailure | None]:
         return "rate-limited", None
     if status >= 500:
         return "server-error", None
+    if status == 400 and isinstance(error.api_message, str):  # as the body gave it, if it did
+        if error.api_message.startswith(_EMPTY_BALANCE):
+            return "no-credit", "no-credit"
+        if error.api_message.startswith(_OWN_LIMIT_REACHED):
+            return "spend-limit", None  # it lifts by itself, so the key is still a working one
     codes = [code for code in (error.type, error.error_code) if code and _CODE.fullmatch(code)]
     return f"refused-{status}" + (f" ({', '.join(codes)})" if codes else ""), None
 
