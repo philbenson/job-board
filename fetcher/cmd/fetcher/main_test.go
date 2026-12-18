@@ -123,6 +123,61 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 	}
 }
 
+// paste adds one person's live link to a posting on this board, and takes the
+// person away when the test ends.
+func paste(t *testing.T, source, board string) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `
+		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
+		INSERT INTO pasted_links (person_id, source, board, external_id)
+		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		conn, err := pgx.Connect(ctx, testdb.URL())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
+	paste(t, "lever", "ferry") // a source the settings name no board on
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "ASHBY_BOARDS": "quillfeather",
+	}), &stderr, feeds(t))
+	if code != 0 {
+		t.Errorf("exit code %d, want 0; standard error:\n%s", code, &stderr)
+	}
+	settingsOwn := strings.Index(stderr.String(), "source=ashby board=quillfeather outcome=succeeded")
+	linked := strings.Index(stderr.String(), "source=lever board=ferry outcome=succeeded seen=2 new=2")
+	if settingsOwn < 0 || linked < settingsOwn {
+		t.Errorf("want quillfeather read, then ferry; standard error:\n%s", &stderr)
+	}
+}
+
+func TestExitsOneWhenABoardOnlyALinkNamesFails(t *testing.T) {
+	paste(t, "greenhouse", "larkspur")
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere",
+	}), &stderr, feeds(t))
+	if code != 1 {
+		t.Errorf("exit code %d, want 1; standard error:\n%s", code, &stderr)
+	}
+}
+
 func TestExitsTwoWhenTheSettingsAreRefused(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
