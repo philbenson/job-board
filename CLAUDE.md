@@ -35,6 +35,16 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 - `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; `LEVER_BOARDS` and `ASHBY_BOARDS` do the same for theirs, and at least one of the three is needed. Tests never ask a source, they serve each source's `testdata/board.json` under `internal/`
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
 
+Infrastructure, from `infra/` (Terraform 1.17.3 or a later 1.17; no AWS account needed):
+
+- `terraform fmt -check -recursive`
+- For each of `bootstrap` and `app`: `terraform -chdir=<root> init -backend=false`, then `validate`, then `test`. The tests run against a mock provider and reach nothing
+- `tflint --init`, then `tflint --recursive --config "$PWD/.tflint.hcl"`
+- Never run `plan`, `apply` or `destroy` from a working session: only the owner applies `bootstrap`, and only the deploy workflow applies `app`
+- Terraform never holds a secret: no file may create or read a Systems Manager parameter, and a test fails if one does
+- A new kind of resource in `app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second
+- The two roots repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them
+
 Public-content check, from the repository root:
 
 - `python3 -m unittest discover -s tools/tests`

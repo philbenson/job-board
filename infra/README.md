@@ -1,0 +1,344 @@
+# The scheduled functions on AWS
+
+Three pieces of job-board run on a schedule instead of in the web service: reading the job boards once a day, finding who has postings waiting for a score, and scoring them. This folder describes the AWS side of that in Terraform, and a workflow a person starts deploys it.
+
+Nothing here is needed to run job-board on your own machine. The web service, the front end and the database live elsewhere; the functions only need an address for the database.
+
+```
+ once a day                        every 15 minutes
+ EventBridge schedule              EventBridge schedule
+       |                                  |
+       v                                  v
+   fetcher                            dispatch
+ (Go, zip file)                 (Python, container image)
+       |                             |          |
+       | saves postings              | who has  | one message
+       |                             | postings | per person
+       v                             | waiting? v
+   PostgreSQL  <---------------------+     scoring queue --- fails three times ---> dead-letter queue
+       ^                                        |
+       | saves scores                           | one person at a time, at most two at once
+       +----------------- scoring <-------------+
+                  (the same container image)
+                          |
+                          v
+                   Anthropic, on that person's own key
+
+ Any failure, any message in the dead-letter queue, any message that has waited
+ six hours, or silence ---> an email to you
+```
+
+## What each part is for
+
+There are two Terraform folders, because the deployment needs some things to exist before it can run.
+
+**`bootstrap/`** is applied by hand, once, from your machine:
+
+| Part | Why it is there |
+|---|---|
+| A monthly budget | Emails you at 50, 80 and 100 percent of 5 dollars spent, and when the month is forecast to pass it. It warns; it stops nothing. |
+| An alarm topic | The address the alarms go to. It is set here, from your machine, so it never appears in the public workflow log. |
+| A private bucket | Holds what Terraform knows about the deployment, with every older version, and a lock so two deployments cannot run together. |
+| An image repository | Holds the last ten container images. It has to exist before the functions that run from it. |
+| A deploy role | What the workflow becomes inside AWS. GitHub signs a token for each run and AWS checks it, so there is no AWS key to store or leak. Only this repository, on `main`, in the `aws` environment, is trusted. |
+| A limit on roles | The most that any role the workflow creates can do, whatever the workflow asks for. |
+
+**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's model keys.
+
+**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values.
+
+**No failed schedule is retried.** The next start is the retry. Scoring is tried three times by its queue, and then set aside.
+
+## What it costs
+
+**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own Anthropic key.
+
+The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day of two minutes each. A gigabyte-second is one second of a function that has one gigabyte of memory.
+
+| Part | In a month | Free every month | Price beyond that | Cost |
+|---|---|---|---|---|
+| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 120 s × 0.5 GB = 18,000; together 27,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
+| Lambda, starts | 30 + 2,880 + 300 = 3,210 | 1,000,000 | $0.20 a million | $0 |
+| [EventBridge Scheduler](https://aws.amazon.com/eventbridge/pricing/) | 30 + 2,880 = 2,910 starts | 14,000,000 | $1.00 a million | $0 |
+| [Queue](https://aws.amazon.com/sqs/pricing/) | Lambda asks the empty queue for work all day. At five askers waiting 20 seconds each, 5 × 3 × 43,200 minutes = 648,000 requests | 1,000,000 | $0.40 a million | $0 |
+| [Images](https://aws.amazon.com/ecr/pricing/) | ten images of about 0.3 GB = 3 GB, less what they share | 0.5 GB, in a new customer's first year | $0.10 a GB | up to $0.30 |
+| [Alarms](https://aws.amazon.com/cloudwatch/pricing/) | 7 | 10 | $0.10 each | $0 |
+| Logs | a few megabytes | 5 GB | $0.50 a GB | $0 |
+| [Alarm emails](https://aws.amazon.com/sns/pricing/) | a handful | 1,000 | $2.00 for 100,000 | $0 |
+| [Stored secrets](https://aws.amazon.com/systems-manager/pricing/) and [their key](https://aws.amazon.com/kms/pricing/) | 2 secrets, at most a few thousand reads | standard parameters, 20,000 uses of the key | $0.03 for 10,000 uses | $0 |
+| [Terraform's bucket](https://aws.amazon.com/s3/pricing/) | under 1 MB, a few dozen requests | none counted | $0.023 a GB, $0.005 for 1,000 writes | under $0.01 |
+| [Traffic out of AWS](https://aws.amazon.com/ec2/pricing/on-demand/) to the database and the job boards | a few gigabytes | 100 GB | not worked out | $0 |
+| [Budget](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) | 1 | budgets that only warn are free | | $0 |
+
+The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full minute adds 2,880 × 60 × 0.5 = 86,400, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 2,705,400, less the free 400,000: 2,305,400 × $0.0000133334 = **$30.74**, and the images make it about $31. The budget's emails would have come long before.
+
+The pages and AWS's published price lists were read on 18 December 2026. Prices change, and a new account also starts with credits: see [the free plan](https://aws.amazon.com/free/).
+
+## Setting it up
+
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+
+Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
+
+**A warning about new accounts.** An account on AWS's free plan closes by itself six months after it was opened, or when its credits run out, and everything in it goes. [Change to the paid plan](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) before then to keep the deployment.
+
+### 1. Sign in
+
+Turn on multi-factor sign-in for the account. Then sign in from the command line, with credentials that expire:
+
+```sh
+aws login
+export AWS_REGION=us-east-1
+aws sts get-caller-identity     # prints the account you are about to change
+```
+
+If Terraform later says it finds no credentials, hand it the same ones: `eval "$(aws configure export-credentials --format env)"`.
+
+### 2. The budget, before anything that could cost money
+
+Put your own address in a file that git ignores, then create the budget alone:
+
+```sh
+cd bootstrap
+cat > terraform.tfvars <<'END'
+aws_region  = "us-east-1"
+alarm_email = "owner@example.com"
+END
+terraform init
+terraform apply -target=aws_budgets_budget.monthly
+```
+
+Terraform shows what it will create and waits for a `yes`. Its warning that the plan is incomplete is expected here. To be warned about another amount, add a line such as `monthly_budget_dollars = 10`.
+
+A budget is a smoke alarm and not a fuse. AWS works the spending out up to three times a day, so an email can come half a day after the money went. The budget counts spending that a new account's credits pay for, so you see it before the credits run out.
+
+### 3. The rest of bootstrap
+
+If this is your own copy of the repository, the role has to trust yours instead. Ask GitHub how it names your repository, and add its `sub_claim_prefix` to `terraform.tfvars` as `github_subject_prefix`:
+
+```sh
+gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub
+```
+
+Then create everything else, and keep a copy of what Terraform knows:
+
+```sh
+terraform apply
+aws s3 cp terraform.tfstate "s3://$(terraform output -raw state_bucket)/bootstrap/terraform.tfstate"
+terraform output
+cd ..
+```
+
+**Follow the link in the email AWS sends you.** No alarm reaches you until you do.
+
+`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy that file again after each later change here. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
+
+### 4. The two secrets
+
+Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
+
+The database's address, in the form `postgresql://user:password@host:port/database?sslmode=require`. The functions refuse an address that does not demand an encrypted connection:
+
+```sh
+read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
+  --name /job-board/database-url --value file:///dev/stdin; unset VALUE
+```
+
+The key that opens people's model keys. **It must be exactly the web service's `MODEL_KEY_ENCRYPTION_KEY`**: copy it from the web service's settings, and do not make a new one.
+
+```sh
+read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
+  --name /job-board/model-key-encryption-key --value file:///dev/stdin; unset VALUE
+```
+
+Check that both are there, without showing them:
+
+```sh
+aws ssm get-parameters --names /job-board/database-url /job-board/model-key-encryption-key \
+  --query 'Parameters[].[Name,Type]' --output text
+```
+
+### 5. GitHub
+
+In the repository's settings, under **Environments**, create one named `aws`. Limit it to the `main` branch, and add yourself as a required reviewer if every deployment should wait for your approval. The approval comes before the deployment starts, so before it shows its plan. Whoever can deploy chooses the code that reads the two secrets, so guard that approval as you would the secrets.
+
+Then, under **Secrets and variables**, **Actions**, **Variables**, set these for the repository:
+
+| Variable | Value |
+|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` from the output of step 3 |
+| `AWS_REGION` | `us-east-1` |
+| `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
+| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces. Set at least one and leave the others out. |
+| `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at nine in the morning there. |
+
+These are not secrets. In a public repository they can be read in the workflow's log, and so can each deployment's plan. The account's number is part of the first and the third; AWS does not count it as a secret.
+
+### 6. Deploy
+
+Open the repository's **Actions** page, choose **deploy to AWS**, and run it on `main`. Or:
+
+```sh
+gh workflow run deploy-aws.yml --ref main
+```
+
+It builds the fetcher and the image from that commit, pushes the image, shows the plan, and applies that same plan.
+
+### 7. Start the fetcher once
+
+```sh
+aws lambda invoke --function-name job-board-fetcher --invocation-type Event /dev/null
+```
+
+Two emails come soon after the first deployment, saying that the fetcher and dispatch have been silent. They are right: neither has run yet. Dispatch's alarm clears once its first quarter of an hour has come round, and the fetcher's within an hour or two of this command, since AWS looks at an alarm that covers more than a day only once an hour.
+
+## Deploying a change
+
+Merge it to `main` and run the workflow again. Nothing deploys by itself. Running it twice on one commit is safe. To go back, revert the change on `main` and deploy that.
+
+A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
+
+If a run was killed halfway, the next one may say the state is locked. Make sure no other run is going, then use the number it prints: `terraform force-unlock NUMBER` in `app/`, after the `terraform init` shown under *Taking it all down*.
+
+## Changing a secret
+
+Store the new value with the command of step 4 and `--overwrite` added. A function reads its secrets when a fresh copy of it starts, and keeps them while that copy lives, so make every copy fresh:
+
+```sh
+for name in fetcher dispatch scoring; do
+  aws lambda update-function-configuration --function-name "job-board-$name" \
+    --description "Secrets changed on $(date +%F)" --query LastUpdateStatus --output text
+done
+```
+
+The next deployment puts the descriptions back.
+
+**The database's address.** When its password changes, change it here and in the web service.
+
+**The key that opens people's model keys lives in two places, here and in the web service, and the two must match.** Replacing it makes every saved model key unreadable, for good: each person has to enter theirs again. Do it only when the key may have leaked. Change the web service first, then this copy straight after. Until both match, scoring skips each person whose key was saved under the other one, with a warning in its log and no alarm. It fails, and so raises an alarm, only when it can open nobody's saved key. So read the scoring log after changing the key:
+
+```sh
+aws logs tail /aws/lambda/job-board-scoring --since 1h \
+  --filter-pattern '"not-sealed-with-this-service-key"'
+```
+
+Each line it prints names a person by number. Somebody who has not entered their key again since the change belongs there, and stays there until they do. If it names somebody who has, the two places still differ.
+
+## After a deployment nobody meant
+
+Replacing the secrets is not enough. Whoever ran that deployment could also have changed who may take a role, or made a role or a function of their own, and it would read the new secrets too. So in this order:
+
+1. Close the way in: take back the access that was used, and put `main` right with a new commit. An image is never built twice for one commit, so deploying an old commit could start an image they made for it.
+2. List the roles and the functions:
+
+   ```sh
+   aws iam list-roles --path-prefix /job-board/ --query 'Roles[].[RoleName,CreateDate]' --output text
+   aws lambda list-functions --query 'Functions[].[FunctionName,Role]' --output text
+   ```
+
+   The roles should be `job-board-fetcher`, `job-board-dispatch`, `job-board-scoring`, `job-board-fetcher-schedule` and `job-board-dispatch-schedule`, and the functions the first three of those names. Delete any other role, and any other function that uses a role of this project, in the AWS console.
+3. Deploy the new commit. Terraform puts back what it manages, such as who may take each role.
+4. Only now replace both secrets, as above. Change the database's password itself, and not only the copy of it here.
+5. Tell each person to replace their model key at Anthropic, then to enter the new one. Such a deployment could have read every key saved here, and a key that was read works until it is withdrawn there.
+
+Terraform does not see what was added beside its own work, such as a second policy on one of its roles. If you cannot tell what was changed, remove everything in `app/` with the first step of *Taking it all down*, delete whatever of this project the two lists still show, and deploy again before replacing the secrets.
+
+## When an alarm comes
+
+| The alarm's name | What happened | Where to look |
+|---|---|---|
+| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. | That function's log |
+| `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
+| `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
+| `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
+
+Read the last hours of a log:
+
+```sh
+aws logs tail /aws/lambda/job-board-scoring --since 6h
+```
+
+See which alarms are ringing now:
+
+```sh
+aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALARM \
+  --query 'MetricAlarms[].[AlarmName,StateReason]' --output text
+```
+
+An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
+
+### Emptying the dead-letter queue
+
+A message that fails is hidden for 90 minutes before each new try, so it arrives here some hours after its first failure. It holds only a person's number, `{"person_id": 12}`. A person whose scoring keeps failing is queued again every fifteen minutes, so one cause can leave many messages.
+
+Look at what is there. This hides what it shows for thirty seconds and deletes nothing:
+
+```sh
+QUEUE=$(aws sqs get-queue-url --queue-name job-board-scoring-dead-letter --query QueueUrl --output text)
+aws sqs receive-message --queue-url "$QUEUE" --max-number-of-messages 10 --visibility-timeout 30 \
+  --query 'Messages[].Body'
+```
+
+Find the cause in the log and mend it. Then delete the messages:
+
+```sh
+aws sqs purge-queue --queue-url "$QUEUE"
+```
+
+Nobody loses a score by this: dispatch queues everyone who still has a posting waiting. To try the old messages again instead, move them back:
+
+```sh
+aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --queue-url "$QUEUE" \
+  --attribute-names QueueArn --query Attributes.QueueArn --output text)"
+```
+
+Left alone, a message is deleted fourteen days after it was first queued.
+
+## Taking it all down
+
+To stop it for a while, switch off the two schedules in the AWS console, under **EventBridge**, **Schedules**. The silence alarms then ring, as they should, and the next deployment switches the schedules on again.
+
+To remove it for good, work backwards, from this folder:
+
+```sh
+# 1. The functions, schedules, queues, alarms, logs and their roles.
+#    The values only satisfy Terraform's checks: nothing is built from them.
+cd app
+terraform init -backend-config="bucket=$(terraform -chdir=../bootstrap output -raw state_bucket)" \
+  -backend-config="region=us-east-1"
+terraform destroy -var aws_region=us-east-1 -var image_tag="$(git rev-parse HEAD)" \
+  -var fetcher_package=versions.tf -var greenhouse_boards=none
+cd ..
+
+# 2. The two secrets, which Terraform never knew.
+aws ssm delete-parameters --names /job-board/database-url /job-board/model-key-encryption-key
+
+# 3. The image repository, with its images.
+aws ecr delete-repository --repository-name job-board-functions --force
+```
+
+Terraform refuses to delete a bucket that still holds something, and this one keeps every old version. Empty it in the AWS console, with the bucket's **Empty** button, and then remove the rest:
+
+```sh
+cd bootstrap
+terraform destroy
+```
+
+That removes the budget too. The last days' spending can still arrive on the bill afterwards. Finally, delete the `aws` environment and the variables on GitHub.
+
+## Working on these files
+
+No AWS account is needed. The tests put a stand-in in place of AWS, and `infrastructure.yml` runs the same checks on every push that touches this folder. From `infra/`:
+
+```sh
+terraform fmt -check -recursive
+for root in bootstrap app; do
+  terraform -chdir=$root init -backend=false
+  terraform -chdir=$root validate
+  terraform -chdir=$root test
+done
+```
+
+The stand-in accepts anything that is well formed. It cannot tell that AWS would refuse a permission, a quota or an image, so the first deployment of a change is what proves it.
+
+To move to a new version of the AWS provider, change it in both `versions.tf` files, run `terraform init -upgrade` in each folder, and record the files for each kind of machine that runs it: `terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64`.
