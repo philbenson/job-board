@@ -17,8 +17,25 @@ services:
     # In Virginia, as the database must be for the two to talk privately, and
     # near Amazon's us-east-1. Neither can be moved once it is made.
     region: virginia
-    # A deploy waits for every check on the commit, so a failing test never ships.
+    # A deploy waits for the checks that ran on its commit, and only those. So on
+    # main the backend's, the front end's and the image's run on every commit, whatever
+    # it changed (.github/workflows/main.yml): one that still carries an earlier
+    # commit's fault fails too.
     autoDeployTrigger: checksPass
+    # Only a commit that changes what the image is made of is deployed, since a deploy
+    # restarts the service. The same list is in .github/workflows/image.yml. A change
+    # to this file needs no line here: Render always acts on it.
+    buildFilter:
+      paths:
+        - Dockerfile
+        - .dockerignore
+        - backend/.python-version
+        - backend/alembic.ini
+        - backend/migrations/**
+        - backend/pyproject.toml
+        - backend/src/**
+        - backend/uv.lock
+        - frontend/**
     # Runs in the new image before the old one is replaced. A migration that
     # fails stops the deploy, and the running service stays as it was.
     preDeployCommand: alembic upgrade head

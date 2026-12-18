@@ -2,8 +2,10 @@ name: image
 
 on:
   push:
+    branches-ignore: [main]
     paths:
-      # What .dockerignore lets into the image, and the files that shape it.
+      # What .dockerignore lets into the image, and the files that shape it. The
+      # same list is in render.yaml, where it decides which commits are deployed.
       - "Dockerfile"
       - ".dockerignore"
       - "backend/.python-version"
@@ -14,13 +16,17 @@ on:
       - "backend/uv.lock"
       - "frontend/**"
       - ".github/workflows/image.yml"
+  workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: image-${{ github.ref }}
+  # A newer push to a branch cancels the older one's run. On main each run is in a
+  # group of its own and finishes: a deploy waits on its own commit's checks, and a
+  # cancelled check counts against it.
+  group: image-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
