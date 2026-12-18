@@ -532,8 +532,8 @@ async def test_stores_every_detail_of_a_rating_and_none_of_an_unreadable_reply(
 
 @pytest.mark.parametrize(
     ("document", "ask", "logged"),
-    [(WHOLE_PROFILE, 149_999, True), (TITLES, 190_000, False)],
-    ids=["below-the-floor", "no-pay-given"],
+    [(WHOLE_PROFILE, 149_999, True), (WHOLE_PROFILE, 200_001, True), (TITLES, 190_000, False)],
+    ids=["below-the-floor", "above-the-posted-top", "no-pay-given"],
 )
 async def test_leaves_out_only_a_pay_ask_the_person_could_not_use(
     engine: AsyncEngine,
@@ -550,8 +550,11 @@ async def test_leaves_out_only_a_pay_ask_the_person_could_not_use(
 
     assert result == BatchResult(person, rated=1, unreadable=0, end="finished")
     assert await details_by_posting(engine, person) == {posting: {**DETAILS, "pay_ask": None}}
-    below = f"person {person}, posting {posting}: pay ask below the person's floor, left out"
-    assert (below in caplog.messages) == logged
+    left_out = (
+        f"person {person}, posting {posting}: pay ask left out, "
+        "below the person's floor or above the top of the posted pay"
+    )
+    assert (left_out in caplog.messages) == logged
     assert str(ask) not in caplog.text
 
 

@@ -38,6 +38,10 @@ MIN_SCORE = 1
 MAX_SCORE = 5
 MAX_REASON_LENGTH = 200  # one sentence, short enough to show beside a posting's title
 MAX_FIT = 100
+# How far a fit may stand from its score. The two are one judgement made on two
+# scales, so past half the scale one of them is wrong, and the score is the one
+# the rating rests on.
+MAX_FIT_FROM_SCORE = MAX_FIT // 2
 MAX_LINES = 5  # matches, and gaps: enough to judge a posting by without opening it
 MAX_LINE_LENGTH = 120  # a few words naming one fact
 MAX_OFFICE_DAYS = 5
@@ -133,8 +137,8 @@ class Rating(BaseModel):
             f"One plain sentence saying why, on one line, at most {MAX_REASON_LENGTH} characters."
         )
     )
-    # Null only when the reply's fit breaks its rule, so the model is asked for
-    # a number and never offered the null.
+    # Null only when the reply's fit breaks its rule or stands too far from the
+    # score, so the model is asked for a number and never offered the null.
     fit: Annotated[
         Annotated[int, Field(ge=0, le=MAX_FIT)] | None, WithJsonSchema({"type": "integer"})
     ] = Field(
@@ -216,6 +220,12 @@ class Rating(BaseModel):
                 kept.append(checked)
         return kept[:MAX_LINES]
 
+    @field_validator("workplace", mode="before")
+    @classmethod
+    def _in_any_capitals(cls, workplace: object) -> object:
+        # Structured output holds the model to the words, not to their capitals.
+        return workplace.lower() if isinstance(workplace, str) else workplace
+
     @field_validator(
         "fit",
         "pay_ask",
@@ -242,9 +252,24 @@ class Rating(BaseModel):
             self.posted_pay_low = self.posted_pay_high = None
         return self
 
+    @model_validator(mode="after")
+    def _fit_near_the_score(self) -> Rating:
+        stands_for = MAX_FIT * (self.score - MIN_SCORE) // (MAX_SCORE - MIN_SCORE)
+        if self.fit is not None and abs(self.fit - stands_for) > MAX_FIT_FROM_SCORE:
+            self.fit = None
+        return self
+
     def ask_within(self, pay: Pay | None) -> int | None:
-        """The pay ask, unless it is below the person's floor or they gave no pay to ask from."""
+        """The pay ask, or None when the person could not use it.
+
+        That is when they gave no pay to ask from, when it is below their floor,
+        and when it is above both the top of the posted pay and their floor: the
+        floor may still be asked for where the posting pays less than it.
+        """
         if self.pay_ask is None or pay is None or self.pay_ask < pay.floor_usd:
+            return None
+        top = self.posted_pay_high
+        if top is not None and self.pay_ask > max(top, pay.floor_usd):
             return None
         return self.pay_ask
 

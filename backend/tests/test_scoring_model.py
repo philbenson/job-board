@@ -128,7 +128,38 @@ def test_a_rating_with_no_details_is_still_a_rating() -> None:
     ],
 )
 def test_a_rating_takes_a_detail_at_each_end_of_its_bounds(field: str, value: object) -> None:
-    assert details_of(Rating.model_validate({**BARE, field: value}))[field] == value
+    # A score of 3, the only one that a fit at either end is near enough to.
+    assert details_of(Rating.model_validate({**BARE, "score": 3, field: value}))[field] == value
+
+
+@pytest.mark.parametrize(
+    ("score", "fit", "kept"),
+    [
+        (1, 0, True),
+        (1, 50, True),
+        (1, 51, False),
+        (2, 75, True),
+        (2, 76, False),
+        (3, 0, True),
+        (3, 100, True),
+        (4, 25, True),
+        (4, 24, False),
+        (5, 50, True),
+        (5, 49, False),
+    ],
+)
+def test_a_fit_more_than_half_the_scale_from_the_score_is_left_out_alone(
+    score: int, fit: int, kept: bool
+) -> None:
+    rating = Rating.model_validate({**BARE, **DETAILS, "score": score, "fit": fit})
+
+    assert rating.score == score
+    assert details_of(rating) == {**DETAILS, "fit": fit if kept else None}
+
+
+@pytest.mark.parametrize("word", ["Remote", "REMOTE", "Hybrid", "On-Site"])
+def test_a_workplace_is_taken_in_any_capitals(word: str) -> None:
+    assert Rating.model_validate({**BARE, "workplace": word}).workplace == word.lower()
 
 
 @pytest.mark.parametrize(
@@ -138,7 +169,7 @@ def test_a_rating_takes_a_detail_at_each_end_of_its_bounds(field: str, value: ob
         *(("pay_ask", value) for value in (0, -1, MAX_PAY_USD + 1, 190_000.0, "190000", True)),
         *(("posted_pay_low", value) for value in (0, MAX_PAY_USD + 1, 160_000.5, "160k")),
         *(("posted_pay_high", value) for value in (0, MAX_PAY_USD + 1, 200_000.5, "200k")),
-        *(("workplace", value) for value in ("onsite", "Remote", "", 1)),
+        *(("workplace", value) for value in ("onsite", "Remote work", "", 1)),
         *(("office_days", value) for value in (0, 6, 2.5, "2", True)),
     ],
 )
@@ -220,6 +251,30 @@ def test_a_pay_ask_is_kept_only_at_or_above_the_floor_the_person_gave(
     ask: int | None, pay: Pay | None, kept: int | None
 ) -> None:
     assert Rating(score=4, reason="A close match.", pay_ask=ask).ask_within(pay) == kept
+
+
+@pytest.mark.parametrize(
+    ("ask", "low", "high", "kept"),
+    [
+        (110_000, 100_000, 110_000, True),
+        (110_001, 100_000, 110_000, False),
+        # A range that ends below the floor: the floor may be asked for, and no more.
+        (90_000, 70_000, 80_000, True),
+        (90_001, 70_000, 80_000, False),
+        (300_000, None, None, True),
+        (300_000, 100_000, None, True),  # it states where the pay starts and no top
+    ],
+)
+def test_a_pay_ask_above_both_the_posted_top_and_the_floor_is_left_out(
+    ask: int, low: int | None, high: int | None, kept: bool
+) -> None:
+    rating = Rating(
+        score=4, reason="A close match.", pay_ask=ask, posted_pay_low=low, posted_pay_high=high
+    )
+
+    asked = rating.ask_within(Pay(floor_usd=90_000, ask_usd=120_000))
+
+    assert asked == (ask if kept else None)
 
 
 async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_the_schema() -> (

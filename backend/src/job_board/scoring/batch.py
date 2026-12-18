@@ -99,7 +99,8 @@ async def _record(
     if rating is not None and rating.pay_ask is not None and ask is None and pay is not None:
         # No figure in it: the floor is the person's, and the ask is drawn from it.
         log.info(
-            "person %d, posting %d: pay ask below the person's floor, left out",
+            "person %d, posting %d: pay ask left out, "
+            "below the person's floor or above the top of the posted pay",
             person_id,
             posting_id,
         )
