@@ -18,10 +18,12 @@ from job_board.leads import leads_statement
 from job_board.scoring.people import unscored_postings
 
 START = datetime(2026, 9, 1, tzinfo=UTC)
-# In the fixed order the module gives two boards: by source, then by board.
+# In the fixed order the module gives two boards: by source, then by board, with
+# Jobicy, which lists other employers' jobs, after every employer's own.
 FIRST = ("ashby", "ottermere")
 SECOND = ("greenhouse", "ottermere")
 THIRD = ("lever", "ottermere")
+LAST = ("jobicy", "jobicy")
 
 
 class Jobs:
@@ -117,6 +119,34 @@ async def test_one_job_on_three_boards_is_rated_once_and_shown_once(jobs: Jobs) 
 
     assert await jobs.to_rate(person) == []
     assert await jobs.leads(person) == [(first, 4)]
+
+
+async def test_the_employers_own_posting_is_rated_and_shown_before_jobicys(jobs: Jobs) -> None:
+    person = await jobs.person()
+    named = "Ottermere Analytics"
+    # Lever sorts after Jobicy by name, so the name alone would pick Jobicy's.
+    ours = await jobs.posting(LAST, company=named, published=START + timedelta(days=1))
+    employers = await jobs.posting(THIRD, company=named)
+
+    assert await jobs.to_rate(person) == [employers]
+    await jobs.rate(person, employers, 4)
+    await jobs.rate(person, ours, 5)
+
+    assert await jobs.leads(person) == [(employers, 4)]
+
+
+async def test_an_open_twin_reads_the_employers_rating_before_jobicys(jobs: Jobs) -> None:
+    person = await jobs.person()
+    ratings = {THIRD: 4, LAST: 5}
+    rated = {on: await jobs.posting(on, company="Ottermere") for on in ratings}
+    for on, score in ratings.items():
+        await jobs.rate(person, rated[on], score)
+    unrated = await jobs.posting(SECOND, company="Ottermere")
+
+    await jobs.close(rated[THIRD])
+    await jobs.close(rated[LAST])
+
+    assert await jobs.leads(person) == [(unrated, ratings[THIRD])]
 
 
 async def test_the_board_a_rating_is_on_is_shown_whichever_comes_first(jobs: Jobs) -> None:
