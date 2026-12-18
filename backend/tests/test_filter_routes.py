@@ -269,11 +269,11 @@ async def test_a_posting_another_rule_drops_is_not_put_down_to_the_list(service:
 async def test_a_preview_keeps_a_title_the_person_is_looking_for(service: Service) -> None:
     person = await service.person(profile='{"target_titles": ["Product Engineer"]}')
     await service.posting("Senior Product Engineer")
-    manager = await service.posting("Product Manager")
+    backend = await service.posting("Product Backend Engineer")
 
     preview = await service.preview(person, "product")
 
-    assert ids(preview["drops"]) == [manager]
+    assert ids(preview["drops"]) == [backend]
 
 
 async def test_a_preview_reads_only_open_postings_the_person_has_no_score_for(
@@ -287,6 +287,20 @@ async def test_a_preview_reads_only_open_postings_the_person_has_no_score_for(
     await service.score(other, elsewhere)
 
     assert ids((await service.preview(person, "sales"))["drops"]) == [elsewhere]
+
+
+async def test_a_preview_reads_only_postings_the_person_searches_for(service: Service) -> None:
+    # The rest are never scored, so no word of theirs keeps them out or lets them back.
+    person = await service.person("night", profile='{"target_titles": ["Operations Coordinator"]}')
+    sales = await service.posting("Sales Operations Associate")
+    night = await service.posting("Night Operations Associate")
+    await service.posting("Sales Engineer")
+    await service.posting("Night Nurse")
+
+    preview = await service.preview(person, "sales")
+
+    assert (ids(preview["drops"]), preview["drops"]["total"]) == ([sales], 1)
+    assert (ids(preview["lets_back"]), preview["lets_back"]["total"]) == ([night], 1)
 
 
 async def test_a_preview_answers_the_newest_fifty_and_counts_the_rest(service: Service) -> None:

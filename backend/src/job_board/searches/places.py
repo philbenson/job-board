@@ -1,0 +1,315 @@
+"""Whether a posting's place is one a person would work in.
+
+Invariant: a posting is left out only when every place it names is read, and
+none of them suits. No place, and a place this code cannot read, are kept for
+the scorer to judge: a posting kept wrongly costs one rating, one left out
+wrongly is a lead never seen.
+
+A place reads as a list of offers, and one that suits is enough: "New York, NY
+or Remote" is an office and a remote role. A name with two meanings suits by
+either, so "Remote - CA" is California and Canada. A country or a state with no
+city may be an office anywhere in it or a remote role for people there, and
+suits as either; with "remote" beside it, it is only the second, unless it is
+one of a list ("SF, NY, Remote"). "Remote" beside a city is also a remote role
+open to that city's whole country, since boards write the team's city there as
+often as a limit. A posting its source marks as remote has "remote" beside every
+place it names; any other mark adds nothing.
+
+What this misses:
+
+- A city in the same metropolitan area as the person's is kept however far
+  across it they live, and so is a smaller town in the same state that
+  ``place_names`` does not list. Days in the office are the scorer's to weigh.
+- A city the person typed that ``place_names`` does not know is compared by its
+  name alone unless they typed its state or listed states they can work from.
+- Abroad, a country's regions read as the country, and a town not listed there
+  as anywhere in it.
+- A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
+  limit given only in the posting's description.
+- "US, CA" reads as California, never as the United States and Canada.
+- A source may name no company, and the board's name stands in, run together. A
+  company they would move for is known by it only when typed whole: "Acme" is
+  not found in "acmerobotics", since no break says where a name ends.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+
+from job_board import company_names
+from job_board.profile_sections import Places
+from job_board.searches.place_names import METRO_STATES, NAMES, US, Place, folded
+
+type Meanings = tuple[Place, ...]
+
+
+@dataclass(frozen=True)
+class Offer:
+    """One place a posting or a person names: every reading of it, and the names not read."""
+
+    remote: bool
+    places: tuple[Meanings, ...]
+    unread: frozenset[str]
+
+
+# Between two places a person may choose from. A comma is not among them: it
+# also joins a city to its state. "OR" in capitals after a comma is Oregon.
+_CHOICE = re.compile(r"[;|/\\+&\n\r\u2022\u00b7]|\s(?:or|and)\s|(?<!,)\s(?:OR|AND|Or|And)\s")
+_STEP = re.compile(r"[,:()\[\]{}\u2010-\u2015\-]")
+
+# Words that say the work is remote.
+_REMOTE = re.compile(
+    r"\b(?:work(?:ing)?[ -]from[ -](?:home|anywhere)|wfh|remote(?:ly)?|anywhere|worldwide"
+    r"|global(?:ly)?|distributed|virtual|telecommut(?:e|ing)|home[ -]based)\b",
+    re.IGNORECASE,
+)
+# Words that name no place. Those of two letters only as written here: in
+# capitals they are Indiana and Oregon.
+_SMALL_WORDS = frozenset({"in", "or", "at", "on", "of", "to", "In", "Or", "At", "On", "and", "the"})
+_NOISE = frozenset(
+    {
+        *("only", "based", "within", "from", "the", "greater", "metro", "metropolitan", "area"),
+        *("downtown", "office", "offices", "hq", "headquarters", "hub", "hybrid"),
+        *("onsite", "on-site", "site", "in-office", "in-person", "person", "flexible", "first"),
+        *("friendly", "eligible", "possible", "optional", "fully", "nationwide"),
+        *("statewide", "various", "multiple", "several", "location", "locations", "cities"),
+    }
+)
+# No step names this many words of places. Its names are sought at every split
+# of it, so a longer one, which a board may send, would take minutes to read.
+_LONGEST_STEP = 12
+_COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
+_HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
+
+
+def _without_noise(step: str) -> str:
+    words = step.split()
+    return " ".join(
+        word
+        for at, word in enumerate(words)
+        if word not in _SMALL_WORDS
+        # "REMOTE IN US" is no remark about Indiana.
+        and not (word == "IN" and at + 1 < len(words))
+        and folded(word) not in _NOISE
+        and not any(character.isdigit() for character in word)
+    )
+
+
+def _names(step: str) -> list[str]:
+    """One step of an offer as the names in it: "Austin TX" is a city and its state.
+
+    A step of too many words is one name, which nothing knows, so it is not read.
+    """
+    name = folded(step)
+    if not name or name in NAMES:
+        return [name] if name else []
+    words = step.split()
+    if len(words) > _LONGEST_STEP:
+        return [name]
+    for at in range(1, len(words)):
+        head, tail = words[:at], words[at:]
+        ends, rest = folded(" ".join(tail)), folded(" ".join(head))
+        # A two-letter code only in capitals, so that no small word is one.
+        if len(ends) == 2 and not tail[0].isupper():
+            continue
+        if any(place.city is None for place in NAMES.get(ends, ())) and (
+            # "Fort Washington" is a town of its own, "Boston Massachusetts" is not.
+            rest in NAMES or not _is_a_state_in_full(ends)
+        ):
+            return [*_names(" ".join(head)), ends]
+        if any(place == Place(US) for place in NAMES.get(rest, ())) and ends in NAMES:
+            return [rest, ends]
+    return [name]
+
+
+def _is_a_state_in_full(name: str) -> bool:
+    return len(name) > 2 and any(place.state and not place.city for place in NAMES[name])
+
+
+def _holds(outer: Place, inner: Place) -> bool:
+    """Whether ``inner`` is a narrower place inside ``outer``."""
+    return (
+        outer != inner
+        and outer.city is None
+        and outer.country == inner.country
+        and outer.state in (None, inner.state)
+    )
+
+
+def _narrowed(meanings: Meanings, others: Meanings) -> Meanings:
+    """What two names beside each other mean together: the narrower of each pair that fits.
+
+    Nothing when they are two places in a list: no pair fits, or both may be
+    cities, as in "New York, Buffalo", which is not Buffalo alone.
+    """
+    if any(place.city for place in meanings) and all(place.city for place in others):
+        return ()
+    fits = [
+        second if _holds(first, second) else first
+        for first in meanings
+        for second in others
+        if _holds(first, second) or _holds(second, first)
+    ]
+    return tuple(dict.fromkeys(fits or [place for place in meanings if place in others]))
+
+
+def _town(name: str, region: Meanings) -> Meanings:
+    """A town ``NAMES`` lacks, in the states its region means; a country stays a country."""
+    return tuple(
+        replace(place, city=name) if place.state and not place.city else place for place in region
+    )
+
+
+def _offer(text: str) -> Offer:
+    remote = _REMOTE.search(text) is not None
+    text = _HYPHENATED_NOISE.sub(" ", _REMOTE.sub(" ", text))
+    places: list[Meanings] = []
+    unread: list[str] = []
+    town: str | None = None  # the name just before, when it was not read
+    names = [name for step in _STEP.split(text) for name in _names(_without_noise(step))]
+    if remote and names == ["ok"]:
+        names = []  # "Remote OK" says remote is fine, not that it is in Oklahoma
+    for name in names:
+        meanings = NAMES.get(name)
+        if meanings is None:
+            unread.append(name)
+            town = name
+            continue
+        if town is not None:
+            meanings = _town(town, meanings)
+            town = None
+        if places and (both := _narrowed(places[-1], meanings)):
+            places[-1] = both
+        else:
+            places.append(meanings)
+    return Offer(remote, tuple(places), frozenset(unread))
+
+
+def offers(text: str) -> list[Offer]:
+    """Every offer in a place's text; one that names nothing, such as "Hybrid", is left out."""
+    read = [_offer(part) for part in _CHOICE.split(text)]
+    return [offer for offer in read if offer.remote or offer.places or offer.unread]
+
+
+@dataclass(frozen=True)
+class _Office:
+    """A city the person would go to: its meanings, and the names to look for as typed."""
+
+    meanings: Meanings
+    names: frozenset[str]
+
+
+def _city(meanings: Meanings) -> Meanings:
+    """What a name means where a city was asked for: "New York" is the city, not the state."""
+    return tuple(place for place in meanings if place.city) or meanings
+
+
+def _offices(section: Places) -> list[_Office]:
+    found: list[_Office] = []
+    for office in section.offices:
+        name = folded(office.city)
+        named = offers(office.city)
+        read = [_city(meanings) for offer in named for meanings in offer.places]
+        found.extend(_Office(meanings, frozenset({name})) for meanings in read)
+        if not read:
+            # Their states are where it most likely is, for want of its own. Its
+            # names are as a posting's are read: "Winston-Salem" is two.
+            likely = _town(name, tuple(Place(US, state) for state in section.states))
+            found.append(_Office(likely, frozenset().union({name}, *(o.unread for o in named))))
+    return found
+
+
+def _states(place: Place) -> frozenset[str | None]:
+    if place.charted and place.city is not None and place.city in METRO_STATES:
+        return METRO_STATES[place.city]
+    return frozenset({place.state})
+
+
+def _same_place(wanted: Place, offered: Place) -> bool:
+    """Whether the two could be one place, or be near enough for a person to judge."""
+    if wanted.country != offered.country:
+        return False
+    if wanted.charted and offered.charted:
+        return wanted.city == offered.city
+    if Place(wanted.country) in (wanted, offered):
+        return True
+    # One is a whole state, or a town whose distance from the other is not known.
+    return not _states(wanted).isdisjoint(_states(offered))
+
+
+def _office_suits(office: _Office, offered: Place) -> bool:
+    if offered.city in office.names or (not office.meanings and offered.city is None):
+        return True
+    return any(_same_place(wanted, offered) for wanted in office.meanings)
+
+
+def _home_suits(home: frozenset[str], states: Sequence[str], offered: Place) -> bool:
+    """Whether a remote role limited to ``offered`` is open to someone working from ``home``."""
+    if not home:  # nothing they answered says which country they work from
+        return True
+    if offered.country not in home:
+        return False
+    return offered.city is not None or offered.state in (None, *states) or not states
+
+
+def _company_words(name: str) -> str:
+    """The company's name between spaces, without the ending its registration gives it."""
+    words = _COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split()
+    return f" {' '.join(words)} "
+
+
+def _run_together(words: str) -> str:
+    return "".join(character for character in words if character.isalnum())
+
+
+def _same_company(listed: str, posted: str) -> bool:
+    """Whether ``posted``, a company or the name of its board, is the one ``listed``.
+
+    "Acme" is found in "Acme Robotics" by its words. A board's name has none,
+    so "acmerobotics" is "Acme Robotics" only where the two are equal whole.
+    """
+    listed, posted = _company_words(listed), _company_words(posted)
+    whole = _run_together(listed)
+    return bool(whole) and (listed in posted or whole == _run_together(posted))
+
+
+def place_suits(
+    section: Places, company: str | None, location: str | None, workplace: str | None = None
+) -> bool:
+    """Whether a posting of ``company`` at ``location`` is somewhere this person would work.
+
+    True, too, when there is no telling: see the module's description. A
+    person who said they would move, or whose answer names no way of working at
+    all, is sent everything.
+    """
+    if section.will_relocate or any(
+        _same_company(listed, company or "") for listed in section.relocate_for
+    ):
+        return True
+    if not (section.remote_ok or section.offices or section.relocate_for):
+        return True
+    read = offers(location or "")
+    if workplace == "remote":
+        read = [replace(offer, remote=True) for offer in read]
+    if not read:
+        return True
+    offices = _offices(section)
+    home = frozenset(
+        {US for _ in section.states}
+        | {place.country for office in offices for place in office.meanings}
+    )
+    for offer in read:
+        if any(not office.names.isdisjoint(offer.unread) for office in offices):
+            return True
+        if not offer.places and (offer.unread or (offer.remote and section.remote_ok)):
+            return True
+        for offered in (place for meanings in offer.places for place in meanings):
+            # "Remote - US" is no office somewhere in the country, but "SF, NY,
+            # Remote" is a list: two offices and a remote role.
+            by_office = not offer.remote or offered.city is not None or len(offer.places) > 1
+            if by_office and any(_office_suits(office, offered) for office in offices):
+                return True
+            by_remote = offer.remote or offered.city is None
+            if by_remote and section.remote_ok and _home_suits(home, section.states, offered):
+                return True
+    return False

@@ -57,7 +57,7 @@ PEOPLE = {
 
 
 def drop(person: Seeker, title: str) -> Drop | None:
-    return drops_among(person, [PostingHead(1, title, "Example Co", "Remote")]).get(1)
+    return drops_among(person, [PostingHead(1, title, "Example Co", "Remote", None)]).get(1)
 
 
 def invented_day() -> list[tuple[str, dict[str, Drop]]]:
@@ -303,7 +303,7 @@ def test_their_word_is_named_as_they_wrote_it() -> None:
 
 def test_drops_are_keyed_by_posting_and_hold_only_the_dropped() -> None:
     heads = [
-        PostingHead(number, title, None, None)
+        PostingHead(number, title, None, None, None)
         for number, title in enumerate(["Sales Lead", "Staff Engineer", "Design Intern"])
     ]
 

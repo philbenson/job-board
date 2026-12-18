@@ -30,6 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
+from job_board import company_names
 from job_board.interview.failures import failure_is_known
 
 # Constraint names are derived, not left to the database, so a migration can
@@ -97,11 +98,6 @@ class ModelKey(Base):
 _BETWEEN_WORDS = (
     r"""[\s!"'()*,\-./:;?\[\\\]^_`{|}~\u00a0\u00ab\u00b7\u00bb\u200b\u2010-\u2027\u2060\ufeff]+"""
 )
-# Endings that name a kind of company and not the company, each after a break.
-_COMPANY_ENDINGS = (
-    r"([\s,.\-_()]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
-    r"|co|company|plc|gmbh))+[\s,.\-_()]*$"
-)
 
 
 def _run_together(sql: str) -> str:
@@ -121,7 +117,7 @@ _JOB_KEY = " || '|' || ".join(
     (
         _run_together(
             f"regexp_replace(lower({_company(column('company_name'), column('board'))}), "
-            f"'{_COMPANY_ENDINGS}', '')"
+            f"'{company_names.ENDINGS}', '')"
         ),
         _run_together("lower(title)"),
         _run_together("lower(coalesce(location, ''))"),
