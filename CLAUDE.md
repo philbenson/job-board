@@ -43,6 +43,16 @@ Container image, from the repository root (it serves the pages at `/` and the AP
 - The image's command gives requests 30 seconds at shutdown and the interview's turns get 20 more; `maxShutdownDelaySeconds` in `render.yaml` must stay above the sum
 - `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; CI runs it, and builds, migrates with and runs the image
 
+Infrastructure, from `infra/` (Terraform 1.17.3 or a later 1.17; no AWS account needed):
+
+- `terraform fmt -check -recursive`
+- For each of `bootstrap` and `app`: `terraform -chdir=<root> init -backend=false`, then `validate`, then `test`. The tests run against a mock provider and reach nothing
+- `tflint --init`, then `tflint --recursive --config "$PWD/.tflint.hcl"`
+- Never run `plan`, `apply` or `destroy` from a working session: only the owner applies `bootstrap`, and only the deploy workflow applies `app`
+- Terraform never holds a secret: no file may create or read a Systems Manager parameter, and a test fails if one does
+- A new kind of resource in `app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second
+- The two roots repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them
+
 Public-content check, from the repository root:
 
 - `python3 -m unittest discover -s tools/tests`
