@@ -62,8 +62,9 @@ type Runner struct {
 // Invariant: one board failing never stops another, on its source or the
 // next, and a dropped database connection fails at most the board in hand.
 // Each board is written whole or not at all, and each attempt is recorded in
-// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls back and is recorded as
-// failed with the code interrupted, and no further board is started.
+// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand
+// rolls back and is recorded as failed with the code interrupted, and no
+// further board is started.
 //
 // A board that lists nothing succeeds, with the outcome empty.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
