@@ -95,8 +95,8 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 	case err != nil:
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
 	case record.Counts.Seen == 0:
-		// A company with no openings and a name that never was a company's can
-		// answer alike, so this is told apart from a board that was read.
+		// An empty answer closes every posting the board had, so it is told
+		// apart from a board that was read.
 		record.Outcome = store.Empty
 	}
 	record.FinishedAt = time.Now()

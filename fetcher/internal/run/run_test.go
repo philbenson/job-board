@@ -227,8 +227,6 @@ func TestAFailedBoardKeepsItsPostingsAndRecordsWhy(t *testing.T) {
 	}
 }
 
-// A company with no openings and a name that answers for no company look the
-// same, so the run is recorded apart from one that read postings.
 func TestABoardWithNoPostingsIsRecordedAsEmptyAndClosesWhatItNoLongerLists(t *testing.T) {
 	h := newHarness(t)
 	h.feeds["ottermere"] = answer(fixture)

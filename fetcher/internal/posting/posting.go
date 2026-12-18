@@ -20,7 +20,7 @@ type Posting struct {
 	ContentHTML      string
 	FirstPublishedAt *time.Time // nil when the source gives no date
 	SourceUpdatedAt  *time.Time // nil when the source does not say
-	PaySummary       string     // the pay as the source states it, on one line
+	PaySummary       string     // the pay as the source states it, which is never parsed
 	Workplace        Workplace
 }
 
