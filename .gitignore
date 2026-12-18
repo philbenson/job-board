@@ -1,3 +1,11 @@
 temp/
 .claude/
 .env
+
+# Terraform: downloaded providers, and the files that can hold an address, an
+# account's number or a resource's values. The lock files are committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars

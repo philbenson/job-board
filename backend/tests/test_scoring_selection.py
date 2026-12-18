@@ -58,15 +58,18 @@ async def set_words(engine: AsyncEngine, person: int, *own_words: str) -> None:
     )
 
 
-async def add_posting(engine: AsyncEngine, title: str, day: int = 0) -> int:
+async def add_posting(
+    engine: AsyncEngine, title: str, day: int = 0, source: str = "greenhouse"
+) -> int:
     """An open posting, published this many days after the start."""
     rows = await run(
         engine,
         "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
         "content_html, first_published_at, source_updated_at, first_seen_at, last_seen_at) "
-        "VALUES ('greenhouse', 'example', :external, :title, 'Example Co', 'Remote', "
+        "VALUES (:source, 'example', :external, :title, 'Example Co', 'Remote', "
         "'https://boards.example.com/1', :content, :published, now(), now(), now()) RETURNING id",
-        external=secrets.randbelow(10**12),
+        source=source,
+        external=str(secrets.randbelow(10**12)),
         title=title,
         content=f"<p>About {title}</p>",
         published=START + timedelta(days=day),
@@ -109,6 +112,19 @@ async def test_a_dropped_posting_gives_its_place_to_the_next_one(engine: AsyncEn
     assert await select(engine, person, limit=3) == [newest, middle, oldest]
 
 
+async def test_a_job_whose_first_board_is_dropped_is_rated_by_its_second(
+    engine: AsyncEngine,
+) -> None:
+    # One job, its title written two ways: only the first names sales in the role.
+    person = await add_person(engine, "sales")
+    first = await add_posting(engine, "Engineer Sales", source="ashby")
+    second = await add_posting(engine, "Engineer, Sales", source="greenhouse")
+    await add_posting(engine, "Engineer, Sales", source="lever")
+
+    assert await select(engine, person) == [second]
+    assert await dropped(engine, person) == {first: ("word", "sales")}
+
+
 async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEngine) -> None:
     person = await add_person(engine)
     posting = await add_posting(engine, "Backend Engineer")
@@ -116,7 +132,7 @@ async def test_the_chosen_postings_carry_what_the_model_is_sent(engine: AsyncEng
     async with make_sessionmaker(engine)() as session, session.begin():
         (chosen,) = await select_batch(session, person, PROFILE, 25)
 
-    assert (chosen.id, chosen.title, chosen.company_name, chosen.location) == (
+    assert (chosen.id, chosen.title, chosen.company, chosen.location) == (
         posting,
         "Backend Engineer",
         "Example Co",
@@ -200,8 +216,8 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     await run(
         engine,
         "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-        "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number, 'Sales Engineer', "
-        "'https://boards.example.com/1', now(), now(), now() "
+        "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number::text, "
+        "'Sales Engineer', 'https://boards.example.com/1', now(), now(), now() "
         "FROM generate_series(1, :many) AS number",
         many=many,
     )

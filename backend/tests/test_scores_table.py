@@ -33,7 +33,7 @@ def new_posting(connection: Connection) -> int:
             "first_seen_at, last_seen_at) VALUES ('greenhouse', 'example', :external, "
             "'Engineer', 'https://boards.example.com/1', now(), now(), now()) RETURNING id"
         ),
-        {"external": secrets.randbelow(10**12)},
+        {"external": str(secrets.randbelow(10**12))},
     ).scalar_one()
     return posting_id
 

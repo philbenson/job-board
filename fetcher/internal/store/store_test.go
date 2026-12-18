@@ -19,14 +19,16 @@ func TestMain(m *testing.M) {
 
 // row is a postings row as the tests read it back.
 type row struct {
-	ExternalID       int64      `db:"external_id"`
+	ExternalID       string     `db:"external_id"`
 	Title            string     `db:"title"`
 	CompanyName      *string    `db:"company_name"`
 	Location         *string    `db:"location"`
 	URL              string     `db:"url"`
 	ContentHTML      *string    `db:"content_html"`
 	FirstPublishedAt *time.Time `db:"first_published_at"`
-	SourceUpdatedAt  time.Time  `db:"source_updated_at"`
+	SourceUpdatedAt  *time.Time `db:"source_updated_at"`
+	PaySummary       *string    `db:"pay_summary"`
+	Workplace        *string    `db:"workplace"`
 	FirstSeenAt      time.Time  `db:"first_seen_at"`
 	LastSeenAt       time.Time  `db:"last_seen_at"`
 	ClosedAt         *time.Time `db:"closed_at"`
@@ -54,7 +56,7 @@ func rows(t *testing.T, s *Store, board string, want int) []row {
 	t.Helper()
 	result, err := s.conn.Query(context.Background(), `
 		SELECT external_id, title, company_name, location, url, content_html, first_published_at,
-		       source_updated_at, first_seen_at, last_seen_at, closed_at
+		       source_updated_at, pay_summary, workplace, first_seen_at, last_seen_at, closed_at
 		FROM postings WHERE source = 'greenhouse' AND board = $1 ORDER BY external_id`, board)
 	if err != nil {
 		t.Fatal(err)
@@ -69,8 +71,9 @@ func rows(t *testing.T, s *Store, board string, want int) []row {
 	return read
 }
 
-func sample(id int64, title string) posting.Posting {
+func sample(id, title string) posting.Posting {
 	published := time.Date(2026, 10, 1, 13, 0, 0, 0, time.UTC)
+	updated := time.Date(2026, 10, 2, 13, 0, 0, 0, time.UTC)
 	return posting.Posting{
 		ExternalID:       id,
 		Title:            title,
@@ -79,7 +82,9 @@ func sample(id int64, title string) posting.Posting {
 		URL:              "https://jobs.example.com/ottermere/1",
 		ContentHTML:      "<p>Count the otters.</p>",
 		FirstPublishedAt: &published,
-		SourceUpdatedAt:  time.Date(2026, 10, 2, 13, 0, 0, 0, time.UTC),
+		SourceUpdatedAt:  &updated,
+		PaySummary:       "USD 120000 to 150000 per year",
+		Workplace:        posting.Hybrid,
 	}
 }
 
@@ -106,13 +111,12 @@ func writeLocked(s *Store, board string, postings []posting.Posting) (Counts, er
 func TestWriteBoardStoresNewPostings(t *testing.T) {
 	s := open(t)
 	bare := posting.Posting{
-		ExternalID:      2,
-		Title:           "Product Designer",
-		URL:             "https://jobs.example.com/ottermere/2",
-		SourceUpdatedAt: time.Date(2026, 10, 3, 13, 0, 0, 0, time.UTC),
+		ExternalID: "2",
+		Title:      "Product Designer",
+		URL:        "https://jobs.example.com/ottermere/2",
 	}
 
-	counts := write(t, s, "ottermere", sample(1, "Data Engineer"), bare, sample(3, "Site Reliability Engineer"))
+	counts := write(t, s, "ottermere", sample("1", "Data Engineer"), bare, sample("3", "Site Reliability Engineer"))
 
 	if want := (Counts{Seen: 3, New: 3}); counts != want {
 		t.Errorf("counts %+v, want %+v", counts, want)
@@ -120,20 +124,22 @@ func TestWriteBoardStoresNewPostings(t *testing.T) {
 	stored := rows(t, s, "ottermere", 3)
 	full := stored[0]
 	if full.Title != "Data Engineer" || *full.CompanyName != "Ottermere Analytics" || *full.Location != "Remote" ||
-		*full.ContentHTML != "<p>Count the otters.</p>" || !full.FirstPublishedAt.Equal(*sample(1, "").FirstPublishedAt) ||
-		!full.SourceUpdatedAt.Equal(sample(1, "").SourceUpdatedAt) || full.ClosedAt != nil ||
+		*full.ContentHTML != "<p>Count the otters.</p>" || !full.FirstPublishedAt.Equal(*sample("1", "").FirstPublishedAt) ||
+		!full.SourceUpdatedAt.Equal(*sample("1", "").SourceUpdatedAt) || full.ClosedAt != nil ||
+		*full.PaySummary != "USD 120000 to 150000 per year" || *full.Workplace != "hybrid" ||
 		!full.FirstSeenAt.Equal(full.LastSeenAt) {
 		t.Errorf("stored %+v", full)
 	}
 	empty := stored[1]
-	if empty.CompanyName != nil || empty.Location != nil || empty.ContentHTML != nil || empty.FirstPublishedAt != nil {
+	if empty.CompanyName != nil || empty.Location != nil || empty.ContentHTML != nil || empty.FirstPublishedAt != nil ||
+		empty.SourceUpdatedAt != nil || empty.PaySummary != nil || empty.Workplace != nil {
 		t.Errorf("absent fields should be NULL, got %+v", empty)
 	}
 }
 
 func TestWriteBoardTwiceChangesNothingButLastSeen(t *testing.T) {
 	s := open(t)
-	postings := []posting.Posting{sample(1, "Data Engineer"), sample(2, "Product Designer")}
+	postings := []posting.Posting{sample("1", "Data Engineer"), sample("2", "Product Designer")}
 	write(t, s, "ottermere", postings...)
 	before := rows(t, s, "ottermere", 2)
 
@@ -145,20 +151,20 @@ func TestWriteBoardTwiceChangesNothingButLastSeen(t *testing.T) {
 	after := rows(t, s, "ottermere", 2)
 	for i := range after {
 		if !after[i].LastSeenAt.After(before[i].LastSeenAt) {
-			t.Errorf("posting %d: last_seen_at did not advance", after[i].ExternalID)
+			t.Errorf("posting %s: last_seen_at did not advance", after[i].ExternalID)
 		}
 		after[i].LastSeenAt = before[i].LastSeenAt
 		if !reflect.DeepEqual(after[i], before[i]) {
-			t.Errorf("posting %d changed:\n got %+v\nwant %+v", after[i].ExternalID, after[i], before[i])
+			t.Errorf("posting %s changed:\n got %+v\nwant %+v", after[i].ExternalID, after[i], before[i])
 		}
 	}
 }
 
 func TestWriteBoardClosesAPostingThatIsGoneAndReopensItWhenItReturns(t *testing.T) {
 	s := open(t)
-	write(t, s, "ottermere", sample(1, "Data Engineer"), sample(2, "Product Designer"))
+	write(t, s, "ottermere", sample("1", "Data Engineer"), sample("2", "Product Designer"))
 
-	counts := write(t, s, "ottermere", sample(1, "Data Engineer"))
+	counts := write(t, s, "ottermere", sample("1", "Data Engineer"))
 
 	if want := (Counts{Seen: 1, Closed: 1}); counts != want {
 		t.Errorf("closing: counts %+v, want %+v", counts, want)
@@ -171,7 +177,7 @@ func TestWriteBoardClosesAPostingThatIsGoneAndReopensItWhenItReturns(t *testing.
 		t.Errorf("closed at %v, want the write's time %v", gone.ClosedAt, seen.LastSeenAt)
 	}
 
-	counts = write(t, s, "ottermere", sample(1, "Data Engineer"), sample(2, "Product Designer"))
+	counts = write(t, s, "ottermere", sample("1", "Data Engineer"), sample("2", "Product Designer"))
 
 	if want := (Counts{Seen: 2}); counts != want {
 		t.Errorf("reopening: counts %+v, want %+v", counts, want)
@@ -187,26 +193,29 @@ func TestWriteBoardClosesAPostingThatIsGoneAndReopensItWhenItReturns(t *testing.
 
 func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 	s := open(t)
-	write(t, s, "ottermere", sample(1, "Data Engineer"))
+	write(t, s, "ottermere", sample("1", "Data Engineer"))
 	first := rows(t, s, "ottermere", 1)[0]
 	republished := time.Date(2026, 10, 20, 9, 30, 0, 0, time.UTC)
+	updated := time.Date(2026, 10, 21, 9, 30, 0, 0, time.UTC)
 	changed := posting.Posting{
-		ExternalID:       1,
+		ExternalID:       "1",
 		Title:            "Senior Data Engineer",
 		CompanyName:      "Ottermere Analytics Group",
 		Location:         "", // was "Remote": an optional field emptied must become NULL
 		URL:              "https://jobs.example.com/ottermere/1-senior",
 		ContentHTML:      "<p>Count more otters.</p>",
 		FirstPublishedAt: &republished,
-		SourceUpdatedAt:  time.Date(2026, 10, 21, 9, 30, 0, 0, time.UTC),
+		SourceUpdatedAt:  &updated,
+		PaySummary:       "USD 160000 to 190000 per year",
+		Workplace:        posting.Remote,
 	}
 
 	write(t, s, "ottermere", changed)
 
 	got := rows(t, s, "ottermere", 1)[0]
-	company, content := changed.CompanyName, changed.ContentHTML
+	company, content, pay, workplace := changed.CompanyName, changed.ContentHTML, changed.PaySummary, string(changed.Workplace)
 	want := row{
-		ExternalID:       1,
+		ExternalID:       "1",
 		Title:            changed.Title,
 		CompanyName:      &company,
 		Location:         nil,
@@ -214,6 +223,8 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 		ContentHTML:      &content,
 		FirstPublishedAt: got.FirstPublishedAt,
 		SourceUpdatedAt:  got.SourceUpdatedAt,
+		PaySummary:       &pay,
+		Workplace:        &workplace,
 		FirstSeenAt:      first.FirstSeenAt,
 		LastSeenAt:       got.LastSeenAt,
 		ClosedAt:         nil,
@@ -222,8 +233,8 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 	if got.FirstPublishedAt == nil || !got.FirstPublishedAt.Equal(republished) {
 		t.Errorf("first_published_at %v, want %v", got.FirstPublishedAt, republished)
 	}
-	if !got.SourceUpdatedAt.Equal(changed.SourceUpdatedAt) {
-		t.Errorf("source_updated_at %v, want %v", got.SourceUpdatedAt, changed.SourceUpdatedAt)
+	if got.SourceUpdatedAt == nil || !got.SourceUpdatedAt.Equal(updated) {
+		t.Errorf("source_updated_at %v, want %v", got.SourceUpdatedAt, updated)
 	}
 	if !got.LastSeenAt.After(first.LastSeenAt) {
 		t.Errorf("last_seen_at did not advance from %v", first.LastSeenAt)
@@ -235,9 +246,9 @@ func TestWriteBoardUpdatesEveryFieldOfAChangedPosting(t *testing.T) {
 
 func TestWriteBoardLeavesOtherBoardsAlone(t *testing.T) {
 	s := open(t)
-	write(t, s, "ottermere", sample(1, "Data Engineer"))
+	write(t, s, "ottermere", sample("1", "Data Engineer"))
 
-	counts := write(t, s, "larkspur", sample(1, "Ferry Engineer"))
+	counts := write(t, s, "larkspur", sample("1", "Ferry Engineer"))
 
 	if want := (Counts{Seen: 1, New: 1}); counts != want {
 		t.Errorf("counts %+v, want %+v: the same id on another board is another posting", counts, want)
@@ -249,13 +260,13 @@ func TestWriteBoardLeavesOtherBoardsAlone(t *testing.T) {
 
 func TestWriteBoardWritesNothingWhenAnyPostingFails(t *testing.T) {
 	s := open(t)
-	write(t, s, "ottermere", sample(1, "Data Engineer"), sample(2, "Product Designer"))
+	write(t, s, "ottermere", sample("1", "Data Engineer"), sample("2", "Product Designer"))
 	before := rows(t, s, "ottermere", 2)
 	// PostgreSQL refuses a NUL byte in text, so this posting fails inside the transaction.
-	refused := sample(4, "Engineer\x00")
+	refused := sample("4", "Engineer\x00")
 
 	_, err := writeLocked(s, "ottermere",
-		[]posting.Posting{sample(1, "Senior Data Engineer"), sample(3, "Site Reliability Engineer"), refused})
+		[]posting.Posting{sample("1", "Senior Data Engineer"), sample("3", "Site Reliability Engineer"), refused})
 
 	if err == nil {
 		t.Fatal("WriteBoard accepted a posting PostgreSQL refuses")
@@ -302,7 +313,7 @@ func TestWriteBoardRefusesALockWhoseConnectionClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.WriteBoard(ctx, lock, []posting.Posting{sample(1, "Data Engineer")}); err == nil {
+	if _, err := s.WriteBoard(ctx, lock, []posting.Posting{sample("1", "Data Engineer")}); err == nil {
 		t.Error("WriteBoard wrote without the board's lock")
 	}
 	rows(t, s, "ottermere", 0)
@@ -320,6 +331,8 @@ func TestRecordRunWritesOneRow(t *testing.T) {
 			Outcome: Succeeded, Counts: Counts{Seen: 3, New: 2, Closed: 1}},
 		{Source: "greenhouse", Board: "larkspur", StartedAt: started, FinishedAt: started.Add(time.Second),
 			Outcome: Failed, Failure: "status"},
+		{Source: "lever", Board: "quillfeather", StartedAt: started, FinishedAt: started.Add(time.Second),
+			Outcome: Empty, Counts: Counts{Closed: 2}},
 	}
 	for _, run := range runs {
 		if err := s.RecordRun(ctx, run); err != nil {
@@ -343,6 +356,7 @@ func TestRecordRunWritesOneRow(t *testing.T) {
 	want := []string{
 		"ottermere succeeded <null> 12:00:00-12:00:01 3/2/1",
 		"larkspur failed status 12:00:00-12:00:01 0/0/0",
+		"quillfeather empty <null> 12:00:00-12:00:01 0/0/2",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("fetch_runs holds %q, want %q", got, want)

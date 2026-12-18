@@ -33,8 +33,29 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 
 - `test -z "$(gofmt -l .)"`, `go vet ./...` and `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`
 - `go test -race ./...` (needs the database and uv: each test package creates its own database, migrates it with `uv run --locked alembic upgrade head` in `backend/`, and drops it; the server is `DATABASE_URL`'s, or else `backend/.env.example`'s)
-- `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; tests never ask Greenhouse, they serve `internal/greenhouse/testdata/board.json`
+- `DATABASE_URL=… GREENHOUSE_BOARDS=<token>,<token> go run ./cmd/fetcher` reads those Greenhouse boards once into a migrated database; `LEVER_BOARDS` and `ASHBY_BOARDS` do the same for theirs, and at least one of the three is needed. Tests never ask a source, they serve each source's `testdata/board.json` under `internal/`
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
+
+Container image, from the repository root (it serves the pages at `/` and the API under `/api`):
+
+- `docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=<key> -t job-board .` builds it; without the argument the pages say sign-in is not configured
+- `.dockerignore` lets in only the files it names, so a new file the build needs is added there
+- `uvicorn job_board.pages:create_site --factory` is what it runs; it also needs `PAGES_DIRECTORY`, the folder of the front end's build, which the image sets. `job_board.app:create_app` still serves the API alone, at the root
+- The image's command gives requests 30 seconds at shutdown and the interview's turns get 20 more; `maxShutdownDelaySeconds` in `render.yaml` must stay above the sum
+- `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; CI runs it only when `render.yaml` or its own workflow changes
+- `.github/workflows/main.yml` calls the backend, frontend and image workflows on every push to `main`; on other branches each runs by its own path filter. A new workflow whose failure must stop a deploy is added there
+- The list of what the image is made of is in `.github/workflows/image.yml` and in `render.yaml`'s `buildFilter`: change both
+- The base images in `Dockerfile` are pinned by digest, Python's twice; `docker buildx imagetools inspect <image>:<tag>` prints the current one
+
+Infrastructure, from `infra/` (Terraform 1.17.3 or a later 1.17; no AWS account needed):
+
+- `terraform fmt -check -recursive`
+- For each of `bootstrap` and `app`: `terraform -chdir=<root> init -backend=false`, then `validate`, then `test`. The tests run against a mock provider and reach nothing
+- `tflint --init`, then `tflint --recursive --config "$PWD/.tflint.hcl"`
+- Never run `plan`, `apply` or `destroy` from a working session: only the owner applies `bootstrap`, and only the deploy workflow applies `app`
+- Terraform never holds a secret: no file may create or read a Systems Manager parameter, and a test fails if one does
+- A new kind of resource in `app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second
+- The two roots repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them
 
 Public-content check, from the repository root:
 
@@ -45,6 +66,7 @@ Public-content check, from the repository root:
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
+- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after the choice.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Tests at every layer, written first; tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.

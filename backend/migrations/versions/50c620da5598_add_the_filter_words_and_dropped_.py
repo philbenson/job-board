@@ -4,7 +4,7 @@ Each person's own list of words that rule a job title out, and the open
 postings dropped for each person by their title, with the word that did it.
 
 Revision ID: 50c620da5598
-Revises: 48bc4265d5af
+Revises: 132170732f5e
 Create Date: 2026-12-18 16:19:31.236042
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "50c620da5598"
-down_revision: str | Sequence[str] | None = "48bc4265d5af"
+down_revision: str | Sequence[str] | None = "132170732f5e"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

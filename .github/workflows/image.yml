@@ -1,0 +1,112 @@
+name: image
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      # What .dockerignore lets into the image, and the files that shape it. The
+      # same list is in render.yaml, where it decides which commits are deployed.
+      - "Dockerfile"
+      - ".dockerignore"
+      - "backend/.python-version"
+      - "backend/alembic.ini"
+      - "backend/migrations/**"
+      - "backend/pyproject.toml"
+      - "backend/src/**"
+      - "backend/uv.lock"
+      - "frontend/**"
+      # What only the check below uses.
+      - "backend/tests/pdf_files.py"
+      - ".github/workflows/image.yml"
+  workflow_call:  # main.yml runs it on every push to main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a branch cancels the older one's run. On main each run is in a
+  # group of its own and finishes: a deploy waits on its own commit's checks, and a
+  # cancelled check counts against it.
+  group: image-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # Builds the image and runs it as the host does. It is pushed nowhere: the
+    # host builds its own from the same commit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:18  # the version render.yaml asks for
+        env:
+          POSTGRES_USER: job_board
+          POSTGRES_PASSWORD: job_board
+          POSTGRES_DB: job_board
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U job_board -d job_board"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://job_board:job_board@127.0.0.1:5432/job_board
+      SITE: http://127.0.0.1:10000
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build, with a made-up sign-in key to look for in the pages
+        run: docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_check -t job-board:check .
+
+      - name: Migrate an empty database, as the deploy does before it starts the service
+        run: docker run --rm --network host -e DATABASE_URL job-board:check alembic upgrade head
+
+      - name: Start the service on settings made for this run
+        run: |
+          openssl genrsa -out signing-key.pem 2048
+          CLERK_JWT_KEY="$(openssl rsa -in signing-key.pem -pubout)"
+          MODEL_KEY_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr '+/' '-_')"
+          export CLERK_JWT_KEY MODEL_KEY_ENCRYPTION_KEY
+          docker run --detach --name service --network host \
+            -e DATABASE_URL -e CLERK_JWT_KEY -e MODEL_KEY_ENCRYPTION_KEY \
+            -e CLERK_ISSUER=https://sign-in.example.com \
+            -e CLERK_AUTHORIZED_PARTIES="$SITE" \
+            job-board:check
+          curl --silent --show-error --fail --retry 90 --retry-delay 1 --retry-all-errors \
+            --output /dev/null "$SITE/api/health"
+
+      - name: Check the first page, the script it names, the API and the refusal of a stranger
+        run: |
+          curl --silent --show-error --fail "$SITE/" > page.html
+          script="$(grep --only-matching --max-count=1 '/assets/[^"]*\.js' page.html)"
+          curl --silent --show-error --fail --dump-header headers.txt --output script.js "$SITE$script"
+          grep --ignore-case 'cache-control: public, max-age=31536000, immutable' headers.txt
+          grep --quiet pk_test_check script.js
+          test "$(curl --silent --show-error --fail "$SITE/api/health")" = '{"status":"ok","database":"ok"}'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$SITE/api/me")" = 401
+
+      - name: Read a resume in the image, through the limited process an upload starts
+        run: |
+          docker cp backend/tests/pdf_files.py service:/tmp/pdf_files.py
+          docker exec --workdir /tmp service python -c '
+          import asyncio
+          from job_board.resumes.text_reading import ResumeTextReader
+          from pdf_files import pdf
+          lines = ["Avery Example, gardener", "Grew vegetables for a market", "Kept four greenhouses"]
+          reading = asyncio.run(ResumeTextReader().read(pdf(lines)))
+          assert reading.state == "found" and lines[0] in reading.text, reading
+          '
+
+      - name: Check the service runs as nobody in particular and stops when asked
+        run: |
+          test "$(docker exec service id -u)" = 10001
+          docker stop --timeout 60 service
+          docker logs service 2>&1 | grep 'Application shutdown complete'
+
+      - name: Show the service's log
+        if: failure()
+        run: docker logs service
