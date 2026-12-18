@@ -175,7 +175,35 @@ def test_a_title_open_from_junior_up_to_a_higher_level_is_kept(title: str) -> No
 
 @pytest.mark.parametrize(
     "title",
-    ["Junior Staff Accountant", "Junior Engineer, Senior Living", "Junior or Mid Engineer"],
+    [
+        "Junior Engineer / Senior Engineer",
+        "Senior Engineer / Junior Engineer",
+        "Junior Software Engineer or Senior Software Engineer",
+        "Senior Software Engineer, Junior Software Engineer",
+        "Jr. Engineer and Sr. Engineer (Remote)",
+        "Platform Team: Entry-Level Engineer to Staff Engineer",
+        "New Grad Engineer / Senior Engineer, Payments",
+    ],
+)
+def test_a_title_that_names_one_job_at_two_levels_is_kept(title: str) -> None:
+    assert drop(seeker(nearby=()), title) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Junior Staff Accountant",
+        "Junior or Mid Engineer",
+        # The words after the two levels differ, or nothing joins the two.
+        "Junior Engineer, Senior Living",
+        "Junior Designer, Senior Living",
+        "Junior Accountant, Lead Generation",
+        "Junior Engineer / Senior Designer",
+        "Junior Software Engineer / Senior Engineer",
+        "Junior Engineer Senior Engineer",
+        "Junior Engineer / Mid-Level Engineer",
+        "Junior Engineer, Platform / Senior Engineer",
+    ],
 )
 def test_a_higher_word_not_joined_to_junior_changes_nothing(title: str) -> None:
     assert drop(seeker(nearby=()), title) == Drop("level", "junior")

@@ -173,6 +173,9 @@ Apprenticeship Training Manager | ada: word manager | ben: level apprenticeship 
 # Open from one level up to a higher one
 Junior/Senior Software Engineer
 Software Engineer (Junior, Mid or Senior)
+Junior Software Engineer / Senior Software Engineer
+# and beside a higher word that is no level of the same job
+Junior Accountant, Lead Generation | ada: level junior
 
 # Higher levels are the scorer's to judge
 Senior Frontend Engineer

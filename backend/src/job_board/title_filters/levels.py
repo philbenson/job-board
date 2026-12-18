@@ -10,6 +10,7 @@ Both lists leave out words that as often name something else: "co-op" a shop,
 
 import re
 from collections.abc import Iterator
+from itertools import dropwhile
 
 from job_board.titles import contains, words
 
@@ -72,7 +73,8 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
     """The first of JUNIOR the title names as its level.
 
     Not where it names a school, nor where the title is open up to a higher
-    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff".
+    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff", or
+    "Junior Engineer / Senior Engineer", one job named once at each level.
     """
     if not names_a_level(title_words, JUNIOR):
         return None  # nearly every title, told without reading it a second time
@@ -82,7 +84,11 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
             after, before = read[end:], read[: end - len(phrase)]
             if phrase == ("junior",) and after and after[0] in _JUNIOR_SCHOOL:
                 continue
-            if not (_reaches_higher(after) or _reaches_higher(before[::-1])):
+            if not (
+                _reaches_higher(after)
+                or _reaches_higher(before[::-1])
+                or _named_again_higher(before, after)
+            ):
                 return " ".join(phrase)
     return None
 
@@ -114,3 +120,31 @@ def _reaches_higher(beside: Phrase) -> bool:
         elif word not in _BETWEEN:
             return False
     return False
+
+
+def _named_again_higher(before: Phrase, after: Phrase) -> bool:
+    """Whether the job these words put after a junior level is joined to itself at a higher one.
+
+    "Junior Engineer / Senior Engineer", in either order. The job's words must
+    stand whole after both levels: "Junior Accountant, Lead Generation" is not
+    open to a lead.
+    """
+    earlier = _without_joins_first(before[::-1])[::-1]
+    joined_before = len(earlier) < len(before)
+    for length in range(1, len(after) + 1):
+        job, rest = after[:length], after[length:]
+        later = _without_joins_first(rest)
+        if len(later) < len(rest) and _is_higher(later[: length + 1], job):
+            return True
+        if joined_before and _is_higher(earlier[-length - 1 :], job):
+            return True
+    return False
+
+
+def _is_higher(named: Phrase, job: Phrase) -> bool:
+    """Whether these words are a higher level and then the job, and nothing else."""
+    return bool(named) and named[0] in _HIGHER and named[1:] == job
+
+
+def _without_joins_first(these: Phrase) -> Phrase:
+    return tuple(dropwhile(_JOINS.__contains__, these))
