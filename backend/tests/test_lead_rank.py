@@ -333,6 +333,29 @@ def test_full_marks_give_100_whatever_the_weights_add_to(
     assert rank_of(connection, FULL_MARKS, Asker(WANTED.pay, WANTED.places, weights)) == 100
 
 
+@pytest.mark.parametrize(
+    "fit",
+    [
+        0,
+        85,  # the two numbers disagree, and the score decides
+        None,
+    ],
+)
+def test_a_job_rated_1_ranks_0_whatever_else_it_has(
+    connection: Connection, fit: int | None
+) -> None:
+    posted = Posted(score=1, fit=fit, pay=(None, 150_000), workplace="remote")
+
+    assert rank_of(connection, posted, WANTED) == 0
+
+
+def test_a_job_rated_2_is_ranked_by_its_parts(connection: Connection) -> None:
+    # 35 x 0 + 25 + 15 + 15 = 55, over 90.
+    posted = Posted(score=2, fit=0, pay=(None, 150_000), workplace="remote")
+
+    assert round(rank_of(connection, posted, WANTED), 2) == Decimal("61.11")
+
+
 def test_the_persons_cities_travel_beside_the_statement_never_in_it() -> None:
     compiled = lead_rank(DEFAULT_WEIGHTS, pay=None, places=places("Fairview"), now=NOW).compile()
     values: dict[str, Any] = dict(compiled.params)

@@ -4,7 +4,9 @@ Four parts each give a mark from 0 to 1, and the rank is their weighted sum
 over the sum of the person's weights, times 100. So full marks give 100
 whatever the weights add to. A part that cannot be known gets a fixed middle
 mark instead of dropping out, so a posting that says little stays comparable
-with one that says a lot.
+with one that says a lot. A job rated 1 always comes last: its rank is 0,
+whatever its parts would give, because 1 is what a deal-breaker or an earlier
+application scores, and no pay or newness makes up for either.
 
 - Fit: the rating's fit out of 100, or its 1 to 5 score for a rating made
   before the fit was asked for.
@@ -32,6 +34,7 @@ from sqlalchemy import ColumnElement, Numeric, and_, case, cast, func, literal
 from job_board.lead_weights import LeadWeights
 from job_board.models import Posting, Score
 from job_board.profile_sections import DAYS_ON_SITE, Pay, Places
+from job_board.scoring.model import MIN_SCORE
 
 Mark = ColumnElement[Decimal]
 
@@ -39,6 +42,8 @@ Mark = ColumnElement[Decimal]
 def _mark(value: str) -> Mark:
     return literal(Decimal(value), Numeric)
 
+
+RATED_LOWEST = _mark("0")  # a whole rank, not one part's mark
 
 # Newness.
 HALVES_EVERY_DAYS = 14
@@ -146,4 +151,8 @@ def lead_rank(
         + weights.pay * _pay(pay)
         + weights.place * _place(places)
     )
-    return weighed * 100 / weights.total
+    # The score, not the fit, so it holds when the model's two numbers disagree.
+    return case(
+        (Score.score == MIN_SCORE, RATED_LOWEST),
+        else_=weighed * 100 / weights.total,
+    )
