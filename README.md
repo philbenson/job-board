@@ -16,7 +16,7 @@ It is early. What exists today is the skeleton of the backend and the web app, s
 - PostgreSQL for local development in Docker, with Alembic migrations (so far, the tables of people, of model keys, of profiles, of postings, of fetch runs, of scores, of resumes and of interviews, and those in which the interviewer keeps its steps);
 - a Go command that reads Greenhouse, Lever and Ashby job boards into PostgreSQL once and exits, storing each board whole or not at all and recording every attempt;
 - a React and TypeScript web app that shows whether the service answers, offers sign-in, and once signed in says whether the service recognised the person, lets them save, replace or remove their model key, lets them edit every section of their profile (target titles, nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, pace and rules of their own), each saved on its own, all of them read by scoring except pace, lets them upload, replace or remove their resume, see its size and when it was uploaded, and check, correct and save the text read from it, holds the onboarding interview, which says what is missing before it can start, starts it, shows the conversation with each speaker named, takes each answer, tries a failed turn again and deletes the conversation after asking, beside their profile on a wide screen, the profile showing each section the interviewer saves while keeping any edits not yet saved, and lists their leads: the open postings scored for them, best first, each with its score, its one-line reason and a link to the posting;
-- tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part;
+- tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part, and on every push to `main` for the parts that are deployed together;
 - a check that keeps personal contact details and private names out of this public repository.
 
 Running the fetcher and scoring on a schedule comes next.
@@ -136,6 +136,71 @@ python3 tools/public_check.py --history
 sh tools/install-hooks.sh     # once per clone: run the check on every commit and push
 ```
 
+## Deploying
+
+The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](render.yaml) describes that service and its PostgreSQL database to [Render](https://render.com/), which builds the image from the [`Dockerfile`](Dockerfile).
+
+| What | Where it runs |
+| --- | --- |
+| The web app and the API | a web service on Render |
+| The database | PostgreSQL 18 on Render, in the same region |
+| Sign-in | Clerk |
+| Resumes | a bucket in any S3-compatible store, such as Cloudflare R2 or Amazon S3 |
+
+The blueprint does not start the fetcher or scoring. Each is a command meant for a schedule, and the database accepts encrypted connections from outside Render so that they can run elsewhere.
+
+### Before you start
+
+1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite each person, as under [Running it](#running-it).
+2. **The bucket**, kept private, with an access key allowed to write and delete objects in that bucket and nothing else. To run without resume upload, skip this.
+3. **The encryption key.** Make it on your own machine:
+
+   ```sh
+   python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'
+   ```
+
+   It seals each person's Anthropic API key in the database. Keep a copy in a password manager and never change it: without it no saved key can be opened, and everyone has to enter theirs again.
+
+### Creating it
+
+1. Fork this repository on GitHub. Render makes the service's address from `name` in `render.yaml`, which is `job-board`; change it there for another address. In the fork, open the Actions tab and turn workflows on, since GitHub leaves them off in a fork and Render deploys a push only once its checks have passed. Commit there under the no-reply address GitHub gives you (Settings, then Emails): the public-content check fails on any other, and a failing check stops the deploy.
+2. In the Render dashboard choose New, then Blueprint, and connect the repository.
+3. Render asks for the values the blueprint names but does not hold:
+
+   | Value | What to paste |
+   | --- | --- |
+   | `VITE_CLERK_PUBLISHABLE_KEY` | Clerk's publishable key. It is public: it goes into the pages. |
+   | `CLERK_ISSUER` | Clerk's Frontend API URL, such as `https://your-app.clerk.accounts.dev` |
+   | `CLERK_JWT_KEY` | Clerk's JWT public key, on its lines as copied, without quotes |
+   | `CLERK_AUTHORIZED_PARTIES` | the service's own address, `https://<name>.onrender.com` |
+   | `MODEL_KEY_ENCRYPTION_KEY` | the key you made above |
+   | the five `S3_` values | as under [Running it](#running-it), or leave all five empty |
+
+   Two things about this form have not been seen on a real account: whether it accepts empty `S3_` values, and whether it keeps the line breaks in `CLERK_JWT_KEY`. If it refuses the empty values, type anything into all five, let the first deploy fail, delete the five on the service's Environment page and deploy again. If the service will not start and its log names `CLERK_JWT_KEY`, paste the key again on that page and deploy again.
+
+4. Deploy. Render builds the image, runs `alembic upgrade head` against the new database, starts the service, and sends it visitors once `/api/health` answers.
+5. Look at the address Render gave the service. If it added something to the name, put the real address in `CLERK_AUTHORIZED_PARTIES` and deploy again. While the two differ, the pages load but the service refuses everyone who signs in.
+6. Open the address and sign in with the email you invited. The page says "Signed in" once the service has recognised you. Then save your Anthropic API key and start on your profile.
+
+After that, a push to `main` that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
+
+A migration is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If a migration fails, the deploy stops and the old version stays up.
+
+A value changed in `render.yaml` is applied on the next push; the ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages. With a domain of your own, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
+
+### What it costs
+
+Render's prices as read on December 18, 2026, for the plans in `render.yaml`:
+
+| What | Each month |
+| --- | --- |
+| Web service, half a processor and 512 MB | $7.00 |
+| Database, 256 MB | $6.00 |
+| 5 GB of database storage, at $0.30 each | $1.50 |
+| **Total** | **$14.50** |
+
+Render also has a free web service and a free database. The first sleeps after fifteen quiet minutes, and the second expires after thirty days, so neither suits this. Clerk and the bucket are billed by their own providers, and each person's Anthropic usage goes to their own key.
+
 ## How it's built
 
 - **FastAPI**: request and response types are ordinary Python types, checked at the edge and published as an OpenAPI description, and the framework is async throughout.
@@ -149,12 +214,13 @@ sh tools/install-hooks.sh     # once per clone: run the check on every commit an
 - **Scoring as a scheduled command on each person's own key**: rating postings costs model calls, so each person pays for their own on their own key, in a small batch per run that bounds what one run can cost them; a command that a schedule starts, works through everyone once and exits keeps that work out of the web service, so a slow or failing model never holds up a page, and a posting whose request fails is simply left for the next run.
 - **The interviewer as a LangGraph graph on each person's own key**: an interview asks, waits on the person and saves what they said, over many turns, so it is a graph whose state LangGraph saves after every step: waiting on an answer holds nothing open, a person can close the tab and come back, and a failed turn runs again from the last saved step. The model saves through one tool per profile section, whose input is checked by that section's own route's rules and written by the route's own statement, so the interviewer can store only what the person could have saved by hand, and only into their own profile; a refused save goes back to the model with the reasons, to correct.
 - **LangGraph's PostgreSQL saver, on tables the migrations make**: the saved steps live in the one database, and removing an interview removes them with it. The saver's own setup, which would create and alter its tables, never runs, so the schema changes only through a reviewed migration, and a test fails when a saver upgrade would build them differently. Pickle is off, and a saved step is read back only into the message types the graph holds and the types on LangGraph's own safe list, such as dates, so a row cannot make loading it run code.
-- **Each turn a task of the web service, holding a claim**: a turn is a few model calls, so it runs inside the service after the route has answered, with no queue of its own. The interview's row holds a claim, taken in one statement, so only one turn runs per person at a time; a claim left by a process that died goes stale after ten minutes, and the person's retry takes it over. Stopping the service gives the turns in flight twenty seconds to finish, under the host's thirty before it kills the service, then cuts them off, and the person retries.
+- **Each turn a task of the web service, holding a claim**: a turn is a few model calls, so it runs inside the service after the route has answered, with no queue of its own. The interview's row holds a claim, taken in one statement, so only one turn runs per person at a time; a claim left by a process that died goes stale after ten minutes, and the person's retry takes it over. Stopping the service gives the turns in flight twenty seconds to finish, inside the sixty `render.yaml` allows before the host kills the service, then cuts them off, and the person retries.
 - **uv, ruff and strict mypy**: one tool and one lock file for Python and its dependencies, so every machine and every CI run installs the same thing; lint, formatting and strict typing catch mistakes before the tests run.
 - **React and TypeScript, built with Vite**: typed components from the API's edge to the screen, with a dev server that reloads in place and passes API requests to the backend under its own origin, so the backend never has to allow requests from another one.
 - **A committed OpenAPI contract**: the web app's types are generated from the backend's own description instead of written by hand, so renaming a field fails a type check rather than the page.
 - **oxlint**: a fast linter that understands TypeScript and React, and keeps up with the newest TypeScript compiler.
 - **Vitest with Testing Library**: tests share Vite's configuration and run in a simulated browser, and they check what a person sees on the page rather than how a component is written.
 - **Go with pgx for the fetcher**: the fetcher is a batch job a scheduler starts and stops, so it suits a single compiled binary that starts at once, with HTTP and JSON from the standard library; pgx speaks PostgreSQL's own protocol directly, so a board's postings go to the database as one batch inside one transaction.
+- **The scheduled work as AWS functions, described in Terraform**: reading the boards and scoring are short bursts of work with long gaps between them, so they run as functions that cost nothing while they wait, started by a schedule and joined by a queue that holds each person's batch until it is done. Terraform keeps every permission reviewable and the whole deployment reproducible, its tests need no AWS account, and no secret ever passes through it. [`infra/`](infra/README.md) has the diagram, the costs and the setup.
 - **GitHub Actions**: every push that changes a part runs the same checks as a developer does; the backend's and the fetcher's run against a real PostgreSQL rather than a stand-in.
 - **The public-content check**: this repository is public, so git hooks on every commit and push, and a CI job over the whole history, read every file, path, commit and branch name for personal email addresses, phone numbers and private names, and print only redacted findings.

@@ -1,0 +1,25 @@
+name: main
+
+# Runs the checks of everything the deployed service is made of on every push to
+# main, whatever the push changed. The host deploys a commit on that commit's own
+# checks, so one that skipped the tests would ship what an earlier one broke. On
+# any other branch each of the three runs by itself, when its own files change.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# No concurrency group: every commit's checks finish. A deploy skips a commit that
+# changes nothing the service runs, so if such a commit could cancel the checks of
+# the one before it, that one would never be deployed.
+
+jobs:
+  backend:
+    uses: ./.github/workflows/backend.yml
+  frontend:
+    uses: ./.github/workflows/frontend.yml
+  image:
+    uses: ./.github/workflows/image.yml
