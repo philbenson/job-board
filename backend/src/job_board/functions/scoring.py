@@ -10,10 +10,12 @@ run can reach Anthropic, which nothing else would tell the operator, so it
 fails.
 
 A person may have several messages at once, since dispatch does not know what is
-already queued. No posting is rated twice for it: a message that finds the
+already queued. No posting is recorded twice for it: a message that finds the
 person's lock held ends well and rates nothing, and a later one rates only
 postings that still have no score, up to one batch of them. While a person's
-runs fail, though, each of their messages fails and is set aside on its own.
+runs fail, though, each of their messages fails and is set aside on its own,
+and a run that fails after the model's reply, before the rating is recorded,
+has paid for that one posting, which a later run pays for again.
 """
 
 import asyncio

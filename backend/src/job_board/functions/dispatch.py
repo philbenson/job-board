@@ -6,9 +6,10 @@ Invariants:
   address and no key ever enter the queue.
 - Every message is tried, and one that was not taken fails the run.
 - A person still waiting in the queue, or whose runs are failing, is queued
-  again: nothing here looks at the queue. No posting is rated twice for it,
+  again: nothing here looks at the queue. No posting is recorded twice for it,
   since one batch runs at a time under the person's lock and each rates only
-  what has no score yet.
+  what has no score yet. A run that fails after the model's reply, before the
+  rating is recorded, has paid for that one posting, and a later run pays again.
 """
 
 import asyncio

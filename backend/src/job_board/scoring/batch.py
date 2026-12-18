@@ -15,8 +15,10 @@ Invariants:
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
   request.
-- A posting is rated once: each result is a row, unreadable replies included,
-  and a failed request writes nothing, leaving the posting for the next run.
+- A posting is recorded once: each result is a row, unreadable replies included,
+  and a failed request writes nothing, leaving the posting for the next run. A
+  batch that fails between a reply and its row has paid for that one posting,
+  and the next run pays for it again.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
