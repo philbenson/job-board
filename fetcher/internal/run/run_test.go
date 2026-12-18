@@ -227,6 +227,30 @@ func TestAFailedBoardKeepsItsPostingsAndRecordsWhy(t *testing.T) {
 	}
 }
 
+// A company with no openings and a name that answers for no company look the
+// same, so the run is recorded apart from one that read postings.
+func TestABoardWithNoPostingsIsRecordedAsEmptyAndClosesWhatItNoLongerLists(t *testing.T) {
+	h := newHarness(t)
+	h.feeds["ottermere"] = answer(fixture)
+	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
+
+	h.feeds["ottermere"] = answer([]byte(`{"jobs": []}`))
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+
+	want := []string{"ottermere succeeded - 3/3/0", "ottermere empty - 0/0/3"}
+	if got := h.runs(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+	if open := h.strings(t, "SELECT external_id FROM postings WHERE closed_at IS NULL"); len(open) != 0 {
+		t.Errorf("postings %q are still open", open)
+	}
+	if line := h.log.String(); !strings.Contains(line, `level=WARN msg="board fetched" source=greenhouse board=ottermere outcome=empty seen=0 new=0 closed=3`) {
+		t.Errorf("log %q does not warn of the empty board", line)
+	}
+}
+
 func TestAPostingWithANULCharacterIsStoredWithoutIt(t *testing.T) {
 	h := newHarness(t)
 	// PostgreSQL refuses the NUL character in text; the feed's decoding strips it.

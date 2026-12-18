@@ -64,6 +64,8 @@ type Runner struct {
 // Each board is written whole or not at all, and each attempt is recorded in
 // fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls back and is recorded as
 // failed with the code interrupted, and no further board is started.
+//
+// A board that lists nothing succeeds, with the outcome empty.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	allSucceeded := true
 	for _, source := range sources {
@@ -89,8 +91,13 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 	if err == nil {
 		record.Counts, err = r.fetchAndWrite(ctx, lock, source.Feed, board)
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
+	case record.Counts.Seen == 0:
+		// A company with no openings and a name that never was a company's can
+		// answer alike, so this is told apart from a board that was read.
+		record.Outcome = store.Empty
 	}
 	record.FinishedAt = time.Now()
 
@@ -106,7 +113,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 	}
 
 	attributes := []any{"source", source.Name, "board", board, "outcome", record.Outcome}
-	if record.Outcome == store.Succeeded {
+	if err == nil {
 		attributes = append(attributes, "seen", record.Counts.Seen, "new", record.Counts.New, "closed", record.Counts.Closed)
 	} else {
 		attributes = append(attributes, "failure", record.Failure)
@@ -123,9 +130,11 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 		level = slog.LevelWarn
 	case record.Outcome == store.Failed:
 		level = slog.LevelError
+	case record.Outcome == store.Empty:
+		level = slog.LevelWarn
 	}
 	r.Log.Log(ctx, level, "board fetched", attributes...)
-	return record.Outcome == store.Succeeded && recorded
+	return err == nil && recorded
 }
 
 // fetchAndWrite fetches one board and stores it while holding its lock. A
