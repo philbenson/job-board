@@ -12,7 +12,7 @@ A board is stored whole or not at all: if the request fails, the answer is not t
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
-The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that both tables and the newest column it writes exist before it tries any board, and stops if they do not.
+The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that both tables it writes and the newest column it reads or writes exist before it tries any board, and stops if they do not.
 
 ## What each source gives
 
@@ -63,7 +63,9 @@ So a job is not closed because the feed no longer lists it. It is closed when:
 - the expiry the feed gave for it has passed, even if Jobicy has put the date off since;
 - Jobicy answers that it does not know the job, last said it was open three days ago or more, and gave this same answer in an earlier run since, one that finished. Jobicy asks that this answer not be taken for a closed job, so one alone closes nothing, not even after days in which every run failed; a job deleted there would otherwise stay open for ever.
 
-A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, nothing is asked or closed.
+A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, Jobicy is not asked at all, so of these only the expiry still closes anything: a posting whose expiry has not passed, or that has none, stays open.
+
+A posting whose expiry has passed is closed at the end of every run that starts, whether or not that run read Jobicy: the closing asks nobody, so it happens with `JOBICY_GEO` left out, when Jobicy fails or is left alone for its hour, while another run holds the board, and when the run is interrupted. It is logged, and writes no row in `fetch_runs`. A run that stops before it tries any board closes nothing, and every run stops there when the settings hold no list of boards at all.
 
 Jobicy allows one start an hour. The start is recorded before anything is asked, so it counts even if the run is then killed, and a run that comes sooner leaves Jobicy alone: it says so in the log with `outcome=skipped reason=too-soon`, writes no row in `fetch_runs`, and does not fail. This holds after a failed start too, so one that Jobicy refused is not repeated within the hour. Jobicy also asks not to be read at minute 00, which the fetcher leaves to the schedule that starts it.
 
@@ -77,7 +79,7 @@ In the web app a person can add a job by pasting its address. The backend keeps 
 - Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
 - Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. It does so after the settings' boards and before any linked one. The closing is logged, and writes no row in `fetch_runs`.
 - A board dropped from the settings, perhaps by mistake, keeps its postings, even if links to it were removed long before. The fetcher tells the two apart by the readings: one that started more than a day after the last link was removed means the settings named the board as well. One case is left: a board dropped from the settings within a day of its last link's removal is closed. Putting its name back opens its postings again at the next run, with their ratings kept.
-- A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run: anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. The log's last line counts the linked boards read, failed and skipped.
+- A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run: anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped.
 - The run fails if the database does, if it is interrupted before the last linked board is done, or if another run holds a board that is to be closed.
 - Should the links themselves not be readable, the settings' boards are still read, nothing is closed on the links' account, and the run fails.
 
@@ -109,7 +111,7 @@ docker compose exec db psql -U job_board -d job_board \
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 
-It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, and no other board is started. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, no other board is started, and the postings that have expired are closed. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
 
 A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `too-many-pages`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
 

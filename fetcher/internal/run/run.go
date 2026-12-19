@@ -31,10 +31,11 @@ const (
 	FailureLocked         = store.FailureLocked      // another run was fetching the board, so this one did not
 )
 
-// Long enough to reconnect and insert one row on a healthy database. The
-// record has a context of its own, cut loose from the run's, so it is written
-// after an interrupt too, through a new connection if the old one closed; this
-// bounds how long the interrupt waits.
+// Long enough to reconnect and run one short statement on a healthy database.
+// A board's record, and the closing of what has expired, each have a context of
+// their own, cut loose from the run's, so they are written after an interrupt
+// too, through a new connection if the old one closed; this bounds how long the
+// interrupt waits for each.
 const recordTimeout = 5 * time.Second
 
 // Feed fetches one board of one source whole: every open posting on it,
@@ -93,7 +94,16 @@ type Runner struct {
 //
 // Links that cannot be read fail the run, but only once the settings' boards
 // have been read, and then nothing is closed on their account.
+//
+// Last, however the rest went, every open posting whose expiry has passed is
+// closed, whether or not this run read its board.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
+	allSucceeded := r.everyBoard(ctx, sources)
+	return r.closeExpired(ctx) && allSucceeded
+}
+
+// everyBoard is Boards without its last step.
+func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 	linked, linksErr := r.Store.LinkedBoards(ctx)
 	allSucceeded := true
 	for _, source := range sources {
@@ -104,7 +114,7 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 		}
 	}
 	if linksErr != nil {
-		r.linksProblem(ctx, "links not read", linksErr)
+		r.problem(ctx, "links not read", linksErr)
 		return false
 	}
 	if !r.closeLeftBoards(ctx, sources) {
@@ -114,6 +124,24 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 		allSucceeded = false
 	}
 	return allSucceeded
+}
+
+// closeExpired closes what has expired and reports whether it could. Like a
+// board's record it has a context of its own, so that a run that was
+// interrupted, or whose time ended, closes them too.
+func (r *Runner) closeExpired(ctx context.Context) bool {
+	ctx = context.WithoutCancel(ctx)
+	closeCtx, cancel := context.WithTimeout(ctx, recordTimeout)
+	defer cancel()
+	closed, err := r.Store.CloseExpired(closeCtx)
+	if err != nil {
+		r.problem(ctx, "expired postings not closed", err)
+		return false
+	}
+	if closed > 0 {
+		r.Log.Info("expired postings closed", "closed", closed)
+	}
+	return true
 }
 
 // result is what came of one board in a run.

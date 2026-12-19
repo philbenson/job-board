@@ -33,7 +33,7 @@ func (e *StatusError) Unwrap() error { return ErrStatus }
 // InvalidPostingError is ErrInvalidPosting with the posting's id and the
 // field whose check it failed.
 type InvalidPostingError struct {
-	Position int    // where the posting is in the feed's list, from 1
+	Position int    // where the posting is in the list the source's decoder hands over, from 1
 	ID       string // the posting's id, safe to log; empty when the id is what failed
 	Check    string // the field that failed, by the source's own name for it
 }
