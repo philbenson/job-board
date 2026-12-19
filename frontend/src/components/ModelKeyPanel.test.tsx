@@ -63,6 +63,8 @@ const NEWLY_SAVED_LINE = 'Anthropic key ending in wxyz, checked Nov 8, 2026'
 // A key scoring stopped on is dated by when it stopped, not when it was checked.
 const STOPPED_LINE = 'Anthropic key ending in abcd, stopped working Nov 9, 2026'
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
+const DAILY_LIMIT =
+  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview.'
 
 type Reply = (init?: RequestInit) => Promise<Response>
 
@@ -174,6 +176,26 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByRole('button', { name: 'Replace key' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove key' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
+  })
+
+  it('says above the form how many postings a day scoring rates on the key, before one is saved', async () => {
+    service({ get: () => answer(404, NONE) })
+
+    render(<ModelKeyPanel />)
+
+    const said = await screen.findByText(DAILY_LIMIT)
+    expect(
+      said.compareDocumentPosition(keyInput()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('says with a saved key how many postings a day scoring rates on it', async () => {
+    service({ get: () => answer(200, SAVED) })
+
+    render(<ModelKeyPanel />)
+
+    expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+    expect(screen.getByText(DAILY_LIMIT)).toBeInTheDocument()
   })
 
   it.each([
