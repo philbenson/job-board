@@ -70,18 +70,23 @@ variables {
 run "no_configuration_reads_or_writes_a_secret" {
   command = plan
 
+  # A parameter, AWS's other store of secrets, and a password made by Terraform
+  # itself.
   assert {
     condition = length([
       for f in setunion(fileset("${path.module}/..", "*/*.tf"), fileset("${path.module}/..", "*.tf")) :
-      f if strcontains(file("${path.module}/../${f}"), "aws_ssm_parameter")
+      f if anytrue([
+        for name in ["aws_ssm_parameter", "aws_secretsmanager_", "random_password"] :
+        strcontains(file("${path.module}/../${f}"), name)
+      ])
     ]) == 0
-    error_message = "Terraform must never hold or read a parameter: its value would be written into the state."
+    error_message = "Terraform must never hold or read a secret: its value would be written into the state."
   }
 
   # Guards the check above against a folder that has moved.
   assert {
     condition     = contains(fileset("${path.module}/..", "*/*.tf"), "app/secrets.tf")
-    error_message = "The search for parameters looked in the wrong folder."
+    error_message = "The search for secrets looked in the wrong folder."
   }
 }
 
