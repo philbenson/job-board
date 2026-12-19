@@ -453,6 +453,31 @@ run "a_list_with_a_space_is_refused" {
   expect_failures = [var.greenhouse_boards]
 }
 
+# The fetcher takes a name in lower case alone, and one it refuses stops all four
+# sources from being read.
+run "a_board_the_fetcher_would_refuse_is_refused" {
+  command = plan
+
+  variables {
+    greenhouse_boards = "Acme"
+    lever_boards      = "Acme"
+    ashby_boards      = "Acme"
+  }
+
+  expect_failures = [var.greenhouse_boards, var.lever_boards, var.ashby_boards]
+}
+
+# Jobicy's own feed writes the place this way.
+run "a_place_the_fetcher_would_refuse_is_refused" {
+  command = plan
+
+  variables {
+    jobicy_geo = "USA"
+  }
+
+  expect_failures = [var.jobicy_geo]
+}
+
 run "a_tag_that_is_not_a_commit_is_refused" {
   command = plan
 
