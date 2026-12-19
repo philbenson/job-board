@@ -17,9 +17,18 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// ErrBoardFailed: the run started, and a board of the settings was not fetched
-// and stored, or the database failed or the run was interrupted on the way. Any
-// other error means no board was tried.
+// ErrBoardFailed: the run started, and one of these went wrong:
+//
+//   - a board of the settings was not fetched and stored;
+//   - the pasted links could not be read;
+//   - a board no link names any more was not closed;
+//   - a board only a link names was left unread, because the run was interrupted
+//     or its source is not one the fetcher knows;
+//   - the database failed, or the run was interrupted, on the way.
+//
+// Two things are no failure: a linked board that gives no usable answer, and a
+// board left alone because its source was asked too recently. Any other error
+// means no board was tried.
 var ErrBoardFailed = errors.New("at least one board failed: the log and fetch_runs say which, and why")
 
 // Once reads the settings through getenv, then fetches every configured board

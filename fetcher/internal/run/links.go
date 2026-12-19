@@ -51,9 +51,9 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 // closeLeftBoards closes the open postings of every board that is read no more
 // because its last link was removed: no run reads it again, so nothing else ever
 // would. A board the settings have lost keeps its postings, since that may be a
-// mistake, with one exception: if its last link was removed within a day of its
-// last reading, nothing tells the two cases apart, and it is closed. It reports
-// whether every left board was closed.
+// mistake, but only a reading can show that the settings named it: a board that
+// a removed link names is closed unless a reading began more than a day after
+// its last link was removed. It reports whether every left board was closed.
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {
