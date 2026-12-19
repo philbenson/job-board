@@ -172,7 +172,7 @@ Then, under **Secrets and variables**, **Actions**, **Variables**, set these for
 | `AWS_REGION` | `us-east-1` |
 | `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
 | `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces. Set at least one and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
-| `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at nine in the morning there. |
+| `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. |
 
 These are not secrets. In a public repository they can be read in the workflow's log, and so can each deployment's plan. The account's number is part of the first and the third; AWS does not count it as a secret.
 

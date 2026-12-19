@@ -164,10 +164,10 @@ run "each_schedule_may_start_only_its_own_function" {
     condition = {
       for name, schedule in aws_scheduler_schedule.function : name => schedule.schedule_expression
       } == {
-      fetcher  = "cron(0 9 * * ? *)"
+      fetcher  = "cron(17 9 * * ? *)"
       dispatch = "cron(0/15 * * * ? *)"
     }
-    error_message = "The fetcher must start once a day at nine, and dispatch every fifteen minutes."
+    error_message = "The fetcher must start once a day at 09:17, off the hour as Jobicy asks, and dispatch every fifteen minutes."
   }
 
   assert {

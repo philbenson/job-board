@@ -2,7 +2,7 @@ locals {
   schedules = {
     fetcher = {
       description  = "Reads the job boards once a day"
-      expression   = "cron(0 9 * * ? *)"
+      expression   = "cron(17 9 * * ? *)" # not at minute 00, when Jobicy asks not to be read
       function_arn = aws_lambda_function.fetcher.arn
     }
     dispatch = {
