@@ -6,6 +6,9 @@ on:
     paths:
       - "backend/**"
       - "compose.yaml"
+      # A test adds up the waits at shutdown that these two set.
+      - "Dockerfile"
+      - "render.yaml"
       - ".github/workflows/backend.yml"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
