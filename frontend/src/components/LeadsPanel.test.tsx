@@ -211,7 +211,7 @@ describe('LeadsPanel', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the fit, the overall mark, the workplace, the posted pay and what to ask for', async () => {
+  it('shows the fit, the rank as an overall number, the workplace, the posted pay and what to ask for', async () => {
     service(() => leads(PLATFORM_LEAD))
 
     render(<LeadsPanel />)
@@ -219,7 +219,7 @@ describe('LeadsPanel', () => {
     const lead = within(item as HTMLElement)
 
     expect(lead.getByText('Fit 92 out of 100')).toBeInTheDocument()
-    expect(lead.getByText('Overall mark 87 out of 100')).toBeInTheDocument()
+    expect(lead.getByText('Overall 87 out of 100')).toBeInTheDocument()
     expect(lead.getByText('Hybrid')).toBeInTheDocument()
     expect(lead.getByText('Posted pay $180,000 to $220,000 a year')).toBeInTheDocument()
     expect(lead.getByText('Ask for $210,000 a year')).toBeInTheDocument()
@@ -279,7 +279,7 @@ describe('LeadsPanel', () => {
     expect([...lead.children].map((line) => line.textContent)).toEqual([
       'Staff Engineer',
       'example-board',
-      'Score 4 out of 5 · Overall mark 41 out of 100',
+      'Score 4 out of 5 · Overall 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
     ])

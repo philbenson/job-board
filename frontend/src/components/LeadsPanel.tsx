@@ -19,8 +19,8 @@ import { isWebAddress } from './webAddress.ts'
 // starts later, so this one is always the one that gives up.
 const EXCHANGE_TIMEOUT_MS = 5_000
 
-// The top of the backend's scale for a rank. The page calls a lead's rank its
-// overall mark, since a number in an ordered list reads as a place in it.
+// The top of the backend's scale for a rank. The page says "Overall" and never
+// "Rank", since a rank in an ordered list reads as a place in it.
 const HIGHEST_RANK = 100
 
 // The person's own locale, from the browser.
@@ -220,7 +220,7 @@ function LeadItem({ lead }: { lead: Lead }) {
       <Facts
         facts={[
           ...scoreFacts(lead.score, lead.fit),
-          `Overall mark ${lead.rank} out of ${HIGHEST_RANK}`,
+          `Overall ${lead.rank} out of ${HIGHEST_RANK}`,
         ]}
       />
       <p>{lead.reason}</p>

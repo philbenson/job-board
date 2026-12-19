@@ -151,16 +151,16 @@ describe('LeadWeightsPanel', () => {
 
     await screen.findByRole('textbox', { name: 'Fit' })
     expect(input('Fit')).toHaveAccessibleDescription(
-      'About 39% of the overall mark. How well the posting fits your profile.',
+      'About 39% of the total. How well the posting fits your profile.',
     )
     expect(input('Newness')).toHaveAccessibleDescription(
-      'About 28% of the overall mark. How recently the posting was first published.',
+      'About 28% of the total. How recently the posting was first published.',
     )
     expect(input('Pay')).toHaveAccessibleDescription(
-      'About 17% of the overall mark. The posted pay against the lowest you would take and what you would ask for.',
+      'About 17% of the total. The posted pay against the lowest you would take and what you would ask for.',
     )
     expect(input('Place')).toHaveAccessibleDescription(
-      /^About 17% of the overall mark\. Remote work, or an office in a city you named and few days in it\./,
+      /^About 17% of the total\. Remote work, or an office in a city you named and few days in it\./,
     )
   })
 
@@ -183,8 +183,8 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, 'Newness', '100')
 
-    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the overall mark\./)
-    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the overall mark\./)
+    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the total\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the total\./)
   })
 
   it.each([
@@ -199,7 +199,7 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, name, text)
 
-    expect(screen.queryByText(/of the overall mark/)).toBeNull()
+    expect(screen.queryByText(/% of the total/)).toBeNull()
   })
 
   it('gives no shares while every weight is 0', async () => {
@@ -207,11 +207,11 @@ describe('LeadWeightsPanel', () => {
     service({ reads: [stored({ fit: 5, newness: 0, pay: 0, place: 0 })] })
     render(<LeadWeightsPanel />)
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the overall mark\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the total\./)
 
     await type(user, 'Fit', '0')
 
-    expect(screen.queryByText(/of the overall mark/)).toBeNull()
+    expect(screen.queryByText(/% of the total/)).toBeNull()
   })
 
   it('saves all four, shows them as stored, and tells the page', async () => {
