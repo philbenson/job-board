@@ -153,6 +153,20 @@ One run calls the model at most 360 times, on that key; `--help` says how the nu
 
 A mark is approximate: text a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite, and a list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the guesses are a low count. The tests of all this use stand-in models and a small local server in LangSmith's place.
 
+### Measuring the ratings
+
+How far the ratings agree with a person is measured on postings that person has labeled from 1 to 5. From `backend/`, with `ANTHROPIC_API_KEY` set as above and no database:
+
+```sh
+uv run python -m job_board.evaluation ratings                             # an invented person and 24 invented postings, 22 calls to the model
+uv run python -m job_board.evaluation ratings ~/my-labels.json            # a file of your own
+uv run python -m job_board.evaluation ratings --times 3 --calls 66        # rates each posting three times, and says how much the ratings move
+```
+
+Each posting is rated as the service would rate it: the same search and title checks before the model, the same prompt and posting text, one call each, paid with that key. A run that would make more than 30 calls is refused until `--calls` allows it. It prints how many ratings equal the label or stand within one of it, how far they stand on average and to which side, the good postings rated low and the poor ones rated high, how often the fit puts two postings in the labels' order, and the postings furthest from their label with the rating's own reason. A refused or failed rating is counted apart, never as a disagreement, and so is a posting the service would never have rated. It exits 0 whatever the agreement, 1 when a request failed and 2 when it refused to start.
+
+A file holds a `profile` in the shape `GET /profile` answers, and `postings`, each with a `title`, `company_name` (or the name of its `board`), `location`, `content_html` and `label`. `workplace` and `pay_summary` are what the job board gave in fields of its own, `stated_workplace` and `stated_pay` are what you read in the text and want the rating held to, and `why` is printed beside a rating that disagrees. `filter_words`, as `{"words": ["…"]}`, holds the words you rule out of a title. [`invented.json`](backend/src/job_board/evaluation/ratings/invented.json) is one to copy from; its labels are invented too, and measure nothing about a real person. Keep your own file outside the repository: one inside it is refused, so it cannot be committed by accident, and nothing in this command can reach LangSmith.
+
 ## Deploying
 
 The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](render.yaml) describes that service and its PostgreSQL database to [Render](https://render.com/), which builds the image from the [`Dockerfile`](Dockerfile).
@@ -236,6 +250,7 @@ Render also has a free web service and a free database. The first sleeps after f
 - **LangGraph's PostgreSQL saver, on tables the migrations make**: the saved steps live in the one database, and removing an interview removes them with it. The saver's own setup, which would create and alter its tables, never runs, so the schema changes only through a reviewed migration, and a test fails when a saver upgrade would build them differently. Pickle is off, and a saved step is read back only into the message types the graph holds and the types on LangGraph's own safe list, such as dates, so a row cannot make loading it run code.
 - **Each turn a task of the web service, holding a claim**: a turn is a few model calls, so it runs inside the service after the route has answered, with no queue of its own. The interview's row holds a claim, taken in one statement, so only one turn runs per person at a time; a claim left by a process that died goes stale after ten minutes, and the person's retry takes it over. Stopping the service gives the turns in flight twenty seconds to finish, inside the sixty `render.yaml` allows before the host kills the service, then cuts them off, and the person retries.
 - **The interviewer measured on made-up people, marked by plain code**: the profile an interview saves is compared field by field with the one expected, so the same profile always gets the same mark, at no cost and with no second model to doubt; what that gives up is judging how well a question was asked. Only this command may send traces to LangSmith, and it works in a database of its own that holds nobody real.
+- **The ratings measured against a person's own labels, in plain arithmetic**: the person whose leads they are is the only judge of a good one, so a rating is compared with their label and no second model is asked; what that gives up is size, since someone has to label each posting by hand, and a few dozen labels can show a fault but not settle a small change.
 - **uv, ruff and strict mypy**: one tool and one lock file for Python and its dependencies, so every machine and every CI run installs the same thing; lint, formatting and strict typing catch mistakes before the tests run.
 - **React and TypeScript, built with Vite**: typed components from the API's edge to the screen, with a dev server that reloads in place and passes API requests to the backend under its own origin, so the backend never has to allow requests from another one.
 - **A committed OpenAPI contract**: the web app's types are generated from the backend's own description instead of written by hand, so renaming a field fails a type check rather than the page.
