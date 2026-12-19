@@ -42,7 +42,7 @@ def test_each_figure_stands_with_its_count() -> None:
     )
     printed = lines(plan, outcomes)
     for line in (
-        "4 postings in the file, 4 to rate: 4 calls to the model, 4 rated",
+        "4 postings in the file, 4 to rate: 4 calls planned, 4 rated",
         "equal to the label: 2 of 4 (50%)",
         "within one of it: 3 of 4 (75%)",
         "distance from it: 0.75 on average over 4 ratings",
@@ -65,6 +65,26 @@ def test_a_percentage_is_cut_and_never_rounded_up_or_a_whole_one_short() -> None
         assert f"equal to the label: {share}" in printed
 
 
+def test_a_count_keeps_every_digit_and_its_half() -> None:
+    # 400 postings labeled 5 and 400 labeled 4: every pair is in order but one, which ties.
+    plan = Plan(labeled(*[{"label": 5}] * 400, *[{"label": 4}] * 400))
+    ratings = [rated(1, 5, 80), *(rated(each, 5, 90) for each in range(2, 401))]
+    ratings += [rated(401, 4, 80), *(rated(each, 4, 70) for each in range(402, 801))]
+    printed = lines(plan, Outcomes(calls=800, rated=ratings))
+    assert any(line.endswith(": 159999.5 of 160000 (99%)") for line in printed)
+
+
+def test_a_lean_too_small_to_show_is_none() -> None:
+    plan = Plan(labeled(*[{"label": 3}] * 201))
+    for score in (2, 4):
+        ratings = [rated(1, score), *(rated(each, 3) for each in range(2, 202))]
+        printed = lines(plan, Outcomes(calls=201, rated=ratings))
+        assert "lean: none on average over 201 ratings" in printed
+    # Over two ratings fewer the same one point is half a hundredth, and shows.
+    printed = lines(plan, Outcomes(calls=201, rated=ratings[:199]))
+    assert "lean: 0.01 too high on average over 199 ratings" in printed
+
+
 def test_a_tie_counts_as_half_a_pair() -> None:
     plan = Plan(labeled({"label": 5}, {"label": 4}))
     printed = lines(plan, Outcomes(calls=2, rated=[rated(1, 4, 80), rated(2, 4, 80)]))
@@ -82,11 +102,11 @@ def test_a_rating_that_never_came_is_counted_apart_and_is_no_disagreement() -> N
         failed=Counter({"server-error": 1, "timed-out": 1}),
     )
     printed = lines(plan, outcomes)
-    assert "7 postings in the file, 7 to rate: 7 calls to the model, 1 rated" in printed
+    assert "7 postings in the file, 7 to rate: 7 calls planned, 1 rated" in printed
     assert "no rating in the answer (refusals are here): 2" in printed
     assert "answer cut off at the token limit: 1" in printed
     assert "request failed: 2 (1 server-error, 1 timed-out)" in printed
-    assert "never asked for: 1" in printed
+    assert "never answered: 1" in printed
     assert "equal to the label: 1 of 1 (100%)" in printed
 
 
@@ -215,7 +235,7 @@ def test_several_runs_show_each_run_and_how_far_the_ratings_moved() -> None:
         ],
     )
     printed = lines(plan, outcomes)
-    assert "2 postings in the file, 2 to rate 2 times: 4 calls to the model, 4 rated" in printed
+    assert "2 postings in the file, 2 to rate 2 times: 4 calls planned, 4 rated" in printed
     assert "run 1: equal to the label 2 of 2 (100%), within one of it 2 of 2 (100%)" in printed
     assert "run 2: equal to the label 1 of 2 (50%), within one of it 1 of 2 (50%)" in printed
     assert "given one score every time: 1 of 2 (50%); the furthest moved by 2" in printed
@@ -231,6 +251,12 @@ def test_the_tokens_are_those_the_answers_named() -> None:
     outcomes = Outcomes(calls=1, rated=[rated(1, 3, 50)], tokens=Tokens(12_000, 9_000, 800))
     printed = lines(plan, outcomes)
     assert printed[0] == "Made up."
-    assert printed[-1] == "Tokens: 12,000 read (9,000 of them from the cache), 800 written"
+    assert printed[-2] == "Tokens: 12,000 read (9,000 of them from the cache), 800 written"
     unknown = lines(plan, Outcomes(calls=1, rated=[rated(1, 3, 50)]))
-    assert unknown[-1] == "Tokens: the answers named none"
+    assert unknown[-2] == "Tokens: the answers named none"
+
+
+def test_it_ends_by_saying_the_report_is_as_private_as_the_file() -> None:
+    plan = Plan(labeled({"label": 3}))
+    printed = lines(plan, Outcomes(calls=1, rated=[rated(1, 3, 50)]))
+    assert printed[-1] == "This report quotes the file: keep it outside the repository too"

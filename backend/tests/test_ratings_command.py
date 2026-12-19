@@ -158,10 +158,14 @@ def test_it_refuses_more_calls_than_the_limit_and_names_the_flag(
 
 
 @pytest.mark.parametrize("arguments", [["--times", "0"], ["--calls", "0"], ["--times", "x"]])
-def test_a_count_must_be_a_whole_number_from_one(arguments: list[str]) -> None:
+def test_a_count_must_be_a_whole_number_from_one(
+    capsys: pytest.CaptureFixture[str], arguments: list[str]
+) -> None:
     with pytest.raises(SystemExit) as left:
         refused(*arguments)
     assert left.value.code == EXIT_REFUSED
+    said = f"argument {arguments[0]}: must be a whole number from 1"
+    assert capsys.readouterr().err.splitlines()[-1].endswith(said)
 
 
 def test_help_says_where_a_real_file_belongs_and_what_a_run_costs(
@@ -191,7 +195,7 @@ def test_the_invented_set_is_sent_as_the_service_would_send_it(
     assert code == EXIT_FINISHED
     printed = " ".join(capsys.readouterr().out.split())
     assert printed.startswith(labeled.about or "no words about it")
-    assert "25 postings in the file, 23 to rate: 23 calls to the model, 23 rated" in printed
+    assert "25 postings in the file, 23 to rate: 23 calls planned, 23 rated" in printed
     assert "equal to the label: 5 of 23 (21%)" in printed
     assert "Left out before any rating, as the service leaves them out: 2, of which 0" in printed
 
@@ -225,7 +229,7 @@ def test_a_failed_request_leaves_the_next_posting_to_be_rated_and_exits_1(
     code, asked = canned_run(*replies, arguments=["ratings", labels_file(tmp_path, 3, 3, 3, 3)])
     assert (code, asked) == (EXIT_STOPPED, 4)
     printed = " ".join(capsys.readouterr().out.split())
-    assert "4 calls to the model, 1 rated" in printed
+    assert "4 calls planned, 1 rated" in printed
     assert "request failed: 1 (1 server-error)" in printed
     assert "no rating in the answer (refusals are here): 1" in printed
     assert "answer cut off at the token limit: 1" in printed
@@ -246,7 +250,7 @@ def test_it_stops_after_three_failures_in_a_row(
     replies = (error(500, "api_error"), rating(3, "Good."), error(529, "overloaded_error"))
     path = labels_file(tmp_path, *[3] * 8)
     assert canned_run(*replies, arguments=["ratings", path]) == (EXIT_STOPPED, 5)
-    assert "never asked for: 3" in " ".join(capsys.readouterr().out.split())
+    assert "never answered: 3" in " ".join(capsys.readouterr().out.split())
 
 
 def test_it_stops_at_once_when_the_key_is_refused(tmp_path: Path) -> None:
@@ -266,9 +270,9 @@ def test_an_unexpected_failure_ends_the_run_and_is_named_by_its_kind_alone(
     code, requests = run(labels_file(tmp_path, 3, 3, 3), answer=broken)
     assert (code, len(requests)) == (EXIT_STOPPED, 2)
     printed = " ".join(capsys.readouterr().out.split())
-    assert "3 calls to the model, 1 rated" in printed
+    assert "3 calls planned, 1 rated" in printed
     assert "request failed: 1 (1 unexpected: ValueError)" in printed
-    assert "never asked for: 1" in printed
+    assert "never answered: 1" in printed
     assert "posting 2: the request failed: unexpected: ValueError" in caplog.messages
     assert KEY not in caplog.text + printed
 
@@ -284,8 +288,8 @@ def test_what_was_paid_for_is_printed_when_the_run_is_interrupted(
     with pytest.raises(KeyboardInterrupt):
         run(labels_file(tmp_path, 3, 3), answer=then_stop)
     printed = " ".join(capsys.readouterr().out.split())
-    assert "2 calls to the model, 1 rated" in printed
-    assert "never asked for: 1" in printed
+    assert "2 calls planned, 1 rated" in printed
+    assert "never answered: 1" in printed
 
 
 # Nothing of a person's reaches LangSmith

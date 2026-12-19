@@ -102,13 +102,14 @@ class Outcomes:
     tokens: Tokens | None = None
 
     @property
-    def never_asked(self) -> int:
+    def never_answered(self) -> int:
+        """Calls planned that were not made, and the one under way when a run is interrupted."""
         return self.calls - len(self.rated) - self.no_rating.total() - self.failed.total()
 
     @property
     def whole(self) -> bool:
         """True when every call planned was made and answered, with a rating or without."""
-        return not self.failed and not self.never_asked
+        return not self.failed and not self.never_answered
 
 
 def _tokens(usage: UsageMetadataCallbackHandler) -> Tokens | None:

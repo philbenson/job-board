@@ -5,7 +5,8 @@ give it: there the model is shown the answer, and the service shows the
 column's whatever the rating says.
 
 Titles, companies and reasons are printed on a terminal and were written by
-strangers, so a character that does not print becomes a space.
+strangers, so a character that does not print becomes a space. The report is
+as private as the labels it quotes, and its last line says so.
 """
 
 from collections import Counter, defaultdict
@@ -32,6 +33,7 @@ from job_board.scoring.model import MAX_SCORE, Rating
 
 FURTHEST_SHOWN = 10  # enough to see what they share; the count says how many more there are
 _GOOD = f"{GOOD} or {MAX_SCORE}"
+_PRIVATE = "This report quotes the file: keep it outside the repository too"
 _ORDER = "pairs with different labels that the fit puts in the same order: "
 
 
@@ -42,7 +44,8 @@ def _printable(text: str) -> str:
 def _percent(share: Share) -> str:
     # Cut, never rounded up, so only a share with nothing missing says 100%.
     # Multiplied before it is divided: 58 of 200 is 29, and 58 / 200 * 100 falls just under.
-    return f"{share.count:g} of {share.of} ({int(share.count * 100 / share.of)}%)"
+    half = ".5" if share.count % 1 else ""
+    return f"{int(share.count)}{half} of {share.of} ({int(share.count * 100) // share.of}%)"
 
 
 def _share(share: Share) -> str:
@@ -50,9 +53,10 @@ def _share(share: Share) -> str:
 
 
 def _lean(lean: float) -> str:
-    if lean == 0:
+    size = f"{abs(lean):.2f}"
+    if size == "0.00":
         return "none"
-    return f"{abs(lean):.2f} too {'high' if lean > 0 else 'low'}"
+    return f"{size} too {'high' if lean > 0 else 'low'}"
 
 
 def _counted(counts: Counter[str]) -> str:
@@ -71,13 +75,13 @@ def _calls(plan: Plan, outcomes: Outcomes) -> list[str]:
     often = "" if plan.times == 1 else f" {plan.times} times"
     lines = [
         f"{len(plan.labeled.postings)} postings in the file, {len(plan.to_rate)} to rate{often}:"
-        f" {outcomes.calls} calls to the model, {len(outcomes.rated)} rated"
+        f" {outcomes.calls} calls planned, {len(outcomes.rated)} rated"
     ]
     apart = [
         ("no rating in the answer (refusals are here)", outcomes.no_rating["unreadable"], ""),
         ("answer cut off at the token limit", outcomes.no_rating["cut-off"], ""),
         ("request failed", outcomes.failed.total(), f" ({_counted(outcomes.failed)})"),
-        ("never asked for", outcomes.never_asked, ""),
+        ("never answered", outcomes.never_answered, ""),
     ]
     return lines + [f"  {name}: {count}{more}" for name, count, more in apart if count]
 
@@ -251,5 +255,6 @@ def agreement(plan: Plan, outcomes: Outcomes) -> str:
             *_furthest(plan, outcomes),
             "",
             _tokens(outcomes),
+            _PRIVATE,
         ]
     )

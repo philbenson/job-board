@@ -33,7 +33,10 @@ log = logging.getLogger(__name__)
 
 
 def _from_one(text: str) -> int:
-    number = int(text)
+    try:
+        number = int(text)
+    except ValueError:
+        number = 0
     if number < 1:
         raise argparse.ArgumentTypeError("must be a whole number from 1")
     return number
