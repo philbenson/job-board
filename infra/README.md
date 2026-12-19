@@ -139,7 +139,7 @@ cd ..
 
 Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
 
-The database's address, in the form `postgresql://user:password@host:port/database?sslmode=require`. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432, which can lose the locks that keep two runs from rating one person at once:
+The database's address. Copy the external URL from the Connect menu on the database's page on Render, not the internal one, which works only inside Render. Give it this ending: `postgresql://user:password@host:port/database?sslmode=verify-full&sslrootcert=system`. If it already ends in `?sslmode=require`, replace that ending instead of adding to it. The new ending encrypts the connection and also checks that the server is the one the address names. `sslmode=require` encrypts without that check, so the password could go to a server pretending to be the database. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432, which can lose the locks that keep two runs from rating one person at once:
 
 ```sh
 read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
