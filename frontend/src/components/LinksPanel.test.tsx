@@ -79,7 +79,7 @@ describe('LinksPanel', () => {
     vi.unstubAllGlobals()
   })
 
-  it('says it is loading, what to paste, and that boards are read once a day', () => {
+  it('says it is loading, what to paste, when boards are read and what scoring needs', () => {
     service({})
 
     render(<LinksPanel />)
@@ -87,6 +87,7 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Add a job by its link' })).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Loading your links…')
     expect(screen.getByText(/Greenhouse, Lever or Ashby/)).toHaveTextContent('read once a day')
+    expect(screen.getByText(/working model key and a target title/)).toBeVisible()
   })
 
   it('says when nothing has been added', async () => {
@@ -105,7 +106,7 @@ describe('LinksPanel', () => {
     [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
     [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
     [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
-    [linkWith({ state: 'unreadable' }), 'Its board could not be read. It is tried again each day.'],
+    [linkWith({ state: 'unreadable' }), 'Its board could not be read. It is tried again each day. Check the address if this lasts.'],
   ])('says how each link stands in a plain sentence (%#)', async (link, sentence) => {
     service({ get: [listed(link)] })
 
@@ -127,6 +128,19 @@ describe('LinksPanel', () => {
     expect(within(open).getByText('Asks for welding.')).toBeVisible()
     // Once closed it is in no other list, so its score is still said here.
     expect(within(closed).getByText('Score 4 out of 5').parentElement).toHaveTextContent(/^Score 4 out of 5$/)
+  })
+
+  it('says beside the list what removing a job does, and not while there is no job', async () => {
+    const said = 'A job you remove keeps its score, but leaves your leads if nothing else reads its board.'
+    service({ get: [listed(openLink()), listed()], delete: [removed] })
+    const user = userEvent.setup()
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText(said)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /^Remove / }))
+    expect(await screen.findByText('No jobs added yet.')).toBeVisible()
+    expect(screen.queryByText(said)).toBeNull()
   })
 
   it('says no score for a job that has none', async () => {

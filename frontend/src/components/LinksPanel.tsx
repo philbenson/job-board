@@ -240,7 +240,8 @@ export function LinksPanel() {
       <p>
         Paste the address of a job on Greenhouse, Lever or Ashby. Boards are
         read once a day, so a job you add shows its details after the next
-        reading.
+        reading. Jobs are scored once you have saved a working model key and a
+        target title.
       </p>
       <form
         noValidate
@@ -287,18 +288,24 @@ export function LinksPanel() {
         (links.length === 0 ? (
           <p>No jobs added yet.</p>
         ) : (
-          <ul aria-label="Jobs you added, newest first">
-            {links.map((link) => (
-              <LinkItem
-                key={link.id}
-                link={link}
-                held={held}
-                onRemove={() => {
-                  void remove(link)
-                }}
-              />
-            ))}
-          </ul>
+          <>
+            <p>
+              A job you remove keeps its score, but leaves your leads if nothing
+              else reads its board.
+            </p>
+            <ul aria-label="Jobs you added, newest first">
+              {links.map((link) => (
+                <LinkItem
+                  key={link.id}
+                  link={link}
+                  held={held}
+                  onRemove={() => {
+                    void remove(link)
+                  }}
+                />
+              ))}
+            </ul>
+          </>
         ))}
     </section>
   )
@@ -368,7 +375,7 @@ function standing(link: Link): string {
     case 'not_listed':
       return 'Not found. Its board was read and does not list this job.'
     case 'unreadable':
-      return 'Its board could not be read. It is tried again each day.'
+      return 'Its board could not be read. It is tried again each day. Check the address if this lasts.'
   }
 }
 

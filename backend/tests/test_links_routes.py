@@ -217,6 +217,7 @@ async def test_keeps_what_the_address_names_and_answers_the_link(planted: Plante
     ("address", "reason", "says"),
     [
         ("https://jobs.example.com/1", "not-a-job-address", "Greenhouse, Lever or Ashby"),
+        ("https://jobs.example.com/1", "not-a-job-address", "cannot read yet"),
         ("https://jobs.example.com/?gh_jid=1001", "employer-page", "which Greenhouse board"),
         ("https://jobs.eu.lever.co/larkspur/1", "european-lever", "not read yet"),
         ("https://" + "a" * 3000, "too-long", "too long"),
@@ -338,6 +339,7 @@ async def test_refuses_a_link_past_the_most_live_ones(planted: Planted) -> None:
     assert refused.status_code == 409
     assert refused.json()["reason"] == "too-many-links"
     assert str(MOST_LIVE_LINKS) in refused.json()["detail"]
+    assert "keeps its score, but leaves your leads" in refused.json()["detail"]
     assert there.status_code == 200  # the one there is, not another
     assert others.status_code == 201
     assert after_removing.status_code == 201

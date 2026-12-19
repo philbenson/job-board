@@ -7,6 +7,9 @@ fetcher reads that posting's board on its next daily run.
 Invariant: a person reads, adds and removes only their own links. Another
 person's link, one already removed and one that never was all answer the same
 404, and adding a posting someone else has pasted answers as any new one does.
+The answer does tell one thing: a new link to a board outside the fetcher's
+settings that is "open" at once shows someone has pasted a link to that board
+before, though not who, nor which job.
 """
 
 from typing import Annotated, Literal
@@ -59,12 +62,14 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
         422,
         "That is not the address of one job on Greenhouse, Lever or Ashby. Open the job there "
         "and paste its whole address, such as "
-        "https://job-boards.greenhouse.io/company/jobs/1234567.",
+        "https://job-boards.greenhouse.io/company/jobs/1234567. If it is one already, its "
+        "board's name may be one this app cannot read yet.",
     ),
     "too-many-links": (
         409,
         f"You have {MOST_LIVE_LINKS} links, the most you can have at once. Remove one to add "
-        "another.",
+        "another. The job you remove keeps its score, but leaves your leads if nothing else "
+        "reads its board.",
     ),
     "too-many-today": (
         429,
