@@ -501,7 +501,8 @@ def check_refs(tally: Tally) -> Iterator[Finding]:
     """The name of every branch, tag and remote-tracking ref, and what annotated tags say."""
     repository = _top_level()
     listing = _git(repository, "for-each-ref", "--format=%(objecttype) %(objectname) %(refname)")
-    for line in listing.decode().splitlines():
+    # A ref's name may hold a line separator other than "\n", so splitlines() would cut it.
+    for line in listing.decode().split("\n")[:-1]:
         kind, name, ref = line.split(" ", 2)
         tally.refs += 1
         yield from scan_path(ref, kind="ref")

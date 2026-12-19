@@ -565,6 +565,14 @@ class RefsModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(f"tag {inner[:12]} message:1: phone-number: ***34", result.stdout)
 
+    def test_a_name_holding_a_line_separator_is_still_one_name(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        for separator in ("\u2028", "\u2029", "\u0085"):
+            self.git("update-ref", f"refs/heads/one{separator}two", "HEAD")
+        result = self.check("--refs")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 files, 0 commits, 4 refs, 0 findings", result.stdout)
+
 
 class UsageTest(RepositoryTestCase):
     def test_a_mode_is_required(self) -> None:
