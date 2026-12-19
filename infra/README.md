@@ -53,13 +53,15 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 **Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own Anthropic key.
 
-The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day of two minutes each. A gigabyte-second is one second of a function that has one gigabyte of memory.
+The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
+
+A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches: if all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
 Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
-| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 120 s × 0.5 GB = 18,000; together 27,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
+| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 900 s × 0.5 GB = 135,000; together 144,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
 | Lambda, starts | 30 + 2,880 + 300 = 3,210 | 1,000,000 | $0.20 a million | $0 |
 | [EventBridge Scheduler](https://aws.amazon.com/eventbridge/pricing/) | 30 + 2,880 = 2,910 starts | 14,000,000 | $1.00 a million | $0 |
 | [Queue](https://aws.amazon.com/sqs/pricing/) | Lambda asks the empty queue for work all day. At five askers waiting 20 seconds each, 5 × 3 × 43,200 minutes = 648,000 requests | 1,000,000 | $0.40 a million | $0 |

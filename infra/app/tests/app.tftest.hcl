@@ -194,11 +194,6 @@ run "nothing_on_the_schedules_path_is_retried" {
     )
     error_message = "No function may be run again by Lambda after it fails."
   }
-
-  assert {
-    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "UTC"])
-    error_message = "Every schedule must name its time zone."
-  }
 }
 
 run "queue_gives_a_batch_time_to_finish_and_parks_what_fails" {
@@ -376,6 +371,15 @@ run "alarms_hear_failure_and_silence" {
       alarm.actions_enabled != false && alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:job-board-alarms"])
     ])
     error_message = "Every alarm must go to the topic that emails the owner."
+  }
+}
+
+run "schedules_run_in_utc_when_no_time_zone_is_set" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "UTC"])
+    error_message = "Every schedule must run in UTC by default."
   }
 }
 

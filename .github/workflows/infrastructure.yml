@@ -44,15 +44,18 @@ jobs:
       - name: Format
         run: terraform fmt -check -recursive
 
-      # Each root runs all four steps, so one broken root does not hide the other.
+      # Each root runs all three steps, so one broken root does not hide the other.
       # A locked init fails when the lock file lacks what it needs, instead of adding it.
       - name: Initialize bootstrap
+        if: ${{ !cancelled() }}
         run: terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
 
       - name: Validate bootstrap
+        if: ${{ !cancelled() }}
         run: terraform -chdir=bootstrap validate
 
       - name: Test bootstrap
+        if: ${{ !cancelled() }}
         run: terraform -chdir=bootstrap test
 
       - name: Initialize app
