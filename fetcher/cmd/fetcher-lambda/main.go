@@ -23,8 +23,10 @@ import (
 
 // A run ends this long before Lambda stops the function: time to roll back
 // the board in hand, record it as interrupted, close the postings that have
-// expired and close the connection.
-const timeToStop = 10 * time.Second
+// expired and close the connection. The record and the closing each wait up to
+// five seconds for a database that does not answer, and the rest is left for
+// the run to end with its own error.
+const timeToStop = 15 * time.Second
 
 func main() {
 	f := &function{

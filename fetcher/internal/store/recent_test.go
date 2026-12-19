@@ -124,6 +124,19 @@ func TestCloseExpiredKeepsTheDateOfAPostingAlreadyClosed(t *testing.T) {
 	}
 }
 
+// An interrupt while the links are read closes the connection, and no board's
+// record opens another before the closing.
+func TestCloseExpiredReconnects(t *testing.T) {
+	j := recentBoard(t)
+	j.write(t, nothing, sample("1", "Data Engineer"))
+	j.exec(t, "UPDATE postings SET expires_at = now() - interval '1 day'")
+	_ = j.store.conn.Close(context.Background())
+
+	if closed, err := j.store.CloseExpired(context.Background()); err != nil || closed != 1 {
+		t.Errorf("CloseExpired gave %d and %v, want 1", closed, err)
+	}
+}
+
 // A rating being stored holds its posting this way until it commits.
 func TestCloseExpiredClosesAPostingBeingRated(t *testing.T) {
 	j := recentBoard(t)
