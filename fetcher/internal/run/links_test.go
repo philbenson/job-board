@@ -13,8 +13,8 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
-// paste adds a link to a posting on a Greenhouse board, pasted minutes ago, and
-// says whether it has been removed since.
+// paste adds a link to a posting on a Greenhouse board, pasted minutes ago. A
+// removed one was removed as soon as it was pasted.
 func (h *harness) paste(t *testing.T, board string, minutesAgo int, removed bool) {
 	t.Helper()
 	ctx := context.Background()
@@ -24,7 +24,7 @@ func (h *harness) paste(t *testing.T, board string, minutesAgo int, removed bool
 	}
 	if _, err := h.conn.Exec(ctx, `
 		INSERT INTO pasted_links (person_id, source, board, external_id, pasted_at, removed_at)
-		SELECT id, 'greenhouse', $1, '1001', now() - make_interval(mins => $2), CASE WHEN $3 THEN now() END
+		SELECT id, 'greenhouse', $1, '1001', now() - make_interval(mins => $2), CASE WHEN $3 THEN now() - make_interval(mins => $2) END
 		FROM people WHERE clerk_user_id = 'user_links'`, board, minutesAgo, removed); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func (h *harness) openOn(t *testing.T, board string) int {
 	return len(h.strings(t, "SELECT external_id FROM postings WHERE board = $1 AND closed_at IS NULL", board))
 }
 
-func TestBoardsThatOnlyLinksNameAreReadAfterTheSettingsOwnTheOldestLinkFirst(t *testing.T) {
+func TestBoardsThatOnlyLinksNameAreReadAfterTheSettingsOwn(t *testing.T) {
 	h := newHarness(t)
 	for _, board := range []string{"ottermere", "quillfeather", "larkspur", "bramblewick"} {
 		h.feeds[board] = answer(fixture)
@@ -80,18 +80,166 @@ func TestWithNoLinksOnlyTheSettingsBoardsAreRead(t *testing.T) {
 	}
 }
 
-func TestALinkedBoardThatFailsFailsTheRunAndStopsNoOther(t *testing.T) {
+func TestALinkedBoardThatFailsIsRecordedAndCountedAndFailsNeitherTheRunNorTheNextBoard(t *testing.T) {
 	h := newHarness(t)
-	h.feeds["bramblewick"] = answer(fixture)
+	h.feeds["quillfeather"] = answer(fixture)
 	h.paste(t, "larkspur", 9, false) // a 404
-	h.paste(t, "bramblewick", 5, false)
+	h.paste(t, "quillfeather", 5, false)
 
-	if ok := h.runner.Boards(context.Background(), h.greenhouse()); ok {
-		t.Error("Boards reported success though a linked board failed")
+	if ok := h.runner.Boards(context.Background(), h.greenhouse()); !ok {
+		t.Errorf("a board only a link names failed the run; log:\n%s", h.log)
 	}
-	want := []string{"larkspur failed status 0/0/0", "bramblewick succeeded - 3/3/0"}
+	want := []string{"larkspur failed status 0/0/0", "quillfeather succeeded - 3/3/0"}
 	if got := h.runs(t); !reflect.DeepEqual(got, want) {
 		t.Errorf("runs %q, want %q", got, want)
+	}
+	lines := strings.Split(strings.TrimSpace(h.log.String()), "\n")
+	if first := lines[0]; !strings.Contains(first, "level=WARN") || !strings.Contains(first, "board=larkspur outcome=failed failure=status") {
+		t.Errorf("the failure should be a warning: %s", first)
+	}
+	if last := lines[len(lines)-1]; !strings.Contains(last, "read=1 failed=1 skipped=0") {
+		t.Errorf("the last line does not count the board that failed: %s", last)
+	}
+}
+
+func TestASettingsBoardThatFailsStillFailsTheRunWhenALinkNamesItToo(t *testing.T) {
+	h := newHarness(t)
+	h.paste(t, "ottermere", 9, false) // a 404
+
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); ok {
+		t.Error("Boards reported success though a board of the settings failed")
+	}
+	if log := h.log.String(); !strings.Contains(log, "level=ERROR") {
+		t.Errorf("the failure should be an error:\n%s", log)
+	}
+}
+
+func TestTheDatabaseFailingOnALinkedBoardFailsTheRun(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 9, false)
+	if _, err := h.conn.Exec(ctx, "ALTER TABLE postings ADD CONSTRAINT no_new_ones CHECK (board <> 'larkspur')"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := h.conn.Exec(ctx, "ALTER TABLE postings DROP CONSTRAINT no_new_ones"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if ok := h.runner.Boards(ctx, h.greenhouse()); ok {
+		t.Error("Boards reported success though the database refused a board")
+	}
+	if got, want := h.runs(t), []string{"larkspur failed database 0/0/0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+	if log := h.log.String(); !strings.Contains(log, "level=ERROR") {
+		t.Errorf("the failure should be an error:\n%s", log)
+	}
+}
+
+func TestALinkedBoardAnotherRunHoldsIsLeftToThatRun(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.paste(t, "larkspur", 9, false)
+	other, err := store.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close(ctx)
+	if _, err := other.LockBoard(ctx, greenhouse.Source, "larkspur"); err != nil {
+		t.Fatal(err)
+	}
+
+	if ok := h.runner.Boards(ctx, h.greenhouse()); !ok {
+		t.Errorf("a board only a link names failed the run; log:\n%s", h.log)
+	}
+	if got, want := h.runs(t), []string{"larkspur failed locked 0/0/0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+}
+
+func TestARunWhoseTimeEndsAmongTheLinkedBoardsHasClosedTheLeftOnesAndTheNextTakesUpTheRest(t *testing.T) {
+	h := newHarness(t)
+	for _, board := range []string{"bramblewick", "quillfeather", "larkspur"} {
+		h.feeds[board] = answer(fixture)
+	}
+	h.runner.Boards(context.Background(), h.greenhouse("larkspur"))
+	h.paste(t, "larkspur", 99, true)
+	h.paste(t, "bramblewick", 50, false)
+	h.paste(t, "ottermere", 40, false) // the run's time always ends here
+	h.paste(t, "quillfeather", 30, false)
+
+	for run := range 2 {
+		ctx, end := context.WithCancel(context.Background())
+		h.feeds["ottermere"] = func(w http.ResponseWriter, r *http.Request) {
+			end()
+			<-r.Context().Done()
+		}
+		if ok := h.runner.Boards(ctx, h.greenhouse()); ok {
+			t.Error("Boards reported success though its time ended")
+		}
+		if got := h.openOn(t, "larkspur"); got != 0 {
+			t.Errorf("run %d left %d postings open on the board no link names any more", run+1, got)
+		}
+	}
+
+	want := []string{"larkspur", "bramblewick", "ottermere", "quillfeather", "bramblewick", "ottermere"}
+	if got := h.boardsRead(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("read %q, want %q", got, want)
+	}
+	if log := h.log.String(); !strings.Contains(log, "read=1 failed=1 skipped=1") {
+		t.Errorf("log does not count the board the first run did not reach:\n%s", log)
+	}
+}
+
+func TestABoardOnlyALinkNamedIsClosedByTheRunAfterTheLinkIsRemoved(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 9, false)
+	h.runner.Boards(ctx, h.greenhouse())
+	if got := h.openOn(t, "larkspur"); got != 3 {
+		t.Fatalf("%d open postings while the link lives, want 3", got)
+	}
+	if _, err := h.conn.Exec(ctx, "UPDATE pasted_links SET removed_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+
+	if ok := h.runner.Boards(ctx, h.greenhouse()); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+	if got := h.openOn(t, "larkspur"); got != 0 {
+		t.Errorf("%d open postings, want none", got)
+	}
+}
+
+func TestABoardReadMinutesAfterItsLastLinkWasRemovedIsStillClosedByTheNextRun(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 5, true)
+	h.runner.Boards(ctx, h.greenhouse("larkspur")) // as a run under way at the removal would
+
+	h.runner.Boards(ctx, h.greenhouse())
+	if got := h.openOn(t, "larkspur"); got != 0 {
+		t.Errorf("%d open postings, want none", got)
+	}
+}
+
+func TestABoardTheSettingsKeptReadingLongAfterALinkToItWentKeepsItsPostingsWhenTheyLoseIt(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 90*24*60, true)
+	h.runner.Boards(ctx, h.greenhouse("larkspur"))
+
+	if ok := h.runner.Boards(ctx, h.greenhouse()); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+	if got := h.openOn(t, "larkspur"); got != 3 {
+		t.Errorf("%d open postings, want all 3: an old link is not why the board is read no more", got)
 	}
 }
 
@@ -165,9 +313,9 @@ func TestABoardToCloseThatAnotherRunHoldsIsLeftForALaterRunAndFailsThisOne(t *te
 	}
 }
 
-func TestARunReadsAtMost200BoardsForLinksAndSaysHowManyItLeftOut(t *testing.T) {
+func TestARunReadsAtMost200BoardsForLinksAndTheNextStartsWithThoseItLeftOut(t *testing.T) {
 	h := newHarness(t)
-	for i := range 202 { // board-000 was named longest ago
+	for i := range 202 {
 		board := fmt.Sprintf("board-%03d", i)
 		h.feeds[board] = answer([]byte(`{"jobs": []}`))
 		h.paste(t, board, 1000-i, false)
@@ -184,6 +332,11 @@ func TestARunReadsAtMost200BoardsForLinksAndSaysHowManyItLeftOut(t *testing.T) {
 	}
 	if log := h.log.String(); !strings.Contains(log, "level=WARN") || !strings.Contains(log, "left_out=1") {
 		t.Error("log does not warn of the board left out")
+	}
+
+	h.runner.Boards(context.Background(), h.greenhouse("ottermere", "board-000"))
+	if next := h.boardsRead(t)[len(read):]; !reflect.DeepEqual(next[2:4], []string{"board-201", "board-001"}) {
+		t.Errorf("after the settings' two the next run read %q, want the board left out, then the one read longest ago", next[2:4])
 	}
 }
 

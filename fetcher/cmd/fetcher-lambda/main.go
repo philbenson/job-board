@@ -3,8 +3,8 @@
 // Each invocation is one run of what cmd/fetcher runs. It differs only in
 // where the database's address comes from, DATABASE_URL_PARAMETER naming the
 // encrypted Systems Manager parameter that holds it, in demanding an encrypted
-// connection, and in how it ends: a run in which any board failed, or that
-// could not start, is a failed invocation.
+// connection, and in how it ends: a run that cmd/fetcher would not exit 0
+// from is a failed invocation.
 package main
 
 import (

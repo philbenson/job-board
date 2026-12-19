@@ -167,14 +167,14 @@ func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
 	}
 }
 
-func TestExitsOneWhenABoardOnlyALinkNamesFails(t *testing.T) {
+func TestExitsZeroWhenABoardOnlyALinkNamesFails(t *testing.T) {
 	paste(t, "greenhouse", "larkspur")
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere",
 	}), &stderr, feeds(t))
-	if code != 1 {
-		t.Errorf("exit code %d, want 1; standard error:\n%s", code, &stderr)
+	if code != 0 {
+		t.Errorf("exit code %d, want 0; standard error:\n%s", code, &stderr)
 	}
 }
 

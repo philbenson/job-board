@@ -46,9 +46,27 @@ func (l links) paste(t *testing.T, source, board, externalID string, hour int, r
 	}
 }
 
-func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachOldestFirst(t *testing.T) {
+// attempt records a fetch of a board, this many hours after the moment paste
+// counts from.
+func (l links) attempt(t *testing.T, source, board string, hour int, outcome Outcome) {
+	t.Helper()
+	at := time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC)
+	run := Run{Source: source, Board: board, StartedAt: at, FinishedAt: at, Outcome: outcome}
+	if outcome == Failed {
+		run.Failure = "status"
+	}
+	if err := l.s.RecordRun(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachTheOneTriedLongestAgoFirst(t *testing.T) {
 	s := open(t)
 	l := newLinks(t, s)
+	l.attempt(t, "greenhouse", "larkspur", 1, Succeeded)
+	l.attempt(t, "greenhouse", "larkspur", 9, Succeeded)
+	l.attempt(t, "greenhouse", "ottermere", 8, Failed)  // an attempt, whatever came of it
+	l.attempt(t, "ashby", "quillfeather", 1, Succeeded) // another source's board of that name
 	l.paste(t, "lever", "larkspur", "a", 3, false)
 	l.paste(t, "greenhouse", "quillfeather", "1", 2, false)
 	l.paste(t, "greenhouse", "ottermere", "1", 2, false)
@@ -62,7 +80,8 @@ func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachOldestFirst(t *testing.T) {
 	}
 
 	want := []LinkedBoard{
-		{"greenhouse", "larkspur"}, {"greenhouse", "ottermere"}, {"greenhouse", "quillfeather"}, {"lever", "larkspur"},
+		{"greenhouse", "quillfeather"}, {"lever", "larkspur"}, // never tried
+		{"greenhouse", "ottermere"}, {"greenhouse", "larkspur"},
 	}
 	if !reflect.DeepEqual(boards, want) {
 		t.Errorf("boards %v, want %v", boards, want)
@@ -92,6 +111,41 @@ func TestLeftBoardsAreThoseOnlyRemovedLinksNameWithPostingsStillOpen(t *testing.
 
 	if want := []LinkedBoard{{"greenhouse", "left"}}; !reflect.DeepEqual(boards, want) {
 		t.Errorf("boards %v, want %v", boards, want)
+	}
+}
+
+func TestABoardReadMoreThanADayAfterItsLastLinkWentIsNotLeftAndStaysOpen(t *testing.T) {
+	s := open(t)
+	l := newLinks(t, s)
+	boards := []string{"read-within-a-day", "only-failed-since", "read-between-two-links", "other-source-read", "read-since", "empty-since"}
+	for _, board := range boards {
+		write(t, s, board, sample("1", "Data Engineer"))
+		l.paste(t, "greenhouse", board, "1", 10, true)
+	}
+	l.attempt(t, "greenhouse", "read-within-a-day", 34, Succeeded)
+	l.attempt(t, "greenhouse", "only-failed-since", 35, Failed)
+	l.paste(t, "greenhouse", "read-between-two-links", "2", 40, true)
+	l.attempt(t, "greenhouse", "read-between-two-links", 39, Succeeded)
+	l.attempt(t, "lever", "other-source-read", 35, Succeeded)
+	l.attempt(t, "greenhouse", "read-since", 35, Succeeded)
+	l.attempt(t, "greenhouse", "empty-since", 35, Empty)
+
+	left, err := s.LeftBoards(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []LinkedBoard{
+		{"greenhouse", "only-failed-since"}, {"greenhouse", "other-source-read"},
+		{"greenhouse", "read-between-two-links"}, {"greenhouse", "read-within-a-day"},
+	}
+	if !reflect.DeepEqual(left, want) {
+		t.Errorf("boards %v, want %v", left, want)
+	}
+	for _, board := range []string{"read-since", "empty-since"} {
+		if closed := closeLeft(t, s, board); closed != 0 {
+			t.Errorf("%s: closed %d, want none", board, closed)
+		}
 	}
 }
 

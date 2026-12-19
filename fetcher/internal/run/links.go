@@ -12,35 +12,48 @@ import (
 // links people paste cannot make a run without end.
 const mostLinkedBoards = 200
 
-// linkedBoards reads the boards live links name and the settings do not, and
-// reports whether all of them succeeded. Past mostLinkedBoards the newest named
-// are left for a later run, with a warning that says how many.
+// linkedBoards reads the boards live links name and the settings do not, in the
+// order given, and reports whether the run itself held up: a board's own failure
+// is recorded and logged as a warning, and the last line counts them. Past
+// mostLinkedBoards the rest are left for a later run, which takes them first,
+// with a warning that says how many.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
 	linked = notInSettings(linked, sources)
 	if over := len(linked) - mostLinkedBoards; over > 0 {
 		r.Log.Warn("boards of links left out", "read", mostLinkedBoards, "left_out", over)
 		linked = linked[:mostLinkedBoards]
 	}
-	allSucceeded := true
+	if len(linked) == 0 {
+		return true
+	}
+	heldUp := true
+	count := map[result]int{}
 	for _, board := range linked {
 		at := slices.IndexFunc(sources, func(s Source) bool { return s.Name == board.Source })
 		if at < 0 {
 			r.Log.Error("board not fetched", "source", board.Source, "board", board.Board,
 				"outcome", "skipped", "reason", "unknown source")
-			allSucceeded = false
+			heldUp = false
+			count[skipped]++
 			continue
 		}
-		if !r.boardOrSkip(ctx, sources[at], board.Board) {
-			allSucceeded = false
+		ended := r.boardOrSkip(ctx, sources[at], board.Board, true)
+		count[ended]++
+		if ended == runFailed || ended == skipped {
+			heldUp = false
 		}
 	}
-	return allSucceeded
+	r.Log.Info("boards only links name", "read", count[read],
+		"failed", count[boardFailed]+count[runFailed], "skipped", count[skipped])
+	return heldUp
 }
 
-// closeLeftBoards closes the open postings of every board that only removed
-// links name: no run reads it again, so nothing else ever would. A board no
-// link ever named is never touched, so one dropped from the settings by mistake
-// keeps its postings. It reports whether every such board was closed.
+// closeLeftBoards closes the open postings of every board that is read no more
+// because its last link was removed: no run reads it again, so nothing else ever
+// would. A board the settings have lost keeps its postings, since that may be a
+// mistake, with one exception: if its last link was removed within a day of its
+// last reading, nothing tells the two cases apart, and it is closed. It reports
+// whether every left board was closed.
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {

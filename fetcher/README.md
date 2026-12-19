@@ -53,9 +53,11 @@ Lever keeps some companies on a European host, with addresses under `jobs.eu.lev
 In the web app a person can add a job by pasting its address. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads every board that a live link names and the settings do not:
 
 - It is read like any other: the whole board is stored, not only the job pasted, so its other postings can reach other people whose searches they fit.
-- The board named longest ago goes first, and one run reads at most 200. Past that, the newest named are left out, with a warning that says how many.
-- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. A board no link ever named is never closed this way, so one dropped from the settings by mistake keeps its postings. The closing is logged, and writes no row in `fetch_runs`.
-- A linked board that fails, or one to close that another run holds, fails the run as any other board does.
+- Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
+- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. It does so after the settings' boards and before any linked one. The closing is logged, and writes no row in `fetch_runs`.
+- A board dropped from the settings, perhaps by mistake, keeps its postings, even if links to it were removed long before. The fetcher tells the two apart by the readings: one that started more than a day after the last link was removed means the settings named the board as well. One case is left: a board dropped from the settings within a day of its last link's removal is closed. Putting its name back opens its postings again at the next run, with their ratings kept.
+- A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run: anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. The log's last line counts the linked boards read, failed and skipped.
+- The run fails if the database does, if it is interrupted before the last linked board is done, or if another run holds a board that is to be closed.
 - Should the links themselves not be readable, the settings' boards are still read, nothing is closed on the links' account, and the run fails.
 
 ## Running it once by hand
@@ -85,11 +87,11 @@ docker compose exec db psql -U job_board -d job_board \
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 
-It exits 0 when every board succeeded, empty ones among them, 1 when any board failed or the links could not be read, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, and no other board is started. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+It exits 0 when every board the settings name succeeded, empty ones among them, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, and no other board is started. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
 
 A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
 
-Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched; it is recorded as failed with the code `locked`, logged as a warning, and counts as a failure in the exit status, so a run that keeps finding its boards locked shows in `fetch_runs` rather than behind a clean exit.
+Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched; it is recorded as failed with the code `locked`, logged as a warning, and, if the settings name it, counts as a failure in the exit status, so a run that keeps finding its boards locked shows in `fetch_runs` rather than behind a clean exit.
 
 Lever's API can also answer a board in pages. The fetcher never asks for pages: the board could change between two of them, and a posting that slipped from one to the other would be closed while it is still open. One answer is one moment of the board.
 
@@ -106,7 +108,7 @@ It differs from the command in four ways:
 - **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it, which the function reads once per cold start and keeps in memory only, so a changed address is used from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS` and `ASHBY_BOARDS` are set as for the command.
 - **The address must demand encryption**, with `sslmode=require`, `verify-ca` or `verify-full` in its query part; any other is refused, by the parameter's name. `require` encrypts without checking whose certificate the server shows. `verify-full&sslrootcert=system` checks it, for a database whose certificate a public authority signed.
 - **It stops early.** Ten seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
-- **Any failure fails the invocation**: a board that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
+- **A failed run fails the invocation**: a board of the settings that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
 
 ## Testing it
 
