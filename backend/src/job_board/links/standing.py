@@ -14,18 +14,20 @@ Only readings since the paste count against a link. A posting closed earlier
 may well be back: the postings of a board that only links named are closed when
 its last link goes, whatever the board still lists.
 
-Invariant: a person sees only their own links, and only their own score's
-standing. Nothing here tells whether anyone else pasted the same posting.
+Invariant: a person sees only their own links, and only the score made for them:
+the posting's own, or else its copy's on another board, the one their leads
+would show (see ``job_board.duplicates``). Nothing here tells whether anyone else
+pasted the same posting.
 """
 
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
-from sqlalchemy import Select, and_, case, func, or_, select
+from pydantic import BaseModel, Field
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.duplicates import twins
+from job_board.duplicates import rating_read
 from job_board.links.addresses import Source
 from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, PastedLink, Posting, Score
@@ -38,13 +40,20 @@ Scoring = Literal["not_yet", "scored", "unreadable"]
 
 
 class LinkedPosting(BaseModel):
-    """What the board says of the posting, and whether it is scored for the person."""
+    """What the board says of the posting, and how it is scored for the person.
+
+    The score and its reason are there exactly when ``scoring`` is "scored". The
+    fit may still be null then: a rating made before it was asked for has none.
+    """
 
     title: str
     company: str  # the posting's company, or its board's name when the source names none
     location: str | None
     url: str  # the address the board gives, never the one pasted
     scoring: Scoring
+    score: int | None = Field(ge=1, le=5)
+    reason: str | None
+    fit: int | None = Field(ge=0, le=100)
 
 
 class Link(BaseModel):
@@ -78,21 +87,12 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (tried_since.exists(), "unreadable"),
         else_="waiting",
     )
-    copy, copys_score = aliased(Posting), aliased(Score)
-    twin_scored = (
-        select(copys_score.id)
-        .join(copy, copy.id == copys_score.posting_id)
-        .where(
-            twins(Posting, copy),
-            copys_score.person_id == PastedLink.person_id,
-            copys_score.outcome == "scored",
-        )
-        .correlate(Posting, PastedLink)
-        .exists()
-    )
+    # The answer about the posting itself, which may have been unreadable, and the
+    # rating to show, which may be its copy's.
+    answer, rating = aliased(Score), aliased(Score)
     scoring = case(
-        (or_(Score.outcome == "scored", twin_scored), "scored"),
-        else_=func.coalesce(Score.outcome, "not_yet"),
+        (rating.id.is_not(None), "scored"),
+        else_=func.coalesce(answer.outcome, "not_yet"),
     )
     return (
         select(
@@ -107,12 +107,13 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             Posting.location,
             Posting.url,
             scoring.label("scoring"),
+            rating.score,
+            rating.reason,
+            rating.fit,
         )
         .outerjoin(Posting, NAMED_BY_LINK)
-        .outerjoin(
-            Score,
-            and_(Score.posting_id == Posting.id, Score.person_id == PastedLink.person_id),
-        )
+        .outerjoin(answer, and_(answer.posting_id == Posting.id, answer.person_id == person_id))
+        .outerjoin(rating, rating.id == rating_read(Posting, person_id))
         .where(PastedLink.person_id == person_id, PastedLink.removed_at.is_(None))
         .order_by(PastedLink.pasted_at.desc(), PastedLink.id.desc())
     )

@@ -24,6 +24,9 @@ export function openLink(posting: Partial<NonNullable<Link['posting']>> = {}): L
       location: 'Remote',
       url: 'https://jobs.example.com/1001',
       scoring: 'not_yet',
+      score: null,
+      reason: null,
+      fit: null,
       ...posting,
     },
   })

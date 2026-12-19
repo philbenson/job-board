@@ -16,6 +16,9 @@ import {
   removeLink,
 } from '../api/links.ts'
 import { withToken } from '../api/withToken.ts'
+import { Facts } from './Facts.tsx'
+import { scoreFacts } from './scoreText.ts'
+import { isWebAddress } from './webAddress.ts'
 
 // Each exchange touches a few rows, so a reply slower than this is no reply.
 const EXCHANGE_TIMEOUT_MS = 5_000
@@ -330,6 +333,12 @@ function LinkItem({
         </p>
       )}
       <p>{standing(link)}</p>
+      {posting !== null && posting.score !== null && (
+        <>
+          <Facts facts={scoreFacts(posting.score, posting.fit)} />
+          <p>{posting.reason}</p>
+        </>
+      )}
       <p>Added {DATE.format(new Date(link.pasted_at))}</p>
       <button
         type="button"
@@ -368,16 +377,4 @@ function withLink(shown: Link[], link: Link): Link[] {
   return shown.some(({ id }) => id === link.id)
     ? shown.map((other) => (other.id === link.id ? link : other))
     : [link, ...shown]
-}
-
-// The fetcher stores only absolute http and https addresses, but the page
-// does not rely on it: any other scheme, such as javascript:, would run or
-// show something other than the posting.
-function isWebAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
 }

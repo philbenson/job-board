@@ -118,16 +118,25 @@ class Planted:
             outcome=outcome,
         )
 
-    def score(self, reader: Reader, posting_id: int, outcome: str = "scored") -> None:
+    def score(
+        self,
+        reader: Reader,
+        posting_id: int,
+        outcome: str = "scored",
+        *,
+        score: int = 4,
+        fit: int | None = None,
+    ) -> None:
         rated = outcome == "scored"
         self.run(
-            "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
-            "VALUES (:person, :posting, :outcome, :score, :reason, 'a-model')",
+            "INSERT INTO scores (person_id, posting_id, outcome, score, reason, fit, model) "
+            "VALUES (:person, :posting, :outcome, :score, :reason, :fit, 'a-model')",
             person=reader.id,
             posting=posting_id,
             outcome=outcome,
-            score=4 if rated else None,
-            reason="A close match." if rated else None,
+            score=score if rated else None,
+            reason=f"Reason for a {score}." if rated else None,
+            fit=fit,
         )
 
     def remove(self) -> None:
@@ -142,6 +151,15 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
     plant = Planted(migrated_database_url)
     yield plant
     plant.remove()
+
+
+def scored(link: dict[str, Any]) -> tuple[str, int | None, str | None, int | None]:
+    """What a link says of its job's rating: how it stands, the score, the reason and the fit."""
+    posting = link["posting"]
+    return posting["scoring"], posting["score"], posting["reason"], posting["fit"]
+
+
+NOT_SCORED = ("not_yet", None, None, None)
 
 
 async def add(client: httpx.AsyncClient, reader: Reader, address: str) -> httpx.Response:
@@ -300,8 +318,8 @@ async def test_two_people_with_the_same_link_each_have_their_own(planted: Plante
     assert not_theirs.status_code == 404
     assert [link["id"] for link in first_sees] == [theirs]
     assert [link["id"] for link in second_sees] == [added.json()["id"]]
-    assert first_sees[0]["posting"]["scoring"] == "scored"
-    assert second_sees[0]["posting"]["scoring"] == "not_yet"
+    assert scored(first_sees[0]) == ("scored", 4, "Reason for a 4.", None)
+    assert scored(second_sees[0]) == NOT_SCORED
 
 
 async def test_refuses_a_link_past_the_most_live_ones(planted: Planted) -> None:
@@ -373,33 +391,68 @@ async def test_is_open_with_its_posting_when_the_board_lists_it(planted: Planted
         "location": "Remote",
         "url": "https://boards.example.com/jobs/1001",
         "scoring": "not_yet",
+        "score": None,
+        "reason": None,
+        "fit": None,
     }
 
 
-@pytest.mark.parametrize("outcome", ["scored", "unreadable"])
-async def test_says_whether_the_posting_is_scored(planted: Planted, outcome: str) -> None:
+async def test_says_the_persons_score_its_reason_and_the_fit(planted: Planted) -> None:
     reader = planted.person()
     planted.link(reader)
-    planted.score(reader, planted.posting(), outcome)
+    planted.score(reader, planted.posting(), score=2, fit=35)
 
-    assert (await only_link(planted, reader))["posting"]["scoring"] == outcome
+    assert scored(await only_link(planted, reader)) == ("scored", 2, "Reason for a 2.", 35)
 
 
-@pytest.mark.parametrize(
-    ("outcome", "closed", "scoring"),
-    [("scored", False, "scored"), ("scored", True, "scored"), ("unreadable", False, "not_yet")],
-)
-async def test_is_scored_once_a_copy_on_another_board_is(
-    planted: Planted, outcome: str, closed: bool, scoring: str
+async def test_says_when_the_answer_about_the_posting_could_not_be_read(planted: Planted) -> None:
+    reader = planted.person()
+    planted.link(reader)
+    planted.score(reader, planted.posting(), "unreadable")
+
+    assert scored(await only_link(planted, reader)) == ("unreadable", None, None, None)
+
+
+@pytest.mark.parametrize("own", [None, "unreadable"])
+@pytest.mark.parametrize("closed", [False, True])
+async def test_reads_the_rating_of_a_copy_on_another_board(
+    planted: Planted, closed: bool, own: str | None
 ) -> None:
-    # An answer nobody could read stops only the posting it was about, so this
-    # one is still to be rated.
+    reader = planted.person()
+    planted.link(reader)
+    posting = planted.posting()
+    if own is not None:
+        planted.score(reader, posting, own)
+    planted.score(reader, planted.posting(7, source="lever", closed=closed), score=5, fit=90)
+
+    assert scored(await only_link(planted, reader)) == ("scored", 5, "Reason for a 5.", 90)
+
+
+async def test_reads_its_own_rating_before_a_copys_and_the_first_boards_of_two_copies(
+    planted: Planted,
+) -> None:
+    # A lead reads them in the same order, so the two never show different scores.
+    reader = planted.person()
+    planted.link(reader)
+    posting = planted.posting()
+    planted.score(reader, planted.posting(7, source="lever"), score=5)
+    planted.score(reader, planted.posting(8, source="ashby"), score=3)
+    of_a_copy = scored(await only_link(planted, reader))
+
+    planted.score(reader, posting, score=1)
+
+    assert of_a_copy == ("scored", 3, "Reason for a 3.", None)
+    assert scored(await only_link(planted, reader)) == ("scored", 1, "Reason for a 1.", None)
+
+
+async def test_waits_for_its_own_rating_when_a_copys_could_not_be_read(planted: Planted) -> None:
+    # Such an answer stops only the posting it was about.
     reader = planted.person()
     planted.link(reader)
     planted.posting()
-    planted.score(reader, planted.posting(7, source="lever", closed=closed), outcome)
+    planted.score(reader, planted.posting(7, source="lever"), "unreadable")
 
-    assert (await only_link(planted, reader))["posting"]["scoring"] == scoring
+    assert scored(await only_link(planted, reader)) == NOT_SCORED
 
 
 async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Planted) -> None:
@@ -413,7 +466,7 @@ async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Plant
     planted.score(reader, earlier)
     planted.score(other, planted.posting(9, source="ashby"))
 
-    assert (await only_link(planted, reader))["posting"]["scoring"] == "not_yet"
+    assert scored(await only_link(planted, reader)) == NOT_SCORED
 
 
 async def test_a_closed_job_is_not_scored_by_a_copy_listed_long_after_it(planted: Planted) -> None:
@@ -423,7 +476,7 @@ async def test_a_closed_job_is_not_scored_by_a_copy_listed_long_after_it(planted
     planted.attempt(EARLIER + timedelta(hours=1))
     planted.score(reader, planted.posting(7, source="lever"))
 
-    assert (await only_link(planted, reader))["posting"]["scoring"] == "not_yet"
+    assert scored(await only_link(planted, reader)) == NOT_SCORED
 
 
 async def test_is_closed_once_a_reading_since_no_longer_lists_it(planted: Planted) -> None:

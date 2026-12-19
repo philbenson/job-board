@@ -2630,6 +2630,43 @@
               "unreadable"
             ],
             "title": "Scoring"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
           }
         },
         "type": "object",
@@ -2638,10 +2675,13 @@
           "company",
           "location",
           "url",
-          "scoring"
+          "scoring",
+          "score",
+          "reason",
+          "fit"
         ],
         "title": "LinkedPosting",
-        "description": "What the board says of the posting, and whether it is scored for the person."
+        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none."
       },
       "Links": {
         "properties": {

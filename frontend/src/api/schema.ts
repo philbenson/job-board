@@ -881,7 +881,10 @@ export interface components {
         };
         /**
          * LinkedPosting
-         * @description What the board says of the posting, and whether it is scored for the person.
+         * @description What the board says of the posting, and how it is scored for the person.
+         *
+         *     The score and its reason are there exactly when ``scoring`` is "scored". The
+         *     fit may still be null then: a rating made before it was asked for has none.
          */
         LinkedPosting: {
             /** Title */
@@ -897,6 +900,12 @@ export interface components {
              * @enum {string}
              */
             scoring: "not_yet" | "scored" | "unreadable";
+            /** Score */
+            score: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Fit */
+            fit: number | null;
         };
         /** Links */
         Links: {

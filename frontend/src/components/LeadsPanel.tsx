@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchLeads,
   type Lead,
@@ -8,16 +8,17 @@ import {
   WORKPLACE_NAMES,
 } from '../api/leads.ts'
 import { withToken } from '../api/withToken.ts'
+import { Facts } from './Facts.tsx'
 import { grouped } from './profileText.ts'
+import { scoreFacts } from './scoreText.ts'
+import { isWebAddress } from './webAddress.ts'
 
 // One limit for each exchange, Clerk's session token included, so a token
 // that never comes is no reply too. The request's own limit is as long and
 // starts later, so this one is always the one that gives up.
 const EXCHANGE_TIMEOUT_MS = 5_000
 
-// The tops of the backend's scales, said with every score, fit and rank.
-const HIGHEST_SCORE = 5
-const HIGHEST_FIT = 100
+// The top of the backend's scale, said with every rank.
 const HIGHEST_RANK = 100
 
 // The person's own locale, from the browser.
@@ -215,8 +216,7 @@ function LeadItem({ lead }: { lead: Lead }) {
       </p>
       <Facts
         facts={[
-          `Score ${lead.score} out of ${HIGHEST_SCORE}`,
-          lead.fit !== null && `Fit ${lead.fit} out of ${HIGHEST_FIT}`,
+          ...scoreFacts(lead.score, lead.fit),
           `Rank ${lead.rank} out of ${HIGHEST_RANK}`,
         ]}
       />
@@ -237,24 +237,6 @@ function LeadItem({ lead }: { lead: Lead }) {
         ]}
       />
     </li>
-  )
-}
-
-/** The facts there are, on one line with a dot between each two; no line for none. */
-function Facts({ facts }: { facts: (string | false)[] }) {
-  const said = facts.filter((fact) => fact !== false)
-  if (said.length === 0) {
-    return null
-  }
-  return (
-    <p>
-      {said.map((fact, place) => (
-        <Fragment key={fact}>
-          {place > 0 && ' · '}
-          <span>{fact}</span>
-        </Fragment>
-      ))}
-    </p>
   )
 }
 
@@ -296,18 +278,6 @@ function postedPayWords(low: number | null, high: number | null): string | false
 
 function dollars(amount: number): string {
   return `$${grouped(amount)}`
-}
-
-// The fetcher stores only absolute http and https addresses, but the page
-// does not rely on it: any other scheme, such as javascript:, would run or
-// show something other than the posting.
-function isWebAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
 }
 
 function formatDate(iso: string): string {

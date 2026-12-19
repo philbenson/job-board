@@ -101,7 +101,7 @@ describe('LinksPanel', () => {
   it.each([
     [linkWith(), 'Waiting for its board to be read.'],
     [openLink(), 'Open. Not scored yet.'],
-    [openLink({ scoring: 'scored' }), 'Open, and scored.'],
+    [openLink({ scoring: 'scored', score: 2, reason: 'Asks for welding.' }), 'Open, and scored.'],
     [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
     [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
     [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
@@ -112,6 +112,30 @@ describe('LinksPanel', () => {
     render(<LinksPanel />)
 
     expect(await screen.findByText(sentence)).toBeVisible()
+  })
+
+  it('shows the score and the fit as the leads do, with the reason under them', async () => {
+    const scored = { scoring: 'scored', score: 2, reason: 'Asks for welding.', fit: 35 } as const
+    service({ get: [listed(openLink(scored), { ...openLink({ ...scored, score: 4, fit: null }), id: 3, state: 'closed' })] })
+
+    render(<LinksPanel />)
+
+    const [open, closed] = await screen.findAllByRole('listitem')
+    expect(within(open).getByText('Score 2 out of 5').parentElement).toHaveTextContent(
+      /^Score 2 out of 5 · Fit 35 out of 100$/,
+    )
+    expect(within(open).getByText('Asks for welding.')).toBeVisible()
+    // Once closed it is in no other list, so its score is still said here.
+    expect(within(closed).getByText('Score 4 out of 5').parentElement).toHaveTextContent(/^Score 4 out of 5$/)
+  })
+
+  it('says no score for a job that has none', async () => {
+    service({ get: [listed(openLink())] })
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText('Open. Not scored yet.')).toBeVisible()
+    expect(screen.queryByText(/out of/)).toBeNull()
   })
 
   it("shows a listed job by its title, linked to the board's own address", async () => {

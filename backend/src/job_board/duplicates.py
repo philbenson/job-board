@@ -56,6 +56,7 @@ from typing import Any, Protocol
 
 from sqlalchemy import (
     ColumnElement,
+    ScalarSelect,
     Select,
     Subquery,
     and_,
@@ -140,6 +141,27 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
         _on_another_board(one, other),
         _still_open_when_first_seen(one, other),
         _still_open_when_first_seen(other, one),
+    )
+
+
+def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
+    """The id of the score this person has for a posting, open or closed, or null.
+
+    Its own, or else the twin's on the first board, which is the one
+    ``leads_of`` has an open posting read. Never another person's.
+    """
+    rated = aliased(Posting)
+    own = rated.id == posting.id
+    return (
+        select(Score.id)
+        .join(rated, rated.id == Score.posting_id)
+        # The key on its own, as in ``leads_of``, so that its index can answer.
+        .where(rated.job_key == posting.job_key, or_(own, twins(posting, rated)))
+        .where(Score.person_id == person_id, Score.outcome == "scored")
+        .order_by(own.desc(), *_place(rated.source, rated.board), rated.id)
+        .limit(1)
+        .correlate(posting)
+        .scalar_subquery()
     )
 
 
