@@ -660,6 +660,8 @@ export interface components {
             company: string;
             /** Url */
             url: string;
+            /** Source */
+            source: string;
             /** @description What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills. */
             kind: components["schemas"]["DropKind"];
             /**
@@ -759,6 +761,8 @@ export interface components {
             location: string | null;
             /** Url */
             url: string;
+            /** Source */
+            source: string;
             /** Published At */
             published_at: string | null;
             /** Score */

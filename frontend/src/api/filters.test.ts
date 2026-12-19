@@ -16,6 +16,7 @@ const SALES = {
   title: 'Sales Engineer',
   company: 'Example Co',
   url: 'https://boards.example.com/jobs/7',
+  source: 'greenhouse',
   kind: 'word',
   word: 'sales',
 } satisfies FilteredPosting
@@ -93,6 +94,7 @@ const EXCHANGES = [
       { postings: [{ ...SALES, kind: 'salary' }], total: 1 },
       { postings: [{ ...SALES, posting_id: '7' }], total: 1 },
       { postings: [{ ...SALES, url: null }], total: 1 },
+      { postings: [{ ...SALES, source: undefined }], total: 1 },
       { postings: [{ ...SALES, word: undefined }], total: 1 },
       { postings: [null], total: 1 },
     ],

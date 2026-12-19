@@ -37,6 +37,7 @@ const SALES = {
   title: 'Sales Engineer',
   company: 'Example Co',
   url: 'https://boards.example.com/jobs/7',
+  source: 'greenhouse',
   kind: 'word',
   word: 'sales',
 } satisfies FilteredPosting
@@ -46,6 +47,7 @@ const RUBY = {
   title: 'Ruby Engineer',
   company: 'example-board',
   url: 'https://boards.example.com/jobs/8',
+  source: 'lever',
   kind: 'language',
   word: 'Ruby',
 } satisfies FilteredPosting
@@ -55,6 +57,7 @@ const JUNIOR = {
   title: 'Junior Engineer',
   company: 'Example Works',
   url: 'https://boards.example.com/jobs/9',
+  source: 'ashby',
   kind: 'level',
   word: 'junior',
 } satisfies FilteredPosting
@@ -440,6 +443,22 @@ describe('the postings filtered out', () => {
 
     expect(within(droppedPart()).getByText(NONE_DROPPED)).toBeVisible()
     expect(within(droppedPart()).queryByRole('list')).toBeNull()
+  })
+
+  it('credits Jobicy, with a link to the job there, and names no other source', async () => {
+    service({ [DROPPED]: [() => postings({ ...SALES, source: 'jobicy' }, RUBY)] })
+
+    await opened()
+
+    const list = within(droppedPart()).getByRole('list', {
+      name: 'Postings filtered out, newest first',
+    })
+    const [fromJobicy, fromABoard] = within(list).getAllByRole('listitem')
+    expect(fromJobicy).toHaveTextContent('From Jobicy')
+    expect(
+      within(fromJobicy as HTMLElement).getByRole('link', { name: 'Jobicy' }),
+    ).toHaveAttribute('href', SALES.url)
+    expect(fromABoard).not.toHaveTextContent('From')
   })
 
   it('shows markup from a posting as text, and a title as plain text for a script address', async () => {

@@ -65,6 +65,7 @@ function lead(postingId: number, title: string): Lead {
     company: 'Example Co',
     location: null,
     url: `https://boards.example.com/jobs/${postingId}`,
+    source: 'greenhouse',
     published_at: null,
     score: 4,
     reason: 'A close match.',

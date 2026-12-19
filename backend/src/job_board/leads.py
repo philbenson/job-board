@@ -60,6 +60,7 @@ class Lead(BaseModel):
     company: str  # the posting's company, or its board's token when the source names none
     location: str | None
     url: str
+    source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
     published_at: datetime | None  # when the source first published it, if it says
     score: int = Field(ge=1, le=5)
     reason: str
@@ -103,6 +104,7 @@ def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tup
             Posting.company,
             Posting.location,
             Posting.url,
+            Posting.source,
             Posting.first_published_at.label("published_at"),
             Score.score,
             Score.reason,

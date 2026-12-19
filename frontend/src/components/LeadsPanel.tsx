@@ -11,6 +11,7 @@ import { withToken } from '../api/withToken.ts'
 import { Facts } from './Facts.tsx'
 import { grouped } from './profileText.ts'
 import { scoreFacts } from './scoreText.ts'
+import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
 // One limit for each exchange, Clerk's session token included, so a token
@@ -214,6 +215,7 @@ function LeadItem({ lead }: { lead: Lead }) {
           ? lead.company
           : `${lead.company} · ${lead.location}`}
       </p>
+      <SourceCredit posting={lead} />
       <Facts
         facts={[
           ...scoreFacts(lead.score, lead.fit),

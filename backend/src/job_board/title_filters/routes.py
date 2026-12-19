@@ -48,6 +48,7 @@ class FilteredPosting(BaseModel):
     title: str
     company: str  # the posting's company, or its board's token when the source names none
     url: str
+    source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
     kind: DropKind = Field(
         description=(
             "What dropped it: a word on the person's list, a level below the one they want, or a"
@@ -112,7 +113,7 @@ _NEWEST_FIRST = (
 )
 
 
-def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, int]:
+def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, str, int]:
     """What to show of these open postings, each row carrying the count of all shown."""
     # One statement for the rows and the count, so the two always agree.
     shown = shown_among(postings)
@@ -121,6 +122,7 @@ def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, int]:
         Posting.title,
         Posting.company,
         Posting.url,
+        Posting.source,
         func.count().over().label("total"),
     ).join(shown, shown.c.posting_id == Posting.id)
 
@@ -138,6 +140,7 @@ async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPosti
                 title=row.title,
                 company=row.company,
                 url=row.url,
+                source=row.source,
                 kind=drops[row.posting_id].kind,
                 word=drops[row.posting_id].word,
             )

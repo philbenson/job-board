@@ -1,4 +1,5 @@
 import type { FilteredPosting, FilteredPostings } from '../api/filters.ts'
+import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
 /**
@@ -31,6 +32,7 @@ export function FilteredList({
               )}
             </div>
             <div>{posting.company}</div>
+            <SourceCredit posting={posting} />
             <div>
               <Reason posting={posting} list={list} />
             </div>

@@ -2013,6 +2013,10 @@
             "type": "string",
             "title": "Url"
           },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
           "kind": {
             "$ref": "#/components/schemas/DropKind",
             "description": "What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills."
@@ -2029,6 +2033,7 @@
           "title",
           "company",
           "url",
+          "source",
           "kind",
           "word"
         ],
@@ -2265,6 +2270,10 @@
             "type": "string",
             "title": "Url"
           },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
           "published_at": {
             "anyOf": [
               {
@@ -2397,6 +2406,7 @@
           "company",
           "location",
           "url",
+          "source",
           "published_at",
           "score",
           "reason",
