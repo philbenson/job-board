@@ -44,6 +44,7 @@ Fetcher, from `fetcher/` (Go 1.27.3 or newer):
 - Every run then reads the boards that live rows of `pasted_links` name and the settings do not, at most 200, and closes the postings of a board only removed links name (`internal/run/links.go`)
 - `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap ./cmd/fetcher-lambda` builds the same run as an AWS Lambda function, which reads the database's address from the Systems Manager parameter `DATABASE_URL_PARAMETER` names
 - The fetcher never creates or alters a table: a schema change is a backend Alembic revision
+- A source is named in six places, and a new one is written in each that applies to it: the fetcher's list, with its setting (`internal/sources/sources.go` and `internal/settings/settings.go`); `_LISTS_OTHERS_JOBS` in `backend/src/job_board/duplicates.py`, if it lists other employers' jobs; `frontend/src/components/SourceCredit.tsx`, if it asks to be credited; `Source` in `backend/src/job_board/links/addresses.py`, if a person can paste a link to it; the `source_is_known` check on `pasted_links`, which then needs a migration; and the deployment (`infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml`). Tests compare the two lists of links with each other and with the fetcher's; nothing notices a source missing from `duplicates.py` or `SourceCredit.tsx`
 
 Container image, from the repository root (it serves the pages at `/` and the API under `/api`):
 
@@ -75,7 +76,7 @@ Public-content check, from the repository root:
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
-- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once. The postings a person pasted are taken out first, by `left_to_rate`: they go ahead of the search and the checks, and are in no count or record of what those leave out. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after the choice.
+- A query that picks postings for a person to have rated or to be shown goes through `job_board.duplicates`, so a job listed on several boards is rated and shown once, if they write its company, title and place alike: one on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. The postings a person pasted are taken out first, by `left_to_rate`: they go ahead of the search and the checks, and are in no count or record of what those leave out. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after the choice.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Tests at every layer, written first; tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
