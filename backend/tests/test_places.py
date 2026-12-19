@@ -6,7 +6,7 @@ import pytest
 from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
-from job_board.searches.places import near_an_office, place_suits
+from job_board.searches.places import LONGEST_FOR_THE_RANK, near_an_office, place_suits
 
 
 def answer(
@@ -261,6 +261,11 @@ def test_a_posting_marked_remote_is_still_held_to_the_places_it_is_limited_to() 
 def test_a_place_that_runs_on_is_not_read(times: int) -> None:
     # Reading it would split it at every word, again for each split, and take hours.
     assert place_suits(REMOTE_IN_MA, "Example Co", "CA " * times)
+
+
+def test_the_rank_reads_no_place_past_its_longest() -> None:
+    longest = "New York, NY".ljust(LONGEST_FOR_THE_RANK)
+    assert near_an_office(NEW_YORK, [longest, f"{longest} "]) == [longest]
 
 
 def test_a_long_list_of_places_is_read_to_its_end() -> None:

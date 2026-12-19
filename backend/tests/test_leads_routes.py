@@ -1,6 +1,8 @@
+import asyncio
 import json
 import logging
 import secrets
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -14,7 +16,7 @@ from settings_for_tests import make_settings
 from sqlalchemy import create_engine, text
 
 from job_board.app import create_app
-from job_board.lead_rank import lead_rank
+from job_board.lead_rank import PlacesRead, lead_rank, places_read
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
 
@@ -313,6 +315,47 @@ async def test_an_office_in_or_around_the_persons_city_ranks_above_one_elsewhere
     body = await leads_for(planted, reader)
 
     assert [lead["posting_id"] for lead in body["leads"]] == [near, elsewhere]
+
+
+async def test_a_place_of_100_000_characters_is_not_near_and_its_neighbor_is(
+    planted: Planted,
+) -> None:
+    reader = planted.person(answered_places("New York"))
+    near = planted.posting(title="Staff Engineer", location="New York, NY")
+    # Seen last, so it would be first if the two tied.
+    endless = planted.posting(
+        title="Platform Engineer", location="New York, NY; " * 7_200, seen=LATER
+    )
+    for posting in (near, endless):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    assert [lead["posting_id"] for lead in body["leads"]] == [near, endless]
+
+
+async def test_others_are_answered_while_a_persons_places_are_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reading, answered = threading.Event(), threading.Event()
+    in_time: list[bool] = []
+
+    def slow(*values: Any) -> PlacesRead:
+        reading.set()
+        in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
+        return places_read(*values)
+
+    monkeypatch.setattr("job_board.leads.places_read", slow)
+    reader = planted.person(answered_places("New York"))
+    async with client_for(planted.database_url) as client:
+        leads = asyncio.create_task(client.get("/leads", headers=reader.headers))
+        await asyncio.to_thread(reading.wait, 5)
+        other = await client.get("/health")
+        answered.set()
+
+        assert (await leads).status_code == 200
+    assert other.status_code == 200
+    assert in_time == [True]
 
 
 async def test_a_company_to_move_for_is_found_however_a_board_writes_it(planted: Planted) -> None:

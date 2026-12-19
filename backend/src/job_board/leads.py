@@ -17,9 +17,11 @@ Which offices are near, and which companies the person would move for, are
 worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
 two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
-a list of cities misses.
+a list of cities misses. Reading them is plain code over every lead of theirs, so
+it runs in a thread, and the service answers others meanwhile.
 """
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -167,7 +169,9 @@ async def _places_of(
         .distinct()
     )
     found = rows.all()
-    return places_read(
+    # Plain values only: the session and its rows belong to this thread.
+    return await asyncio.to_thread(
+        places_read,
         answer,
         {location for location, _ in found if location is not None},
         {company for _, company in found},

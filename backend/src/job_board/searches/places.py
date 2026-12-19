@@ -61,6 +61,11 @@ from job_board.searches.place_names import METRO_STATES, NAMES, REGION_CODES, US
 
 type Meanings = tuple[Place, ...]
 
+# The rank reads every lead's place while a person waits for the page, in time
+# that grows with the text, and a board may send one of any length. Every US
+# state in full, on one line, is 551 characters.
+LONGEST_FOR_THE_RANK = 1_000
+
 
 @dataclass(frozen=True)
 class Offer:
@@ -380,25 +385,39 @@ def _home_suits(home: frozenset[str], states: Sequence[str], offered: Place) -> 
     return offered.city is not None or offered.state in (None, *states) or not states
 
 
-def _company_words(name: str) -> str:
-    """The company's name between spaces, without the ending its registration gives it."""
-    words = _COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split()
-    return f" {' '.join(words)} "
+@dataclass(frozen=True)
+class _Company:
+    """A company's name without the ending its registration gives it.
+
+    ``words`` stand between spaces, so that a name is found in another by whole
+    words, and ``whole`` is their letters and digits run together.
+    """
+
+    words: str
+    whole: str
 
 
-def _run_together(words: str) -> str:
-    return "".join(character for character in words if character.isalnum())
+def _company(name: str) -> _Company:
+    words = " ".join(_COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split())
+    return _Company(f" {words} ", "".join(filter(str.isalnum, words)))
 
 
-def _same_company(listed: str, posted: str) -> bool:
+def _same_company(listed: _Company, posted: _Company) -> bool:
     """Whether ``posted``, a company or the name of its board, is the one ``listed``.
 
     "Acme" is found in "Acme Robotics" by its words. A board's name has none,
     so "acmerobotics" is "Acme Robotics" only where the two are equal whole.
     """
-    listed, posted = _company_words(listed), _company_words(posted)
-    whole = _run_together(listed)
-    return bool(whole) and (listed in posted or whole == _run_together(posted))
+    return bool(listed.whole) and (listed.words in posted.words or listed.whole == posted.whole)
+
+
+def _listed_companies(section: Places) -> list[_Company]:
+    return [_company(name) for name in section.relocate_for]
+
+
+def _is_listed(listed: Sequence[_Company], name: str) -> bool:
+    posted = _company(name)
+    return any(_same_company(company, posted) for company in listed)
 
 
 def place_suits(
@@ -410,9 +429,7 @@ def place_suits(
     person who said they would move, or whose answer names no way of working at
     all, is sent everything.
     """
-    if section.will_relocate or any(
-        _same_company(listed, company or "") for listed in section.relocate_for
-    ):
+    if section.will_relocate or _is_listed(_listed_companies(section), company or ""):
         return True
     if not (section.remote_ok or section.offices or section.relocate_for):
         return True
@@ -511,19 +528,20 @@ def _is_near(city: _City, offered: Offer) -> bool:
 
 
 def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
-    """Those of ``locations`` that name a city the person would go to, or its area."""
+    """Those of ``locations`` that name a city the person would go to, or its area.
+
+    One longer than ``LONGEST_FOR_THE_RANK`` is not read, and so is not among them.
+    """
     cities = _cities(section)
     return [
         location
         for location in locations
-        if any(_is_near(city, offer) for offer in offers(location) for city in cities)
+        if len(location) <= LONGEST_FOR_THE_RANK
+        and any(_is_near(city, offer) for offer in offers(location) for city in cities)
     ]
 
 
 def would_move_for(section: Places, companies: Iterable[str]) -> list[str]:
     """Those of ``companies`` the person listed to move for, as ``place_suits`` reads them."""
-    return [
-        company
-        for company in companies
-        if any(_same_company(listed, company) for listed in section.relocate_for)
-    ]
+    listed = _listed_companies(section)
+    return [company for company in companies if _is_listed(listed, company)]
