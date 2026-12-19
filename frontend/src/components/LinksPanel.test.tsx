@@ -87,7 +87,9 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Add a job by its link' })).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Loading your links…')
     expect(screen.getByText(/Greenhouse, Lever or Ashby/)).toHaveTextContent('read once a day')
-    expect(screen.getByText(/working model key and a target title/)).toBeVisible()
+    expect(screen.getByText(/working model key/)).toHaveTextContent(
+      'Jobs are scored once you have saved a working model key and a target title; past the limit for 24 hours, they wait for a later run.',
+    )
   })
 
   it('says when nothing has been added', async () => {
