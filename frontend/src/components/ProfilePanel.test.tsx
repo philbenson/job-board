@@ -628,9 +628,9 @@ describe('ProfilePanel, as parts', () => {
   })
 })
 
-describe('ProfilePanel, after the interviewer saves', () => {
+describe('ProfilePanel, after a save made elsewhere', () => {
   const KEPT_YOURS =
-    "The interviewer saved this section too. Save keeps your version; reloading the page shows the interviewer's."
+    'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
   const NOT_REFRESHED =
     "Could not load the interviewer's latest saves. Reload the page to see them."
   const DEAL_BREAKERS = { industries: ['Gambling'], company_sizes: [], no_agencies: true }
@@ -642,6 +642,7 @@ describe('ProfilePanel, after the interviewer saves', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   // The profile's reads answer each body in turn, the last for every read
@@ -977,5 +978,136 @@ describe('ProfilePanel, after the interviewer saves', () => {
     rerender(<ProfilePanel saves={2} />)
     expect(await part('Target titles').findByText('Analyst')).toBeInTheDocument()
     expect(panelStatus).toHaveTextContent(/^$/)
+  })
+
+  describe('as the page comes back into view', () => {
+    // Shows or hides the page, then lets a read that starts reach it.
+    async function showPage(state: DocumentVisibilityState): Promise<void> {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    }
+
+    const down = () => Promise.resolve(new Response('down', { status: 503 }))
+
+    // The profile's reads answer in turn, the last for every read after.
+    function readsAs(...replies: Array<() => Promise<Response>>) {
+      let count = 0
+      stubProfileService(() => {
+        count += 1
+        return (replies[Math.min(count, replies.length) - 1] as () => Promise<Response>)()
+      })
+      return { count: () => count }
+    }
+
+    it('shows a section saved elsewhere, leaving text typed in its box', async () => {
+      const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Writer']))
+      const user = userEvent.setup()
+      render(<ProfilePanel />)
+      await loaded()
+      await user.type(screen.getByRole('textbox', { name: 'Add a target title' }), 'half a ti')
+      await showPage('hidden')
+      expect(read.count()).toBe(1)
+
+      await showPage('visible')
+
+      expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      expect(screen.getByRole('textbox', { name: 'Add a target title' })).toHaveValue('half a ti')
+      expect(read.count()).toBe(2)
+    })
+
+    it("keeps a part's unsaved edits over a section saved elsewhere, and says so", async () => {
+      reads(profileWith(['Designer']), profileWith(['Designer', 'Writer']))
+      const user = userEvent.setup()
+      render(<ProfilePanel />)
+      await loaded()
+      await addTitle(user, 'Editor')
+
+      await showPage('visible')
+
+      expect(shownTitles()).toEqual(['Designer', 'Editor'])
+      expect(saveLine('Target titles')).toHaveTextContent(KEPT_YOURS)
+    })
+
+    it('says nothing when only a read on return fails', async () => {
+      const read = readsAs(() => answer(200, profileWith(['Designer'])), down)
+      render(<ProfilePanel />)
+      await loaded()
+
+      await showPage('visible')
+
+      expect(read.count()).toBe(2)
+      expect(shownTitles()).toEqual(['Designer'])
+      expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument()
+    })
+
+    it("says the interviewer's save is still not shown when the read on return that replaced its own fails", async () => {
+      const replaced = heldReply()
+      const read = readsAs(
+        () => answer(200, profileWith(['Designer'])),
+        replaced.reply,
+        down,
+        down,
+        () => answer(200, profileWith(['Designer', 'Analyst'])),
+        down,
+      )
+      const { rerender } = render(<ProfilePanel saves={0} />)
+      await loaded()
+      rerender(<ProfilePanel saves={1} />)
+      await vi.waitFor(() => {
+        expect(read.count()).toBe(2)
+      })
+
+      await showPage('visible')
+      expect(screen.getByText(NOT_REFRESHED)).toBeVisible()
+      await showPage('visible')
+      expect(screen.getByText(NOT_REFRESHED)).toBeVisible()
+      await showPage('visible')
+
+      expect(shownTitles()).toEqual(['Designer', 'Analyst'])
+      expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument()
+      // It is shown now, so a later failure has nothing of it to say.
+      await showPage('visible')
+      expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument()
+    })
+
+    it("keeps what a part's own save stored over a read made while it was out", async () => {
+      const save = heldReply()
+      let count = 0
+      stubProfileService(
+        () => {
+          count += 1
+          return answer(200, profileWith(count === 1 ? ['Designer'] : ['Analyst']))
+        },
+        { '/profile/target-titles': save.reply },
+      )
+      const user = userEvent.setup()
+      render(<ProfilePanel />)
+      await loaded()
+      await addTitle(user, 'Writer')
+      await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
+
+      await showPage('visible')
+
+      expect(count).toBe(2)
+      expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      expect(saveLine('Target titles')).toHaveTextContent(SAVING)
+      save.finish(new Response(JSON.stringify(profileWith(['Designer', 'Writer'])), { status: 200 }))
+      expect(await part('Target titles').findByText(SAVED)).toBe(saveLine('Target titles'))
+      expect(shownTitles()).toEqual(['Designer', 'Writer'])
+    })
+
+    it('shows a first profile that could not be read once a read on return brings it', async () => {
+      readsAs(down, () => answer(200, profileWith(['Designer'])))
+      render(<ProfilePanel />)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your profile.')
+
+      await showPage('visible')
+
+      expect(shownTitles()).toEqual(['Designer'])
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
   })
 })

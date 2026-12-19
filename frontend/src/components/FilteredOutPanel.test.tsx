@@ -23,6 +23,8 @@ const NO_WORDS_LOADED = 'Could not load your words. Reload the page to try again
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
+const KEPT_YOURS =
+  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
   'The service is busy checking other lists. Try again in a moment; your changes are still here.'
@@ -400,6 +402,163 @@ describe('the words', () => {
     expect(line).toHaveTextContent(SAVED)
   })
 
+  it('reads the saved list again as the page comes back into view, so a save keeps what another page added', async () => {
+    const sent = service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [SAVE]: [() => list('sales', 'recruiter', 'marketing')],
+    }).sent
+    const user = await opened()
+    showPage('hidden')
+    expect(sent(WORDS)).toHaveLength(1)
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'recruiter'])
+    await add(user, 'marketing')
+    await user.click(save())
+    await settle()
+    expect(sent(SAVE)).toEqual([{ words: ['sales', 'recruiter', 'marketing'] }])
+  })
+
+  it('keeps an unsaved change over a list saved elsewhere, and says so until the list is changed', async () => {
+    const sent = service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [DROPPED]: [() => postings(SALES), () => postings(RUBY)],
+    }).sent
+    const user = await opened()
+    await add(user, 'manager')
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+    expect(sent(WORDS)).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+  })
+
+  it('changes nothing, and says nothing, when a read on return fails or brings the list it has', async () => {
+    const sent = service({
+      [WORDS]: [() => list('sales'), down, () => list('sales')],
+      [CHECK]: [() => preview({ postings: [SALES], total: 1 }, NOTHING)],
+    }).sent
+    const user = await opened()
+    await user.type(screen.getByLabelText('Add a word or phrase'), 'manager{Enter}')
+    await user.click(check())
+    await settle()
+
+    showPage('visible')
+    await settle()
+    showPage('visible')
+    await settle()
+
+    expect(sent(WORDS)).toHaveLength(3)
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(screen.getByRole('heading', { name: 'Would be dropped' })).toBeVisible()
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(/^$/)
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+  })
+
+  it('says nothing of a list saved elsewhere that is the one it shows', async () => {
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    expect(within(wordsPart()).getByText(NOT_SAVED)).toBeVisible()
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument()
+  })
+
+  it('shows a first list that could not be read once a read on return brings it', async () => {
+    service({ [WORDS]: [down, () => list('sales')] })
+    await opened()
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(NO_WORDS_LOADED)
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales'])
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(/^$/)
+  })
+
+  it('never shows a list read before its own save landed', async () => {
+    const saving = laterAnswer()
+    const late = laterAnswer()
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter'), () => late.reply],
+      [SAVE]: [() => saving.reply],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    // One read answers while the save is out, and one is still out after it.
+    showPage('visible')
+    await settle()
+    showPage('visible')
+    await settle()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+
+    saving.send(list('sales', 'manager'))
+    await settle()
+    late.send(list('sales', 'recruiter'))
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+  })
+
+  it('says both that a save failed and that the list was saved elsewhere meanwhile', async () => {
+    const saving = laterAnswer()
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [SAVE]: [() => saving.reply],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    showPage('visible')
+    await settle()
+
+    saving.send(down())
+    await settle()
+
+    expect(within(wordsPart()).getByText(NOT_SAVED)).toBeVisible()
+    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+  })
+
+  it('takes a list that arrives during a check once the check has answered, and its answer off with it', async () => {
+    const checking = laterAnswer()
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [CHECK]: [() => checking.reply],
+    })
+    const user = await opened()
+    await user.click(check())
+    showPage('visible')
+    await settle()
+    expect(wordsShown()).toEqual(['sales'])
+
+    checking.send(preview({ postings: [SALES], total: 1 }, NOTHING))
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'recruiter'])
+    expect(screen.queryByRole('heading', { name: 'Would be dropped' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^This list would drop/)).not.toBeInTheDocument()
+  })
+
   it('refuses a fifty-first word at once, keeping the list', async () => {
     const full = Array.from({ length: 50 }, (_, number) => `word${number}`)
     service({ [WORDS]: [() => list(...full)] })
@@ -558,20 +717,6 @@ describe('the postings filtered out', () => {
 
     expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Sales Engineer' })).toBeNull()
-  })
-
-  it('leaves an unsaved change to the words alone as it reads the postings again', async () => {
-    service({
-      [WORDS]: [() => list('sales')],
-      [DROPPED]: [() => postings(SALES), () => postings(RUBY)],
-    })
-    const user = await opened()
-    await add(user, 'manager')
-
-    showPage('visible')
-    await settle()
-
-    expect(wordsShown()).toEqual(['sales', 'manager'])
   })
 })
 

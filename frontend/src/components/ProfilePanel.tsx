@@ -26,11 +26,18 @@ const NOT_REFRESHED = "Could not load the interviewer's latest saves. Reload the
  * section as its own part, with its own editors and its own Save. Parts save
  * apart, so one part's save never holds or changes another.
  *
- * `saves` counts the interviewer's saves the page has heard of: each new
- * count reads the profile again, a newer read aborting an older, and hands
- * every part its section as now stored with the read's number, counted when
- * it was sent, for the part to take or, while it holds unsaved edits or a
- * save, or when the read was sent before its last save answered, to leave.
+ * `saves` counts the interviewer's saves the page has heard of. Each new
+ * count reads the profile again, and so does each return of the page into
+ * view, a newer read aborting an older. A read hands every part its section
+ * as now stored with the read's number, counted when it was sent, for the
+ * part to take or, while it holds unsaved edits or a save, or when the read
+ * was sent before its last save answered, to leave.
+ *
+ * A save replaces its whole section, so without the read on return a page
+ * left open would save an old list over one saved elsewhere since. Two pages
+ * in view at once, or a save pressed before this read has answered, can still
+ * replace a newer list, since the service takes the last save without asking
+ * what it replaces.
  */
 export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   const { getToken } = useAuth()
@@ -42,12 +49,15 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   const [version, setVersion] = useState(0)
   const newestSent = useCallback(() => sent.current, [])
   const reads: ProfileReads = useMemo(() => ({ version, newestSent }), [version, newestSent])
-  // Whether the newest read after the first failed.
+  // Whether the newest read failed with a save of the interviewer's unshown.
   const [missed, setMissed] = useState(false)
   const headingId = useId()
   // The read in flight, first or later; a newer one aborts it.
   const reading = useRef<AbortController | null>(null)
   const seenSaves = useRef(saves)
+  // Whether the interviewer has saved since the last read that answered. A
+  // read on return may replace the one made for that save and then fail.
+  const owed = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -72,11 +82,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
     }
   }, [getToken])
 
-  useEffect(() => {
-    if (saves === seenSaves.current) {
-      return
-    }
-    seenSaves.current = saves
+  const readAgain = useCallback((): void => {
     sent.current += 1
     const number = sent.current
     reading.current?.abort()
@@ -95,14 +101,39 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       if (read === 'unavailable') {
         // A first load this read replaced has failed with it.
         setLoading((was) => (was.kind === 'loading' ? { kind: 'unavailable' } : was))
-        setMissed(true)
+        // Nobody asked for a read on return, so its failure alone is not
+        // worth saying.
+        setMissed(owed.current)
         return
       }
+      owed.current = false
       setMissed(false)
       setLoading(read)
       setVersion(number)
     })
-  }, [saves, getToken])
+  }, [getToken])
+
+  useEffect(() => {
+    if (saves === seenSaves.current) {
+      return
+    }
+    seenSaves.current = saves
+    owed.current = true
+    readAgain()
+  }, [saves, readAgain])
+
+  useEffect(() => {
+    function readWhenVisible(): void {
+      if (document.visibilityState === 'visible') {
+        readAgain()
+      }
+    }
+
+    document.addEventListener('visibilitychange', readWhenVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', readWhenVisible)
+    }
+  }, [readAgain])
 
   return (
     <section aria-labelledby={headingId}>
