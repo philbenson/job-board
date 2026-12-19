@@ -28,8 +28,8 @@ variable "fetcher_package" {
   }
 }
 
-# The fetcher decides what a board's name may hold. These checks only catch a
-# list that could not be one, before it is deployed.
+# The fetcher decides what the name of a board or a place may hold. These checks
+# only catch a list that could not be one, before it is deployed.
 
 variable "greenhouse_boards" {
   type        = string
@@ -61,6 +61,17 @@ variable "ashby_boards" {
   validation {
     condition     = can(regex("^([^,[:space:]]+(,[^,[:space:]]+)*)?$", var.ashby_boards))
     error_message = "Separate the boards by single commas, with no spaces."
+  }
+}
+
+variable "jobicy_geo" {
+  type        = string
+  default     = ""
+  description = "The places to ask Jobicy for, by its own names for them, separated by commas. Empty leaves Jobicy unread."
+
+  validation {
+    condition     = can(regex("^([^,[:space:]]+(,[^,[:space:]]+)*)?$", var.jobicy_geo))
+    error_message = "Separate the places by single commas, with no spaces."
   }
 }
 
