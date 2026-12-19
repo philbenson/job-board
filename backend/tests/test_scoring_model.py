@@ -433,9 +433,9 @@ def test_the_real_model_shows_the_key_in_none_of_its_text_or_serialized_forms() 
 def test_the_timeout_covers_the_whole_token_limit_at_the_slowest_speed_and_reading_the_input() -> (
     None
 ):
-    # A rating that times out stops the batch and records nothing, so a limit
-    # raised without the timeout would ask for, and charge for, the same posting
-    # on every run.
+    # A rating that times out is passed over, or stops the batch, and records
+    # nothing, so a limit raised without the timeout would ask for, and charge
+    # for, the same posting on every run.
     assert SLOWEST_TOKENS_PER_SECOND == 25
     assert INPUT_READING_SECONDS == 30
     assert TIMEOUT_SECONDS >= MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS

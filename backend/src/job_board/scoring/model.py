@@ -59,8 +59,9 @@ MAX_TOKENS = 5120
 # person's profile through every callback. Leaving them out changes only what
 # is returned, not what is thought or billed.
 THINKING = {"type": "adaptive", "display": "omitted"}
-# A rating that runs past its timeout stops the person's batch and records
-# nothing, so the same posting would be asked for, and paid for, on every run.
+# A rating that runs past its timeout is passed over, or stops the person's
+# batch, and records nothing, so the same posting would be asked for, and paid
+# for, on every run.
 # The timeout is therefore sized to let the whole token limit arrive: 5,120
 # tokens at 25 a second, a speed this model is sure to beat, is about 205
 # seconds, and 30 more for reading the input makes about 235.
