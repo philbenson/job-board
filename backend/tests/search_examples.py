@@ -356,9 +356,18 @@ CITIES = (
             "Newark, NJ",
             "Newark",
             "New York, Texas",  # a list, perhaps of two states
+            "Midtown, New York, NY",
+            # Words that name no place are no town before it.
+            "HQ - New York",
+            "Office, New York",
+            "Hybrid - New York",
         ),
-        # A source may send a country, a continent or several countries together.
-        untold=("Multiple Locations", "USA", "Canada; USA", "Yonkers, NY", "Springfield"),
+        untold=(
+            # A source may send a country, a continent or several countries together.
+            *("Multiple Locations", "USA", "Canada; USA", "Yonkers, NY", "Springfield"),
+            # A town in the state far more often than a part of the city of its name.
+            *("Syracuse, New York", "Ithaca, New York, USA", "Midtown, New York"),
+        ),
         elsewhere=(
             "Buffalo, NY",
             "New York Mills, MN",
@@ -456,8 +465,26 @@ CITIES = (
     City("Chennai, TN", near=("Chennai, India",), elsewhere=("Mumbai, India",)),
     City("Nashville, TN", untold=("Chennai, TN",), elsewhere=("Chennai, TN, India",)),
     City("Monterrey, NL", near=("Monterrey, Mexico",), elsewhere=("Amsterdam, NL",)),
-    City("Washington, DC", untold=("Bogotá, D.C.",), elsewhere=("Bogotá, D.C., Colombia",)),
-    City("Los Angeles, CA", elsewhere=("Lagos, LA", "Lagos, LA, Nigeria")),
+    City(
+        "Washington, DC",
+        near=("Capitol Hill, Washington, DC", "Georgetown, DC"),
+        untold=("Bogotá, D.C.", "Olympia, Washington", "Tacoma, Washington, United States"),
+        elsewhere=("Bogotá, D.C., Colombia",),
+    ),
+    City(
+        "Los Angeles, CA",
+        near=("Venice Beach, LA, CA",),
+        untold=("Baton Rouge, LA",),
+        elsewhere=("Lagos, LA", "Lagos, LA, Nigeria"),
+    ),
+    City(
+        "New York", near=("New York, NY",), untold=("Syracuse, New York", "Ithaca, New York, USA")
+    ),
+    City(
+        "Albany, New York",
+        near=("Albany, NY", "Albany, New York"),
+        untold=("New York, NY", "Yonkers, NY"),
+    ),
     City("Seattle, Washington", near=("Seattle, WA",), elsewhere=("Washington, DC",)),
     City("Berlin", near=("Berlin, Germany",), untold=("Germany", "Europe", "France; Germany")),
     City(

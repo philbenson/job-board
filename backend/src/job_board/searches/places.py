@@ -42,6 +42,9 @@ What this misses:
 - A state before the city, or one whose name is a city too, does not say which
   town it is: "DE - Newark" is Delaware and New York, and "Vancouver,
   Washington" is the Canadian city and the American capital.
+- To the rank, a part of New York, Washington or Los Angeles the list lacks is
+  elsewhere before the city's bare name: "Midtown, New York" reads as "Syracuse,
+  New York" does, as a town in the state. "Midtown, New York, NY" is the city.
 - A source may name no company, and the board's name stands in, run together. A
   company they would move for is known by it only when typed whole: "Acme" is
   not found in "acmerobotics", since no break says where a name ends.
@@ -63,12 +66,16 @@ type Meanings = tuple[Place, ...]
 class Offer:
     """One place a posting or a person names: every reading of it, and the names not read.
 
+    ``sure`` are the same places without a reading that only a state's name gives:
+    "Syracuse, New York" may be a part of the city, and most likely is not.
+
     ``alone`` are the cities it names with no state or country beside them, so
     that each may be another town of its name: "Newark", but not "Newark, NJ".
     """
 
     remote: bool
     places: tuple[Meanings, ...]
+    sure: tuple[Meanings, ...]
     unread: frozenset[str]
     alone: frozenset[str]
 
@@ -103,6 +110,8 @@ _LONGEST_STEP = 12
 _LONGEST_SHORT_FORM = 3
 # In a list it is the city as often as the state: "Boston, NY, SF".
 _NEW_YORK = "ny"
+# Read as a state, and all of it is one city: "Georgetown, DC" is in Washington.
+_DISTRICT = "DC"
 _COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
@@ -185,6 +194,16 @@ def _town(name: str, region: Meanings) -> Meanings:
     )
 
 
+def _names_a_state(meanings: Meanings) -> bool:
+    return any(place.state and not place.city for place in meanings)
+
+
+def _doubted(region: Meanings) -> Meanings:
+    """The cities a state's name also means, when a town ``NAMES`` lacks is just before it."""
+    other_towns = tuple(place for place in region if place.state != _DISTRICT)
+    return tuple(place for place in region if place.city) if _names_a_state(other_towns) else ()
+
+
 def _is_a_city(name: str) -> bool:
     """Whether every meaning of a listed name is a city: "Newark" is, "New York" is a state too."""
     return all(place.city for place in NAMES[name])
@@ -239,6 +258,7 @@ def _offer(text: str) -> Offer:
     places: list[Meanings] = []
     unread: list[str] = []
     alone: dict[int, str | None] = {}  # the city each place is, while no state is beside it
+    doubted: dict[int, Meanings] = {}  # what of each place only a state's name gives
     town: str | None = None  # the name just before, when it was not read
     for part in parts:
         # The city just before, while no state or country is beside it. One past
@@ -250,7 +270,9 @@ def _offer(text: str) -> Offer:
                 unread.append(name)
                 town, city = name, None
                 continue
+            doubt: Meanings = ()
             if town is not None:
+                doubt = _doubted(meanings)
                 meanings = _town(town, meanings)
                 town = None
             own = _in_its_own_region(city, name) if city is not None else ()
@@ -265,9 +287,16 @@ def _offer(text: str) -> Offer:
                 places.append(meanings)
                 city = name if _is_a_city(name) else None
             alone[len(places) - 1] = city
+            # "Midtown, New York, NY" is the city. A country after it settles nothing.
+            if doubt or _names_a_state(NAMES[name]):
+                doubted[len(places) - 1] = doubt
     return Offer(
         remote,
         tuple(places),
+        tuple(
+            tuple(place for place in meanings if place not in doubted.get(at, ()))
+            for at, meanings in enumerate(places)
+        ),
         frozenset(unread),
         frozenset(name for name in alone.values() if name is not None),
     )
@@ -431,7 +460,7 @@ def _cities(section: Places) -> list[_City]:
     found: list[_City] = []
     for part in (part for office in section.offices for part in _CHOICE.split(office.city)):
         offer = _offer(part)
-        places = tuple(place for meanings in offer.places for place in _city(meanings))
+        places = tuple(place for meanings in offer.sure for place in _city(meanings))
         areas = tuple(place for place in places if place.charted)
         if offer.unread and not areas:
             # A town ``NAMES`` lacks. Beside a country it reads as the country,
@@ -460,7 +489,7 @@ def _has_words(name: str, text: str) -> bool:
 
 
 def _is_near(city: _City, offered: Offer) -> bool:
-    named = [place for meanings in offered.places for place in meanings]
+    named = [place for meanings in offered.sure for place in meanings]
     if any(_is_in(place, other) for place in city.places for other in named):
         return True
     # "Boston Seaport, MA" is read as a town of its own: near by the city's
