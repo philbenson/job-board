@@ -14,7 +14,7 @@ const mostLinkedBoards = 200
 
 // linkedBoards reads the boards live links name and the settings do not, in the
 // order given, and reports whether the run itself held up: a board's own failure
-// is recorded and logged as a warning, and the last line counts them. Past
+// is recorded and logged as a warning, and one line counts them all. Past
 // mostLinkedBoards the rest are left for a later run, which takes them first,
 // with a warning that says how many.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
@@ -57,14 +57,14 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {
-		r.linksProblem(ctx, "boards links no longer name not read", err)
+		r.problem(ctx, "boards links no longer name not read", err)
 		return false
 	}
 	allClosed := true
 	for _, board := range notInSettings(left, sources) {
 		closed, err := r.closeLeftBoard(ctx, board)
 		if err != nil {
-			r.linksProblem(ctx, "board no link names any more not closed", err, "source", board.Source, "board", board.Board)
+			r.problem(ctx, "board no link names any more not closed", err, "source", board.Source, "board", board.Board)
 			allClosed = false
 			continue
 		}
@@ -83,9 +83,9 @@ func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (i
 	return r.Store.CloseLeftBoard(ctx, lock)
 }
 
-// linksProblem logs an error from the links' part of a run, which has no row in
-// fetch_runs, in the codes and details a board's failure has.
-func (r *Runner) linksProblem(ctx context.Context, message string, err error, about ...any) {
+// problem logs an error from a part of a run that has no row in fetch_runs, in
+// the codes and details a board's failure has.
+func (r *Runner) problem(ctx context.Context, message string, err error, about ...any) {
 	code := failure(ctx, err)
 	level := slog.LevelError
 	if code == FailureLocked { // expected while another run is going, but still a board not closed

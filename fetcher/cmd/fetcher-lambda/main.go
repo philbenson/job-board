@@ -22,7 +22,8 @@ import (
 )
 
 // A run ends this long before Lambda stops the function: time to roll back
-// the board in hand, record it as interrupted and close the connection.
+// the board in hand, record it as interrupted, close the postings that have
+// expired and close the connection.
 const timeToStop = 10 * time.Second
 
 func main() {

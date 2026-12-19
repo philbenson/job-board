@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/philbenson/job-board/fetcher/internal/posting"
+	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
 // jobs is a board of a source whose feed lists only its newest postings.
@@ -99,6 +100,60 @@ func TestAPostingWhoseExpiryHasPassedClosesWithoutAnAnswer(t *testing.T) {
 	}
 	if want := (Counts{Closed: 1}); counts != want {
 		t.Errorf("counts %+v, want %+v", counts, want)
+	}
+}
+
+func TestCloseExpiredKeepsTheDateOfAPostingAlreadyClosed(t *testing.T) {
+	j := recentBoard(t)
+	j.write(t, nothing, sample("1", "Data Engineer"), sample("2", "Product Designer"))
+	j.exec(t, "UPDATE postings SET expires_at = now() - interval '9 days'")
+	j.exec(t, "UPDATE postings SET closed_at = now() - interval '8 days' WHERE external_id = '1'")
+	before := rows(t, j.store, "jobicy", 2)
+
+	closed, err := j.store.CloseExpired(context.Background())
+
+	if err != nil || closed != 1 {
+		t.Errorf("CloseExpired gave %d and %v, want 1", closed, err)
+	}
+	after := rows(t, j.store, "jobicy", 2)
+	if !after[0].ClosedAt.Equal(*before[0].ClosedAt) {
+		t.Errorf("the posting closed on %s is now closed on %s", before[0].ClosedAt, after[0].ClosedAt)
+	}
+	if after[1].ClosedAt == nil || !after[1].LastSeenAt.Equal(before[1].LastSeenAt) {
+		t.Errorf("the other is %+v, want it closed and last seen as before", after[1])
+	}
+}
+
+// A rating being stored holds its posting this way until it commits.
+func TestCloseExpiredClosesAPostingBeingRated(t *testing.T) {
+	j := recentBoard(t)
+	j.write(t, nothing, sample("1", "Data Engineer"))
+	j.exec(t, "UPDATE postings SET expires_at = now() - interval '1 day'")
+	rating, err := pgx.Connect(context.Background(), testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rating.Close(context.Background()) })
+	if _, err := rating.Exec(context.Background(), "BEGIN; SELECT FROM postings FOR KEY SHARE"); err != nil {
+		t.Fatal(err)
+	}
+
+	if closed, err := j.store.CloseExpired(context.Background()); err != nil || closed != 1 {
+		t.Errorf("CloseExpired gave %d and %v, want 1", closed, err)
+	}
+}
+
+func TestAPostingItsFeedListsPastItsExpiryIsLeftClosedByEveryWrite(t *testing.T) {
+	j := recentBoard(t)
+	expired := sample("1", "Data Engineer")
+	passed := time.Now().Add(-time.Minute)
+	expired.ExpiresAt = &passed
+	for range 2 {
+		j.write(t, nothing, expired)
+
+		if closed, err := j.store.CloseExpired(context.Background()); err != nil || closed != 0 {
+			t.Errorf("CloseExpired gave %d and %v after the write, want nothing left to close", closed, err)
+		}
 	}
 }
 
