@@ -131,8 +131,9 @@ class Posting(Base):
     The fetcher writes this table: a posting is closed when a later fetch of
     its board no longer lists it, and reopened if it comes back. Jobicy lists
     only its newest jobs, so a posting of its closes when Jobicy says the job
-    is closed, when it expires, or once Jobicy has not known it for three days.
-    ``last_seen_at`` is when the source last listed it or said it was open.
+    is closed, when it expires, or when Jobicy does not know it and last said
+    it was open three days ago or more. ``last_seen_at`` is when the source
+    last listed it or said it was open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.duplicates``. PostgreSQL works it out on every write, so it
