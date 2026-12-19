@@ -326,6 +326,46 @@ describe('LinksPanel', () => {
     expect(addressInput()).toHaveValue(ADDRESS)
   })
 
+  it('says a removal failed though the list could not be refreshed either, and goes on saying it', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith()), broken, listed(linkWith())], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    fireEvent(document, new Event('visibilitychange'))
+    const refresh = await screen.findByText(NOT_REFRESHED)
+
+    await user.click(button(`Remove ${NUMBERED}`))
+
+    const removal = await screen.findByText(REMOVE_FAILED)
+    expect(refresh).toHaveTextContent(NOT_REFRESHED)
+    // Each in a line of its own, so neither is read out again when the other changes.
+    expect(removal).not.toBe(refresh)
+    expect(removal).toHaveAttribute('role', 'alert')
+
+    await user.click(button('Retry'))
+    await waitFor(() => {
+      expect(screen.queryByText(NOT_REFRESHED)).toBeNull()
+    })
+    expect(screen.getByText(REMOVE_FAILED)).toBe(removal)
+  })
+
+  it('stops saying a removal failed once a reading shows the job has gone', async () => {
+    const user = userEvent.setup()
+    const other = linkWith({ id: 3, external_id: '3003' })
+    service({ get: [listed(linkWith(), other), listed(other)], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    await user.click(button(`Remove ${NUMBERED}`))
+    expect(await screen.findByText(REMOVE_FAILED)).toBeVisible()
+
+    fireEvent(document, new Event('visibilitychange'))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: NUMBERED })).toBeNull()
+    })
+    expect(screen.queryByText(REMOVE_FAILED)).toBeNull()
+  })
+
   it('offers Retry when the list does not load, and still takes an address', async () => {
     const user = userEvent.setup()
     service({ get: [broken, listed(linkWith())] })
