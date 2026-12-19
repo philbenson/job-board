@@ -29,7 +29,7 @@ import (
 // Two things are no failure: a linked board that gives no usable answer, and a
 // board left alone because its source was asked too recently. Any other error
 // means no board was tried.
-var ErrBoardFailed = errors.New("at least one board failed: the log and fetch_runs say which, and why")
+var ErrBoardFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
 // Once reads the settings through getenv, then fetches every configured board
 // and every board only a pasted link names, once, with one line per board on
