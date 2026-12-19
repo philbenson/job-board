@@ -37,13 +37,14 @@ const PARTS: readonly { part: Part; label: string; counts: string }[] = [
   {
     part: 'place',
     label: 'Place',
-    // The backend compares names and holds no map, so the page says what that
-    // gets wrong where the weight is chosen.
+    // The backend has a list of cities and their areas, not a map, so the page
+    // says what that gets wrong where the weight is chosen.
     counts:
-      'Remote work, or an office in a city you named and few days in it. ' +
-      "Nearness is judged by the city's name, not by distance: an office in a suburb of your " +
-      'city, or one under another spelling of its name, does not count as near, and a city of ' +
-      'the same name elsewhere does.',
+      'Remote work, or an office in or around a city you named and few days in it. ' +
+      'Nearness is judged from a list of cities and their areas, not by distance: a suburb on ' +
+      'the list counts as much as the city, a smaller town that is not on it counts as ' +
+      'elsewhere, and a city of the same name in another state may count as near unless you ' +
+      'type the state after the city, as in "Portland, OR".',
   },
 ]
 

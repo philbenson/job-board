@@ -39,8 +39,8 @@ class LeadWeights(BaseModel):
     pay: Weight = Field(description="The posted pay against the person's floor and ask.")
     place: Weight = Field(
         description=(
-            "Remote work, or an office in a city the person named and few days in it. Nearness "
-            "is judged by the city's name, not by distance."
+            "Remote work, or an office in or around a city the person named and few days in it. "
+            "Nearness is judged from a list of cities and their areas, not by distance."
         )
     )
 
