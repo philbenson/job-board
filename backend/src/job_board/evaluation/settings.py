@@ -3,6 +3,7 @@
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from job_board.settings import LOOPBACK_HOSTS, DatabaseSettings, origin
 
@@ -21,16 +22,22 @@ def _given(value: SecretStr) -> SecretStr:
     return SecretStr(stripped)
 
 
-class EvaluationSettings(DatabaseSettings):
-    """What interviewing the made-up people needs: the database server, and the owner's own key.
+class AnthropicSettings(BaseSettings):
+    """What measuring the ratings needs, and all it needs: the owner's own key.
 
     The key is the one the model calls are paid with. It is never a person's
     saved key, which this command has no way to open.
     """
 
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
     anthropic_api_key: SecretStr
 
     _anthropic_key_given = field_validator("anthropic_api_key")(_given)
+
+
+class EvaluationSettings(DatabaseSettings, AnthropicSettings):
+    """What interviewing the made-up people needs: the database server besides."""
 
 
 class LangSmithRunSettings(EvaluationSettings):
