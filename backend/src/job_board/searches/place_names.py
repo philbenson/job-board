@@ -87,7 +87,12 @@ STATES: Mapping[str, str] = {
 
 @dataclass(frozen=True)
 class Metro:
-    """One metropolitan area: its name, then the names boards use for it, by state."""
+    """One metropolitan area: its name, then the names boards use for it, by state.
+
+    A state with no name is one the area reaches into, where no town is listed.
+    The city's name beside that state is still the city, and a town there is as
+    likely to be in the area as one in the city's own state.
+    """
 
     name: str
     names: Mapping[str, tuple[str, ...]]
@@ -133,8 +138,8 @@ METROS = (
             "MD": ("bethesda", "silver spring", "rockville"),
         },
     ),
-    Metro("boston", {"MA": ("boston", "cambridge", "somerville", "waltham")}),
-    Metro("chicago", {"IL": ("chicago", "evanston")}),
+    Metro("boston", {"MA": ("boston", "cambridge", "somerville", "waltham"), "NH": ()}),
+    Metro("chicago", {"IL": ("chicago", "evanston"), "IN": ()}),
     Metro("seattle", {"WA": ("seattle", "bellevue", "redmond", "kirkland")}),
     Metro("san diego", {"CA": ("san diego",)}),
     Metro("sacramento", {"CA": ("sacramento",)}),
@@ -155,18 +160,18 @@ METROS = (
     Metro("orlando", {"FL": ("orlando",)}),
     Metro("tampa", {"FL": ("tampa", "tampa bay", "st petersburg", "clearwater")}),
     Metro("jacksonville", {"FL": ("jacksonville",)}),
-    Metro("philadelphia", {"PA": ("philadelphia", "philly", "king of prussia")}),
+    Metro("philadelphia", {"PA": ("philadelphia", "philly", "king of prussia"), "NJ": ()}),
     Metro("pittsburgh", {"PA": ("pittsburgh",)}),
     Metro("baltimore", {"MD": ("baltimore",)}),
     Metro("richmond", {"VA": ("richmond",)}),
     Metro("norfolk", {"VA": ("norfolk", "virginia beach")}),
     Metro("raleigh", {"NC": ("raleigh", "durham", "chapel hill", "research triangle park")}),
-    Metro("charlotte", {"NC": ("charlotte",)}),
+    Metro("charlotte", {"NC": ("charlotte",), "SC": ()}),
     Metro("charleston", {"SC": ("charleston",)}),
     Metro("nashville", {"TN": ("nashville",)}),
-    Metro("memphis", {"TN": ("memphis",)}),
+    Metro("memphis", {"TN": ("memphis",), "MS": ()}),
     Metro("louisville", {"KY": ("louisville",)}),
-    Metro("cincinnati", {"OH": ("cincinnati",)}),
+    Metro("cincinnati", {"OH": ("cincinnati",), "KY": ()}),
     Metro("columbus", {"OH": ("columbus",)}),
     Metro("cleveland", {"OH": ("cleveland",)}),
     Metro("detroit", {"MI": ("detroit", "ann arbor")}),
@@ -175,7 +180,7 @@ METROS = (
     Metro("milwaukee", {"WI": ("milwaukee",)}),
     Metro("madison", {"WI": ("madison",)}),
     Metro("minneapolis", {"MN": ("minneapolis", "st paul", "saint paul", "twin cities")}),
-    Metro("st louis", {"MO": ("st louis", "saint louis")}),
+    Metro("st louis", {"MO": ("st louis", "saint louis"), "IL": ()}),
     Metro("kansas city", {"MO": ("kansas city",), "KS": ("kansas city", "overland park")}),
     Metro("omaha", {"NE": ("omaha",)}),
     Metro("des moines", {"IA": ("des moines",)}),
@@ -191,7 +196,7 @@ METROS = (
     Metro("reno", {"NV": ("reno",)}),
     Metro("albuquerque", {"NM": ("albuquerque",)}),
     Metro("boise", {"ID": ("boise",)}),
-    Metro("portland, oregon", {"OR": ("portland", "beaverton", "hillsboro")}),
+    Metro("portland, oregon", {"OR": ("portland", "beaverton", "hillsboro"), "WA": ()}),
     Metro("portland, maine", {"ME": ("portland",)}),
     Metro("spokane", {"WA": ("spokane",)}),
     Metro("honolulu", {"HI": ("honolulu",)}),

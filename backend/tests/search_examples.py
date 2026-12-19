@@ -391,8 +391,9 @@ CITIES = (
             "Boston, NY, SF",
             "Boston, Remote - TX",
             "Boston, Europe",
+            "Boston, NH",
         ),
-        untold=("Worcester, MA", "Massachusetts"),
+        untold=("Worcester, MA", "Massachusetts", "Nashua, NH"),
         elsewhere=("Denver, CO", "Cambridge, Ontario"),
     ),
     City(
@@ -405,7 +406,29 @@ CITIES = (
         near=("Brooklyn, NY", "New York, NY", "Brooklyn Navy Yard, NY"),
         elsewhere=("Brooklyn Park, MN",),
     ),
-    City("Chicago, Illinois", near=("Chicago, IL", "Evanston, IL"), untold=("Naperville, IL",)),
+    City(
+        "Chicago, Illinois",
+        near=("Chicago, IL", "Evanston, IL", "Chicago, IN"),
+        untold=("Naperville, IL", "Hammond, IN"),
+        elsewhere=("Indianapolis, IN",),
+    ),
+    # Areas across a state line: the city's name is near beside either state's, and
+    # a town the list lacks is untold in either.
+    City("Philadelphia, PA", near=("Philadelphia, NJ",), untold=("Camden, NJ",)),
+    City(
+        "Cincinnati, OH",
+        near=("Cincinnati, KY",),
+        untold=("Covington, KY",),
+        elsewhere=("Louisville, KY",),
+    ),
+    City("Covington, KY", near=("Covington, KY",), untold=("Cincinnati, OH",)),
+    City("Memphis, TN", near=("Memphis, MS",), untold=("Southaven, MS",)),
+    City(
+        "Charlotte, NC",
+        near=("Charlotte, SC",),
+        untold=("Fort Mill, SC",),
+        elsewhere=("Charleston, SC",),
+    ),
     City(
         "London, UK",
         near=(
@@ -496,7 +519,12 @@ CITIES = (
     City("SF", near=("San Francisco, CA", "Palo Alto, CA"), elsewhere=("Seattle, WA",)),
     City("San Jose, CA", near=("San Jose", "SF, TX"), elsewhere=("San Jose, Costa Rica",)),
     City("Montreal", near=("Montréal, QC",), elsewhere=("Toronto, ON",)),
-    City("St. Louis", near=("Saint Louis, MO", "St. Louis, MO"), elsewhere=("Austin, TX",)),
+    City(
+        "St. Louis",
+        near=("Saint Louis, MO", "St. Louis, MO", "St. Louis, IL"),
+        untold=("Belleville, IL",),
+        elsewhere=("Austin, TX", "Chicago, IL"),
+    ),
     City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City("Kansas City, MO", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City(
@@ -512,7 +540,19 @@ CITIES = (
         elsewhere=("Asheville, OH", "Boston, MA"),
     ),
     City("Winston-Salem", near=("Winston-Salem, NC", "Winston-Salem"), untold=("Salem, OR",)),
-    City("Portland, OR", near=("Portland Campus", "Portland"), elsewhere=("Portland, ME",)),
+    City("Portland", near=("Portland, OR", "Portland, ME", "Portland")),
+    City(
+        "Portland, OR",
+        near=("Portland Campus", "Portland", "Portland, WA"),
+        untold=("Vancouver, WA",),
+        elsewhere=("Portland, ME", "Vancouver, BC", "Seattle, WA"),
+    ),
+    City(
+        "Vancouver, WA",
+        near=("Vancouver, WA",),
+        untold=("Vancouver", "Portland, OR", "Seattle, WA"),
+        elsewhere=("Vancouver, BC", "Portland, ME"),
+    ),
 )
 
 # A company as a person listed it to move for, a posting's company or the name of

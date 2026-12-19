@@ -29,8 +29,9 @@ benefit of the doubt: a place that cannot be read is not near.
 What this misses:
 
 - A city in the same metropolitan area as the person's is kept however far
-  across it they live, and so is a smaller town in the same state that
-  ``place_names`` does not list. Days in the office are the scorer's to weigh.
+  across it they live, and so is a smaller town that ``place_names`` does not
+  list in any state the area lies in. Days in the office are the scorer's to
+  weigh.
 - A city the person typed that ``place_names`` does not know is compared by its
   name alone unless they typed its state or listed states they can work from.
 - Abroad, a country's regions read as the country, and a town not listed there
