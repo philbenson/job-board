@@ -144,7 +144,7 @@ export function LeadsPanel({ weightSaves = 0 }: { weightSaves?: number }) {
           aria-disabled={reading !== null}
           onClick={retry}
         >
-          Retry
+          Retry <span className="visually-hidden">leads</span>
         </button>
       )}
       {loaded !== null &&

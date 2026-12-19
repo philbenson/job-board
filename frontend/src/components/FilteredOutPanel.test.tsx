@@ -675,7 +675,7 @@ describe('the postings filtered out', () => {
     const user = await opened()
     expect(within(droppedPart()).getByRole('alert')).toHaveTextContent(DROPPED_NOT_LOADED)
 
-    const retry = within(droppedPart()).getByRole('button', { name: 'Retry' })
+    const retry = within(droppedPart()).getByRole('button', { name: 'Retry filtered-out postings' })
     await user.click(retry)
     await user.click(retry)
 
@@ -685,7 +685,7 @@ describe('the postings filtered out', () => {
     expect(within(droppedPart()).getByRole('status')).toHaveTextContent(LOADING_DROPPED)
     retried.send(postings(SALES))
     await settle()
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry filtered-out postings' })).toBeNull()
     expect(screen.getByRole('heading', { level: 3, name: 'Postings filtered out' })).toHaveFocus()
   })
 

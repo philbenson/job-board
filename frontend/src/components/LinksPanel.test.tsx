@@ -300,7 +300,7 @@ describe('LinksPanel', () => {
     render(<LinksPanel />)
     await screen.findByRole('list')
 
-    await user.click(button('Remove Harbour Engineer, Ottermere Example'))
+    await user.click(button('Remove Harbour Engineer, Ottermere Example, Remote'))
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Job removed')
@@ -342,7 +342,7 @@ describe('LinksPanel', () => {
     expect(removal).not.toBe(refresh)
     expect(removal).toHaveAttribute('role', 'alert')
 
-    await user.click(button('Retry'))
+    await user.click(button('Retry links'))
     await waitFor(() => {
       expect(screen.queryByText(NOT_REFRESHED)).toBeNull()
     })
@@ -392,6 +392,30 @@ describe('LinksPanel', () => {
     expect(addressInput()).toHaveValue(ADDRESS)
   })
 
+  it('names each Remove button by its place too, which may be all that differs', async () => {
+    service({
+      get: [
+        listed(
+          openLink({ location: 'New York' }),
+          { ...openLink({ location: 'London' }), id: 3 },
+          { ...openLink({ location: null }), id: 4 },
+        ),
+      ],
+    })
+
+    render(<LinksPanel />)
+
+    await screen.findByRole('list')
+    const names = screen
+      .getAllByRole('button', { name: /^Remove / })
+      .map((one) => one.getAttribute('aria-label'))
+    expect(names).toEqual([
+      'Remove Harbour Engineer, Ottermere Example, New York',
+      'Remove Harbour Engineer, Ottermere Example, London',
+      'Remove Harbour Engineer, Ottermere Example',
+    ])
+  })
+
   it('offers Retry when the list does not load, and still takes an address', async () => {
     const user = userEvent.setup()
     service({ get: [broken, listed(linkWith())] })
@@ -399,11 +423,11 @@ describe('LinksPanel', () => {
     expect(await screen.findByText(NOT_LOADED)).toBeVisible()
     expect(button('Add')).toHaveAttribute('aria-disabled', 'false')
 
-    await user.click(button('Retry'))
+    await user.click(button('Retry links'))
 
     expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
     expect(screen.queryByText(NOT_LOADED)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry links' })).toBeNull()
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 

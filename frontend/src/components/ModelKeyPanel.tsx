@@ -240,9 +240,9 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
               aria-disabled={held}
               onClick={openReplace}
             >
-              Replace
+              Replace <span className="visually-hidden">key</span>
             </button>
-          )}
+          )}{' '}
           <button
             type="button"
             aria-disabled={held}
@@ -250,7 +250,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
               void remove()
             }}
           >
-            Remove
+            Remove <span className="visually-hidden">key</span>
           </button>
         </>
       )}
@@ -271,7 +271,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
             />
           </label>{' '}
           <button type="submit" aria-disabled={held}>
-            Save
+            Save <span className="visually-hidden">key</span>
           </button>
           {usable && (
             <>
@@ -293,7 +293,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
             void readAgain()
           }}
         >
-          Try again
+          Try again <span className="visually-hidden">to load your model key</span>
         </button>
       )}
     </section>

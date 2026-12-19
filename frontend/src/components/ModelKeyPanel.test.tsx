@@ -156,7 +156,7 @@ describe('ModelKeyPanel', () => {
     expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
     expect(keyInput()).toHaveAttribute('type', 'password')
     expect(keyInput()).toHaveAttribute('autocomplete', 'off')
-    expectFree('Save')
+    expectFree('Save key')
     expect(screen.getByRole('status')).toHaveTextContent(/^$/)
     expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
     const [, init] = fetchMock.mock.calls[0]
@@ -171,8 +171,8 @@ describe('ModelKeyPanel', () => {
     render(<ModelKeyPanel />)
 
     expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Replace key' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove key' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
   })
 
@@ -205,7 +205,7 @@ describe('ModelKeyPanel', () => {
       expect(
         said.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
-      expect(button('Replace')).toBeInTheDocument()
+      expect(button('Replace key')).toBeInTheDocument()
     },
   )
 
@@ -225,9 +225,9 @@ describe('ModelKeyPanel', () => {
     render(<ModelKeyPanel />)
     expect(await screen.findByText(sentence)).toBeInTheDocument()
 
-    await user.click(button('Replace'))
+    await user.click(button('Replace key'))
     await user.type(keyInput(), KEY)
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(screen.queryByText(sentence)).not.toBeInTheDocument()
@@ -245,9 +245,9 @@ describe('ModelKeyPanel', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(SAVED_LINE)).not.toBeInTheDocument()
     expect(keyInput()).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Replace' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save key' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Replace key' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove key' })).toBeInTheDocument()
   })
 
   it.each([
@@ -260,7 +260,7 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(READ_FAILED)).toBeInTheDocument()
     expect(screen.queryByText(NONE_SAVED)).not.toBeInTheDocument()
-    expect(button('Try again')).toBeInTheDocument()
+    expect(button('Try again to load your model key')).toBeInTheDocument()
   })
 
   it.each([
@@ -277,7 +277,7 @@ describe('ModelKeyPanel', () => {
       </>,
     )
     await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
     const words = screen.getByRole('textbox', { name: 'Words' })
     await user.type(words, 'mark')
 
@@ -304,13 +304,13 @@ describe('ModelKeyPanel', () => {
     const status = screen.getByRole('status')
     expect(await screen.findByText(READ_FAILED)).toBe(alert)
 
-    await user.click(button('Try again'))
+    await user.click(button('Try again to load your model key'))
 
     expect(status).toHaveTextContent(LOADING)
     expect(alert).toHaveTextContent(/^$/)
-    expectHeld('Try again')
-    expect(button('Try again')).toHaveFocus()
-    await user.click(button('Try again'))
+    expectHeld('Try again to load your model key')
+    expect(button('Try again to load your model key')).toHaveFocus()
+    await user.click(button('Try again to load your model key'))
     expect(callsWith(fetchMock, 'GET')).toHaveLength(2)
 
     await act(async () => {
@@ -319,8 +319,8 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
     expect(status).toHaveTextContent(/^$/)
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-    expect(button('Replace')).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Try again to load your model key' })).not.toBeInTheDocument()
+    expect(button('Replace key')).toHaveFocus()
   })
 
   it('keeps Try again and its focus when the read fails again', async () => {
@@ -330,16 +330,16 @@ describe('ModelKeyPanel', () => {
     const alert = screen.getByRole('alert')
     expect(await screen.findByText(READ_FAILED)).toBe(alert)
 
-    await user.click(button('Try again'))
+    await user.click(button('Try again to load your model key'))
 
     await waitFor(() => {
       expect(callsWith(fetchMock, 'GET')).toHaveLength(2)
     })
     await waitFor(() => {
-      expectFree('Try again')
+      expectFree('Try again to load your model key')
     })
     expect(alert).toHaveTextContent(READ_FAILED)
-    expect(button('Try again')).toHaveFocus()
+    expect(button('Try again to load your model key')).toHaveFocus()
   })
 
   it('says the key could not be loaded when Clerk has no session token', async () => {
@@ -361,10 +361,10 @@ describe('ModelKeyPanel', () => {
     const typed = await screen.findByLabelText('Anthropic API key')
     await user.type(typed, KEY)
 
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
 
     expect(status).toHaveTextContent(CHECKING)
-    expectHeld('Save')
+    expectHeld('Save key')
     expect(typed).toHaveAttribute('readonly')
     const [[, init]] = callsWith(fetchMock, 'PUT')
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -382,7 +382,7 @@ describe('ModelKeyPanel', () => {
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(status).toHaveTextContent(/^$/)
     expect(typed).not.toBeInTheDocument()
-    expect(button('Replace')).toHaveFocus() // Save left the page with the form
+    expect(button('Replace key')).toHaveFocus() // Save left the page with the form
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
   })
@@ -391,16 +391,16 @@ describe('ModelKeyPanel', () => {
     const fetchMock = service({ get: () => answer(200, SAVED), put: later().reply })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
-    await user.click(await screen.findByRole('button', { name: 'Replace' }))
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
     await user.type(keyInput(), KEY)
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
 
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
     await user.type(keyInput(), '{Enter}')
-    await user.click(button('Remove'))
+    await user.click(button('Remove key'))
 
-    expectHeld('Save')
-    expectHeld('Remove')
+    expectHeld('Save key')
+    expectHeld('Remove key')
     expect(callsWith(fetchMock, 'PUT')).toHaveLength(1)
     expect(callsWith(fetchMock, 'DELETE')).toHaveLength(0)
   })
@@ -436,11 +436,11 @@ describe('ModelKeyPanel', () => {
       const alert = screen.getByRole('alert')
       await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
 
-      await user.click(button('Save'))
+      await user.click(button('Save key'))
 
       expect(await screen.findByText(detail)).toBe(alert)
       expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
-      expectFree('Save')
+      expectFree('Save key')
       expect(keyInput()).not.toHaveAttribute('readonly')
       expect(keyInput()).toHaveFocus()
     },
@@ -455,10 +455,10 @@ describe('ModelKeyPanel', () => {
     render(<ModelKeyPanel />)
     await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
 
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
 
     expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
-    expectFree('Save')
+    expectFree('Save key')
     expect(keyInput()).toHaveFocus()
   })
 
@@ -469,13 +469,13 @@ describe('ModelKeyPanel', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
     fireEvent.change(keyInput(), { target: { value: KEY } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }))
     await act(() => vi.advanceTimersByTimeAsync(29_999))
     expect(screen.getByText(CHECKING)).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(1))
 
     expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument()
-    expectFree('Save')
+    expectFree('Save key')
   })
 
   it('removes the key without asking, says so, then offers the form with focus in it', async () => {
@@ -485,13 +485,13 @@ describe('ModelKeyPanel', () => {
     render(<ModelKeyPanel />)
     const status = screen.getByRole('status')
 
-    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
 
     expect(status).toHaveTextContent(REMOVING)
-    expectHeld('Remove')
-    expectHeld('Replace')
-    await user.click(button('Remove'))
-    await user.click(button('Replace'))
+    expectHeld('Remove key')
+    expectHeld('Replace key')
+    await user.click(button('Remove key'))
+    await user.click(button('Replace key'))
     expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
 
     await act(async () => {
@@ -511,7 +511,7 @@ describe('ModelKeyPanel', () => {
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
 
-    await user.click(await screen.findByRole('button', { name: 'Replace' }))
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
 
     expect(keyInput()).toHaveFocus()
   })
@@ -520,14 +520,14 @@ describe('ModelKeyPanel', () => {
     const fetchMock = service({ get: () => answer(200, SAVED) })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
-    await user.click(await screen.findByRole('button', { name: 'Replace' }))
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
     await user.type(keyInput(), KEY)
 
     await user.click(button('Cancel'))
 
     expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
     expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
-    expect(button('Replace')).toHaveFocus()
+    expect(button('Replace key')).toHaveFocus()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -544,10 +544,10 @@ describe('ModelKeyPanel', () => {
     service({ get: () => answer(200, SAVED), delete: noContent })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
-    await user.click(await screen.findByRole('button', { name: 'Replace' }))
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
     await user.type(keyInput(), KEY)
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove key' }))
 
     expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
     expect(keyInput()).toHaveValue('')
@@ -561,7 +561,7 @@ describe('ModelKeyPanel', () => {
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
 
-    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
 
     expect(await screen.findByText(REMOVE_FAILED)).toBeInTheDocument()
     expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
@@ -585,12 +585,12 @@ describe('ModelKeyPanel', () => {
     render(<ModelKeyPanel onChange={onChange} />)
     await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
 
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
     expect(await screen.findByText('Anthropic did not accept that key.')).toBeInTheDocument()
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
     expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
-    await user.click(button('Save'))
+    await user.click(button('Save key'))
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -609,10 +609,10 @@ describe('ModelKeyPanel', () => {
     const user = userEvent.setup()
     render(<ModelKeyPanel onChange={onChange} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
     expect(await screen.findByText(REMOVE_FAILED)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
-    await user.click(button('Remove'))
+    await user.click(button('Remove key'))
 
     expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -627,7 +627,7 @@ describe('ModelKeyPanel', () => {
     await user.tab()
     expect(keyInput()).toHaveFocus()
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Save key' })).toHaveFocus()
   })
 
   it('reaches Replace and Remove by Tab when a key is saved', async () => {
@@ -637,9 +637,9 @@ describe('ModelKeyPanel', () => {
     await screen.findByText(SAVED_LINE)
 
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Replace' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Replace key' })).toHaveFocus()
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Remove' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Remove key' })).toHaveFocus()
   })
 })
 

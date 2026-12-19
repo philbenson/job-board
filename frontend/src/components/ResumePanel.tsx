@@ -231,7 +231,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               void upload()
             }}
           >
-            {loading.resume === null ? 'Upload' : 'Replace'}
+            {loading.resume === null ? 'Upload' : 'Replace'}{' '}
+            <span className="visually-hidden">resume</span>
           </button>
           {loading.resume !== null && (
             <>
@@ -243,7 +244,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
                   void remove()
                 }}
               >
-                Remove
+                Remove <span className="visually-hidden">resume</span>
               </button>
             </>
           )}

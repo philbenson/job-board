@@ -80,7 +80,7 @@ async function type(user: ReturnType<typeof userEvent.setup>, name: string, text
   }
 }
 
-const save = () => screen.getByRole('button', { name: 'Save' })
+const save = () => screen.getByRole('button', { name: 'Save weights' })
 const useDefaults = () => screen.getByRole('button', { name: 'Use the defaults' })
 
 function showPage(state: DocumentVisibilityState): void {
@@ -397,7 +397,7 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
     expect(await screen.findByText(NOT_LOADED)).toBe(screen.getByRole('alert'))
     expect(screen.queryByRole('textbox')).toBeNull()
-    const retry = screen.getByRole('button', { name: 'Retry' })
+    const retry = screen.getByRole('button', { name: 'Retry weights' })
 
     await user.click(retry)
 
@@ -413,7 +413,7 @@ describe('LeadWeightsPanel', () => {
     })
 
     expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '30', Place: '20' })
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry weights' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'How your leads are ranked' })).toHaveFocus()
   })
 
@@ -556,7 +556,7 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
     await screen.findByText(NOT_LOADED)
     act(() => {
-      screen.getByRole('button', { name: 'Retry' }).focus()
+      screen.getByRole('button', { name: 'Retry weights' }).focus()
     })
 
     showPage('visible')

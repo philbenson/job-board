@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FilterWordsBody } from '../api/filters.ts'
 import type { Lead, LeadsBody } from '../api/leads.ts'
 import type { LeadWeightsBody } from '../api/leadWeights.ts'
 import type { SavedModelKeyBody } from '../api/modelKey.ts'
@@ -15,6 +16,7 @@ import {
   interviewWith,
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
+import { linksAnswer, openLink } from '../test/linkAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
 import { Account } from './Account.tsx'
 
@@ -48,7 +50,8 @@ function json(
     | ResumeTextBody
     | ProfileBody
     | LeadWeightsBody
-    | LeadsBody,
+    | LeadsBody
+    | FilterWordsBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -99,6 +102,42 @@ function stubPage(
     (url, init) => {
       const reply = others[`${init?.method ?? 'GET'} ${url}`]
       return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+    },
+  )
+}
+
+/** Every part of the page with something to show, so its buttons are all there. */
+function stubFullPage() {
+  const weights = { fit: 35, newness: 25, pay: 15, place: 15 }
+  const text = 'Avery Example\nStaff Engineer, Example Widgets'
+  return stubInterviewService(
+    { read: () => interviewAnswer(200, interviewWith({ status: 'finished' })) },
+    (url) => {
+      switch (url) {
+        case '/api/model-key':
+          return json(200, {
+            provider: 'anthropic',
+            last_four: 'wxyz',
+            checked_at: '2026-11-07T12:00:00Z',
+            usable: true,
+            failure: null,
+            failed_at: null,
+          })
+        case '/api/resume':
+          return json(200, { resume: { size_bytes: 52_000, uploaded_at: UPLOADED_AT } })
+        case '/api/resume/text':
+          return json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: null })
+        case '/api/profile':
+          return json(200, profileWith(['Designer']))
+        case '/api/lead-weights':
+          return json(200, { weights, defaults: weights })
+        case '/api/links':
+          return linksAnswer(200, { links: [openLink()] })
+        case '/api/filters/words':
+          return json(200, { words: ['sales'] })
+        default:
+          return new Promise<Response>(() => {})
+      }
     },
   )
 }
@@ -187,7 +226,7 @@ describe('Account', () => {
     expect(await within(interview).findByText(NEEDS_KEY)).toBeVisible()
     await user.type(screen.getByLabelText('Anthropic API key'), 'sk-ant-api03-placeholder-wxyz')
 
-    await user.click(within(screen.getByRole('region', { name: 'Model key' })).getByRole('button', { name: 'Save' }))
+    await user.click(within(screen.getByRole('region', { name: 'Model key' })).getByRole('button', { name: 'Save key' }))
 
     expect(await within(interview).findByRole('button', { name: 'Start the interview' })).toBeVisible()
     expect(within(interview).queryByText(NEEDS_KEY)).toBeNull()
@@ -212,7 +251,7 @@ describe('Account', () => {
     const check = await screen.findByRole('region', { name: 'Resume text' })
     await within(check).findByLabelText("Your resume's text")
 
-    await user.click(within(check).getByRole('button', { name: 'Save' }))
+    await user.click(within(check).getByRole('button', { name: 'Save text' }))
 
     expect(await within(interview).findByRole('button', { name: 'Start the interview' })).toBeVisible()
     expect(within(interview).queryByText(NEEDS_TEXT)).toBeNull()
@@ -282,13 +321,52 @@ describe('Account', () => {
     expect(titles()).toEqual(['Platform Lead', 'Staff Engineer'])
     expect(leadsReads).toBe(1)
 
-    await user.click(await within(ranked).findByRole('button', { name: 'Save' }))
+    await user.click(await within(ranked).findByRole('button', { name: 'Save weights' }))
     await within(ranked).findByText('Weights saved')
 
     await vi.waitFor(() => {
       expect(titles()).toEqual(['Staff Engineer', 'Platform Lead'])
     })
     expect(leadsReads).toBe(2)
+  })
+
+  it('gives no two buttons the same name, whether every part loaded or none did', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const names = () =>
+      screen
+        .getAllByRole('button')
+        .map((one) => one.getAttribute('aria-label') ?? one.textContent)
+        .toSorted()
+    stubFullPage()
+    const { unmount } = render(<Account />)
+    await screen.findByLabelText("Your resume's text")
+    expect(names()).toEqual([...new Set(names())])
+    unmount()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{"detail":"down"}', { status: 500 }))),
+    )
+    render(<Account />)
+    await screen.findByText('Could not load your links.')
+    expect(names()).toEqual([...new Set(names())])
+  })
+
+  it('leaves a space between two buttons that stand side by side', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    stubFullPage()
+    render(<Account />)
+    await user.click(await screen.findByRole('button', { name: 'Delete the conversation' }))
+
+    const touching = screen
+      .getAllByRole('button')
+      .filter((one) => one.nextSibling instanceof HTMLButtonElement)
+      .map((one) => one.textContent)
+
+    expect(touching).toEqual([])
   })
 
   it('shows no target titles, no leads and no links when signed out', () => {

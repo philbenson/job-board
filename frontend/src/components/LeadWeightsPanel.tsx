@@ -248,7 +248,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
             />
           ))}
           <button type="submit" aria-disabled={held}>
-            Save
+            Save <span className="visually-hidden">weights</span>
           </button>{' '}
           <button
             type="button"
@@ -267,7 +267,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
       <p role="alert">{problem}</p>
       {typed === null && busy !== 'loading' && (
         <button ref={retryButton} type="button" aria-disabled={held} onClick={retry}>
-          Retry
+          Retry <span className="visually-hidden">weights</span>
         </button>
       )}
     </section>

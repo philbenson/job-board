@@ -292,7 +292,7 @@ export function LinksPanel() {
           aria-disabled={reading !== null}
           onClick={retry}
         >
-          Retry
+          Retry <span className="visually-hidden">links</span>
         </button>
       )}
       {links !== null &&
@@ -361,13 +361,22 @@ function LinkItem({
       <button
         type="button"
         aria-disabled={held}
-        aria-label={`Remove ${posting === null ? numberedName(link) : `${posting.title}, ${posting.company}`}`}
+        aria-label={`Remove ${spokenName(link)}`}
         onClick={onRemove}
       >
         Remove
       </button>
     </li>
   )
+}
+
+// Title, company and place: one company may list a title in several places, and
+// a screen reader's list of buttons shows nothing but their names.
+function spokenName(link: Link): string {
+  const { posting } = link
+  return posting === null
+    ? numberedName(link)
+    : [posting.title, posting.company, posting.location].filter(Boolean).join(', ')
 }
 
 // What a job is called while no board has given its title.

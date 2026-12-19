@@ -115,7 +115,7 @@ export function DroppedPostings() {
           aria-disabled={reading !== null}
           onClick={retry}
         >
-          Retry
+          Retry <span className="visually-hidden">filtered-out postings</span>
         </button>
       )}
       {dropped !== null &&

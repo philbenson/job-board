@@ -395,7 +395,7 @@ describe('LeadsPanel', () => {
     render(<LeadsPanel />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(NOT_LOADED)
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await user.click(screen.getByRole('button', { name: 'Retry leads' }))
     expect(screen.getByRole('status')).toHaveTextContent(LOADING)
     expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
     retried.send(leads(PLATFORM_LEAD))
@@ -416,11 +416,11 @@ describe('LeadsPanel', () => {
 
     render(<LeadsPanel />)
     expect(await screen.findByRole('alert')).toHaveTextContent(NOT_LOADED)
-    const retry = screen.getByRole('button', { name: 'Retry' })
+    const retry = screen.getByRole('button', { name: 'Retry leads' })
     await user.click(retry)
     await settle()
 
-    expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry)
+    expect(screen.getByRole('button', { name: 'Retry leads' })).toBe(retry)
     expect(retry).toHaveFocus()
     expect(retry).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('status')).toHaveTextContent(LOADING)
@@ -432,7 +432,7 @@ describe('LeadsPanel', () => {
     retried.send(answer(503, { detail: 'down' }))
     await settle()
     expect(screen.getByRole('alert')).toHaveTextContent(NOT_LOADED)
-    expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry)
+    expect(screen.getByRole('button', { name: 'Retry leads' })).toBe(retry)
     expect(retry).toHaveFocus()
     expect(retry).toHaveAttribute('aria-disabled', 'false')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
@@ -477,12 +477,12 @@ describe('LeadsPanel', () => {
         .compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(alert.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await user.click(screen.getByRole('button', { name: 'Retry leads' }))
     await settle()
 
     expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry leads' })).not.toBeInTheDocument()
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { level: 2, name: 'Your leads' }),
     )
@@ -497,13 +497,13 @@ describe('LeadsPanel', () => {
     render(<LeadsPanel />)
     expect(await screen.findByRole('alert')).toHaveTextContent(NOT_LOADED)
     act(() => {
-      screen.getByRole('button', { name: 'Retry' }).focus()
+      screen.getByRole('button', { name: 'Retry leads' }).focus()
     })
     showPage('visible')
     await settle()
 
     expect(titlesShown(await shownLeads())).toEqual(['Platform Lead'])
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry leads' })).not.toBeInTheDocument()
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { level: 2, name: 'Your leads' }),
     )
@@ -530,7 +530,7 @@ describe('LeadsPanel', () => {
     await settle()
 
     expect(titlesShown(await shownLeads())).toEqual(['Platform Lead'])
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry leads' })).not.toBeInTheDocument()
     expect(elsewhere).toHaveFocus()
   })
 
@@ -614,7 +614,7 @@ describe('LeadsPanel', () => {
     expect(fetchMock.mock.calls[1]?.[1]?.signal?.aborted).toBe(true)
     expect(titlesShown(await shownLeads())).toEqual(['Platform Lead'])
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry leads' })).not.toBeInTheDocument()
     stale.send(leads(PLATFORM_LEAD))
     newest.send(leads(STAFF_ENGINEER))
     await settle()

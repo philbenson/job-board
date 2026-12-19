@@ -618,7 +618,7 @@ export function InterviewPanel({
               }}
             >
               Delete it
-            </button>
+            </button>{' '}
             <button
               ref={keepButton}
               type="button"
