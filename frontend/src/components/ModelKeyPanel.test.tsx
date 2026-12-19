@@ -408,7 +408,7 @@ describe('ModelKeyPanel', () => {
   it.each([
     [422, 'malformed', 'That does not look like an Anthropic API key.'],
     [422, 'rejected', 'Anthropic did not accept that key.'],
-    [422, 'not-permitted', 'That key cannot use the model this app runs.'],
+    [422, 'not-permitted', 'That key cannot use claude-opus-5-5, the model this app runs.'],
     [
       503,
       'unavailable',
@@ -422,7 +422,7 @@ describe('ModelKeyPanel', () => {
     [
       429,
       'too-many-checks',
-      'You have checked too many keys in the last hour. Try again later.',
+      'You have checked a key 10 times in the last hour, the most allowed. Try again later.',
     ],
   ] as const)(
     'shows the backend sentence for a %i %s refusal',

@@ -389,20 +389,25 @@ describe('InterviewPanel', () => {
       expect(within(panel()).getByText('40 of 40 model calls used')).toBeVisible()
     })
 
-    it('says why the last turn failed in the alert line', async () => {
+    it.each([
+      [
+        'no-credit',
+        'Your Anthropic account is out of credit, or has reached a spending limit you set.',
+      ],
+      [
+        'not-permitted',
+        'Your key is not allowed to use this model. Save another key above, or save this one again to see which model it needs.',
+      ],
+    ] as const)('says in the alert line why the last turn failed: %s', async (failure, sentence) => {
       stubInterviewService({
         read: always(
-          interviewWith({ status: 'failed', failure: 'no-credit', entries: CONVERSATION.slice(0, 3) }),
+          interviewWith({ status: 'failed', failure, entries: CONVERSATION.slice(0, 3) }),
         ),
       })
 
       render(<InterviewPanel />)
 
-      expect(
-        await screen.findByText(
-          'Your Anthropic account is out of credit, or has reached a spending limit you set.',
-        ),
-      ).toBe(alertLine())
+      expect(await screen.findByText(sentence)).toBe(alertLine())
       expect(lines()).toHaveLength(3)
       expect(screen.queryByLabelText('Your answer')).toBeNull()
     })

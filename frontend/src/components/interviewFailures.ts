@@ -10,7 +10,10 @@ export const FAILURE_SENTENCES: Record<FailureCode, string> = {
   'timed-out': 'Anthropic took too long to answer.',
   'connection-error': 'Could not reach Anthropic.',
   rejected: 'Anthropic did not accept your key. Save a working key above.',
-  'not-permitted': 'Your key is not allowed to use this model.',
+  // The page does not hold the model's name; a key refused as it is saved is
+  // told it by the service.
+  'not-permitted':
+    'Your key is not allowed to use this model. Save another key above, or save this one again to see which model it needs.',
   'model-not-found': 'Anthropic no longer offers the model the interviewer uses.',
   'no-credit': 'Your Anthropic account is out of credit, or has reached a spending limit you set.',
   'rate-limited': 'Anthropic is limiting requests on your key. Wait a minute.',

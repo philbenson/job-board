@@ -21,21 +21,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.app import create_app
 from job_board.database import get_session
 from job_board.logging_setup import LOGGER_NAME
-from job_board.model_key.check import CheckOutcome, get_key_checker
+from job_board.model_key.check import CHECK_MODEL, CheckOutcome, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.sealing import open_sealed, seal
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
 REJECTED = "Anthropic did not accept that key."
-NOT_PERMITTED = "That key cannot use the model this app runs."
+NOT_PERMITTED = f"That key cannot use {CHECK_MODEL}, the model this app runs."
 UNAVAILABLE = (
     "Anthropic did not confirm the key, so nothing was saved. Try again later; "
     "if it keeps happening, check the key's limits in the Claude Console."
 )
 MALFORMED = "That does not look like an Anthropic API key."
 CHECK_RUNNING = "A check of your key is already running. Wait for it to finish."
-TOO_MANY_CHECKS = "You have checked too many keys in the last hour. Try again later."
+TOO_MANY_CHECKS = (
+    f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
+    "Try again later."
+)
 
 
 def fake_key() -> str:
