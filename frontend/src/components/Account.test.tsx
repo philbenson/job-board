@@ -157,7 +157,7 @@ describe('Account', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows the target titles and the leads beside the sign-in check when signed in', () => {
+  it('shows the profile and the leads beside the sign-in check when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -369,7 +369,7 @@ describe('Account', () => {
     expect(touching).toEqual([])
   })
 
-  it('shows no target titles, no leads and no links when signed out', () => {
+  it('shows no profile, no leads, no links and nothing filtered out when signed out', () => {
     clerk.signedIn = false
 
     render(<Account />)

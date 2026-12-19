@@ -444,15 +444,24 @@ describe('LinksPanel', () => {
     expect(screen.getByText('Harbour Engineer')).toBeVisible()
   })
 
-  it('gives up its requests when it goes', async () => {
-    const fetchMock = service({})
+  it.each(['GET', 'POST', 'DELETE'])('gives up a %s still out when it goes', async (method) => {
+    const user = userEvent.setup()
+    const fetchMock = service(method === 'GET' ? {} : { get: [listed(openLink())] })
     const { unmount } = render(<LinksPanel />)
+    if (method === 'POST') {
+      await screen.findByRole('listitem')
+      await add(user)
+    } else if (method === 'DELETE') {
+      await user.click(await screen.findByRole('button', { name: /^Remove/ }))
+    }
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled()
+      expect(callsWith(fetchMock, method)).toHaveLength(1)
     })
+    const signal = callsWith(fetchMock, method)[0][1]?.signal
+    expect(signal?.aborted).toBe(false)
 
     unmount()
 
-    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+    expect(signal?.aborted).toBe(true)
   })
 })

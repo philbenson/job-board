@@ -150,10 +150,18 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
 
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 39% of the overall mark\./)
-    expect(input('Newness')).toHaveAccessibleDescription(/About 28% of the overall mark\./)
-    expect(input('Pay')).toHaveAccessibleDescription(/About 17% of the overall mark\./)
-    expect(input('Place')).toHaveAccessibleDescription(/About 17% of the overall mark\./)
+    expect(input('Fit')).toHaveAccessibleDescription(
+      'About 39% of the overall mark. How well the posting fits your profile.',
+    )
+    expect(input('Newness')).toHaveAccessibleDescription(
+      'About 28% of the overall mark. How recently the posting was first published.',
+    )
+    expect(input('Pay')).toHaveAccessibleDescription(
+      'About 17% of the overall mark. The posted pay against the lowest you would take and what you would ask for.',
+    )
+    expect(input('Place')).toHaveAccessibleDescription(
+      /^About 17% of the overall mark\. Remote work, or an office in a city you named and few days in it\./,
+    )
   })
 
   it('says beside the place weight that nearness is judged by name, and what that misses', async () => {

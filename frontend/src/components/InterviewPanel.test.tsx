@@ -1587,7 +1587,7 @@ describe('InterviewPanel', () => {
       expect(onSaved).toHaveBeenCalledTimes(1)
     })
 
-    it('tells the page of saves made after the conversation was deleted and started again', async () => {
+    it('tells the page of saves made after the conversation was deleted and a new one begun', async () => {
       const onSaved = vi.fn()
       let reads = 0
       stubInterviewService({
