@@ -13,7 +13,6 @@ and this repository is public, so a file inside a copy of the repository is
 refused unread. The one exception is the invented set the repository holds.
 """
 
-from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -31,12 +30,16 @@ _PACKAGE = Path("backend/src/job_board")  # what a copy of the repository holds,
 _RULE_PREFIX = "Value error, "  # what pydantic puts before a rule's own words
 
 
-class UnusableFile(Exception):
-    """The file was not read, or breaks its rules: every reason, one to a line."""
+class CannotStart(Exception):
+    """A run that would send nothing, with every reason why not."""
 
-    def __init__(self, faults: list[str]) -> None:
-        super().__init__("; ".join(faults))
-        self.faults = faults
+    def __init__(self, reasons: list[str]) -> None:
+        super().__init__("; ".join(reasons))
+        self.reasons = reasons
+
+
+class UnusableFile(CannotStart):
+    """The file was not read, or breaks its rules."""
 
 
 class _Strict(BaseModel):
@@ -123,7 +126,7 @@ class LabeledPosting(_Strict):
 
 
 class LabeledSet(_Strict):
-    """One person's profile, and the postings they have labeled."""
+    """One person's profile, the words they ruled out of a title, and the postings they labeled."""
 
     about: str | None = None  # printed above the figures
     profile: Profile = Field(repr=False)
@@ -137,9 +140,14 @@ class LabeledSet(_Strict):
             raise ValueError("must have a target title: nobody is rated for without one")
         return profile
 
-    @cached_property
+    @property
     def own_words(self) -> tuple[str, ...]:
         return tuple(self.filter_words.words) if self.filter_words else ()
+
+    @property
+    def numbered(self) -> list[tuple[int, LabeledPosting]]:
+        """Each posting with its number, counted from 1, by which every line names it."""
+        return list(enumerate(self.postings, 1))
 
 
 def _where(place: tuple[int | str, ...]) -> str:

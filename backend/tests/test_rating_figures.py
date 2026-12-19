@@ -85,11 +85,14 @@ def test_how_far_the_ratings_of_one_posting_move_between_runs() -> None:
         rated(2, 2, 1, 20, run=1),
         rated(2, 2, 3, None, run=2),
         rated(2, 2, 2, 30, run=3),
+        # Rated twice, with a fit only once: a score to compare and no fit.
+        rated(4, 5, 5, 90, run=1),
+        rated(4, 5, 5, None, run=2),
         # Rated once only, so nothing to compare.
         rated(3, 3, 3, 50),
     ]
     assert moved(table) == Moved(
-        same_score=Share(1, 2), furthest_score=2, mean_fit=11, furthest_fit=12
+        same_score=Share(2, 3), furthest_score=2, with_two_fits=2, mean_fit=11, furthest_fit=12
     )
 
 

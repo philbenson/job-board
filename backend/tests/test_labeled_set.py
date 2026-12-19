@@ -45,7 +45,7 @@ def read(folder: Path, content: object) -> LabeledSet:
 def faults(folder: Path, content: object) -> list[str]:
     with pytest.raises(UnusableFile) as refused:
         read(folder, content)
-    return refused.value.faults
+    return refused.value.reasons
 
 
 def test_a_file_reads_as_the_postings_columns_and_their_labels(tmp_path: Path) -> None:
@@ -98,6 +98,10 @@ def test_a_file_reads_as_the_postings_columns_and_their_labels(tmp_path: Path) -
             {"stated_pay": {"low": 2, "high": 1}},
             "posting 2: stated_pay: low must not be above high",
         ),
+        (
+            {"stated_pay": {"low": 0, "high": 1}},
+            "posting 2: stated_pay.low: Input should be greater than or equal to 1",
+        ),
         ({"stated_pay": {"low": 2}}, "posting 2: stated_pay.high: Field required"),
         ({"lable": 4}, "posting 2: lable: Extra inputs are not permitted"),
     ],
@@ -118,6 +122,7 @@ def test_a_posting_must_say_even_that_a_column_is_empty(tmp_path: Path, name: st
 @pytest.mark.parametrize(
     ("changes", "fault"),
     [
+        ({"labels": []}, "labels: Extra inputs are not permitted"),
         ({"postings": []}, "postings: List should have at least 1 item"),
         ({"profile": {}}, "profile: must have a target title"),
         (
@@ -130,7 +135,14 @@ def test_a_posting_must_say_even_that_a_column_is_empty(tmp_path: Path, name: st
         ),
         ({"filter_words": {"words": ["!"]}}, "filter_words.words.1: "),
     ],
-    ids=["no-postings", "no-titles", "unknown-section", "pay-rule", "unreadable-word"],
+    ids=[
+        "unknown-name",
+        "no-postings",
+        "no-titles",
+        "unknown-section",
+        "pay-rule",
+        "unreadable-word",
+    ],
 )
 def test_a_fault_outside_the_postings_is_named_by_its_place(
     tmp_path: Path, changes: dict[str, Any], fault: str
@@ -153,7 +165,7 @@ def test_a_file_that_is_not_json_or_not_there_is_refused(tmp_path: Path) -> None
     assert fault.startswith("Invalid JSON")
     with pytest.raises(UnusableFile) as missing:
         read_labeled_set(tmp_path / "nowhere.json")
-    assert missing.value.faults == ["the file cannot be read: FileNotFoundError"]
+    assert missing.value.reasons == ["the file cannot be read: FileNotFoundError"]
 
 
 def test_a_file_inside_the_repository_is_refused_unread(tmp_path: Path) -> None:
@@ -164,7 +176,7 @@ def test_a_file_inside_the_repository_is_refused_unread(tmp_path: Path) -> None:
     for path in (inside, link):
         with pytest.raises(UnusableFile) as refused:
             read_labeled_set(path)
-        [fault] = refused.value.faults
+        [fault] = refused.value.reasons
         assert "keep it outside the repository" in fault
 
 

@@ -114,6 +114,7 @@ class Moved:
 
     same_score: Share  # the postings given one score every time
     furthest_score: int
+    with_two_fits: int  # the postings the two figures below come from
     # Between the highest and the lowest fit of a posting; None when none has two.
     mean_fit: float | None
     furthest_fit: int | None
@@ -134,6 +135,7 @@ def moved(ratings: Sequence[Compared]) -> Moved | None:
     return Moved(
         same_score=_share(spread == 0 for spread in score_spreads),
         furthest_score=max(score_spreads),
+        with_two_fits=len(fit_spreads),
         mean_fit=sum(fit_spreads) / len(fit_spreads) if fit_spreads else None,
         furthest_fit=max(fit_spreads, default=None),
     )
