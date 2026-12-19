@@ -17,8 +17,11 @@ vi.mock('@clerk/react', () => ({
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
 const NOT_SAVED = 'Could not save your weights; your changes are still here'
-const BY_NAME =
-  "Nearness is judged by the city's name, not by distance: an office in a suburb of your city, or one under another spelling of its name, does not count as near, and a city of the same name elsewhere does."
+const BY_LIST =
+  'Nearness is judged from a list of cities and their areas, not by distance: a suburb on the ' +
+  'list counts as much as the city, a smaller town that is not on it counts as elsewhere, and a ' +
+  'city of the same name in another state may count as near unless you type the state after the ' +
+  'city, as in "Portland, OR".'
 
 const DEFAULTS: Weights = { fit: 35, newness: 25, pay: 15, place: 15 }
 const OWN: Weights = { fit: 50, newness: 0, pay: 30, place: 20 }
@@ -160,17 +163,17 @@ describe('LeadWeightsPanel', () => {
       'About 17% of the total. The posted pay against the lowest you would take and what you would ask for.',
     )
     expect(input('Place')).toHaveAccessibleDescription(
-      /^About 17% of the total\. Remote work, or an office in a city you named and few days in it\./,
+      /^About 17% of the total\. Remote work, or an office in or around a city you named and few days in it\./,
     )
   })
 
-  it('says beside the place weight that nearness is judged by name, and what that misses', async () => {
+  it('says beside the place weight that nearness is judged from a list, and what that misses', async () => {
     service({})
 
     render(<LeadWeightsPanel />)
 
     await screen.findByRole('textbox', { name: 'Place' })
-    const note = screen.getByText(BY_NAME, { exact: false })
+    const note = screen.getByText(BY_LIST, { exact: false })
     expect(note).toBeVisible()
     expect(input('Place')).toHaveAttribute('aria-describedby', note.id)
   })

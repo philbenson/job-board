@@ -3,9 +3,10 @@
 from typing import Any
 
 import pytest
+from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
-from job_board.searches.places import place_suits
+from job_board.searches.places import LONGEST_FOR_THE_RANK, near_an_office, place_suits
 
 
 def answer(
@@ -30,6 +31,7 @@ NEW_YORK = answer("New York")
 NEW_YORK_OR_REMOTE = answer("NYC", remote=True, states=("NY", "NJ"))
 PORTLAND_OREGON = answer("Portland, OR")
 LONDON = answer("London", remote=True)
+PERTH = answer("Perth, WA", remote=True)
 ASHEVILLE = answer("Asheville")  # a city the list of names lacks
 
 KEPT = [
@@ -60,6 +62,9 @@ KEPT = [
     (answer(remote=True), "Remote - Texas"),  # no state of theirs to hold against it
     (answer(remote=True), "Remote - Germany"),
     (LONDON, "Remote - UK"),
+    # "Perth, WA" typed is Perth in Australia or a town in Washington State.
+    (PERTH, "Remote - Australia"),
+    (PERTH, "Remote - US"),
     (LONDON, "Remote, EMEA"),
     # A city they would go to, however it is written.
     (NEW_YORK, "New York, NY"),
@@ -174,6 +179,59 @@ def test_keeps_a_place_that_suits_or_cannot_be_read(places: Places, location: st
 @pytest.mark.parametrize(("places", "location"), LEFT_OUT)
 def test_leaves_out_a_place_that_is_clearly_somewhere_else(places: Places, location: str) -> None:
     assert not place_suits(places, "Example Co", location)
+    # So no lead the search would leave out is ever marked as near.
+    assert near_an_office(places, [location]) == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "location", "kept"),
+    [
+        (city.typed, location, location not in city.elsewhere)
+        for city in CITIES
+        for location in (*city.near, *city.untold, *city.elsewhere)
+    ],
+)
+def test_the_search_keeps_what_the_table_the_rank_is_held_to_says(
+    typed: str, location: str, kept: bool
+) -> None:
+    assert place_suits(answer(typed), "Example Co", location) is kept
+
+
+@pytest.mark.parametrize(
+    ("city", "code", "country"),
+    [
+        ("Perth", "WA", "Australia"),
+        ("Adelaide", "SA", "Australia"),
+        ("Chennai", "TN", "India"),
+        ("Gurugram", "HR", "India"),
+        ("Monterrey", "N.L.", "Mexico"),
+        ("Bogotá", "D.C.", "Colombia"),
+        ("Montevideo", "MO", "Uruguay"),
+        ("Cork", "CO", "Ireland"),
+        ("Berlin", "BE", "Germany"),
+        ("Madrid", "MD", "Spain"),
+        ("Barcelona", "CT", "Spain"),
+        ("Málaga", "MA", "Spain"),
+        ("Milano", "MI", "Italy"),
+        ("Amsterdam", "NH", "Netherlands"),
+        ("Utrecht", "UT", "Netherlands"),
+        ("Geneva", "GE", "Switzerland"),
+        ("Stockholm", "AB", "Sweden"),
+        ("Kraków", "MA", "Poland"),
+        ("Abu Dhabi", "AZ", "United Arab Emirates"),
+        ("Lagos", "LA", "Nigeria"),
+        ("Karachi", "SD", "Pakistan"),
+        ("Ho Chi Minh City", "SG", "Vietnam"),
+    ],
+)
+def test_a_city_abroad_beside_its_own_regions_code_is_still_that_city(
+    city: str, code: str, country: str
+) -> None:
+    by_code, by_country = f"{city}, {code}", f"{city}, {country}"
+
+    for typed, posted in [(by_country, by_code), (by_code, by_country)]:
+        assert place_suits(answer(typed), "Example Co", posted)
+        assert near_an_office(answer(typed), [posted]) == [posted]
 
 
 @pytest.mark.parametrize(
@@ -200,9 +258,14 @@ def test_a_posting_marked_remote_is_still_held_to_the_places_it_is_limited_to() 
 
 
 @pytest.mark.parametrize("times", [100, 4_000])
-def test_a_place_that_runs_on_is_not_read_and_takes_no_time(times: int) -> None:
-    # Splitting it at every word, again for each split, would take hours.
+def test_a_place_that_runs_on_is_not_read(times: int) -> None:
+    # Reading it would split it at every word, again for each split, and take hours.
     assert place_suits(REMOTE_IN_MA, "Example Co", "CA " * times)
+
+
+def test_the_rank_reads_no_place_past_its_longest() -> None:
+    longest = "New York, NY".ljust(LONGEST_FOR_THE_RANK)
+    assert near_an_office(NEW_YORK, [longest, f"{longest} "]) == [longest]
 
 
 def test_a_long_list_of_places_is_read_to_its_end() -> None:
@@ -225,25 +288,12 @@ def test_keeps_any_place_for_a_company_they_would_move_for(company: str) -> None
     assert place_suits(places, company, "Austin, TX")
 
 
-@pytest.mark.parametrize(
-    ("typed", "company"),
-    [
-        # A board's name stands in for a company its source does not name.
-        ("Acme Robotics", "acmerobotics"),
-        ("Acme Robotics, Inc.", "acmerobotics"),
-        ("Acme Robotics", "acme-robotics"),
-        ("Acme Robotics Corporation", "Acme Robotics"),
-        ("acmerobotics", "Acme Robotics"),
-        ("Acme", "Acme Robotics"),
-    ],
-)
-def test_knows_a_company_by_its_boards_name(typed: str, company: str) -> None:
-    assert place_suits(answer("New York", moves_for=(typed,)), company, "Austin, TX")
-
-
-def test_part_of_a_name_run_together_is_no_company() -> None:
-    assert not place_suits(answer("New York", moves_for=("Acme",)), "acmerobotics", "Austin, TX")
-    assert not place_suits(answer("New York", moves_for=("***",)), "&&&", "Austin, TX")
+@pytest.mark.parametrize(("listed", "company", "same"), COMPANIES)
+def test_knows_a_company_by_the_table_the_rank_is_held_to(
+    listed: str, company: str, same: bool
+) -> None:
+    places = answer("New York", moves_for=(listed,))
+    assert place_suits(places, company, "Austin, TX") is same
 
 
 @pytest.mark.parametrize("company", ["Otter", "Ottermerely", None])

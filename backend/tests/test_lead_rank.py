@@ -7,15 +7,16 @@ single out one part; every amount, city and company here is invented.
 
 import json
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from search_examples import CITIES, COMPANIES
 from sqlalchemy import Connection, create_engine, select, text
 
-from job_board.lead_rank import lead_rank
+from job_board.lead_rank import PlacesRead, lead_rank, places_read
 from job_board.lead_weights import DEFAULT_WEIGHTS, LeadWeights
 from job_board.models import Posting, Score
 from job_board.profile_sections import Office, Pay, Places
@@ -63,6 +64,14 @@ def connection(migrated_database_url: str) -> Iterator[Connection]:
     engine.dispose()
 
 
+def read(posted: Posted, places: Places | None) -> PlacesRead | None:
+    """The answer about places as the route reads it, against this one posting."""
+    if places is None:
+        return None
+    locations = [posted.location] if posted.location is not None else []
+    return places_read(places, locations, [posted.company or posted.board])
+
+
 def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
     person_id = connection.execute(
         text("INSERT INTO people (clerk_user_id) VALUES ('user_ranked') RETURNING id")
@@ -102,7 +111,8 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
             "days": posted.office_days,
         },
     )
-    rank = lead_rank(asker.weights, pay=asker.pay, places=asker.places, now=NOW)
+    answered = read(posted, asker.places)
+    rank = lead_rank(asker.weights, pay=asker.pay, places=answered, now=NOW)
     found: Decimal = connection.execute(
         select(rank).select_from(Posting).join(Score, Score.posting_id == Posting.id)
     ).scalar_one()
@@ -202,7 +212,7 @@ def places(
         (None, None, places("Fairview"), "50"),
         (None, 2, places("Fairview"), "50"),
         ("hybrid", 2, None, "50"),
-        # 0.8 in a named city, less 0.05 a day: the posting's days, or 3 and 5.
+        # 0.8 near a named city, less 0.05 a day: the posting's days, or 3 and 5.
         ("hybrid", 1, places("Fairview"), "75"),
         ("hybrid", None, places("Fairview"), "65"),
         ("on-site", 4, places("Fairview"), "60"),
@@ -240,13 +250,16 @@ def test_an_office_whose_place_nobody_stated_gets_the_middle_mark(
     assert rank_of(connection, posted, asker) == 50
 
 
-def test_a_company_named_only_by_its_board_can_be_one_the_person_would_move_for(
-    connection: Connection,
+@pytest.mark.parametrize("by_its_board", [False, True], ids=["a company", "a board"])
+@pytest.mark.parametrize(("listed", "company", "same"), COMPANIES)
+def test_a_company_to_move_for_is_known_by_the_table_the_search_is_held_to(
+    connection: Connection, listed: str, company: str, same: bool, by_its_board: bool
 ) -> None:
-    posted = Posted(workplace="hybrid", office_days=2, company=None)
-    asker = Asker(places=places(moving_for=("Example-Board",)), weights=PLACE)
+    named = Posted(company=None, board=company) if by_its_board else Posted(company=company)
+    posted = replace(named, workplace="hybrid", office_days=2)
+    asker = Asker(places=places(moving_for=(listed,)), weights=PLACE)
 
-    assert rank_of(connection, posted, asker) == 30
+    assert rank_of(connection, posted, asker) == (30 if same else 10)
 
 
 @pytest.mark.parametrize(
@@ -285,23 +298,41 @@ def test_the_job_boards_own_workplace_wins_over_the_ratings(
         # The city is text, never a pattern.
         ("Stx Example", "St. Example", False),
         ("Lakeside", ".*", False),
-        ("Lakeside", "Fairview|Lakeside", False),
+        ("Lakeside", "Fairview|Lakeside", True),  # as two cities typed in one answer
         ("Lakeside", "%", False),
         ("Lakeside", "(", False),
         ("Lakeside", "\\w+", False),
         ("Lakeside (East)", "(East)", True),
-        # What judging by name misses, kept here so that a change shows itself.
+        # What judging a town the list lacks by its name misses, kept here so
+        # that a change shows itself.
         ("New Fairview, OH", "Fairview", True),  # another city, counted as near
         ("Fairvw, OH", "Fairview", False),  # the same city, spelled short
     ],
 )
-def test_a_city_is_matched_by_its_whole_name_as_plain_text(
+def test_a_town_the_list_lacks_is_matched_by_its_whole_name_as_plain_text(
     connection: Connection, location: str, city: str, named: bool
 ) -> None:
     posted = Posted(workplace="hybrid", office_days=2, location=location)
     asker = Asker(places=places(city), weights=PLACE)
 
     assert rank_of(connection, posted, asker) == (70 if named else 10)
+
+
+@pytest.mark.parametrize(
+    ("typed", "location", "near"),
+    [
+        (city.typed, location, location in city.near)
+        for city in CITIES
+        for location in (*city.near, *city.untold, *city.elsewhere)
+    ],
+)
+def test_an_office_is_near_by_the_table_the_search_is_held_to(
+    connection: Connection, typed: str, location: str, near: bool
+) -> None:
+    posted = Posted(workplace="hybrid", office_days=2, location=location)
+    asker = Asker(places=places(typed), weights=PLACE)
+
+    assert rank_of(connection, posted, asker) == (70 if near else 10)
 
 
 def test_any_one_of_the_persons_cities_is_enough(connection: Connection) -> None:
@@ -380,7 +411,8 @@ def test_a_job_rated_2_is_ranked_by_its_parts(connection: Connection) -> None:
 
 
 def test_the_persons_cities_travel_beside_the_statement_never_in_it() -> None:
-    compiled = lead_rank(DEFAULT_WEIGHTS, pay=None, places=places("Fairview"), now=NOW).compile()
+    near = places_read(places("Fairview"), ["Fairview"], [])
+    compiled = lead_rank(DEFAULT_WEIGHTS, pay=None, places=near, now=NOW).compile()
     values: dict[str, Any] = dict(compiled.params)
 
     assert "Fairview" not in str(compiled)

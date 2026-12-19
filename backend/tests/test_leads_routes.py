@@ -1,6 +1,8 @@
+import asyncio
 import json
 import logging
 import secrets
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -14,7 +16,7 @@ from settings_for_tests import make_settings
 from sqlalchemy import create_engine, text
 
 from job_board.app import create_app
-from job_board.lead_rank import lead_rank
+from job_board.lead_rank import PlacesRead, lead_rank, places_read
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
 
@@ -159,6 +161,19 @@ async def leads_for(planted: Planted, reader: Reader) -> dict[str, Any]:
     return body
 
 
+def answered_places(*cities: str, moving_for: tuple[str, ...] = ()) -> dict[str, Any]:
+    """A profile that answers the question about places alone."""
+    return {
+        "places": {
+            "remote_ok": True,
+            "offices": [{"city": city, "days_a_week": 3} for city in cities],
+            "states": [],
+            "will_relocate": False,
+            "relocate_for": list(moving_for),
+        }
+    }
+
+
 def ranked(body: dict[str, Any]) -> list[tuple[int, int, str]]:
     return [(lead["posting_id"], lead["score"], lead["reason"]) for lead in body["leads"]]
 
@@ -271,15 +286,8 @@ async def test_an_old_score_takes_its_place_among_new_ratings(planted: Planted) 
 
 
 async def test_ranks_by_the_persons_own_pay_and_places(planted: Planted) -> None:
-    places = {
-        "remote_ok": True,
-        "offices": [{"city": "Fairview", "days_a_week": 3}],
-        "states": [],
-        "will_relocate": False,
-        "relocate_for": [],
-    }
     paid_for = planted.person({"pay": {"floor_usd": 100_000, "ask_usd": 140_000}})
-    placed = planted.person({"places": places})
+    placed = planted.person(answered_places("Fairview"))
     high_pay = planted.posting(location="Lakeside, OH")
     near = planted.posting(location="Fairview, OH")
     for reader in (paid_for, placed):
@@ -289,6 +297,88 @@ async def test_ranks_by_the_persons_own_pay_and_places(planted: Planted) -> None
     for reader, best_first in ((paid_for, [high_pay, near]), (placed, [near, high_pay])):
         body = await leads_for(planted, reader)
         assert [lead["posting_id"] for lead in body["leads"]] == best_first
+
+
+@pytest.mark.parametrize(
+    ("typed", "location"),
+    [("Boston, MA", "Boston, Massachusetts"), ("New York", "Brooklyn, NY")],
+)
+async def test_an_office_in_or_around_the_persons_city_ranks_above_one_elsewhere(
+    planted: Planted, typed: str, location: str
+) -> None:
+    reader = planted.person(answered_places(typed))
+    near = planted.posting(title="Staff Engineer", location=location)
+    elsewhere = planted.posting(title="Platform Engineer", location="Denver, CO")
+    for posting in (near, elsewhere):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    assert [lead["posting_id"] for lead in body["leads"]] == [near, elsewhere]
+
+
+async def test_a_place_of_100_000_characters_is_not_near_and_its_neighbor_is(
+    planted: Planted,
+) -> None:
+    reader = planted.person(answered_places("New York"))
+    near = planted.posting(title="Staff Engineer", location="New York, NY")
+    # Seen last, so it would be first if the two tied.
+    endless = planted.posting(
+        title="Platform Engineer", location="New York, NY; " * 7_200, seen=LATER
+    )
+    for posting in (near, endless):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    assert [lead["posting_id"] for lead in body["leads"]] == [near, endless]
+
+
+async def test_others_are_answered_while_a_persons_places_are_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reading, answered = threading.Event(), threading.Event()
+    in_time: list[bool] = []
+
+    def slow(*values: Any) -> PlacesRead:
+        reading.set()
+        in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
+        return places_read(*values)
+
+    monkeypatch.setattr("job_board.leads.places_read", slow)
+    reader = planted.person(answered_places("New York"))
+    async with client_for(planted.database_url) as client:
+        leads = asyncio.create_task(client.get("/leads", headers=reader.headers))
+        await asyncio.to_thread(reading.wait, 5)
+        other = await client.get("/health")
+        answered.set()
+
+        assert (await leads).status_code == 200
+    assert other.status_code == 200
+    assert in_time == [True]
+
+
+async def test_a_company_to_move_for_is_found_however_a_board_writes_it(planted: Planted) -> None:
+    reader = planted.person(answered_places(moving_for=("Acme Robotics",)))
+    wanted = [
+        planted.posting(title="Staff Engineer", company="Acme Robotics, Inc.", location="Denver"),
+        planted.posting(
+            title="Platform Engineer", company=None, board="acmerobotics", location="Denver"
+        ),
+        planted.posting(
+            title="Data Engineer", company=None, board="acme-robotics", location="Denver"
+        ),
+    ]
+    # Seen last, so it would be first if all four tied.
+    other = planted.posting(company="Other Co", location="Denver", seen=LATER)
+    for posting in (*wanted, other):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    best_first = [lead["posting_id"] for lead in body["leads"]]
+    assert set(best_first[:3]) == set(wanted)
+    assert best_first[3:] == [other]
 
 
 async def test_a_persons_weights_order_their_own_leads_and_nobody_elses(planted: Planted) -> None:
@@ -378,14 +468,7 @@ async def test_shows_the_job_boards_own_workplace_or_else_the_ratings(
 async def test_a_rating_read_from_a_closed_copy_keeps_the_open_ones_place_and_date(
     planted: Planted,
 ) -> None:
-    places = {
-        "remote_ok": True,
-        "offices": [{"city": "Fairview", "days_a_week": 3}],
-        "states": [],
-        "will_relocate": False,
-        "relocate_for": [],
-    }
-    reader = planted.person({"places": places})
+    reader = planted.person(answered_places("Fairview"))
     rated = planted.posting(board="first", workplace="on-site", closed=True)
     shown = planted.posting(board="second", workplace="remote", published=LATER)
     planted.score(reader, rated, fit=50, workplace="on-site", office_days=5, posted_pay_high=1000)

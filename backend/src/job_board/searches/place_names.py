@@ -87,7 +87,12 @@ STATES: Mapping[str, str] = {
 
 @dataclass(frozen=True)
 class Metro:
-    """One metropolitan area: its name, then the names boards use for it, by state."""
+    """One metropolitan area: its name, then the names boards use for it, by state.
+
+    A state with no name is one the area reaches into, where no town is listed.
+    The city's name beside that state is still the city, and a town there is as
+    likely to be in the area as one in the city's own state.
+    """
 
     name: str
     names: Mapping[str, tuple[str, ...]]
@@ -122,6 +127,7 @@ METROS = (
             "CA": (
                 *("los angeles", "la", "santa monica", "culver city", "burbank", "pasadena"),
                 *("el segundo", "long beach", "glendale", "irvine"),
+                *("west la", "east la", "south la"),
             )
         },
     ),
@@ -133,8 +139,8 @@ METROS = (
             "MD": ("bethesda", "silver spring", "rockville"),
         },
     ),
-    Metro("boston", {"MA": ("boston", "cambridge", "somerville", "waltham")}),
-    Metro("chicago", {"IL": ("chicago", "evanston")}),
+    Metro("boston", {"MA": ("boston", "cambridge", "somerville", "waltham"), "NH": ()}),
+    Metro("chicago", {"IL": ("chicago", "evanston"), "IN": (), "WI": ()}),
     Metro("seattle", {"WA": ("seattle", "bellevue", "redmond", "kirkland")}),
     Metro("san diego", {"CA": ("san diego",)}),
     Metro("sacramento", {"CA": ("sacramento",)}),
@@ -155,18 +161,21 @@ METROS = (
     Metro("orlando", {"FL": ("orlando",)}),
     Metro("tampa", {"FL": ("tampa", "tampa bay", "st petersburg", "clearwater")}),
     Metro("jacksonville", {"FL": ("jacksonville",)}),
-    Metro("philadelphia", {"PA": ("philadelphia", "philly", "king of prussia")}),
+    Metro(
+        "philadelphia",
+        {"PA": ("philadelphia", "philly", "king of prussia"), "NJ": (), "DE": ()},
+    ),
     Metro("pittsburgh", {"PA": ("pittsburgh",)}),
     Metro("baltimore", {"MD": ("baltimore",)}),
     Metro("richmond", {"VA": ("richmond",)}),
     Metro("norfolk", {"VA": ("norfolk", "virginia beach")}),
     Metro("raleigh", {"NC": ("raleigh", "durham", "chapel hill", "research triangle park")}),
-    Metro("charlotte", {"NC": ("charlotte",)}),
+    Metro("charlotte", {"NC": ("charlotte",), "SC": ()}),
     Metro("charleston", {"SC": ("charleston",)}),
     Metro("nashville", {"TN": ("nashville",)}),
-    Metro("memphis", {"TN": ("memphis",)}),
-    Metro("louisville", {"KY": ("louisville",)}),
-    Metro("cincinnati", {"OH": ("cincinnati",)}),
+    Metro("memphis", {"TN": ("memphis",), "MS": (), "AR": ()}),
+    Metro("louisville", {"KY": ("louisville",), "IN": ()}),
+    Metro("cincinnati", {"OH": ("cincinnati",), "KY": (), "IN": ()}),
     Metro("columbus", {"OH": ("columbus",)}),
     Metro("cleveland", {"OH": ("cleveland",)}),
     Metro("detroit", {"MI": ("detroit", "ann arbor")}),
@@ -174,10 +183,13 @@ METROS = (
     Metro("indianapolis", {"IN": ("indianapolis",)}),
     Metro("milwaukee", {"WI": ("milwaukee",)}),
     Metro("madison", {"WI": ("madison",)}),
-    Metro("minneapolis", {"MN": ("minneapolis", "st paul", "saint paul", "twin cities")}),
-    Metro("st louis", {"MO": ("st louis", "saint louis")}),
+    Metro(
+        "minneapolis",
+        {"MN": ("minneapolis", "st paul", "saint paul", "twin cities"), "WI": ()},
+    ),
+    Metro("st louis", {"MO": ("st louis", "saint louis"), "IL": ()}),
     Metro("kansas city", {"MO": ("kansas city",), "KS": ("kansas city", "overland park")}),
-    Metro("omaha", {"NE": ("omaha",)}),
+    Metro("omaha", {"NE": ("omaha",), "IA": ()}),
     Metro("des moines", {"IA": ("des moines",)}),
     Metro("oklahoma city", {"OK": ("oklahoma city",)}),
     Metro("tulsa", {"OK": ("tulsa",)}),
@@ -191,7 +203,7 @@ METROS = (
     Metro("reno", {"NV": ("reno",)}),
     Metro("albuquerque", {"NM": ("albuquerque",)}),
     Metro("boise", {"ID": ("boise",)}),
-    Metro("portland, oregon", {"OR": ("portland", "beaverton", "hillsboro")}),
+    Metro("portland, oregon", {"OR": ("portland", "beaverton", "hillsboro"), "WA": ()}),
     Metro("portland, maine", {"ME": ("portland",)}),
     Metro("spokane", {"WA": ("spokane",)}),
     Metro("honolulu", {"HI": ("honolulu",)}),
@@ -199,7 +211,7 @@ METROS = (
     Metro("buffalo", {"NY": ("buffalo",)}),
     Metro("rochester", {"NY": ("rochester",)}),
     Metro("hartford", {"CT": ("hartford",)}),
-    Metro("providence", {"RI": ("providence",)}),
+    Metro("providence", {"RI": ("providence",), "MA": ()}),
     Metro("burlington", {"VT": ("burlington",)}),
 )
 
@@ -210,12 +222,17 @@ class Country:
 
     ``names`` are the country's own and its regions'; every one reads as the
     country. The code is a name too, whatever else it spells.
+
+    ``codes`` are the codes boards write after ``cities`` for the region each is
+    in, where the same letters name a state or another country here: "WA" after
+    "Perth" may be Western Australia. One that names nothing else needs no entry.
     """
 
     code: str
     area: str
     names: tuple[str, ...]
     cities: tuple[str, ...] = field(default=())
+    codes: tuple[str, ...] = field(default=())
 
 
 COUNTRIES = (
@@ -237,13 +254,24 @@ COUNTRIES = (
             *("winnipeg", "halifax", "quebec city"),
         ),
     ),
-    Country("MX", "latin america", ("mexico",), ("mexico city", "guadalajara", "monterrey")),
+    Country(
+        "MX",
+        "latin america",
+        ("mexico",),
+        ("mexico city", "guadalajara", "monterrey"),
+        ("nl",),  # Nuevo León
+    ),
     Country("BR", "latin america", ("brazil", "brasil"), ("sao paulo", "rio de janeiro")),
-    Country("AR", "latin america", ("argentina",), ("buenos aires", "cordoba")),
-    Country("CO", "latin america", ("colombia",), ("bogota", "medellin")),
+    Country(
+        "AR",
+        "latin america",
+        ("argentina",),
+        ("buenos aires", "cordoba", "rosario", "mendoza"),
+    ),
+    Country("CO", "latin america", ("colombia",), ("bogota", "medellin"), ("dc",)),
     Country("CL", "latin america", ("chile",), ("santiago",)),
     Country("PE", "latin america", ("peru",), ("lima",)),
-    Country("UY", "latin america", ("uruguay",), ("montevideo",)),
+    Country("UY", "latin america", ("uruguay",), ("montevideo",), ("mo",)),
     Country("CR", "latin america", ("costa rica",)),
     Country(
         "GB",
@@ -257,35 +285,58 @@ COUNTRIES = (
             *("belfast", "cambridge", "oxford", "cardiff", "liverpool"),
         ),
     ),
-    Country("IE", "europe", ("ireland",), ("dublin", "cork", "galway", "limerick")),
+    Country("IE", "europe", ("ireland",), ("dublin", "cork", "galway", "limerick"), ("co",)),
     Country("FR", "europe", ("france",), ("paris", "lyon", "nantes", "toulouse", "lille")),
     Country(
         "DE",
         "europe",
         ("germany", "deutschland"),
-        ("berlin", "munich", "hamburg", "frankfurt", "cologne", "stuttgart"),
+        (
+            *("berlin", "munich", "hamburg", "frankfurt", "cologne", "stuttgart"),
+            *("leipzig", "dresden", "nuremberg", "hannover"),
+        ),
+        ("be",),
     ),
-    Country("ES", "europe", ("spain", "espana"), ("madrid", "barcelona", "valencia", "malaga")),
+    Country(
+        "ES",
+        "europe",
+        ("spain", "espana"),
+        ("madrid", "barcelona", "valencia", "malaga"),
+        ("md", "ct", "ma"),  # Madrid, Catalonia, the province of Málaga
+    ),
     Country("PT", "europe", ("portugal",), ("lisbon", "porto", "braga")),
-    Country("IT", "europe", ("italy", "italia"), ("milan", "rome", "turin")),
+    Country("IT", "europe", ("italy", "italia"), ("milan", "rome", "turin"), ("mi",)),
     Country(
         "NL",
         "europe",
         ("netherlands", "holland"),
         ("amsterdam", "rotterdam", "utrecht", "eindhoven", "hague"),
+        ("nh", "ut"),  # North Holland, Utrecht
     ),
     Country("BE", "europe", ("belgium",), ("brussels", "antwerp", "ghent")),
     Country("LU", "europe", ("luxembourg",)),
-    Country("CH", "europe", ("switzerland",), ("zurich", "geneva", "lausanne", "basel")),
+    Country(
+        "CH",
+        "europe",
+        ("switzerland",),
+        ("zurich", "geneva", "lausanne", "basel"),
+        ("ge",),
+    ),
     Country("AT", "europe", ("austria",), ("vienna",)),
-    Country("SE", "europe", ("sweden",), ("stockholm", "gothenburg", "malmo")),
+    Country("SE", "europe", ("sweden",), ("stockholm", "gothenburg", "malmo"), ("ab",)),
     Country("NO", "europe", ("norway",), ("oslo",)),
     Country("DK", "europe", ("denmark",), ("copenhagen", "aarhus")),
     Country("FI", "europe", ("finland",), ("helsinki",)),
     Country("EE", "europe", ("estonia",), ("tallinn",)),
     Country("LV", "europe", ("latvia",), ("riga",)),
     Country("LT", "europe", ("lithuania",), ("vilnius", "kaunas")),
-    Country("PL", "europe", ("poland", "polska"), ("warsaw", "krakow", "wroclaw", "gdansk")),
+    Country(
+        "PL",
+        "europe",
+        ("poland", "polska"),
+        ("warsaw", "krakow", "wroclaw", "gdansk"),
+        ("ma",),  # Lesser Poland, whose code is a number now and was this until 2018
+    ),
     Country("CZ", "europe", ("czechia", "czech republic"), ("prague", "brno")),
     Country("SK", "europe", ("slovakia",), ("bratislava",)),
     Country("HU", "europe", ("hungary",), ("budapest",)),
@@ -298,27 +349,43 @@ COUNTRIES = (
     Country("TR", "europe", ("turkey", "turkiye"), ("istanbul", "ankara")),
     Country("GE", "europe", ("georgia",), ("tbilisi",)),
     Country("IL", "middle east", ("israel",), ("tel aviv", "jerusalem", "haifa")),
-    Country("AE", "middle east", ("united arab emirates", "uae"), ("dubai", "abu dhabi")),
+    Country(
+        "AE",
+        "middle east",
+        ("united arab emirates", "uae"),
+        ("dubai", "abu dhabi"),
+        ("az",),  # Abu Dhabi
+    ),
     Country("SA", "middle east", ("saudi arabia", "ksa"), ("riyadh", "jeddah")),
     Country("EG", "africa", ("egypt",), ("cairo",)),
     Country("ZA", "africa", ("south africa",), ("cape town", "johannesburg")),
-    Country("NG", "africa", ("nigeria",), ("lagos",)),
+    Country("NG", "africa", ("nigeria",), ("lagos",), ("la",)),
     Country("KE", "africa", ("kenya",), ("nairobi",)),
     Country("GH", "africa", ("ghana",), ("accra",)),
     Country(
         "IN",
         "asia pacific",
         ("india", "karnataka", "maharashtra", "telangana", "haryana", "tamil nadu"),
-        (*("bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai"),),
+        (
+            *("bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai"),
+            *("kolkata", "ahmedabad", "jaipur", "kochi", "coimbatore", "indore"),
+        ),
+        ("tn", "hr"),  # Tamil Nadu, and Haryana, where Gurugram is
     ),
-    Country("PK", "asia pacific", ("pakistan",), ("karachi", "lahore", "islamabad")),
+    Country(
+        "PK",
+        "asia pacific",
+        ("pakistan",),
+        ("karachi", "lahore", "islamabad"),
+        ("sd",),  # Sindh
+    ),
     Country("SG", "asia pacific", ("singapore",)),
     Country("MY", "asia pacific", ("malaysia",), ("kuala lumpur",)),
     Country("ID", "asia pacific", ("indonesia",), ("jakarta",)),
     Country("PH", "asia pacific", ("philippines",), ("manila", "makati", "cebu")),
     Country("TH", "asia pacific", ("thailand",), ("bangkok",)),
-    Country("VN", "asia pacific", ("vietnam",), ("hanoi", "ho chi minh city")),
-    Country("JP", "asia pacific", ("japan",), ("tokyo", "osaka")),
+    Country("VN", "asia pacific", ("vietnam",), ("hanoi", "ho chi minh city"), ("sg",)),
+    Country("JP", "asia pacific", ("japan",), ("tokyo", "osaka", "kochi")),
     Country("KR", "asia pacific", ("south korea", "korea"), ("seoul",)),
     Country("CN", "asia pacific", ("china",), ("beijing", "shanghai", "shenzhen")),
     Country("HK", "asia pacific", ("hong kong",)),
@@ -328,6 +395,7 @@ COUNTRIES = (
         "asia pacific",
         ("australia", "new south wales", "nsw", "victoria", "queensland", "qld"),
         ("sydney", "melbourne", "brisbane", "perth", "adelaide", "canberra"),
+        ("wa", "sa"),
     ),
     Country("NZ", "asia pacific", ("new zealand",), ("auckland", "wellington")),
 )
@@ -336,6 +404,9 @@ COUNTRIES = (
 OTHER_NAMES: Mapping[str, str] = {
     "munchen": "munich",
     "koln": "cologne",
+    "dusseldorf": "cologne",
+    "bonn": "cologne",
+    "nurnberg": "nuremberg",
     "lisboa": "lisbon",
     "milano": "milan",
     "roma": "rome",
@@ -347,6 +418,10 @@ OTHER_NAMES: Mapping[str, str] = {
     "gurgaon": "delhi",
     "gurugram": "delhi",
     "noida": "delhi",
+    "herzliya": "tel aviv",
+    "raanana": "tel aviv",
+    "petah tikva": "tel aviv",
+    "netanya": "tel aviv",
     "kitchener": "waterloo",
     "mississauga": "toronto",
     "cdmx": "mexico city",
@@ -408,6 +483,11 @@ def _meanings() -> dict[str, tuple[Place, ...]]:
 
 
 NAMES: Mapping[str, tuple[Place, ...]] = _meanings()
+
+# The codes of each country's regions that name somewhere else in ``NAMES``.
+REGION_CODES: Mapping[str, frozenset[str]] = {
+    country.code: frozenset(country.codes) for country in COUNTRIES
+}
 
 # Every state a metropolitan area lies in, since a posting may name any of them.
 METRO_STATES: Mapping[str, frozenset[str]] = {

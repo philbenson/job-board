@@ -15,41 +15,78 @@ open to that city's whole country, since boards write the team's city there as
 often as a limit. A posting its source marks as remote has "remote" beside every
 place it names; any other mark adds nothing.
 
+A listed city just before a state or a country that none of its area lies in is
+another town of that name: "Newark" is beside New York, "Newark, DE" is a town
+in Delaware. Where a list is as likely the two stay a list, so "SF, NY, Remote"
+and "London, US-Remote" lose neither place. A city abroad beside its own region's
+code is either: "Perth, WA" is in Western Australia or in Washington State.
+
+``near_an_office`` and ``would_move_for`` answer a narrower question for the rank
+of a lead: which places are in or around a city the person named, and which
+companies they would move for. They use the same reading, and give nothing the
+benefit of the doubt: a place that cannot be read is not near.
+
 What this misses:
 
 - A city in the same metropolitan area as the person's is kept however far
-  across it they live, and so is a smaller town in the same state that
-  ``place_names`` does not list. Days in the office are the scorer's to weigh.
+  across it they live, and so is a smaller town that ``place_names`` does not
+  list in any state the area lies in. Days in the office are the scorer's to
+  weigh.
 - A city the person typed that ``place_names`` does not know is compared by its
   name alone unless they typed its state or listed states they can work from.
 - Abroad, a country's regions read as the country, and a town not listed there
-  as anywhere in it.
+  as anywhere in it. Beside a code that is a state's too, such a town may be in
+  either: "Walldorf, DE" is kept for a person in Germany and one in Delaware.
 - A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
   limit given only in the posting's description.
 - "US, CA" reads as California, never as the United States and Canada.
+- "Boston, Texas" reads as a Boston in Texas, and "London, Ireland" as a London
+  in Ireland, though either may be a list of two places.
+- A state before the city, or one whose name is a city too, does not say which
+  town it is: "DE - Newark" is Delaware and New York, and "Vancouver,
+  Washington" is the Canadian city and the American capital.
+- To the rank, a part of New York, Washington or Los Angeles the list lacks is
+  elsewhere before the city's bare name: "Midtown, New York" reads as "Syracuse,
+  New York" does, as a town in the state, and so does a word that is no town, as
+  in "Engineering - New York". "Midtown, New York, NY" is the city.
 - A source may name no company, and the board's name stands in, run together. A
   company they would move for is known by it only when typed whole: "Acme" is
   not found in "acmerobotics", since no break says where a name ends.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from itertools import chain
 
 from job_board import company_names
 from job_board.profile_sections import Places
-from job_board.searches.place_names import METRO_STATES, NAMES, US, Place, folded
+from job_board.searches.place_names import METRO_STATES, NAMES, REGION_CODES, US, Place, folded
 
 type Meanings = tuple[Place, ...]
+
+# The rank reads every lead's place while a person waits for the page, in time
+# that grows with the text, and a board may send one of any length. Every US
+# state in full, on one line, is 551 characters.
+LONGEST_FOR_THE_RANK = 1_000
 
 
 @dataclass(frozen=True)
 class Offer:
-    """One place a posting or a person names: every reading of it, and the names not read."""
+    """One place a posting or a person names: every reading of it, and the names not read.
+
+    ``sure`` are the same places without a reading that only a state's name gives:
+    "Syracuse, New York" may be a part of the city, and most likely is not.
+
+    ``alone`` are the cities it names with no state or country beside them, so
+    that each may be another town of its name: "Newark", but not "Newark, NJ".
+    """
 
     remote: bool
     places: tuple[Meanings, ...]
+    sure: tuple[Meanings, ...]
     unread: frozenset[str]
+    alone: frozenset[str]
 
 
 # Between two places a person may choose from. A comma is not among them: it
@@ -78,6 +115,12 @@ _NOISE = frozenset(
 # No step names this many words of places. Its names are sought at every split
 # of it, so a longer one, which a board may send, would take minutes to read.
 _LONGEST_STEP = 12
+# No town elsewhere has a name this short: "SF, TX" is a list of two places.
+_LONGEST_SHORT_FORM = 3
+# In a list it is the city as often as the state: "Boston, NY, SF".
+_NEW_YORK = "ny"
+# Read as a state, and all of it is one city: "Georgetown, DC" is in Washington.
+_DISTRICT = "DC"
 _COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
@@ -160,29 +203,112 @@ def _town(name: str, region: Meanings) -> Meanings:
     )
 
 
+def _names_a_state(meanings: Meanings) -> bool:
+    return any(place.state and not place.city for place in meanings)
+
+
+def _doubted(region: Meanings) -> Meanings:
+    """The cities a state's name also means, when a town ``NAMES`` lacks is just before it."""
+    other_towns = tuple(place for place in region if place.state != _DISTRICT)
+    return tuple(place for place in region if place.city) if _names_a_state(other_towns) else ()
+
+
+def _is_a_city(name: str) -> bool:
+    """Whether every meaning of a listed name is a city: "Newark" is, "New York" is a state too."""
+    return all(place.city for place in NAMES[name])
+
+
+def _is_one_region(name: str) -> bool:
+    """Whether a listed name is one state or one country, or the code of one of each.
+
+    Not the United States: a town there comes with its state, so "London, US" is
+    a list, and so is a city beside a continent.
+    """
+    places = NAMES[name]
+    return (
+        all(place.city is None for place in places)
+        and Place(US) not in places
+        and sum(place.state is not None for place in places) <= 1
+        and sum(place.state is None for place in places) <= 1
+    )
+
+
+def _is_another_town(city: str, region: str) -> bool:
+    """Whether ``region``, named just after ``city``, has none of the areas ``NAMES`` knows it by.
+
+    Then it is another town of that name: "Newark, DE" is not the Newark beside
+    New York. What is as likely a list of two places stays a list.
+    """
+    return (
+        len(city) > _LONGEST_SHORT_FORM
+        and _is_one_region(region)
+        and region != _NEW_YORK
+        and not any(
+            area.country == place.country and place.state in (None, *_states(area))
+            for area in NAMES[city]
+            for place in NAMES[region]
+        )
+    )
+
+
+def _in_its_own_region(city: str, code: str) -> Meanings:
+    """The meanings of ``city`` in a country where ``code`` is a region: "Perth" beside "WA"."""
+    return tuple(place for place in NAMES[city] if code in REGION_CODES[place.country])
+
+
 def _offer(text: str) -> Offer:
-    remote = _REMOTE.search(text) is not None
-    text = _HYPHENATED_NOISE.sub(" ", _REMOTE.sub(" ", text))
+    parts = [
+        [name for step in _STEP.split(part) for name in _names(_without_noise(step))]
+        for part in _REMOTE.split(_HYPHENATED_NOISE.sub(" ", text))
+    ]
+    remote = len(parts) > 1
+    if remote and list(chain(*parts)) == ["ok"]:
+        parts = []  # "Remote OK" says remote is fine, not that it is in Oklahoma
     places: list[Meanings] = []
     unread: list[str] = []
+    alone: dict[int, str | None] = {}  # the city each place is, while no state is beside it
+    doubted: dict[int, Meanings] = {}  # what of each place only a state's name gives
     town: str | None = None  # the name just before, when it was not read
-    names = [name for step in _STEP.split(text) for name in _names(_without_noise(step))]
-    if remote and names == ["ok"]:
-        names = []  # "Remote OK" says remote is fine, not that it is in Oklahoma
-    for name in names:
-        meanings = NAMES.get(name)
-        if meanings is None:
-            unread.append(name)
-            town = name
-            continue
-        if town is not None:
-            meanings = _town(town, meanings)
-            town = None
-        if places and (both := _narrowed(places[-1], meanings)):
-            places[-1] = both
-        else:
-            places.append(meanings)
-    return Offer(remote, tuple(places), frozenset(unread))
+    for part in parts:
+        # The city just before, while no state or country is beside it. One past
+        # the word "remote" is not: "Boston, Remote - TX" is a list.
+        city: str | None = None
+        for name in part:
+            meanings = NAMES.get(name)
+            if meanings is None:
+                unread.append(name)
+                town, city = name, None
+                continue
+            doubt: Meanings = ()
+            if town is not None:
+                doubt = _doubted(meanings)
+                meanings = _town(town, meanings)
+                town = None
+            own = _in_its_own_region(city, name) if city is not None else ()
+            if city is not None and (own or _is_another_town(city, name)):
+                # "Lagos, LA" is Lagos, or a town in Louisiana, never Los Angeles.
+                regions = tuple(place for place in meanings if place.city is None)
+                unread.append(city)
+                places[-1], city = (*own, *_town(city, regions)), None
+            elif places and (both := _narrowed(places[-1], meanings)):
+                places[-1], city = both, None
+            else:
+                places.append(meanings)
+                city = name if _is_a_city(name) else None
+            alone[len(places) - 1] = city
+            # "Midtown, New York, NY" is the city. A country after it settles nothing.
+            if doubt or _names_a_state(NAMES[name]):
+                doubted[len(places) - 1] = doubt
+    return Offer(
+        remote,
+        tuple(places),
+        tuple(
+            tuple(place for place in meanings if place not in doubted.get(at, ()))
+            for at, meanings in enumerate(places)
+        ),
+        frozenset(unread),
+        frozenset(name for name in alone.values() if name is not None),
+    )
 
 
 def offers(text: str) -> list[Offer]:
@@ -193,10 +319,15 @@ def offers(text: str) -> list[Offer]:
 
 @dataclass(frozen=True)
 class _Office:
-    """A city the person would go to: its meanings, and the names to look for as typed."""
+    """A city the person would go to: its meanings, and the names to look for as typed.
+
+    ``alone`` are the names that may be it where no state or country is beside
+    them: someone who typed "Newark, DE" is sent a "Newark" that says no more.
+    """
 
     meanings: Meanings
     names: frozenset[str]
+    alone: frozenset[str] = frozenset()
 
 
 def _city(meanings: Meanings) -> Meanings:
@@ -210,7 +341,8 @@ def _offices(section: Places) -> list[_Office]:
         name = folded(office.city)
         named = offers(office.city)
         read = [_city(meanings) for offer in named for meanings in offer.places]
-        found.extend(_Office(meanings, frozenset({name})) for meanings in read)
+        alone = frozenset(town for offer in named for town in offer.unread if town in NAMES)
+        found.extend(_Office(meanings, frozenset({name}), alone) for meanings in read)
         if not read:
             # Their states are where it most likely is, for want of its own. Its
             # names are as a posting's are read: "Winston-Salem" is two.
@@ -237,6 +369,11 @@ def _same_place(wanted: Place, offered: Place) -> bool:
     return not _states(wanted).isdisjoint(_states(offered))
 
 
+def _is_named(office: _Office, offer: Offer) -> bool:
+    """Whether the posting uses the office's name, and nothing typed tells the two apart."""
+    return not (office.names.isdisjoint(offer.unread) and office.alone.isdisjoint(offer.alone))
+
+
 def _office_suits(office: _Office, offered: Place) -> bool:
     if offered.city in office.names or (not office.meanings and offered.city is None):
         return True
@@ -252,25 +389,39 @@ def _home_suits(home: frozenset[str], states: Sequence[str], offered: Place) -> 
     return offered.city is not None or offered.state in (None, *states) or not states
 
 
-def _company_words(name: str) -> str:
-    """The company's name between spaces, without the ending its registration gives it."""
-    words = _COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split()
-    return f" {' '.join(words)} "
+@dataclass(frozen=True)
+class _Company:
+    """A company's name without the ending its registration gives it.
+
+    ``words`` stand between spaces, so that a name is found in another by whole
+    words, and ``whole`` is their letters and digits run together.
+    """
+
+    words: str
+    whole: str
 
 
-def _run_together(words: str) -> str:
-    return "".join(character for character in words if character.isalnum())
+def _company(name: str) -> _Company:
+    words = " ".join(_COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split())
+    return _Company(f" {words} ", "".join(filter(str.isalnum, words)))
 
 
-def _same_company(listed: str, posted: str) -> bool:
+def _same_company(listed: _Company, posted: _Company) -> bool:
     """Whether ``posted``, a company or the name of its board, is the one ``listed``.
 
     "Acme" is found in "Acme Robotics" by its words. A board's name has none,
     so "acmerobotics" is "Acme Robotics" only where the two are equal whole.
     """
-    listed, posted = _company_words(listed), _company_words(posted)
-    whole = _run_together(listed)
-    return bool(whole) and (listed in posted or whole == _run_together(posted))
+    return bool(listed.whole) and (listed.words in posted.words or listed.whole == posted.whole)
+
+
+def _listed_companies(section: Places) -> list[_Company]:
+    return [_company(name) for name in section.relocate_for]
+
+
+def _is_listed(listed: Sequence[_Company], name: str) -> bool:
+    posted = _company(name)
+    return any(_same_company(company, posted) for company in listed)
 
 
 def place_suits(
@@ -282,9 +433,7 @@ def place_suits(
     person who said they would move, or whose answer names no way of working at
     all, is sent everything.
     """
-    if section.will_relocate or any(
-        _same_company(listed, company or "") for listed in section.relocate_for
-    ):
+    if section.will_relocate or _is_listed(_listed_companies(section), company or ""):
         return True
     if not (section.remote_ok or section.offices or section.relocate_for):
         return True
@@ -299,7 +448,7 @@ def place_suits(
         | {place.country for office in offices for place in office.meanings}
     )
     for offer in read:
-        if any(not office.names.isdisjoint(offer.unread) for office in offices):
+        if any(_is_named(office, offer) for office in offices):
             return True
         if not offer.places and (offer.unread or (offer.remote and section.remote_ok)):
             return True
@@ -313,3 +462,90 @@ def place_suits(
             if by_remote and section.remote_ok and _home_suits(home, section.states, offered):
                 return True
     return False
+
+
+@dataclass(frozen=True)
+class _City:
+    """One place typed as an office, as ``near_an_office`` looks for it.
+
+    ``names`` are what to look for in a name a posting gives that is not read;
+    every name of one set must be there. ``regions`` is where it then may lie.
+    """
+
+    places: Meanings
+    names: tuple[frozenset[str], ...]
+    regions: Meanings
+
+
+def _cities(section: Places) -> list[_City]:
+    found: list[_City] = []
+    for part in (part for office in section.offices for part in _CHOICE.split(office.city)):
+        offer = _offer(part)
+        places = tuple(place for meanings in offer.sure for place in _city(meanings))
+        areas = tuple(place for place in places if place.charted)
+        if offer.unread and not areas:
+            # A town ``NAMES`` lacks. Beside a country it reads as the country,
+            # and "Reading, UK" is not anywhere in it, so its name decides.
+            regions = tuple(replace(place, city=None) for place in places)
+            found.append(_City((), (offer.unread,), regions))
+            continue
+        # "Portland, oregon" is the area's name here, and "Portland" a board's.
+        own = {str(area.city).partition(",")[0] for area in areas}
+        typed = folded(_STEP.split(part, maxsplit=1)[0])  # "Brooklyn" of "Brooklyn, NY"
+        names = tuple(frozenset({name}) for name in {typed, *own} if name)
+        states = tuple(Place(area.country, state) for area in areas for state in _states(area))
+        found.append(_City(places, names, states))
+    return found
+
+
+def _is_in(wanted: Place, offered: Place) -> bool:
+    """Whether ``offered`` is the place asked for, or in the area, state or country asked for."""
+    if wanted.charted and offered.charted:
+        return (wanted.country, wanted.city) == (offered.country, offered.city)
+    return wanted == offered or _holds(wanted, offered)
+
+
+def _has_words(name: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+
+
+def _is_near(city: _City, offered: Offer) -> bool:
+    named = [place for meanings in offered.sure for place in meanings]
+    if any(_is_in(place, other) for place in city.places for other in named):
+        return True
+    # "Boston Seaport, MA" is read as a town of its own: near by the city's
+    # name in it, unless the posting puts it in another state or country.
+    if not any(
+        all(any(_has_words(name, unread) for unread in offered.unread) for name in names)
+        for names in city.names
+    ):
+        return False
+    return (
+        not city.regions
+        or not named
+        or any(
+            region == other or _holds(region, other) or _holds(other, region)
+            for region in city.regions
+            for other in named
+        )
+    )
+
+
+def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
+    """Those of ``locations`` that name a city the person would go to, or its area.
+
+    One longer than ``LONGEST_FOR_THE_RANK`` is not read, and so is not among them.
+    """
+    cities = _cities(section)
+    return [
+        location
+        for location in locations
+        if len(location) <= LONGEST_FOR_THE_RANK
+        and any(_is_near(city, offer) for offer in offers(location) for city in cities)
+    ]
+
+
+def would_move_for(section: Places, companies: Iterable[str]) -> list[str]:
+    """Those of ``companies`` the person listed to move for, as ``place_suits`` reads them."""
+    listed = _listed_companies(section)
+    return [company for company in companies if _is_listed(listed, company)]
