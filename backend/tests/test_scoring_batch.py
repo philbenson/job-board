@@ -585,30 +585,35 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
     assert (LOCK_CLASS, person, 2) in seen
 
 
+def end_the_locks_session(database_url: str, person: int) -> None:
+    killer = create_engine(database_url)
+    with killer.connect() as connection:
+        connection.execute(
+            text(
+                "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
+                "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
+                "AND objsubid = 2 AND database = "
+                # Every database on the server numbers its people alike.
+                "(SELECT oid FROM pg_database WHERE datname = current_database())"
+            ),
+            {"lock_class": LOCK_CLASS, "id": person},
+        )
+    killer.dispose()
+
+
 async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
     engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     first, second = await add_person(engine), await add_person(engine)
     for _ in range(2):
         await add_posting(engine)
-    killer = create_engine(module_database_url)
     asked: list[int] = []
 
     def factory(key: str) -> RatingModel:
         async def answer(messages: LanguageModelInput) -> Rating:
             asked.append(len(asked))
-            if len(asked) == 1:  # the first person's first posting: their lock's session ends
-                with killer.connect() as connection:
-                    connection.execute(
-                        text(
-                            "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
-                            "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
-                            "AND objsubid = 2 AND database = "
-                            # Every database on the server numbers its people alike.
-                            "(SELECT oid FROM pg_database WHERE datname = current_database())"
-                        ),
-                        {"lock_class": LOCK_CLASS, "id": first},
-                    )
+            if len(asked) == 1:  # the first person's first posting
+                end_the_locks_session(module_database_url, first)
             return GOOD
 
         return RunnableLambda(answer)
@@ -616,12 +621,32 @@ async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
     results = await score_everyone(
         engine, make_sessionmaker(engine), service_key=SERVICE_KEY, model_factory=factory
     )
-    killer.dispose()
 
     assert results[0] == BatchResult(first, 0, 0, "stopped", "lost-the-lock")
     assert results[1] == BatchResult(second, 2, 0, "finished")
     assert await scores_of(engine, first) == []
     assert len(await scores_of(engine, second)) == 2
+
+
+async def test_a_batch_whose_lock_was_lost_at_a_posting_passed_over_asks_for_no_other(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    asked: list[int] = []
+
+    def factory(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            asked.append(len(asked))
+            end_the_locks_session(module_database_url, person)
+            raise status_error(400)
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, factory)
+    assert (result.end, result.reason) == ("stopped", "lost-the-lock")
+    assert len(asked) == 1  # the second would have been paid for and not recorded
 
 
 async def test_holds_no_transaction_open_while_the_model_answers(
@@ -1036,6 +1061,54 @@ async def test_names_an_unlisted_refusal_by_its_codes_never_its_message(
     assert sum(line.endswith(f": passed over: {reason}") for line in caplog.messages) == 1
     assert "names things" not in caplog.text
     assert await failure_of(engine, person) == (None, False)
+
+
+# A key that stops being the person's while the batch runs
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "DELETE FROM model_keys WHERE person_id = :person",
+        "UPDATE model_keys SET sealed_key = :other WHERE person_id = :person",
+        "UPDATE model_keys SET failure = 'rejected', failed_at = now() WHERE person_id = :person",
+    ],
+    ids=["removed", "replaced", "failed"],
+)
+async def test_no_rating_starts_on_a_key_that_is_no_longer_the_persons(
+    engine: AsyncEngine, change: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    replacement = new_key()
+    other = seal(replacement, person, "anthropic", service_key=SERVICE_KEY)
+    asked: list[str] = []
+
+    def changing(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> object:
+            asked.append(key)
+            if len(asked) == 2:  # with the batch's second request out
+                given = (
+                    {"person": person, "other": other} if ":other" in change else {"person": person}
+                )
+                async with engine.begin() as connection:
+                    await connection.execute(text(change), given)
+            return GOOD
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, changing)
+
+    # The request already sent cannot be called back, so its answer is kept.
+    assert result == BatchResult(person, 2, 0, "skipped", "key-changed")
+    assert not result.failed
+    assert len(asked) == len(await scores_of(engine, person)) == 2
+
+    again = await run(engine, person, changing)
+    if ":other" in change:
+        assert (again.rated, asked[2:]) == (2, [replacement] * 2)
+    else:
+        assert (again.end, len(asked)) == ("skipped", 2)
 
 
 # Each outcome, through the real model and a canned server

@@ -15,6 +15,9 @@ Invariants:
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
   request.
+- No rating starts on a key that is no longer the person's, or that has failed
+  since: each asks first whether the key the batch opened is still the one
+  saved. A request already sent cannot be called back, and its answer is kept.
 - No rating starts past the person's daily limit, ``daily_limit.DAILY_LIMIT``,
   which a batch reads once, when it picks its postings, under the person's lock.
 - A posting the person's checks drop is recorded as dropped, in the transaction
@@ -42,13 +45,13 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 import anthropic
-from sqlalchemy import func, literal, select
+from sqlalchemy import exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
-from job_board.models import Score
+from job_board.models import ModelKey, Score
 from job_board.profile_sections import Pay
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
@@ -83,9 +86,10 @@ class BatchResult:
     made; an ordinary end, not a failure. ``out of time``: too little time was
     left to rate another, so the rest wait for the next run; an ordinary end,
     not a failure. ``locked``: another run holds the person. ``skipped``:
-    nothing to do with this key here, such as a key sealed under another service
-    key. ``stopped``: a failure, named by ``reason``, ended the batch early, and
-    the command exits 1.
+    nothing to do, or nothing more, with this key here, such as a key sealed
+    under another service key, or one removed, replaced or failed while the
+    batch ran. ``stopped``: a failure, named by ``reason``, ended the batch
+    early, and the command exits 1.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -189,6 +193,27 @@ async def _still_locked(lock: AsyncConnection) -> bool:
     return True
 
 
+async def _key_still_saved(lock: AsyncConnection, person_id: int, sealed_key: bytes) -> bool:
+    """Whether the key this batch opened is still the person's, with no failure recorded.
+
+    Asked on the lock's connection, so a batch that lost its lock stops here too.
+    """
+    saved = select(
+        exists().where(
+            ModelKey.person_id == person_id,
+            ModelKey.provider == PROVIDER,
+            ModelKey.sealed_key == sealed_key,
+            ModelKey.failure.is_(None),
+        )
+    )
+    try:
+        return bool(await lock.scalar(saved))
+    except Exception:
+        if await _still_locked(lock):
+            raise
+        raise _Stopped("lost-the-lock") from None
+
+
 async def _unlock(lock: AsyncConnection, person_id: int) -> None:
     try:
         await lock.scalar(select(func.pg_advisory_unlock(LOCK_CLASS, person_id)))
@@ -255,6 +280,8 @@ async def _rate_batch(
     for posting in selection.postings:
         if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
             raise _Stopped(None, end="out of time")
+        if not await _key_still_saved(lock, person_id, found.sealed_key):
+            raise _Stopped("key-changed", end="skipped")
         text = text_to_rate(posting)
         try:
             rating = await rate(model, profile, text)

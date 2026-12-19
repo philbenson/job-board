@@ -10,6 +10,10 @@ the last, pruned while it still holds the claim, so each later request reads
 the conversation once rather than once per step. A run cut off by shutdown or
 taken over leaves its steps, and the next run to end prunes them.
 
+A turn finishes on the key it started with, even one removed or replaced while
+it ran: the person started it, it asks the model ANSWER_MODEL_CALLS times at
+most, and the next turn opens the key saved by then, or refuses without one.
+
 Invariant: no log line, recorded failure or answer quotes the resume, an
 answer, the profile or a reply. A failure is logged by its code, or by its
 type's name when it is unexpected, since an error's text may quote the request.
