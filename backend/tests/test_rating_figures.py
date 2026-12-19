@@ -57,15 +57,25 @@ def test_the_pairs_the_fit_puts_in_the_labels_order() -> None:
 
 def test_a_rating_with_no_fit_is_ordered_by_what_its_score_stands_for() -> None:
     assert without_a_fit(TABLE) == 1
-    above = rated(8, label=3, score=1, fit=26)
-    below = rated(8, label=3, score=1, fit=24)
+    above = rated(8, label=3, score=2, fit=26)
+    below = rated(8, label=3, score=2, fit=24)
     assert same_order([TABLE[3], above]) == Share(1, 1)
     assert same_order([TABLE[3], below]) == Share(0, 1)
 
 
+def test_a_rating_of_1_comes_last_whatever_its_fit_as_in_the_leads_list() -> None:
+    lowest = rated(1, label=1, score=1, fit=40)
+    assert same_order([lowest, rated(2, label=2, score=2, fit=30)]) == Share(1, 1)
+    # Below even a fit of 0, and with no fit of its own.
+    assert same_order([lowest, rated(2, label=2, score=2, fit=0)]) == Share(1, 1)
+    assert same_order([rated(1, 1, 1, None), rated(2, 2, 2, 0)]) == Share(1, 1)
+    # Two of them tie, however far apart their fits are.
+    assert same_order([lowest, rated(2, label=2, score=1, fit=10)]) == Share(0.5, 1)
+
+
 def test_only_ratings_of_one_run_are_paired() -> None:
-    first = [rated(1, 5, 5, 90), rated(2, 1, 1, 10)]
-    second = [rated(1, 5, 5, 5, run=2), rated(2, 1, 1, 10, run=2)]
+    first = [rated(1, 5, 5, 90), rated(2, 1, 2, 10)]
+    second = [rated(1, 5, 5, 5, run=2), rated(2, 1, 2, 10, run=2)]
     assert same_order(first + second) == Share(1, 2)
 
 

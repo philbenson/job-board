@@ -8,6 +8,8 @@ from job_board.evaluation.ratings.report import FURTHEST_SHOWN, agreement
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated, Tokens
 from job_board.scoring.model import Rating
 
+ORDER = "pairs with different labels that the fit puts in the same order, a rating of 1 last:"
+
 
 def labeled(*postings: dict[str, Any], **others: Any) -> LabeledSet:
     return LabeledSet.model_validate(
@@ -51,7 +53,7 @@ def test_each_figure_stands_with_its_count() -> None:
         "labeled 4 or 5 and rated so: 1 of 2 (50%); the rest are leads missed",
         "rated 4 or 5 and labeled so: 1 of 2 (50%); the rest are time wasted",
         # Six pairs, and only the second and third stand the wrong way round.
-        "pairs with different labels that the fit puts in the same order: 5 of 6 (83%)",
+        f"{ORDER} 5 of 6 (83%)",
         "1 rating has no fit, and stands in that order where its score does",
     ):
         assert line in printed
@@ -88,9 +90,7 @@ def test_a_lean_too_small_to_show_is_none() -> None:
 def test_a_tie_counts_as_half_a_pair() -> None:
     plan = Plan(labeled({"label": 5}, {"label": 4}))
     printed = lines(plan, Outcomes(calls=2, rated=[rated(1, 4, 80), rated(2, 4, 80)]))
-    assert (
-        "pairs with different labels that the fit puts in the same order: 0.5 of 1 (50%)" in printed
-    )
+    assert f"{ORDER} 0.5 of 1 (50%)" in printed
 
 
 def test_a_rating_that_never_came_is_counted_apart_and_is_no_disagreement() -> None:

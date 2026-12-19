@@ -29,12 +29,15 @@ from job_board.evaluation.ratings.figures import (
 )
 from job_board.evaluation.ratings.labeled_set import LabeledPosting
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated
-from job_board.scoring.model import MAX_SCORE, Rating
+from job_board.scoring.model import MAX_SCORE, MIN_SCORE, Rating
 
 FURTHEST_SHOWN = 10  # enough to see what they share; the count says how many more there are
 _GOOD = f"{GOOD} or {MAX_SCORE}"
 _PRIVATE = "This report quotes the file: keep it outside the repository too"
-_ORDER = "pairs with different labels that the fit puts in the same order: "
+_ORDER = (
+    "pairs with different labels that the fit puts in the same order,"
+    f" a rating of {MIN_SCORE} last: "
+)
 
 
 def _printable(text: str) -> str:
