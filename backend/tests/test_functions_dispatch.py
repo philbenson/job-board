@@ -11,11 +11,12 @@ import pytest
 from lambda_surroundings import Surroundings, off_the_loop
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from test_scoring_batch import TITLES, add_person, add_posting
+from test_scoring_batch import TITLES, add_answered, add_person, add_posting
 
 from job_board.functions import dispatch
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
+from job_board.scoring.daily_limit import DAILY_LIMIT
 
 
 @pytest.fixture
@@ -103,6 +104,17 @@ async def test_queues_a_person_whose_search_and_title_filters_leave_out_every_po
     person = await add_person(engine)
     await add_posting(engine, title="Software Engineer Intern")
     await add_posting(engine, title="Office Coordinator")
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {person}}}']
+
+
+async def test_queues_a_person_at_their_daily_limit(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    # Their run asks the model nothing, and still brings what their filters drop up to date.
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT)
+    await add_posting(engine)
     await run()
     assert dispatching.queued() == [f'{{"person_id": {person}}}']
 

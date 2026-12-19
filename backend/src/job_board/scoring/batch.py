@@ -15,6 +15,8 @@ Invariants:
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
   request.
+- No rating starts past the person's daily limit, ``daily_limit.DAILY_LIMIT``,
+  which a batch reads once, when it picks its postings, under the person's lock.
 - A posting the person's checks drop is recorded as dropped, in the transaction
   that picks the batch, and costs no request and no place in the batch.
 - A posting outside the person's search costs none either and is not recorded:
@@ -48,6 +50,7 @@ from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.profile_sections import Pay
+from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
 from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
 from job_board.scoring.people import candidate, eligible_people
@@ -56,7 +59,8 @@ from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
 from job_board.searches.search import Outside
 
-BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run costs them
+# Postings rated per person per run. It bounds one run; daily_limit bounds a day of them.
+BATCH_SIZE = 25
 # The first key of every lock scoring takes, the person's id the second. Its bytes spell "SCOR".
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
@@ -66,7 +70,7 @@ TIME_FOR_ONE_RATING = TIMEOUT_SECONDS + 15
 
 log = logging.getLogger(__name__)
 
-type End = Literal["finished", "out of time", "locked", "skipped", "stopped"]
+type End = Literal["finished", "daily limit reached", "out of time", "locked", "skipped", "stopped"]
 
 
 @dataclass(frozen=True)
@@ -74,12 +78,14 @@ class BatchResult:
     """How one person's batch went.
 
     ``finished``: every posting picked was rated, but for the one that may have
-    been passed over, which ``refused`` counts and is not a failure. ``out of time``: too little
-    time was left to rate another, so the rest wait for the next run; an
-    ordinary end, not a failure. ``locked``: another run holds the person.
-    ``skipped``: nothing to do with this key here, such as a key sealed under
-    another service key. ``stopped``: a failure, named by ``reason``, ended the
-    batch early, and the command exits 1.
+    been passed over, which ``refused`` counts and is not a failure. ``daily
+    limit reached``: none was left to the person for now, so no request was
+    made; an ordinary end, not a failure. ``out of time``: too little time was
+    left to rate another, so the rest wait for the next run; an ordinary end,
+    not a failure. ``locked``: another run holds the person. ``skipped``:
+    nothing to do with this key here, such as a key sealed under another service
+    key. ``stopped``: a failure, named by ``reason``, ended the batch early, and
+    the command exits 1.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -216,10 +222,12 @@ async def _rate_batch(
 ) -> None:
     async with sessionmaker() as session, session.begin():
         found = await candidate(session, person_id)
+        left = await ratings_left(session, person_id)
+        # With none left it still picks, for the drops it records and the count outside.
         selection = (
             None
             if found is None
-            else await select_batch(session, person_id, found.profile, BATCH_SIZE)
+            else await select_batch(session, person_id, found.profile, min(BATCH_SIZE, left))
         )
     if found is None or selection is None:
         # The key or the titles went since the run listed this person.
@@ -228,6 +236,8 @@ async def _rate_batch(
     if not sealed_with(found.sealed_key, service_key=service_key):
         # Sealed under another service key, or too short to name one: not ours to open.
         raise _Stopped(NOT_SEALED_HERE, end="skipped")
+    if left == 0:
+        raise _Stopped(None, end="daily limit reached")
     if not selection.postings:
         return
     try:
@@ -302,6 +312,8 @@ async def score_person(
     time_left: Callable[[], float] | None = None,
 ) -> BatchResult:
     """Rate up to BATCH_SIZE of this person's unscored open postings, and log how it went.
+
+    Fewer when less than that is left of their daily limit.
 
     ``time_left`` gives the seconds until the caller is cut off; without it
     nothing cuts the batch off, as when the scoring command runs it.

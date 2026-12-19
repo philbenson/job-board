@@ -44,6 +44,7 @@ from job_board.scoring.batch import (
     score_everyone,
     score_person,
 )
+from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, RatingModel, anthropic_model
 from job_board.scoring.people import candidate, eligible_people
 
@@ -176,6 +177,48 @@ async def add_posting(
             )
         ).scalar_one()
     return posting
+
+
+async def add_postings(engine: AsyncEngine, count: int) -> None:
+    """This many open postings more, each a job of its own, older than ``add_posting``'s."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO postings (source, board, external_id, title, company_name, url, "
+                "first_published_at, source_updated_at, first_seen_at, last_seen_at) "
+                "SELECT 'greenhouse', 'many', n::text, 'Staff Engineer', 'Example ' || n, "
+                "'https://boards.example.com/1', :old, :old, :old, :old "
+                "FROM generate_series(1, :count) AS n"
+            ),
+            {"old": START - timedelta(days=1), "count": count},
+        )
+
+
+async def add_answered(engine: AsyncEngine, person: int, count: int, hours_ago: int = 1) -> None:
+    """This many postings answered for the person, closed since, half of them unreadable."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "WITH closed AS (INSERT INTO postings (source, board, external_id, title, url, "
+                "source_updated_at, first_seen_at, last_seen_at, closed_at) "
+                "SELECT 'greenhouse', :board, n::text, 'Staff Engineer', "
+                "'https://boards.example.com/1', now(), now(), now(), now() "
+                "FROM generate_series(1, :count) AS n "
+                "RETURNING id, external_id::int % 2 = 0 AS good) "
+                "INSERT INTO scores "
+                "(person_id, posting_id, outcome, score, reason, model, scored_at) "
+                "SELECT :person, id, CASE WHEN good THEN 'scored' ELSE 'unreadable' END, "
+                "CASE WHEN good THEN 4 END, CASE WHEN good THEN 'A match.' END, :model, "
+                "now() - make_interval(hours => :hours) FROM closed"
+            ),
+            {
+                "board": f"answered-{secrets.token_hex(4)}",
+                "count": count,
+                "person": person,
+                "model": CHECK_MODEL,
+                "hours": hours_ago,
+            },
+        )
 
 
 async def scores_of(engine: AsyncEngine, person: int) -> list[tuple[int, str, int | None]]:
@@ -383,6 +426,90 @@ async def test_another_persons_scores_do_not_count_as_this_persons(engine: Async
     await add_posting(engine)
     await run(engine, first, Fake(GOOD))
     assert (await run(engine, second, Fake(GOOD))).rated == 1
+
+
+# The daily limit
+
+
+async def test_batches_back_to_back_stop_at_the_daily_limit(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, DAILY_LIMIT + 30)
+    fake = Fake(GOOD, UNREADABLE, GOOD)  # an unreadable reply was paid for too
+    full = DAILY_LIMIT // BATCH_SIZE
+    ends = [(await run(engine, person, fake)).end for _ in range(full + 2)]
+    assert ends == ["finished"] * full + ["daily limit reached"] * 2
+    assert fake.calls == len(await scores_of(engine, person)) == DAILY_LIMIT
+
+
+async def test_the_last_batch_before_the_daily_limit_rates_only_what_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT - 3)
+    await add_postings(engine, 5)
+    assert await run(engine, person, Fake(GOOD)) == BatchResult(person, 3, 0, "finished")
+    assert (await run(engine, person, Fake(GOOD))).end == "daily limit reached"
+
+
+async def test_the_daily_limit_is_each_persons_own(engine: AsyncEngine) -> None:
+    first, second = await add_person(engine), await add_person(engine)
+    await add_answered(engine, first, DAILY_LIMIT)
+    await add_posting(engine)
+    assert (await run(engine, first, Fake(GOOD))).end == "daily limit reached"
+    assert (await run(engine, second, Fake(GOOD))).rated == 1
+
+
+async def test_a_posting_answered_a_day_ago_no_longer_counts(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, 2, hours_ago=24)
+    await add_answered(engine, person, DAILY_LIMIT - 2, hours_ago=23)
+    await add_postings(engine, 5)
+    assert (await run(engine, person, Fake(GOOD))).rated == 2
+
+
+async def test_at_the_daily_limit_no_model_is_asked_and_the_drops_are_still_recorded(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT)
+    await add_posting(engine)
+    intern = await add_posting(engine, title="Software Engineer Intern")
+    fake = Fake(GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, 0, 0, "daily limit reached")
+    assert not result.failed
+    assert (fake.keys, fake.calls) == ([], 0)
+    async with engine.connect() as connection:
+        dropped = await connection.scalars(
+            text("SELECT posting_id FROM dropped_postings WHERE person_id = :person"),
+            {"person": person},
+        )
+        assert list(dropped) == [intern]
+    assert caplog.records[-1].levelno == logging.INFO
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, daily limit reached"
+
+
+async def test_a_pasted_posting_counts_and_takes_the_first_of_what_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT - 1)
+    pasted = await add_posting(engine, title="Pastry Chef", published=START - timedelta(days=9))
+    newest = await add_posting(engine)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO pasted_links (person_id, source, board, external_id) "
+                "SELECT :person, source, board, external_id FROM postings WHERE id = :posting"
+            ),
+            {"person": person, "posting": pasted},
+        )
+    assert (await run(engine, person, Fake(GOOD))).rated == 1
+    rated = [posting for posting, _, _ in await scores_of(engine, person)]
+    assert pasted in rated and newest not in rated
+    assert (await run(engine, person, Fake(GOOD))).end == "daily limit reached"
 
 
 # The lock

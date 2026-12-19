@@ -16,11 +16,12 @@ from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
+from job_board.scoring import batch
 from job_board.scoring.command import EXIT_REFUSED, EXIT_STOPPED, main
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.settings import ScoringSettings
@@ -238,6 +239,22 @@ async def test_exits_zero_when_every_batch_finishes(
     rating = Rating(score=3, reason="A partial match.")
     assert await _main_off_the_loop(lambda key: answering(rating)) == 0
     assert f"person {one_person_one_posting}: 1 rated, 0 unreadable, finished" in caplog.messages
+
+
+async def test_exits_zero_when_a_person_is_at_their_daily_limit(
+    scoring_environment: pytest.MonkeyPatch,
+    one_person_one_posting: int,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    async def none_left(session: AsyncSession, person_id: int) -> int:
+        return 0
+
+    scoring_environment.setattr(batch, "ratings_left", none_left)
+    assert await _main_off_the_loop(never_built) == 0
+    said = f"person {one_person_one_posting}: 0 rated, 0 unreadable, daily limit reached"
+    assert said in caplog.messages
 
 
 async def add_sealed_elsewhere(module_database_url: str, count: int) -> None:

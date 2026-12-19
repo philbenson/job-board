@@ -22,6 +22,7 @@ from test_scoring_batch import (
     SERVICE_KEY,
     UNREADABLE,
     Fake,
+    add_answered,
     add_person,
     add_posting,
     connection_error,
@@ -35,6 +36,7 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.scoring import batch, graph, model
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
+from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, anthropic_model
 
 FIFTEEN_MINUTES = 900.0
@@ -207,6 +209,18 @@ async def test_a_connection_lost_after_a_refusal_ends_the_run_well(
         await add_posting(engine)
     await run(person, Fake(status_error(400), connection_error(anthropic.APIConnectionError)))
     assert caplog.messages[-1].endswith("stopped: connection-error")
+
+
+async def test_a_person_at_their_daily_limit_ends_the_run_well_and_asks_nothing(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT)
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    await run(person, fake)
+    assert fake.calls == 0
+    assert f"person {person}: 0 rated, 0 unreadable, daily limit reached" in caplog.messages
 
 
 @pytest.mark.parametrize("first", [GOOD, UNREADABLE], ids=["rated", "unreadable"])
