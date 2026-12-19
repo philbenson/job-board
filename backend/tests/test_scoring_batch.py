@@ -8,9 +8,11 @@ reads every open posting.
 import base64
 import json
 import logging
+import re
 import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -45,10 +47,11 @@ from job_board.scoring.batch import (
     score_everyone,
     score_person,
 )
-from job_board.scoring.daily_limit import DAILY_LIMIT
+from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
 from job_board.scoring.model import ModelFactory, Rating, RatingModel, anthropic_model
 from job_board.scoring.people import candidate, eligible_people
 
+REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 TITLES = {"target_titles": ["Staff Engineer", "Platform Lead"]}
 RULE = "Nothing in advertising, however the posting words it."
@@ -444,6 +447,14 @@ async def test_another_persons_scores_do_not_count_as_this_persons(engine: Async
 
 
 # The daily limit
+
+
+def test_the_model_key_page_names_the_daily_limit_the_service_keeps() -> None:
+    panel = REPOSITORY / "frontend" / "src" / "components" / "ModelKeyPanel.tsx"
+    said = re.findall(
+        r"rates up to (\d+) new postings for you in any (\d+) hours", panel.read_text()
+    )
+    assert said == [(str(DAILY_LIMIT), str(WINDOW // timedelta(hours=1)))]
 
 
 async def test_batches_back_to_back_stop_at_the_daily_limit(engine: AsyncEngine) -> None:
@@ -992,6 +1003,18 @@ async def test_a_refusal_is_an_answer_and_is_passed_over_beside_one_with_no_answ
     assert (await run(engine, person, Fake(late, status_error(400)))).end == "finished"
 
 
+async def test_stops_at_a_lost_connection_which_would_meet_every_posting(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 2)
+    fake = Fake(connection_error(anthropic.APIConnectionError), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, 0, 0, "stopped", "connection-error")
+    assert fake.calls == 1
+
+
 @pytest.mark.parametrize(
     ("then", "reason"),
     [
@@ -1208,6 +1231,27 @@ async def test_no_rating_starts_on_a_key_that_is_no_longer_the_persons(
         assert (again.rated, asked[2:]) == (2, [replacement] * 2)
     else:
         assert (again.end, len(asked)) == ("skipped", 2)
+
+
+async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 2)
+    asked: list[str] = []
+
+    def removed_while_asked(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> object:
+            asked.append(key)
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("DELETE FROM model_keys WHERE person_id = :person"), {"person": person}
+                )
+            raise connection_error(anthropic.APITimeoutError)
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, removed_while_asked)
+    assert result == BatchResult(person, 0, 0, "stopped", "timed-out")
+    assert len(asked) == 1
 
 
 # Each outcome, through the real model and a canned server

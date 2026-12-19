@@ -125,6 +125,9 @@ async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_
     engine: AsyncEngine, silent_port: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(model, "CONNECT_SECONDS", 0.5)
+    # As in the service, the whole request may take no longer than the reply may: were
+    # connecting given that long too, this would run out first, as if Anthropic were slow.
+    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 1.0)
     person = await add_person(engine)
     await add_posting(engine)
 
