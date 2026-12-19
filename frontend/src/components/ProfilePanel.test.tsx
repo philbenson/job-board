@@ -162,6 +162,7 @@ describe('ProfilePanel', () => {
       'designer{Enter}',
     )
     expect(addLine).toHaveTextContent('Designer is already in your list')
+    await user.clear(screen.getByRole('textbox', { name: 'Add a target title' }))
     await user.click(titlesPart().getByRole('button', { name: 'Save target titles' }))
     await screen.findByText(SAVED)
     expect(saveLine).toHaveTextContent(SAVED)

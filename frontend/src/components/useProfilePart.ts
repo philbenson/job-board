@@ -44,6 +44,8 @@ export type ProfilePart<Route extends SectionRoute> = {
   saveLine: string
   /** Puts a notice on the editors' line, as an editor refuses an edit. */
   say: (notice: string) => void
+  /** Says on the save's line why Save sent nothing, unless held. */
+  refuse: (message: string) => void
   /**
    * Applies an edit, unless held; an edit makes both lines out of date, so
    * it clears them.
@@ -136,6 +138,14 @@ export function useProfilePart<Route extends SectionRoute>(
     setSave({ kind: 'idle' })
   }
 
+  function refuse(message: string): void {
+    if (held) {
+      return
+    }
+    setNotice('')
+    setSave({ kind: 'said', message })
+  }
+
   function send(body: SectionBody<Route>, named: Named<SectionBody<Route>>): void {
     if (held) {
       return
@@ -179,6 +189,7 @@ export function useProfilePart<Route extends SectionRoute>(
     notice,
     saveLine: held ? 'Saving…' : save.kind === 'said' ? save.message : '',
     say: setNotice,
+    refuse,
     edit,
     send,
   }

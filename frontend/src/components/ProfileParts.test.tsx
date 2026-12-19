@@ -313,7 +313,94 @@ describe('the profile parts', () => {
     expect(part('Skills').queryByRole('list')).not.toBeInTheDocument()
     await save('Skills')
 
-    expect(sentTo(fetchMock, '/profile/skills')).toEqual([{ skills: [] }])
+    expect(sentTo(fetchMock, '/profile/skills')).toEqual([])
+  })
+
+  describe('text typed in a box and not added', () => {
+    it('stops the save, which names the box in place of an earlier "Saved", until it is added', async () => {
+      const fetchMock = stubProfileService(profileWith(['Designer']), {
+        '/profile/target-titles': (init) =>
+          answer(200, profileWith((JSON.parse(init?.body as string) as { titles: string[] }).titles)),
+      })
+      render(<ProfilePanel />)
+      await loaded()
+      const [, saveLine] = part('Target titles').getAllByRole('status')
+      await save('Target titles')
+      expect(await part('Target titles').findByText('Saved')).toBe(saveLine)
+
+      await type('Target titles', 'Add a target title', 'Data Engineer')
+      await save('Target titles')
+
+      expect(saveLine).toHaveTextContent(
+        'Nothing was saved: “Add a target title” holds text that is not in your list. Press Add or clear it, then save again.',
+      )
+      expect(part('Target titles').getByRole('textbox')).toHaveValue('Data Engineer')
+      expect(sentTo(fetchMock, '/profile/target-titles')).toEqual([{ titles: ['Designer'] }])
+      await user.click(part('Target titles').getByRole('button', { name: 'Add target title' }))
+      expect(saveLine).toHaveTextContent(/^$/)
+      await save('Target titles')
+      expect(sentTo(fetchMock, '/profile/target-titles')).toEqual([
+        { titles: ['Designer'] },
+        { titles: ['Designer', 'Data Engineer'] },
+      ])
+    })
+
+    it('does not count spaces', async () => {
+      const fetchMock = stubProfileService(profileWith(['Designer']))
+      render(<ProfilePanel />)
+      await loaded()
+
+      await type('Target titles', 'Add a target title', '   ')
+      await save('Target titles')
+
+      expect(sentTo(fetchMock, '/profile/target-titles')).toEqual([{ titles: ['Designer'] }])
+    })
+
+    it('stops the save of a whole pair, and of its second half, which names the empty box too', async () => {
+      const fetchMock = stubProfileService(profileWith([]))
+      render(<ProfilePanel />)
+      await loaded()
+      const [, saveLine] = part('Skills').getAllByRole('status')
+      await type('Skills', 'Skill', 'Python')
+      await type('Skills', 'Years', '5')
+
+      await save('Skills')
+
+      expect(saveLine).toHaveTextContent(/^Nothing was saved: “Skill” holds text that is not in your list\./)
+      await user.clear(part('Skills').getByRole('textbox', { name: 'Skill' }))
+      await save('Skills')
+      expect(saveLine).toHaveTextContent(
+        'Nothing was saved: “Years” is filled in but “Skill” is empty. Fill in “Skill” and press Add, or clear “Years”, then save again.',
+      )
+      expect(sentTo(fetchMock, '/profile/skills')).toEqual([])
+    })
+
+    it('does not count a choice with no text beside it, since a choice always has a value', async () => {
+      const fetchMock = stubProfileService(profileWith([]))
+      render(<ProfilePanel />)
+      await loaded()
+
+      await user.selectOptions(part('Places').getByRole('combobox', { name: 'Days a week in the office' }), '3')
+      await save('Places')
+
+      expect(sentTo(fetchMock, '/profile/places')).toHaveLength(1)
+    })
+
+    it('names the first box on the page that holds some, and stops no other part', async () => {
+      const fetchMock = stubProfileService(profileWith(['Designer']))
+      render(<ProfilePanel />)
+      await loaded()
+      const [, saveLine] = part('Companies').getAllByRole('status')
+      await type('Companies', 'Company', 'Example Corp')
+      await type('Companies', 'Add a company to watch', 'Example Co')
+
+      await save('Companies')
+      await save('Target titles')
+
+      expect(saveLine).toHaveTextContent(/^Nothing was saved: “Add a company to watch” holds text/)
+      expect(sentTo(fetchMock, '/profile/companies')).toEqual([])
+      expect(sentTo(fetchMock, '/profile/target-titles')).toEqual([{ titles: ['Designer'] }])
+    })
   })
 
   it('holds a pace save whose leads a day is blank or not whole', async () => {

@@ -16,6 +16,7 @@ import { FilteredList } from './FilteredList.tsx'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
+import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
@@ -30,7 +31,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
 
 /**
  * The words the signed-in person rules out of a title: reads them once on
- * mount, and checks or saves the list as it stands on the page.
+ * mount, and checks or saves the list as it stands on the page. Text typed
+ * and not added stops both, with a line that names the box.
  *
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
@@ -50,6 +52,7 @@ export function FilterWords() {
   const [out, setOut] = useState<'check' | 'save' | null>(null)
   const [preview, setPreview] = useState<FilterPreview | null>(null)
   const asking = useRef<AbortController | null>(null)
+  const [unadded] = useState<Unadded>(() => new Map())
   const headingId = useId()
   const held = out !== null
 
@@ -88,6 +91,21 @@ export function FilterWords() {
     [],
   )
 
+  /**
+   * Whether text typed and not added stops a check or a save; if so, says why
+   * in place of the last answer.
+   */
+  function refused(act: 'check' | 'save'): boolean {
+    const refusal = unaddedSentence(unadded, act)
+    if (refusal === null) {
+      return false
+    }
+    setNotice('')
+    setSaid(refusal)
+    setPreview(null)
+    return true
+  }
+
   function start(what: 'check' | 'save'): AbortSignal {
     const controller = new AbortController()
     asking.current = controller
@@ -99,7 +117,7 @@ export function FilterWords() {
   }
 
   async function check(): Promise<void> {
-    if (held) {
+    if (held || refused('check')) {
       return
     }
     const checked: WordsPreview = await withToken(
@@ -126,7 +144,7 @@ export function FilterWords() {
   }
 
   async function save(): Promise<void> {
-    if (held) {
+    if (held || refused('save')) {
       return
     }
     const saved: WordsSave = await withToken(
@@ -164,25 +182,27 @@ export function FilterWords() {
             first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
             role that holds one of your target or nearby titles is never dropped by these words.
           </p>
-          <TextListEditor
-            items={words}
-            onChange={(next) => {
-              setWords(next)
-              setNotice('')
-              setSaid('')
-              setPreview(null)
-            }}
-            onNotice={setNotice}
-            held={held}
-            inputLabel="Add a word or phrase"
-            itemNoun="word"
-            listLabel="Your words"
-            oneNoun="A word"
-            pluralNoun="words"
-            cap={MAX_FILTER_WORDS}
-            maxLength={MAX_TITLE_LENGTH}
-            emptyText="No words yet, so no title is ruled out by one."
-          />
+          <UnaddedContext value={unadded}>
+            <TextListEditor
+              items={words}
+              onChange={(next) => {
+                setWords(next)
+                setNotice('')
+                setSaid('')
+                setPreview(null)
+              }}
+              onNotice={setNotice}
+              held={held}
+              inputLabel="Add a word or phrase"
+              itemNoun="word"
+              listLabel="Your words"
+              oneNoun="A word"
+              pluralNoun="words"
+              cap={MAX_FILTER_WORDS}
+              maxLength={MAX_TITLE_LENGTH}
+              emptyText="No words yet, so no title is ruled out by one."
+            />
+          </UnaddedContext>
           <p role="status">{notice}</p>
           {/* Named for the list, after the word each shows, as a profile part's Save is. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>

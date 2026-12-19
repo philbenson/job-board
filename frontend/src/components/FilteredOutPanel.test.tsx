@@ -368,6 +368,38 @@ describe('the words', () => {
     expect(wordsShown()).toEqual(['sales', '--'])
   })
 
+  it('checks and saves nothing while the box holds a word not added, and says which box', async () => {
+    const sent = service({
+      [WORDS]: [() => list('sales')],
+      [CHECK]: [() => preview({ postings: [SALES], total: 1 }, NOTHING)],
+      [SAVE]: [() => list('sales', 'marketing')],
+    }).sent
+    const user = await opened()
+    await user.click(check())
+    await settle()
+    expect(screen.getByRole('heading', { name: 'Would be dropped' })).toBeVisible()
+    await user.type(screen.getByLabelText('Add a word or phrase'), 'marketing')
+
+    await user.click(save())
+
+    const line = within(wordsPart()).getByText(
+      'Nothing was saved: “Add a word or phrase” holds text that is not in your list. Press Add or clear it, then save again.',
+    )
+    expect(screen.queryByRole('heading', { name: 'Would be dropped' })).not.toBeInTheDocument()
+    await user.click(check())
+    expect(line).toHaveTextContent(
+      'Nothing was checked: “Add a word or phrase” holds text that is not in your list. Press Add or clear it, then check again.',
+    )
+    expect(sent(CHECK)).toHaveLength(1)
+    expect(sent(SAVE)).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Add word' }))
+    await user.click(save())
+    await settle()
+    expect(sent(SAVE)).toEqual([{ words: ['sales', 'marketing'] }])
+    expect(line).toHaveTextContent(SAVED)
+  })
+
   it('refuses a fifty-first word at once, keeping the list', async () => {
     const full = Array.from({ length: 50 }, (_, number) => `word${number}`)
     service({ [WORDS]: [() => list(...full)] })
