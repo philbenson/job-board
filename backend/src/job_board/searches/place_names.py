@@ -127,6 +127,7 @@ METROS = (
             "CA": (
                 *("los angeles", "la", "santa monica", "culver city", "burbank", "pasadena"),
                 *("el segundo", "long beach", "glendale", "irvine"),
+                *("west la", "east la", "south la"),
             )
         },
     ),
@@ -139,7 +140,7 @@ METROS = (
         },
     ),
     Metro("boston", {"MA": ("boston", "cambridge", "somerville", "waltham"), "NH": ()}),
-    Metro("chicago", {"IL": ("chicago", "evanston"), "IN": ()}),
+    Metro("chicago", {"IL": ("chicago", "evanston"), "IN": (), "WI": ()}),
     Metro("seattle", {"WA": ("seattle", "bellevue", "redmond", "kirkland")}),
     Metro("san diego", {"CA": ("san diego",)}),
     Metro("sacramento", {"CA": ("sacramento",)}),
@@ -160,7 +161,10 @@ METROS = (
     Metro("orlando", {"FL": ("orlando",)}),
     Metro("tampa", {"FL": ("tampa", "tampa bay", "st petersburg", "clearwater")}),
     Metro("jacksonville", {"FL": ("jacksonville",)}),
-    Metro("philadelphia", {"PA": ("philadelphia", "philly", "king of prussia"), "NJ": ()}),
+    Metro(
+        "philadelphia",
+        {"PA": ("philadelphia", "philly", "king of prussia"), "NJ": (), "DE": ()},
+    ),
     Metro("pittsburgh", {"PA": ("pittsburgh",)}),
     Metro("baltimore", {"MD": ("baltimore",)}),
     Metro("richmond", {"VA": ("richmond",)}),
@@ -169,9 +173,9 @@ METROS = (
     Metro("charlotte", {"NC": ("charlotte",), "SC": ()}),
     Metro("charleston", {"SC": ("charleston",)}),
     Metro("nashville", {"TN": ("nashville",)}),
-    Metro("memphis", {"TN": ("memphis",), "MS": ()}),
-    Metro("louisville", {"KY": ("louisville",)}),
-    Metro("cincinnati", {"OH": ("cincinnati",), "KY": ()}),
+    Metro("memphis", {"TN": ("memphis",), "MS": (), "AR": ()}),
+    Metro("louisville", {"KY": ("louisville",), "IN": ()}),
+    Metro("cincinnati", {"OH": ("cincinnati",), "KY": (), "IN": ()}),
     Metro("columbus", {"OH": ("columbus",)}),
     Metro("cleveland", {"OH": ("cleveland",)}),
     Metro("detroit", {"MI": ("detroit", "ann arbor")}),
@@ -179,10 +183,13 @@ METROS = (
     Metro("indianapolis", {"IN": ("indianapolis",)}),
     Metro("milwaukee", {"WI": ("milwaukee",)}),
     Metro("madison", {"WI": ("madison",)}),
-    Metro("minneapolis", {"MN": ("minneapolis", "st paul", "saint paul", "twin cities")}),
+    Metro(
+        "minneapolis",
+        {"MN": ("minneapolis", "st paul", "saint paul", "twin cities"), "WI": ()},
+    ),
     Metro("st louis", {"MO": ("st louis", "saint louis"), "IL": ()}),
     Metro("kansas city", {"MO": ("kansas city",), "KS": ("kansas city", "overland park")}),
-    Metro("omaha", {"NE": ("omaha",)}),
+    Metro("omaha", {"NE": ("omaha",), "IA": ()}),
     Metro("des moines", {"IA": ("des moines",)}),
     Metro("oklahoma city", {"OK": ("oklahoma city",)}),
     Metro("tulsa", {"OK": ("tulsa",)}),
@@ -204,7 +211,7 @@ METROS = (
     Metro("buffalo", {"NY": ("buffalo",)}),
     Metro("rochester", {"NY": ("rochester",)}),
     Metro("hartford", {"CT": ("hartford",)}),
-    Metro("providence", {"RI": ("providence",)}),
+    Metro("providence", {"RI": ("providence",), "MA": ()}),
     Metro("burlington", {"VT": ("burlington",)}),
 )
 
@@ -333,7 +340,15 @@ COUNTRIES = (
     Country("UA", "europe", ("ukraine",), ("kyiv", "lviv")),
     Country("TR", "europe", ("turkey", "turkiye"), ("istanbul", "ankara")),
     Country("GE", "europe", ("georgia",), ("tbilisi",)),
-    Country("IL", "middle east", ("israel",), ("tel aviv", "jerusalem", "haifa")),
+    Country(
+        "IL",
+        "middle east",
+        ("israel",),
+        (
+            *("tel aviv", "jerusalem", "haifa"),
+            *("herzliya", "raanana", "petah tikva", "netanya"),
+        ),
+    ),
     Country(
         "AE",
         "middle east",
@@ -351,7 +366,10 @@ COUNTRIES = (
         "IN",
         "asia pacific",
         ("india", "karnataka", "maharashtra", "telangana", "haryana", "tamil nadu"),
-        (*("bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai"),),
+        (
+            *("bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai"),
+            *("kolkata", "ahmedabad", "jaipur", "kochi", "coimbatore", "indore"),
+        ),
         ("tn", "hr"),  # Tamil Nadu, and Haryana, where Gurugram is
     ),
     Country(

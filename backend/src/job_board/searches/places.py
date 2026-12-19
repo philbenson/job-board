@@ -46,7 +46,8 @@ What this misses:
   Washington" is the Canadian city and the American capital.
 - To the rank, a part of New York, Washington or Los Angeles the list lacks is
   elsewhere before the city's bare name: "Midtown, New York" reads as "Syracuse,
-  New York" does, as a town in the state. "Midtown, New York, NY" is the city.
+  New York" does, as a town in the state, and so does a word that is no town, as
+  in "Engineering - New York". "Midtown, New York, NY" is the city.
 - A source may name no company, and the board's name stands in, run together. A
   company they would move for is known by it only when typed whole: "Acme" is
   not found in "acmerobotics", since no break says where a name ends.

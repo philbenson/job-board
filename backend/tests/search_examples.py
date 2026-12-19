@@ -367,6 +367,7 @@ CITIES = (
             *("Multiple Locations", "USA", "Canada; USA", "Yonkers, NY", "Springfield"),
             # A town in the state far more often than a part of the city of its name.
             *("Syracuse, New York", "Ithaca, New York, USA", "Midtown, New York"),
+            "Engineering - New York",  # read as a town too, though it is none
         ),
         elsewhere=(
             "Buffalo, NY",
@@ -409,20 +410,34 @@ CITIES = (
     City(
         "Chicago, Illinois",
         near=("Chicago, IL", "Evanston, IL", "Chicago, IN"),
-        untold=("Naperville, IL", "Hammond, IN"),
-        elsewhere=("Indianapolis, IN",),
+        untold=("Naperville, IL", "Hammond, IN", "Kenosha, WI"),
+        elsewhere=(
+            *("Indianapolis, IN", "Milwaukee, WI"),
+            # Cities of India, whose code is Indiana's.
+            *("Kochi, IN", "Kochi, Kerala, IN", "Jaipur, IN", "Coimbatore, IN"),
+            *("Indore, IN", "Ahmedabad, IN", "Kolkata, IN"),
+        ),
     ),
     # Areas across a state line: the city's name is near beside either state's, and
     # a town the list lacks is untold in either.
-    City("Philadelphia, PA", near=("Philadelphia, NJ",), untold=("Camden, NJ",)),
+    City(
+        "Philadelphia, PA",
+        near=("Philadelphia, NJ", "Philadelphia, DE"),
+        untold=("Camden, NJ", "Wilmington, DE", "Newark, DE"),
+        elsewhere=("Newark, NJ",),
+    ),
+    City("Louisville, KY", untold=("Jeffersonville, IN",), elsewhere=("Indianapolis, IN",)),
+    City("Omaha, NE", untold=("Council Bluffs, IA",), elsewhere=("Des Moines, IA",)),
+    City("Minneapolis, MN", untold=("Hudson, WI",), elsewhere=("Madison, WI",)),
+    City("Providence, RI", untold=("Fall River, MA",), elsewhere=("Boston, MA",)),
     City(
         "Cincinnati, OH",
         near=("Cincinnati, KY",),
-        untold=("Covington, KY",),
-        elsewhere=("Louisville, KY",),
+        untold=("Covington, KY", "Lawrenceburg, IN"),
+        elsewhere=("Louisville, KY", "Indianapolis, IN"),
     ),
     City("Covington, KY", near=("Covington, KY",), untold=("Cincinnati, OH",)),
-    City("Memphis, TN", near=("Memphis, MS",), untold=("Southaven, MS",)),
+    City("Memphis, TN", near=("Memphis, MS", "West Memphis, AR"), untold=("Southaven, MS",)),
     City(
         "Charlotte, NC",
         near=("Charlotte, SC",),
@@ -496,8 +511,8 @@ CITIES = (
     ),
     City(
         "Los Angeles, CA",
-        near=("Venice Beach, LA, CA",),
-        untold=("Baton Rouge, LA",),
+        near=("Venice Beach, LA, CA", "West LA", "East LA", "South LA"),
+        untold=("Baton Rouge, LA", "Hollywood, LA"),
         elsewhere=("Lagos, LA", "Lagos, LA, Nigeria"),
     ),
     City(
@@ -516,6 +531,7 @@ CITIES = (
         near=("Washington, DC", "Washington, D.C.", "Arlington, VA", "Bethesda, VA"),
         elsewhere=("Seattle, Washington", "Remote - Washington State"),
     ),
+    City("West LA", near=("Los Angeles, CA", "Santa Monica, CA"), elsewhere=("New Orleans, LA",)),
     City("SF", near=("San Francisco, CA", "Palo Alto, CA"), elsewhere=("Seattle, WA",)),
     City("San Jose, CA", near=("San Jose", "SF, TX"), elsewhere=("San Jose, Costa Rica",)),
     City("Montreal", near=("Montréal, QC",), elsewhere=("Toronto, ON",)),
@@ -523,7 +539,11 @@ CITIES = (
         "St. Louis",
         near=("Saint Louis, MO", "St. Louis, MO", "St. Louis, IL"),
         untold=("Belleville, IL",),
-        elsewhere=("Austin, TX", "Chicago, IL"),
+        elsewhere=(
+            *("Austin, TX", "Chicago, IL"),
+            # Cities of Israel, whose code is Illinois's.
+            *("Herzliya, IL", "Ra'anana, IL", "Raanana, IL", "Petah Tikva, IL", "Netanya, IL"),
+        ),
     ),
     City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City("Kansas City, MO", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
