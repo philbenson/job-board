@@ -219,7 +219,7 @@ describe('the words', () => {
     expect(itemsIn('Would be dropped, newest first')).toEqual([
       'Sales EngineerExample CoThe word sales in this list',
     ])
-    expect(screen.getByText('Showing the newest 1 of 3.')).toBeVisible()
+    expect(screen.getByText('Showing 1 of 3, the newest.')).toBeVisible()
     expect(itemsIn('Would come back, newest first')).toEqual([
       'Ruby Engineerexample-boardAsks for Ruby, which is not in your skills',
     ])
@@ -611,7 +611,7 @@ describe('the postings filtered out', () => {
     expect(within(droppedPart()).getByRole('status')).toHaveTextContent(LOADING_DROPPED)
     await settle()
     expect(within(droppedPart()).getByRole('status')).toBeEmptyDOMElement()
-    expect(itemsIn('Postings filtered out, newest first')).toEqual([
+    expect(itemsIn('Postings, the most recently filtered out first')).toEqual([
       'Sales EngineerExample CoThe word sales in your list',
       'Ruby Engineerexample-boardAsks for Ruby, which is not in your skills',
       'Junior EngineerExample WorksSays junior, a level below the ones you want',
@@ -627,7 +627,7 @@ describe('the postings filtered out', () => {
 
     await opened()
 
-    expect(itemsIn('Postings filtered out, newest first')).toEqual([
+    expect(itemsIn('Postings, the most recently filtered out first')).toEqual([
       'Sales EngineerExample CoThe words account executive in your list',
     ])
   })
@@ -637,7 +637,7 @@ describe('the postings filtered out', () => {
 
     await opened()
 
-    expect(within(droppedPart()).getByText('Showing the newest 2 of 140.')).toBeVisible()
+    expect(within(droppedPart()).getByText('Showing 2 of 140, those filtered out most recently.')).toBeVisible()
   })
 
   it('says what lets each kind back, that it is rated in its turn, and how many are shown', async () => {
@@ -654,7 +654,7 @@ describe('the postings filtered out', () => {
       'Each of these lets back every posting like it, not one alone, and each is then rated in its turn, newest first.',
     )
     expect(
-      within(droppedPart()).getByText(/the newest 100 are shown when there are more/),
+      within(droppedPart()).getByText(/the 100 filtered out most recently are shown when there are more/),
     ).toBeVisible()
   })
 
@@ -673,7 +673,7 @@ describe('the postings filtered out', () => {
     await opened()
 
     const list = within(droppedPart()).getByRole('list', {
-      name: 'Postings filtered out, newest first',
+      name: 'Postings, the most recently filtered out first',
     })
     const [fromJobicy, fromABoard] = within(list).getAllByRole('listitem')
     expect(fromJobicy).toHaveTextContent('From Jobicy')
@@ -694,7 +694,7 @@ describe('the postings filtered out', () => {
     await opened()
 
     const part = within(droppedPart())
-    const shown = part.getByRole('list', { name: 'Postings filtered out, newest first' })
+    const shown = part.getByRole('list', { name: 'Postings, the most recently filtered out first' })
     expect(shown.querySelector('img')).toBeNull()
     expect(part.getByText(`Title ${markup}`)).toBeVisible()
     expect(part.queryByRole('link')).toBeNull()

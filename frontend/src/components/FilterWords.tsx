@@ -317,7 +317,12 @@ function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: Fi
       {drops.total > 0 && (
         <>
           <h4>Would be dropped</h4>
-          <FilteredList label="Would be dropped, newest first" list="this list" filtered={drops} />
+          <FilteredList
+            label="Would be dropped, newest first"
+            which="the newest"
+            list="this list"
+            filtered={drops}
+          />
         </>
       )}
       {letsBack.total > 0 && (
@@ -325,6 +330,7 @@ function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: Fi
           <h4>Would come back</h4>
           <FilteredList
             label="Would come back, newest first"
+            which="the newest"
             list="your saved list"
             filtered={letsBack}
           />
