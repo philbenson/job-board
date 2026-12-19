@@ -19,7 +19,8 @@ postings still to be rated, inside their search, that the checks drop today,
 one to a posting however many boards list its job. A posting they let back has
 no row and can be picked; one already scored is never dropped. An open posting
 with neither a score nor a row is outside the search, or waiting for a later
-batch, or its job is rated by a twin on another board (``job_board.duplicates``).
+batch, or its job is rated by a twin on another board, or it is an old copy on a
+board nobody reads any more (``job_board.duplicates`` has both).
 
 Invariant: a job is picked once, by the first board whose posting is inside the
 search and kept by the checks. So both come before the choice of a board, never

@@ -47,12 +47,12 @@ from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_
 logger = logging.getLogger(__name__)
 
 # How long shutdown waits for the runs in flight before it cancels them: enough
-# for most model calls to come back and their step to be saved. Render asks the
-# service to stop, then kills it after its shutdown delay, 30 seconds unless the
-# blueprint's maxShutdownDelaySeconds sets another. The grace stays under that
-# default, so a run still going is cut off, recorded as interrupted and retried
-# by the person, rather than killed holding its claim; it grows only with that
-# setting.
+# for most model calls to come back and their step to be saved. A run still
+# going then is cut off, recorded as interrupted and retried by the person,
+# rather than killed by the host while it holds its claim. The grace runs after
+# uvicorn's 30-second wait for requests (Dockerfile) and before the saver's
+# connections close, 5 seconds at most; the three, 55 seconds, must stay under
+# maxShutdownDelaySeconds in render.yaml, 60.
 SHUTDOWN_GRACE_SECONDS = 20.0
 
 
