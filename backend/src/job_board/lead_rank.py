@@ -20,10 +20,8 @@ for, are read by ``job_board.searches.places``, the same code the search uses,
 and come in as the list of locations and the list of companies that are. A
 listed city stands for its whole metropolitan area, so a suburb on the list is
 marked as the city is. What that misses: a suburb or small town the list lacks
-is elsewhere, and so is a posting that names only a state or a country; two
-cities of one name are both near unless the person typed the state; and a
-listed name is read as its city even beside another state, so "Newark, DE"
-counts as New York.
+is elsewhere, and so is a posting that names only a state or a country; and two
+listed cities of one name are both near unless the person typed the state.
 
 A lead may show an open posting while its rating was read from another copy of
 the same job, closed or gone stale since (see ``job_board.duplicates``). Then

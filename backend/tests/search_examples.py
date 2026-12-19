@@ -54,6 +54,7 @@ OPERATIONS_COORDINATOR = Example(
         ("Project Coordinator II", "Chicago, IL (HQ)"),
         ("Operations Administrator - Night Shift", None),
         ("Office Coordinator", "Oak Park, IL"),
+        ("Office Coordinator", "Aurora, IL"),  # not the Aurora beside Denver
         ("Operations Coordinator, Events", "Multiple Locations"),
         ("Operations & Logistics Coordinator", "United States"),
     ),
@@ -149,6 +150,7 @@ CLIENT_SERVICES = Example(
         ("Engagement Manager", "Toronto, Canada (Remote)"),
         ("Patient Advocate", "Los Angeles, CA"),
         ("Account Manager", "Paris"),
+        ("Account Manager", "Newark, DE"),
         ("Customer Success Specialist", "Hybrid - Seattle"),
     ),
 )
@@ -353,12 +355,16 @@ CITIES = (
             "Jersey City, NJ",
             "Newark, NJ",
             "Newark",
+            "New York, Texas",  # a list, perhaps of two states
         ),
         # A source may send a country, a continent or several countries together.
         untold=("Multiple Locations", "USA", "Canada; USA", "Yonkers, NY", "Springfield"),
         elsewhere=(
             "Buffalo, NY",
             "New York Mills, MN",
+            "Newark, DE",
+            "Newark, Delaware, USA",
+            "Newark, DE (Remote)",
             "Remote, New York State, USA",
             "Europe",
             "Germany",
@@ -367,9 +373,18 @@ CITIES = (
     ),
     City(
         "Boston, MA",
-        near=("Boston, Massachusetts", "Boston", "Cambridge, MA", "Boston Seaport, MA"),
+        near=(
+            "Boston, Massachusetts",
+            "Boston",
+            "Cambridge, MA",
+            "Boston Seaport, MA",
+            # Lists, whose next place says nothing of which Boston this is.
+            "Boston, NY, SF",
+            "Boston, Remote - TX",
+            "Boston, Europe",
+        ),
         untold=("Worcester, MA", "Massachusetts"),
-        elsewhere=("Denver, CO",),
+        elsewhere=("Denver, CO", "Cambridge, Ontario"),
     ),
     City(
         "Boston, Massachusetts",
@@ -384,17 +399,49 @@ CITIES = (
     City("Chicago, Illinois", near=("Chicago, IL", "Evanston, IL"), untold=("Naperville, IL",)),
     City(
         "London, UK",
-        near=("London, United Kingdom", "London, England, UK", "Shoreditch, London"),
+        near=(
+            "London, United Kingdom",
+            "London, England, UK",
+            "Shoreditch, London",
+            "London, US-Remote",  # a list: an American London comes with its state
+        ),
         untold=("United Kingdom", "Europe"),
-        elsewhere=("New London, CT", "Germany"),
+        elsewhere=("New London, CT", "Germany", "London, ON", "London, KY, USA"),
     ),
+    # The same name in two states or countries, typed and posted each way.
+    City("Newark", near=("Newark, NJ", "Newark", "New York, NY"), untold=("Newark, DE",)),
+    City(
+        "Newark, DE",
+        near=("Newark, DE", "Newark, Delaware"),
+        untold=("Newark", "Wilmington, DE"),
+        elsewhere=("Newark, NJ", "New York, NY", "Newark, OH", "Newark, Remote - NJ"),
+    ),
+    City("Denver", near=("Aurora, CO", "Aurora"), elsewhere=("Aurora, IL",)),
+    City(
+        "Aurora, IL",
+        near=("Aurora, IL", "Aurora, Illinois"),
+        untold=("Aurora", "Chicago, IL"),
+        elsewhere=("Aurora, CO", "Denver, CO"),
+    ),
+    City("Los Angeles", near=("Glendale, CA", "Glendale"), elsewhere=("Glendale, AZ",)),
+    City("Phoenix, AZ", untold=("Glendale, AZ",), elsewhere=("Glendale, CA",)),
+    City(
+        "London, Ontario",
+        near=("London, ON", "London, Ontario, Canada"),
+        untold=("London", "Toronto, ON"),
+        elsewhere=("London, UK",),
+    ),
+    City("Vancouver", near=("Vancouver, BC",), untold=("Vancouver, WA",)),
+    City("Seattle, Washington", near=("Seattle, WA",), elsewhere=("Washington, DC",)),
     City("Berlin", near=("Berlin, Germany",), untold=("Germany", "Europe", "France; Germany")),
     City(
         "Washington",
-        near=("Washington, DC", "Washington, D.C.", "Arlington, VA"),
+        # The area is in three states, so a town of one beside another is still in it.
+        near=("Washington, DC", "Washington, D.C.", "Arlington, VA", "Bethesda, VA"),
         elsewhere=("Seattle, Washington", "Remote - Washington State"),
     ),
     City("SF", near=("San Francisco, CA", "Palo Alto, CA"), elsewhere=("Seattle, WA",)),
+    City("San Jose, CA", near=("San Jose", "SF, TX"), elsewhere=("San Jose, Costa Rica",)),
     City("Montreal", near=("Montréal, QC",), elsewhere=("Toronto, ON",)),
     City("St. Louis", near=("Saint Louis, MO", "St. Louis, MO"), elsewhere=("Austin, TX",)),
     City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
