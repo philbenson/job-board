@@ -5,11 +5,11 @@ import {
   type LeadWeightsBody,
   type LeadWeightsRead,
   type LeadWeightsSave,
-  MAX_WEIGHT,
   type Part,
   saveLeadWeights,
   type Weights,
 } from '../api/leadWeights.ts'
+import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { withToken } from '../api/withToken.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'

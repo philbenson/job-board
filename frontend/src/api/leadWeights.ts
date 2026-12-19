@@ -1,4 +1,5 @@
 import { askWithin } from './askWithin.ts'
+import { MAX_WEIGHT } from './maxWeight.ts'
 import type { paths } from './schema.ts'
 
 type ReadOperation = paths['/lead-weights']['get']
@@ -27,8 +28,6 @@ export type LeadWeightsSave = ({ kind: 'saved' } & LeadWeightsBody) | WeightsRef
 
 // Both routes read or write one row, as the profile's do.
 export const LEAD_WEIGHTS_TIMEOUT_MS = 5_000
-
-export const MAX_WEIGHT = 100 // the backend's MAX_WEIGHT
 
 // Keyed by part, so a part the backend adds fails the type check here.
 const PARTS: Record<Part, true> = { fit: true, newness: true, pay: true, place: true }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MAX_WEIGHT } from '../api/leadWeights.ts'
+import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { MAX_LEADS_PER_DAY, MAX_PAY_USD, MAX_YEARS } from './profileLimits.ts'
 
 type Schema = { properties: Record<string, { maximum?: number }> }
