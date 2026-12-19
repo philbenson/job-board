@@ -209,6 +209,46 @@ class FetchRun(Base):
     failure: Mapped[str | None] = mapped_column(Text)  # a short code, never raw error text
 
 
+# The attempts at one board since a moment, which each pasted link's state asks for.
+Index("ix_fetch_runs_source_board_started_at", FetchRun.source, FetchRun.board, FetchRun.started_at)
+
+
+class PastedLink(Base):
+    """A job a person added by its address: the source, board and posting it names, no more.
+
+    Invariant: at most one live row per person and posting. Removing a link
+    marks the row and keeps it: the fetcher closes the postings of a board that
+    only removed links name, and the cap on links pasted in a day counts them.
+    Rows go with the person, so a board only they named is closed by nobody
+    once they have gone.
+    """
+
+    __tablename__ = "pasted_links"
+    __table_args__ = (
+        CheckConstraint("source IN ('greenhouse', 'lever', 'ashby')", name="source_is_known"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(Text)
+    board: Mapped[str] = mapped_column(Text)
+    external_id: Mapped[str] = mapped_column(Text)
+    pasted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# Named by hand: the naming convention's name would say nothing of the live rows.
+Index(
+    "uq_pasted_links_live",
+    PastedLink.person_id,
+    PastedLink.source,
+    PastedLink.board,
+    PastedLink.external_id,
+    unique=True,
+    postgresql_where=PastedLink.removed_at.is_(None),
+)
+
+
 class ProfileRow(Base):
     """A person's profile, one document per person, written a section at a time.
 

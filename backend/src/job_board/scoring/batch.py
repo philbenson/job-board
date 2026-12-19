@@ -24,6 +24,10 @@ Invariants:
   and a failed request writes nothing, leaving the posting for the next run. A
   batch that fails between a reply and its row has paid for that one posting,
   and the next run pays for it again.
+- A posting the service itself refuses is passed over, once in a batch, so that
+  one it will never take cannot keep every other from being rated. Nothing is
+  recorded of it and the log names it. A second refusal says something is wrong
+  with more than the posting, and stops the batch as any other failure does.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -69,15 +73,16 @@ type End = Literal["finished", "out of time", "locked", "skipped", "stopped"]
 class BatchResult:
     """How one person's batch went.
 
-    ``finished``: every posting picked was rated. ``out of time``: too little
+    ``finished``: every posting picked was rated, but for the one that may have
+    been passed over, which ``refused`` counts and is not a failure. ``out of time``: too little
     time was left to rate another, so the rest wait for the next run; an
     ordinary end, not a failure. ``locked``: another run holds the person.
     ``skipped``: nothing to do with this key here, such as a key sealed under
     another service key. ``stopped``: a failure, named by ``reason``, ended the
     batch early, and the command exits 1.
 
-    The last two count the open postings, not the jobs, outside the person's search. Both are
-    0 as well when the batch ended before it read any.
+    The two named ``outside`` count the open postings, not the jobs, outside the
+    person's search. Both are 0 as well when the batch ended before it read any.
     """
 
     person_id: int
@@ -87,6 +92,7 @@ class BatchResult:
     reason: str | None = None
     outside_by_title: int = 0
     outside_by_place: int = 0
+    refused: int = 0
 
     @property
     def failed(self) -> bool:
@@ -101,6 +107,7 @@ class BatchResult:
 class _Tally:
     rated: int = 0
     unreadable: int = 0
+    refused: int = 0
     outside: Counter[Outside] = field(default_factory=Counter)
 
     def result(self, person_id: int, end: End, reason: str | None = None) -> BatchResult:
@@ -112,6 +119,7 @@ class _Tally:
             reason,
             outside_by_title=self.outside["title"],
             outside_by_place=self.outside["place"],
+            refused=self.refused,
         )
 
 
@@ -120,6 +128,14 @@ class _Stopped(Exception):
         super().__init__(reason)
         self.reason = reason
         self.end: End = end
+
+
+def _of_the_posting(reason: str) -> bool:
+    """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
+
+    Only of a bad or too large request: any other answer would meet every posting.
+    """
+    return reason.startswith(("refused-400", "refused-413"))
 
 
 async def _record(
@@ -235,7 +251,11 @@ async def _rate_batch(
             reason, failure = failure_reason(error)
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.sealed_key, failure)
-            raise _Stopped(reason) from None
+            if tally.refused or not _of_the_posting(reason):
+                raise _Stopped(reason) from None
+            tally.refused += 1
+            log.warning("person %d, posting %d: passed over: %s", person_id, posting.id, reason)
+            continue
         if rating == "cut-off":
             # One line each, quoting nothing: the sign that MAX_TOKENS is too low.
             log.warning(
@@ -253,6 +273,8 @@ async def _rate_batch(
 
 def _logged(result: BatchResult) -> BatchResult:
     end = result.end if result.reason is None else f"{result.end}: {result.reason}"
+    if result.refused:
+        end = f"{result.refused} refused, {end}"
     if result.outside_by_title or result.outside_by_place:
         end += (
             f" (postings outside their search: {result.outside_by_title} by title, "

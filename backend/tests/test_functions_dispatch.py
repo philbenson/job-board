@@ -107,6 +107,24 @@ async def test_queues_a_person_whose_search_and_title_filters_leave_out_every_po
     assert dispatching.queued() == [f'{{"person_id": {person}}}']
 
 
+async def test_queues_a_person_whose_only_posting_left_is_one_they_pasted(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    rated, pasted = await add_posting(engine), await add_posting(engine, title="Pastry Chef")
+    person = await add_person(engine)
+    await mark_scored(engine, person, rated)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO pasted_links (person_id, source, board, external_id) "
+                "SELECT :person, source, board, external_id FROM postings WHERE id = :posting"
+            ),
+            {"person": person, "posting": pasted},
+        )
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {person}}}']
+
+
 async def test_sends_nothing_when_every_posting_is_closed(
     engine: AsyncEngine, dispatching: Surroundings
 ) -> None:

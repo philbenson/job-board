@@ -141,6 +141,26 @@ async def test_what_the_next_dispatch_will_try_again_ends_the_run_well(
     assert "stopped: " in line.getMessage() and line.levelno == logging.WARNING
 
 
+async def test_one_posting_passed_over_ends_the_run_well(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    await run(person, Fake(status_error(400)))
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, 1 refused, finished"
+
+
+async def test_a_connection_lost_after_a_refusal_ends_the_run_well(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A refusal is an answer: Anthropic could be reached.
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    await run(person, Fake(status_error(400), connection_error(anthropic.APIConnectionError)))
+    assert caplog.messages[-1].endswith("stopped: connection-error")
+
+
 @pytest.mark.parametrize("first", [GOOD, UNREADABLE], ids=["rated", "unreadable"])
 async def test_a_connection_lost_midway_ends_the_run_well(
     engine: AsyncEngine,
@@ -182,7 +202,8 @@ async def test_what_the_operator_must_see_fails_the_run(
     engine: AsyncEngine, refusal: Exception, reason: str
 ) -> None:
     person = await add_person(engine)
-    await add_posting(engine)
+    for _ in range(2):  # one refusal alone is passed over
+        await add_posting(engine)
     with pytest.raises(RunFailed) as failure:
         await run(person, Fake(refusal))
     assert str(failure.value) == f"person {person}: {reason}"

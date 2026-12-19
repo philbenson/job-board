@@ -714,10 +714,9 @@ async def test_marks_the_key_and_stops_when_anthropic_refuses_it(
         (lambda: status_error(408), "timed-out"),
         (lambda: connection_error(anthropic.APIConnectionError), "connection-error"),
         (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
-        (lambda: status_error(400), "refused-400"),
         (lambda: status_error(404), "model-not-found"),
     ],
-    ids=["429", "500", "529", "408", "connection", "timeout", "400", "404"],
+    ids=["429", "500", "529", "408", "connection", "timeout", "404"],
 )
 async def test_stops_and_leaves_the_posting_for_the_next_run_when_the_request_fails(
     engine: AsyncEngine, error_of: Callable[[], Exception], reason: str
@@ -732,6 +731,50 @@ async def test_stops_and_leaves_the_posting_for_the_next_run_when_the_request_fa
 
     assert (await run(engine, person, Fake(GOOD))).rated == 1
     assert await scores_of(engine, person) == [(first, "scored", 4), (second, "scored", 4)]
+
+
+@pytest.mark.parametrize("status", [400, 413])
+async def test_passes_over_one_posting_the_service_refuses_and_rates_the_rest(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    caplog.set_level(logging.INFO)
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
+    fake = Fake(status_error(status), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, rated=2, unreadable=0, end="finished", refused=1)
+    assert not result.failed
+    assert fake.calls == 3
+    # Nothing is recorded of the one passed over, so the next run tries it again.
+    assert await scores_of(engine, person) == [
+        (postings[1], "scored", 4),
+        (postings[2], "scored", 4),
+    ]
+    assert await failure_of(engine, person) == (None, False)
+    said = [r for r in caplog.records if r.getMessage().startswith(f"person {person}")]
+    assert [(r.levelno, r.getMessage()) for r in said] == [
+        (
+            logging.WARNING,
+            f"person {person}, posting {postings[0]}: passed over: refused-{status}",
+        ),
+        (logging.INFO, f"person {person}: 2 rated, 0 unreadable, 1 refused, finished"),
+    ]
+
+
+async def test_stops_at_a_second_posting_the_service_refuses(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(4)]
+    fake = Fake(status_error(400), GOOD, status_error(413), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(
+        person, rated=1, unreadable=0, end="stopped", reason="refused-413", refused=1
+    )
+    assert result.failed
+    assert fake.calls == 3
+    assert await scores_of(engine, person) == [(postings[1], "scored", 4)]
+    assert await failure_of(engine, person) == (None, False)
 
 
 async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: AsyncEngine) -> None:
@@ -846,7 +889,8 @@ async def test_names_an_unlisted_refusal_by_its_codes_never_its_message(
     # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     person = await add_person(engine)
-    await add_posting(engine)
+    for _ in range(2):  # the first refused is passed over, the second stops the batch
+        await add_posting(engine)
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     body = {"type": "error", "error": {**error_body, "message": "a sentence that names things"}}
     refusal = anthropic.BadRequestError(
@@ -856,8 +900,11 @@ async def test_names_an_unlisted_refusal_by_its_codes_never_its_message(
     )
     result = await run(engine, person, Fake(refusal))
 
-    assert result == BatchResult(person, 0, 0, "stopped", reason)
-    assert f"person {person}: 0 rated, 0 unreadable, stopped: {reason}" in caplog.messages
+    assert result == BatchResult(person, 0, 0, "stopped", reason, refused=1)
+    assert caplog.messages[-1] == (
+        f"person {person}: 0 rated, 0 unreadable, 1 refused, stopped: {reason}"
+    )
+    assert sum(line.endswith(f": passed over: {reason}") for line in caplog.messages) == 1
     assert "names things" not in caplog.text
     assert await failure_of(engine, person) == (None, False)
 
@@ -970,13 +1017,8 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
         (error(401, "authentication_error"), "stopped", "rejected", "rejected"),
         (error(403, "permission_error"), "stopped", "not-permitted", "not-permitted"),
         (error(404, "not_found_error"), "stopped", "model-not-found", None),
-        (
-            error(400, "invalid_request_error"),
-            "stopped",
-            "refused-400 (invalid_request_error)",
-            None,
-        ),
-        (error(413, "request_too_large"), "stopped", "refused-413 (request_too_large)", None),
+        (error(400, "invalid_request_error"), "finished", None, None),
+        (error(413, "request_too_large"), "finished", None, None),
         (error(402, "billing_error"), "stopped", "no-credit", "no-credit"),
         (error(429, "rate_limit_error"), "stopped", "rate-limited", None),
         (error(500, "api_error"), "stopped", "server-error", None),
@@ -994,7 +1036,8 @@ async def test_handles_each_answer_from_the_real_client(
 
     assert (result.end, result.reason) == (end, reason)
     assert len(server.received) == 1  # never retried
-    expected = [(posting, "unreadable", None)] if end == "finished" else []
+    expected = [(posting, "unreadable", None)] if end == "finished" and not result.refused else []
+    assert result.refused == (reply.status in (400, 413))
     assert await scores_of(engine, person) == expected
     assert (await failure_of(engine, person))[0] == failure
 
@@ -1022,7 +1065,7 @@ async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_4
     failure: str | None,
 ) -> None:
     person = await add_person(engine)
-    await add_posting(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(2)]
     with canned_anthropic(error(400, "invalid_request_error", said)) as server:
         result = await run(engine, person, real(server.url))
 
@@ -1030,7 +1073,13 @@ async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_4
     assert (await failure_of(engine, person))[0] == failure
     assert await scores_of(engine, person) == []
     ours = [record.getMessage() for record in caplog.records if record.name.startswith("job_board")]
-    assert ours == [f"person {person}: 0 rated, 0 unreadable, stopped: {reason}"]
+    if reason == REFUSED:  # of the posting, so only the second one stops the batch
+        assert ours == [
+            f"person {person}, posting {postings[0]}: passed over: {REFUSED}",
+            f"person {person}: 0 rated, 0 unreadable, 1 refused, stopped: {REFUSED}",
+        ]
+    else:
+        assert ours == [f"person {person}: 0 rated, 0 unreadable, stopped: {reason}"]
 
 
 async def test_stops_when_anthropic_cannot_be_reached(

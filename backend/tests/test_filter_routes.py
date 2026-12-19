@@ -303,6 +303,26 @@ async def test_a_preview_reads_only_postings_the_person_searches_for(service: Se
     assert (ids(preview["lets_back"]), preview["lets_back"]["total"]) == ([night], 1)
 
 
+async def test_a_preview_leaves_out_what_the_person_pasted_and_its_copies(service: Service) -> None:
+    # A pasted posting is put to no check, so no word drops it or lets it back.
+    person = await service.person("support")
+    for title in ("Sales Engineer", "Support Engineer"):
+        await service.posting(title, source="ashby")
+        pasted = await service.posting(title, source="greenhouse")
+        await service.run(
+            "INSERT INTO pasted_links (person_id, source, board, external_id) "
+            "SELECT :person, source, board, external_id FROM postings WHERE id = :posting",
+            person=person.id,
+            posting=pasted,
+        )
+    sales = await service.posting("Sales Engineer II")
+
+    preview = await service.preview(person, "sales")
+
+    assert (ids(preview["drops"]), preview["drops"]["total"]) == ([sales], 1)
+    assert (ids(preview["lets_back"]), preview["lets_back"]["total"]) == ([], 0)
+
+
 async def test_a_preview_answers_the_newest_fifty_and_counts_the_rest(service: Service) -> None:
     person = await service.person("support")
     sales = [await service.posting(f"Sales Engineer {day}", day=day) for day in range(51)]

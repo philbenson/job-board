@@ -1,10 +1,18 @@
-"""Which postings a batch rates: the newest in the person's search that their checks keep.
+"""Which postings a batch rates: the person's pasted ones, then the newest that fit.
+
+One fits when it is inside their search and their checks keep it.
 
 A posting outside their search, by its title or its place, is counted and not
 recorded: that is most of every board.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
+
+Invariant: a posting the person pasted the link of is put to neither the search
+nor the checks, so nothing about its title or place keeps it out, and it is in
+no count of what is outside. It must still be left to rate, and it takes a
+place in the batch like any other. Its twins on other boards are out of this
+batch, with no row and no count, and read its rating afterwards.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
 postings still to be rated, inside their search, that the checks drop today,
@@ -33,7 +41,8 @@ from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import one_board_each
+from job_board.duplicates import asked_for_first, one_board_each
+from job_board.links.postings import pasted_postings
 from job_board.models import DroppedPosting, Posting
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
@@ -98,9 +107,20 @@ def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Dr
     return drops
 
 
-async def open_heads(session: AsyncSession, person_id: int) -> list[OpenPosting]:
-    """Every open posting left to rate for the person, newest first."""
-    return [OpenPosting(*row) for row in await unscored_postings(session, person_id)]
+async def left_to_rate(
+    session: AsyncSession, person_id: int
+) -> tuple[list[OpenPosting], list[OpenPosting]]:
+    """The postings the person pasted that are to be rated, then those to be judged.
+
+    Between them, every open posting left to rate for the person but the twins
+    of the pasted ones. Each list is newest first.
+    """
+    left = [OpenPosting(*row) for row in await unscored_postings(session, person_id)]
+    named = await pasted_postings(session, person_id)
+    return asked_for_first(
+        (head for head in left if head.id in named),
+        (head for head in left if head.id not in named),
+    )
 
 
 def within_search[Head: PostingHead](
@@ -157,13 +177,19 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
 ) -> Selection:
-    """The newest ``limit`` in the person's search that their checks keep, every drop recorded."""
-    heads, outside = within_search(profile, await open_heads(session, person_id))
+    """The first ``limit`` postings to rate, every drop recorded.
+
+    The ones the person pasted come first, then the ones in their search that
+    their checks keep, each newest first.
+    """
+    pasted, others = await left_to_rate(session, person_id)
+    heads, outside = within_search(profile, others)
     drops = drops_among(Seeker(profile, await stored_words(session, person_id)), heads)
     await _record(session, person_id, drops)
     # One board is picked for each job only now: picked before the search or the
     # checks, a posting they leave out would hold back its twin for good.
-    chosen = one_board_each(head for head in heads if head.id not in drops)[:limit]
+    kept = one_board_each(head for head in heads if head.id not in drops)
+    chosen = [*pasted, *kept][:limit]
     rows = await session.execute(
         select(
             Posting.id,

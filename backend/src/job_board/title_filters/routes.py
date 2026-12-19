@@ -30,7 +30,7 @@ from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profiles import read_profile
-from job_board.scoring.selection import drops_among, open_heads, within_search
+from job_board.scoring.selection import drops_among, left_to_rate, within_search
 from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
@@ -160,10 +160,11 @@ async def preview_filter_words(
     """What saving this list would drop and let back, of the open postings still to be rated.
 
     Only postings inside the person's search count: the rest are never scored.
+    Those they pasted do not: no list keeps them out.
     """
     profile = await read_profile(person, session)
     now = Seeker(profile, await stored_words(session, person.id))
-    heads = await open_heads(session, person.id)
+    _, heads = await left_to_rate(session, person.id)
     # Searching every title and judging it twice takes most of a second at
     # 10,000 of them: long enough to hold neither a database connection, while
     # it waits for its turn too, nor the other requests.
