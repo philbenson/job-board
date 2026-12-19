@@ -108,11 +108,14 @@ class Planted:
         found: int = posting_id
         return found
 
-    def attempt(self, started: datetime, outcome: str = "succeeded") -> None:
+    def attempt(
+        self, started: datetime, outcome: str = "succeeded", *, source: str = "greenhouse"
+    ) -> None:
         self.run(
             "INSERT INTO fetch_runs (source, board, started_at, finished_at, outcome, failure) "
-            "VALUES ('greenhouse', :board, :started, :started, :outcome, "
+            "VALUES (:source, :board, :started, :started, :outcome, "
             "CASE WHEN :outcome = 'failed' THEN 'status' END)",
+            source=source,
             board=self.board,
             started=started,
             outcome=outcome,
@@ -541,6 +544,17 @@ async def test_waits_while_only_attempts_before_it_was_pasted_are_known(planted:
     reader = planted.person()
     planted.link(reader)
     planted.attempt(EARLIER - timedelta(minutes=1), "failed")
+
+    assert (await only_link(planted, reader))["state"] == "waiting"
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "failed"])
+async def test_waits_while_only_another_sources_board_of_that_name_is_tried(
+    planted: Planted, outcome: str
+) -> None:
+    reader = planted.person()
+    planted.link(reader)
+    planted.attempt(EARLIER + timedelta(hours=1), outcome, source="lever")
 
     assert (await only_link(planted, reader))["state"] == "waiting"
 
