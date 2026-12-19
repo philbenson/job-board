@@ -284,32 +284,44 @@ describe('the profile parts', () => {
     })
   })
 
-  it('holds a save whose number is blank or not whole, saying which', async () => {
+  it('holds a save whose pay is blank, not whole or out of range, saying which and what it can be', async () => {
     const fetchMock = stubProfileService(profileWith([]))
     render(<ProfilePanel />)
     await loaded()
     const [notice] = part('Pay').getAllByRole('status')
 
     await save('Pay')
-    expect(notice).toHaveTextContent('Enter the lowest base pay as a whole number')
-    await type('Pay', 'Lowest base pay you would take, in US dollars a year', '90000')
-    await type('Pay', 'Base pay you would ask for, in US dollars a year', '1.5e5')
-    await save('Pay')
-    expect(notice).toHaveTextContent('Enter the base pay you would ask for as a whole number')
+    expect(notice).toHaveTextContent(
+      /^The lowest base pay must be a whole number from 0 to 10,000,000$/,
+    )
+    await type('Pay', 'Lowest base pay you would take, in US dollars a year', '10,000,000')
+    for (const typed of ['1.5e5', '10,000,001', '99999999999999999']) {
+      await user.clear(
+        part('Pay').getByRole('textbox', { name: 'Base pay you would ask for, in US dollars a year' }),
+      )
+      await type('Pay', 'Base pay you would ask for, in US dollars a year', typed)
+      await save('Pay')
+      expect(notice, typed).toHaveTextContent(
+        /^The base pay you would ask for must be a whole number from 0 to 10,000,000$/,
+      )
+    }
 
     expect(sentTo(fetchMock, '/profile/pay')).toEqual([])
   })
 
-  it('adds no skill whose years are blank or not whole, saying so', async () => {
+  it('adds no skill whose years are blank, not whole or out of range, saying what they can be', async () => {
     const fetchMock = stubProfileService(profileWith([]))
     render(<ProfilePanel />)
     await loaded()
     const [notice] = part('Skills').getAllByRole('status')
 
     await type('Skills', 'Skill', 'Python{Enter}')
-    expect(notice).toHaveTextContent('Enter years as a whole number')
-    await type('Skills', 'Years', '2.5{Enter}')
-    expect(notice).toHaveTextContent('Enter years as a whole number')
+    expect(notice).toHaveTextContent(/^Years must be a whole number from 0 to 60$/)
+    for (const typed of ['2.5', '61', '99999999999999999']) {
+      await user.clear(part('Skills').getByRole('textbox', { name: 'Years' }))
+      await type('Skills', 'Years', `${typed}{Enter}`)
+      expect(notice, typed).toHaveTextContent(/^Years must be a whole number from 0 to 60$/)
+    }
     expect(part('Skills').queryByRole('list')).not.toBeInTheDocument()
     await save('Skills')
 
@@ -403,45 +415,22 @@ describe('the profile parts', () => {
     })
   })
 
-  it('holds a pace save whose leads a day is blank or not whole', async () => {
+  it('holds a pace save whose leads a day is blank, not whole or out of range, saying what it can be', async () => {
     const fetchMock = stubProfileService(profileWith([]))
     render(<ProfilePanel />)
     await loaded()
     const [notice] = part('Pace').getAllByRole('status')
 
     await save('Pace')
-    expect(notice).toHaveTextContent('Enter leads a day as a whole number')
-    await type('Pace', 'Leads a day', 'ten')
-    await save('Pace')
-    expect(notice).toHaveTextContent('Enter leads a day as a whole number')
+    expect(notice).toHaveTextContent(/^Leads a day must be a whole number from 1 to 50$/)
+    for (const typed of ['ten', '0', '51', '99999999999999999']) {
+      await user.clear(part('Pace').getByRole('textbox', { name: 'Leads a day' }))
+      await type('Pace', 'Leads a day', typed)
+      await save('Pace')
+      expect(notice, typed).toHaveTextContent(/^Leads a day must be a whole number from 1 to 50$/)
+    }
 
     expect(sentTo(fetchMock, '/profile/pace')).toEqual([])
-  })
-
-  it('says a number past what can be sent exactly is too large, not that it is not whole', async () => {
-    const fetchMock = stubProfileService(profileWith([]))
-    render(<ProfilePanel />)
-    await loaded()
-    const tooLarge = '99999999999999999'
-
-    await type('Pay', 'Lowest base pay you would take, in US dollars a year', tooLarge)
-    await save('Pay')
-    expect(noticeOf('Pay')).toHaveTextContent('The lowest base pay is too large')
-    await user.clear(part('Pay').getByRole('textbox', { name: 'Lowest base pay you would take, in US dollars a year' }))
-    await type('Pay', 'Lowest base pay you would take, in US dollars a year', '90000')
-    await type('Pay', 'Base pay you would ask for, in US dollars a year', tooLarge)
-    await save('Pay')
-    expect(noticeOf('Pay')).toHaveTextContent('The base pay you would ask for is too large')
-    await type('Pace', 'Leads a day', tooLarge)
-    await save('Pace')
-    expect(noticeOf('Pace')).toHaveTextContent('Leads a day is too large')
-    await type('Skills', 'Skill', 'Python')
-    await type('Skills', 'Years', `${tooLarge}{Enter}`)
-    expect(noticeOf('Skills')).toHaveTextContent('The years are too large')
-
-    expect(sentTo(fetchMock, '/profile/pay')).toEqual([])
-    expect(sentTo(fetchMock, '/profile/pace')).toEqual([])
-    expect(part('Skills').queryByRole('list')).not.toBeInTheDocument()
   })
 
   it('refuses a job applied to twice, by company and title together', async () => {
@@ -544,9 +533,10 @@ describe('the profile parts', () => {
   })
 
   it("names a skill when a refusal points at its years", async () => {
+    // A service newer than the page, whose range is another.
     stubProfileService(profileWith([]), {
       '/profile/skills': () =>
-        answer(422, refusal(['body', 'skills', 1, 'years'], 'Input should be less than or equal to 60')),
+        answer(422, refusal(['body', 'skills', 1, 'years'], 'Input should be less than or equal to 50')),
     })
     render(<ProfilePanel />)
     await loaded()
@@ -554,11 +544,11 @@ describe('the profile parts', () => {
     await type('Skills', 'Skill', 'Python')
     await type('Skills', 'Years', '5{Enter}')
     await type('Skills', 'Skill', 'SQL')
-    await type('Skills', 'Years', '61{Enter}')
+    await type('Skills', 'Years', '55{Enter}')
     await save('Skills')
 
     expect(
-      await part('Skills').findByText('Input should be less than or equal to 60: SQL'),
+      await part('Skills').findByText('Input should be less than or equal to 50: SQL'),
     ).toBeInTheDocument()
   })
 

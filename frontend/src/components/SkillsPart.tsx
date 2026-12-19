@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { StoredSection } from '../api/profile.ts'
 import { PairsEditor } from './PairsEditor.tsx'
-import { MAX_SKILL_LENGTH, MAX_SKILLS } from './profileLimits.ts'
+import { MAX_SKILL_LENGTH, MAX_SKILLS, MAX_YEARS } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { lengthOf, repeatKey, wholeNumberFrom } from './profileText.ts'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
@@ -58,12 +58,9 @@ export function SkillsPart({
           if (lengthOf(name) > MAX_SKILL_LENGTH) {
             return { notice: `A skill can be at most ${MAX_SKILL_LENGTH} characters: ${name}` }
           }
-          const years = wholeNumberFrom(typedYears)
-          if (years === 'not whole') {
-            return { notice: 'Enter years as a whole number' }
-          }
-          if (years === 'too large') {
-            return { notice: 'The years are too large' }
+          const years = wholeNumberFrom(typedYears, 0, MAX_YEARS)
+          if (years === null) {
+            return { notice: `Years must be a whole number from 0 to ${MAX_YEARS}` }
           }
           return { item: { name, years } }
         }}

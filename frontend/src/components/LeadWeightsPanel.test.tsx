@@ -182,6 +182,7 @@ describe('LeadWeightsPanel', () => {
   it.each([
     ['a weight is blank', ['Fit', '']],
     ['a weight is not a whole number', ['Fit', '1.5']],
+    ['a weight is past the most one can be', ['Fit', '101']],
   ])('gives no shares while %s', async (_case, [name, text]) => {
     const user = userEvent.setup()
     service({})
@@ -247,11 +248,12 @@ describe('LeadWeightsPanel', () => {
   })
 
   it.each([
-    ['', 'Enter the weight for Pay as a whole number'],
-    ['1.5', 'Enter the weight for Pay as a whole number'],
-    ['-3', 'Enter the weight for Pay as a whole number'],
-    ['99999999999999999999', 'The weight for Pay is too large'],
-  ])('does not send a weight of "%s"', async (text, words) => {
+    '',
+    '1.5',
+    '-3',
+    '101',
+    '99999999999999999999',
+  ])('does not send a weight of "%s", and says what one can be', async (text) => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     const fetchMock = service({})
@@ -261,7 +263,9 @@ describe('LeadWeightsPanel', () => {
 
     await user.click(save())
 
-    expect(screen.getByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The weight for Pay must be a whole number from 0 to 100$/,
+    )
     expect(sentBodies(fetchMock)).toEqual([])
     expect(onSaved).not.toHaveBeenCalled()
   })
@@ -269,6 +273,7 @@ describe('LeadWeightsPanel', () => {
   it('names the part a refused save is about, and keeps what was typed', async () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
+    // A service newer than the page, whose range is another.
     service({
       saves: [
         () =>
@@ -277,7 +282,7 @@ describe('LeadWeightsPanel', () => {
               {
                 type: 'less_than_equal',
                 loc: ['body', 'pay'],
-                msg: 'Input should be less than or equal to 100',
+                msg: 'Input should be less than or equal to 90',
               },
             ],
           }),
@@ -285,15 +290,15 @@ describe('LeadWeightsPanel', () => {
     })
     render(<LeadWeightsPanel onSaved={onSaved} />)
     await screen.findByRole('textbox', { name: 'Pay' })
-    await type(user, 'Pay', '101')
+    await type(user, 'Pay', '95')
 
     await user.click(save())
 
-    expect(await screen.findByText('Input should be less than or equal to 100: Pay')).toBe(
+    expect(await screen.findByText('Input should be less than or equal to 90: Pay')).toBe(
       screen.getByRole('alert'),
     )
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(input('Pay')).toHaveValue('101')
+    expect(input('Pay')).toHaveValue('95')
     expect(onSaved).not.toHaveBeenCalled()
   })
 
