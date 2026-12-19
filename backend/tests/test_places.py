@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from search_examples import CITIES
+from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
 from job_board.searches.places import near_an_office, place_suits
@@ -242,25 +242,12 @@ def test_keeps_any_place_for_a_company_they_would_move_for(company: str) -> None
     assert place_suits(places, company, "Austin, TX")
 
 
-@pytest.mark.parametrize(
-    ("typed", "company"),
-    [
-        # A board's name stands in for a company its source does not name.
-        ("Acme Robotics", "acmerobotics"),
-        ("Acme Robotics, Inc.", "acmerobotics"),
-        ("Acme Robotics", "acme-robotics"),
-        ("Acme Robotics Corporation", "Acme Robotics"),
-        ("acmerobotics", "Acme Robotics"),
-        ("Acme", "Acme Robotics"),
-    ],
-)
-def test_knows_a_company_by_its_boards_name(typed: str, company: str) -> None:
-    assert place_suits(answer("New York", moves_for=(typed,)), company, "Austin, TX")
-
-
-def test_part_of_a_name_run_together_is_no_company() -> None:
-    assert not place_suits(answer("New York", moves_for=("Acme",)), "acmerobotics", "Austin, TX")
-    assert not place_suits(answer("New York", moves_for=("***",)), "&&&", "Austin, TX")
+@pytest.mark.parametrize(("listed", "company", "same"), COMPANIES)
+def test_knows_a_company_by_the_table_the_rank_is_held_to(
+    listed: str, company: str, same: bool
+) -> None:
+    places = answer("New York", moves_for=(listed,))
+    assert place_suits(places, company, "Austin, TX") is same
 
 
 @pytest.mark.parametrize("company", ["Otter", "Ottermerely", None])

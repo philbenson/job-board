@@ -15,9 +15,10 @@ open to that city's whole country, since boards write the team's city there as
 often as a limit. A posting its source marks as remote has "remote" beside every
 place it names; any other mark adds nothing.
 
-``near_an_office`` answers a narrower question for the rank of a lead: which
-places are in or around a city the person named. It uses the same reading, and
-gives nothing the benefit of the doubt: a place that cannot be read is not near.
+``near_an_office`` and ``would_move_for`` answer a narrower question for the rank
+of a lead: which places are in or around a city the person named, and which
+companies they would move for. They use the same reading, and give nothing the
+benefit of the doubt: a place that cannot be read is not near.
 
 What this misses:
 
@@ -393,4 +394,13 @@ def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
         location
         for location in locations
         if any(_is_near(city, offer) for offer in offers(location) for city in cities)
+    ]
+
+
+def would_move_for(section: Places, companies: Iterable[str]) -> list[str]:
+    """Those of ``companies`` the person listed to move for, as ``place_suits`` reads them."""
+    return [
+        company
+        for company in companies
+        if any(_same_company(listed, company) for listed in section.relocate_for)
     ]

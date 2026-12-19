@@ -315,6 +315,29 @@ async def test_an_office_in_or_around_the_persons_city_ranks_above_one_elsewhere
     assert [lead["posting_id"] for lead in body["leads"]] == [near, elsewhere]
 
 
+async def test_a_company_to_move_for_is_found_however_a_board_writes_it(planted: Planted) -> None:
+    reader = planted.person(answered_places(moving_for=("Acme Robotics",)))
+    wanted = [
+        planted.posting(title="Staff Engineer", company="Acme Robotics, Inc.", location="Denver"),
+        planted.posting(
+            title="Platform Engineer", company=None, board="acmerobotics", location="Denver"
+        ),
+        planted.posting(
+            title="Data Engineer", company=None, board="acme-robotics", location="Denver"
+        ),
+    ]
+    # Seen last, so it would be first if all four tied.
+    other = planted.posting(company="Other Co", location="Denver", seen=LATER)
+    for posting in (*wanted, other):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    best_first = [lead["posting_id"] for lead in body["leads"]]
+    assert set(best_first[:3]) == set(wanted)
+    assert best_first[3:] == [other]
+
+
 async def test_a_persons_weights_order_their_own_leads_and_nobody_elses(planted: Planted) -> None:
     tuned, untouched = planted.person(), planted.person()
     best_fit = planted.posting(published=None)

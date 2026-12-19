@@ -15,14 +15,15 @@ application scores, and no pay or newness makes up for either.
 - Place: whether the work is remote, or else whether the office is in or around
   a city the person named, less a little for each day a week in it.
 
-Whether an office is near is read by ``job_board.searches.places``, the same
-code the search uses, and comes in as the list of locations that are. A listed
-city stands for its whole metropolitan area, so a suburb on the list is marked
-as the city is. What that misses: a suburb or small town the list lacks is
-elsewhere, and so is a posting that names only a state or a country; two cities
-of one name are both near unless the person typed the state; and a listed name
-is read as its city even beside another state, so "Newark, DE" counts as New
-York.
+Whether an office is near, and whether its company is one the person would move
+for, are read by ``job_board.searches.places``, the same code the search uses,
+and come in as the list of locations and the list of companies that are. A
+listed city stands for its whole metropolitan area, so a suburb on the list is
+marked as the city is. What that misses: a suburb or small town the list lacks
+is elsewhere, and so is a posting that names only a state or a country; two
+cities of one name are both near unless the person typed the state; and a
+listed name is read as its city even beside another state, so "Newark, DE"
+counts as New York.
 
 A lead may show an open posting while its rating was read from another copy of
 the same job, closed or gone stale since (see ``job_board.duplicates``). Then
@@ -31,7 +32,7 @@ come from the open posting shown, and the fit, the posted pay, the office days
 and the workplace used when the board gives none come from the rating, so from
 the copy it read.
 
-Every amount and company comes from the person's own profile, and every location
+Every amount comes from the person's own profile, and every location and company
 from their leads. All go in as bound values.
 """
 
@@ -42,12 +43,13 @@ from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Numeric, Text, and_, any_, case, cast, func, literal
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql.elements import CollectionAggregate
 
 from job_board.lead_weights import LeadWeights
 from job_board.models import Posting, Score
 from job_board.profile_sections import DAYS_ON_SITE, Pay, Places
 from job_board.scoring.model import MIN_SCORE
-from job_board.searches.places import near_an_office
+from job_board.searches.places import near_an_office, would_move_for
 
 Mark = ColumnElement[Decimal]
 
@@ -116,32 +118,42 @@ def _pay(wanted: Pay | None) -> Mark:
 
 @dataclass(frozen=True)
 class PlacesRead:
-    """A person's answer about places, and which places of their leads it reaches.
+    """A person's answer about places, and what of their leads it reaches.
 
     Printed, it shows none of them, so no log or error says where a person lives.
     """
 
     answer: Places = field(repr=False)
     near: list[str] = field(repr=False)  # the locations in or around a city they named
+    move_for: list[str] = field(repr=False)  # the companies they would move for
 
 
-def places_read(answer: Places, locations: Iterable[str]) -> PlacesRead:
-    return PlacesRead(answer, near=near_an_office(answer, locations))
+def places_read(answer: Places, locations: Iterable[str], companies: Iterable[str]) -> PlacesRead:
+    """The answer read against the locations and companies of the leads to be ranked."""
+    return PlacesRead(
+        answer,
+        near=near_an_office(answer, locations),
+        move_for=would_move_for(answer, companies),
+    )
 
 
-def _would_move(places: Places) -> ColumnElement[bool]:
-    if places.will_relocate:
+def _any_of(values: list[str]) -> CollectionAggregate[bool]:
+    # One bound array, so a long list meets no limit on bound values.
+    return any_(literal(values, ARRAY(Text)))
+
+
+def _would_move(places: PlacesRead) -> ColumnElement[bool]:
+    if places.answer.will_relocate:
         return literal(True)
-    return func.lower(Posting.company).in_([company.lower() for company in places.relocate_for])
+    return Posting.company == _any_of(places.move_for)
 
 
 def _place(places: PlacesRead | None) -> Mark:
     if places is None:
         return PLACE_UNKNOWN
     start = case(
-        # One bound array, so a long list meets no limit on bound values.
-        (Posting.location == any_(literal(places.near, ARRAY(Text))), NEAR_A_NAMED_CITY),
-        (_would_move(places.answer), WOULD_MOVE),
+        (Posting.location == _any_of(places.near), NEAR_A_NAMED_CITY),
+        (_would_move(places), WOULD_MOVE),
         else_=ELSEWHERE,
     )
     days = func.coalesce(

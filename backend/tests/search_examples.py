@@ -4,9 +4,9 @@ Every person, title and place here is invented, so this measures the rules
 against what they were written for. A saved day of real postings is the better
 test of what they miss.
 
-``CITIES`` is beside them: one table of cities as a person types them, which the
-search's tests and the rank's both read, so the two cannot come to read a place
-in two ways unseen.
+``CITIES`` and ``COMPANIES`` are beside them: one table of cities and one of
+companies as a person types them, which the search's tests and the rank's both
+read, so the two cannot come to read one in two ways unseen.
 """
 
 from dataclasses import dataclass
@@ -413,4 +413,25 @@ CITIES = (
     ),
     City("Winston-Salem", near=("Winston-Salem, NC", "Winston-Salem"), untold=("Salem, OR",)),
     City("Portland, OR", near=("Portland Campus", "Portland"), elsewhere=("Portland, ME",)),
+)
+
+# A company as a person listed it to move for, a posting's company or the name of
+# its board, which stands in for one its source does not name, and whether they
+# are the same.
+COMPANIES = (
+    ("Acme Robotics", "Acme Robotics", True),
+    ("acme robotics", "Acme Robotics", True),
+    ("Acme Robotics", "Acme Robotics, Inc.", True),
+    ("Acme Robotics Corporation", "Acme Robotics", True),
+    ("Acme", "Acme Robotics", True),
+    ("Acme Robotics", "acmerobotics", True),
+    ("Acme Robotics, Inc.", "acmerobotics", True),
+    ("Acme Robotics", "acme-robotics", True),
+    ("acmerobotics", "Acme Robotics", True),
+    ("Example-Board", "example-board", True),
+    # Part of a name run together is no company, and no break says where it ends.
+    ("Acme", "acmerobotics", False),
+    ("Acme Robotics", "Acme", False),
+    ("Acme Robotics", "Other Co", False),
+    ("***", "&&&", False),
 )

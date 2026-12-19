@@ -13,10 +13,11 @@ published, undated ones after every dated one, then newest first seen, then
 the highest id. One clock is read per request, so every lead is as old as that
 moment makes it.
 
-Which offices are near is worked out first, from the places of the person's
-leads, and handed to the one statement that ranks them. A posting whose place
-changes between the two reads is ranked as elsewhere that once. ``lead_rank``
-says what judging by a list of cities misses.
+Which offices are near, and which companies the person would move for, are
+worked out first, from the places and companies of their leads, and handed to
+the one statement that ranks them. A posting whose place changes between the
+two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
+a list of cities misses.
 """
 
 import logging
@@ -154,19 +155,23 @@ async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
 async def _places_of(
     session: AsyncSession, person_id: int, answer: Places | None
 ) -> PlacesRead | None:
-    """The person's answer about places, read against every location their leads give."""
+    """The person's answer about places, read against what every lead of theirs names."""
     if answer is None:
         return None
-    if not answer.offices:  # none of them can be near, so none is read
-        return places_read(answer, ())
+    if not (answer.offices or answer.relocate_for):  # nothing to look for in them
+        return places_read(answer, (), ())
     mine = leads_of(person_id)
-    locations = await session.scalars(
-        select(Posting.location)
+    rows = await session.execute(
+        select(Posting.location, Posting.company)
         .join(mine, mine.c.posting_id == Posting.id)
-        .where(Posting.location.is_not(None))
         .distinct()
     )
-    return places_read(answer, [location for location in locations if location is not None])
+    found = rows.all()
+    return places_read(
+        answer,
+        {location for location, _ in found if location is not None},
+        {company for _, company in found},
+    )
 
 
 @router.get("/leads", responses=SIGN_IN_REQUIRED)

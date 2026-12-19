@@ -7,13 +7,13 @@ single out one part; every amount, city and company here is invented.
 
 import json
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
-from search_examples import CITIES
+from search_examples import CITIES, COMPANIES
 from sqlalchemy import Connection, create_engine, select, text
 
 from job_board.lead_rank import PlacesRead, lead_rank, places_read
@@ -68,7 +68,8 @@ def read(posted: Posted, places: Places | None) -> PlacesRead | None:
     """The answer about places as the route reads it, against this one posting."""
     if places is None:
         return None
-    return places_read(places, [posted.location] if posted.location is not None else [])
+    locations = [posted.location] if posted.location is not None else []
+    return places_read(places, locations, [posted.company or posted.board])
 
 
 def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
@@ -249,13 +250,16 @@ def test_an_office_whose_place_nobody_stated_gets_the_middle_mark(
     assert rank_of(connection, posted, asker) == 50
 
 
-def test_a_company_named_only_by_its_board_can_be_one_the_person_would_move_for(
-    connection: Connection,
+@pytest.mark.parametrize("by_its_board", [False, True], ids=["a company", "a board"])
+@pytest.mark.parametrize(("listed", "company", "same"), COMPANIES)
+def test_a_company_to_move_for_is_known_by_the_table_the_search_is_held_to(
+    connection: Connection, listed: str, company: str, same: bool, by_its_board: bool
 ) -> None:
-    posted = Posted(workplace="hybrid", office_days=2, company=None)
-    asker = Asker(places=places(moving_for=("Example-Board",)), weights=PLACE)
+    named = Posted(company=None, board=company) if by_its_board else Posted(company=company)
+    posted = replace(named, workplace="hybrid", office_days=2)
+    asker = Asker(places=places(moving_for=(listed,)), weights=PLACE)
 
-    assert rank_of(connection, posted, asker) == 30
+    assert rank_of(connection, posted, asker) == (30 if same else 10)
 
 
 @pytest.mark.parametrize(
@@ -407,7 +411,7 @@ def test_a_job_rated_2_is_ranked_by_its_parts(connection: Connection) -> None:
 
 
 def test_the_persons_cities_travel_beside_the_statement_never_in_it() -> None:
-    near = places_read(places("Fairview"), ["Fairview"])
+    near = places_read(places("Fairview"), ["Fairview"], [])
     compiled = lead_rank(DEFAULT_WEIGHTS, pay=None, places=near, now=NOW).compile()
     values: dict[str, Any] = dict(compiled.params)
 
