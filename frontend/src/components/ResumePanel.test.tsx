@@ -24,7 +24,7 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LARGEST = 5 * 1024 * 1024
 
 const LOADING = 'Loading your resume…'
-const NOT_LOADED = 'Could not load your resume'
+const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const NONE_YET = 'No resume yet'
 const UPLOADING = 'Uploading and reading your resume…'
 const UPLOADED = 'Resume uploaded'

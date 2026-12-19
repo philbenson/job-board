@@ -19,7 +19,7 @@ const SAVE = 'PUT /api/filters/words'
 const CHECK = 'POST /api/filters/words/preview'
 const DROPPED = 'GET /api/filters/dropped'
 
-const NO_WORDS_LOADED = 'Could not load your words. Reload the page to try again.'
+const NO_WORDS_LOADED = 'Could not load your words.'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
@@ -452,6 +452,8 @@ describe('the words', () => {
 
     showPage('visible')
     await settle()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(/^$/)
     showPage('visible')
     await settle()
 
@@ -491,6 +493,35 @@ describe('the words', () => {
 
     expect(wordsShown()).toEqual(['sales'])
     expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(/^$/)
+    expect(document.body).toHaveFocus()
+  })
+
+  it('says again that it could not read them when Retry fails too, then moves focus to the heading once they come', async () => {
+    const retried = laterAnswer()
+    const sent = service({ [WORDS]: [down, down, () => retried.reply] }).sent
+    const user = await opened()
+    const retry = within(wordsPart()).getByRole('button', { name: 'Retry words' })
+
+    await user.click(retry)
+    await settle()
+    expect(sent(WORDS)).toHaveLength(2)
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(NO_WORDS_LOADED)
+    expect(retry).toHaveAttribute('aria-disabled', 'false')
+
+    await user.click(retry)
+    await user.click(retry)
+    expect(sent(WORDS)).toHaveLength(3)
+    expect(retry).toHaveFocus()
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(within(wordsPart()).getByText('Loading your words…')).toBeVisible()
+    expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(/^$/)
+    retried.send(list('sales'))
+    await settle()
+    expect(wordsShown()).toEqual(['sales'])
+    expect(screen.queryByRole('button', { name: 'Retry words' })).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Words that rule a title out' }),
+    ).toHaveFocus()
   })
 
   it('never shows a list read before its own save landed', async () => {

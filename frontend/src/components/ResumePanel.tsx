@@ -26,6 +26,7 @@ const PDF_SIGNATURE = '%PDF-'
 const KILOBYTE = 1024
 const MEGABYTE = 1024 * 1024
 
+const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const NOT_SET_UP = 'Resume storage is not set up on this service yet'
 const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
@@ -198,7 +199,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     <section ref={section} aria-labelledby={headingId}>
       <h2 id={headingId}>Resume</h2>
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
-      {loading.kind === 'unavailable' && <p role="alert">Could not load your resume</p>}
+      {loading.kind === 'unavailable' && <p role="alert">{NOT_LOADED}</p>}
       {loading.kind === 'not set up' && <p>{NOT_SET_UP}</p>}
       {loading.kind === 'loaded' && (
         <>

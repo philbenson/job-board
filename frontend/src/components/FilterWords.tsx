@@ -20,7 +20,7 @@ import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
-const NOT_LOADED = 'Could not load your words. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your words.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
   'The service is busy checking other lists. Try again in a moment; your changes are still here.'
@@ -47,13 +47,18 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * has answered, can still replace a newer list, since the service takes the
  * last save without asking what it replaces.
  *
- * A list that could not be read offers nothing to change: a save made from an
- * empty page would drop the words unseen. The controls are held with
- * aria-disabled and guarded handlers, so focus stays.
+ * A list that could not be read offers Retry and nothing to change: a save made
+ * from an empty page would drop the words unseen. The controls are held with
+ * aria-disabled and guarded handlers, so focus stays; Retry leaves the page
+ * once the words load, and focus it holds goes to the heading.
  */
 export function FilterWords() {
   const { getToken } = useAuth()
-  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'loaded'>('loading')
+  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'retrying' | 'loaded'>(
+    'loading',
+  )
+  // Bumped by Retry, to run the loading effect again.
+  const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
   // The editor's line, and the line under Check and Save.
   const [notice, setNotice] = useState('')
@@ -69,6 +74,8 @@ export function FilterWords() {
   const reading = useRef<AbortController | null>(null)
   const [unadded] = useState<Unadded>(() => new Map())
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const held = out !== null
 
   // A list read from the service is taken while rendering, once no check or
@@ -112,11 +119,16 @@ export function FilterWords() {
           return
         }
         if (answer === 'unavailable') {
-          // Nobody asked for a later read, so one that fails says nothing.
-          setLoading((was) => (was === 'loading' ? 'unavailable' : was))
+          // Nobody asked for a read after the list loaded, so one that fails
+          // says nothing.
+          setLoading((was) => (was === 'loaded' ? was : 'unavailable'))
         } else {
           setLoading('loaded')
           setFound(answer.words)
+          // The heading stays, so it can take focus now, before Retry goes.
+          if (retryButton.current !== null && document.activeElement === retryButton.current) {
+            heading.current?.focus()
+          }
         }
       })
     }
@@ -133,7 +145,15 @@ export function FilterWords() {
       document.removeEventListener('visibilitychange', readWhenVisible)
       reading.current?.abort()
     }
-  }, [getToken])
+  }, [getToken, attempt])
+
+  function retry(): void {
+    if (loading !== 'unavailable') {
+      return
+    }
+    setLoading('retrying')
+    setAttempt((count) => count + 1)
+  }
 
   // A check or save still out when the part goes has nobody to tell.
   useEffect(
@@ -226,11 +246,25 @@ export function FilterWords() {
 
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId}>Words that rule a title out</h3>
+      <h3 id={headingId} ref={heading} tabIndex={-1}>
+        Words that rule a title out
+      </h3>
       {/* Each line stays on the page and changes its words, which is what a
           screen reader announces. */}
-      <p role="status">{loading === 'loading' ? 'Loading your words…' : ''}</p>
+      <p role="status">
+        {loading === 'loading' || loading === 'retrying' ? 'Loading your words…' : ''}
+      </p>
       <p role="alert">{loading === 'unavailable' ? NOT_LOADED : ''}</p>
+      {(loading === 'unavailable' || loading === 'retrying') && (
+        <button
+          ref={retryButton}
+          type="button"
+          aria-disabled={loading === 'retrying'}
+          onClick={retry}
+        >
+          Retry <span className="visually-hidden">words</span>
+        </button>
+      )}
       {loading === 'loaded' && (
         <>
           <p>
