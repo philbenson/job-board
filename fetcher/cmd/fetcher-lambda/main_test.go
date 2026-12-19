@@ -120,7 +120,7 @@ func recorded(t *testing.T) []string {
 	return runs
 }
 
-func TestFetchesEveryBoardAndReadsTheParameterOnceForEveryRun(t *testing.T) {
+func TestFetchesEveryBoardAndReadsTheParameterOnlyOnceHoweverManyRuns(t *testing.T) {
 	s := schedule(t, "ottermere,quillfeather", holding(encryptedDatabaseURL(t)))
 	for range 2 {
 		if err := s.handle(context.Background()); err != nil {

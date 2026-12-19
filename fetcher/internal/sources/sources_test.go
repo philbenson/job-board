@@ -1,0 +1,48 @@
+package sources
+
+import (
+	"context"
+	"regexp"
+	"slices"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/philbenson/job-board/fetcher/internal/run"
+	"github.com/philbenson/job-board/fetcher/internal/settings"
+	"github.com/philbenson/job-board/fetcher/internal/testdb"
+)
+
+func TestMain(m *testing.M) {
+	testdb.Main(m)
+}
+
+var quoted = regexp.MustCompile(`'([^']+)'`)
+
+// A link on a source the fetcher does not know fails every run until the link is
+// removed. The other way round is allowed: no link can name Jobicy.
+func TestEverySourceALinkMayNameIsOneTheFetcherReads(t *testing.T) {
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	var check string // as the server words it: CHECK ((source = ANY (ARRAY['greenhouse'::text, ...])))
+	if err := conn.QueryRow(ctx, `
+		SELECT pg_get_constraintdef(oid) FROM pg_constraint
+		WHERE conrelid = 'pasted_links'::regclass AND conname = 'ck_pasted_links_source_is_known'`).Scan(&check); err != nil {
+		t.Fatal(err)
+	}
+	allowed := quoted.FindAllStringSubmatch(check, -1)
+	if len(allowed) == 0 {
+		t.Fatalf("found no source in the table's check, %s", check)
+	}
+
+	known := Clients{}.Configured(settings.Settings{})
+	for _, name := range allowed {
+		if !slices.ContainsFunc(known, func(s run.Source) bool { return s.Name == name[1] }) {
+			t.Errorf("a link may name %q, which the fetcher does not read", name[1])
+		}
+	}
+}

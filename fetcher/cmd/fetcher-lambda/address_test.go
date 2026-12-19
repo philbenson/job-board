@@ -45,7 +45,7 @@ func TestRefusesWhatIsNoAddressWithoutQuotingIt(t *testing.T) {
 	}
 }
 
-func TestTheServerDropsASessionWhoseClientHasGoneWithinAMinute(t *testing.T) {
+func TestTheAddressSetsTimeoutsThatDropASessionWhoseClientHasGone(t *testing.T) {
 	ctx := context.Background()
 	for _, mode := range []string{"require", "verify-ca", "verify-full"} {
 		if _, err := encrypted("postgresql://a:b@db.example.com/jobs?sslmode="+mode, "name"); err != nil {
