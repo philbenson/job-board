@@ -7,6 +7,7 @@ while the test acts.
 
 import asyncio
 import base64
+import inspect
 import itertools
 import json
 import logging
@@ -17,6 +18,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -27,6 +29,7 @@ from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT
 from fastapi import FastAPI
 from langchain_core.messages import AIMessage
 from profile_requests import Someone, run
+from psycopg_pool import AsyncConnectionPool
 from scripted_model import Hold, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 
@@ -53,6 +56,7 @@ from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 
+REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
 # Sentinels: none of them may reach a log line.
@@ -253,6 +257,13 @@ def timed_out() -> anthropic.APITimeoutError:
     return anthropic.APITimeoutError(
         httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     )
+
+
+def never_connected() -> anthropic.APITimeoutError:
+    """The same error, raised as the client does when no connection was made in time."""
+    error = timed_out()
+    error.__cause__ = httpx2.ConnectTimeout("no connection")
+    return error
 
 
 def cut_off() -> AIMessage:
@@ -713,6 +724,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         (status_error(500), "server-error"),
         (status_error(418), "refused"),
         (timed_out(), "timed-out"),
+        (never_connected(), "connection-error"),
         (cut_off(), "cut-off"),
         (declined(), "declined"),
         (AIMessage(""), "empty-reply"),
@@ -722,6 +734,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         "server-error",
         "refused",
         "timed-out",
+        "never-connected",
         "cut-off",
         "declined",
         "empty-reply",
@@ -993,11 +1006,20 @@ def test_a_claim_goes_stale_only_after_the_longest_model_call_and_a_tool_step() 
     assert timedelta(seconds=TIMEOUT_SECONDS) + timedelta(minutes=1) < STALE_AFTER
 
 
-def test_shutdown_waits_on_the_runs_in_flight_well_inside_the_time_the_host_gives_it() -> None:
-    # Render kills the service 30 seconds after asking it to stop, unless the
-    # blueprint's maxShutdownDelaySeconds says otherwise; the runs cancelled
-    # after the grace need what is left to record themselves interrupted.
-    assert SHUTDOWN_GRACE_SECONDS == 20.0
+def number_in(name: str, setting: str) -> int:
+    """The number a file at the root of the repository gives a setting."""
+    [number] = re.findall(rf"{setting} (\d+)", (REPOSITORY / name).read_text())
+    return int(number)
+
+
+def test_the_host_leaves_a_stopping_service_time_for_each_of_its_waits() -> None:
+    # One after another: the requests in flight, the runs, the saver's
+    # connections. A service killed sooner leaves a run's claim to go stale.
+    requests = number_in("Dockerfile", "--timeout-graceful-shutdown")
+    connections = inspect.signature(AsyncConnectionPool.close).parameters["timeout"].default
+    waits = requests + SHUTDOWN_GRACE_SECONDS + connections
+    assert waits == 55  # as render.yaml adds them up, and the comment on the grace
+    assert waits < number_in("render.yaml", "maxShutdownDelaySeconds:")
 
 
 # Who may touch it

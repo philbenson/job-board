@@ -7,7 +7,8 @@ second counts what the first wrote; other people's adds never wait.
 A board only links name is read whole, once a day, for as long as a live link
 names it, so the caps bound what one person can have read: MOST_LIVE_LINKS at a
 time, and MOST_IN_A_DAY over a day, however often they remove one and paste
-another.
+another. They do not bound what is kept: a closed posting keeps its row and its
+description, and nothing deletes either.
 """
 
 from datetime import timedelta

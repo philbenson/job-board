@@ -134,7 +134,7 @@ async def _rate_each(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None
             text = text_to_rate(postings[number].as_chosen(number))
             try:
                 rating = await rate(model, profile, text)
-            except anthropic.APIError as error:
+            except (anthropic.APIError, TimeoutError) as error:
                 reason, key_failure = failure_reason(error)
                 outcomes.failed[reason] += 1
                 log.error("posting %d: the request failed: %s", number, reason)

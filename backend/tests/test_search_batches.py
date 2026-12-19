@@ -121,9 +121,9 @@ async def test_rates_only_the_postings_a_person_searches_for(
     person = await add_person(engine, example.document)
     # The ones outside are the newest and more than a batch holds, so one that
     # took a place in it would push out a posting the person wants.
-    outside = [*example.other_titles, *example.other_places]
-    assert len(example.kept) <= BATCH_SIZE
-    await add_postings(engine, [*example.kept, *outside, *outside])
+    outside = [*example.other_titles, *example.other_places] * 3
+    assert len(example.kept) <= BATCH_SIZE < len(outside)
+    await add_postings(engine, [*example.kept, *outside])
     model = Listener()
 
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
@@ -136,7 +136,7 @@ async def test_rates_only_the_postings_a_person_searches_for(
     assert sorted(rated, key=str) == sorted(example.kept, key=str)
     assert model.calls == len(example.kept)
     assert await rows(engine, "SELECT posting_id FROM dropped_postings") == []
-    by_title, by_place = 2 * len(example.other_titles), 2 * len(example.other_places)
+    by_title, by_place = 3 * len(example.other_titles), 3 * len(example.other_places)
     assert (result.outside_by_title, result.outside_by_place) == (by_title, by_place)
     assert (
         f"person {person}: {len(example.kept)} rated, 0 unreadable, finished "

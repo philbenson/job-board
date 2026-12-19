@@ -11,9 +11,11 @@ so the scoring command refuses to start while that variable is set.
 import json
 import unicodedata
 from collections.abc import Callable
+from functools import cached_property
 from typing import Annotated, Any, Literal
 
-from langchain.chat_models import init_chat_model
+import anthropic
+from langchain_anthropic import ChatAnthropic
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage
@@ -57,14 +59,18 @@ MAX_TOKENS = 5120
 # person's profile through every callback. Leaving them out changes only what
 # is returned, not what is thought or billed.
 THINKING = {"type": "adaptive", "display": "omitted"}
-# A rating that runs past its timeout stops the person's batch and records
-# nothing, so the same posting would be asked for, and paid for, on every run.
+# A rating that runs past its timeout is passed over, or stops the person's
+# batch, and records nothing, so the same posting would be asked for, and paid
+# for, on every run.
 # The timeout is therefore sized to let the whole token limit arrive: 5,120
 # tokens at 25 a second, a speed this model is sure to beat, is about 205
 # seconds, and 30 more for reading the input makes about 235.
 SLOWEST_TOKENS_PER_SECOND = 25
 INPUT_READING_SECONDS = 30
 TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
+# A host that cannot be reached fails the run in seconds rather than after the
+# whole reply's timeout; one that can connects in well under a second.
+CONNECT_SECONDS = 5.0
 CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 
 # A model that takes the prompt's messages and answers a Rating, or raises.
@@ -307,6 +313,27 @@ def _one_rating(answer: dict[str, Any]) -> Any:
     return answer["parsed"]
 
 
+class ConnectsSoon(ChatAnthropic):
+    """LangChain's Claude, its requests connecting within ``CONNECT_SECONDS``.
+
+    LangChain takes the timeout as one number, which the client applies to
+    connecting as much as to reading. Each client here is LangChain's own,
+    copied with the two set apart, so it keeps LangChain's shared connections.
+    """
+
+    @property
+    def _request_timeout(self) -> anthropic.Timeout:
+        return anthropic.Timeout(self.default_request_timeout, connect=CONNECT_SECONDS)
+
+    @cached_property
+    def _client(self) -> anthropic.Client:
+        return super()._client.with_options(timeout=self._request_timeout)
+
+    @cached_property
+    def _async_client(self) -> anthropic.AsyncClient:
+        return super()._async_client.with_options(timeout=self._request_timeout)
+
+
 def anthropic_model(
     key: str, *, base_url: str = ANTHROPIC_API, timeout: float = TIMEOUT_SECONDS
 ) -> RatingModel:
@@ -319,10 +346,14 @@ def anthropic_model(
     beside the parsed one only so its text can be checked whole and a reply
     cut off at the limit told apart; what leaves this model is a Rating, or an
     exception.
+
+    Each request closes its connection. LangChain keeps one set of connections
+    for the whole process, and a scoring function's process runs batch after
+    batch, each on an event loop of its own: a connection left open by one batch
+    would be handed to the next, which cannot use it.
     """
-    chat = init_chat_model(
-        SCORING_MODEL,
-        model_provider="anthropic",
+    chat = ConnectsSoon(
+        model=SCORING_MODEL,
         api_key=key,
         base_url=base_url,
         max_tokens=MAX_TOKENS,
@@ -330,6 +361,7 @@ def anthropic_model(
         thinking=THINKING,
         max_retries=0,
         timeout=timeout,
+        default_headers={"Connection": "close"},
     )
     structured = chat.with_structured_output(Rating, method="json_schema", include_raw=True)
     return structured | RunnableLambda(_one_rating)

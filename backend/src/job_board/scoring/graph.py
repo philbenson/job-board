@@ -5,6 +5,7 @@ run's context rather than its state, so it is never part of what the graph
 reads, returns or could keep.
 """
 
+import asyncio
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
@@ -13,7 +14,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
-from job_board.scoring.model import Rating, RatingModel, ReplyCutOff
+from job_board.scoring.model import TIMEOUT_SECONDS, Rating, RatingModel, ReplyCutOff
 from job_board.scoring.prompt import prompt_messages
 
 # Why a reply gave no rating: it could not be read as one, or it was cut off at
@@ -62,9 +63,15 @@ RATING_GRAPH = _build()
 
 
 async def rate(model: RatingModel, profile: str, text: str) -> Rating | NoRating:
-    """The model's rating of one posting's ``text`` against the rendered ``profile``, or why not."""
-    result = await RATING_GRAPH.ainvoke(
-        {"profile": profile, "text": text}, context=Context(model=model)
-    )
+    """The model's rating of one posting's ``text`` against the rendered ``profile``, or why not.
+
+    Raises ``TimeoutError`` once the whole request has taken TIMEOUT_SECONDS. The
+    client's own limit holds for each wait, so many short ones could pass it, and
+    a batch that starts a rating counts on its ending in that time.
+    """
+    async with asyncio.timeout(TIMEOUT_SECONDS):
+        result = await RATING_GRAPH.ainvoke(
+            {"profile": profile, "text": text}, context=Context(model=model)
+        )
     rating: Rating | NoRating = result["rating"]
     return rating
