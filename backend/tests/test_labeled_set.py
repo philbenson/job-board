@@ -9,10 +9,13 @@ import pytest
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import (
     INVENTED,
+    LabeledPosting,
     LabeledSet,
     UnusableFile,
     read_labeled_set,
 )
+from job_board.scoring.batch import text_to_rate
+from job_board.title_filters.checks import PostingHead
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -72,6 +75,29 @@ def test_a_file_reads_as_the_postings_columns_and_their_labels(tmp_path: Path) -
     assert labeled.filter_words is None
 
 
+def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() -> None:
+    labeled = LabeledPosting.model_validate(
+        posting(workplace="hybrid", pay_summary="$180,000", why="Near.", stated_workplace="remote")
+    )
+    assert text_to_rate(labeled.as_chosen(1)).splitlines() == [
+        "Title: Backend Engineer",
+        "Company: Fennimore Ledgers",
+        "Location: Boston, MA",
+        "Workplace: hybrid",
+        "Pay: $180,000",
+        "Description: Python services.",
+    ]
+    assert labeled.as_head(1) == PostingHead(
+        id=1,
+        title="Backend Engineer",
+        company="Fennimore Ledgers",
+        place="Boston, MA",
+        workplace="hybrid",
+    )
+    unnamed = LabeledPosting.model_validate(posting(company_name=None, board="larkmoor"))
+    assert "Company: larkmoor (the name of its job board)" in text_to_rate(unnamed.as_chosen(1))
+
+
 @pytest.mark.parametrize(
     ("changes", "fault"),
     [
@@ -126,6 +152,10 @@ def test_a_posting_must_say_even_that_a_column_is_empty(tmp_path: Path, name: st
         ({"postings": []}, "postings: List should have at least 1 item"),
         ({"profile": {}}, "profile: must have a target title"),
         (
+            {"profile": {"target_titles": ["Backend Engineer", " "]}},
+            "profile: target_titles.2: A target title cannot be blank",
+        ),
+        (
             {"profile": {"target_titles": ["Backend Engineer"], "own_rule": None}},
             "profile.own_rule: Extra inputs are not permitted",
         ),
@@ -139,6 +169,7 @@ def test_a_posting_must_say_even_that_a_column_is_empty(tmp_path: Path, name: st
         "unknown-name",
         "no-postings",
         "no-titles",
+        "blank-title",
         "unknown-section",
         "pay-rule",
         "unreadable-word",

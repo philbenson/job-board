@@ -18,7 +18,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from job_board.profile_sections import MAX_PAY_USD
+from job_board.profile_sections import MAX_PAY_USD, TargetTitles
 from job_board.profiles import Profile
 from job_board.scoring.model import MAX_SCORE, MIN_SCORE, Workplace
 from job_board.scoring.selection import ChosenPosting
@@ -43,8 +43,8 @@ class UnusableFile(CannotStart):
 
 
 class _Strict(BaseModel):
-    # A label sent as text or a name nobody reads is a fault, not a guess at what was meant.
-    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    # A label written as text is a fault, not a guess at what was meant.
+    model_config = ConfigDict(strict=True, frozen=True)
 
 
 type Dollars = Annotated[int, Field(ge=1, le=MAX_PAY_USD)]
@@ -138,7 +138,17 @@ class LabeledSet(_Strict):
     def _somebody_the_service_rates_for(cls, profile: Profile) -> Profile:
         if not profile.target_titles:
             raise ValueError("must have a target title: nobody is rated for without one")
-        return profile
+        # A profile read back from the database is trusted to have passed the
+        # settings route's check. This one was typed by hand, so it passes it here.
+        try:
+            titles = TargetTitles(titles=profile.target_titles).titles
+        except ValidationError as error:
+            faults = [
+                _where(("target_titles", *each["loc"][1:])) + each["msg"].removeprefix(_RULE_PREFIX)
+                for each in error.errors()
+            ]
+            raise ValueError("; ".join(faults)) from None
+        return profile.model_copy(update={"target_titles": titles})
 
     @property
     def own_words(self) -> tuple[str, ...]:
@@ -179,7 +189,8 @@ def read_labeled_set(path: Path) -> LabeledSet:
     except OSError as error:
         raise UnusableFile([f"the file cannot be read: {type(error).__name__}"]) from None
     try:
-        # Asked again here, since a part with rules of its own allows what they allow.
+        # A name nobody reads is a fault wherever it stands. Said here and not on the
+        # models above, since the profile's own models are the service's.
         return LabeledSet.model_validate_json(content, extra="forbid")
     except ValidationError as error:
         raise UnusableFile(
