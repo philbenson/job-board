@@ -43,6 +43,7 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   company: isText,
   location: orNull(isText),
   url: isText,
+  source: isText,
   published_at: orNull(isDate),
   score: wholeFrom(LOWEST_SCORE, HIGHEST_SCORE),
   reason: isText,

@@ -199,6 +199,7 @@ def text_to_rate(posting: ChosenPosting) -> str:
         location=posting.location,
         workplace=posting.workplace,
         pay_summary=posting.pay_summary,
+        source_level=posting.source_level,
         content_html=posting.content_html,
     )
 

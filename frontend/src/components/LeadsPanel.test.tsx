@@ -34,6 +34,7 @@ const PLATFORM_LEAD = {
   company: 'Example Co',
   location: 'Remote',
   url: 'https://boards.example.com/jobs/7',
+  source: 'greenhouse',
   published_at: '2026-09-01T12:00:00Z',
   score: 5,
   reason: 'Right on target.',
@@ -55,6 +56,7 @@ const STAFF_ENGINEER = {
   company: 'example-board',
   location: null,
   url: 'https://boards.example.com/jobs/8',
+  source: 'ashby',
   published_at: null,
   score: 4,
   reason: 'A close match.',
@@ -282,6 +284,29 @@ describe('LeadsPanel', () => {
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('credits Jobicy, with a link to the job there, and names no other source', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, source: 'jobicy' }, STAFF_ENGINEER))
+
+    render(<LeadsPanel />)
+    const [fromJobicy, fromABoard] = await shownLeads()
+
+    expect(fromJobicy).toHaveTextContent('From Jobicy')
+    expect(
+      within(fromJobicy as HTMLElement).getByRole('link', { name: 'Jobicy' }),
+    ).toHaveAttribute('href', PLATFORM_LEAD.url)
+    expect(fromABoard).not.toHaveTextContent('From')
+  })
+
+  it('credits Jobicy without a link when the address is not one to follow', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, source: 'jobicy', url: 'javascript:alert(1)' }))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+
+    expect(item).toHaveTextContent('From Jobicy')
+    expect(within(item as HTMLElement).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('shows markup from a posting and its rating as text, never as HTML', async () => {

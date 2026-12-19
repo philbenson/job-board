@@ -1,0 +1,67 @@
+{
+  "apiVersion": "2.4.1",
+  "jobCount": 2,
+  "lastUpdate": "2026-12-01T09:00:00+00:00",
+  "nextCursor": null,
+  "hasMore": false,
+  "appliedFilters": {
+    "count": 100
+  },
+  "jobs": [
+    {
+      "id": 5002,
+      "url": "https://jobicy.com/jobs/5002-quay-host",
+      "jobSlug": "5002-quay-host",
+      "jobTitle": "Quay Host",
+      "companySlug": "larkspur-ferries",
+      "companyName": "Larkspur Ferries",
+      "companyLogo": "https://jobs.example.com/logo.png",
+      "jobIndustry": [
+        "Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobTypeSlugs": [
+        "full-time"
+      ],
+      "jobLevelSlugs": [],
+      "jobGeo": "USA",
+      "jobLevel": "Any",
+      "jobExcerpt": "…",
+      "jobDescription": "<p>Greet passengers from afar.</p>",
+      "pubDate": "2026-11-30T16:00:00+00:00",
+      "expiryDate": "2099-01-17T23:59:59+00:00",
+      "salaryMin": 22,
+      "salaryCurrency": "USD",
+      "salaryPeriod": "hourly"
+    },
+    {
+      "id": 5003,
+      "url": "https://jobicy.com/jobs/5003-tide-editor",
+      "jobSlug": "5003-tide-editor",
+      "jobTitle": "Tide Editor",
+      "companySlug": "quillfeather",
+      "companyName": "Quillfeather",
+      "companyLogo": "https://jobs.example.com/logo.png",
+      "jobIndustry": [
+        "Engineering"
+      ],
+      "jobType": [
+        "Full-Time"
+      ],
+      "jobTypeSlugs": [
+        "full-time"
+      ],
+      "jobLevelSlugs": [],
+      "jobGeo": "Canada",
+      "jobLevel": "Director",
+      "jobExcerpt": "…",
+      "jobDescription": "<p>Edit the tide tables.</p>",
+      "pubDate": "2026-11-29T12:00:00+00:00",
+      "expiryDate": "2099-01-17T23:59:59+00:00"
+    }
+  ],
+  "statusCode": 200,
+  "success": true
+}

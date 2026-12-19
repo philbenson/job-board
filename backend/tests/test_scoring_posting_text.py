@@ -105,6 +105,21 @@ def test_gives_the_workplace_and_the_pay_when_the_source_does() -> None:
     )
 
 
+def test_gives_the_sources_level_tag_as_a_hint_that_may_be_wrong() -> None:
+    text = posting_text(
+        title="Engineer",
+        company="Example Co",
+        location="Lisbon",
+        source_level="Senior,\n Director",
+        content_html="<p>Build things.</p>",
+    )
+    assert text == (
+        "Title: Engineer\nCompany: Example Co\nLocation: Lisbon\n"
+        "Level (the source's own tag, which may be wrong): Senior, Director\n"
+        "Description: Build things."
+    )
+
+
 def test_keeps_words_apart_where_a_block_or_a_break_opens() -> None:
     assert plain_text("one<br>two<br/>three<div>four</div>five") == "one two three four five"
 
@@ -117,15 +132,17 @@ def test_cuts_every_field_so_the_whole_text_has_a_bound() -> None:
         location="l" * MEGABYTE,
         workplace="w" * MEGABYTE,
         pay_summary="p" * MEGABYTE,
+        source_level="s" * MEGABYTE,
         content_html="<p>" + "d" * MEGABYTE + "</p>",
     )
     assert len(text) == MAX_POSTING_TEXT_CHARACTERS
-    title, company, location, workplace, pay, _ = text.split("\n")
+    title, company, location, workplace, pay, level, _ = text.split("\n")
     assert title == "Title: " + "t" * MAX_FIELD_CHARACTERS
     assert company == ("Company: " + "c" * MAX_FIELD_CHARACTERS + " (the name of its job board)")
     assert location == "Location: " + "l" * MAX_FIELD_CHARACTERS
     assert workplace == "Workplace: " + "w" * MAX_FIELD_CHARACTERS
     assert pay == "Pay: " + "p" * MAX_FIELD_CHARACTERS
+    assert level.endswith("wrong): " + "s" * MAX_FIELD_CHARACTERS)
 
 
 def test_bounds_the_text_of_a_megabyte_title_alone() -> None:

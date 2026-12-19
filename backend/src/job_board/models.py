@@ -129,7 +129,12 @@ class Posting(Base):
     """One job post on one board of one source, as the posting fetcher last read it.
 
     The fetcher writes this table: a posting is closed when a later fetch of
-    its board no longer lists it, and reopened if it comes back.
+    its board no longer lists it, and reopened if it comes back. Jobicy lists
+    only its newest jobs, so a posting of its closes when Jobicy says the job
+    is closed, when it expires, or when Jobicy does not know it, last said it
+    was open three days ago or more, and did not know it in an earlier finished
+    run since. ``last_seen_at`` is when the source last listed it or said it was
+    open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.duplicates``. PostgreSQL works it out on every write, so it
@@ -166,6 +171,10 @@ class Posting(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     pay_summary: Mapped[str | None] = mapped_column(Text)  # the pay as the source states it
     workplace: Mapped[str | None] = mapped_column(Text)  # null when the source does not say
+    # The source's own tag, such as "Senior", which is often wrong: shown to the
+    # scoring model as a hint, and never used to filter.
+    source_level: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # if it says
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
     # Not stored: worked out where it is read. ``company_name`` is null when
     # this is only the board's name.
@@ -189,7 +198,10 @@ class FetchRun(Base):
     """One attempt to fetch one board, successful or not.
 
     ``empty`` is a fetch that worked and found no posting at all, which is
-    either a company hiring nobody or a board that has moved away.
+    either a company hiring nobody or a board that has moved away. A source
+    that limits how often it is asked has its attempt written as it starts, as
+    failed with ``interrupted``, and finished when it ends, so a run that is
+    killed still counts as having asked.
     """
 
     __tablename__ = "fetch_runs"

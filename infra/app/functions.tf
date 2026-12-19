@@ -9,12 +9,13 @@ locals {
 
   # A list that is empty is left out, because the fetcher takes a setting that is
   # there and empty as a mistake.
-  boards = {
-    for name, boards in {
+  lists = {
+    for name, list in {
       GREENHOUSE_BOARDS = var.greenhouse_boards
       LEVER_BOARDS      = var.lever_boards
       ASHBY_BOARDS      = var.ashby_boards
-    } : name => boards if boards != ""
+      JOBICY_GEO        = var.jobicy_geo
+    } : name => list if list != ""
   }
 }
 
@@ -46,7 +47,7 @@ resource "aws_lambda_function" "fetcher" {
   memory_size = 1024
 
   environment {
-    variables = merge({ DATABASE_URL_PARAMETER = local.database_url_parameter }, local.boards)
+    variables = merge({ DATABASE_URL_PARAMETER = local.database_url_parameter }, local.lists)
   }
 
   logging_config {
@@ -56,8 +57,8 @@ resource "aws_lambda_function" "fetcher" {
 
   lifecycle {
     precondition {
-      condition     = length(local.boards) > 0
-      error_message = "Name at least one board, for Greenhouse, Lever or Ashby: the fetcher does not start without one."
+      condition     = length(local.lists) > 0
+      error_message = "Name at least one board, for Greenhouse, Lever or Ashby, or one place for Jobicy: the fetcher does not start without one."
     }
   }
 

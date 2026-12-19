@@ -82,13 +82,15 @@ class Planted:
         published: datetime | None = START,
         seen: datetime = START,
         closed: bool = False,
+        source: str = "greenhouse",
     ) -> int:
         posting_id = self._one(
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
             "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
-            "last_seen_at, closed_at) VALUES ('greenhouse', :board, :external, :title, "
+            "last_seen_at, closed_at) VALUES (:source, :board, :external, :title, "
             ":company, :location, :url, '<p>Build the platform.</p>', :workplace, :published, "
             ":seen, :seen, :seen, CASE WHEN :closed THEN now() END) RETURNING id",
+            source=source,
             board=board,
             external=str(secrets.randbelow(10**12)),
             title=title,
@@ -409,6 +411,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
         location="Remote",
         url="https://boards.example.com/jobs/7",
         published=START,
+        source="jobicy",
     )
     unnamed = planted.posting(
         title="Staff Engineer",
@@ -448,6 +451,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "company": "Example Co",
             "location": "Remote",
             "url": "https://boards.example.com/jobs/7",
+            "source": "jobicy",
             "published_at": START,
             "score": 5,
             "reason": "Right on target.",
@@ -466,6 +470,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "company": "example-board",
             "location": None,
             "url": "https://boards.example.com/jobs/8",
+            "source": "greenhouse",
             "published_at": None,
             "score": 2,
             "reason": "A stretch.",

@@ -20,14 +20,15 @@ import (
 // error's text, which can carry a URL or a server's message. The log line
 // adds a safe detail beside some of them; see detail.
 const (
-	FailureRequest        = "request"         // the request failed or timed out
-	FailureStatus         = "status"          // the board answered with a status other than 200
-	FailureTooLarge       = "too-large"       // the answer was over the size cap
-	FailureDecode         = "decode"          // the answer was not the feed's JSON
-	FailureInvalidPosting = "invalid-posting" // a posting failed a check
-	FailureDatabase       = "database"        // the board could not be stored
-	FailureInterrupted    = "interrupted"     // the run was interrupted while the board was fetched or written
-	FailureLocked         = "locked"          // another run was fetching the board, so this one did not
+	FailureRequest        = "request"                // the request failed or timed out
+	FailureStatus         = "status"                 // the board answered with a status other than 200
+	FailureTooLarge       = "too-large"              // the answer was over the size cap
+	FailureDecode         = "decode"                 // the answer was not the feed's JSON
+	FailureInvalidPosting = "invalid-posting"        // a posting failed a check
+	FailureTooManyPages   = "too-many-pages"         // the feed had another page at the cap on them
+	FailureDatabase       = "database"               // the board could not be stored
+	FailureInterrupted    = store.FailureInterrupted // the run was interrupted while the board was fetched or written
+	FailureLocked         = store.FailureLocked      // another run was fetching the board, so this one did not
 )
 
 // Long enough to reconnect and insert one row on a healthy database. The
@@ -43,10 +44,19 @@ type Feed interface {
 	Fetch(ctx context.Context, board string) ([]posting.Posting, error)
 }
 
+// Statuses asks a source whose feed lists only its newest postings which of the
+// others are still open: an answer for every id, or an error and nothing.
+type Statuses interface {
+	Statuses(ctx context.Context, ids []string) (map[string]posting.Status, error)
+}
+
 // Source is one source to read and the boards to read from it, in order.
 type Source struct {
 	Name   string // as the postings and fetch_runs tables name it
 	Feed   Feed
+	Status Statuses      // for a feed that lists only its newest postings; nil for any other
+	Lists  store.Listing // what a posting missing from the feed means; the store refuses a source that does not say
+	Every  time.Duration // the shortest time the source allows between two starts; zero when it sets none
 	Boards []string
 }
 
@@ -58,8 +68,9 @@ type Runner struct {
 
 // Boards fetches every board in turn, source by source in the order given,
 // then the boards that only links people pasted name, and reports whether the
-// run succeeded: every board of the settings was read and nothing of the run's
-// own went wrong. A board only a link names may fail without failing the run,
+// run succeeded: every board of the settings was read, or held back by the time
+// its source asks for between two starts, and nothing of the run's own went
+// wrong. A board only a link names may fail without failing the run,
 // because anyone can paste a link to a board that will never answer. Sources
 // must hold every source a link can name, with no boards if the settings name
 // none on it.
@@ -71,7 +82,8 @@ type Runner struct {
 // rolls back and is recorded as failed with the code interrupted, and no
 // further board is started.
 //
-// A board that lists nothing succeeds, with the outcome empty.
+// A board that lists nothing succeeds, with the outcome empty. One held back
+// was not attempted, so it has a line in the log and no row in fetch_runs.
 //
 // A board a link names is read like any other, so every posting on it is
 // stored, not only the one pasted, and the others can reach other people
@@ -86,7 +98,7 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	allSucceeded := true
 	for _, source := range sources {
 		for _, board := range source.Boards {
-			if r.boardOrSkip(ctx, source, board, false) != read {
+			if ended := r.boardOrSkip(ctx, source, board, false); ended != read && ended != heldBack {
 				allSucceeded = false
 			}
 		}
@@ -112,6 +124,7 @@ const (
 	boardFailed               // the board did not give a usable answer, or another run holds it
 	runFailed                 // the database failed, or the run was interrupted at this board
 	skipped                   // the run was interrupted before this board
+	heldBack                  // the board's last start was too recent for its source, so it was not asked
 )
 
 // boardOrSkip is board, unless the run was interrupted before it.
@@ -128,14 +141,23 @@ func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, l
 func (r *Runner) board(ctx context.Context, source Source, board string, linked bool) result {
 	record := store.Run{Source: source.Name, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
 	lock, err := r.Store.LockBoard(ctx, source.Name, board)
+	if err == nil && source.Every > 0 {
+		record.ID, err = r.Store.StartRun(ctx, lock, source.Every)
+		if errors.Is(err, store.ErrTooSoon) {
+			r.unlock(ctx, lock)
+			r.Log.Info("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "too-soon")
+			return heldBack
+		}
+	}
 	if err == nil {
-		record.Counts, err = r.fetchAndWrite(ctx, lock, source.Feed, board)
+		record.Counts, err = r.fetchAndWrite(ctx, lock, source, board)
 	}
 	switch {
 	case err != nil:
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
 	case record.Counts.Seen == 0:
-		// An empty answer closes every posting the board had, so it is told
+		// The source listed nothing and said no other posting is open. A feed
+		// that lists every open posting closes them all this way, so it is told
 		// apart from a board that was read.
 		record.Outcome = store.Empty
 	}
@@ -190,15 +212,34 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	return ended
 }
 
-// fetchAndWrite fetches one board and stores it while holding its lock. A
-// connection that closes after the lock was taken takes the lock with it and
-// fails the board.
-func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, from Feed, board string) (store.Counts, error) {
-	postings, err := from.Fetch(ctx, board)
+// unlock releases the lock of a board that leaves no record, after an interrupt
+// too. Should it fail, the lock ends with the process.
+func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock) {
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
+	_ = r.Store.Unlock(unlockCtx, lock)
+}
+
+// fetchAndWrite fetches one board and stores it while holding its lock, once
+// its source has said which of the open postings missing from a recent-only
+// feed are still open. A connection that closes after the lock was taken takes
+// the lock with it and fails the board.
+func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
+	postings, err := source.Feed.Fetch(ctx, board)
 	if err != nil {
 		return store.Counts{}, err
 	}
-	return r.Store.WriteBoard(ctx, lock, postings)
+	reading := store.Reading{Lists: source.Lists, Postings: postings}
+	if source.Status != nil {
+		unlisted, err := r.Store.OpenUnlisted(ctx, lock, postings)
+		if err != nil {
+			return store.Counts{}, err
+		}
+		if reading.Answers, err = source.Status.Statuses(ctx, unlisted); err != nil {
+			return store.Counts{}, err
+		}
+	}
+	return r.Store.WriteBoard(ctx, lock, reading)
 }
 
 // detail is what the log says beside a failure code to help act on it: the
@@ -247,6 +288,8 @@ func failure(ctx context.Context, err error) string {
 		return FailureDecode
 	case errors.Is(err, feed.ErrInvalidPosting):
 		return FailureInvalidPosting
+	case errors.Is(err, feed.ErrTooManyPages):
+		return FailureTooManyPages
 	default: // every error the feed returns is one of the above, so this one came from the database
 		return FailureDatabase
 	}

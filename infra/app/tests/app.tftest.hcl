@@ -164,10 +164,10 @@ run "each_schedule_may_start_only_its_own_function" {
     condition = {
       for name, schedule in aws_scheduler_schedule.function : name => schedule.schedule_expression
       } == {
-      fetcher  = "cron(0 9 * * ? *)"
+      fetcher  = "cron(17 9 * * ? *)"
       dispatch = "cron(0/15 * * * ? *)"
     }
-    error_message = "The fetcher must start once a day at nine, and dispatch every fifteen minutes."
+    error_message = "The fetcher must start once a day at 09:17, off the hour as Jobicy asks, and dispatch every fifteen minutes."
   }
 
   assert {
@@ -392,6 +392,45 @@ run "schedules_follow_the_time_zone_that_is_set" {
     condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_schedule_time_zone: $${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}\n")
     error_message = "The deploy workflow must pass the time zone, and UTC when none is set."
   }
+}
+
+run "jobicy_alone_is_enough_for_the_fetcher_to_read" {
+  command = plan
+
+  variables {
+    greenhouse_boards = ""
+    jobicy_geo        = "usa,united-arab-emirates"
+  }
+
+  assert {
+    condition = aws_lambda_function.fetcher.environment[0].variables == tomap({
+      DATABASE_URL_PARAMETER = "/job-board/database-url"
+      JOBICY_GEO             = "usa,united-arab-emirates"
+    })
+    error_message = "The fetcher must get the places Jobicy is asked for, and no empty list."
+  }
+
+  # The workflow is the only way to set it, and refuses a deployment that names
+  # no source before Terraform does.
+  assert {
+    condition = alltrue([
+      for line in [
+        "\n      TF_VAR_jobicy_geo: $${{ vars.JOBICY_GEO }}\n",
+        "\n          ALL_LISTS: $${{ vars.GREENHOUSE_BOARDS }}$${{ vars.LEVER_BOARDS }}$${{ vars.ASHBY_BOARDS }}$${{ vars.JOBICY_GEO }}\n",
+      ] : strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), line)
+    ])
+    error_message = "The deploy workflow must pass the places on, and count them as a source."
+  }
+}
+
+run "a_list_of_places_with_a_space_is_refused" {
+  command = plan
+
+  variables {
+    jobicy_geo = "usa, canada"
+  }
+
+  expect_failures = [var.jobicy_geo]
 }
 
 run "a_fetcher_with_no_board_is_refused" {

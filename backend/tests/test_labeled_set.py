@@ -78,7 +78,13 @@ def test_a_file_reads_as_the_postings_columns_and_their_labels(tmp_path: Path) -
 
 def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() -> None:
     labeled = LabeledPosting.model_validate(
-        posting(workplace="hybrid", pay_summary="$180,000", why="Near.", stated_workplace="remote")
+        posting(
+            workplace="hybrid",
+            pay_summary="$180,000",
+            source_level="Senior",
+            why="Near.",
+            stated_workplace="remote",
+        )
     )
     assert text_to_rate(labeled.as_chosen(1)).splitlines() == [
         "Title: Backend Engineer",
@@ -86,6 +92,7 @@ def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() 
         "Location: Boston, MA",
         "Workplace: hybrid",
         "Pay: $180,000",
+        "Level (the source's own tag, which may be wrong): Senior",
         "Description: Python services.",
     ]
     assert labeled.as_head(1) == PostingHead(

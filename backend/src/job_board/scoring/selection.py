@@ -73,6 +73,7 @@ class ChosenPosting:
     location: str | None
     workplace: str | None
     pay_summary: str | None
+    source_level: str | None
     content_html: str | None = field(repr=False)
 
 
@@ -218,6 +219,7 @@ async def select_batch(
             Posting.location,
             Posting.workplace,
             Posting.pay_summary,
+            Posting.source_level,
             Posting.content_html,
         ).where(Posting.id.in_([head.id for head in chosen]))
     )

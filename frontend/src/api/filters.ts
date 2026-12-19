@@ -55,6 +55,7 @@ const POSTING_FIELDS: Record<keyof FilteredPosting, (value: unknown) => boolean>
   title: isText,
   company: isText,
   url: isText,
+  source: isText,
   kind: (value) => typeof value === 'string' && Object.hasOwn(KINDS, value),
   word: isText,
 }

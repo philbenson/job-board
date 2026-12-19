@@ -2,6 +2,7 @@
 
 import secrets
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 SEVERAL_SOURCES = "132170732f5e"  # the revision that let in more than Greenhouse
+LEVEL_AND_EXPIRY = "cd2e14b3f8d6"  # the revision that added the two columns
 
 # One Greenhouse posting and one failed and one succeeded run, as the fetcher
 # wrote them before that revision.
@@ -132,6 +134,27 @@ def test_the_move_back_is_refused_while_another_sources_rows_exist(
     engine.dispose()
 
 
+def test_a_posting_outlives_the_level_tag_and_expiry_columns_going_and_coming_back(
+    database_url: str, before_several_sources: Config
+) -> None:
+    engine = create_engine(database_url)
+    command.upgrade(before_several_sources, LEVEL_AND_EXPIRY)
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE postings SET source_level = 'Senior', expires_at = '2027-01-15'")
+        )
+
+    command.downgrade(before_several_sources, "-1")
+    command.upgrade(before_several_sources, LEVEL_AND_EXPIRY)
+
+    with engine.connect() as connection:
+        kept = connection.execute(
+            text("SELECT external_id, source_level, expires_at FROM postings")
+        ).one()
+        assert tuple(kept) == ("4005006007", None, None)
+    engine.dispose()
+
+
 # The tables' own rules
 
 
@@ -147,6 +170,22 @@ def test_the_table_refuses_any_other_workplace(migrated_database_url: str) -> No
     engine = create_engine(migrated_database_url)
     with engine.connect() as connection, pytest.raises(IntegrityError, match="workplace"):
         add_posting(connection, workplace="onsite")
+    engine.dispose()
+
+
+def test_a_posting_keeps_the_sources_level_tag_and_when_it_expires(
+    migrated_database_url: str,
+) -> None:
+    engine = create_engine(migrated_database_url)
+    expires = datetime(2027, 1, 15, 9, tzinfo=UTC)
+    with engine.connect() as connection:
+        told = add_posting(connection, source_level="Senior", expires_at=expires)
+        untold = add_posting(connection)
+        rows = connection.execute(
+            text("SELECT id, source_level, expires_at FROM postings WHERE id IN (:told, :untold)"),
+            {"told": told, "untold": untold},
+        ).all()
+    assert sorted(map(tuple, rows)) == [(told, "Senior", expires), (untold, None, None)]
     engine.dispose()
 
 

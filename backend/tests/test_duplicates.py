@@ -15,18 +15,26 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.database import make_sessionmaker
-from job_board.duplicates import asked_for_first, one_board_each, still_to_be_rated
+from job_board.duplicates import (
+    asked_for_first,
+    one_board_each,
+    shown_among,
+    still_to_be_rated,
+)
 from job_board.lead_rank import lead_rank
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
+from job_board.models import Posting
 from job_board.profiles import Profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, tzinfo=UTC)
-# In the fixed order the module gives two boards: by source, then by board.
+# In the fixed order the module gives two boards: by source, then by board, with
+# Jobicy, which lists other employers' jobs, after every employer's own.
 FIRST = ("ashby", "ottermere")
 SECOND = ("greenhouse", "ottermere")
 THIRD = ("lever", "ottermere")
+LAST = ("jobicy", "jobicy")
 A_MOMENT = timedelta(microseconds=1)
 
 
@@ -117,6 +125,12 @@ class Jobs:
             rows = await connection.execute(select(still_to_be_rated(person)))
         return [Listed(**row) for row in rows.mappings()]
 
+    async def shown(self, postings: list[int]) -> list[int]:
+        """Of these postings, those a list of postings nobody rated shows."""
+        given = select(Posting.id).where(Posting.id.in_(postings))
+        async with self.engine.connect() as connection:
+            return list(await connection.scalars(select(shown_among(given).c.posting_id)))
+
     async def leads(self, person: int) -> list[tuple[int, int]]:
         """Each lead's posting and score, best first."""
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
@@ -147,6 +161,34 @@ async def test_one_job_on_three_boards_is_rated_once_and_shown_once(jobs: Jobs) 
 
     assert await jobs.to_rate(person) == []
     assert await jobs.leads(person) == [(first, 4)]
+
+
+async def test_the_employers_own_posting_is_rated_and_shown_before_jobicys(jobs: Jobs) -> None:
+    person = await jobs.person()
+    named = "Ottermere Analytics"
+    # Lever sorts after Jobicy by name, so the name alone would pick Jobicy's.
+    ours = await jobs.posting(LAST, company=named, published=START + timedelta(days=1))
+    employers = await jobs.posting(THIRD, company=named)
+
+    assert await jobs.to_rate(person) == [employers]
+    await jobs.rate(person, employers, 4)
+    await jobs.rate(person, ours, 5)
+
+    assert await jobs.leads(person) == [(employers, 4)]
+
+
+async def test_an_open_twin_reads_the_employers_rating_before_jobicys(jobs: Jobs) -> None:
+    person = await jobs.person()
+    ratings = {THIRD: 4, LAST: 5}
+    rated = {on: await jobs.posting(on, company="Ottermere") for on in ratings}
+    for on, score in ratings.items():
+        await jobs.rate(person, rated[on], score)
+    unrated = await jobs.posting(SECOND, company="Ottermere")
+
+    await jobs.close(rated[THIRD])
+    await jobs.close(rated[LAST])
+
+    assert await jobs.leads(person) == [(unrated, ratings[THIRD])]
 
 
 async def test_the_board_a_rating_is_on_is_shown_whichever_comes_first(jobs: Jobs) -> None:
@@ -378,6 +420,24 @@ async def test_boards_go_by_their_characters_and_not_by_the_databases_language(j
     for rated in await jobs.still_to_rate(person):
         await jobs.rate(person, rated.posting_id, 3)
     assert sorted(await jobs.leads(person)) == [(capital, 3), (dashed, 3)]
+
+
+async def test_the_database_and_python_put_the_boards_in_one_order(jobs: Jobs) -> None:
+    person = await jobs.person()
+    boards = {
+        await jobs.posting(on, company="Ottermere"): on for on in (LAST, THIRD, SECOND, FIRST)
+    }
+    left = await jobs.still_to_rate(person)
+
+    order = []
+    while left:
+        [shown] = await jobs.shown([row.posting_id for row in left])
+        assert [row.posting_id for row in one_board_each(left)] == [shown]
+        assert [row.posting_id for row in asked_for_first(left, [])[0]] == [shown]
+        order.append(boards[shown])
+        left = [row for row in left if row.posting_id != shown]
+
+    assert order == [FIRST, SECOND, THIRD, LAST]
 
 
 async def test_one_persons_rating_neither_spares_nor_shows_anothers(jobs: Jobs) -> None:

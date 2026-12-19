@@ -16,6 +16,8 @@ var (
 	ErrTooLarge = errors.New("the board's answer is larger than the cap")
 	// ErrDecode: the body is not the source's feed.
 	ErrDecode = errors.New("the answer is not the job board feed")
+	// ErrTooManyPages: the feed still had another page at the cap on them.
+	ErrTooManyPages = errors.New("the feed has more pages than the cap")
 	// ErrInvalidPosting: the body is the feed, but a posting in it fails a check.
 	ErrInvalidPosting = errors.New("a posting in the feed is invalid")
 )

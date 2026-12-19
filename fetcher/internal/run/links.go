@@ -44,7 +44,7 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 		}
 	}
 	r.Log.Info("boards only links name", "read", count[read],
-		"failed", count[boardFailed]+count[runFailed], "skipped", count[skipped])
+		"failed", count[boardFailed]+count[runFailed], "skipped", count[skipped]+count[heldBack])
 	return heldUp
 }
 
@@ -79,11 +79,7 @@ func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (i
 	if err != nil {
 		return 0, err
 	}
-	defer func() {
-		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
-		defer cancel()
-		_ = r.Store.Unlock(unlockCtx, lock) // should it fail, the lock ends with the process
-	}()
+	defer r.unlock(ctx, lock)
 	return r.Store.CloseLeftBoard(ctx, lock)
 }
 

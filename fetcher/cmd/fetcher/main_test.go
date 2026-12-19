@@ -17,6 +17,7 @@ import (
 
 	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/jobicy"
 	"github.com/philbenson/job-board/fetcher/internal/lever"
 	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
@@ -27,11 +28,14 @@ func TestMain(m *testing.M) {
 }
 
 // feeds serves each source's fixture for every board but "larkspur", which
-// answers 502. One address stands in for all three, since their paths differ.
+// answers 502. One address stands in for all four, since their paths differ.
+// Jobicy has no boards: its last page answers when the places asked for are the
+// two its test names, and 400 does otherwise, as Jobicy does for one it lacks.
+// Asked about jobs by id, it says each is still open.
 func feeds(t *testing.T) sources.Clients {
 	t.Helper()
-	fixture := func(source string) []byte {
-		body, err := os.ReadFile("../../internal/" + source + "/testdata/board.json")
+	fixture := func(name string) []byte {
+		body, err := os.ReadFile("../../internal/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,9 +43,9 @@ func feeds(t *testing.T) sources.Clients {
 	}
 	mux := http.NewServeMux()
 	for path, body := range map[string][]byte{
-		"/v1/boards/{board}/jobs":        fixture("greenhouse"),
-		"/v0/postings/{board}":           fixture("lever"),
-		"/posting-api/job-board/{board}": fixture("ashby"),
+		"/v1/boards/{board}/jobs":        fixture("greenhouse/testdata/board.json"),
+		"/v0/postings/{board}":           fixture("lever/testdata/board.json"),
+		"/posting-api/job-board/{board}": fixture("ashby/testdata/board.json"),
 	} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			if r.PathValue("board") == "larkspur" {
@@ -51,6 +55,21 @@ func feeds(t *testing.T) sources.Clients {
 			_, _ = w.Write(body)
 		})
 	}
+	jobs := fixture("jobicy/testdata/second-page.json")
+	mux.HandleFunc("/api/jobs", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("geo") != "usa,canada" {
+			http.Error(w, "oops", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write(jobs)
+	})
+	mux.HandleFunc("/api/jobs/status", func(w http.ResponseWriter, r *http.Request) {
+		var open []string
+		for id := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
+			open = append(open, fmt.Sprintf(`{"id": %s, "status": "active"}`, id))
+		}
+		fmt.Fprintf(w, `{"success": true, "jobs": [%s]}`, strings.Join(open, ","))
+	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { emptyTables(t) })
@@ -58,6 +77,7 @@ func feeds(t *testing.T) sources.Clients {
 		Greenhouse: greenhouse.Client{BaseURL: server.URL},
 		Lever:      lever.Client{BaseURL: server.URL},
 		Ashby:      ashby.Client{BaseURL: server.URL},
+		Jobicy:     jobicy.Client{BaseURL: server.URL},
 	}
 }
 
@@ -101,6 +121,7 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "ASHBY_BOARDS": "quillfeather", "LEVER_BOARDS": "larkspur,ferry", "GREENHOUSE_BOARDS": "ottermere",
+		"JOBICY_GEO": "usa,canada",
 	}), &stderr, feeds(t))
 	if code != 1 {
 		t.Errorf("exit code %d, want 1", code)
@@ -117,9 +138,53 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 		"source=lever board=larkspur outcome=failed failure=status http_status=502",
 		"source=lever board=ferry outcome=succeeded seen=2 new=2 closed=0",
 		"source=ashby board=quillfeather outcome=succeeded seen=2 new=2 closed=0",
+		"source=jobicy board=jobicy outcome=succeeded seen=2 new=2 closed=0",
 	}
 	if !slices.Equal(reported, want) {
 		t.Errorf("reported:\n%s\nwant:\n%s", strings.Join(reported, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestASecondRunWithinTheHourLeavesJobicyAloneAndExitsZero(t *testing.T) {
+	places := environment(map[string]string{"DATABASE_URL": testdb.URL(), "JOBICY_GEO": "usa,canada"})
+	clients := feeds(t)
+	var first, second bytes.Buffer
+	if code := execute(context.Background(), places, &first, clients); code != 0 {
+		t.Fatalf("exit code %d, want 0; standard error:\n%s", code, &first)
+	}
+
+	code := execute(context.Background(), places, &second, clients)
+
+	if code != 0 || !strings.Contains(second.String(), "source=jobicy board=jobicy outcome=skipped reason=too-soon") {
+		t.Errorf("exit code %d, want 0 and Jobicy skipped; standard error:\n%s", code, &second)
+	}
+}
+
+// Declared as a feed of every open job, Jobicy would have each job older than
+// its week closed at the next run, with nobody told.
+func TestAJobJobicyNoLongerListsStaysOpenWhileJobicySaysItIs(t *testing.T) {
+	clients := feeds(t) // which empties the tables when the test ends
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO postings (source, board, external_id, title, url, first_seen_at, last_seen_at)
+		VALUES ('jobicy', 'jobicy', '4001', 'Lock Keeper', 'https://jobicy.example.com/jobs/4001',
+		        now() - interval '9 days', now() - interval '1 day')`); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	code := execute(ctx, environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "JOBICY_GEO": "usa,canada",
+	}), &stderr, clients)
+
+	want := "source=jobicy board=jobicy outcome=succeeded seen=3 new=2 closed=0" // the two it lists, and 4001
+	if code != 0 || !strings.Contains(stderr.String(), want) {
+		t.Errorf("exit code %d, want 0 and %q; standard error:\n%s", code, want, &stderr)
 	}
 }
 
@@ -225,7 +290,7 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 		{"its tables are from before the newest column", "outdated", `
 			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
 			CREATE TABLE outdated.postings (LIKE public.postings);
-			ALTER TABLE outdated.postings DROP COLUMN workplace`},
+			ALTER TABLE outdated.postings DROP COLUMN expires_at`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

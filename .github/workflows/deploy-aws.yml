@@ -31,7 +31,7 @@ jobs:
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           AWS_REGION: ${{ vars.AWS_REGION }}
           TERRAFORM_STATE_BUCKET: ${{ vars.TERRAFORM_STATE_BUCKET }}
-          ALL_BOARDS: ${{ vars.GREENHOUSE_BOARDS }}${{ vars.LEVER_BOARDS }}${{ vars.ASHBY_BOARDS }}
+          ALL_LISTS: ${{ vars.GREENHOUSE_BOARDS }}${{ vars.LEVER_BOARDS }}${{ vars.ASHBY_BOARDS }}${{ vars.JOBICY_GEO }}
         run: |
           missing=""
           for name in AWS_DEPLOY_ROLE_ARN AWS_REGION TERRAFORM_STATE_BUCKET; do
@@ -43,8 +43,8 @@ jobs:
             echo "::error::Set these repository variables first, as infra/README.md shows:$missing"
             exit 1
           fi
-          if [ -z "$ALL_BOARDS" ]; then
-            echo "::error::Set at least one of the repository variables GREENHOUSE_BOARDS, LEVER_BOARDS and ASHBY_BOARDS: the fetcher does not start without a board."
+          if [ -z "$ALL_LISTS" ]; then
+            echo "::error::Set at least one of the repository variables GREENHOUSE_BOARDS, LEVER_BOARDS, ASHBY_BOARDS and JOBICY_GEO: the fetcher does not start without one."
             exit 1
           fi
 
@@ -68,6 +68,7 @@ jobs:
       TF_VAR_greenhouse_boards: ${{ vars.GREENHOUSE_BOARDS }}
       TF_VAR_lever_boards: ${{ vars.LEVER_BOARDS }}
       TF_VAR_ashby_boards: ${{ vars.ASHBY_BOARDS }}
+      TF_VAR_jobicy_geo: ${{ vars.JOBICY_GEO }}
       TF_VAR_schedule_time_zone: ${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}
     steps:
       - uses: actions/checkout@v7

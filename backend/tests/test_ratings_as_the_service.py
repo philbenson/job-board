@@ -59,6 +59,7 @@ RATED: list[dict[str, Any]] = [
         "location": "Providence, RI",
         "workplace": "hybrid",
         "pay_summary": "$195,000 - $240,000",
+        "source_level": "Midweight",
         "content_html": "<p>Plan the grid.</p><ul><li>Python</li></ul>",
     },
     # As few as it can give, so the board's name stands in for the company's.

@@ -13,9 +13,11 @@ many boards list it. The choice of what to rate has two steps:
    no twin of which, open or closed since, has a rating for them. An answer
    that could not be read stops only the posting it was about.
 2. Of those left for one job, the ones on the first board. Boards are in a
-   fixed order, by source and then by name. A stale posting is set aside
-   first: one last seen more than ``SLACK`` before the newest open posting of
-   its job, on a board nobody reads any more. It would hold back a live copy.
+   fixed order, by source and then by name, with Jobicy's after every other:
+   it lists other employers' jobs, so the employer's own posting goes first.
+   A stale posting is set aside before that: one last seen more than
+   ``SLACK`` before the newest open posting of its job, on a board nobody
+   reads any more. It would hold back a live copy.
 
    ``one_board_each`` makes this choice, on rows already read.
 
@@ -40,7 +42,9 @@ board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
 a title worded another way; a place written another way, or several places in
 another order; and a job that moves along three boards, never open on the
 first and the last at one time: the posting between reads the first one's
-rating, and has none of its own for the last to read.
+rating, and has none of its own for the last to read. Jobicy's places are
+countries and regions, so its "Germany" and an employer's "Berlin, Germany"
+do not meet, and many jobs it shares with an employer's board appear twice.
 
 What it can wrongly merge: two openings of one company with the same title and
 place, each on its own board; two openings on a later board, while a twin on an
@@ -75,6 +79,8 @@ from job_board.models import Posting, Score
 # run of the fetcher can be late, or miss a board, without the job changing.
 SLACK = timedelta(days=2)
 
+_LISTS_OTHERS_JOBS = "jobicy"  # the one source whose postings are not their employer's own
+
 # Later than every closing time.
 _STILL_OPEN: ColumnElement[datetime] = literal_column("'infinity'::timestamptz")
 
@@ -94,13 +100,18 @@ class Listing(Protocol):
     def fresh(self) -> bool: ...
 
 
-def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[str], ...]:
+def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[Any], ...]:
     """A board's place in the fixed order.
 
-    By the characters alone, as ``one_board_each`` sorts them in Python: the
+    By the characters alone, as ``_place_of`` gives it in Python: the
     database's language could pass over a dash or a capital.
     """
-    return (source.collate("C"), board.collate("C"))
+    return (source == _LISTS_OTHERS_JOBS, source.collate("C"), board.collate("C"))
+
+
+def _place_of(row: Listing) -> tuple[bool, str, str]:
+    """``_place``, for a row already read. The two must give one order."""
+    return (row.source == _LISTS_OTHERS_JOBS, row.source, row.board)
 
 
 def _fresh(last_seen_at: _Column[datetime], job_key: _Column[str]) -> ColumnElement[bool]:
@@ -222,11 +233,11 @@ def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
     In the order given. Drop what must not be rated before this, never after.
     """
     fresh = [row for row in left if row.fresh]
-    first: dict[str, tuple[str, str]] = {}
+    first: dict[str, tuple[bool, str, str]] = {}
     for row in fresh:
-        place = (row.source, row.board)
+        place = _place_of(row)
         first[row.job_key] = min(first.get(row.job_key, place), place)
-    return [row for row in fresh if first[row.job_key] == (row.source, row.board)]
+    return [row for row in fresh if first[row.job_key] == _place_of(row)]
 
 
 def asked_for_first[Row: Listing](
@@ -239,14 +250,14 @@ def asked_for_first[Row: Listing](
     opening on the board picked stays among the others. In the orders given.
     """
     asked = list(asked)
-    first: dict[str, tuple[bool, str, str]] = {}
+    first: dict[str, tuple[bool, tuple[bool, str, str]]] = {}
     for row in asked:
-        place = (not row.fresh, row.source, row.board)
+        place = (not row.fresh, _place_of(row))
         first[row.job_key] = min(first.get(row.job_key, place), place)
-    board = {job_key: (source, name) for job_key, (_, source, name) in first.items()}
+    board = {job_key: place for job_key, (_, place) in first.items()}
 
     def on_its_board(row: Row) -> bool:
-        here = (row.source, row.board)
+        here = _place_of(row)
         return board.get(row.job_key, here) == here
 
     return list(filter(on_its_board, asked)), list(filter(on_its_board, others))

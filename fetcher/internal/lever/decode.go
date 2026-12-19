@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"strconv"
 	"strings"
 	"time"
 
@@ -29,8 +28,6 @@ type job struct {
 	} `json:"categories"`
 	WorkplaceType string `json:"workplaceType"`
 	SalaryRange   struct {
-		// Raw, so that a bound written another way costs the bound and not the
-		// whole board.
 		Min      json.RawMessage `json:"min"`
 		Max      json.RawMessage `json:"max"`
 		Currency string          `json:"currency"`
@@ -108,39 +105,18 @@ func (j job) content() string {
 	return whole.String()
 }
 
-// pay is the range in words, "EUR 62000 to 74500.5 per year", the numbers as
-// the feed writes them. One bound alone says which it is. With no bound it is
-// the start of the company's own words on pay, on one line: they also close
-// the description, where a reader of a long one may never come to them.
+// pay is the range in words. With no bound it is the start of the company's
+// own words on pay, on one line: they also close the description, where a
+// reader of a long one may never come to them.
 func (j job) pay() string {
-	lowest, highest := amountOf(j.SalaryRange.Min), amountOf(j.SalaryRange.Max)
-	var before, amount string
-	switch {
-	case lowest == "" && highest == "":
-		words := []rune(strings.Join(strings.Fields(feed.WithoutNUL(j.SalaryDescriptionPlain)), " "))
-		return string(words[:min(len(words), maxPayWords)])
-	case lowest == "":
-		before, amount = "up to ", highest
-	case highest == "":
-		before, amount = "from ", lowest
-	case lowest == highest:
-		amount = lowest
-	default:
-		amount = lowest + " to " + highest
-	}
 	// The interval reads "per-year-salary" or "per-hour-wage".
 	interval := strings.TrimSuffix(strings.TrimSuffix(j.SalaryRange.Interval, "-salary"), "-wage")
-	return before + strings.TrimSpace(j.SalaryRange.Currency+" "+amount) + " " + strings.ReplaceAll(interval, "-", " ")
-}
-
-// amountOf is a bound as the feed writes it, or nothing unless it is a number
-// above zero: nobody offers zero, so it stands for a bound left out.
-func amountOf(bound json.RawMessage) string {
-	amount, err := strconv.ParseFloat(string(bound), 64)
-	if err != nil || amount <= 0 {
-		return ""
+	period := strings.ReplaceAll(interval, "-", " ")
+	if pay := feed.PayRange(j.SalaryRange.Min, j.SalaryRange.Max, j.SalaryRange.Currency, period); pay != "" {
+		return pay
 	}
-	return string(bound)
+	words := []rune(strings.Join(strings.Fields(feed.WithoutNUL(j.SalaryDescriptionPlain)), " "))
+	return string(words[:min(len(words), maxPayWords)])
 }
 
 // workplace reads both spellings of on-site: the API's documentation gives

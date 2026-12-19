@@ -9,18 +9,20 @@ import (
 
 const goodURL = "postgresql://job_board:s3cret@db.example.com:5432/job_board"
 
-var boardSettings = []string{"GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS"}
+// listSettings is every setting that says what to read. Any one is enough.
+var listSettings = []string{"GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS", "JOBICY_GEO"}
 
 func environment(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
-func TestLoadReadsEachSourcesBoards(t *testing.T) {
+func TestLoadReadsEachSourcesList(t *testing.T) {
 	got, err := Load(environment(map[string]string{
 		"DATABASE_URL":      goodURL,
 		"GREENHOUSE_BOARDS": " ottermere , larkspur-ferry,quill_2 ",
 		"LEVER_BOARDS":      "larkspur",
 		"ASHBY_BOARDS":      "quillfeather, ottermere",
+		"JOBICY_GEO":        "usa, united-arab-emirates",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -30,20 +32,21 @@ func TestLoadReadsEachSourcesBoards(t *testing.T) {
 		GreenhouseBoards: []string{"ottermere", "larkspur-ferry", "quill_2"},
 		LeverBoards:      []string{"larkspur"},
 		AshbyBoards:      []string{"quillfeather", "ottermere"}, // a name may be on two sources
+		JobicyPlaces:     []string{"usa", "united-arab-emirates"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load gave %+v, want %+v", got, want)
 	}
 }
 
-func TestLoadNeedsBoardsFromOneSourceOnly(t *testing.T) {
-	for _, name := range boardSettings {
+func TestLoadNeedsOneSourcesListOnly(t *testing.T) {
+	for _, name := range listSettings {
 		got, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, name: "ottermere"}))
 		if err != nil {
 			t.Errorf("%s alone: %v", name, err)
 		}
-		if all := slices.Concat(got.GreenhouseBoards, got.LeverBoards, got.AshbyBoards); !slices.Equal(all, []string{"ottermere"}) {
-			t.Errorf("%s alone gave the boards %q", name, all)
+		if all := slices.Concat(got.GreenhouseBoards, got.LeverBoards, got.AshbyBoards, got.JobicyPlaces); !slices.Equal(all, []string{"ottermere"}) {
+			t.Errorf("%s alone gave %q", name, all)
 		}
 	}
 }
@@ -89,7 +92,7 @@ func TestLoadRefusesNoBoardsAtAllNamingEverySetting(t *testing.T) {
 		if err == nil {
 			t.Fatalf("Load accepted %q for every list", value)
 		}
-		for _, name := range boardSettings {
+		for _, name := range listSettings {
 			if !strings.Contains(err.Error(), name) {
 				t.Errorf("the message %q does not name %s", err, name)
 			}
@@ -108,7 +111,7 @@ func TestLoadRefusesABadBoardTokenQuotingIt(t *testing.T) {
 		"over 100 characters": strings.Repeat("a", 101),
 	}
 	for name, value := range cases {
-		for _, setting := range boardSettings {
+		for _, setting := range listSettings {
 			t.Run(setting+" "+name, func(t *testing.T) {
 				_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, setting: value}))
 				if err == nil {
@@ -138,6 +141,18 @@ func TestLoadRefusesABoardNamedTwice(t *testing.T) {
 	_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "GREENHOUSE_BOARDS": "ottermere,larkspur, ottermere"}))
 	if err == nil || !strings.Contains(err.Error(), `"ottermere"`) {
 		t.Errorf("error %v, want one quoting the repeated board", err)
+	}
+}
+
+func TestLoadCallsAPlaceAPlaceWhenItRefusesOne(t *testing.T) {
+	for value, want := range map[string]string{
+		"USA":     `JOBICY_GEO: the place "USA" does not match`,
+		"usa,usa": `JOBICY_GEO names the place "usa" more than once`,
+	} {
+		_, err := Load(environment(map[string]string{"DATABASE_URL": goodURL, "JOBICY_GEO": value}))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v, want one saying %q", err, want)
+		}
 	}
 }
 

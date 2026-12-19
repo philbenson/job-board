@@ -1,12 +1,12 @@
 # The posting fetcher
 
-A Go command that reads job postings from [Greenhouse](https://www.greenhouse.com/), [Lever](https://www.lever.co/) and [Ashby](https://www.ashbyhq.com/) job boards into PostgreSQL, once, and exits. A scheduler runs it; it keeps no state of its own between runs.
+A Go command that reads job postings from [Greenhouse](https://www.greenhouse.com/), [Lever](https://www.lever.co/) and [Ashby](https://www.ashbyhq.com/) job boards, and from [Jobicy](https://jobicy.com/)'s feed of remote jobs, into PostgreSQL, once, and exits. A scheduler runs it; it keeps no state of its own between runs.
 
 For each board it is given, it asks that source's public API once for every posting with its description, checks every posting, and then stores the whole board in one transaction:
 
 - a posting it has not seen before is added;
 - a posting it has seen is brought up to date, and marked as seen;
-- a posting that the board no longer lists is closed, and reopened if it comes back.
+- a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so there the fetcher asks before it closes one.
 
 A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. A NUL character, which PostgreSQL cannot store, is dropped from a posting's text rather than failing the posting. One board failing never stops the next, on its source or another. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
 
@@ -16,18 +16,20 @@ The tables belong to the backend's Alembic migrations; the fetcher never creates
 
 ## What each source gives
 
-The three name things differently, and each leaves something out:
+The four name things differently, and each leaves something out:
 
-| | Greenhouse | Lever | Ashby |
-| --- | --- | --- | --- |
-| `company_name` | the company's name | not given | not given |
-| `location` | one place, as written | every place, parted by `; ` | every place, parted by `; ` |
-| `first_published_at` | when it was first published | when the posting was made, which can be long before it was published | when it was last published, so a posting taken down and put back looks new |
-| `source_updated_at` | when it last changed | not given | not given |
-| `pay_summary` | not given | the range, as `EUR 62000 to 74500 per year`, where the company fills it in, or else the start of its own words on pay | the board's own summary, as the company words it |
-| `workplace` | not given | `remote`, `hybrid` or `on-site` | `remote`, `hybrid` or `on-site` |
+| | Greenhouse | Lever | Ashby | Jobicy |
+| --- | --- | --- | --- | --- |
+| `company_name` | the company's name | not given | not given | the company's name |
+| `location` | one place, as written | every place, parted by `; ` | every place, parted by `; ` | every place it may be done from, parted by `; ` |
+| `first_published_at` | when it was first published | when the posting was made, which can be long before it was published | when it was last published, so a posting taken down and put back looks new | when Jobicy published it |
+| `source_updated_at` | when it last changed | not given | not given | not given |
+| `pay_summary` | not given | the range, as `EUR 62000 to 74500 per year`, where the company fills it in, or else the start of its own words on pay | the board's own summary, as the company words it | the range, in the form Lever's has |
+| `workplace` | not given | `remote`, `hybrid` or `on-site` | `remote`, `hybrid` or `on-site` | `remote`: it lists no other kind |
+| `source_level` | not given | not given | not given | its tag, such as `Midweight, Senior`, which is often wrong |
+| `expires_at` | not given | not given | not given | when the job expires |
 
-Lever gives a description in parts; they are stored as one string of HTML, the opening first, then each list under its heading, then the closing words and the words on pay. Greenhouse's and Ashby's descriptions come whole.
+Lever gives a description in parts; they are stored as one string of HTML, the opening first, then each list under its heading, then the closing words and the words on pay. The other three's descriptions come whole.
 
 An Ashby feed can hold jobs the company has taken off its board and keeps for people sent the link. The fetcher leaves those out.
 
@@ -35,7 +37,7 @@ A company that lists one job on two sources has two rows here: the fetcher merge
 
 ## Settings
 
-All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one list of boards; a source with no list is read only for the boards that [links people pasted](#boards-that-only-links-name) name:
+All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one of the lists; a source with no list of boards is read only for those that [links people pasted](#boards-that-only-links-name) name, and Jobicy with no list of places is not read at all:
 
 | Setting | What it holds |
 | --- | --- |
@@ -43,10 +45,29 @@ All come from the environment, and are checked before anything else happens. `DA
 | `GREENHOUSE_BOARDS` | Greenhouse boards: the last part of the address `boards.greenhouse.io/<token>` |
 | `LEVER_BOARDS` | Lever boards: the last part of the address `jobs.lever.co/<token>` |
 | `ASHBY_BOARDS` | Ashby boards: the last part of the address `jobs.ashbyhq.com/<token>` |
+| `JOBICY_GEO` | the places to ask Jobicy for, by Jobicy's own names for them, such as `usa,canada`; [this answer of its API](https://jobicy.com/api/jobs?get=locations) lists them all |
 
-Each list is board tokens separated by commas, each lower-case letters, digits, `_` and `-`, at most 100 characters, and none twice. A board whose address needs a capital, a space or another character cannot be named here yet.
+Each list is board tokens, or names of places, separated by commas, each lower-case letters, digits, `_` and `-`, at most 100 characters, and none twice. A board whose address needs a capital, a space or another character cannot be named here yet.
 
 Lever keeps some companies on a European host, with addresses under `jobs.eu.lever.co`. The fetcher does not ask that host, so such a board fails with the code `status` and 404.
+
+## Jobicy's feed
+
+Jobicy lists other employers' remote jobs, all in one feed. It is one board here, named `jobicy`, whichever places `JOBICY_GEO` asks for, so a job listed for two of them is one posting. A place Jobicy does not know fails the whole feed, with the code `status` and 400.
+
+The feed holds the last seven days of jobs, a hundred to a page. A run reads every page, then asks Jobicy about each open posting the feed did not list, a hundred at a time, and stores it all at once: a page or an answer that fails leaves everything as it was. It stops at a hundred pages, and stores nothing if there is another, with the code `too-many-pages`.
+
+So a job is not closed because the feed no longer lists it. It is closed when:
+
+- Jobicy answers that it is closed;
+- the expiry the feed gave for it has passed, even if Jobicy has put the date off since;
+- Jobicy answers that it does not know the job, last said it was open three days ago or more, and gave this same answer in an earlier run since, one that finished. Jobicy asks that this answer not be taken for a closed job, so one alone closes nothing, not even after days in which every run failed; a job deleted there would otherwise stay open for ever.
+
+A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, nothing is asked or closed.
+
+Jobicy allows one start an hour. The start is recorded before anything is asked, so it counts even if the run is then killed, and a run that comes sooner leaves Jobicy alone: it says so in the log with `outcome=skipped reason=too-soon`, writes no row in `fetch_runs`, and does not fail. This holds after a failed start too, so one that Jobicy refused is not repeated within the hour. Jobicy also asks not to be read at minute 00, which the fetcher leaves to the schedule that starts it.
+
+Whatever shows one of these postings must name Jobicy beside it and link to the address stored with it.
 
 ## Boards that only links name
 
@@ -69,10 +90,11 @@ DATABASE_URL=postgresql://job_board:job_board@127.0.0.1:55432/job_board \
 GREENHOUSE_BOARDS=<token>,<another token> \
 LEVER_BOARDS=<token> \
 ASHBY_BOARDS=<token> \
+JOBICY_GEO=usa,canada \
 go run ./cmd/fetcher
 ```
 
-It reads the Greenhouse boards first, then Lever's, then Ashby's, each list in the order given, then the boards only links name. It sends one request per board, with a 30-second limit and a 64 MiB cap on the answer, and logs one line per board to standard error:
+It reads the Greenhouse boards first, then Lever's, then Ashby's, each list in the order given, then Jobicy's feed, then the boards only links name. It sends one request per board, and for Jobicy one per page or per hundred jobs asked about, each with a 30-second limit and a 64 MiB cap on the answer, and logs one line per board to standard error:
 
 ```text
 time=2026-11-07T12:00:00.000-05:00 level=INFO msg="board fetched" source=greenhouse board=<token> outcome=succeeded seen=42 new=42 closed=0
@@ -87,9 +109,11 @@ docker compose exec db psql -U job_board -d job_board \
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 
-It exits 0 when every board the settings name succeeded, empty ones among them, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, and no other board is started. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, and no other board is started. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
 
-A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
+A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `too-many-pages`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
+
+A row for Jobicy's feed is there from the start of the attempt, marked `interrupted` until it ends.
 
 Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched; it is recorded as failed with the code `locked`, logged as a warning, and, if the settings name it, counts as a failure in the exit status, so a run that keeps finding its boards locked shows in `fetch_runs` rather than behind a clean exit.
 
@@ -105,7 +129,7 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap .
 
 It differs from the command in four ways:
 
-- **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it, which the function reads once per cold start and keeps in memory only, so a changed address is used from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS` and `ASHBY_BOARDS` are set as for the command.
+- **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it, which the function reads once per cold start and keeps in memory only, so a changed address is used from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` and `JOBICY_GEO` are set as for the command.
 - **The address must demand encryption**, with `sslmode=require`, `verify-ca` or `verify-full` in its query part; any other is refused, by the parameter's name. `require` encrypts without checking whose certificate the server shows. `verify-full&sslrootcert=system` checks it, for a database whose certificate a public authority signed.
 - **It stops early.** Ten seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
 - **A failed run fails the invocation**: a board of the settings that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
@@ -114,7 +138,7 @@ It differs from the command in four ways:
 
 The tests need the database running (`docker compose up -d --wait db` from the repository root) and [uv](https://docs.astral.sh/uv/). Each test package creates its own database, migrates it with the backend's migrations, and drops it at the end, so test runs never share one. They use `DATABASE_URL`'s server, or else the one in `backend/.env.example`.
 
-No test talks to a source: each serves an invented board, the `testdata/board.json` in that source's package under `internal/`, from a local test server.
+No test talks to a source: each serves an invented board, or invented pages of one, from the `testdata/` in that source's package under `internal/`, from a local test server.
 
 ```sh
 test -z "$(gofmt -l .)"

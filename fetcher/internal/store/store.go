@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
@@ -50,7 +51,7 @@ func (s *Store) CheckMigrated(ctx context.Context) error {
 	err := s.conn.QueryRow(ctx, `
 		SELECT to_regclass('fetch_runs') IS NOT NULL AND EXISTS (
 			SELECT FROM pg_attribute
-			WHERE attrelid = to_regclass('postings') AND attname = 'workplace' AND NOT attisdropped)`).Scan(&migrated)
+			WHERE attrelid = to_regclass('postings') AND attname = 'expires_at' AND NOT attisdropped)`).Scan(&migrated)
 	if err != nil {
 		return err
 	}
@@ -126,6 +127,11 @@ func (s *Store) LockBoard(ctx context.Context, source, board string) (*BoardLock
 // and the board ($3).
 const boardLockKey = "hashtext($2::text || ':' || $3::text)"
 
+// holds reports whether the lock is still held by the connection in use.
+func (s *Store) holds(lock *BoardLock) bool {
+	return lock.conn == s.conn && !lock.conn.IsClosed()
+}
+
 // Unlock releases a board's lock. A lock whose connection has closed went with
 // its session, so there is nothing to release then.
 func (s *Store) Unlock(ctx context.Context, lock *BoardLock) error {
@@ -137,9 +143,38 @@ func (s *Store) Unlock(ctx context.Context, lock *BoardLock) error {
 	return err
 }
 
-// Counts is what one write of a board did: postings in the feed, postings
-// stored for the first time, and open postings closed because the feed no
-// longer lists them. A posting reopened is seen, not new.
+// Listing is what a source's feed leaves out, and so what a posting missing
+// from it means. Its zero value says neither, and WriteBoard refuses it, so a
+// new source cannot close postings by a rule nobody chose for it.
+type Listing int
+
+const (
+	// EveryOpen feeds list every open posting on the board, so one that is
+	// missing has closed.
+	EveryOpen Listing = iota + 1
+	// RecentOnly feeds list only the newest postings, so one that is missing may
+	// still be open. The source is asked about each, and its answers decide.
+	RecentOnly
+)
+
+// Reading is everything one fetch of a board learned.
+type Reading struct {
+	Lists    Listing
+	Postings []posting.Posting
+	// Answers is what a RecentOnly source said of the postings OpenUnlisted
+	// named, by external id. It may be empty there but not nil: a nil one means
+	// the source was never asked, and the write is refused.
+	Answers map[string]posting.Status
+}
+
+var (
+	errNoListing  = errors.New("the source does not say whether its feed lists every open posting")
+	errNeverAsked = errors.New("the source lists only recent postings and was not asked about the rest")
+)
+
+// Counts is what one write of a board did: the open postings the source
+// vouched for, in its feed or by an answer, postings stored for the first
+// time, and open postings closed. A posting reopened is seen, not new.
 type Counts struct {
 	Seen, New, Closed int
 }
@@ -151,8 +186,8 @@ const (
 	upsertPosting = `
 		INSERT INTO postings (source, board, external_id, title, company_name, location, url,
 		                      content_html, first_published_at, source_updated_at, pay_summary, workplace,
-		                      first_seen_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), now())
+		                      source_level, expires_at, first_seen_at, last_seen_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now(), now())
 		ON CONFLICT (source, board, external_id) DO UPDATE SET
 			title = excluded.title,
 			company_name = excluded.company_name,
@@ -163,6 +198,8 @@ const (
 			source_updated_at = excluded.source_updated_at,
 			pay_summary = excluded.pay_summary,
 			workplace = excluded.workplace,
+			source_level = excluded.source_level,
+			expires_at = excluded.expires_at,
 			last_seen_at = excluded.last_seen_at,
 			closed_at = NULL`
 	countWritten = `
@@ -171,11 +208,64 @@ const (
 	closeUnseen = `
 		UPDATE postings SET closed_at = now()
 		WHERE source = $1 AND board = $2 AND closed_at IS NULL AND last_seen_at <> now()`
+	vouchFor = `
+		UPDATE postings SET last_seen_at = now()
+		WHERE source = $1 AND board = $2 AND closed_at IS NULL AND external_id = ANY ($3::text[])`
+	closeAnswered = `
+		UPDATE postings SET closed_at = now()
+		WHERE source = $1 AND board = $2 AND closed_at IS NULL
+		  AND (external_id = ANY ($3::text[]) OR expires_at <= now()
+		       OR (external_id = ANY ($4::text[]) AND last_seen_at <= now() - make_interval(secs => $5)
+		           AND EXISTS (
+		               SELECT FROM fetch_runs
+		               WHERE fetch_runs.source = $1 AND fetch_runs.board = $2
+		                 AND fetch_runs.outcome <> $6 AND fetch_runs.started_at > postings.last_seen_at)))`
 )
 
-// WriteBoard stores a board's whole feed in one transaction: every posting is
-// inserted or brought up to date and marked open, and every open posting of
-// the board the feed no longer lists is closed.
+// unknownAfter is how long a posting its source no longer knows stays open at
+// least, after the source last said it was. The answer may be a passing fault,
+// so one alone closes nothing, however long ago that was: after days in which
+// no pass finished, every posting the feed left out is past this limit, and the
+// first answers back are the likeliest to be wrong. So closeAnswered also asks
+// for an earlier pass that finished since and did not confirm the posting,
+// which is one whose answer was Unknown too. The pass being written reads as
+// failed until RecordRun finishes it, so it never counts itself.
+//
+// A post deleted at the source would stay open for ever without this rule.
+const unknownAfter = 3 * 24 * time.Hour
+
+// OpenUnlisted is the external ids of the board's open postings a RecentOnly
+// feed left out, which the source is then asked about. One whose expiry has
+// passed is not among them: WriteBoard closes it whatever the answer.
+func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []posting.Posting) ([]string, error) {
+	if !s.holds(lock) {
+		return nil, errLockLost
+	}
+	ids := make([]string, len(listed)) // never nil, which PostgreSQL would read as NULL
+	for i, p := range listed {
+		ids[i] = p.ExternalID
+	}
+	rows, err := lock.conn.Query(ctx, `
+		SELECT external_id FROM postings
+		WHERE source = $1 AND board = $2 AND closed_at IS NULL
+		  AND (expires_at IS NULL OR expires_at > now()) AND external_id <> ALL ($3::text[])
+		ORDER BY external_id`, lock.source, lock.board, ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// WriteBoard stores what one fetch learned of a board in one transaction:
+// every posting in the feed is inserted or brought up to date and marked open,
+// and open postings of the board are closed as its kind of feed allows.
+//
+//   - An EveryOpen feed closes each open posting it no longer lists.
+//   - A RecentOnly feed closes nothing by leaving it out. A posting closes when
+//     the source answers Closed, when its expiry has passed, or when the source
+//     answers Unknown, last said it was open unknownAfter ago or longer, and
+//     answered Unknown in an earlier finished pass since. An answer of Open
+//     counts as having seen the posting.
 //
 // Invariant: each board is written whole or not at all. Any failure, or ctx
 // ending, rolls the whole write back.
@@ -186,26 +276,48 @@ const (
 //
 // Invariant: writing the same feed again adds no row and changes nothing but
 // last_seen_at.
-func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, postings []posting.Posting) (Counts, error) {
-	if lock.conn != s.conn || lock.conn.IsClosed() {
+func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading) (Counts, error) {
+	if !s.holds(lock) {
 		return Counts{}, errLockLost
 	}
+	switch {
+	case reading.Lists != EveryOpen && reading.Lists != RecentOnly:
+		return Counts{}, errNoListing
+	case reading.Lists == RecentOnly && reading.Answers == nil:
+		return Counts{}, errNeverAsked
+	}
 	source, board := lock.source, lock.board
+	answered := map[posting.Status][]string{}
+	for id, status := range reading.Answers {
+		answered[status] = append(answered[status], id)
+	}
 	var counts Counts
 	err := pgx.BeginFunc(ctx, lock.conn, func(tx pgx.Tx) error {
 		batch := &pgx.Batch{}
-		for _, p := range postings {
+		for _, p := range reading.Postings {
 			batch.Queue(upsertPosting, source, board, p.ExternalID, p.Title, nullIfEmpty(p.CompanyName),
 				nullIfEmpty(p.Location), p.URL, nullIfEmpty(p.ContentHTML), p.FirstPublishedAt, p.SourceUpdatedAt,
-				nullIfEmpty(p.PaySummary), nullIfEmpty(string(p.Workplace)))
+				nullIfEmpty(p.PaySummary), nullIfEmpty(string(p.Workplace)), nullIfEmpty(p.SourceLevel), p.ExpiresAt)
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return err
 		}
+		if reading.Lists == RecentOnly {
+			if _, err := tx.Exec(ctx, vouchFor, source, board, answered[posting.Open]); err != nil {
+				return err
+			}
+		}
 		if err := tx.QueryRow(ctx, countWritten, source, board).Scan(&counts.Seen, &counts.New); err != nil {
 			return err
 		}
-		closed, err := tx.Exec(ctx, closeUnseen, source, board)
+		var closed pgconn.CommandTag
+		var err error
+		if reading.Lists == RecentOnly {
+			closed, err = tx.Exec(ctx, closeAnswered, source, board,
+				answered[posting.Closed], answered[posting.Unknown], unknownAfter.Seconds(), string(Failed))
+		} else {
+			closed, err = tx.Exec(ctx, closeUnseen, source, board)
+		}
 		if err != nil {
 			return err
 		}
@@ -223,12 +335,20 @@ type Outcome string
 
 const (
 	Succeeded Outcome = "succeeded"
-	Empty     Outcome = "empty" // fetched and stored, and the board listed nothing at all
+	Empty     Outcome = "empty" // fetched and stored, and the source named no open posting at all
 	Failed    Outcome = "failed"
+)
+
+// The two failure codes StartRun writes or reads; package run says what each
+// means and has the rest.
+const (
+	FailureInterrupted = "interrupted"
+	FailureLocked      = "locked"
 )
 
 // Run is the record of one attempt to fetch one board.
 type Run struct {
+	ID                    int64 // the row StartRun wrote, for RecordRun to finish; zero when it wrote none
 	Source, Board         string
 	StartedAt, FinishedAt time.Time
 	Outcome               Outcome
@@ -236,12 +356,58 @@ type Run struct {
 	Failure               string // a short code naming what failed; empty unless the run failed
 }
 
-// RecordRun writes one fetch_runs row, in its own statement, so a failed
-// board's record survives that board's rolled-back write. It reconnects
-// first if the connection has closed, so a write that lost its connection is
-// still recorded.
+// ErrTooSoon: the board's last attempt started too recently for another, so
+// this one was not made.
+var ErrTooSoon = errors.New("the board's last attempt started too recently")
+
+// StartRun records that an attempt on a locked board is starting, unless one
+// that asked the source started less than every ago, and then it returns
+// ErrTooSoon and writes nothing.
+//
+// Invariant: two attempts that ask the source start at least every apart,
+// however the first ended and whoever makes the second. The row is written
+// before the source is asked, and reads as a run that failed with interrupted
+// until RecordRun finishes it, so a process killed halfway still holds the
+// next one back. The board's lock keeps two starts from both passing the
+// check, and both times are the database's, so machines whose clocks differ
+// agree on the gap.
+//
+// An attempt refused for the lock asked the source nothing and does not count.
+func (s *Store) StartRun(ctx context.Context, lock *BoardLock, every time.Duration) (int64, error) {
+	if !s.holds(lock) {
+		return 0, errLockLost
+	}
+	var id int64
+	err := lock.conn.QueryRow(ctx, `
+		INSERT INTO fetch_runs (source, board, started_at, finished_at, outcome, failure)
+		SELECT $1, $2, now(), now(), $3, $4
+		WHERE NOT EXISTS (
+			SELECT FROM fetch_runs
+			WHERE source = $1 AND board = $2 AND started_at > now() - make_interval(secs => $5)
+			  AND failure IS DISTINCT FROM $6)
+		RETURNING id`,
+		lock.source, lock.board, string(Failed), FailureInterrupted, every.Seconds(), FailureLocked).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrTooSoon
+	}
+	return id, err
+}
+
+// RecordRun writes one fetch_runs row, or finishes the one StartRun wrote, in
+// its own statement, so a failed board's record survives that board's
+// rolled-back write. It reconnects first if the connection has closed, so a
+// write that lost its connection is still recorded.
 func (s *Store) RecordRun(ctx context.Context, run Run) error {
 	if err := s.reconnect(ctx); err != nil {
+		return err
+	}
+	if run.ID != 0 {
+		// Its start is the database's time, so its end is too.
+		_, err := s.conn.Exec(ctx, `
+			UPDATE fetch_runs SET finished_at = now(), outcome = $2, postings_seen = $3, postings_new = $4,
+			                      postings_closed = $5, failure = $6
+			WHERE id = $1`,
+			run.ID, string(run.Outcome), run.Counts.Seen, run.Counts.New, run.Counts.Closed, nullIfEmpty(run.Failure))
 		return err
 	}
 	_, err := s.conn.Exec(ctx, `

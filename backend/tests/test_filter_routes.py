@@ -211,7 +211,9 @@ async def test_a_preview_names_what_would_drop_and_what_would_come_back(service:
         "Sales Engineer", company=None, url="https://boards.example.com/jobs/7"
     )
     await service.posting("Product Manager")
-    support = await service.posting("Support Engineer", url="https://boards.example.com/jobs/8")
+    support = await service.posting(
+        "Support Engineer", url="https://boards.example.com/jobs/8", source="jobicy"
+    )
     await service.posting("Staff Engineer")
 
     assert await service.preview(person, "manager", "support") == {
@@ -222,6 +224,7 @@ async def test_a_preview_names_what_would_drop_and_what_would_come_back(service:
                     "title": "Support Engineer",
                     "company": "Example Co",
                     "url": "https://boards.example.com/jobs/8",
+                    "source": "jobicy",
                     "kind": "word",
                     "word": "support",
                 }
@@ -235,6 +238,7 @@ async def test_a_preview_names_what_would_drop_and_what_would_come_back(service:
                     "title": "Sales Engineer",
                     "company": "example-board",
                     "url": "https://boards.example.com/jobs/7",
+                    "source": "greenhouse",
                     "kind": "word",
                     "word": "sales",
                 }
@@ -408,7 +412,7 @@ async def test_a_fourth_preview_at_once_is_refused_as_busy_and_the_rest_are_answ
 async def test_dropped_postings_read_newest_first_with_the_reason(service: Service) -> None:
     person = await service.person()
     older = await service.posting("Junior Engineer", day=9)
-    ruby = await service.posting("Ruby Engineer", day=1, company=None)
+    ruby = await service.posting("Ruby Engineer", day=1, company=None, source="jobicy")
     sales = await service.posting("Sales Engineer", day=2)
     await service.drop(person, older, kind="level", word="junior", day=1)
     await service.drop(person, ruby, kind="language", word="Ruby", day=2)
@@ -424,6 +428,7 @@ async def test_dropped_postings_read_newest_first_with_the_reason(service: Servi
         "title": "Ruby Engineer",
         "company": "example-board",
         "url": "https://boards.example.com/jobs/1",
+        "source": "jobicy",
         "kind": "language",
         "word": "Ruby",
     }

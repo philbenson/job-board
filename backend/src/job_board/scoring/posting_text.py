@@ -10,9 +10,11 @@ A description that is too long loses its middle, and a mark says where. Its
 start says what the work is, and its last paragraphs are often where a posting
 states the pay and the days in the office.
 
-The workplace and the pay are lines of their own only when the source gives
-them, which most postings do not. "Not given" would say that neither is known,
-and the description often says both.
+The workplace, the pay and the source's level tag are lines of their own only
+when the source gives them, which most postings do not. "Not given" would say
+that none is known, and the description often says all three. The level's label
+says whose tag it is and that it may be wrong, because a source that lists
+other employers' jobs tags many as senior that are not.
 
 Some sources name no company, and the posting goes by its board's name. The
 line says so, because that name is often the company's run together, and at
@@ -26,18 +28,26 @@ KEPT_FROM_THE_START = 4500
 KEPT_FROM_THE_END = 1500
 _LEFT_OUT = " [part of the description is left out here] "
 MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(_LEFT_OUT) + KEPT_FROM_THE_END
-MAX_FIELD_CHARACTERS = 300  # a title, company, location, workplace or pay; far past any real one
+MAX_FIELD_CHARACTERS = 300  # every other field; far past any real one
 NOT_GIVEN = "not given"
-_LABELS = ("Title: ", "Company: ", "Location: ", "Workplace: ", "Pay: ", "Description: ")
+_LABELS = (
+    "Title: ",
+    "Company: ",
+    "Location: ",
+    "Workplace: ",
+    "Pay: ",
+    "Level (the source's own tag, which may be wrong): ",
+    "Description: ",
+)
 _THE_BOARDS_NAME = " (the name of its job board)"
-# The labels, five fields, the words on the company, the description and the
+# The labels, six fields, the words on the company, the description and the
 # line breaks between them.
 MAX_POSTING_TEXT_CHARACTERS = (
     sum(map(len, _LABELS))
-    + 5 * MAX_FIELD_CHARACTERS
+    + 6 * MAX_FIELD_CHARACTERS
     + len(_THE_BOARDS_NAME)
     + MAX_DESCRIPTION_CHARACTERS
-    + 5
+    + 6
 )
 
 # Elements whose contents are never words a reader sees.
@@ -103,6 +113,7 @@ def posting_text(
     content_html: str | None,
     workplace: str | None = None,
     pay_summary: str | None = None,
+    source_level: str | None = None,
     company_is_the_board: bool = False,
 ) -> str:
     """The posting's fields and description, one to a line, each cut."""
@@ -115,6 +126,7 @@ def posting_text(
         _field(location) or NOT_GIVEN,
         _field(workplace),
         _field(pay_summary),
+        _field(source_level),
         (plain_text(content_html) if content_html else "") or NOT_GIVEN,
     )
     return "\n".join(

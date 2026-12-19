@@ -73,6 +73,7 @@ class LabeledPosting(_Strict):
     location: str | None
     workplace: Workplace | None = None
     pay_summary: str | None = None
+    source_level: str | None = None
     content_html: str | None
     # True for a job the person added by its link, which is rated whatever its title and place.
     pasted: bool = False
@@ -114,6 +115,7 @@ class LabeledPosting(_Strict):
             location=self.location,
             workplace=self.workplace,
             pay_summary=self.pay_summary,
+            source_level=self.source_level,
             content_html=self.content_html,
         )
 
