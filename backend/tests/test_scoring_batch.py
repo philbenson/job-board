@@ -422,6 +422,20 @@ async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncE
         assert [tuple(row) for row in rows] == [(person, intern, "level", "intern")]
 
 
+async def test_the_level_a_source_tags_a_posting_with_keeps_none_from_being_rated(
+    engine: AsyncEngine,
+) -> None:
+    # The tag is often wrong, so it is the model's to weigh: no search, check or
+    # count may read it. The person wants staff work.
+    person = await add_person(engine)
+    alike = {await add_posting(engine, level=tag) for tag in ("Entry-Level", "Executive")}
+
+    result = await run(engine, person, Fake(GOOD))
+
+    assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
+    assert {posting for posting, _, _ in await scores_of(engine, person)} == alike
+
+
 async def test_another_persons_scores_do_not_count_as_this_persons(engine: AsyncEngine) -> None:
     first, second = await add_person(engine), await add_person(engine)
     await add_posting(engine)
