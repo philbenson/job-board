@@ -15,8 +15,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: infrastructure-${{ github.ref }}
-  cancel-in-progress: true  # only the newest push on a branch matters
+  # A newer push to a branch cancels the older one's run. On main each run is in a
+  # group of its own and finishes: a deploy waits on its own commit's checks, and a
+  # cancelled check counts against it.
+  group: infrastructure-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
