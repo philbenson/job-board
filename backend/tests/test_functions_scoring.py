@@ -1,5 +1,6 @@
 """The scoring function: one message, one person's batch, and which outcomes fail the run."""
 
+import asyncio
 import json
 import logging
 import secrets
@@ -8,9 +9,11 @@ from dataclasses import dataclass
 
 import anthropic
 import pytest
-from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, canned_anthropic, error
+from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, canned_anthropic, error, rating
 from lambda_surroundings import Surroundings, off_the_loop
 from langchain_core.exceptions import OutputParserException
+from langchain_core.language_models import LanguageModelInput
+from langchain_core.runnables import RunnableLambda
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
@@ -19,6 +22,7 @@ from test_scoring_batch import (
     SERVICE_KEY,
     UNREADABLE,
     Fake,
+    add_answered,
     add_person,
     add_posting,
     connection_error,
@@ -30,8 +34,9 @@ from job_board.functions import scoring
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
-from job_board.scoring import batch
+from job_board.scoring import batch, graph, model
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
+from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, anthropic_model
 
 FIFTEEN_MINUTES = 900.0
@@ -103,6 +108,54 @@ async def test_rates_the_persons_postings_and_nobody_elses_in_one_run_after_anot
     assert await scores_of(engine, other) == []
 
 
+async def test_one_message_after_another_in_one_process_reaches_anthropic(
+    engine: AsyncEngine,
+) -> None:
+    # LangChain keeps its connections for the whole process, and each message's run
+    # has an event loop of its own: a connection left open would fail the next run.
+    person = await add_person(engine)
+    with canned_anthropic(rating(4, "Fits."), keeps_open=True) as server:
+        for done in (1, 2, 3):
+            await add_posting(engine)
+            await run(person, lambda key: anthropic_model(key, base_url=server.url, timeout=5.0))
+            assert len(await scores_of(engine, person)) == len(server.received) == done
+
+
+async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_does_not(
+    engine: AsyncEngine, silent_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(model, "CONNECT_SECONDS", 0.5)
+    # As in the service, the whole request may take no longer than the reply may: were
+    # connecting given that long too, this would run out first, as if Anthropic were slow.
+    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 1.0)
+    person = await add_person(engine)
+    await add_posting(engine)
+
+    def reaching(scheme: str) -> ModelFactory:
+        url = f"{scheme}://127.0.0.1:{silent_port}"
+        return lambda key: anthropic_model(key, base_url=url, timeout=1.0)
+
+    with pytest.raises(RunFailed, match=f"^person {person}: connection-error$"):
+        await run(person, reaching("https"))  # accepted, its encryption never agreed
+    await run(person, reaching("http"))  # connected, the request sent, no reply
+
+
+async def test_a_rating_longer_than_the_time_kept_for_one_is_given_up_and_ends_the_run_well(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 0.2)
+    person = await add_person(engine)
+    await add_posting(engine)
+
+    async def slowly(messages: LanguageModelInput) -> Rating:
+        await asyncio.sleep(1)
+        return GOOD
+
+    await run(person, lambda key: RunnableLambda(slowly))
+    assert await scores_of(engine, person) == []
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, stopped: timed-out"
+
+
 async def test_stops_between_ratings_on_lambdas_own_clock_and_the_next_message_goes_on(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -159,6 +212,30 @@ async def test_a_connection_lost_after_a_refusal_ends_the_run_well(
         await add_posting(engine)
     await run(person, Fake(status_error(400), connection_error(anthropic.APIConnectionError)))
     assert caplog.messages[-1].endswith("stopped: connection-error")
+
+
+async def test_a_connection_lost_after_a_request_with_no_answer_fails_the_run(
+    engine: AsyncEngine,
+) -> None:
+    # Passing one posting over must not read as having reached Anthropic.
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    late, lost = anthropic.APITimeoutError, anthropic.APIConnectionError
+    with pytest.raises(RunFailed, match=f"^person {person}: connection-error$"):
+        await run(person, Fake(connection_error(late), connection_error(lost)))
+
+
+async def test_a_person_at_their_daily_limit_ends_the_run_well_and_asks_nothing(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT)
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    await run(person, fake)
+    assert fake.calls == 0
+    assert f"person {person}: 0 rated, 0 unreadable, daily limit reached" in caplog.messages
 
 
 @pytest.mark.parametrize("first", [GOOD, UNREADABLE], ids=["rated", "unreadable"])

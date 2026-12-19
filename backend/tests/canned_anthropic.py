@@ -87,10 +87,17 @@ class CannedAnthropic:
 
 
 @contextmanager
-def canned_anthropic(*replies: Reply) -> Iterator[CannedAnthropic]:
+def canned_anthropic(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedAnthropic]:
+    """Serve ``replies`` in turn.
+
+    With ``keeps_open`` each connection is left open for another request, as
+    Anthropic leaves it, unless the request asks for it to be closed.
+    """
     canned = CannedAnthropic(url="", replies=list(replies))
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1" if keeps_open else "HTTP/1.0"
+
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length) or b"{}")

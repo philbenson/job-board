@@ -8,14 +8,15 @@ service refuses to start while ``ANTHROPIC_CUSTOM_HEADERS`` is set.
 """
 
 from collections.abc import Callable
-from functools import cached_property
 
-import anthropic
-from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
 
 from job_board.model_key.check import ANTHROPIC_API, CHECK_MODEL
-from job_board.scoring.model import INPUT_READING_SECONDS, SLOWEST_TOKENS_PER_SECOND
+from job_board.scoring.model import (
+    INPUT_READING_SECONDS,
+    SLOWEST_TOKENS_PER_SECOND,
+    ConnectsSoon,
+)
 
 INTERVIEW_MODEL = CHECK_MODEL  # the model a person's key was checked against
 # Each turn reads a resume and a conversation and picks the next question or a
@@ -35,34 +36,11 @@ THINKING = {"type": "adaptive", "display": "omitted"}
 # second and 30 seconds more make about 358 seconds. A reply that times out
 # fails the run, and the person retries it.
 TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
-# An unreachable host fails the run in seconds rather than after the whole
-# reply's timeout; a reachable one connects in well under a second.
-CONNECT_SECONDS = 5.0
 CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 DECLINED = "refusal"  # the stop reason of a reply the model declined to go on with
 
 # Builds the chat model for one run from the person's key.
 type InterviewModelFactory = Callable[[str], BaseChatModel]
-
-
-_REQUEST_TIMEOUT = anthropic.Timeout(TIMEOUT_SECONDS, connect=CONNECT_SECONDS)
-
-
-class _Interviewer(ChatAnthropic):
-    """LangChain's Claude, its requests connecting within ``CONNECT_SECONDS``.
-
-    LangChain takes the timeout as one number, which the client applies to
-    connecting as much as to reading. Each client here is LangChain's own,
-    copied with the two set apart, so it keeps LangChain's shared connections.
-    """
-
-    @cached_property
-    def _client(self) -> anthropic.Client:
-        return super()._client.with_options(timeout=_REQUEST_TIMEOUT)
-
-    @cached_property
-    def _async_client(self) -> anthropic.AsyncClient:
-        return super()._async_client.with_options(timeout=_REQUEST_TIMEOUT)
 
 
 def anthropic_interviewer(key: str, *, base_url: str = ANTHROPIC_API) -> BaseChatModel:
@@ -72,7 +50,7 @@ def anthropic_interviewer(key: str, *, base_url: str = ANTHROPIC_API) -> BaseCha
     retried by the person, from its last saved step. ``base_url`` is for the
     tests, which point it at a local server.
     """
-    return _Interviewer(
+    return ConnectsSoon(
         model=INTERVIEW_MODEL,
         api_key=key,
         base_url=base_url,

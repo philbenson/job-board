@@ -10,7 +10,8 @@ Invariants:
   postings outside their search by title or by place, those their title filters
   drop, and an old copy of a job on a board nobody reads any more.
   Someone with nothing else left is queued every time, for a run that asks the
-  model nothing.
+  model nothing, and so is someone at their daily limit, whose run still
+  records the postings dropped.
 - A person still waiting in the queue, or whose runs are failing, is queued
   again: nothing here looks at the queue. No posting is recorded twice for it,
   since one batch runs at a time under the person's lock and each rates only

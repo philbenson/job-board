@@ -9,6 +9,7 @@ known openings and goes nowhere else.
 import re
 
 import anthropic
+import httpx2
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -25,10 +26,28 @@ _EMPTY_BALANCE = "Your credit balance is too low"
 _OWN_LIMIT_REACHED = "You have reached your specified API usage limits"
 
 
-def failure_reason(error: anthropic.APIError) -> tuple[str, KeyFailure | None]:
-    """The reason a failed request stops the work, and what it says of the key."""
-    if isinstance(error, anthropic.APITimeoutError):  # a kind of connection error
+def _never_connected(error: BaseException) -> bool:
+    """Whether the request ran out of time before it had a connection to go out on.
+
+    The client reports that and a slow reply as one kind of error, and LangChain
+    wraps it in its own: only the error at the bottom tells the two apart.
+    """
+    cause: BaseException | None = error
+    while cause is not None and not isinstance(cause, httpx2.ConnectTimeout):
+        cause = cause.__cause__
+    return cause is not None
+
+
+def failure_reason(error: anthropic.APIError | TimeoutError) -> tuple[str, KeyFailure | None]:
+    """The reason a failed request stops the work, and what it says of the key.
+
+    A ``TimeoutError`` is the caller's own limit on the whole request, which a
+    reply that keeps arriving passes without the client giving up.
+    """
+    if isinstance(error, TimeoutError):
         return "timed-out", None
+    if isinstance(error, anthropic.APITimeoutError):  # a kind of connection error
+        return "connection-error" if _never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
         return "connection-error", None
     if not isinstance(error, anthropic.APIStatusError):

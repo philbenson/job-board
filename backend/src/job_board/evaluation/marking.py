@@ -51,7 +51,8 @@ class Marks:
 
     outcomes: Mapping[str, Outcome]
     expected: int
-    early: tuple[str, ...] = ()  # the early guesses, whatever their final marks
+    # The fields filled before they were given, not counting any marked a guess.
+    early: tuple[str, ...] = ()
 
     def count(self, outcome: Outcome) -> int:
         return sum(each == outcome for each in self.outcomes.values())

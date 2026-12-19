@@ -31,6 +31,13 @@ const CHECKING = 'Checking the key with Anthropic…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
 
+// What a key is used for and how much, said before one is given. The 100 is
+// DAILY_LIMIT in the backend's scoring/daily_limit.py. It counts ratings: a
+// request that got no answer is outside it and may be billed too, so this
+// promises neither a number of requests nor an amount of money.
+const DAILY_LIMIT =
+  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview.'
+
 type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 
 // Where focus goes once the next render has put it on the page, unless the
@@ -254,6 +261,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
           </button>
         </>
       )}
+      {(saved === 'none' || typeof saved === 'object') && <p>{DAILY_LIMIT}</p>}
       {formOpen && (
         <form
           onSubmit={(event) => {

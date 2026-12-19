@@ -8,9 +8,11 @@ reads every open posting.
 import base64
 import json
 import logging
+import re
 import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -41,12 +43,15 @@ from job_board.scoring.batch import (
     LOCK_CLASS,
     TIME_FOR_ONE_RATING,
     BatchResult,
+    End,
     score_everyone,
     score_person,
 )
+from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
 from job_board.scoring.model import ModelFactory, Rating, RatingModel, anthropic_model
 from job_board.scoring.people import candidate, eligible_people
 
+REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 TITLES = {"target_titles": ["Staff Engineer", "Platform Lead"]}
 RULE = "Nothing in advertising, however the posting words it."
@@ -176,6 +181,48 @@ async def add_posting(
             )
         ).scalar_one()
     return posting
+
+
+async def add_postings(engine: AsyncEngine, count: int) -> None:
+    """This many open postings more, each a job of its own, older than ``add_posting``'s."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO postings (source, board, external_id, title, company_name, url, "
+                "first_published_at, source_updated_at, first_seen_at, last_seen_at) "
+                "SELECT 'greenhouse', 'many', n::text, 'Staff Engineer', 'Example ' || n, "
+                "'https://boards.example.com/1', :old, :old, :old, :old "
+                "FROM generate_series(1, :count) AS n"
+            ),
+            {"old": START - timedelta(days=1), "count": count},
+        )
+
+
+async def add_answered(engine: AsyncEngine, person: int, count: int, hours_ago: int = 1) -> None:
+    """This many postings answered for the person, closed since, half of them unreadable."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "WITH closed AS (INSERT INTO postings (source, board, external_id, title, url, "
+                "source_updated_at, first_seen_at, last_seen_at, closed_at) "
+                "SELECT 'greenhouse', :board, n::text, 'Staff Engineer', "
+                "'https://boards.example.com/1', now(), now(), now(), now() "
+                "FROM generate_series(1, :count) AS n "
+                "RETURNING id, external_id::int % 2 = 0 AS good) "
+                "INSERT INTO scores "
+                "(person_id, posting_id, outcome, score, reason, model, scored_at) "
+                "SELECT :person, id, CASE WHEN good THEN 'scored' ELSE 'unreadable' END, "
+                "CASE WHEN good THEN 4 END, CASE WHEN good THEN 'A match.' END, :model, "
+                "now() - make_interval(hours => :hours) FROM closed"
+            ),
+            {
+                "board": f"answered-{secrets.token_hex(4)}",
+                "count": count,
+                "person": person,
+                "model": CHECK_MODEL,
+                "hours": hours_ago,
+            },
+        )
 
 
 async def scores_of(engine: AsyncEngine, person: int) -> list[tuple[int, str, int | None]]:
@@ -378,11 +425,117 @@ async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncE
         assert [tuple(row) for row in rows] == [(person, intern, "level", "intern")]
 
 
+async def test_the_level_a_source_tags_a_posting_with_keeps_none_from_being_rated(
+    engine: AsyncEngine,
+) -> None:
+    # The tag is often wrong, so it is the model's to weigh: no search, check or
+    # count may read it. The person wants staff work.
+    person = await add_person(engine)
+    alike = {await add_posting(engine, level=tag) for tag in ("Entry-Level", "Executive")}
+
+    result = await run(engine, person, Fake(GOOD))
+
+    assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
+    assert {posting for posting, _, _ in await scores_of(engine, person)} == alike
+
+
 async def test_another_persons_scores_do_not_count_as_this_persons(engine: AsyncEngine) -> None:
     first, second = await add_person(engine), await add_person(engine)
     await add_posting(engine)
     await run(engine, first, Fake(GOOD))
     assert (await run(engine, second, Fake(GOOD))).rated == 1
+
+
+# The daily limit
+
+
+def test_the_model_key_page_names_the_daily_limit_the_service_keeps() -> None:
+    panel = REPOSITORY / "frontend" / "src" / "components" / "ModelKeyPanel.tsx"
+    said = re.findall(
+        r"rates up to (\d+) new postings for you in any (\d+) hours", panel.read_text()
+    )
+    assert said == [(str(DAILY_LIMIT), str(WINDOW // timedelta(hours=1)))]
+
+
+async def test_batches_back_to_back_stop_at_the_daily_limit(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, DAILY_LIMIT + 30)
+    fake = Fake(GOOD, UNREADABLE, GOOD)  # an unreadable reply was paid for too
+    full = DAILY_LIMIT // BATCH_SIZE
+    ends = [(await run(engine, person, fake)).end for _ in range(full + 2)]
+    assert ends == ["finished"] * full + ["daily limit reached"] * 2
+    assert fake.calls == len(await scores_of(engine, person)) == DAILY_LIMIT
+
+
+async def test_the_last_batch_before_the_daily_limit_rates_only_what_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT - 3)
+    await add_postings(engine, 5)
+    assert await run(engine, person, Fake(GOOD)) == BatchResult(person, 3, 0, "finished")
+    assert (await run(engine, person, Fake(GOOD))).end == "daily limit reached"
+
+
+async def test_the_daily_limit_is_each_persons_own(engine: AsyncEngine) -> None:
+    first, second = await add_person(engine), await add_person(engine)
+    await add_answered(engine, first, DAILY_LIMIT)
+    await add_posting(engine)
+    assert (await run(engine, first, Fake(GOOD))).end == "daily limit reached"
+    assert (await run(engine, second, Fake(GOOD))).rated == 1
+
+
+async def test_a_posting_answered_a_day_ago_no_longer_counts(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, 2, hours_ago=24)
+    await add_answered(engine, person, DAILY_LIMIT - 2, hours_ago=23)
+    await add_postings(engine, 5)
+    assert (await run(engine, person, Fake(GOOD))).rated == 2
+
+
+async def test_at_the_daily_limit_no_model_is_asked_and_the_drops_are_still_recorded(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT)
+    await add_posting(engine)
+    intern = await add_posting(engine, title="Software Engineer Intern")
+    fake = Fake(GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, 0, 0, "daily limit reached")
+    assert not result.failed
+    assert (fake.keys, fake.calls) == ([], 0)
+    async with engine.connect() as connection:
+        dropped = await connection.scalars(
+            text("SELECT posting_id FROM dropped_postings WHERE person_id = :person"),
+            {"person": person},
+        )
+        assert list(dropped) == [intern]
+    assert caplog.records[-1].levelno == logging.INFO
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, daily limit reached"
+
+
+async def test_a_pasted_posting_counts_and_takes_the_first_of_what_is_left(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT - 1)
+    pasted = await add_posting(engine, title="Pastry Chef", published=START - timedelta(days=9))
+    newest = await add_posting(engine)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO pasted_links (person_id, source, board, external_id) "
+                "SELECT :person, source, board, external_id FROM postings WHERE id = :posting"
+            ),
+            {"person": person, "posting": pasted},
+        )
+    assert (await run(engine, person, Fake(GOOD))).rated == 1
+    rated = [posting for posting, _, _ in await scores_of(engine, person)]
+    assert pasted in rated and newest not in rated
+    assert (await run(engine, person, Fake(GOOD))).end == "daily limit reached"
 
 
 # The lock
@@ -458,30 +611,35 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
     assert (LOCK_CLASS, person, 2) in seen
 
 
+def end_the_locks_session(database_url: str, person: int) -> None:
+    killer = create_engine(database_url)
+    with killer.connect() as connection:
+        connection.execute(
+            text(
+                "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
+                "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
+                "AND objsubid = 2 AND database = "
+                # Every database on the server numbers its people alike.
+                "(SELECT oid FROM pg_database WHERE datname = current_database())"
+            ),
+            {"lock_class": LOCK_CLASS, "id": person},
+        )
+    killer.dispose()
+
+
 async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
     engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     first, second = await add_person(engine), await add_person(engine)
     for _ in range(2):
         await add_posting(engine)
-    killer = create_engine(module_database_url)
     asked: list[int] = []
 
     def factory(key: str) -> RatingModel:
         async def answer(messages: LanguageModelInput) -> Rating:
             asked.append(len(asked))
-            if len(asked) == 1:  # the first person's first posting: their lock's session ends
-                with killer.connect() as connection:
-                    connection.execute(
-                        text(
-                            "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE "
-                            "locktype = 'advisory' AND classid = :lock_class AND objid = :id "
-                            "AND objsubid = 2 AND database = "
-                            # Every database on the server numbers its people alike.
-                            "(SELECT oid FROM pg_database WHERE datname = current_database())"
-                        ),
-                        {"lock_class": LOCK_CLASS, "id": first},
-                    )
+            if len(asked) == 1:  # the first person's first posting
+                end_the_locks_session(module_database_url, first)
             return GOOD
 
         return RunnableLambda(answer)
@@ -489,12 +647,32 @@ async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
     results = await score_everyone(
         engine, make_sessionmaker(engine), service_key=SERVICE_KEY, model_factory=factory
     )
-    killer.dispose()
 
     assert results[0] == BatchResult(first, 0, 0, "stopped", "lost-the-lock")
     assert results[1] == BatchResult(second, 2, 0, "finished")
     assert await scores_of(engine, first) == []
     assert len(await scores_of(engine, second)) == 2
+
+
+async def test_a_batch_whose_lock_was_lost_at_a_posting_passed_over_asks_for_no_other(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    asked: list[int] = []
+
+    def factory(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            asked.append(len(asked))
+            end_the_locks_session(module_database_url, person)
+            raise status_error(400)
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, factory)
+    assert (result.end, result.reason) == ("stopped", "lost-the-lock")
+    assert len(asked) == 1  # the second would have been paid for and not recorded
 
 
 async def test_holds_no_transaction_open_while_the_model_answers(
@@ -779,6 +957,97 @@ async def test_stops_at_a_second_posting_the_service_refuses(engine: AsyncEngine
     assert await failure_of(engine, person) == (None, False)
 
 
+@pytest.mark.parametrize(
+    ("error_of", "reason"),
+    [
+        (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
+        (lambda: status_error(500), "server-error"),
+    ],
+    ids=["timeout", "500"],
+)
+async def test_passes_over_one_posting_with_no_answer_once_the_next_is_answered(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    error_of: Callable[[], Exception],
+    reason: str,
+) -> None:
+    caplog.set_level(logging.INFO)
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
+    result = await run(engine, person, Fake(error_of(), GOOD))
+
+    assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
+    # Nothing is recorded of the one passed over, so the next run tries it again.
+    assert await scores_of(engine, person) == [
+        (postings[1], "scored", 4),
+        (postings[2], "scored", 4),
+    ]
+    said = [r for r in caplog.records if r.getMessage().startswith(f"person {person}")]
+    assert [(r.levelno, r.getMessage()) for r in said] == [
+        (logging.WARNING, f"person {person}, posting {postings[0]}: passed over: {reason}"),
+        (logging.INFO, f"person {person}: 2 rated, 0 unreadable, finished"),
+    ]
+
+
+async def test_a_refusal_is_an_answer_and_is_passed_over_beside_one_with_no_answer(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
+    late = connection_error(anthropic.APITimeoutError)
+    assert (await run(engine, person, Fake(late, status_error(400), GOOD))) == BatchResult(
+        person, rated=1, unreadable=0, end="finished", refused=1
+    )
+    assert await scores_of(engine, person) == [(postings[2], "scored", 4)]
+    # The refusal alone shows that the service was there.
+    assert (await run(engine, person, Fake(late, status_error(400)))).end == "finished"
+
+
+async def test_stops_at_a_lost_connection_which_would_meet_every_posting(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 2)
+    fake = Fake(connection_error(anthropic.APIConnectionError), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, 0, 0, "stopped", "connection-error")
+    assert fake.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("then", "reason"),
+    [
+        (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
+        (lambda: status_error(529), "server-error"),
+        (lambda: connection_error(anthropic.APIConnectionError), "connection-error"),
+        (lambda: status_error(429), "rate-limited"),
+    ],
+    ids=["timeout", "529", "connection", "429"],
+)
+async def test_stops_when_the_request_after_one_with_no_answer_fails_too(
+    engine: AsyncEngine, then: Callable[[], Exception], reason: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    fake = Fake(connection_error(anthropic.APITimeoutError), then(), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, rated=0, unreadable=0, end="stopped", reason=reason)
+    assert fake.calls == 2
+
+
+async def test_stops_at_a_second_posting_with_no_answer_in_one_batch(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    late = connection_error(anthropic.APITimeoutError)
+    fake = Fake(late, GOOD, late, GOOD)  # each may be paid for, with nothing to show
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, rated=1, unreadable=0, end="stopped", reason="timed-out")
+    assert fake.calls == 3
+
+
 async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: AsyncEngine) -> None:
     person = await add_person(engine)
     await add_posting(engine)
@@ -844,11 +1113,16 @@ async def test_skips_a_key_not_sealed_with_this_service_key(
     assert line.levelno == logging.WARNING  # a service key that differs is the operator's to fix
 
 
+def damaged(sealed: bytes) -> bytes:
+    """The seal with its last byte changed. A fixed byte there is, now and then, the one it had."""
+    return sealed[:-1] + bytes([sealed[-1] ^ 1])
+
+
 @pytest.mark.parametrize(
     "sealed",
     [
         lambda key, who: seal(key, who + 1, "anthropic", service_key=SERVICE_KEY),
-        lambda key, who: seal(key, who, "anthropic", service_key=SERVICE_KEY)[:-1] + b"\0",
+        lambda key, who: damaged(seal(key, who, "anthropic", service_key=SERVICE_KEY)),
     ],
     ids=["another-person", "tampered"],
 )
@@ -909,6 +1183,75 @@ async def test_names_an_unlisted_refusal_by_its_codes_never_its_message(
     assert sum(line.endswith(f": passed over: {reason}") for line in caplog.messages) == 1
     assert "names things" not in caplog.text
     assert await failure_of(engine, person) == (None, False)
+
+
+# A key that stops being the person's while the batch runs
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "DELETE FROM model_keys WHERE person_id = :person",
+        "UPDATE model_keys SET sealed_key = :other WHERE person_id = :person",
+        "UPDATE model_keys SET failure = 'rejected', failed_at = now() WHERE person_id = :person",
+    ],
+    ids=["removed", "replaced", "failed"],
+)
+async def test_no_rating_starts_on_a_key_that_is_no_longer_the_persons(
+    engine: AsyncEngine, change: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    replacement = new_key()
+    other = seal(replacement, person, "anthropic", service_key=SERVICE_KEY)
+    asked: list[str] = []
+
+    def changing(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> object:
+            asked.append(key)
+            if len(asked) == 2:  # with the batch's second request out
+                given = (
+                    {"person": person, "other": other} if ":other" in change else {"person": person}
+                )
+                async with engine.begin() as connection:
+                    await connection.execute(text(change), given)
+            return GOOD
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, changing)
+
+    # The request already sent cannot be called back, so its answer is kept.
+    assert result == BatchResult(person, 2, 0, "skipped", "key-changed")
+    assert not result.failed
+    assert len(asked) == len(await scores_of(engine, person)) == 2
+
+    again = await run(engine, person, changing)
+    if ":other" in change:
+        assert (again.rated, asked[2:]) == (2, [replacement] * 2)
+    else:
+        assert (again.end, len(asked)) == ("skipped", 2)
+
+
+async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 2)
+    asked: list[str] = []
+
+    def removed_while_asked(key: str) -> RatingModel:
+        async def answer(messages: LanguageModelInput) -> object:
+            asked.append(key)
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("DELETE FROM model_keys WHERE person_id = :person"), {"person": person}
+                )
+            raise connection_error(anthropic.APITimeoutError)
+
+        return RunnableLambda(answer)
+
+    result = await run(engine, person, removed_while_asked)
+    assert result == BatchResult(person, 0, 0, "stopped", "timed-out")
+    assert len(asked) == 1
 
 
 # Each outcome, through the real model and a canned server
@@ -1263,6 +1606,27 @@ async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_g
         middle,
         oldest,
     ]
+
+
+@pytest.mark.parametrize(
+    ("answered", "end", "reason"),
+    [(0, "stopped", "timed-out"), (1, "out of time", None)],
+    ids=["no answer since", "answered since"],
+)
+async def test_running_short_of_time_hides_no_request_that_got_no_answer(
+    engine: AsyncEngine, answered: int, end: End, reason: str | None
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 3)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=Fake(connection_error(anthropic.APITimeoutError), GOOD),
+        time_left=Remaining(*[TIME_FOR_ONE_RATING] * (1 + answered), TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert result == BatchResult(person, rated=answered, unreadable=0, end=end, reason=reason)
 
 
 async def test_a_batch_out_of_time_before_its_first_rating_still_reports_what_was_left_out(

@@ -10,6 +10,10 @@ the last, pruned while it still holds the claim, so each later request reads
 the conversation once rather than once per step. A run cut off by shutdown or
 taken over leaves its steps, and the next run to end prunes them.
 
+A turn finishes on the key it started with, even one removed or replaced while
+it ran: the person started it, it asks the model ANSWER_MODEL_CALLS times at
+most, and the next turn opens the key saved by then, or refuses without one.
+
 Invariant: no log line, recorded failure or answer quotes the resume, an
 answer, the profile or a reply. A failure is logged by its code, or by its
 type's name when it is unexpected, since an error's text may quote the request.
@@ -43,12 +47,12 @@ from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_
 logger = logging.getLogger(__name__)
 
 # How long shutdown waits for the runs in flight before it cancels them: enough
-# for most model calls to come back and their step to be saved. Render asks the
-# service to stop, then kills it after its shutdown delay, 30 seconds unless the
-# blueprint's maxShutdownDelaySeconds sets another. The grace stays under that
-# default, so a run still going is cut off, recorded as interrupted and retried
-# by the person, rather than killed holding its claim; it grows only with that
-# setting.
+# for most model calls to come back and their step to be saved. A run still
+# going then is cut off, recorded as interrupted and retried by the person,
+# rather than killed by the host while it holds its claim. The grace runs after
+# uvicorn's 30-second wait for requests (Dockerfile) and before the saver's
+# connections close, 5 seconds at most; the three, 55 seconds, must stay under
+# maxShutdownDelaySeconds in render.yaml, 60.
 SHUTDOWN_GRACE_SECONDS = 20.0
 
 

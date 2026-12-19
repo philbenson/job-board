@@ -6,6 +6,11 @@ on:
     paths:
       - "backend/**"
       - "compose.yaml"
+      # A test adds up the waits at shutdown that these two set.
+      - "Dockerfile"
+      - "render.yaml"
+      # Another reads the daily limit this page names.
+      - "frontend/src/components/ModelKeyPanel.tsx"
       - ".github/workflows/backend.yml"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:

@@ -57,7 +57,7 @@ The table is for a month of 30 days in `us-east-1`. The lengths of the runs are 
 
 A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches: if all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
-Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
+Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
