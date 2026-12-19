@@ -39,7 +39,8 @@ What this misses:
 - A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
   limit given only in the posting's description.
 - "US, CA" reads as California, never as the United States and Canada.
-- "Boston, Texas" reads as a Boston in Texas, though it may be a list of two.
+- "Boston, Texas" reads as a Boston in Texas, and "London, Ireland" as a London
+  in Ireland, though either may be a list of two places.
 - A state before the city, or one whose name is a city too, does not say which
   town it is: "DE - Newark" is Delaware and New York, and "Vancouver,
   Washington" is the Canadian city and the American capital.
