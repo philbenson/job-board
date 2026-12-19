@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
@@ -26,12 +27,23 @@ type answer struct {
 
 func ok(body []byte) answer { return answer{http.StatusOK, body} }
 
+// shortestGap is the least time between two requests that keeps to Jobicy's
+// limit, 30 a second. It is not the client's own pause, so a pause cut too
+// short fails as one taken out does.
+const shortestGap = time.Second / 30
+
 // jobicy is a stand-in that gives these answers in turn, and the last of them
-// again after that. It returns a client that asks it and what it was asked.
+// again after that. It returns a client that asks it and what it was asked. A
+// request that comes too soon after the one before fails the test.
 func jobicy(t *testing.T, answers ...answer) (Client, *[]string) {
 	t.Helper()
 	var asked []string
+	var last time.Time
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if gap := time.Since(last); gap < shortestGap {
+			t.Errorf("request %d came %s after the one before, want %s or more", len(asked)+1, gap, shortestGap)
+		}
+		last = time.Now()
 		given := answers[min(len(asked), len(answers)-1)]
 		asked = append(asked, r.URL.Path+"?"+r.URL.RawQuery)
 		w.WriteHeader(given.status)
