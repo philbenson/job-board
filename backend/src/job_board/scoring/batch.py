@@ -33,6 +33,12 @@ Invariants:
   one it will never take cannot keep every other from being rated. Nothing is
   recorded of it and the log names it. A second refusal says something is wrong
   with more than the posting, and stops the batch as any other failure does.
+- A posting whose request gets no answer, for want of time or by a fault of the
+  service's own, is passed over once in a batch in the same way, and may have
+  been paid for. The next answer, a refusal too, shows that the fault was not
+  everyone's. A second such request stops the batch, and a batch that ends with
+  no answer after the first has stopped on it, whatever else ended it. A lost
+  connection is never passed over: it would meet every posting.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -70,6 +76,8 @@ LOCK_CLASS = 0x53434F52
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
 # The limit on one whole request, and a margin to record the answer and let go of the lock.
 TIME_FOR_ONE_RATING = TIMEOUT_SECONDS + 15
+# The reasons that may be one posting's alone, which only the next request tells.
+UNANSWERED = frozenset({"timed-out", "server-error"})
 
 log = logging.getLogger(__name__)
 
@@ -81,15 +89,17 @@ class BatchResult:
     """How one person's batch went.
 
     ``finished``: every posting picked was rated, but for the one that may have
-    been passed over, which ``refused`` counts and is not a failure. ``daily
-    limit reached``: none was left to the person for now, so no request was
-    made; an ordinary end, not a failure. ``out of time``: too little time was
-    left to rate another, so the rest wait for the next run; an ordinary end,
-    not a failure. ``locked``: another run holds the person. ``skipped``:
-    nothing to do, or nothing more, with this key here, such as a key sealed
-    under another service key, or one removed, replaced or failed while the
-    batch ran. ``stopped``: a failure, named by ``reason``, ended the batch
-    early, and the command exits 1.
+    been passed over, which ``refused`` counts and is not a failure, and one
+    whose request got no answer, which only the log names. ``daily limit
+    reached``: none was left to the person for now, so no request was made; an
+    ordinary end, not a failure. ``out of time``: too little time was left to
+    rate another, so the rest wait for the next run; an ordinary end, not a
+    failure. ``locked``: another run holds the person. ``skipped``: nothing to
+    do, or nothing more, with this key here, such as a key sealed under another
+    service key, or one removed, replaced or failed while the batch ran.
+    ``stopped``: a failure, named by ``reason``, ended the batch early, or no
+    request was answered after one that was passed over for want of an answer;
+    the command exits 1.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -119,8 +129,12 @@ class _Tally:
     unreadable: int = 0
     refused: int = 0
     outside: Counter[Outside] = field(default_factory=Counter)
+    unanswered: str | None = None  # why the one request passed over got no answer
+    answered_since: bool = True  # whether a later request was answered
 
     def result(self, person_id: int, end: End, reason: str | None = None) -> BatchResult:
+        if end != "stopped" and not self.answered_since:
+            end, reason = "stopped", self.unanswered
         return BatchResult(
             person_id,
             self.rated,
@@ -146,6 +160,19 @@ def _of_the_posting(reason: str) -> bool:
     Only of a bad or too large request: any other answer would meet every posting.
     """
     return reason.startswith(("refused-400", "refused-413"))
+
+
+def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:
+    """Note the failed posting as passed over, or stop the batch where it may not be."""
+    if _of_the_posting(reason) and not tally.refused:
+        tally.refused += 1
+        tally.answered_since = True  # a refusal is an answer
+    elif reason in UNANSWERED and tally.unanswered is None:
+        tally.unanswered = reason
+        tally.answered_since = False
+    else:
+        raise _Stopped(reason) from None
+    log.warning("person %d, posting %d: passed over: %s", person_id, posting_id, reason)
 
 
 async def _record(
@@ -289,11 +316,9 @@ async def _rate_batch(
             reason, failure = failure_reason(error)
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.sealed_key, failure)
-            if tally.refused or not _of_the_posting(reason):
-                raise _Stopped(reason) from None
-            tally.refused += 1
-            log.warning("person %d, posting %d: passed over: %s", person_id, posting.id, reason)
+            _pass_over(tally, person_id, posting.id, reason)
             continue
+        tally.answered_since = True
         if rating == "cut-off":
             # One line each, quoting nothing: the sign that MAX_TOKENS is too low.
             log.warning(

@@ -211,6 +211,18 @@ async def test_a_connection_lost_after_a_refusal_ends_the_run_well(
     assert caplog.messages[-1].endswith("stopped: connection-error")
 
 
+async def test_a_connection_lost_after_a_request_with_no_answer_fails_the_run(
+    engine: AsyncEngine,
+) -> None:
+    # Passing one posting over must not read as having reached Anthropic.
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    late, lost = anthropic.APITimeoutError, anthropic.APIConnectionError
+    with pytest.raises(RunFailed, match=f"^person {person}: connection-error$"):
+        await run(person, Fake(connection_error(late), connection_error(lost)))
+
+
 async def test_a_person_at_their_daily_limit_ends_the_run_well_and_asks_nothing(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:

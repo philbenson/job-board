@@ -41,6 +41,7 @@ from job_board.scoring.batch import (
     LOCK_CLASS,
     TIME_FOR_ONE_RATING,
     BatchResult,
+    End,
     score_everyone,
     score_person,
 )
@@ -931,6 +932,85 @@ async def test_stops_at_a_second_posting_the_service_refuses(engine: AsyncEngine
     assert await failure_of(engine, person) == (None, False)
 
 
+@pytest.mark.parametrize(
+    ("error_of", "reason"),
+    [
+        (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
+        (lambda: status_error(500), "server-error"),
+    ],
+    ids=["timeout", "500"],
+)
+async def test_passes_over_one_posting_with_no_answer_once_the_next_is_answered(
+    engine: AsyncEngine,
+    caplog: pytest.LogCaptureFixture,
+    error_of: Callable[[], Exception],
+    reason: str,
+) -> None:
+    caplog.set_level(logging.INFO)
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
+    result = await run(engine, person, Fake(error_of(), GOOD))
+
+    assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
+    # Nothing is recorded of the one passed over, so the next run tries it again.
+    assert await scores_of(engine, person) == [
+        (postings[1], "scored", 4),
+        (postings[2], "scored", 4),
+    ]
+    said = [r for r in caplog.records if r.getMessage().startswith(f"person {person}")]
+    assert [(r.levelno, r.getMessage()) for r in said] == [
+        (logging.WARNING, f"person {person}, posting {postings[0]}: passed over: {reason}"),
+        (logging.INFO, f"person {person}: 2 rated, 0 unreadable, finished"),
+    ]
+
+
+async def test_a_refusal_is_an_answer_and_is_passed_over_beside_one_with_no_answer(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
+    late = connection_error(anthropic.APITimeoutError)
+    assert (await run(engine, person, Fake(late, status_error(400), GOOD))) == BatchResult(
+        person, rated=1, unreadable=0, end="finished", refused=1
+    )
+    assert await scores_of(engine, person) == [(postings[2], "scored", 4)]
+    # The refusal alone shows that the service was there.
+    assert (await run(engine, person, Fake(late, status_error(400)))).end == "finished"
+
+
+@pytest.mark.parametrize(
+    ("then", "reason"),
+    [
+        (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
+        (lambda: status_error(529), "server-error"),
+        (lambda: connection_error(anthropic.APIConnectionError), "connection-error"),
+        (lambda: status_error(429), "rate-limited"),
+    ],
+    ids=["timeout", "529", "connection", "429"],
+)
+async def test_stops_when_the_request_after_one_with_no_answer_fails_too(
+    engine: AsyncEngine, then: Callable[[], Exception], reason: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    fake = Fake(connection_error(anthropic.APITimeoutError), then(), GOOD)
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, rated=0, unreadable=0, end="stopped", reason=reason)
+    assert fake.calls == 2
+
+
+async def test_stops_at_a_second_posting_with_no_answer_in_one_batch(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 4)
+    late = connection_error(anthropic.APITimeoutError)
+    fake = Fake(late, GOOD, late, GOOD)  # each may be paid for, with nothing to show
+    result = await run(engine, person, fake)
+
+    assert result == BatchResult(person, rated=1, unreadable=0, end="stopped", reason="timed-out")
+    assert fake.calls == 3
+
+
 async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: AsyncEngine) -> None:
     person = await add_person(engine)
     await add_posting(engine)
@@ -1468,6 +1548,27 @@ async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_g
         middle,
         oldest,
     ]
+
+
+@pytest.mark.parametrize(
+    ("answered", "end", "reason"),
+    [(0, "stopped", "timed-out"), (1, "out of time", None)],
+    ids=["no answer since", "answered since"],
+)
+async def test_running_short_of_time_hides_no_request_that_got_no_answer(
+    engine: AsyncEngine, answered: int, end: End, reason: str | None
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 3)
+    result = await score_person(
+        engine,
+        make_sessionmaker(engine),
+        person,
+        service_key=SERVICE_KEY,
+        model_factory=Fake(connection_error(anthropic.APITimeoutError), GOOD),
+        time_left=Remaining(*[TIME_FOR_ONE_RATING] * (1 + answered), TIME_FOR_ONE_RATING - 0.001),
+    )
+    assert result == BatchResult(person, rated=answered, unreadable=0, end=end, reason=reason)
 
 
 async def test_a_batch_out_of_time_before_its_first_rating_still_reports_what_was_left_out(
