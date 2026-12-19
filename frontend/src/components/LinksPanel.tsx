@@ -251,7 +251,7 @@ export function LinksPanel() {
         Paste the address of a job on Greenhouse, Lever or Ashby. Boards are
         read once a day, so a job you add shows its details after the next
         reading. Jobs are scored once you have saved a working model key and a
-        target title.
+        target title; past the limit for 24 hours, they wait for a later run.
       </p>
       <form
         noValidate
