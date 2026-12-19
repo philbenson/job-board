@@ -390,23 +390,28 @@ async def test_a_fourth_preview_at_once_is_refused_as_busy_and_the_rest_are_answ
         return real(*given)
 
     monkeypatch.setattr(routes, "compared", held)
-    previews = [asyncio.create_task(service.preview(person, "sales")) for person in people]
+    previews = [
+        asyncio.create_task(
+            service.client.post(
+                "/filters/words/preview", headers=person.headers, json={"words": ["sales"]}
+            )
+        )
+        for person in people
+    ]
     try:
         async with asyncio.timeout(5):
             [refused], _ = await asyncio.wait(previews, return_when=asyncio.FIRST_COMPLETED)
-        with pytest.raises(AssertionError, match="try again in a moment"):
-            await refused
+        refusal = await refused
+        assert refusal.status_code == 503
+        assert "try again in a moment" in refusal.json()["detail"]
         assert judging.is_set()
         # Saving is not judging, so it needs no turn.
         await service.ask("PUT", "/filters/words", people[0], {"words": ["sales"]})
     finally:
         let_go.set()
 
-    answered = await asyncio.gather(*previews, return_exceptions=True)
-    assert sorted(type(answer).__name__ for answer in answered) == [
-        "AssertionError",
-        *["dict"] * 3,
-    ]
+    answered = await asyncio.gather(*previews)
+    assert sorted(answer.status_code for answer in answered) == [200, 200, 200, 503]
 
 
 async def test_dropped_postings_read_newest_first_with_the_reason(service: Service) -> None:
