@@ -433,15 +433,17 @@ async def test_reads_the_rating_of_a_copy_on_another_board(
     assert scored(await only_link(planted, reader)) == ("scored", 5, "Reason for a 5.", 90)
 
 
+@pytest.mark.parametrize("stored", [("lever", "ashby"), ("ashby", "lever")])
 async def test_reads_its_own_rating_before_a_copys_and_the_first_boards_of_two_copies(
-    planted: Planted,
+    planted: Planted, stored: tuple[str, str]
 ) -> None:
     # A lead reads them in the same order, so the two never show different scores.
     reader = planted.person()
     planted.link(reader)
     posting = planted.posting()
-    planted.score(reader, planted.posting(7, source="lever"), score=5)
-    planted.score(reader, planted.posting(8, source="ashby"), score=3)
+    for source in stored:  # whichever was stored first, Ashby's comes before Lever's
+        copy = planted.posting(7, source=source)
+        planted.score(reader, copy, score=3 if source == "ashby" else 5)
     of_a_copy = scored(await only_link(planted, reader))
 
     planted.score(reader, posting, score=1)
