@@ -70,18 +70,23 @@ variables {
 run "no_configuration_reads_or_writes_a_secret" {
   command = plan
 
+  # A parameter, AWS's other store of secrets, and a password made by Terraform
+  # itself.
   assert {
     condition = length([
       for f in setunion(fileset("${path.module}/..", "*/*.tf"), fileset("${path.module}/..", "*.tf")) :
-      f if strcontains(file("${path.module}/../${f}"), "aws_ssm_parameter")
+      f if anytrue([
+        for name in ["aws_ssm_parameter", "aws_secretsmanager_", "random_password"] :
+        strcontains(file("${path.module}/../${f}"), name)
+      ])
     ]) == 0
-    error_message = "Terraform must never hold or read a parameter: its value would be written into the state."
+    error_message = "Terraform must never hold or read a secret: its value would be written into the state."
   }
 
   # Guards the check above against a folder that has moved.
   assert {
     condition     = contains(fileset("${path.module}/..", "*/*.tf"), "app/secrets.tf")
-    error_message = "The search for parameters looked in the wrong folder."
+    error_message = "The search for secrets looked in the wrong folder."
   }
 }
 
@@ -188,11 +193,6 @@ run "nothing_on_the_schedules_path_is_retried" {
       && alltrue([for config in aws_lambda_function_event_invoke_config.function : config.maximum_retry_attempts == 0])
     )
     error_message = "No function may be run again by Lambda after it fails."
-  }
-
-  assert {
-    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "UTC"])
-    error_message = "Every schedule must name its time zone."
   }
 }
 
@@ -374,6 +374,15 @@ run "alarms_hear_failure_and_silence" {
   }
 }
 
+run "schedules_run_in_utc_when_no_time_zone_is_set" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "UTC"])
+    error_message = "Every schedule must run in UTC by default."
+  }
+}
+
 run "schedules_follow_the_time_zone_that_is_set" {
   command = plan
 
@@ -451,6 +460,31 @@ run "a_list_with_a_space_is_refused" {
   }
 
   expect_failures = [var.greenhouse_boards]
+}
+
+# The fetcher takes a name in lower case alone, and one it refuses stops all four
+# sources from being read.
+run "a_board_the_fetcher_would_refuse_is_refused" {
+  command = plan
+
+  variables {
+    greenhouse_boards = "Acme"
+    lever_boards      = "Acme"
+    ashby_boards      = "Acme"
+  }
+
+  expect_failures = [var.greenhouse_boards, var.lever_boards, var.ashby_boards]
+}
+
+# Jobicy's own feed writes the place this way.
+run "a_place_the_fetcher_would_refuse_is_refused" {
+  command = plan
+
+  variables {
+    jobicy_geo = "USA"
+  }
+
+  expect_failures = [var.jobicy_geo]
 }
 
 run "a_tag_that_is_not_a_commit_is_refused" {

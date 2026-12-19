@@ -22,7 +22,7 @@ It is early. What exists today is the skeleton of the backend and the web app, s
 - tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part, and on every push to `main` for the parts that are deployed together;
 - a check that keeps personal contact details and private names out of this public repository.
 
-Running the fetcher and scoring on a schedule comes next.
+The fetcher and scoring can run on a schedule as AWS functions; [`infra/`](infra/README.md) sets them up.
 
 ## Running it
 
@@ -180,7 +180,7 @@ The web service runs from one container image. It serves the web app at `/` and 
 | Sign-in | Clerk |
 | Resumes | a bucket in any S3-compatible store, such as Cloudflare R2 or Amazon S3 |
 
-The blueprint does not start the fetcher or scoring. Each is a command meant for a schedule, and the database accepts encrypted connections from outside Render so that they can run elsewhere.
+The blueprint does not start the fetcher or scoring. Each is a command meant for a schedule, and the database accepts encrypted connections from outside Render so that they can run elsewhere. [`infra/README.md`](infra/README.md) sets them up on AWS, once this is running.
 
 ### Before you start
 
@@ -217,7 +217,7 @@ The blueprint does not start the fetcher or scoring. Each is a command meant for
 
 After that, a push to `main` that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
 
-A migration is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If a migration fails, the deploy stops and the old version stays up.
+A migration is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If you run the scheduled functions on AWS, it must suit them too: they use the same database and change only when their own workflow is run. So remove or rename a column, change its type or make it required only after the web service and the functions have both been deployed without needing the old form. If a migration fails, the deploy stops and the old version stays up.
 
 A value changed in `render.yaml` is applied on the next push; the ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages. With a domain of your own, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
 

@@ -20,6 +20,7 @@ const (
 // listName is the shape of a board's name, whichever source it is on, and of
 // Jobicy's name for a place. Holding names to it keeps a board a single path
 // segment of the feed's URL, and a place a single entry of Jobicy's filter.
+// infra/app/variables.tf repeats it, to refuse a name before it is deployed.
 var listName = regexp.MustCompile(namePattern)
 
 // Settings is what one run of the fetcher needs.

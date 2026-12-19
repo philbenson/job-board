@@ -53,13 +53,15 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 **Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own Anthropic key.
 
-The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day of two minutes each. A gigabyte-second is one second of a function that has one gigabyte of memory.
+The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: a minute for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
+
+A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches: if all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
 Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
-| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 120 s × 0.5 GB = 18,000; together 27,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
+| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 60 s × 1 GB = 1,800; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 900 s × 0.5 GB = 135,000; together 144,000 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
 | Lambda, starts | 30 + 2,880 + 300 = 3,210 | 1,000,000 | $0.20 a million | $0 |
 | [EventBridge Scheduler](https://aws.amazon.com/eventbridge/pricing/) | 30 + 2,880 = 2,910 starts | 14,000,000 | $1.00 a million | $0 |
 | [Queue](https://aws.amazon.com/sqs/pricing/) | Lambda asks the empty queue for work all day. At five askers waiting 20 seconds each, 5 × 3 × 43,200 minutes = 648,000 requests | 1,000,000 | $0.40 a million | $0 |
@@ -78,7 +80,7 @@ The pages and AWS's published price lists were read on 18 December 2026. Prices 
 
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
@@ -139,7 +141,7 @@ cd ..
 
 Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
 
-The database's address, in the form `postgresql://user:password@host:port/database?sslmode=require`. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432, which can lose the locks that keep two runs from rating one person at once:
+The database's address. Copy the external URL from the Connect menu on the database's page on Render, not the internal one, which works only inside Render. Give it this ending: `postgresql://user:password@host:port/database?sslmode=verify-full&sslrootcert=system`. If it already ends in `?sslmode=require`, replace that ending instead of adding to it. The new ending encrypts the connection and also checks that the server is the one the address names. `sslmode=require` encrypts without that check, so the password could go to a server pretending to be the database. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432, which can lose the locks that keep two runs from rating one person at once:
 
 ```sh
 read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
@@ -171,8 +173,8 @@ Then, under **Secrets and variables**, **Actions**, **Variables**, set these for
 | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` from the output of step 3 |
 | `AWS_REGION` | `us-east-1` |
 | `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
-| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
-| `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them, such as `usa,canada`. Leave it out to leave Jobicy unread. |
+| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces, each in lower-case letters, digits, `_` and `-`. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
+| `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
 | `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. |
 
 These are not secrets. In a public repository they can be read in the workflow's log, and so can each deployment's plan. The account's number is part of the first and the third; AWS does not count it as a secret.
@@ -197,7 +199,24 @@ Two emails come soon after the first deployment, saying that the fetcher and dis
 
 ## Deploying a change
 
-Merge it to `main` and run the workflow again. Nothing deploys by itself. Running it twice on one commit is safe. To go back, revert the change on `main` and deploy that.
+Merge it to `main`, and wait for the web service before you run the workflow again. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
+
+1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **fetcher**, **infrastructure**, **blueprint** and **public check** has finished and passed.
+2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
+
+   ```sh
+   git fetch origin && git diff --name-only LIVE_COMMIT origin/main
+   ```
+
+If the first is true and Render still has not deployed a change it should have, choose **Manual Deploy**, then **Deploy latest commit**, and wait until it is live.
+
+Do not start the workflow sooner. The functions could run new code on old tables, and the workflow's own run counts as a check on the commit, so a failed one can stop Render from deploying it.
+
+A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration. A rename is an addition and then a removal: add the new column first, in the ordinary order, and remove the old one this way.
+
+Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
+
+Nothing here deploys by itself. Running the workflow twice on one commit is safe. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
 
 A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
 

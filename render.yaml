@@ -39,7 +39,8 @@ services:
     # Runs in the new image while the old version still serves. A migration that
     # fails stops the deploy, and the old version stays up. One that succeeds is
     # under the old version at once, so it must suit both: add first, and remove in
-    # a later deploy.
+    # a later deploy. The functions on AWS use this database too and change only when
+    # their own workflow is run, so remove only what they no longer need either.
     preDeployCommand: alembic upgrade head
     healthCheckPath: /api/health  # answers 200 only when the database does too
     # How long a stopping service is left before it is killed. It must cover, in turn:
