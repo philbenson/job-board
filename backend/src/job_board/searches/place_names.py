@@ -210,12 +210,17 @@ class Country:
 
     ``names`` are the country's own and its regions'; every one reads as the
     country. The code is a name too, whatever else it spells.
+
+    ``codes`` are the codes boards write after ``cities`` for the region each is
+    in, where the same letters name a state or another country here: "WA" after
+    "Perth" may be Western Australia. One that names nothing else needs no entry.
     """
 
     code: str
     area: str
     names: tuple[str, ...]
     cities: tuple[str, ...] = field(default=())
+    codes: tuple[str, ...] = field(default=())
 
 
 COUNTRIES = (
@@ -237,13 +242,19 @@ COUNTRIES = (
             *("winnipeg", "halifax", "quebec city"),
         ),
     ),
-    Country("MX", "latin america", ("mexico",), ("mexico city", "guadalajara", "monterrey")),
+    Country(
+        "MX",
+        "latin america",
+        ("mexico",),
+        ("mexico city", "guadalajara", "monterrey"),
+        ("nl",),  # Nuevo León
+    ),
     Country("BR", "latin america", ("brazil", "brasil"), ("sao paulo", "rio de janeiro")),
     Country("AR", "latin america", ("argentina",), ("buenos aires", "cordoba")),
-    Country("CO", "latin america", ("colombia",), ("bogota", "medellin")),
+    Country("CO", "latin america", ("colombia",), ("bogota", "medellin"), ("dc",)),
     Country("CL", "latin america", ("chile",), ("santiago",)),
     Country("PE", "latin america", ("peru",), ("lima",)),
-    Country("UY", "latin america", ("uruguay",), ("montevideo",)),
+    Country("UY", "latin america", ("uruguay",), ("montevideo",), ("mo",)),
     Country("CR", "latin america", ("costa rica",)),
     Country(
         "GB",
@@ -257,35 +268,55 @@ COUNTRIES = (
             *("belfast", "cambridge", "oxford", "cardiff", "liverpool"),
         ),
     ),
-    Country("IE", "europe", ("ireland",), ("dublin", "cork", "galway", "limerick")),
+    Country("IE", "europe", ("ireland",), ("dublin", "cork", "galway", "limerick"), ("co",)),
     Country("FR", "europe", ("france",), ("paris", "lyon", "nantes", "toulouse", "lille")),
     Country(
         "DE",
         "europe",
         ("germany", "deutschland"),
         ("berlin", "munich", "hamburg", "frankfurt", "cologne", "stuttgart"),
+        ("be",),
     ),
-    Country("ES", "europe", ("spain", "espana"), ("madrid", "barcelona", "valencia", "malaga")),
+    Country(
+        "ES",
+        "europe",
+        ("spain", "espana"),
+        ("madrid", "barcelona", "valencia", "malaga"),
+        ("md", "ct", "ma"),  # Madrid, Catalonia, the province of Málaga
+    ),
     Country("PT", "europe", ("portugal",), ("lisbon", "porto", "braga")),
-    Country("IT", "europe", ("italy", "italia"), ("milan", "rome", "turin")),
+    Country("IT", "europe", ("italy", "italia"), ("milan", "rome", "turin"), ("mi",)),
     Country(
         "NL",
         "europe",
         ("netherlands", "holland"),
         ("amsterdam", "rotterdam", "utrecht", "eindhoven", "hague"),
+        ("nh", "ut"),  # North Holland, Utrecht
     ),
     Country("BE", "europe", ("belgium",), ("brussels", "antwerp", "ghent")),
     Country("LU", "europe", ("luxembourg",)),
-    Country("CH", "europe", ("switzerland",), ("zurich", "geneva", "lausanne", "basel")),
+    Country(
+        "CH",
+        "europe",
+        ("switzerland",),
+        ("zurich", "geneva", "lausanne", "basel"),
+        ("ge",),
+    ),
     Country("AT", "europe", ("austria",), ("vienna",)),
-    Country("SE", "europe", ("sweden",), ("stockholm", "gothenburg", "malmo")),
+    Country("SE", "europe", ("sweden",), ("stockholm", "gothenburg", "malmo"), ("ab",)),
     Country("NO", "europe", ("norway",), ("oslo",)),
     Country("DK", "europe", ("denmark",), ("copenhagen", "aarhus")),
     Country("FI", "europe", ("finland",), ("helsinki",)),
     Country("EE", "europe", ("estonia",), ("tallinn",)),
     Country("LV", "europe", ("latvia",), ("riga",)),
     Country("LT", "europe", ("lithuania",), ("vilnius", "kaunas")),
-    Country("PL", "europe", ("poland", "polska"), ("warsaw", "krakow", "wroclaw", "gdansk")),
+    Country(
+        "PL",
+        "europe",
+        ("poland", "polska"),
+        ("warsaw", "krakow", "wroclaw", "gdansk"),
+        ("ma",),  # Lesser Poland, whose code is a number now and was this until 2018
+    ),
     Country("CZ", "europe", ("czechia", "czech republic"), ("prague", "brno")),
     Country("SK", "europe", ("slovakia",), ("bratislava",)),
     Country("HU", "europe", ("hungary",), ("budapest",)),
@@ -298,11 +329,17 @@ COUNTRIES = (
     Country("TR", "europe", ("turkey", "turkiye"), ("istanbul", "ankara")),
     Country("GE", "europe", ("georgia",), ("tbilisi",)),
     Country("IL", "middle east", ("israel",), ("tel aviv", "jerusalem", "haifa")),
-    Country("AE", "middle east", ("united arab emirates", "uae"), ("dubai", "abu dhabi")),
+    Country(
+        "AE",
+        "middle east",
+        ("united arab emirates", "uae"),
+        ("dubai", "abu dhabi"),
+        ("az",),  # Abu Dhabi
+    ),
     Country("SA", "middle east", ("saudi arabia", "ksa"), ("riyadh", "jeddah")),
     Country("EG", "africa", ("egypt",), ("cairo",)),
     Country("ZA", "africa", ("south africa",), ("cape town", "johannesburg")),
-    Country("NG", "africa", ("nigeria",), ("lagos",)),
+    Country("NG", "africa", ("nigeria",), ("lagos",), ("la",)),
     Country("KE", "africa", ("kenya",), ("nairobi",)),
     Country("GH", "africa", ("ghana",), ("accra",)),
     Country(
@@ -310,14 +347,21 @@ COUNTRIES = (
         "asia pacific",
         ("india", "karnataka", "maharashtra", "telangana", "haryana", "tamil nadu"),
         (*("bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai"),),
+        ("tn", "hr"),  # Tamil Nadu, and Haryana, where Gurugram is
     ),
-    Country("PK", "asia pacific", ("pakistan",), ("karachi", "lahore", "islamabad")),
+    Country(
+        "PK",
+        "asia pacific",
+        ("pakistan",),
+        ("karachi", "lahore", "islamabad"),
+        ("sd",),  # Sindh
+    ),
     Country("SG", "asia pacific", ("singapore",)),
     Country("MY", "asia pacific", ("malaysia",), ("kuala lumpur",)),
     Country("ID", "asia pacific", ("indonesia",), ("jakarta",)),
     Country("PH", "asia pacific", ("philippines",), ("manila", "makati", "cebu")),
     Country("TH", "asia pacific", ("thailand",), ("bangkok",)),
-    Country("VN", "asia pacific", ("vietnam",), ("hanoi", "ho chi minh city")),
+    Country("VN", "asia pacific", ("vietnam",), ("hanoi", "ho chi minh city"), ("sg",)),
     Country("JP", "asia pacific", ("japan",), ("tokyo", "osaka")),
     Country("KR", "asia pacific", ("south korea", "korea"), ("seoul",)),
     Country("CN", "asia pacific", ("china",), ("beijing", "shanghai", "shenzhen")),
@@ -328,6 +372,7 @@ COUNTRIES = (
         "asia pacific",
         ("australia", "new south wales", "nsw", "victoria", "queensland", "qld"),
         ("sydney", "melbourne", "brisbane", "perth", "adelaide", "canberra"),
+        ("wa", "sa"),
     ),
     Country("NZ", "asia pacific", ("new zealand",), ("auckland", "wellington")),
 )
@@ -408,6 +453,11 @@ def _meanings() -> dict[str, tuple[Place, ...]]:
 
 
 NAMES: Mapping[str, tuple[Place, ...]] = _meanings()
+
+# The codes of each country's regions that name somewhere else in ``NAMES``.
+REGION_CODES: Mapping[str, frozenset[str]] = {
+    country.code: frozenset(country.codes) for country in COUNTRIES
+}
 
 # Every state a metropolitan area lies in, since a posting may name any of them.
 METRO_STATES: Mapping[str, frozenset[str]] = {

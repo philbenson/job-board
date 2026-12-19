@@ -432,6 +432,32 @@ CITIES = (
         elsewhere=("London, UK",),
     ),
     City("Vancouver", near=("Vancouver, BC",), untold=("Vancouver, WA",)),
+    City("Vancouver, Canada", near=("Vancouver, BC",), elsewhere=("Vancouver, WA",)),
+    City("Manchester, UK", near=("Manchester",), elsewhere=("Manchester, NH",)),
+    # A city abroad beside its own region's code, which is a state's or a country's too.
+    City(
+        "Perth, Australia",
+        near=("Perth, WA", "Perth, WA, Australia", "Perth, Western Australia"),
+        elsewhere=("Perth, WA, USA", "Perth, Ontario", "Seattle, WA"),
+    ),
+    City(
+        "Perth, WA",
+        near=("Perth, WA", "Perth, Australia", "Perth", "Perth, WA, USA"),
+        untold=("Seattle, WA",),
+        elsewhere=("Sydney, Australia", "Perth, Ontario"),
+    ),
+    City("Perth, WA, Australia", near=("Perth, WA",), elsewhere=("Perth, WA, USA",)),
+    City(
+        "Milan, MI, USA",
+        near=("Milan, MI", "Milan, MI, USA"),
+        untold=("Milan", "Detroit, MI"),
+        elsewhere=("Milan, Italy", "Milan, MI, Italy"),
+    ),
+    City("Chennai, TN", near=("Chennai, India",), elsewhere=("Mumbai, India",)),
+    City("Nashville, TN", untold=("Chennai, TN",), elsewhere=("Chennai, TN, India",)),
+    City("Monterrey, NL", near=("Monterrey, Mexico",), elsewhere=("Amsterdam, NL",)),
+    City("Washington, DC", untold=("Bogotá, D.C.",), elsewhere=("Bogotá, D.C., Colombia",)),
+    City("Los Angeles, CA", elsewhere=("Lagos, LA", "Lagos, LA, Nigeria")),
     City("Seattle, Washington", near=("Seattle, WA",), elsewhere=("Washington, DC",)),
     City("Berlin", near=("Berlin, Germany",), untold=("Germany", "Europe", "France; Germany")),
     City(

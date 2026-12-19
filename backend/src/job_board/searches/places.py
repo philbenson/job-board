@@ -18,7 +18,8 @@ place it names; any other mark adds nothing.
 A listed city just before a state or a country that none of its area lies in is
 another town of that name: "Newark" is beside New York, "Newark, DE" is a town
 in Delaware. Where a list is as likely the two stay a list, so "SF, NY, Remote"
-and "London, US-Remote" lose neither place.
+and "London, US-Remote" lose neither place. A city abroad beside its own region's
+code is either: "Perth, WA" is in Western Australia or in Washington State.
 
 ``near_an_office`` and ``would_move_for`` answer a narrower question for the rank
 of a lead: which places are in or around a city the person named, and which
@@ -53,7 +54,7 @@ from itertools import chain
 
 from job_board import company_names
 from job_board.profile_sections import Places
-from job_board.searches.place_names import METRO_STATES, NAMES, US, Place, folded
+from job_board.searches.place_names import METRO_STATES, NAMES, REGION_CODES, US, Place, folded
 
 type Meanings = tuple[Place, ...]
 
@@ -222,6 +223,11 @@ def _is_another_town(city: str, region: str) -> bool:
     )
 
 
+def _in_its_own_region(city: str, code: str) -> Meanings:
+    """The meanings of ``city`` in a country where ``code`` is a region: "Perth" beside "WA"."""
+    return tuple(place for place in NAMES[city] if code in REGION_CODES[place.country])
+
+
 def _offer(text: str) -> Offer:
     parts = [
         [name for step in _STEP.split(part) for name in _names(_without_noise(step))]
@@ -247,9 +253,12 @@ def _offer(text: str) -> Offer:
             if town is not None:
                 meanings = _town(town, meanings)
                 town = None
-            if city is not None and _is_another_town(city, name):
+            own = _in_its_own_region(city, name) if city is not None else ()
+            if city is not None and (own or _is_another_town(city, name)):
+                # "Lagos, LA" is Lagos, or a town in Louisiana, never Los Angeles.
+                regions = tuple(place for place in meanings if place.city is None)
                 unread.append(city)
-                places[-1], city = _town(city, meanings), None
+                places[-1], city = (*own, *_town(city, regions)), None
             elif places and (both := _narrowed(places[-1], meanings)):
                 places[-1], city = both, None
             else:

@@ -31,6 +31,7 @@ NEW_YORK = answer("New York")
 NEW_YORK_OR_REMOTE = answer("NYC", remote=True, states=("NY", "NJ"))
 PORTLAND_OREGON = answer("Portland, OR")
 LONDON = answer("London", remote=True)
+PERTH = answer("Perth, WA", remote=True)
 ASHEVILLE = answer("Asheville")  # a city the list of names lacks
 
 KEPT = [
@@ -61,6 +62,9 @@ KEPT = [
     (answer(remote=True), "Remote - Texas"),  # no state of theirs to hold against it
     (answer(remote=True), "Remote - Germany"),
     (LONDON, "Remote - UK"),
+    # "Perth, WA" typed is Perth in Australia or a town in Washington State.
+    (PERTH, "Remote - Australia"),
+    (PERTH, "Remote - US"),
     (LONDON, "Remote, EMEA"),
     # A city they would go to, however it is written.
     (NEW_YORK, "New York, NY"),
@@ -191,6 +195,43 @@ def test_the_search_keeps_what_the_table_the_rank_is_held_to_says(
     typed: str, location: str, kept: bool
 ) -> None:
     assert place_suits(answer(typed), "Example Co", location) is kept
+
+
+@pytest.mark.parametrize(
+    ("city", "code", "country"),
+    [
+        ("Perth", "WA", "Australia"),
+        ("Adelaide", "SA", "Australia"),
+        ("Chennai", "TN", "India"),
+        ("Gurugram", "HR", "India"),
+        ("Monterrey", "N.L.", "Mexico"),
+        ("Bogotá", "D.C.", "Colombia"),
+        ("Montevideo", "MO", "Uruguay"),
+        ("Cork", "CO", "Ireland"),
+        ("Berlin", "BE", "Germany"),
+        ("Madrid", "MD", "Spain"),
+        ("Barcelona", "CT", "Spain"),
+        ("Málaga", "MA", "Spain"),
+        ("Milano", "MI", "Italy"),
+        ("Amsterdam", "NH", "Netherlands"),
+        ("Utrecht", "UT", "Netherlands"),
+        ("Geneva", "GE", "Switzerland"),
+        ("Stockholm", "AB", "Sweden"),
+        ("Kraków", "MA", "Poland"),
+        ("Abu Dhabi", "AZ", "United Arab Emirates"),
+        ("Lagos", "LA", "Nigeria"),
+        ("Karachi", "SD", "Pakistan"),
+        ("Ho Chi Minh City", "SG", "Vietnam"),
+    ],
+)
+def test_a_city_abroad_beside_its_own_regions_code_is_still_that_city(
+    city: str, code: str, country: str
+) -> None:
+    by_code, by_country = f"{city}, {code}", f"{city}, {country}"
+
+    for typed, posted in [(by_country, by_code), (by_code, by_country)]:
+        assert place_suits(answer(typed), "Example Co", posted)
+        assert near_an_office(answer(typed), [posted]) == [posted]
 
 
 @pytest.mark.parametrize(
