@@ -78,7 +78,7 @@ The pages and AWS's published price lists were read on 18 December 2026. Prices 
 
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
