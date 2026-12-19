@@ -129,7 +129,10 @@ class Posting(Base):
     """One job post on one board of one source, as the posting fetcher last read it.
 
     The fetcher writes this table: a posting is closed when a later fetch of
-    its board no longer lists it, and reopened if it comes back.
+    its board no longer lists it, and reopened if it comes back. Jobicy lists
+    only its newest jobs, so a posting of its closes when Jobicy says the job
+    is closed, when it expires, or once Jobicy has not known it for three days.
+    ``last_seen_at`` is when the source last listed it or said it was open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.duplicates``. PostgreSQL works it out on every write, so it
@@ -193,7 +196,10 @@ class FetchRun(Base):
     """One attempt to fetch one board, successful or not.
 
     ``empty`` is a fetch that worked and found no posting at all, which is
-    either a company hiring nobody or a board that has moved away.
+    either a company hiring nobody or a board that has moved away. A source
+    that limits how often it is asked has its attempt written as it starts, as
+    failed with ``interrupted``, and finished when it ends, so a run that is
+    killed still counts as having asked.
     """
 
     __tablename__ = "fetch_runs"
