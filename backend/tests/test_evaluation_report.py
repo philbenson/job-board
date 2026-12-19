@@ -37,3 +37,10 @@ def test_a_share_is_cut_so_only_every_field_right_says_100_percent() -> None:
     outcomes["last"] = "missing"
     nearly = Case("nearly", Marks(outcomes, 300), {})
     assert "299 of 300 (99%)" in report([nearly])
+
+
+def test_a_share_is_worked_out_in_whole_numbers_so_it_is_never_one_short() -> None:
+    outcomes: dict[str, Outcome] = {
+        str(number): "right" if number < 29 else "missing" for number in range(50)
+    }
+    assert "29 of 50 (58%)" in report([Case("half", Marks(outcomes, 50), {})])

@@ -53,7 +53,7 @@ from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory
 from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import select_batch
+from job_board.scoring.selection import ChosenPosting, select_batch
 from job_board.searches.search import Outside
 
 BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run costs them
@@ -190,6 +190,19 @@ async def _unlock(lock: AsyncConnection, person_id: int) -> None:
         log.warning("person %d: could not let go of the lock: %s", person_id, type(error).__name__)
 
 
+def text_to_rate(posting: ChosenPosting) -> str:
+    """What the model is sent of one posting, from every column that says something of it."""
+    return posting_text(
+        title=posting.title,
+        company=posting.company,
+        company_is_the_board=posting.company_is_the_board,
+        location=posting.location,
+        workplace=posting.workplace,
+        pay_summary=posting.pay_summary,
+        content_html=posting.content_html,
+    )
+
+
 async def _rate_batch(
     lock: AsyncConnection,
     sessionmaker: async_sessionmaker[AsyncSession],
@@ -231,15 +244,7 @@ async def _rate_batch(
     for posting in selection.postings:
         if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
             raise _Stopped(None, end="out of time")
-        text = posting_text(
-            title=posting.title,
-            company=posting.company,
-            company_is_the_board=posting.company_is_the_board,
-            location=posting.location,
-            workplace=posting.workplace,
-            pay_summary=posting.pay_summary,
-            content_html=posting.content_html,
-        )
+        text = text_to_rate(posting)
         try:
             rating = await rate(model, profile, text)
         except anthropic.APIError as error:
