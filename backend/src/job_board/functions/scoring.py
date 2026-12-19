@@ -5,9 +5,8 @@ delivered again and after how many tries it is set aside, so a run fails only
 for what an operator must see. What the next dispatch will try again anyway
 ends well: above all a limit the person's key has just reached. A lost
 connection to Anthropic is both. Midway through a batch it is a passing fault
-and ends well; before anything was rated or found unreadable it may be that no
-run can reach Anthropic, which nothing else would tell the operator, so it
-fails.
+and ends well; before Anthropic has answered about any posting it may be that
+no run can reach it, which nothing else would tell the operator, so it fails.
 
 A person may have several messages at once, since dispatch does not know what is
 already queued. No posting is recorded twice for it: a message that finds the
@@ -91,7 +90,7 @@ def _person(event: object) -> int:
 
 def _fails_the_run(result: BatchResult) -> bool:
     if result.reason == "connection-error":
-        return result.rated + result.unreadable == 0
+        return result.rated + result.unreadable + result.refused == 0
     return result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH
 
 

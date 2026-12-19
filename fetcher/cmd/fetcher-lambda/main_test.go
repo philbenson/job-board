@@ -154,6 +154,46 @@ func TestFetchesTheBoardsOfEverySource(t *testing.T) {
 	}
 }
 
+// paste adds one person's live link to a posting on this board, and takes the
+// person away when the test ends.
+func paste(t *testing.T, source, board string) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `
+		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
+		INSERT INTO pasted_links (person_id, source, board, external_id)
+		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		conn, err := pgx.Connect(ctx, testdb.URL())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestFetchesTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
+	paste(t, "lever", "quillfeather")
+	s := schedule(t, "ottermere", holding(encryptedDatabaseURL(t)))
+	if err := s.handle(context.Background()); err != nil {
+		t.Fatalf("%v; log:\n%s", err, &s.logs)
+	}
+	want := []string{"ottermere succeeded", "quillfeather succeeded"}
+	if got := recorded(t); !slices.Equal(got, want) {
+		t.Errorf("recorded %q, want %q", got, want)
+	}
+}
+
 func TestAFailedBoardFailsTheInvocationAndTheOthersAreStillFetched(t *testing.T) {
 	s := schedule(t, "larkspur,ottermere", holding(encryptedDatabaseURL(t)))
 	err := s.handle(context.Background())

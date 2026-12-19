@@ -12,6 +12,7 @@ from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
 from job_board.interview.runs import InterviewRuns
 from job_board.interview.saver import interview_saver, saver_pool
+from job_board.links import routes as links_routes
 from job_board.logging_setup import configure_logging
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(interview_routes.router)
     app.include_router(lead_weights.router)
     app.include_router(leads.router)
+    app.include_router(links_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
     app.include_router(profiles.router)

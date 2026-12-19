@@ -1,9 +1,11 @@
 // Command fetcher reads the configured Greenhouse, Lever and Ashby boards once
 // into PostgreSQL and exits.
 //
-// It exits 0 when every board was fetched and stored, 1 when any board
-// failed, and 2 when its settings are refused, the database cannot be
-// reached, or it is not migrated, before any board is tried.
+// It exits 0 when every board its settings name was fetched and stored, 1 when
+// any of those failed or the run itself did, and 2 when its settings are
+// refused, the database cannot be reached, or it is not migrated, before any
+// board is tried. A board only a pasted link names may fail without changing
+// that.
 package main
 
 import (

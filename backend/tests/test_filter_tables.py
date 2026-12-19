@@ -30,7 +30,7 @@ def add(connection: Connection) -> tuple[int, int]:
             "first_seen_at, last_seen_at) VALUES ('greenhouse', 'example', :external, "
             "'Sales Engineer', 'https://boards.example.com/1', now(), now(), now()) RETURNING id"
         ),
-        {"external": secrets.randbelow(10**12)},
+        {"external": str(secrets.randbelow(10**12))},
     ).scalar_one()
     connection.execute(
         text("INSERT INTO filter_words (person_id, words) VALUES (:person, '{sales}')"),
