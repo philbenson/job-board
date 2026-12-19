@@ -61,7 +61,7 @@ So a job is not closed because the feed no longer lists it. It is closed when:
 
 - Jobicy answers that it is closed;
 - the expiry the feed gave for it has passed, even if Jobicy has put the date off since;
-- Jobicy answers that it does not know the job, and last said it was open three days ago or more. Jobicy asks that this answer not be taken for a closed job, and a job deleted there would otherwise stay open for ever.
+- Jobicy answers that it does not know the job, last said it was open three days ago or more, and gave this same answer in an earlier run since, one that finished. Jobicy asks that this answer not be taken for a closed job, so one alone closes nothing, not even after days in which every run failed; a job deleted there would otherwise stay open for ever.
 
 A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, nothing is asked or closed.
 

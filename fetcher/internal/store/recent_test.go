@@ -107,11 +107,50 @@ func TestAPostingTheSourceDoesNotKnowClosesOnceThreeDaysHavePassed(t *testing.T)
 	j.write(t, nothing, sample("1", "Data Engineer"), sample("2", "Product Designer"), sample("3", "Editor"))
 	j.exec(t, "UPDATE postings SET last_seen_at = now() - interval '71 hours' WHERE external_id = '1'")
 	j.exec(t, "UPDATE postings SET last_seen_at = now() - interval '73 hours' WHERE external_id IN ('2', '3')")
+	j.ran(t, "jobicy", "jobicy", 24*time.Hour, Succeeded)
 
 	j.write(t, map[string]posting.Status{"1": posting.Unknown, "2": posting.Unknown, "3": posting.Open})
 
 	if got, want := j.open(t), []string{"1", "3"}; !slices.Equal(got, want) {
 		t.Errorf("open postings %q, want %q", got, want)
+	}
+}
+
+// ran records an attempt on a board that started this long ago.
+func (j jobs) ran(t *testing.T, source, board string, ago time.Duration, outcome Outcome) {
+	t.Helper()
+	at := time.Now().Add(-ago)
+	run := Run{Source: source, Board: board, StartedAt: at, FinishedAt: at, Outcome: outcome}
+	if err := j.store.RecordRun(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOnlyAnEarlierFinishedPassOverTheBoardLetsAnUnknownAnswerClose(t *testing.T) {
+	j := recentBoard(t)
+	j.write(t, nothing, sample("1", "Data Engineer"))
+	j.exec(t, "UPDATE postings SET last_seen_at = now() - interval '96 hours'")
+	j.ran(t, "jobicy", "jobicy", 97*time.Hour, Succeeded) // the pass that last saw it
+	j.ran(t, "jobicy", "jobicy", 48*time.Hour, Failed)
+	j.ran(t, "greenhouse", "jobicy", 48*time.Hour, Succeeded)
+	j.ran(t, "jobicy", "another", 48*time.Hour, Succeeded)
+	id, err := j.store.StartRun(context.Background(), j.lock, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	j.write(t, map[string]posting.Status{"1": posting.Unknown})
+
+	if got, want := j.open(t), []string{"1"}; !slices.Equal(got, want) {
+		t.Fatalf("one unknown answer closed it: open postings %q, want %q", got, want)
+	}
+	// A pass that finds nothing open has finished all the same.
+	if err := j.store.RecordRun(context.Background(), Run{ID: id, Outcome: Empty}); err != nil {
+		t.Fatal(err)
+	}
+	j.write(t, map[string]posting.Status{"1": posting.Unknown})
+	if got := j.open(t); len(got) != 0 {
+		t.Errorf("open postings %q after a second unknown answer, want none", got)
 	}
 }
 

@@ -215,13 +215,23 @@ const (
 		UPDATE postings SET closed_at = now()
 		WHERE source = $1 AND board = $2 AND closed_at IS NULL
 		  AND (external_id = ANY ($3::text[]) OR expires_at <= now()
-		       OR (external_id = ANY ($4::text[]) AND last_seen_at <= now() - make_interval(secs => $5)))`
+		       OR (external_id = ANY ($4::text[]) AND last_seen_at <= now() - make_interval(secs => $5)
+		           AND EXISTS (
+		               SELECT FROM fetch_runs
+		               WHERE fetch_runs.source = $1 AND fetch_runs.board = $2
+		                 AND fetch_runs.outcome <> $6 AND fetch_runs.started_at > postings.last_seen_at)))`
 )
 
-// unknownAfter is how long a posting its source no longer knows stays open
-// after the source last said it was. The answer may be a passing fault, so one
-// alone closes nothing; a post deleted at the source would otherwise stay open
-// for ever.
+// unknownAfter is how long a posting its source no longer knows stays open at
+// least, after the source last said it was. The answer may be a passing fault,
+// so one alone closes nothing, however long ago that was: after days in which
+// no pass finished, every posting the feed left out is past this limit, and the
+// first answers back are the likeliest to be wrong. So closeAnswered also asks
+// for an earlier pass that finished since and did not confirm the posting,
+// which is one whose answer was Unknown too. The pass being written reads as
+// failed until RecordRun finishes it, so it never counts itself.
+//
+// A post deleted at the source would stay open for ever without this rule.
 const unknownAfter = 3 * 24 * time.Hour
 
 // OpenUnlisted is the external ids of the board's open postings a RecentOnly
@@ -253,8 +263,9 @@ func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []post
 //   - An EveryOpen feed closes each open posting it no longer lists.
 //   - A RecentOnly feed closes nothing by leaving it out. A posting closes when
 //     the source answers Closed, when its expiry has passed, or when the source
-//     answers Unknown and last said it was open unknownAfter ago or longer. An
-//     answer of Open counts as having seen the posting.
+//     answers Unknown, last said it was open unknownAfter ago or longer, and
+//     answered Unknown in an earlier finished pass since. An answer of Open
+//     counts as having seen the posting.
 //
 // Invariant: each board is written whole or not at all. Any failure, or ctx
 // ending, rolls the whole write back.
@@ -303,7 +314,7 @@ func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading
 		var err error
 		if reading.Lists == RecentOnly {
 			closed, err = tx.Exec(ctx, closeAnswered, source, board,
-				answered[posting.Closed], answered[posting.Unknown], unknownAfter.Seconds())
+				answered[posting.Closed], answered[posting.Unknown], unknownAfter.Seconds(), string(Failed))
 		} else {
 			closed, err = tx.Exec(ctx, closeUnseen, source, board)
 		}

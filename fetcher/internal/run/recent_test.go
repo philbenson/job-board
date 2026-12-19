@@ -110,6 +110,33 @@ func TestAJobGoneFromARecentFeedStaysOpenAndFreshUntilItsSourceSaysItClosed(t *t
 	}
 }
 
+func TestTheFirstPassAfterAnOutageClosesNothingOnOneUnknownAnswer(t *testing.T) {
+	h := newHarness(t)
+	s := &site{pages: [][]int{{1, 2}}, statuses: map[int]string{1: "unknown"}}
+	source := h.jobicy(t, s)
+	h.runner.Boards(context.Background(), source)
+	h.daysPass(t, 2)
+	s.refuse, s.code = "/api/jobs", 503
+	h.runner.Boards(context.Background(), source)
+	h.daysPass(t, 2)
+	s.refuse, s.pages = "", [][]int{{2}}
+
+	h.runner.Boards(context.Background(), source)
+
+	if got, want := h.openJobs(t), []string{"1 4", "2 0"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("after the first pass that finished, open jobs and days since each was seen: %q, want %q", got, want)
+	}
+	h.daysPass(t, 1)
+	h.runner.Boards(context.Background(), source)
+	if got, want := h.openJobs(t), []string{"2 0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after the second, open jobs %q, want %q", got, want)
+	}
+	want := []string{"jobicy succeeded - 2/2/0", "jobicy failed status 0/0/0", "jobicy succeeded - 1/0/0", "jobicy succeeded - 1/0/1"}
+	if got := h.runs(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+}
+
 func TestAPassOfARecentFeedThatFailsPartWayStoresNothing(t *testing.T) {
 	cases := []struct {
 		name            string
