@@ -24,9 +24,10 @@ class Case:
 
 
 def _fields_right(right: int, expected: int) -> str:
-    share = right / expected if expected else 1.0
-    # Cut, never rounded up, so only a case with every field right says 100%.
-    return f"{right} of {expected} ({int(share * 100)}%)"
+    # Cut, never rounded up, so only a case with every field right says 100%. In whole
+    # numbers: as fractions, 29 of 50 falls just short of the 58 it is.
+    percent = right * 100 // expected if expected else 100
+    return f"{right} of {expected} ({percent}%)"
 
 
 def _overall(values: Sequence[int | str]) -> str:

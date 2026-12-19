@@ -18,6 +18,10 @@ got so far are printed whatever ends the run, Ctrl-C included.
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
 trace and mark; 2 when it refused to start.
+
+``python -m job_board.evaluation ratings`` is the other measure: how far the
+ratings agree with a person's own labels (``job_board.evaluation.ratings``). It
+takes ANTHROPIC_API_KEY alone, opens no database, and has no way to LangSmith.
 """
 
 import argparse
@@ -38,13 +42,19 @@ from job_board.evaluation.experiment import Measured, run_experiment
 from job_board.evaluation.interview import as_row, interviews, marked
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.player import Chooser
+from job_board.evaluation.ratings.command import CannotStart, add_arguments, measure, planned
 from job_board.evaluation.report import Case, report
 from job_board.evaluation.run_database import NoDatabase, run_database
-from job_board.evaluation.settings import EvaluationSettings, LangSmithRunSettings
+from job_board.evaluation.settings import (
+    AnthropicSettings,
+    EvaluationSettings,
+    LangSmithRunSettings,
+)
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
 from job_board.interview.model import INTERVIEW_MODEL, InterviewModelFactory, anthropic_interviewer
 from job_board.logging_setup import configure_logging
 from job_board.models import Base
+from job_board.scoring.model import ModelFactory, anthropic_model
 
 EXIT_FINISHED = 0
 EXIT_STOPPED = 1
@@ -72,7 +82,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m job_board.evaluation",
         description="Interviews the made-up people with the real interviewer, marks the profiles "
-        "it saves, and keeps the run in LangSmith as an experiment.",
+        "it saves, and keeps the run in LangSmith as an experiment. With the word ratings, "
+        "measures the ratings instead.",
         epilog=COST,
     )
     parser.add_argument(
@@ -80,10 +91,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         action="store_true",
         help="print the marks alone: no LangSmith key, data set or trace",
     )
+    parts = parser.add_subparsers(dest="part", metavar="ratings")
+    add_arguments(parts)
     return parser.parse_args(argv)
 
 
-def _settings[S: EvaluationSettings](kind: type[S]) -> S | None:
+def _settings[S: AnthropicSettings](kind: type[S]) -> S | None:
     try:
         return kind()
     except ValidationError as error:  # its text never repeats a value: hide_input_in_errors
@@ -197,17 +210,37 @@ def _run(
     return EXIT_STOPPED if failed or refusals or unmarked else EXIT_FINISHED
 
 
+def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory) -> int:
+    try:
+        plan = planned(arguments)
+    except CannotStart as refusal:
+        for reason in refusal.reasons:
+            log.error("refusing to start: %s", reason)
+        return EXIT_REFUSED
+    settings = _settings(AnthropicSettings)
+    if settings is None:
+        return EXIT_REFUSED
+    whole = measure(plan, model_factory(settings.anthropic_api_key.get_secret_value()))
+    return EXIT_FINISHED if whole else EXIT_STOPPED
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     interviewer_factory: InterviewModelFactory = anthropic_interviewer,
     chooser_factory: Callable[[str], Chooser] = anthropic_chooser,
+    rating_model_factory: ModelFactory = anthropic_model,
 ) -> int:
-    """Interview everyone once and give the exit code. The factories are for the tests."""
+    """Interview everyone once, or measure the ratings, and give the exit code.
+
+    The factories are for the tests.
+    """
     arguments = _arguments(argv)
     configure_logging()
     if refused_settings():
         return EXIT_REFUSED
+    if arguments.part == "ratings":
+        return _measure_ratings(arguments, rating_model_factory)
     settings = _settings(
         EvaluationSettings if arguments.without_langsmith else LangSmithRunSettings
     )

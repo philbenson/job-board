@@ -95,6 +95,16 @@ class OpenPosting(PostingHead):
     fresh: bool
 
 
+@dataclass(frozen=True)
+class Judged[Head: PostingHead]:
+    """The postings to rate, before a board is picked for each job, and what keeps the rest out."""
+
+    pasted: list[Head]
+    kept: list[Head]
+    outside: Counter[Outside]
+    drops: dict[int, Drop]
+
+
 def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Drop]:
     """Each dropped posting's id, with the first reason to drop it."""
     checks = [make(seeker) for make in CHECKS]
@@ -138,6 +148,16 @@ def within_search[Head: PostingHead](
         else:
             outside[reason] += 1
     return inside, outside
+
+
+def judged[Head: PostingHead](
+    profile: Profile, own_words: tuple[str, ...], *, pasted: Iterable[Head], others: Iterable[Head]
+) -> Judged[Head]:
+    """Puts ``others`` to the person's search and then their checks, and ``pasted`` to neither."""
+    inside, outside = within_search(profile, others)
+    drops = drops_among(Seeker(profile, own_words), inside)
+    kept = [head for head in inside if head.id not in drops]
+    return Judged(list(pasted), kept, outside, drops)
 
 
 async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop]) -> None:
@@ -184,13 +204,12 @@ async def select_batch(
     their checks keep, each newest first.
     """
     pasted, others = await left_to_rate(session, person_id)
-    heads, outside = within_search(profile, others)
-    drops = drops_among(Seeker(profile, await stored_words(session, person_id)), heads)
-    await _record(session, person_id, drops)
+    own_words = await stored_words(session, person_id)
+    found = judged(profile, own_words, pasted=pasted, others=others)
+    await _record(session, person_id, found.drops)
     # One board is picked for each job only now: picked before the search or the
     # checks, a posting they leave out would hold back its twin for good.
-    kept = one_board_each(head for head in heads if head.id not in drops)
-    chosen = [*pasted, *kept][:limit]
+    chosen = [*found.pasted, *one_board_each(found.kept)][:limit]
     rows = await session.execute(
         select(
             Posting.id,
@@ -205,4 +224,4 @@ async def select_batch(
         ).where(Posting.id.in_([head.id for head in chosen]))
     )
     whole = {row[0]: ChosenPosting(*row) for row in rows}
-    return Selection([whole[head.id] for head in chosen], outside)
+    return Selection([whole[head.id] for head in chosen], found.outside)
