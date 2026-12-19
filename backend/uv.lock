@@ -807,6 +807,7 @@ dependencies = [
     { name = "langchain-core" },
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
+    { name = "langsmith" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -823,7 +824,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "ruff" },
-    { name = "types-boto3", extra = ["s3"] },
+    { name = "types-boto3", extra = ["s3", "sqs", "ssm"] },
 ]
 
 [package.metadata]
@@ -838,6 +839,7 @@ requires-dist = [
     { name = "langchain-core", specifier = ">=1.7.6" },
     { name = "langgraph", specifier = ">=1.2.20" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.2.0" },
+    { name = "langsmith", specifier = ">=0.14.17" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.8" },
     { name = "pydantic-settings", specifier = ">=2.16.2" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
@@ -854,7 +856,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.4.1.post1" },
     { name = "ruff", specifier = ">=0.17.4" },
-    { name = "types-boto3", extras = ["s3"], specifier = ">=1.43.126" },
+    { name = "types-boto3", extras = ["s3", "sqs", "ssm"], specifier = ">=1.43.126" },
 ]
 
 [[package]]
@@ -2238,6 +2240,12 @@ wheels = [
 s3 = [
     { name = "types-boto3-s3" },
 ]
+sqs = [
+    { name = "types-boto3-sqs" },
+]
+ssm = [
+    { name = "types-boto3-ssm" },
+]
 
 [[package]]
 name = "types-boto3-s3"
@@ -2246,6 +2254,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/43/98/3c6997d7c7b0ee15c90595bb5165913c944f831bd7529458e1248807d75b/types_boto3_s3-1.43.106.tar.gz", hash = "sha256:aaf25465555efcb54586b141834cd108b2bd0a6f3229e46e72e20675fcd79f35", size = 79270, upload-time = "2026-09-30T22:44:27.614Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/ba/176046d5287c59cf50e4d1bcc4ddb592a8e4b2e6ef33fa3910f97807e88f/types_boto3_s3-1.43.106-py3-none-any.whl", hash = "sha256:a08d18cacdbe77ae8a8e6ed79bbec0b3deaae9eda35d55def30ce72f41440950", size = 86607, upload-time = "2026-09-30T22:44:25.295Z" },
+]
+
+[[package]]
+name = "types-boto3-sqs"
+version = "1.43.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/be/353e9d04a06a48227af527d7e1da5c580f562b87d8b400532e8fe4eac498/types_boto3_sqs-1.43.0.tar.gz", hash = "sha256:a699170d774fb5dfab8d7881e02f102e07706cbfc44874825d4d6ddee77edf61", size = 23183, upload-time = "2026-04-29T23:07:09.111Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/39/c6/6e7daea77680793a1410f134869008f8199ef3c3277c1d6144460cbfd536/types_boto3_sqs-1.43.0-py3-none-any.whl", hash = "sha256:c23e43a13822208d26a946c991ebf9b4ba7194dec5b5537fd4eb850a2a5c25a7", size = 33398, upload-time = "2026-04-29T23:07:06.97Z" },
+]
+
+[[package]]
+name = "types-boto3-ssm"
+version = "1.43.126"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/63/a7/0a4ce6a34fcf870972b00f0b5510119025dbd4f254087093fa4871139bf5/types_boto3_ssm-1.43.126.tar.gz", hash = "sha256:779c8a066e03830b87988c4eee025dbec00eb4edc8cee92a20480209e64dc04f", size = 98596, upload-time = "2026-11-06T21:01:46.556Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/2e/d8a2b2447fcf2fb99c8390e4c06a81d361e6071fdc700cab3a140412b94a/types_boto3_ssm-1.43.126-py3-none-any.whl", hash = "sha256:2200a45daedc9f1c90b42e818ea8334059c000311aca4df925b484b99ab4197b", size = 100292, upload-time = "2026-11-06T21:01:44.428Z" },
 ]
 
 [[package]]

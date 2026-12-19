@@ -4,7 +4,7 @@ Some sources tag a posting with a level of their own and say when it expires.
 Both are null for every posting already stored, whose sources say neither.
 
 Revision ID: cd2e14b3f8d6
-Revises: 132170732f5e
+Revises: 8db59b0c9a4c
 Create Date: 2026-12-18 17:19:25.014170
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "cd2e14b3f8d6"
-down_revision: str | Sequence[str] | None = "132170732f5e"
+down_revision: str | Sequence[str] | None = "8db59b0c9a4c"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

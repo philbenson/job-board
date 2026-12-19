@@ -9,7 +9,7 @@ import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type TitleRange = StoredSection<'/profile/title-range'>
 
-const LOWER_LEVEL = 'A lower level than my target titles is fine'
+export const LOWER_LEVEL = 'A lower level than my target titles is fine'
 
 /** Titles close to the target titles, and whether one level down is fine. */
 export function NearbyTitlesPart({

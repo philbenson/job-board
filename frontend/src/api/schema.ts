@@ -4,6 +4,73 @@
  */
 
 export interface paths {
+    "/filters/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Filter Words
+         * @description The words the signed-in person has ruled out; none before their first save.
+         */
+        get: operations["read_filter_words_filters_words_get"];
+        /**
+         * Save Filter Words
+         * @description Replaces the list, and answers it as stored. It takes effect at the next scoring run.
+         */
+        put: operations["save_filter_words_filters_words_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filters/words/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Filter Words
+         * @description What saving this list would drop and let back, of the open postings still to be rated.
+         *
+         *     Only postings inside the person's search count: the rest are never scored.
+         *     Those they pasted do not: no list keeps them out.
+         */
+        post: operations["preview_filter_words_filters_words_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filters/dropped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Dropped Postings
+         * @description The open postings the last scoring run dropped for the person, newest drop first.
+         */
+        get: operations["read_dropped_postings_filters_dropped_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -86,6 +153,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lead-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Lead Weights
+         * @description The signed-in person's weights, the defaults before their first save.
+         */
+        get: operations["read_lead_weights_lead_weights_get"];
+        /**
+         * Save Lead Weights
+         * @description Replaces the signed-in person's four weights and answers them as stored.
+         */
+        put: operations["save_lead_weights_lead_weights_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/leads": {
         parameters: {
             query?: never;
@@ -101,6 +192,50 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Links
+         * @description The signed-in person's links, newest first, each with how it stands now.
+         */
+        get: operations["read_links_links_get"];
+        put?: never;
+        /**
+         * Add Pasted Link
+         * @description Add the posting an address names to the person's links, or answer the one there is.
+         */
+        post: operations["add_pasted_link_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Pasted Link
+         * @description Take one of the person's links off their list; its row stays, marked removed.
+         */
+        delete: operations["remove_pasted_link_links__link_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -489,6 +624,60 @@ export interface components {
              */
             no_agencies: boolean;
         };
+        /** @enum {string} */
+        DropKind: "word" | "level" | "language";
+        /**
+         * FilterPreview
+         * @description What saving a list would change, against the list saved now.
+         */
+        FilterPreview: {
+            /** @description Kept now; the new list would drop them. */
+            drops: components["schemas"]["FilteredPostings"];
+            /** @description Dropped now, for the reason given; the new list would keep them. */
+            lets_back: components["schemas"]["FilteredPostings"];
+        };
+        /**
+         * FilterWords
+         * @description The person's list, replaced whole. An empty one rules nothing out.
+         */
+        FilterWords: {
+            /**
+             * Words
+             * @description Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50.
+             */
+            words: string[];
+        };
+        /**
+         * FilteredPosting
+         * @description One open posting, and what about its title drops it.
+         */
+        FilteredPosting: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Url */
+            url: string;
+            /** @description What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills. */
+            kind: components["schemas"]["DropKind"];
+            /**
+             * Word
+             * @description The word, level or language that did it.
+             */
+            word: string;
+        };
+        /**
+         * FilteredPostings
+         * @description The first of some filtered postings, and how many there are in all.
+         */
+        FilteredPostings: {
+            /** Postings */
+            postings: components["schemas"]["FilteredPosting"][];
+            /** Total */
+            total: number;
+        };
         /**
          * Gaps
          * @description Where a person falls short of a posting and still applies, and what they would give up.
@@ -553,6 +742,11 @@ export interface components {
         /**
          * Lead
          * @description One open posting scored for the person: enough to judge it and follow the link.
+         *
+         *     The details from ``fit`` to ``posted_pay_high`` are each null when the
+         *     rating has none: every one of them on a rating made before they were asked
+         *     for. The ``workplace`` is the job board's own, or else the rating's, and
+         *     null when neither gives one.
          */
         Lead: {
             /** Posting Id */
@@ -576,16 +770,147 @@ export interface components {
              * Format: date-time
              */
             scored_at: string;
+            /** Fit */
+            fit: number | null;
+            /** Matches */
+            matches: string[] | null;
+            /** Gaps */
+            gaps: string[] | null;
+            /** Pay Ask */
+            pay_ask: number | null;
+            /** Posted Pay Low */
+            posted_pay_low: number | null;
+            /** Posted Pay High */
+            posted_pay_high: number | null;
+            /** Workplace */
+            workplace: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Rank
+             * @description The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ.
+             */
+            rank: number;
+        };
+        /**
+         * LeadWeights
+         * @description How much each part counts, as whole numbers from 0 to 100, not all of them 0.
+         *
+         *     They need not add to 100: a part's share is its weight over their sum.
+         */
+        LeadWeights: {
+            /**
+             * Fit
+             * @description How well the posting fits the person's profile.
+             */
+            fit: number;
+            /**
+             * Newness
+             * @description How recently the posting was first published.
+             */
+            newness: number;
+            /**
+             * Pay
+             * @description The posted pay against the person's floor and ask.
+             */
+            pay: number;
+            /**
+             * Place
+             * @description Remote work, or an office in a city the person named and few days in it. Nearness is judged by the city's name, not by distance.
+             */
+            place: number;
+        };
+        /**
+         * LeadWeightsAnswer
+         * @description The weights the person's leads are ranked by, and the defaults to go back to.
+         */
+        LeadWeightsAnswer: {
+            weights: components["schemas"]["LeadWeights"];
+            defaults: components["schemas"]["LeadWeights"];
         };
         /**
          * Leads
-         * @description A page of the person's leads, best first, and how many they have in all.
+         * @description A page of the person's leads, highest rank first, and how many they have in all.
          */
         Leads: {
             /** Leads */
             leads: components["schemas"]["Lead"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Link
+         * @description One link: the posting it names, when it was pasted, and how it stands.
+         */
+        Link: {
+            /** Id */
+            id: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "greenhouse" | "lever" | "ashby";
+            /** Board */
+            board: string;
+            /** External Id */
+            external_id: string;
+            /**
+             * Pasted At
+             * Format: date-time
+             */
+            pasted_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "open" | "closed" | "not_listed" | "unreadable";
+            posting: components["schemas"]["LinkedPosting"] | null;
+        };
+        /** LinkRefused */
+        LinkRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "too-long" | "employer-page" | "european-lever" | "not-a-job-address" | "too-many-links" | "too-many-today";
+        };
+        /** LinkToAdd */
+        LinkToAdd: {
+            /** Address */
+            address: string;
+        };
+        /**
+         * LinkedPosting
+         * @description What the board says of the posting, and how it is scored for the person.
+         *
+         *     The score and its reason are there exactly when ``scoring`` is "scored". The
+         *     fit may still be null then: a rating made before it was asked for has none.
+         */
+        LinkedPosting: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Url */
+            url: string;
+            /**
+             * Scoring
+             * @enum {string}
+             */
+            scoring: "not_yet" | "scored" | "unreadable";
+            /** Score */
+            score: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Fit */
+            fit: number | null;
+        };
+        /** Links */
+        Links: {
+            /** Links */
+            links: components["schemas"]["Link"][];
         };
         /** Me */
         Me: {
@@ -919,6 +1244,157 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_filter_words_filters_words_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterWords"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    save_filter_words_filters_words_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterWords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterWords"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_filter_words_filters_words_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterWords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterPreview"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many lists are being checked at once */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_dropped_postings_filters_dropped_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilteredPostings"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -1167,6 +1643,77 @@ export interface operations {
             };
         };
     };
+    read_lead_weights_lead_weights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadWeightsAnswer"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    save_lead_weights_lead_weights_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadWeights"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadWeightsAnswer"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_leads_leads_get: {
         parameters: {
             query?: never;
@@ -1192,6 +1739,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_links_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Links"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    add_pasted_link_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToAdd"];
+            };
+        };
+        responses: {
+            /** @description The link there already is to that posting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description As many links as one person can have */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+            /** @description Not the address of one job on a known source */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+            /** @description As many links as one person can add in a day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRefused"];
+                };
+            };
+        };
+    };
+    remove_pasted_link_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

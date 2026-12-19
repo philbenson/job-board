@@ -240,7 +240,8 @@ async function sectionFrom<Key extends keyof ProfileBody>(
   return isSection(section) ? section : undefined
 }
 
-function refusedFrom(body: unknown): Refused | 'unavailable' {
+/** The first rule a 422's body names, with where in the body sent it points. */
+export function refusedFrom(body: unknown): Refused | 'unavailable' {
   if (typeof body !== 'object' || body === null) {
     return 'unavailable'
   }

@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     Computed,
     DateTime,
     ForeignKey,
@@ -22,12 +23,14 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    column,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
+from job_board import company_names
 from job_board.interview.failures import failure_is_known
 
 # Constraint names are derived, not left to the database, so a migration can
@@ -95,11 +98,6 @@ class ModelKey(Base):
 _BETWEEN_WORDS = (
     r"""[\s!"'()*,\-./:;?\[\\\]^_`{|}~\u00a0\u00ab\u00b7\u00bb\u200b\u2010-\u2027\u2060\ufeff]+"""
 )
-# Endings that name a kind of company and not the company, each after a break.
-_COMPANY_ENDINGS = (
-    r"([\s,.\-_()]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
-    r"|co|company|plc|gmbh))+[\s,.\-_()]*$"
-)
 
 
 def _run_together(sql: str) -> str:
@@ -108,12 +106,18 @@ def _run_together(sql: str) -> str:
     return f"regexp_replace({sql}, '{pattern}', '', 'g')"
 
 
+def _company(company_name: Any, board: Any) -> ColumnElement[str]:
+    """A posting's company: the name its source gives, or else the name of its board."""
+    return func.coalesce(company_name, board, type_=Text)
+
+
 # Company, title and place, each run together. No part can hold the bar that
 # joins them, so words never pass from one part to the next unseen.
 _JOB_KEY = " || '|' || ".join(
     (
         _run_together(
-            f"regexp_replace(lower(coalesce(company_name, board)), '{_COMPANY_ENDINGS}', '')"
+            f"regexp_replace(lower({_company(column('company_name'), column('board'))}), "
+            f"'{company_names.ENDINGS}', '')"
         ),
         _run_together("lower(title)"),
         _run_together("lower(coalesce(location, ''))"),
@@ -139,6 +143,9 @@ class Posting(Base):
         # Finds the postings of one job. A hash index, because its entries are
         # of one size, while an ordinary one refuses a key past about 2,700
         # bytes, and the board's whole fetch with it.
+        # Reading a person's leads compares the postings of one job with each
+        # other. Measured at 10,000 open and all rated: 0.2 seconds with 25 to
+        # a job, and 20 with 2,000 to a job over two boards.
         Index(None, "job_key", postgresql_using="hash"),
     )
 
@@ -164,6 +171,9 @@ class Posting(Base):
     source_level: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # if it says
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
+    # Not stored: worked out where it is read. ``company_name`` is null when
+    # this is only the board's name.
+    company: Mapped[str] = column_property(_company(company_name, board))
 
 
 # Open postings, newest published first: undated ones after every dated one,
@@ -201,6 +211,46 @@ class FetchRun(Base):
     postings_new: Mapped[int] = mapped_column(Integer, server_default="0")
     postings_closed: Mapped[int] = mapped_column(Integer, server_default="0")
     failure: Mapped[str | None] = mapped_column(Text)  # a short code, never raw error text
+
+
+# The attempts at one board since a moment, which each pasted link's state asks for.
+Index("ix_fetch_runs_source_board_started_at", FetchRun.source, FetchRun.board, FetchRun.started_at)
+
+
+class PastedLink(Base):
+    """A job a person added by its address: the source, board and posting it names, no more.
+
+    Invariant: at most one live row per person and posting. Removing a link
+    marks the row and keeps it: the fetcher closes the postings of a board that
+    only removed links name, and the cap on links pasted in a day counts them.
+    Rows go with the person, so a board only they named is closed by nobody
+    once they have gone.
+    """
+
+    __tablename__ = "pasted_links"
+    __table_args__ = (
+        CheckConstraint("source IN ('greenhouse', 'lever', 'ashby')", name="source_is_known"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(Text)
+    board: Mapped[str] = mapped_column(Text)
+    external_id: Mapped[str] = mapped_column(Text)
+    pasted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# Named by hand: the naming convention's name would say nothing of the live rows.
+Index(
+    "uq_pasted_links_live",
+    PastedLink.person_id,
+    PastedLink.source,
+    PastedLink.board,
+    PastedLink.external_id,
+    unique=True,
+    postgresql_where=PastedLink.removed_at.is_(None),
+)
 
 
 class ProfileRow(Base):
@@ -268,6 +318,10 @@ class Score(Base):
     Invariant: at most one row per person and posting; the per-person lock is
     what keeps a run from paying twice for one rating. An unreadable reply
     holds the place too, and is not retried.
+
+    Every rating has a score and a reason. The details after them may each be
+    null: a rating made before they were asked for has none, and one whose
+    detail could not be used keeps the rest.
     """
 
     __tablename__ = "scores"
@@ -280,6 +334,25 @@ class Score(Base):
             "OR (outcome <> 'scored' AND score IS NULL AND reason IS NULL)",
             name="rated_exactly_when_scored",
         ),
+        CheckConstraint("fit BETWEEN 0 AND 100", name="fit_out_of_100"),
+        CheckConstraint(
+            "cardinality(matches) <= 5 AND array_position(matches, NULL) IS NULL "
+            "AND cardinality(gaps) <= 5 AND array_position(gaps, NULL) IS NULL",
+            name="few_matches_and_gaps",
+        ),
+        CheckConstraint(
+            "pay_ask BETWEEN 1 AND 10000000 AND posted_pay_low BETWEEN 1 AND 10000000 "
+            "AND posted_pay_high BETWEEN 1 AND 10000000",
+            name="pay_within_the_limit",
+        ),
+        CheckConstraint("posted_pay_low <= posted_pay_high", name="posted_pay_in_order"),
+        CheckConstraint("workplace IN ('remote', 'hybrid', 'on-site')", name="workplace"),
+        CheckConstraint("office_days BETWEEN 1 AND 5", name="office_days_in_a_week"),
+        CheckConstraint(
+            "outcome = 'scored' OR num_nonnulls(fit, matches, gaps, pay_ask, posted_pay_low, "
+            "posted_pay_high, workplace, office_days) = 0",
+            name="details_only_when_scored",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -290,8 +363,84 @@ class Score(Base):
     outcome: Mapped[str] = mapped_column(Text)
     score: Mapped[int | None] = mapped_column(SmallInteger)
     reason: Mapped[str | None] = mapped_column(Text)
+    fit: Mapped[int | None] = mapped_column(SmallInteger)
+    matches: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    gaps: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # Pay is whole US dollars a year: what to ask for, then the range the posting states.
+    pay_ask: Mapped[int | None] = mapped_column(Integer)
+    posted_pay_low: Mapped[int | None] = mapped_column(Integer)
+    posted_pay_high: Mapped[int | None] = mapped_column(Integer)
+    workplace: Mapped[str | None] = mapped_column(Text)
+    office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week, as the posting says
     model: Mapped[str] = mapped_column(Text)  # the model id that gave the rating
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LeadWeightsRow(Base):
+    """How much each part of a lead's rank counts for one person, once they have changed it.
+
+    A person with no row has the defaults, which ``job_board.lead_weights``
+    holds, so a change to those reaches everyone who never chose their own.
+    """
+
+    __tablename__ = "lead_weights"
+    __table_args__ = (
+        CheckConstraint(
+            "fit BETWEEN 0 AND 100 AND newness BETWEEN 0 AND 100 "
+            "AND pay BETWEEN 0 AND 100 AND place BETWEEN 0 AND 100",
+            name="each_from_0_to_100",
+        ),
+        # The rank divides by their sum.
+        CheckConstraint("fit + newness + pay + place > 0", name="not_all_zero"),
+    )
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    fit: Mapped[int] = mapped_column(SmallInteger)
+    newness: Mapped[int] = mapped_column(SmallInteger)
+    pay: Mapped[int] = mapped_column(SmallInteger)
+    place: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FilterWordsRow(Base):
+    """The words a person has ruled out of a job title, in the order they listed them.
+
+    One list per person, replaced whole; no row means no words. Its rules are
+    ``job_board.title_filters.own_words``'s.
+    """
+
+    __tablename__ = "filter_words"
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    words: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DroppedPosting(Base):
+    """An open posting kept from the model for one person, and the word that did it.
+
+    Invariant: after each selection the person's rows are exactly the postings
+    still to be rated that their rules drop, so one the rules let back has no
+    row and can be rated. A job on several boards can have a row for each.
+    The kinds are ``job_board.title_filters.checks``' own.
+    """
+
+    __tablename__ = "dropped_postings"
+    __table_args__ = (CheckConstraint("kind IN ('word', 'level', 'language')", name="kind"),)
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    word: Mapped[str] = mapped_column(Text)
+    dropped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class InterviewRow(Base):

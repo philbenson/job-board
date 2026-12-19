@@ -123,6 +123,61 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 	}
 }
 
+// paste adds one person's live link to a posting on this board, and takes the
+// person away when the test ends.
+func paste(t *testing.T, source, board string) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `
+		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
+		INSERT INTO pasted_links (person_id, source, board, external_id)
+		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		conn, err := pgx.Connect(ctx, testdb.URL())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
+	paste(t, "lever", "ferry") // a source the settings name no board on
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "ASHBY_BOARDS": "quillfeather",
+	}), &stderr, feeds(t))
+	if code != 0 {
+		t.Errorf("exit code %d, want 0; standard error:\n%s", code, &stderr)
+	}
+	settingsOwn := strings.Index(stderr.String(), "source=ashby board=quillfeather outcome=succeeded")
+	linked := strings.Index(stderr.String(), "source=lever board=ferry outcome=succeeded seen=2 new=2")
+	if settingsOwn < 0 || linked < settingsOwn {
+		t.Errorf("want quillfeather read, then ferry; standard error:\n%s", &stderr)
+	}
+}
+
+func TestExitsZeroWhenABoardOnlyALinkNamesFails(t *testing.T) {
+	paste(t, "greenhouse", "larkspur")
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere",
+	}), &stderr, feeds(t))
+	if code != 0 {
+		t.Errorf("exit code %d, want 0; standard error:\n%s", code, &stderr)
+	}
+}
+
 func TestExitsTwoWhenTheSettingsAreRefused(t *testing.T) {
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
@@ -164,23 +219,37 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
-	// A schema with no tables in it stands in for a database nobody migrated.
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS unmigrated"); err != nil {
-		t.Fatal(err)
+	// A schema of its own stands in for each database.
+	cases := []struct{ name, schema, tables string }{
+		{"nobody migrated it", "unmigrated", ""},
+		{"its tables are from before the newest column", "outdated", `
+			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
+			CREATE TABLE outdated.postings (LIKE public.postings);
+			ALTER TABLE outdated.postings DROP COLUMN workplace`},
 	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := conn.Exec(ctx, "CREATE SCHEMA "+c.schema+";"+c.tables); err != nil {
+				t.Fatal(err)
+			}
 
-	var stderr bytes.Buffer
-	code := execute(ctx, environment(map[string]string{
-		"DATABASE_URL":      withParameter(t, testdb.URL(), "search_path", "unmigrated"),
-		"GREENHOUSE_BOARDS": "ottermere",
-	}), &stderr, feeds(t))
+			var stderr bytes.Buffer
+			code := execute(ctx, environment(map[string]string{
+				"DATABASE_URL":      withParameter(t, testdb.URL(), "search_path", c.schema),
+				"GREENHOUSE_BOARDS": "ottermere",
+			}), &stderr, feeds(t))
 
-	if code != 2 {
-		t.Errorf("exit code %d, want 2; standard error:\n%s", code, &stderr)
-	}
-	if message := stderr.String(); !strings.Contains(message, "not migrated") ||
-		!strings.Contains(message, "uv run alembic upgrade head") {
-		t.Errorf("standard error %q should say the database is not migrated and how to migrate it", message)
+			if code != 2 {
+				t.Errorf("exit code %d, want 2; standard error:\n%s", code, &stderr)
+			}
+			message := stderr.String()
+			if !strings.Contains(message, "not migrated") || !strings.Contains(message, "uv run alembic upgrade head") {
+				t.Errorf("standard error %q should say the database is not migrated and how to migrate it", message)
+			}
+			if strings.Contains(message, "ottermere") {
+				t.Errorf("standard error %q names a board, want none tried", message)
+			}
+		})
 	}
 }
 

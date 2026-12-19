@@ -9,7 +9,7 @@ InterviewFailure = Literal[
     "rejected",
     "not-permitted",
     "model-not-found",
-    "no-credit",
+    "no-credit",  # or at a spending limit the person set: see ``runs``
     "rate-limited",
     "server-error",
     "refused",

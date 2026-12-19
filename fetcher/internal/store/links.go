@@ -1,0 +1,84 @@
+package store
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// LinkedBoard is a board that links people pasted name. The links are the
+// backend's rows; the fetcher only reads them.
+type LinkedBoard struct {
+	Source, Board string
+}
+
+// LinkedBoards is every board a live link names, once each: those never tried
+// first, then the one last tried longest ago, whatever came of it. A run that
+// cannot reach them all leaves the rest at the head of the next one's list, so
+// none waits for ever.
+func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
+	return s.boards(ctx, `
+		SELECT source, board FROM pasted_links AS link
+		WHERE removed_at IS NULL
+		GROUP BY source, board
+		ORDER BY (SELECT max(started_at) FROM fetch_runs AS attempt
+		          WHERE attempt.source = link.source AND attempt.board = link.board) NULLS FIRST,
+		         source, board`)
+}
+
+// leftByLinks holds for a row of a statement over postings when its board is
+// read no more because its last link was removed: a removed link names it, no
+// live one does, and no reading of it started more than a day after the last was
+// removed. A later reading means the settings named the board too, so the link's
+// going is not why it stopped. The day is for a run under way at the removal. A
+// board no link ever named never passes.
+const leftByLinks = `
+	EXISTS (SELECT FROM pasted_links AS link
+	        WHERE link.source = postings.source AND link.board = postings.board)
+	AND NOT EXISTS (SELECT FROM pasted_links AS link
+	                WHERE link.source = postings.source AND link.board = postings.board
+	                  AND link.removed_at IS NULL)
+	AND NOT EXISTS (SELECT FROM fetch_runs AS reading
+	                WHERE reading.source = postings.source AND reading.board = postings.board
+	                  AND reading.outcome <> 'failed'
+	                  AND reading.started_at > (
+	                      SELECT max(link.removed_at) FROM pasted_links AS link
+	                      WHERE link.source = postings.source AND link.board = postings.board
+	                  ) + interval '1 day')`
+
+// LeftBoards is every board with open postings that is read no more because its
+// last link was removed. The settings may still name some of them, which only
+// the caller knows.
+func (s *Store) LeftBoards(ctx context.Context) ([]LinkedBoard, error) {
+	return s.boards(ctx, `
+		SELECT DISTINCT source, board FROM postings
+		WHERE closed_at IS NULL AND `+leftByLinks+`
+		ORDER BY source, board`)
+}
+
+func (s *Store) boards(ctx context.Context, query string) ([]LinkedBoard, error) {
+	if err := s.reconnect(ctx); err != nil {
+		return nil, err
+	}
+	found, err := s.conn.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(found, pgx.RowToStructByPos[LinkedBoard])
+}
+
+// CloseLeftBoard closes the open postings of the locked board and says how
+// many. It asks again that the board is left, so one a link has named since
+// LeftBoards read them keeps its postings open.
+//
+// Like WriteBoard it works only through the connection that holds the lock.
+func (s *Store) CloseLeftBoard(ctx context.Context, lock *BoardLock) (int, error) {
+	if lock.conn != s.conn || lock.conn.IsClosed() {
+		return 0, errLockLost
+	}
+	closed, err := lock.conn.Exec(ctx, `
+		UPDATE postings SET closed_at = now()
+		WHERE source = $1 AND board = $2 AND closed_at IS NULL AND `+leftByLinks,
+		lock.source, lock.board)
+	return int(closed.RowsAffected()), err
+}

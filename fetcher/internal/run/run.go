@@ -58,7 +58,12 @@ type Runner struct {
 }
 
 // Boards fetches every board in turn, source by source in the order given,
-// and reports whether all of them succeeded.
+// then the boards that only links people pasted name, and reports whether the
+// run succeeded: every board of the settings was read and nothing of the run's
+// own went wrong. A board only a link names may fail without failing the run,
+// because anyone can paste a link to a board that will never answer. Sources
+// must hold every source a link can name, with no boards if the settings name
+// none on it.
 //
 // Invariant: one board failing never stops another, on its source or the
 // next, and a dropped database connection fails at most the board in hand.
@@ -68,26 +73,60 @@ type Runner struct {
 // further board is started.
 //
 // A board that lists nothing succeeds, with the outcome empty.
+//
+// A board a link names is read like any other, so every posting on it is
+// stored, not only the one pasted, and the others can reach other people
+// through their own searches. Once its last link is removed no run reads it
+// again, so its open postings are closed here: before any linked board is read,
+// so that a run whose time ends among those has closed them already.
+//
+// Links that cannot be read fail the run, but only once the settings' boards
+// have been read, and then nothing is closed on their account.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
+	linked, linksErr := r.Store.LinkedBoards(ctx)
 	allSucceeded := true
 	for _, source := range sources {
 		for _, board := range source.Boards {
-			if ctx.Err() != nil {
-				r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
-				allSucceeded = false
-				continue
-			}
-			if !r.board(ctx, source, board) {
+			if r.boardOrSkip(ctx, source, board, false) != read {
 				allSucceeded = false
 			}
 		}
 	}
+	if linksErr != nil {
+		r.linksProblem(ctx, "links not read", linksErr)
+		return false
+	}
+	if !r.closeLeftBoards(ctx, sources) {
+		allSucceeded = false
+	}
+	if !r.linkedBoards(ctx, sources, linked) {
+		allSucceeded = false
+	}
 	return allSucceeded
 }
 
-// board fetches, stores and records one board, and reports whether all three
-// succeeded.
-func (r *Runner) board(ctx context.Context, source Source, board string) bool {
+// result is what came of one board in a run.
+type result int
+
+const (
+	read        result = iota // fetched, stored and recorded
+	boardFailed               // the board did not give a usable answer, or another run holds it
+	runFailed                 // the database failed, or the run was interrupted at this board
+	skipped                   // the run was interrupted before this board
+)
+
+// boardOrSkip is board, unless the run was interrupted before it.
+func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, linked bool) result {
+	if ctx.Err() != nil {
+		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
+		return skipped
+	}
+	return r.board(ctx, source, board, linked)
+}
+
+// board fetches, stores and records one board. Linked says that only a link
+// names it, which makes a failure of the board's own a warning in the log.
+func (r *Runner) board(ctx context.Context, source Source, board string, linked bool) result {
 	record := store.Run{Source: source.Name, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
 	lock, err := r.Store.LockBoard(ctx, source.Name, board)
 	if err == nil {
@@ -102,6 +141,14 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 		record.Outcome = store.Empty
 	}
 	record.FinishedAt = time.Now()
+	ended := read
+	switch record.Failure {
+	case "":
+	case FailureDatabase, FailureInterrupted:
+		ended = runFailed
+	default:
+		ended = boardFailed
+	}
 
 	// Recorded even when ctx has ended, so an interrupted board leaves its trace.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
@@ -130,13 +177,18 @@ func (r *Runner) board(ctx context.Context, source Source, board string) bool {
 		level = slog.LevelError
 	case record.Failure == FailureLocked: // expected while another run is going, but still a board not fetched
 		level = slog.LevelWarn
+	case ended == boardFailed && linked: // not a board the settings' owner chose, nor one they can take away
+		level = slog.LevelWarn
 	case record.Outcome == store.Failed:
 		level = slog.LevelError
 	case record.Outcome == store.Empty:
 		level = slog.LevelWarn
 	}
 	r.Log.Log(ctx, level, "board fetched", attributes...)
-	return err == nil && recorded
+	if !recorded {
+		return runFailed
+	}
+	return ended
 }
 
 // fetchAndWrite fetches one board and stores it while holding its lock. A

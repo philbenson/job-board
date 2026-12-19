@@ -398,7 +398,11 @@ describe('InterviewPanel', () => {
 
       render(<InterviewPanel />)
 
-      expect(await screen.findByText('Your Anthropic account is out of credit.')).toBe(alertLine())
+      expect(
+        await screen.findByText(
+          'Your Anthropic account is out of credit, or has reached a spending limit you set.',
+        ),
+      ).toBe(alertLine())
       expect(lines()).toHaveLength(3)
       expect(screen.queryByLabelText('Your answer')).toBeNull()
     })

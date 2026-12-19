@@ -2,18 +2,23 @@ name: backend
 
 on:
   push:
+    branches-ignore: [main]
     paths:
       - "backend/**"
       - "compose.yaml"
       - ".github/workflows/backend.yml"
+  workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.ref }}
-  cancel-in-progress: true  # only the newest push on a branch matters
+  # A newer push to a branch cancels the older one's run. On main each run is in a
+  # group of its own and finishes: a deploy waits on its own commit's checks, and a
+  # cancelled check counts against it.
+  group: backend-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -60,3 +65,20 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+  functions-image:
+    runs-on: ubuntu-24.04-arm  # the functions run on arm64, so they are built there
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the scheduled functions' image
+        working-directory: backend
+        run: docker buildx build --load --provenance=false -f functions.Dockerfile -t functions:check .
+
+      # The names below are the ones the functions are deployed with.
+      - name: Import both handlers
+        run: >-
+          docker run --rm --entrypoint python functions:check -c
+          "from job_board.functions.dispatch import handler;
+          from job_board.functions.scoring import handler"

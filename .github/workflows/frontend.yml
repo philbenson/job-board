@@ -2,18 +2,23 @@ name: frontend
 
 on:
   push:
+    branches-ignore: [main]
     paths:
       - 'frontend/**'
       # The web app's API types are generated from it.
       - 'backend/openapi.json'
       - '.github/workflows/frontend.yml'
+  workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-${{ github.ref }}
+  # A newer push to a branch cancels the older one's run. On main each run is in a
+  # group of its own and finishes: a deploy waits on its own commit's checks, and a
+  # cancelled check counts against it.
+  group: frontend-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

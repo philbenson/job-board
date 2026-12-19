@@ -2,6 +2,8 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Lead, LeadsBody } from '../api/leads.ts'
+import type { LeadWeightsBody } from '../api/leadWeights.ts'
 import type { SavedModelKeyBody } from '../api/modelKey.ts'
 import type { ProfileBody } from '../api/profile.ts'
 import type { ResumeBody } from '../api/resume.ts'
@@ -40,7 +42,13 @@ const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 // A body the contract allows, typed so it changes when the backend's does.
 function json(
   status: number,
-  body: SavedModelKeyBody | ResumeBody | ResumeTextBody | ProfileBody,
+  body:
+    | SavedModelKeyBody
+    | ResumeBody
+    | ResumeTextBody
+    | ProfileBody
+    | LeadWeightsBody
+    | LeadsBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -48,6 +56,28 @@ function json(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
+}
+
+function lead(postingId: number, title: string): Lead {
+  return {
+    posting_id: postingId,
+    title,
+    company: 'Example Co',
+    location: null,
+    url: `https://boards.example.com/jobs/${postingId}`,
+    published_at: null,
+    score: 4,
+    reason: 'A close match.',
+    scored_at: '2026-09-03T12:00:00Z',
+    fit: null,
+    matches: null,
+    gaps: null,
+    pay_ask: null,
+    posted_pay_low: null,
+    posted_pay_high: null,
+    workplace: null,
+    rank: 41,
+  }
 }
 
 // The interview's read names `first` as missing until the page has told it
@@ -103,7 +133,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the leads when signed in', () => {
+  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs added by link and what was filtered out when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -111,7 +141,15 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-4)).toEqual(['Resume', 'Interview', 'Your profile', 'Your leads'])
+    expect(headings.slice(-7)).toEqual([
+      'Resume',
+      'Interview',
+      'Your profile',
+      'How your leads are ranked',
+      'Your leads',
+      'Add a job by its link',
+      'Filtered out',
+    ])
   })
 
   it('holds the interview and the profile in one area, the conversation first', () => {
@@ -221,7 +259,38 @@ describe('Account', () => {
     expect(profileReads).toBe(2)
   })
 
-  it('shows no target titles and no leads when signed out', () => {
+  it('reads the leads again once the weights are saved, and shows them in their new order', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    const weights = { fit: 35, newness: 25, pay: 15, place: 15 }
+    let leadsReads = 0
+    stubPage('working-key', {
+      'GET /api/lead-weights': () => json(200, { weights, defaults: weights }),
+      'PUT /api/lead-weights': () => json(200, { weights, defaults: weights }),
+      'GET /api/leads': () => {
+        leadsReads += 1
+        const shown = [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')]
+        return json(200, { leads: leadsReads === 1 ? shown : shown.toReversed(), total: 2 })
+      },
+    })
+    render(<Account />)
+    const ranked = screen.getByRole('region', { name: 'How your leads are ranked' })
+    const list = within(await screen.findByRole('list', { name: 'Your leads, best first' }))
+    const titles = () => list.getAllByRole('link').map((link) => link.textContent)
+    expect(titles()).toEqual(['Platform Lead', 'Staff Engineer'])
+    expect(leadsReads).toBe(1)
+
+    await user.click(await within(ranked).findByRole('button', { name: 'Save' }))
+    await within(ranked).findByText('Weights saved')
+
+    await vi.waitFor(() => {
+      expect(titles()).toEqual(['Staff Engineer', 'Platform Lead'])
+    })
+    expect(leadsReads).toBe(2)
+  })
+
+  it('shows no target titles, no leads and no links when signed out', () => {
     clerk.signedIn = false
 
     render(<Account />)
@@ -229,5 +298,7 @@ describe('Account', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your profile' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your leads' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add a job by its link' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Filtered out' })).not.toBeInTheDocument()
   })
 })

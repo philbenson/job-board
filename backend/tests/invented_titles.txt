@@ -1,0 +1,237 @@
+# One invented day of job titles, and what three invented people's rules say to each.
+#
+# Every title here is made up, and so are the people; none was copied from a
+# real board. The file holds the misfires someone thought of, so it measures a
+# change to the rules only against those. A saved day of real titles, each
+# marked by the person reading them, is the better test.
+#
+# A line is a title, then for each person it is dropped for, their name, the
+# kind of rule and the word that did it. Someone not named keeps the posting.
+#
+#   ada   Wants staff and senior backend work, or product engineering nearby.
+#         Knows Python and Go. Will not go a level down. Her own list: sales,
+#         unity, source, customer, manager, product, designer, machine learning.
+#   ben   Wants front end work or plain software engineering; a level down is
+#         fine. Knows TypeScript. His own list: data, staff, embedded, qa, lead.
+#   cleo  Wants an internship in software, or a junior developer's job. Names no
+#         programming language this code knows, and keeps no list.
+#   dev   Wants an internship in software and nothing nearby. Said nothing of
+#         skills, and keeps no list. Every level is above the one wanted.
+#   eli   Wants a new graduate's job in software and nothing nearby. Said
+#         nothing of skills, and keeps no list.
+
+# Plainly wanted
+Staff Engineer | ben: word staff
+Senior Backend Engineer
+Senior Software Engineer
+Software Engineer
+Frontend Engineer
+Principal Engineer
+Platform Engineer
+Staff Software Engineer
+Sr. Product Engineer
+Senior Software Engineer, Payments
+Software Engineer II
+Software Engineer III, Billing
+Distributed Systems Engineer
+Site Reliability Engineer
+Senior Infrastructure Engineer
+API Engineer
+Web Developer
+UI Engineer
+Accessibility Engineer
+Design Systems Engineer
+Full-Stack Engineer
+Fullstack Developer
+Full Stack Engineer (Remote)
+
+# Part of a word is not the word
+Opportunity Engineer
+Community Engineer
+Immunity Research Engineer
+Resource Planning Engineer
+Outsourcing Coordinator
+Salesforce Administrator
+Wholesaler Support Engineer
+Management Systems Engineer
+Database Engineer
+Dataset Curator
+Misleading Claims Analyst
+Staffing Coordinator
+Internal Tools Engineer
+International Payments Engineer
+Interim Head of Platform
+Internet Standards Engineer
+Internist Physician
+Juniper Networks Engineer
+Javanese Translator
+Rubylith Printer
+Perlite Plant Operator
+Scalability Engineer
+Swiftwater Rescue Instructor
+
+# A word that is one of two, in a phrase that means something else
+Data Source Engineer | ada: word source | ben: word data
+Unity Developer | ada: word unity
+Machine Learning Engineer | ada: word machine learning
+Machine Operator
+Learning Designer | ada: word designer
+Vending Machine Technician
+Learning Machine Engineer
+
+# A team's or a product's name after the role
+Senior Fullstack Engineer, Customer Context
+Senior Software Engineer, Sales Tools
+Software Engineer - Customer Platform
+Software Engineer- Data Products
+Software Engineer -Data Products
+Backend Engineer – Product Growth
+Backend Engineer—Product Growth
+Software Engineer: Open Source
+Software Engineer (Sales Systems)
+Software Engineer [Data]
+Senior Engineer, Machine Learning
+Infrastructure Engineer, Data Center
+Support Engineer, Embedded Products
+Web Developer (QA Tools)
+
+# A place or a remark before the role
+[Remote] Backend Engineer, Sales
+(Contract) Software Engineer, Data
+[Remote] (Contract) Web Developer - Product
+[Remote] Sales Engineer | ada: word sales
+(Contract) Data Engineer | ben: word data
+[US/Canada] Embedded Engineer | ben: word embedded
+
+# The word is the role
+Sales Engineer | ada: word sales
+Sales Development Representative | ada: word sales
+Regional Sales Manager, Platform | ada: word sales
+Customer Success Manager | ada: word customer
+Engineering Manager | ada: word manager
+Engineering Manager, Backend | ada: word manager
+Product Manager | ada: word manager
+Product Designer | ada: word product
+Senior Product Designer, Web | ada: word product
+Brand Designer | ada: word designer
+Data Engineer | ben: word data
+Senior Data Analyst | ben: word data
+QA Engineer | ben: word qa
+Lead Engineer | ben: word lead
+Team Lead, Platform | ben: word lead
+Embedded Firmware Engineer | ben: word embedded
+Staff Data Scientist | ben: word data
+SALES ENGINEER | ada: word sales
+Sales/Support Engineer | ada: word sales
+Product Marketing Lead | ada: word product | ben: word lead
+
+# A title that is what they want, whatever else it holds
+Product Engineer
+Senior Product Engineer
+Product Engineer, Customer Onboarding
+Founding Product Engineer
+Staff Engineer, Sales Platform | ben: word staff
+Staff Frontend Engineer
+Lead Frontend Engineer
+Lead Software Engineer
+Embedded Software Engineer
+Data Platform Software Engineer
+Customer Platform Senior Software Engineer
+Staff Software Engineer, Data
+Sales Platform Staff Engineer | ben: word staff
+
+# A level below, anywhere in the title
+Junior Software Engineer | ada: level junior
+Jr. Software Engineer | ada: level jr
+Jr Backend Engineer | ada: level jr
+Jnr Developer | ada: level jnr
+Software Engineer, Junior | ada: level junior
+Software Engineer (Junior) | ada: level junior
+Entry-Level Software Engineer | ada: level entry-level
+Entry Level Developer | ada: level entry level
+Junior Developer | ada: level junior
+JUNIOR WEB DEVELOPER | ada: level junior
+Junior Product Engineer | ada: level junior
+Junior Sales Engineer | ada: word sales
+Junior Data Engineer | ada: level junior | ben: word data
+Software Engineering Intern | ada: level intern | ben: level intern | eli: level intern
+Software Engineer Intern | ada: level intern | ben: level intern | eli: level intern
+Frontend Engineer, Summer Internship | ada: level internship | ben: level internship | eli: level internship
+Intern, Platform Team | ada: level intern | ben: level intern | eli: level intern
+Engineering Interns (Spring) | ada: level interns | ben: level interns | eli: level interns
+Apprentice Developer | ada: level apprentice | ben: level apprentice | eli: level apprentice
+Software Apprenticeship | ada: level apprenticeship | ben: level apprenticeship | eli: level apprenticeship
+Trainee Systems Engineer | ada: level trainee | ben: level trainee | eli: level trainee
+Software Engineer, New Grad | ada: level new grad
+Software Engineer - New Graduate (Remote) | ada: level new graduate
+# The level's word, where it names a programme or a school
+Internship Program Coordinator
+Traineeships Manager | ada: word manager
+Junior High Math Teacher
+# Wrongly dropped, and known to be: the word after says nothing of it.
+Apprenticeship Training Manager | ada: word manager | ben: level apprenticeship | eli: level apprenticeship
+# Open from one level up to a higher one
+Junior/Senior Software Engineer
+Software Engineer (Junior, Mid or Senior)
+Junior Software Engineer / Senior Software Engineer
+# and beside a higher word that is no level of the same job
+Junior Accountant, Lead Generation | ada: level junior
+
+# Higher levels are the scorer's to judge
+Senior Frontend Engineer
+Principal Software Engineer
+Distinguished Engineer
+Director of Engineering
+VP of Engineering
+Head of Frontend
+Chief Technology Officer
+Graduate Programs Engineer
+
+# Programming languages, anywhere in the title
+Python Engineer | ben: language Python
+Python Developer (Remote) | ben: language Python
+Senior Backend Engineer, Go | ben: language Go
+Golang Developer | ben: language Go
+Java Developer | ada: language Java | ben: language Java
+Senior Software Engineer (Java) | ada: language Java | ben: language Java
+Ruby on Rails Engineer | ada: language Ruby | ben: language Ruby
+Staff Engineer, Ruby | ada: language Ruby | ben: word staff
+Python/Java Engineer | ben: language Python
+Software Engineer (Java or Python) | ben: language Java
+C++ Engineer | ada: language C++ | ben: language C++
+C/C++ Developer | ada: language C++ | ben: language C++
+C# Developer | ada: language C# | ben: language C#
+.NET Developer | ada: language .NET | ben: language .NET
+Senior C#/.NET Engineer | ada: language C# | ben: language C#
+Node.js Engineer | ada: language Node.js
+JavaScript Engineer | ada: language JavaScript
+Frontend Engineer (TypeScript) | ada: language TypeScript
+Full Stack Engineer, Python/TypeScript
+Rust Engineer | ada: language Rust | ben: language Rust
+Scala Data Engineer | ada: language Scala | ben: word data
+PHP/Ruby Web Developer | ada: language PHP | ben: language PHP
+Kotlin Android Engineer | ada: language Kotlin | ben: language Kotlin
+iOS Engineer (Swift, Objective-C) | ada: language Swift | ben: language Swift
+Junior Java Developer | ada: level junior | ben: language Java
+# Not the language they spell
+Go-to-Market Engineer
+Go-to-Market Lead | ben: word lead
+Go To Market Analyst
+GTM Engineer
+Go-Live Coordinator
+Go/No-Go Test Director
+Grab and Go Team Member
+SWIFT Payments Analyst
+C Programmer
+R Programmer
+Security Engineer, TS/SCI Clearance
+SQL Developer
+Series C Finance Analyst
+R&D Engineer
+
+# Letters beyond ASCII, and odd spacing
+Café Operations Engineer
+Ingénieur Logiciel
+Softwareentwickler für Straßenverkehr
+  Sales   Engineer  | ada: word sales
+Software Engineer 🚀

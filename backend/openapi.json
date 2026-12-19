@@ -5,6 +5,190 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/filters/words": {
+      "get": {
+        "summary": "Read Filter Words",
+        "description": "The words the signed-in person has ruled out; none before their first save.",
+        "operationId": "read_filter_words_filters_words_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterWords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save Filter Words",
+        "description": "Replaces the list, and answers it as stored. It takes effect at the next scoring run.",
+        "operationId": "save_filter_words_filters_words_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterWords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/filters/words/preview": {
+      "post": {
+        "summary": "Preview Filter Words",
+        "description": "What saving this list would drop and let back, of the open postings still to be rated.\n\nOnly postings inside the person's search count: the rest are never scored.\nThose they pasted do not: no list keeps them out.",
+        "operationId": "preview_filter_words_filters_words_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many lists are being checked at once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/filters/dropped": {
+      "get": {
+        "summary": "Read Dropped Postings",
+        "description": "The open postings the last scoring run dropped for the person, newest drop first.",
+        "operationId": "read_dropped_postings_filters_dropped_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilteredPostings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -281,6 +465,92 @@
         ]
       }
     },
+    "/lead-weights": {
+      "get": {
+        "summary": "Read Lead Weights",
+        "description": "The signed-in person's weights, the defaults before their first save.",
+        "operationId": "read_lead_weights_lead_weights_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save Lead Weights",
+        "description": "Replaces the signed-in person's four weights and answers them as stored.",
+        "operationId": "save_lead_weights_lead_weights_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadWeights"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadWeightsAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/leads": {
       "get": {
         "summary": "Read Leads",
@@ -313,6 +583,182 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/links": {
+      "get": {
+        "summary": "Read Links",
+        "description": "The signed-in person's links, newest first, each with how it stands now.",
+        "operationId": "read_links_links_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Links"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Add Pasted Link",
+        "description": "Add the posting an address names to the person's links, or answer the one there is.",
+        "operationId": "add_pasted_link_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The link there already is to that posting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As many links as one person can have",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkRefused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not the address of one job on a known source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "As many links as one person can add in a day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkRefused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/links/{link_id}": {
+      "delete": {
+        "summary": "Remove Pasted Link",
+        "description": "Take one of the person's links off their list; its row stays, marked removed.",
+        "operationId": "remove_pasted_link_links__link_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Link Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/me": {
@@ -1502,6 +1948,115 @@
         "title": "DealBreakers",
         "description": "What rules a posting out for a person whatever else it offers."
       },
+      "DropKind": {
+        "type": "string",
+        "enum": [
+          "word",
+          "level",
+          "language"
+        ]
+      },
+      "FilterPreview": {
+        "properties": {
+          "drops": {
+            "$ref": "#/components/schemas/FilteredPostings",
+            "description": "Kept now; the new list would drop them."
+          },
+          "lets_back": {
+            "$ref": "#/components/schemas/FilteredPostings",
+            "description": "Dropped now, for the reason given; the new list would keep them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "drops",
+          "lets_back"
+        ],
+        "title": "FilterPreview",
+        "description": "What saving a list would change, against the list saved now."
+      },
+      "FilterWords": {
+        "properties": {
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Words",
+            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "words"
+        ],
+        "title": "FilterWords",
+        "description": "The person's list, replaced whole. An empty one rules nothing out."
+      },
+      "FilteredPosting": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DropKind",
+            "description": "What dropped it: a word on the person's list, a level below the one they want, or a programming language that is not in their skills."
+          },
+          "word": {
+            "type": "string",
+            "title": "Word",
+            "description": "The word, level or language that did it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "url",
+          "kind",
+          "word"
+        ],
+        "title": "FilteredPosting",
+        "description": "One open posting, and what about its title drops it."
+      },
+      "FilteredPostings": {
+        "properties": {
+          "postings": {
+            "items": {
+              "$ref": "#/components/schemas/FilteredPosting"
+            },
+            "type": "array",
+            "title": "Postings"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "postings",
+          "total"
+        ],
+        "title": "FilteredPostings",
+        "description": "The first of some filtered postings, and how many there are in all."
+      },
       "Gaps": {
         "properties": {
           "apply_with": {
@@ -1736,6 +2291,103 @@
             "type": "string",
             "format": "date-time",
             "title": "Scored At"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
+          },
+          "gaps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps"
+          },
+          "pay_ask": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Ask"
+          },
+          "posted_pay_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay Low"
+          },
+          "posted_pay_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay High"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "on-site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "rank": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "description": "The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ."
           }
         },
         "type": "object",
@@ -1748,10 +2400,77 @@
           "published_at",
           "score",
           "reason",
-          "scored_at"
+          "scored_at",
+          "fit",
+          "matches",
+          "gaps",
+          "pay_ask",
+          "posted_pay_low",
+          "posted_pay_high",
+          "workplace",
+          "rank"
         ],
         "title": "Lead",
-        "description": "One open posting scored for the person: enough to judge it and follow the link."
+        "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
+      },
+      "LeadWeights": {
+        "properties": {
+          "fit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Fit",
+            "description": "How well the posting fits the person's profile."
+          },
+          "newness": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Newness",
+            "description": "How recently the posting was first published."
+          },
+          "pay": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Pay",
+            "description": "The posted pay against the person's floor and ask."
+          },
+          "place": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Place",
+            "description": "Remote work, or an office in a city the person named and few days in it. Nearness is judged by the city's name, not by distance."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fit",
+          "newness",
+          "pay",
+          "place"
+        ],
+        "title": "LeadWeights",
+        "description": "How much each part counts, as whole numbers from 0 to 100, not all of them 0.\n\nThey need not add to 100: a part's share is its weight over their sum."
+      },
+      "LeadWeightsAnswer": {
+        "properties": {
+          "weights": {
+            "$ref": "#/components/schemas/LeadWeights"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/LeadWeights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weights",
+          "defaults"
+        ],
+        "title": "LeadWeightsAnswer",
+        "description": "The weights the person's leads are ranked by, and the defaults to go back to."
       },
       "Leads": {
         "properties": {
@@ -1773,7 +2492,212 @@
           "total"
         ],
         "title": "Leads",
-        "description": "A page of the person's leads, best first, and how many they have in all."
+        "description": "A page of the person's leads, highest rank first, and how many they have in all."
+      },
+      "Link": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "greenhouse",
+              "lever",
+              "ashby"
+            ],
+            "title": "Source"
+          },
+          "board": {
+            "type": "string",
+            "title": "Board"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "pasted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pasted At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "open",
+              "closed",
+              "not_listed",
+              "unreadable"
+            ],
+            "title": "State"
+          },
+          "posting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedPosting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "board",
+          "external_id",
+          "pasted_at",
+          "state",
+          "posting"
+        ],
+        "title": "Link",
+        "description": "One link: the posting it names, when it was pasted, and how it stands."
+      },
+      "LinkRefused": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "too-long",
+              "employer-page",
+              "european-lever",
+              "not-a-job-address",
+              "too-many-links",
+              "too-many-today"
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "reason"
+        ],
+        "title": "LinkRefused"
+      },
+      "LinkToAdd": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "LinkToAdd"
+      },
+      "LinkedPosting": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "scoring": {
+            "type": "string",
+            "enum": [
+              "not_yet",
+              "scored",
+              "unreadable"
+            ],
+            "title": "Scoring"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "company",
+          "location",
+          "url",
+          "scoring",
+          "score",
+          "reason",
+          "fit"
+        ],
+        "title": "LinkedPosting",
+        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none."
+      },
+      "Links": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "type": "array",
+            "title": "Links"
+          }
+        },
+        "type": "object",
+        "required": [
+          "links"
+        ],
+        "title": "Links"
       },
       "Me": {
         "properties": {
