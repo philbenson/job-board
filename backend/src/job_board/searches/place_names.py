@@ -340,15 +340,7 @@ COUNTRIES = (
     Country("UA", "europe", ("ukraine",), ("kyiv", "lviv")),
     Country("TR", "europe", ("turkey", "turkiye"), ("istanbul", "ankara")),
     Country("GE", "europe", ("georgia",), ("tbilisi",)),
-    Country(
-        "IL",
-        "middle east",
-        ("israel",),
-        (
-            *("tel aviv", "jerusalem", "haifa"),
-            *("herzliya", "raanana", "petah tikva", "netanya"),
-        ),
-    ),
+    Country("IL", "middle east", ("israel",), ("tel aviv", "jerusalem", "haifa")),
     Country(
         "AE",
         "middle east",
@@ -415,6 +407,10 @@ OTHER_NAMES: Mapping[str, str] = {
     "gurgaon": "delhi",
     "gurugram": "delhi",
     "noida": "delhi",
+    "herzliya": "tel aviv",
+    "raanana": "tel aviv",
+    "petah tikva": "tel aviv",
+    "netanya": "tel aviv",
     "kitchener": "waterloo",
     "mississauga": "toronto",
     "cdmx": "mexico city",

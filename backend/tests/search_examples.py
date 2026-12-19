@@ -545,6 +545,17 @@ CITIES = (
             *("Herzliya, IL", "Ra'anana, IL", "Raanana, IL", "Petah Tikva, IL", "Netanya, IL"),
         ),
     ),
+    City(
+        "Tel Aviv",
+        # Towns of its area, which the list reads as the city itself.
+        near=(
+            *("Tel Aviv, Israel", "Herzliya, Israel", "Herzliya, IL", "Ra'anana, Israel"),
+            *("Petah Tikva", "Netanya, Israel", "Herzliya, Tel Aviv District, Israel"),
+        ),
+        untold=("Rehovot, Israel", "Israel"),
+        elsewhere=("Haifa, Israel", "Chicago, IL"),
+    ),
+    City("Herzliya", near=("Tel Aviv, Israel", "Ra'anana, Israel"), elsewhere=("Jerusalem",)),
     City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City("Kansas City, MO", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City(
