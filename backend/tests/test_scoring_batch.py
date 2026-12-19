@@ -996,11 +996,16 @@ async def test_skips_a_key_not_sealed_with_this_service_key(
     assert line.levelno == logging.WARNING  # a service key that differs is the operator's to fix
 
 
+def damaged(sealed: bytes) -> bytes:
+    """The seal with its last byte changed. A fixed byte there is, now and then, the one it had."""
+    return sealed[:-1] + bytes([sealed[-1] ^ 1])
+
+
 @pytest.mark.parametrize(
     "sealed",
     [
         lambda key, who: seal(key, who + 1, "anthropic", service_key=SERVICE_KEY),
-        lambda key, who: seal(key, who, "anthropic", service_key=SERVICE_KEY)[:-1] + b"\0",
+        lambda key, who: damaged(seal(key, who, "anthropic", service_key=SERVICE_KEY)),
     ],
     ids=["another-person", "tampered"],
 )
