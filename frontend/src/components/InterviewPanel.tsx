@@ -18,6 +18,7 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
+import { focusHere } from './focusHere.ts'
 import { FAILURE_SENTENCES } from './interviewFailures.ts'
 
 // How long after a read answers the next one goes, while a turn runs.
@@ -69,7 +70,8 @@ type Sent = { text: string; after: number }
 type Then = 'read' | 'covered' | 'read if changed'
 
 // Where focus goes once the next render has put it on the page: a control,
-// the heading, or the heading only if what held focus has left the page.
+// the heading, or the heading only if what held focus has left the page. It
+// goes nowhere once the person has moved it out of the panel.
 type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
 
 /**
@@ -145,6 +147,9 @@ export function InterviewPanel({
       return
     }
     focusNext.current = null
+    if (!focusHere(section.current)) {
+      return
+    }
     if (target === 'start' || target === 'delete' || target === 'keep') {
       const controls = { start: startButton, delete: deleteButton, keep: keepButton }
       controls[target].current?.focus()

@@ -17,6 +17,7 @@ import {
 } from '../api/links.ts'
 import { withToken } from '../api/withToken.ts'
 import { Facts } from './Facts.tsx'
+import { focusHere } from './focusHere.ts'
 import { scoreFacts } from './scoreText.ts'
 import { isWebAddress } from './webAddress.ts'
 
@@ -73,7 +74,8 @@ const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string>
  * change to one must not hide or repeat the other. While a request runs the
  * buttons are held with aria-disabled rather than disabled, which would drop
  * keyboard focus to the page, and their handlers do nothing. When a button
- * that held focus leaves the page, focus goes to the heading.
+ * that held focus leaves the page, focus goes to the heading. A refused add
+ * puts focus back in the input, unless the person has left the form.
  */
 export function LinksPanel() {
   const { getToken } = useAuth()
@@ -157,6 +159,7 @@ export function LinksPanel() {
 
   const add = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
+    const form = event.currentTarget
     const signal = lifetime.current?.signal
     if (signal === undefined || busy !== null) {
       return
@@ -185,7 +188,9 @@ export function LinksPanel() {
     if (outcome === 'unavailable' || 'refused' in outcome) {
       setStatus('')
       setAddProblem(outcome === 'unavailable' ? ADD_FAILED : outcome.refused)
-      addressInput.current?.focus()
+      if (focusHere(form)) {
+        addressInput.current?.focus()
+      }
       return
     }
     const { link, added } = outcome

@@ -432,6 +432,34 @@ describe('ResumePanel', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${SESSION_TOKEN}`)
   })
 
+  it('leaves focus where the person has moved it while the resume was being removed', async () => {
+    let remove: (response: Response) => void = () => {}
+    service(() => answer(200, held(2064, EARLIER)), {
+      remove: () =>
+        new Promise<Response>((resolve) => {
+          remove = resolve
+        }),
+    })
+    const user = userEvent.setup()
+    render(
+      <>
+        <ResumePanel />
+        <input aria-label="Words" />
+      </>,
+    )
+    await loaded()
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    const words = screen.getByRole('textbox', { name: 'Words' })
+    await user.type(words, 'mark')
+
+    await act(async () => {
+      remove(new Response(null, { status: 204 }))
+    })
+
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument()
+    expect(words).toHaveFocus()
+  })
+
   it('moves focus to the file chooser once the resume is removed', async () => {
     service(() => answer(200, held(2064, EARLIER)), {
       remove: () => Promise.resolve(new Response(null, { status: 204 })),

@@ -263,6 +263,32 @@ describe('ModelKeyPanel', () => {
     expect(button('Try again')).toBeInTheDocument()
   })
 
+  it.each([
+    ['refused', () => answerText(500, '{"detail": "down"}'), SAVE_FAILED],
+    ['taken', () => answer(200, NEWLY_SAVED), NEWLY_SAVED_LINE],
+  ])('leaves focus where the person has moved it when a key is %s', async (_name, reply, sentence) => {
+    const save = later()
+    service({ get: () => answer(404, NONE), put: save.reply })
+    const user = userEvent.setup()
+    render(
+      <>
+        <ModelKeyPanel />
+        <input aria-label="Words" />
+      </>,
+    )
+    await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+    await user.click(button('Save'))
+    const words = screen.getByRole('textbox', { name: 'Words' })
+    await user.type(words, 'mark')
+
+    await act(async () => {
+      save.give(await reply())
+    })
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(words).toHaveFocus()
+  })
+
   it('reads the key again on Try again, holding the button meanwhile, then focuses Replace', async () => {
     let reads = 0
     const reread = later()

@@ -366,6 +366,32 @@ describe('LinksPanel', () => {
     expect(screen.queryByText(REMOVE_FAILED)).toBeNull()
   })
 
+  it.each([
+    ['refused', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
+    ['not answered', broken, ADD_FAILED],
+  ])('leaves focus where the person has moved it when an add is %s', async (_name, reply, sentence) => {
+    const user = userEvent.setup()
+    const post = heldReply()
+    service({ get: [listed()], post: [post.reply] })
+    render(
+      <>
+        <LinksPanel />
+        <input aria-label="Words" />
+      </>,
+    )
+    await add(user)
+    const words = screen.getByRole('textbox', { name: 'Words' })
+    await user.type(words, 'mark')
+
+    await post.give(reply())
+
+    expect(screen.getByText(sentence)).toBeVisible()
+    expect(words).toHaveFocus()
+    await user.keyboard('eting')
+    expect(words).toHaveValue('marketing')
+    expect(addressInput()).toHaveValue(ADDRESS)
+  })
+
   it('offers Retry when the list does not load, and still takes an address', async () => {
     const user = userEvent.setup()
     service({ get: [broken, listed(linkWith())] })
