@@ -5,6 +5,7 @@ package sources
 import (
 	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/jobicy"
 	"github.com/philbenson/job-board/fetcher/internal/lever"
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
@@ -17,14 +18,24 @@ type Clients struct {
 	Greenhouse greenhouse.Client
 	Lever      lever.Client
 	Ashby      ashby.Client
+	Jobicy     jobicy.Client
 }
 
 // Configured is every source with the boards config names on it, in the fixed
-// order a run reads them. A source with no boards is read not at all.
+// order a run reads them. A source with no boards is read not at all. Jobicy has
+// one board, whichever places config names, and none when it names no place.
 func (c Clients) Configured(config settings.Settings) []run.Source {
+	ofPlaces := c.Jobicy
+	ofPlaces.Places = config.JobicyPlaces
+	var jobicyBoards []string
+	if len(config.JobicyPlaces) > 0 {
+		jobicyBoards = []string{jobicy.Board}
+	}
 	return []run.Source{
 		{Name: greenhouse.Source, Feed: c.Greenhouse, Lists: store.EveryOpen, Boards: config.GreenhouseBoards},
 		{Name: lever.Source, Feed: c.Lever, Lists: store.EveryOpen, Boards: config.LeverBoards},
 		{Name: ashby.Source, Feed: c.Ashby, Lists: store.EveryOpen, Boards: config.AshbyBoards},
+		{Name: jobicy.Source, Feed: ofPlaces, Status: ofPlaces, Lists: store.RecentOnly,
+			Every: jobicy.BetweenPasses, Boards: jobicyBoards},
 	}
 }
