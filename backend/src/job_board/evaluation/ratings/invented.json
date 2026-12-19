@@ -398,6 +398,20 @@
       "label": 1,
       "why": "A student's summer job.",
       "stated_workplace": "remote"
+    },
+    {
+      "title": "Senior Backend Engineer, Ruby",
+      "company_name": "Saltwick Archives",
+      "location": "Remote, United States",
+      "content_html": "<p>Saltwick Archives keeps old newspapers online. Our first service was Ruby, and you would replace the last of it with Python.</p><p>Remote, $200,000 to $225,000.</p><ul><li>Python and PostgreSQL in production</li><li>No Ruby needed: a colleague knows the old code</li></ul>",
+      "pasted": true,
+      "label": 4,
+      "why": "They found it themselves. The title says Ruby, which they do not know, but the work is Python, a level down.",
+      "stated_workplace": "remote",
+      "stated_pay": {
+        "low": 200000,
+        "high": 225000
+      }
     }
   ]
 }

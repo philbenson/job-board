@@ -15,7 +15,8 @@ from job_board.evaluation.ratings.labeled_set import (
     read_labeled_set,
 )
 from job_board.scoring.batch import text_to_rate
-from job_board.title_filters.checks import PostingHead
+from job_board.scoring.selection import drops_among
+from job_board.title_filters.checks import Drop, PostingHead, Seeker
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -129,6 +130,7 @@ def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() 
             "posting 2: stated_pay.low: Input should be greater than or equal to 1",
         ),
         ({"stated_pay": {"low": 2}}, "posting 2: stated_pay.high: Field required"),
+        ({"pasted": "yes"}, "posting 2: pasted: Input should be a valid boolean"),
         ({"lable": 4}, "posting 2: lable: Extra inputs are not permitted"),
     ],
 )
@@ -225,3 +227,10 @@ def test_the_invented_set_is_one_made_up_person_and_says_its_labels_measure_nobo
     assert "measure nothing about a real person" in labeled.about
     assert {each.label for each in labeled.postings} == {1, 2, 3, 4, 5}
     assert all(each.why for each in labeled.postings)
+
+
+def test_the_invented_set_holds_a_pasted_posting_whose_title_would_be_dropped() -> None:
+    labeled = read_labeled_set(INVENTED)
+    [pasted] = [each for each in labeled.postings if each.pasted]
+    seeker = Seeker(labeled.profile, labeled.own_words)
+    assert drops_among(seeker, [pasted.as_head(1)]) == {1: Drop("language", "Ruby")}

@@ -26,9 +26,8 @@ from job_board.scoring.batch import text_to_rate
 from job_board.scoring.graph import NoRating, rate
 from job_board.scoring.model import Rating, RatingModel
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import drops_among, within_search
+from job_board.scoring.selection import judged
 from job_board.searches.search import Outside
-from job_board.title_filters.checks import Seeker
 
 # One failure may pass; this many together will not, and each could take the whole timeout.
 FAILURES_IN_A_ROW = 3
@@ -43,13 +42,15 @@ log = logging.getLogger(__name__)
 
 def _left_out(labeled: LabeledSet) -> dict[int, str]:
     """The postings the service would never send to the model, by number, each with why."""
-    seeker = Seeker(labeled.profile, labeled.own_words)
     reasons: dict[int, str] = {}
     for number, posting in labeled.numbered:
-        inside, outside = within_search(labeled.profile, [posting.as_head(number)])
-        for reason in outside:
+        # One at a time, since what the search leaves out is counted and not named.
+        head = [posting.as_head(number)]
+        pasted, others = (head, []) if posting.pasted else ([], head)
+        found = judged(labeled.profile, labeled.own_words, pasted=pasted, others=others)
+        for reason in found.outside:
             reasons[number] = _OUTSIDE[reason]
-        for drop in drops_among(seeker, inside).values():
+        for drop in found.drops.values():
             reasons[number] = f'{drop.kind}: "{drop.word}"'
     return reasons
 

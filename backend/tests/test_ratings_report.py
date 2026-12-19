@@ -150,6 +150,23 @@ def test_postings_left_out_before_any_rating_are_named_with_their_labels() -> No
     ]
 
 
+def test_a_posting_the_person_pasted_is_rated_whatever_its_title_and_place() -> None:
+    sales = {"label": 4, "title": "Sales Manager"}
+    retail = {"label": 1, "title": "Retail Backend Developer"}
+    plan = Plan(
+        labeled(
+            sales,
+            {**sales, "pasted": True},
+            retail,
+            {**retail, "pasted": True},
+            {"label": 2, "pasted": False},
+            filter_words={"words": ["retail"]},
+        )
+    )
+    assert plan.to_rate == [2, 4, 5]
+    assert plan.left_out.keys() == {1, 3}
+
+
 def test_the_furthest_postings_come_first_with_both_reasons() -> None:
     plan = Plan(
         labeled(

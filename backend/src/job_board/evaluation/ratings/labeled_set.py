@@ -1,9 +1,10 @@
 """The file of labeled postings: its shape, its faults, and where it may be kept.
 
-A posting holds what the postings table would, under the same names, and the
-person's label. The columns a source can leave empty and that say the most,
-the place and the description, must be there even when they are null, so a name
-mistyped is a fault and never a posting rated without its description.
+A posting holds what the postings table would, under the same names, whether the
+person pasted its link, and their label. The columns a source can leave empty
+and that say the most, the place and the description, must be there even when
+they are null, so a name mistyped is a fault and never a posting rated without
+its description.
 
 The whole file is checked before anything is sent, and every fault in it is
 named at once, with its posting's number, counted from 1.
@@ -73,6 +74,8 @@ class LabeledPosting(_Strict):
     workplace: Workplace | None = None
     pay_summary: str | None = None
     content_html: str | None
+    # True for a job the person added by its link, which is rated whatever its title and place.
+    pasted: bool = False
     label: Annotated[int, Field(ge=MIN_SCORE, le=MAX_SCORE)]
     why: str | None = None
     # What a reader of the posting finds there, to hold the rating's own reading to.
