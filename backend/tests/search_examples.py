@@ -424,7 +424,12 @@ CITIES = (
         "Philadelphia, PA",
         near=("Philadelphia, NJ", "Philadelphia, DE"),
         untold=("Camden, NJ", "Wilmington, DE", "Newark, DE"),
-        elsewhere=("Newark, NJ",),
+        elsewhere=(
+            "Newark, NJ",
+            # Cities of Germany, whose code is Delaware's.
+            *("Düsseldorf, DE", "Dusseldorf, DE", "Bonn, DE", "Leipzig, DE", "Dresden, DE"),
+            *("Nuremberg, DE", "Nürnberg, DE", "Hannover, DE"),
+        ),
     ),
     City("Louisville, KY", untold=("Jeffersonville, IN",), elsewhere=("Indianapolis, IN",)),
     City("Omaha, NE", untold=("Council Bluffs, IA",), elsewhere=("Des Moines, IA",)),
@@ -437,7 +442,13 @@ CITIES = (
         elsewhere=("Louisville, KY", "Indianapolis, IN"),
     ),
     City("Covington, KY", near=("Covington, KY",), untold=("Cincinnati, OH",)),
-    City("Memphis, TN", near=("Memphis, MS", "West Memphis, AR"), untold=("Southaven, MS",)),
+    City(
+        "Memphis, TN",
+        near=("Memphis, MS", "West Memphis, AR"),
+        untold=("Southaven, MS",),
+        # Cities of Argentina, whose code is Arkansas's.
+        elsewhere=("Rosario, AR", "Mendoza, AR"),
+    ),
     City(
         "Charlotte, NC",
         near=("Charlotte, SC",),
@@ -556,6 +567,28 @@ CITIES = (
         elsewhere=("Haifa, Israel", "Chicago, IL"),
     ),
     City("Herzliya", near=("Tel Aviv, Israel", "Ra'anana, Israel"), elsewhere=("Jerusalem",)),
+    City(
+        "Cologne",  # with the two cities beside it
+        near=("Köln, DE", "Düsseldorf, Germany", "Dusseldorf, DE", "Bonn, Germany"),
+        untold=("Leverkusen, Germany", "Germany"),
+        elsewhere=("Leipzig, Germany", "Frankfurt, Germany"),
+    ),
+    City("Düsseldorf", near=("Cologne, Germany", "Düsseldorf"), elsewhere=("Berlin, Germany",)),
+    City(
+        "Leipzig, Germany",
+        near=("Leipzig", "Leipzig, DE"),
+        untold=("Halle, Germany",),
+        elsewhere=("Dresden, Germany",),
+    ),
+    City(
+        "Rosario, Argentina",
+        near=("Rosario", "Rosario, AR"),
+        elsewhere=("Mendoza, Argentina", "Buenos Aires, Argentina"),
+    ),
+    # A city of India and one of Japan.
+    City("Kochi", near=("Kochi, India", "Kochi, Japan"), elsewhere=("Tokyo, Japan",)),
+    City("Kochi, Japan", near=("Kochi",), elsewhere=("Kochi, India", "Kochi, IN")),
+    City("Kochi, India", near=("Kochi", "Kochi, IN"), elsewhere=("Kochi, Japan",)),
     City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City("Kansas City, MO", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
     City(

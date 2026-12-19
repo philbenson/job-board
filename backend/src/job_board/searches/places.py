@@ -35,7 +35,8 @@ What this misses:
 - A city the person typed that ``place_names`` does not know is compared by its
   name alone unless they typed its state or listed states they can work from.
 - Abroad, a country's regions read as the country, and a town not listed there
-  as anywhere in it.
+  as anywhere in it. Beside a code that is a state's too, such a town may be in
+  either: "Walldorf, DE" is kept for a person in Germany and one in Delaware.
 - A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
   limit given only in the posting's description.
 - "US, CA" reads as California, never as the United States and Canada.

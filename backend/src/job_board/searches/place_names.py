@@ -262,7 +262,12 @@ COUNTRIES = (
         ("nl",),  # Nuevo León
     ),
     Country("BR", "latin america", ("brazil", "brasil"), ("sao paulo", "rio de janeiro")),
-    Country("AR", "latin america", ("argentina",), ("buenos aires", "cordoba")),
+    Country(
+        "AR",
+        "latin america",
+        ("argentina",),
+        ("buenos aires", "cordoba", "rosario", "mendoza"),
+    ),
     Country("CO", "latin america", ("colombia",), ("bogota", "medellin"), ("dc",)),
     Country("CL", "latin america", ("chile",), ("santiago",)),
     Country("PE", "latin america", ("peru",), ("lima",)),
@@ -286,7 +291,10 @@ COUNTRIES = (
         "DE",
         "europe",
         ("germany", "deutschland"),
-        ("berlin", "munich", "hamburg", "frankfurt", "cologne", "stuttgart"),
+        (
+            *("berlin", "munich", "hamburg", "frankfurt", "cologne", "stuttgart"),
+            *("leipzig", "dresden", "nuremberg", "hannover"),
+        ),
         ("be",),
     ),
     Country(
@@ -377,7 +385,7 @@ COUNTRIES = (
     Country("PH", "asia pacific", ("philippines",), ("manila", "makati", "cebu")),
     Country("TH", "asia pacific", ("thailand",), ("bangkok",)),
     Country("VN", "asia pacific", ("vietnam",), ("hanoi", "ho chi minh city"), ("sg",)),
-    Country("JP", "asia pacific", ("japan",), ("tokyo", "osaka")),
+    Country("JP", "asia pacific", ("japan",), ("tokyo", "osaka", "kochi")),
     Country("KR", "asia pacific", ("south korea", "korea"), ("seoul",)),
     Country("CN", "asia pacific", ("china",), ("beijing", "shanghai", "shenzhen")),
     Country("HK", "asia pacific", ("hong kong",)),
@@ -396,6 +404,9 @@ COUNTRIES = (
 OTHER_NAMES: Mapping[str, str] = {
     "munchen": "munich",
     "koln": "cologne",
+    "dusseldorf": "cologne",
+    "bonn": "cologne",
+    "nurnberg": "nuremberg",
     "lisboa": "lisbon",
     "milano": "milan",
     "roma": "rome",
