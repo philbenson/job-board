@@ -107,7 +107,7 @@ function box(): HTMLTextAreaElement {
 }
 
 function save(): HTMLElement {
-  return screen.getByRole('button', { name: 'Save' })
+  return screen.getByRole('button', { name: 'Save text' })
 }
 
 function status(): HTMLElement {

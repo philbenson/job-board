@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { composed, lengthOf, repeatKey } from './profileText.ts'
+import { useUnadded } from './unadded.ts'
 
 // Where focus goes after the last item is removed.
 const INPUT = Symbol('the input')
@@ -60,6 +61,7 @@ export function TextListEditor({
   const removeButtons = useRef(new Map<string, HTMLButtonElement>())
   const input = useRef<HTMLInputElement>(null)
   const inputId = useId()
+  useUnadded(composed(draft) === '' ? null : inputLabel)
 
   useEffect(() => {
     const target = focusNext.current

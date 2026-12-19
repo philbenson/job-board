@@ -17,6 +17,7 @@ import {
 } from '../api/links.ts'
 import { withToken } from '../api/withToken.ts'
 import { Facts } from './Facts.tsx'
+import { focusHere } from './focusHere.ts'
 import { scoreFacts } from './scoreText.ts'
 import { isWebAddress } from './webAddress.ts'
 
@@ -68,10 +69,13 @@ const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string>
  * named by its source, board and number.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. While a request
- * runs the buttons are held with aria-disabled rather than disabled, which
- * would drop keyboard focus to the page, and their handlers do nothing. When
- * a button that held focus leaves the page, focus goes to the heading.
+ * say, so a screen reader hears each change of their words. A failed removal
+ * and a failed read have a line each, since they often come together, and a
+ * change to one must not hide or repeat the other. While a request runs the
+ * buttons are held with aria-disabled rather than disabled, which would drop
+ * keyboard focus to the page, and their handlers do nothing. When a button
+ * that held focus leaves the page, focus goes to the heading. A refused add
+ * puts focus back in the input, unless the person has left the form.
  */
 export function LinksPanel() {
   const { getToken } = useAuth()
@@ -85,7 +89,9 @@ export function LinksPanel() {
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
   const [addProblem, setAddProblem] = useState('')
-  const [removeProblem, setRemoveProblem] = useState('')
+  // The link the last removal failed for, said while that job is listed: a
+  // removal no answer came to may have been made, and a later list shows it.
+  const [notRemoved, setNotRemoved] = useState<number | null>(null)
   const headingId = useId()
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -153,12 +159,13 @@ export function LinksPanel() {
 
   const add = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
+    const form = event.currentTarget
     const signal = lifetime.current?.signal
     if (signal === undefined || busy !== null) {
       return
     }
     setStatus('')
-    setRemoveProblem('')
+    setNotRemoved(null)
     if (address.trim() === '') {
       setAddProblem(NOTHING_PASTED)
       addressInput.current?.focus()
@@ -181,7 +188,9 @@ export function LinksPanel() {
     if (outcome === 'unavailable' || 'refused' in outcome) {
       setStatus('')
       setAddProblem(outcome === 'unavailable' ? ADD_FAILED : outcome.refused)
-      addressInput.current?.focus()
+      if (focusHere(form)) {
+        addressInput.current?.focus()
+      }
       return
     }
     const { link, added } = outcome
@@ -199,7 +208,7 @@ export function LinksPanel() {
     setBusy('removing')
     setStatus(REMOVING)
     setAddProblem('')
-    setRemoveProblem('')
+    setNotRemoved(null)
     const button = document.activeElement
     const outcome: LinkRemoval | 'aborted' = await withToken(
       getToken,
@@ -214,7 +223,7 @@ export function LinksPanel() {
     setBusy(null)
     if (outcome === 'unavailable') {
       setStatus('')
-      setRemoveProblem(REMOVE_FAILED)
+      setNotRemoved(link.id)
       return
     }
     setStatus(REMOVED)
@@ -227,9 +236,10 @@ export function LinksPanel() {
   }
 
   const held = busy !== null
-  let problem = removeProblem
+  const removeFailed = links?.some(({ id }) => id === notRemoved) ?? false
+  let readProblem = ''
   if (failed) {
-    problem = links === null ? NOT_LOADED : NOT_REFRESHED
+    readProblem = links === null ? NOT_LOADED : NOT_REFRESHED
   }
 
   return (
@@ -273,7 +283,8 @@ export function LinksPanel() {
         </p>
       </form>
       <p role="status">{reading === null || busy !== null ? status : LOADING}</p>
-      <p role="alert">{problem}</p>
+      <p role="alert">{removeFailed ? REMOVE_FAILED : ''}</p>
+      <p role="alert">{readProblem}</p>
       {(failed || reading === 'retry') && (
         <button
           ref={retryButton}
@@ -281,7 +292,7 @@ export function LinksPanel() {
           aria-disabled={reading !== null}
           onClick={retry}
         >
-          Retry
+          Retry <span className="visually-hidden">links</span>
         </button>
       )}
       {links !== null &&
@@ -350,13 +361,22 @@ function LinkItem({
       <button
         type="button"
         aria-disabled={held}
-        aria-label={`Remove ${posting === null ? numberedName(link) : `${posting.title}, ${posting.company}`}`}
+        aria-label={`Remove ${spokenName(link)}`}
         onClick={onRemove}
       >
         Remove
       </button>
     </li>
   )
+}
+
+// Title, company and place: one company may list a title in several places, and
+// a screen reader's list of buttons shows nothing but their names.
+function spokenName(link: Link): string {
+  const { posting } = link
+  return posting === null
+    ? numberedName(link)
+    : [posting.title, posting.company, posting.location].filter(Boolean).join(', ')
 }
 
 // What a job is called while no board has given its title.

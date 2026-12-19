@@ -23,8 +23,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.model_key.check import KeyChecker, get_key_checker
-from job_board.model_key.check_limits import CheckLimits
+from job_board.model_key.check import CHECK_MODEL, KeyChecker, get_key_checker
+from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
@@ -46,7 +46,7 @@ KEY_CHARACTERS = frozenset(chr(code) for code in range(0x21, 0x7F))
 REFUSALS: dict[RefusalReason, tuple[int, str]] = {
     "malformed": (422, "That does not look like an Anthropic API key."),
     "rejected": (422, "Anthropic did not accept that key."),
-    "not-permitted": (422, "That key cannot use the model this app runs."),
+    "not-permitted": (422, f"That key cannot use {CHECK_MODEL}, the model this app runs."),
     "unavailable": (
         503,
         "Anthropic did not confirm the key, so nothing was saved. Try again later; "
@@ -58,7 +58,8 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
     ),
     "too-many-checks": (
         429,
-        "You have checked too many keys in the last hour. Try again later.",
+        f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
+        "Try again later.",
     ),
 }
 
