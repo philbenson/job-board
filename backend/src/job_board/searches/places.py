@@ -15,6 +15,10 @@ open to that city's whole country, since boards write the team's city there as
 often as a limit. A posting its source marks as remote has "remote" beside every
 place it names; any other mark adds nothing.
 
+``near_an_office`` answers a narrower question for the rank of a lead: which
+places are in or around a city the person named. It uses the same reading, and
+gives nothing the benefit of the doubt: a place that cannot be read is not near.
+
 What this misses:
 
 - A city in the same metropolitan area as the person's is kept however far
@@ -33,7 +37,7 @@ What this misses:
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from job_board import company_names
@@ -313,3 +317,80 @@ def place_suits(
             if by_remote and section.remote_ok and _home_suits(home, section.states, offered):
                 return True
     return False
+
+
+@dataclass(frozen=True)
+class _City:
+    """One place typed as an office, as ``near_an_office`` looks for it.
+
+    ``names`` are what to look for in a name a posting gives that is not read;
+    every name of one set must be there. ``regions`` is where it then may lie.
+    """
+
+    places: Meanings
+    names: tuple[frozenset[str], ...]
+    regions: Meanings
+
+
+def _cities(section: Places) -> list[_City]:
+    found: list[_City] = []
+    for part in (part for office in section.offices for part in _CHOICE.split(office.city)):
+        offer = _offer(part)
+        places = tuple(place for meanings in offer.places for place in _city(meanings))
+        areas = tuple(place for place in places if place.charted)
+        if offer.unread and not areas:
+            # A town ``NAMES`` lacks. Beside a country it reads as the country,
+            # and "Reading, UK" is not anywhere in it, so its name decides.
+            regions = tuple(replace(place, city=None) for place in places)
+            found.append(_City((), (offer.unread,), regions))
+            continue
+        # "Portland, oregon" is the area's name here, and "Portland" a board's.
+        own = {str(area.city).partition(",")[0] for area in areas}
+        typed = folded(_STEP.split(part, maxsplit=1)[0])  # "Brooklyn" of "Brooklyn, NY"
+        names = tuple(frozenset({name}) for name in {typed, *own} if name)
+        states = tuple(Place(area.country, state) for area in areas for state in _states(area))
+        found.append(_City(places, names, states))
+    return found
+
+
+def _is_in(wanted: Place, offered: Place) -> bool:
+    """Whether ``offered`` is the place asked for, or in the area, state or country asked for."""
+    if wanted.charted and offered.charted:
+        return (wanted.country, wanted.city) == (offered.country, offered.city)
+    return wanted == offered or _holds(wanted, offered)
+
+
+def _has_words(name: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+
+
+def _is_near(city: _City, offered: Offer) -> bool:
+    named = [place for meanings in offered.places for place in meanings]
+    if any(_is_in(place, other) for place in city.places for other in named):
+        return True
+    # "Boston Seaport, MA" is read as a town of its own: near by the city's
+    # name in it, unless the posting puts it in another state or country.
+    if not any(
+        all(any(_has_words(name, unread) for unread in offered.unread) for name in names)
+        for names in city.names
+    ):
+        return False
+    return (
+        not city.regions
+        or not named
+        or any(
+            region == other or _holds(region, other) or _holds(other, region)
+            for region in city.regions
+            for other in named
+        )
+    )
+
+
+def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
+    """Those of ``locations`` that name a city the person would go to, or its area."""
+    cities = _cities(section)
+    return [
+        location
+        for location in locations
+        if any(_is_near(city, offer) for offer in offers(location) for city in cities)
+    ]

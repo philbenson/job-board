@@ -3,9 +3,10 @@
 from typing import Any
 
 import pytest
+from search_examples import CITIES
 
 from job_board.profile_sections import Places
-from job_board.searches.places import place_suits
+from job_board.searches.places import near_an_office, place_suits
 
 
 def answer(
@@ -174,6 +175,22 @@ def test_keeps_a_place_that_suits_or_cannot_be_read(places: Places, location: st
 @pytest.mark.parametrize(("places", "location"), LEFT_OUT)
 def test_leaves_out_a_place_that_is_clearly_somewhere_else(places: Places, location: str) -> None:
     assert not place_suits(places, "Example Co", location)
+    # So no lead the search would leave out is ever marked as near.
+    assert near_an_office(places, [location]) == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "location", "kept"),
+    [
+        (city.typed, location, location not in city.elsewhere)
+        for city in CITIES
+        for location in (*city.near, *city.untold, *city.elsewhere)
+    ],
+)
+def test_the_search_keeps_what_the_table_the_rank_is_held_to_says(
+    typed: str, location: str, kept: bool
+) -> None:
+    assert place_suits(answer(typed), "Example Co", location) is kept
 
 
 @pytest.mark.parametrize(

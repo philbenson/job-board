@@ -3,6 +3,10 @@
 Every person, title and place here is invented, so this measures the rules
 against what they were written for. A saved day of real postings is the better
 test of what they miss.
+
+``CITIES`` is beside them: one table of cities as a person types them, which the
+search's tests and the rank's both read, so the two cannot come to read a place
+in two ways unseen.
 """
 
 from dataclasses import dataclass
@@ -318,3 +322,95 @@ EXAMPLES = {
     "back-end engineer": BACK_END_ENGINEER,
     "staff engineer": STAFF_ENGINEER,
 }
+
+
+@dataclass(frozen=True)
+class City:
+    """A city as a person typed it, and the places of postings as boards write them.
+
+    ``near`` is in or around it: the search keeps the posting and the rank marks
+    it near. ``untold`` may be, and the place does not say: the search keeps it
+    for the scorer to judge and the rank does not call it near. ``elsewhere`` is
+    left out of the search, and is not near.
+    """
+
+    typed: str
+    near: tuple[str, ...] = ()
+    untold: tuple[str, ...] = ()
+    elsewhere: tuple[str, ...] = ()
+
+
+CITIES = (
+    City(
+        "New York, NY",
+        near=(
+            "New York, NY",
+            "New York, New York, United States",
+            "New York",
+            "NYC",
+            "SF, NYC, Remote",
+            "Brooklyn, NY",
+            "Jersey City, NJ",
+            "Newark, NJ",
+            "Newark",
+        ),
+        # A source may send a country, a continent or several countries together.
+        untold=("Multiple Locations", "USA", "Canada; USA", "Yonkers, NY", "Springfield"),
+        elsewhere=(
+            "Buffalo, NY",
+            "New York Mills, MN",
+            "Remote, New York State, USA",
+            "Europe",
+            "Germany",
+            "France; Germany",
+        ),
+    ),
+    City(
+        "Boston, MA",
+        near=("Boston, Massachusetts", "Boston", "Cambridge, MA", "Boston Seaport, MA"),
+        untold=("Worcester, MA", "Massachusetts"),
+        elsewhere=("Denver, CO",),
+    ),
+    City(
+        "Boston, Massachusetts",
+        near=("Boston, MA", "Boston, Massachusetts"),
+        elsewhere=("New York, NY",),
+    ),
+    City(
+        "Brooklyn, NY",
+        near=("Brooklyn, NY", "New York, NY", "Brooklyn Navy Yard, NY"),
+        elsewhere=("Brooklyn Park, MN",),
+    ),
+    City("Chicago, Illinois", near=("Chicago, IL", "Evanston, IL"), untold=("Naperville, IL",)),
+    City(
+        "London, UK",
+        near=("London, United Kingdom", "London, England, UK", "Shoreditch, London"),
+        untold=("United Kingdom", "Europe"),
+        elsewhere=("New London, CT", "Germany"),
+    ),
+    City("Berlin", near=("Berlin, Germany",), untold=("Germany", "Europe", "France; Germany")),
+    City(
+        "Washington",
+        near=("Washington, DC", "Washington, D.C.", "Arlington, VA"),
+        elsewhere=("Seattle, Washington", "Remote - Washington State"),
+    ),
+    City("SF", near=("San Francisco, CA", "Palo Alto, CA"), elsewhere=("Seattle, WA",)),
+    City("Montreal", near=("Montréal, QC",), elsewhere=("Toronto, ON",)),
+    City("St. Louis", near=("Saint Louis, MO", "St. Louis, MO"), elsewhere=("Austin, TX",)),
+    City("Kansas City, KS", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
+    City("Kansas City, MO", near=("Kansas City, MO", "Kansas City, KS", "Kansas City")),
+    City(
+        "NY",  # a state's two letters typed as a city
+        near=("New York, NY",),
+        elsewhere=("Boston, MA",),
+    ),
+    City("Reading, UK", near=("Reading, United Kingdom",), elsewhere=("Reading, PA",)),
+    City(
+        "Asheville, NC",  # a town the list of names lacks
+        near=("Asheville, NC", "Asheville", "Asheville, North Carolina"),
+        untold=("Black Mountain, NC",),
+        elsewhere=("Asheville, OH", "Boston, MA"),
+    ),
+    City("Winston-Salem", near=("Winston-Salem, NC", "Winston-Salem"), untold=("Salem, OR",)),
+    City("Portland, OR", near=("Portland Campus", "Portland"), elsewhere=("Portland, ME",)),
+)

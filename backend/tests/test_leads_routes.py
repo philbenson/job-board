@@ -159,6 +159,19 @@ async def leads_for(planted: Planted, reader: Reader) -> dict[str, Any]:
     return body
 
 
+def answered_places(*cities: str, moving_for: tuple[str, ...] = ()) -> dict[str, Any]:
+    """A profile that answers the question about places alone."""
+    return {
+        "places": {
+            "remote_ok": True,
+            "offices": [{"city": city, "days_a_week": 3} for city in cities],
+            "states": [],
+            "will_relocate": False,
+            "relocate_for": list(moving_for),
+        }
+    }
+
+
 def ranked(body: dict[str, Any]) -> list[tuple[int, int, str]]:
     return [(lead["posting_id"], lead["score"], lead["reason"]) for lead in body["leads"]]
 
@@ -271,15 +284,8 @@ async def test_an_old_score_takes_its_place_among_new_ratings(planted: Planted) 
 
 
 async def test_ranks_by_the_persons_own_pay_and_places(planted: Planted) -> None:
-    places = {
-        "remote_ok": True,
-        "offices": [{"city": "Fairview", "days_a_week": 3}],
-        "states": [],
-        "will_relocate": False,
-        "relocate_for": [],
-    }
     paid_for = planted.person({"pay": {"floor_usd": 100_000, "ask_usd": 140_000}})
-    placed = planted.person({"places": places})
+    placed = planted.person(answered_places("Fairview"))
     high_pay = planted.posting(location="Lakeside, OH")
     near = planted.posting(location="Fairview, OH")
     for reader in (paid_for, placed):
@@ -289,6 +295,24 @@ async def test_ranks_by_the_persons_own_pay_and_places(planted: Planted) -> None
     for reader, best_first in ((paid_for, [high_pay, near]), (placed, [near, high_pay])):
         body = await leads_for(planted, reader)
         assert [lead["posting_id"] for lead in body["leads"]] == best_first
+
+
+@pytest.mark.parametrize(
+    ("typed", "location"),
+    [("Boston, MA", "Boston, Massachusetts"), ("New York", "Brooklyn, NY")],
+)
+async def test_an_office_in_or_around_the_persons_city_ranks_above_one_elsewhere(
+    planted: Planted, typed: str, location: str
+) -> None:
+    reader = planted.person(answered_places(typed))
+    near = planted.posting(title="Staff Engineer", location=location)
+    elsewhere = planted.posting(title="Platform Engineer", location="Denver, CO")
+    for posting in (near, elsewhere):
+        planted.score(reader, posting, fit=50, workplace="hybrid")
+
+    body = await leads_for(planted, reader)
+
+    assert [lead["posting_id"] for lead in body["leads"]] == [near, elsewhere]
 
 
 async def test_a_persons_weights_order_their_own_leads_and_nobody_elses(planted: Planted) -> None:
@@ -378,14 +402,7 @@ async def test_shows_the_job_boards_own_workplace_or_else_the_ratings(
 async def test_a_rating_read_from_a_closed_copy_keeps_the_open_ones_place_and_date(
     planted: Planted,
 ) -> None:
-    places = {
-        "remote_ok": True,
-        "offices": [{"city": "Fairview", "days_a_week": 3}],
-        "states": [],
-        "will_relocate": False,
-        "relocate_for": [],
-    }
-    reader = planted.person({"places": places})
+    reader = planted.person(answered_places("Fairview"))
     rated = planted.posting(board="first", workplace="on-site", closed=True)
     shown = planted.posting(board="second", workplace="remote", published=LATER)
     planted.score(reader, rated, fit=50, workplace="on-site", office_days=5, posted_pay_high=1000)

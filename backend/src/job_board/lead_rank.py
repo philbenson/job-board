@@ -12,14 +12,17 @@ application scores, and no pay or newness makes up for either.
   before the fit was asked for.
 - Newness: halves every 14 days from the day the posting was first published.
 - Pay: the top of the posted range against the person's floor and ask.
-- Place: whether the work is remote, or else whether the office is in a city
-  the person named, less a little for each day a week in it.
+- Place: whether the work is remote, or else whether the office is in or around
+  a city the person named, less a little for each day a week in it.
 
-Nearness is judged by the city's name alone, without the metropolitan areas a
-person's search reads (see ``job_board.searches.places``). That misses a suburb
-or the next town over, another spelling or a short form of the name, and it
-takes two cities of one name, or a longer name that holds the shorter one as a
-whole word, for the same place.
+Whether an office is near is read by ``job_board.searches.places``, the same
+code the search uses, and comes in as the list of locations that are. A listed
+city stands for its whole metropolitan area, so a suburb on the list is marked
+as the city is. What that misses: a suburb or small town the list lacks is
+elsewhere, and so is a posting that names only a state or a country; two cities
+of one name are both near unless the person typed the state; and a listed name
+is read as its city even beside another state, so "Newark, DE" counts as New
+York.
 
 A lead may show an open posting while its rating was read from another copy of
 the same job, closed or gone stale since (see ``job_board.duplicates``). Then
@@ -28,21 +31,23 @@ come from the open posting shown, and the fit, the posted pay, the office days
 and the workplace used when the board gives none come from the rating, so from
 the copy it read.
 
-Every amount, city and company comes from the person's own profile and goes in
-as a bound value.
+Every amount and company comes from the person's own profile, and every location
+from their leads. All go in as bound values.
 """
 
-import re
-from collections.abc import Sequence
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Numeric, and_, case, cast, func, literal
+from sqlalchemy import ColumnElement, Numeric, Text, and_, any_, case, cast, func, literal
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.lead_weights import LeadWeights
 from job_board.models import Posting, Score
 from job_board.profile_sections import DAYS_ON_SITE, Pay, Places
 from job_board.scoring.model import MIN_SCORE
+from job_board.searches.places import near_an_office
 
 Mark = ColumnElement[Decimal]
 
@@ -64,7 +69,7 @@ AT_THE_FLOOR = _mark("0")
 PAY_UNKNOWN = _mark("0.4")
 
 # Place. The first three are where an office starts, before its days.
-IN_A_NAMED_CITY = _mark("0.8")
+NEAR_A_NAMED_CITY = _mark("0.8")
 WOULD_MOVE = _mark("0.4")
 ELSEWHERE = _mark("0.2")
 LOST_A_DAY = _mark("0.05")
@@ -109,12 +114,19 @@ def _pay(wanted: Pay | None) -> Mark:
     )
 
 
-def _names_a_city(cities: Sequence[str]) -> ColumnElement[bool]:
-    """Whether the posting's location holds one of the cities, as whole words in any case."""
-    # Each word escaped, so a city is only ever text. Any run of spaces may
-    # stand between two words.
-    names = [r"\s+".join(re.escape(word) for word in city.split()) for city in cities]
-    return Posting.location.regexp_match(rf"(?<!\w)(?:{'|'.join(names)})(?!\w)", flags="i")
+@dataclass(frozen=True)
+class PlacesRead:
+    """A person's answer about places, and which places of their leads it reaches.
+
+    Printed, it shows none of them, so no log or error says where a person lives.
+    """
+
+    answer: Places = field(repr=False)
+    near: list[str] = field(repr=False)  # the locations in or around a city they named
+
+
+def places_read(answer: Places, locations: Iterable[str]) -> PlacesRead:
+    return PlacesRead(answer, near=near_an_office(answer, locations))
 
 
 def _would_move(places: Places) -> ColumnElement[bool]:
@@ -123,12 +135,13 @@ def _would_move(places: Places) -> ColumnElement[bool]:
     return func.lower(Posting.company).in_([company.lower() for company in places.relocate_for])
 
 
-def _place(places: Places | None) -> Mark:
+def _place(places: PlacesRead | None) -> Mark:
     if places is None:
         return PLACE_UNKNOWN
     start = case(
-        *([(_names_a_city(cities), IN_A_NAMED_CITY)] if (cities := _cities(places)) else []),
-        (_would_move(places), WOULD_MOVE),
+        # One bound array, so a long list meets no limit on bound values.
+        (Posting.location == any_(literal(places.near, ARRAY(Text))), NEAR_A_NAMED_CITY),
+        (_would_move(places.answer), WOULD_MOVE),
         else_=ELSEWHERE,
     )
     days = func.coalesce(
@@ -136,7 +149,7 @@ def _place(places: Places | None) -> Mark:
     )
     stated = func.coalesce(Posting.location.regexp_match(r"\S"), False)
     return case(
-        (WORKPLACE == "remote", REMOTE if places.remote_ok else PLACE_UNKNOWN),
+        (WORKPLACE == "remote", REMOTE if places.answer.remote_ok else PLACE_UNKNOWN),
         (
             and_(WORKPLACE.is_not(None), stated),
             # Five days somewhere else would come to less than nothing.
@@ -146,12 +159,8 @@ def _place(places: Places | None) -> Mark:
     )
 
 
-def _cities(places: Places) -> list[str]:
-    return [office.city for office in places.offices]
-
-
 def lead_rank(
-    weights: LeadWeights, *, pay: Pay | None, places: Places | None, now: datetime
+    weights: LeadWeights, *, pay: Pay | None, places: PlacesRead | None, now: datetime
 ) -> Mark:
     """A lead's rank from 0 to 100, not rounded, over ``postings`` joined to ``scores``."""
     weighed = (

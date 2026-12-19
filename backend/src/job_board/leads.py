@@ -13,8 +13,10 @@ published, undated ones after every dated one, then newest first seen, then
 the highest id. One clock is read per request, so every lead is as old as that
 moment makes it.
 
-The rank judges whether an office is near by the name of its city, not by
-distance, and ``lead_rank`` says what that misses.
+Which offices are near is worked out first, from the places of the person's
+leads, and handed to the one statement that ranks them. A posting whose place
+changes between the two reads is ranked as elsewhere that once. ``lead_rank``
+says what judging by a list of cities misses.
 """
 
 import logging
@@ -29,10 +31,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.duplicates import leads_of
-from job_board.lead_rank import WORKPLACE, lead_rank
+from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
 from job_board.scoring.model import Workplace
 
@@ -148,6 +151,24 @@ async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
         return Profile()
 
 
+async def _places_of(
+    session: AsyncSession, person_id: int, answer: Places | None
+) -> PlacesRead | None:
+    """The person's answer about places, read against every location their leads give."""
+    if answer is None:
+        return None
+    if not answer.offices:  # none of them can be near, so none is read
+        return places_read(answer, ())
+    mine = leads_of(person_id)
+    locations = await session.scalars(
+        select(Posting.location)
+        .join(mine, mine.c.posting_id == Posting.id)
+        .where(Posting.location.is_not(None))
+        .distinct()
+    )
+    return places_read(answer, [location for location in locations if location is not None])
+
+
 @router.get("/leads", responses=SIGN_IN_REQUIRED)
 async def read_leads(
     person: Annotated[Person, Depends(current_person)],
@@ -156,7 +177,8 @@ async def read_leads(
     """The signed-in person's leads: open postings with a rating for them, best first."""
     profile = await _profile_of(session, person.id)
     weights = await weights_of(session, person.id)
-    rank = lead_rank(weights, pay=profile.pay, places=profile.places, now=datetime.now(UTC))
+    places = await _places_of(session, person.id, profile.places)
+    rank = lead_rank(weights, pay=profile.pay, places=places, now=datetime.now(UTC))
     rows = await session.execute(leads_statement(person.id, rank))
     found = rows.all()
     return Leads(
