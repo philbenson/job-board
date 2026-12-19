@@ -61,7 +61,7 @@ BATCH_SIZE = 25  # postings rated per person per run, which bounds what one run 
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
-# The model's own time limit, and a margin to record the answer and let go of the lock.
+# The limit on one whole request, and a margin to record the answer and let go of the lock.
 TIME_FOR_ONE_RATING = TIMEOUT_SECONDS + 15
 
 log = logging.getLogger(__name__)
@@ -248,7 +248,7 @@ async def _rate_batch(
         text = text_to_rate(posting)
         try:
             rating = await rate(model, profile, text)
-        except anthropic.APIError as error:
+        except (anthropic.APIError, TimeoutError) as error:
             reason, failure = failure_reason(error)
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.sealed_key, failure)

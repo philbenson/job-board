@@ -24,6 +24,8 @@ from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.evaluation.command import EXIT_FINISHED, EXIT_REFUSED, EXIT_STOPPED, main
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import INVENTED, read_labeled_set
+from job_board.scoring import graph
+from job_board.scoring import model as scoring_model
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.model import Rating, RatingModel, anthropic_model
 from job_board.scoring.profile_text import profile_text
@@ -237,6 +239,39 @@ def test_a_failed_request_leaves_the_next_posting_to_be_rated_and_exits_1(
     assert "Tokens: 30 read (0 of them from the cache), 30 written" in printed
     assert "posting 1: the request failed: server-error" in caplog.messages
     assert "quoting" not in caplog.text
+
+
+def test_a_rating_longer_than_the_service_allows_one_is_a_failed_request(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 0.2)
+    asked: list[LanguageModelInput] = []
+
+    async def slow_at_first(messages: LanguageModelInput) -> Rating:
+        asked.append(messages)
+        if len(asked) == 1:
+            await asyncio.sleep(1)
+        return three(len(asked))
+
+    path = labels_file(tmp_path, 3, 3)
+    code = main(["ratings", path], rating_model_factory=lambda key: RunnableLambda(slow_at_first))
+    assert (code, len(asked)) == (EXIT_STOPPED, 2)
+    printed = " ".join(capsys.readouterr().out.split())
+    assert "2 calls planned, 1 rated" in printed
+    assert "request failed: 1 (1 timed-out)" in printed
+
+
+def test_a_connection_that_never_completes_is_told_from_a_slow_reply(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    silent_port: int,
+) -> None:
+    monkeypatch.setattr(scoring_model, "CONNECT_SECONDS", 0.5)
+    url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
+    factory = partial(anthropic_model, base_url=url, timeout=1.0)
+    assert main(["ratings", labels_file(tmp_path, 3)], rating_model_factory=factory) == EXIT_STOPPED
+    assert "request failed: 1 (1 connection-error)" in " ".join(capsys.readouterr().out.split())
 
 
 def test_answers_without_a_rating_are_no_failure_of_the_run(tmp_path: Path) -> None:

@@ -255,6 +255,13 @@ def timed_out() -> anthropic.APITimeoutError:
     )
 
 
+def never_connected() -> anthropic.APITimeoutError:
+    """The same error, raised as the client does when no connection was made in time."""
+    error = timed_out()
+    error.__cause__ = httpx2.ConnectTimeout("no connection")
+    return error
+
+
 def cut_off() -> AIMessage:
     return AIMessage("Saving your", response_metadata={"stop_reason": "max_tokens"})
 
@@ -713,6 +720,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         (status_error(500), "server-error"),
         (status_error(418), "refused"),
         (timed_out(), "timed-out"),
+        (never_connected(), "connection-error"),
         (cut_off(), "cut-off"),
         (declined(), "declined"),
         (AIMessage(""), "empty-reply"),
@@ -722,6 +730,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         "server-error",
         "refused",
         "timed-out",
+        "never-connected",
         "cut-off",
         "declined",
         "empty-reply",
