@@ -201,7 +201,7 @@ Two emails come soon after the first deployment, saying that the fetcher and dis
 
 Merge it to `main`, and wait for the web service before you run the workflow again. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
 
-1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **fetcher**, **infrastructure** and **public check** has finished and passed.
+1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **fetcher**, **infrastructure**, **blueprint** and **public check** has finished and passed.
 2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
 
    ```sh
@@ -212,7 +212,7 @@ If the first is true and Render still has not deployed a change it should have, 
 
 Do not start the workflow sooner. The functions could run new code on old tables, and the workflow's own run counts as a check on the commit, so a failed one can stop Render from deploying it.
 
-A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration.
+A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration. A rename is an addition and then a removal: add the new column first, in the ordinary order, and remove the old one this way.
 
 Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
 
