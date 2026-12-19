@@ -30,8 +30,9 @@ const NOT_REFRESHED = "Could not load the interviewer's latest saves. Reload the
  * count reads the profile again, and so does each return of the page into
  * view, a newer read aborting an older. A read hands every part its section
  * as now stored with the read's number, counted when it was sent, for the
- * part to take or, while it holds unsaved edits or a save, or when the read
- * was sent before its last save answered, to leave.
+ * part to take or, when it holds unsaved edits or the read was sent before its
+ * last save answered, to leave. A part with a save out settles which once that
+ * save has answered.
  *
  * A save replaces its whole section, so without the read on return a page
  * left open would save an old list over one saved elsewhere since. Two pages

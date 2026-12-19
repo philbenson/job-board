@@ -665,6 +665,13 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     return line as HTMLElement
   }
 
+  // What the part says: on its editors' notice line, then on its save's line.
+  function lines(heading: string): string[] {
+    return part(heading)
+      .getAllByRole('status')
+      .map((line) => line.textContent ?? '')
+  }
+
   it('reads the profile once for each new count, and not on its first load', async () => {
     const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Writer']))
     const { rerender } = render(<ProfilePanel saves={0} />)
@@ -692,7 +699,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
     expect(await dealBreakers.findByText('Gambling')).toBeInTheDocument()
     expect(dealBreakers.queryByText('Not answered yet.')).not.toBeInTheDocument()
-    expect(saveLine('Deal-breakers')).toHaveTextContent(/^$/)
+    expect(lines('Deal-breakers')).toEqual(['', ''])
   })
 
   function listed(heading: string, list: string): string[] {
@@ -739,7 +746,8 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
     rerender(<ProfilePanel saves={1} />)
 
-    expect(await part('Target titles').findByText(KEPT_YOURS)).toBe(saveLine('Target titles'))
+    expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer'])
     fetchMock.mockImplementation((url: string) =>
       answer(200, profileWith(url === '/api/profile' ? ['Designer', 'Analyst'] : ['Designer', 'Writer'])),
@@ -759,7 +767,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(saveLine('Target titles')).toHaveTextContent(/^$/)
+    expect(lines('Target titles')).toEqual(['', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer'])
   })
 
@@ -779,7 +787,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
     expect(await part('Target titles').findByText('Analyst')).toBeInTheDocument()
     expect(shownTitles()).toEqual(['Analyst'])
-    expect(saveLine('Target titles')).toHaveTextContent(/^$/)
+    expect(lines('Target titles')).toEqual(['', ''])
   })
 
   it('says nothing when a read brings back what the part last saved, while it holds newer edits', async () => {
@@ -798,7 +806,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(saveLine('Target titles')).toHaveTextContent(/^$/)
+    expect(lines('Target titles')).toEqual(['', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
   })
 
@@ -1028,7 +1036,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
       await showPage('visible')
 
       expect(shownTitles()).toEqual(['Designer', 'Editor'])
-      expect(saveLine('Target titles')).toHaveTextContent(KEPT_YOURS)
+      expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
     })
 
     it('says nothing when only a read on return fails', async () => {
@@ -1073,29 +1081,78 @@ describe('ProfilePanel, after a save made elsewhere', () => {
       expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument()
     })
 
-    it("keeps what a part's own save stored over a read made while it was out", async () => {
+    // Adds Writer to Designer and saves it, has a read bring `elsewhere` while
+    // the save is out, then answers the save.
+    async function saveAcrossARead(elsewhere: string[], answered: Response, edits = ['Writer']): Promise<void> {
       const save = heldReply()
       let count = 0
       stubProfileService(
         () => {
           count += 1
-          return answer(200, profileWith(count === 1 ? ['Designer'] : ['Analyst']))
+          return answer(200, profileWith(count === 1 ? ['Designer'] : elsewhere))
         },
         { '/profile/target-titles': save.reply },
       )
       const user = userEvent.setup()
       render(<ProfilePanel />)
       await loaded()
-      await addTitle(user, 'Writer')
+      for (const title of edits) {
+        await addTitle(user, title)
+      }
       await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
-
       await showPage('visible')
-
       expect(count).toBe(2)
+      expect(lines('Target titles')).toEqual(['', SAVING])
+      await act(async () => {
+        save.finish(answered)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
+    const failed = () => new Response('down', { status: 503 })
+    const refused = () =>
+      new Response(
+        JSON.stringify({
+          detail: [
+            {
+              loc: ['body', 'titles', 1],
+              msg: 'A target title cannot contain control characters',
+              type: 'target_title_control_character',
+              input: 'Writer',
+            },
+          ],
+        } satisfies SaveRefusalBody),
+        { status: 422 },
+      )
+
+    it.each([
+      ['failed', failed, NOT_SAVED],
+      ['was refused', refused, 'A target title cannot contain control characters: Writer'],
+    ])('says both that a save %s and that the section was saved elsewhere while it was out', async (_, answered, said) => {
+      await saveAcrossARead(['Analyst'], answered())
+
+      expect(lines('Target titles')).toEqual([KEPT_YOURS, said])
       expect(shownTitles()).toEqual(['Designer', 'Writer'])
-      expect(saveLine('Target titles')).toHaveTextContent(SAVING)
-      save.finish(new Response(JSON.stringify(profileWith(['Designer', 'Writer'])), { status: 200 }))
-      expect(await part('Target titles').findByText(SAVED)).toBe(saveLine('Target titles'))
+    })
+
+    it('says only that a save failed when the read made while it was out brought nothing new', async () => {
+      await saveAcrossARead(['Designer'], failed())
+
+      expect(lines('Target titles')).toEqual(['', NOT_SAVED])
+      expect(shownTitles()).toEqual(['Designer', 'Writer'])
+    })
+
+    it('shows a section saved elsewhere while a save of no edits was out, once that save fails', async () => {
+      await saveAcrossARead(['Analyst'], failed(), [])
+
+      expect(lines('Target titles')).toEqual(['', ''])
+      expect(shownTitles()).toEqual(['Analyst'])
+    })
+
+    it("keeps what a part's own save stored over a read made while it was out", async () => {
+      await saveAcrossARead(['Analyst'], new Response(JSON.stringify(profileWith(['Designer', 'Writer'])), { status: 200 }))
+
+      expect(lines('Target titles')).toEqual(['', SAVED])
       expect(shownTitles()).toEqual(['Designer', 'Writer'])
     })
 
