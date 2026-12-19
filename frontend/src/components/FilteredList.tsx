@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import type { FilteredPosting, FilteredPostings } from '../api/filters.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
@@ -51,7 +52,9 @@ export function FilteredList({
   )
 }
 
-function Reason({ posting, list }: { posting: FilteredPosting; list: string }) {
+// The return type is declared so that a kind the backend adds fails the type
+// check until it has its sentence here, and is never listed with no reason.
+function Reason({ posting, list }: { posting: FilteredPosting; list: string }): ReactElement {
   const word = <em>{posting.word}</em>
   switch (posting.kind) {
     case 'word':
