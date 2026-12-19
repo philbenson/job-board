@@ -301,7 +301,7 @@ function shareWords(typed: Typed, part: Part): string {
     return ''
   }
   const total = weights.fit + weights.newness + weights.pay + weights.place
-  return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the rank.`
+  return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the overall mark.`
 }
 
 function refusal({ message, part }: { message: string; part: Part | null }): string {

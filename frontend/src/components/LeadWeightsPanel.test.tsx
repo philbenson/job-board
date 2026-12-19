@@ -150,10 +150,10 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
 
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 39% of the rank\./)
-    expect(input('Newness')).toHaveAccessibleDescription(/About 28% of the rank\./)
-    expect(input('Pay')).toHaveAccessibleDescription(/About 17% of the rank\./)
-    expect(input('Place')).toHaveAccessibleDescription(/About 17% of the rank\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 39% of the overall mark\./)
+    expect(input('Newness')).toHaveAccessibleDescription(/About 28% of the overall mark\./)
+    expect(input('Pay')).toHaveAccessibleDescription(/About 17% of the overall mark\./)
+    expect(input('Place')).toHaveAccessibleDescription(/About 17% of the overall mark\./)
   })
 
   it('says beside the place weight that nearness is judged by name, and what that misses', async () => {
@@ -175,8 +175,8 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, 'Newness', '100')
 
-    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the rank\./)
-    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the rank\./)
+    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the overall mark\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the overall mark\./)
   })
 
   it.each([
@@ -190,7 +190,7 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, name, text)
 
-    expect(screen.queryByText(/of the rank/)).toBeNull()
+    expect(screen.queryByText(/of the overall mark/)).toBeNull()
   })
 
   it('gives no shares while every weight is 0', async () => {
@@ -198,11 +198,11 @@ describe('LeadWeightsPanel', () => {
     service({ reads: [stored({ fit: 5, newness: 0, pay: 0, place: 0 })] })
     render(<LeadWeightsPanel />)
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the rank\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the overall mark\./)
 
     await type(user, 'Fit', '0')
 
-    expect(screen.queryByText(/of the rank/)).toBeNull()
+    expect(screen.queryByText(/of the overall mark/)).toBeNull()
   })
 
   it('saves all four, shows them as stored, and tells the page', async () => {
