@@ -5,6 +5,7 @@ import {
   type LeadWeightsBody,
   type LeadWeightsRead,
   type LeadWeightsSave,
+  MAX_WEIGHT,
   type Part,
   saveLeadWeights,
   type Weights,
@@ -16,8 +17,6 @@ import { wholeNumberFrom } from './profileText.ts'
 // One limit for each exchange, Clerk's session token included, so a token
 // that never comes is no reply too.
 const EXCHANGE_TIMEOUT_MS = 5_000
-
-const MAX_WEIGHT = 100 // the backend's MAX_WEIGHT
 
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
