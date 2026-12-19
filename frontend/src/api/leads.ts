@@ -1,4 +1,5 @@
 import { askWithin } from './askWithin.ts'
+import { type Check, isDate, isFit, isScore, isText, orNull, wholeFrom } from './checks.ts'
 import type { paths } from './schema.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
@@ -20,10 +21,7 @@ export type LeadsRead = Loaded | 'unavailable' | 'aborted'
 // scored rows, so a reply slower than this is treated as no reply at all.
 const LEADS_TIMEOUT_MS = 5_000
 
-// The backend's scale, which it holds the score to.
-const LOWEST_SCORE = 1
-const HIGHEST_SCORE = 5
-const HIGHEST_FIT = 100
+// The top of the backend's scale for a rank.
 const HIGHEST_RANK = 100
 
 /** Each workplace the backend knows, as the page says it. */
@@ -32,8 +30,6 @@ export const WORKPLACE_NAMES: Record<Workplace, string> = {
   hybrid: 'Hybrid',
   'on-site': 'On site',
 }
-
-type Check = (value: unknown) => boolean
 
 // One check per field, keyed by the body's own field names, so a field the
 // backend adds or renames fails the type check here until it is checked.
@@ -45,10 +41,10 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   url: isText,
   source: isText,
   published_at: orNull(isDate),
-  score: wholeFrom(LOWEST_SCORE, HIGHEST_SCORE),
+  score: isScore,
   reason: isText,
   scored_at: isDate,
-  fit: orNull(wholeFrom(0, HIGHEST_FIT)),
+  fit: orNull(isFit),
   matches: orNull(isLines),
   gaps: orNull(isLines),
   pay_ask: orNull(Number.isInteger),
@@ -114,24 +110,6 @@ function isLead(value: unknown): value is Lead {
   )
 }
 
-function isText(value: unknown): boolean {
-  return typeof value === 'string'
-}
-
 function isLines(value: unknown): boolean {
   return Array.isArray(value) && value.every(isText)
-}
-
-function orNull(check: Check): Check {
-  return (value) => value === null || check(value)
-}
-
-function wholeFrom(lowest: number, highest: number): Check {
-  return (value) =>
-    Number.isInteger(value) && (value as number) >= lowest && (value as number) <= highest
-}
-
-// A date the page can format: text that parses as one.
-function isDate(value: unknown): boolean {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
 }

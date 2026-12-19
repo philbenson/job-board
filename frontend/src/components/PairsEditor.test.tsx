@@ -48,8 +48,8 @@ function Offices({
               }
         }
         itemFrom={(city, days) => {
-          const days_a_week = wholeNumberFrom(days)
-          return typeof days_a_week !== 'number'
+          const days_a_week = wholeNumberFrom(days, 1, 5)
+          return days_a_week === null
             ? { notice: 'Enter days a week as a whole number' }
             : { item: { city, days_a_week } }
         }}

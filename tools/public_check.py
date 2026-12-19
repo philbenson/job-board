@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Keep private names and personal contact details out of this public repository.
 
-Invariant: no tracked file, file path, commit message, commit identity or ref
-name names the private companion repository or carries a personal email
-address or phone number. The git hooks in .githooks run this on every local
+Invariant: no tracked file, file path, commit message, commit identity, ref name
+or annotated tag names the private companion repository or carries a personal
+email address or phone number. The git hooks in .githooks run this on every local
 commit and push, before the remote has anything, and the public-check workflow
 runs it over the whole history on every push.
 
@@ -348,6 +348,26 @@ def _check_messages(repository: Path, revisions: list[str], tally: Tally) -> Ite
         yield from scan_text(message, f"{label} message")
 
 
+def _check_tag(repository: Path, revision: str) -> Iterator[Finding]:
+    """The name, tagger and message of an annotated tag, and of any tag it points at.
+
+    Such a tag is an object of its own, which reading commits never shows. A
+    lightweight tag is only a name for a commit, and a branch is too, so for
+    those there is nothing to read here.
+    """
+    while _git(repository, "cat-file", "-t", revision).strip() == b"tag":
+        raw = _git(repository, "cat-file", "tag", revision).decode("utf-8", "replace")
+        header, _, message = raw.partition("\n\n")
+        lines = (line.partition(" ") for line in header.split("\n"))
+        fields = {key: value for key, _, value in lines}
+        label = f"tag {revision[:12]}"
+        for role, field in (("name", "tag"), ("tagger", "tagger")):
+            for finding in scan_text(fields.get(field, ""), label):
+                yield Finding(f"{label} {role}", finding.rule, finding.redacted)
+        yield from scan_text(message, f"{label} message")
+        revision = fields["object"]
+
+
 def _check_paths(repository: Path, revisions: list[str]) -> Iterator[Finding]:
     """Every path any commit in the revisions adds or changes, each once.
 
@@ -447,10 +467,10 @@ def check_pushed(remote: str, lines: Iterable[str], tally: Tally) -> Iterator[Fi
     """What a push would publish, as the pre-push hook describes it.
 
     Each line is ``<local ref> <local sha> <remote ref> <remote sha>``. A
-    deletion publishes nothing and is skipped. Otherwise the remote ref name is
-    checked, and so is every commit the push sends that the remote is not known
-    to have: not reachable from the remote's tracking refs or from the remote's
-    current commit, when that commit is here.
+    deletion publishes nothing and is skipped. Otherwise this reads the remote ref
+    name, what an annotated tag says, and every commit the push sends that the
+    remote is not known to have: not reachable from the remote's tracking refs or
+    from the remote's current commit, when that commit is here.
     """
     repository = _top_level()
     sending, known = [], []
@@ -468,6 +488,7 @@ def check_pushed(remote: str, lines: Iterable[str], tally: Tally) -> Iterator[Fi
             continue
         tally.refs += 1
         yield from scan_path(remote_ref, kind="ref")
+        yield from _check_tag(repository, local_sha)
         sending.append(local_sha)
         if not _is_no_commit(remote_sha) and _commit_exists(repository, remote_sha):
             known.append(remote_sha)
@@ -477,11 +498,16 @@ def check_pushed(remote: str, lines: Iterable[str], tally: Tally) -> Iterator[Fi
 
 
 def check_refs(tally: Tally) -> Iterator[Finding]:
-    """The name of every branch, tag and remote-tracking ref."""
+    """The name of every branch, tag and remote-tracking ref, and what annotated tags say."""
     repository = _top_level()
-    for ref in _git(repository, "for-each-ref", "--format=%(refname)").decode().splitlines():
+    listing = _git(repository, "for-each-ref", "--format=%(objecttype) %(objectname) %(refname)")
+    # A ref's name may hold a line separator other than "\n", so splitlines() would cut it.
+    for line in listing.decode().split("\n")[:-1]:
+        kind, name, ref = line.split(" ", 2)
         tally.refs += 1
         yield from scan_path(ref, kind="ref")
+        if kind == "tag":
+            yield from _check_tag(repository, name)
 
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -508,7 +534,11 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="REMOTE",
         help="what a push sends (the pre-push hook), with git's ref lines on standard input",
     )
-    mode.add_argument("--refs", action="store_true", help="every branch, tag and remote ref name")
+    mode.add_argument(
+        "--refs",
+        action="store_true",
+        help="every branch, tag and remote ref name, and what each annotated tag says",
+    )
     return parser.parse_args(argv)
 
 

@@ -2,6 +2,8 @@ name: deploy to AWS
 
 # Only a person starts this, from the Actions page, so nothing runs or fails
 # before there is an AWS account to deploy to. infra/README.md has the setup.
+# Start it only when the web service has deployed the same code: infra/README.md,
+# under Deploying a change, says how to tell.
 on:
   workflow_dispatch:
 

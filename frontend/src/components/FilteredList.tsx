@@ -1,18 +1,22 @@
+import type { ReactElement } from 'react'
 import type { FilteredPosting, FilteredPostings } from '../api/filters.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
 /**
- * Filtered postings, newest first as the backend ordered them, each with the
- * sentence that says why, and how many there are past those shown. Everything
- * from a posting is shown as text.
+ * Filtered postings in the order the backend gave them, each with the sentence
+ * that says why, and how many there are past those shown. Everything from a
+ * posting is shown as text.
  */
 export function FilteredList({
   label,
+  which,
   list,
   filtered,
 }: {
   label: string
+  /** Which of them a list cut short holds, as a sentence ends: "the newest". */
+  which: string
   /** The list a word came from, as a sentence ends: "your list". */
   list: string
   filtered: FilteredPostings
@@ -41,14 +45,16 @@ export function FilteredList({
       </ul>
       {filtered.total > filtered.postings.length && (
         <p>
-          Showing the newest {filtered.postings.length} of {filtered.total}.
+          Showing {filtered.postings.length} of {filtered.total}, {which}.
         </p>
       )}
     </>
   )
 }
 
-function Reason({ posting, list }: { posting: FilteredPosting; list: string }) {
+// The return type is declared so that a kind the backend adds fails the type
+// check until it has its sentence here, and is never listed with no reason.
+function Reason({ posting, list }: { posting: FilteredPosting; list: string }): ReactElement {
   const word = <em>{posting.word}</em>
   switch (posting.kind) {
     case 'word':

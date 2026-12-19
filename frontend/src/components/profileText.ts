@@ -51,18 +51,17 @@ export function repeatKey(text: string): string {
 }
 
 /**
- * The whole number typed, with any commas dropped; "not whole" when it is
- * blank or not a whole number, and "too large" past what a JavaScript
- * number holds exactly. Range is otherwise the backend's to check.
+ * The whole number typed, with any commas dropped; null when it is blank, not
+ * a whole number, or outside the range. The backend refuses one outside it
+ * too, but in its library's words; checking here lets the page say the range.
  */
-export function wholeNumberFrom(typed: string): number | 'not whole' | 'too large' {
+export function wholeNumberFrom(typed: string, least: number, most: number): number | null {
   const digits = typed.trim().replaceAll(',', '')
   if (!/^\d+$/.test(digits)) {
-    return 'not whole'
+    return null
   }
   const number = Number(digits)
-  // Past this a number loses digits, and the backend would read another one.
-  return Number.isSafeInteger(number) ? number : 'too large'
+  return number >= least && number <= most ? number : null
 }
 
 /** A stored amount as a person reads it, its thousands grouped: "120,000". */

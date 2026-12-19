@@ -31,7 +31,7 @@ const UNREACHABLE = {
 } satisfies ModelKeyRefusedBody
 
 const TOO_MANY_CHECKS = {
-  detail: 'You have checked too many keys in the last hour. Try again later.',
+  detail: 'You have checked a key 10 times in the last hour, the most allowed. Try again later.',
   reason: 'too-many-checks',
 } satisfies ModelKeyRefusedBody
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { StoredSection } from '../api/profile.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
+import { MAX_PAY_USD } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { grouped, wholeNumberFrom } from './profileText.ts'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
@@ -32,16 +33,13 @@ export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileR
     if (part.held) {
       return
     }
-    const floorUsd = wholeNumberFrom(floor)
-    const askUsd = wholeNumberFrom(ask)
-    if (floorUsd === 'not whole') {
-      part.say('Enter the lowest base pay as a whole number')
-    } else if (floorUsd === 'too large') {
-      part.say('The lowest base pay is too large')
-    } else if (askUsd === 'not whole') {
-      part.say('Enter the base pay you would ask for as a whole number')
-    } else if (askUsd === 'too large') {
-      part.say('The base pay you would ask for is too large')
+    const floorUsd = wholeNumberFrom(floor, 0, MAX_PAY_USD)
+    const askUsd = wholeNumberFrom(ask, 0, MAX_PAY_USD)
+    const range = `a whole number from 0 to ${grouped(MAX_PAY_USD)}`
+    if (floorUsd === null) {
+      part.say(`The lowest base pay must be ${range}`)
+    } else if (askUsd === null) {
+      part.say(`The base pay you would ask for must be ${range}`)
     } else {
       part.send({ floor_usd: floorUsd, ask_usd: askUsd }, { floor_usd: FLOOR, ask_usd: ASK })
     }
