@@ -17,6 +17,8 @@ import { wholeNumberFrom } from './profileText.ts'
 // that never comes is no reply too.
 const EXCHANGE_TIMEOUT_MS = 5_000
 
+const MAX_WEIGHT = 100 // the backend's MAX_WEIGHT
+
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
 const SAVING = 'Saving…'
@@ -248,7 +250,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
             />
           ))}
           <button type="submit" aria-disabled={held}>
-            Save
+            Save <span className="visually-hidden">weights</span>
           </button>{' '}
           <button
             type="button"
@@ -267,7 +269,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
       <p role="alert">{problem}</p>
       {typed === null && busy !== 'loading' && (
         <button ref={retryButton} type="button" aria-disabled={held} onClick={retry}>
-          Retry
+          Retry <span className="visually-hidden">weights</span>
         </button>
       )}
     </section>
@@ -278,16 +280,13 @@ function typedFrom({ fit, newness, pay, place }: Weights): Typed {
   return { fit: String(fit), newness: String(newness), pay: String(pay), place: String(place) }
 }
 
-/** The weights typed, or what is wrong with the first that is not a whole number. */
+/** The weights typed, or what the first that cannot be one must be. */
 function weightsFrom(typed: Typed): Weights | string {
   const weights: Weights = { fit: 0, newness: 0, pay: 0, place: 0 }
   for (const { part, label } of PARTS) {
-    const weight = wholeNumberFrom(typed[part])
-    if (weight === 'not whole') {
-      return `Enter the weight for ${label} as a whole number`
-    }
-    if (weight === 'too large') {
-      return `The weight for ${label} is too large`
+    const weight = wholeNumberFrom(typed[part], 0, MAX_WEIGHT)
+    if (weight === null) {
+      return `The weight for ${label} must be a whole number from 0 to ${MAX_WEIGHT}`
     }
     weights[part] = weight
   }
@@ -301,7 +300,7 @@ function shareWords(typed: Typed, part: Part): string {
     return ''
   }
   const total = weights.fit + weights.newness + weights.pay + weights.place
-  return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the rank.`
+  return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the total.`
 }
 
 function refusal({ message, part }: { message: string; part: Part | null }): string {

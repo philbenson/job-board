@@ -1,3 +1,4 @@
+import { type Check, isDate, isFit, isScore, isText, orNull } from './checks.ts'
 import type { paths } from './schema.ts'
 
 type LinksRoute = paths['/links']
@@ -37,6 +38,18 @@ const SCORINGS: Record<LinkedPosting['scoring'], true> = {
   not_yet: true,
   scored: true,
   unreadable: true,
+}
+// One check per field, so one the backend adds fails the type check here until
+// it is checked.
+const POSTING_FIELDS: Record<keyof LinkedPosting, Check> = {
+  title: isText,
+  company: isText,
+  location: orNull(isText),
+  url: isText,
+  scoring: (value) => isOneOf(value, SCORINGS),
+  score: orNull(isScore),
+  reason: orNull(isText),
+  fit: orNull(isFit),
 }
 // Whether a link in each state comes with its posting.
 const HAS_POSTING: Record<Link['state'], boolean> = {
@@ -155,8 +168,7 @@ function isLink(body: unknown): body is Link {
     isOneOf(fields.source, SOURCES) &&
     typeof fields.board === 'string' &&
     typeof fields.external_id === 'string' &&
-    typeof fields.pasted_at === 'string' &&
-    !Number.isNaN(Date.parse(fields.pasted_at)) &&
+    isDate(fields.pasted_at) &&
     isOneOf(fields.state, HAS_POSTING) &&
     (HAS_POSTING[fields.state as Link['state']]
       ? isLinkedPosting(fields.posting)
@@ -164,14 +176,19 @@ function isLink(body: unknown): body is Link {
   )
 }
 
+// A score and its reason come exactly with a job that is scored. Its fit may be
+// null, as in a rating made before one was asked for; any other job's is.
 function isLinkedPosting(body: unknown): body is LinkedPosting {
   const fields = fieldsOf<LinkedPosting>(body)
-  return (
-    fields !== null &&
-    typeof fields.title === 'string' &&
-    typeof fields.company === 'string' &&
-    (fields.location === null || typeof fields.location === 'string') &&
-    typeof fields.url === 'string' &&
-    isOneOf(fields.scoring, SCORINGS)
-  )
+  if (
+    fields === null ||
+    !Object.entries(POSTING_FIELDS).every(([name, check]) =>
+      check(fields[name as keyof LinkedPosting]),
+    )
+  ) {
+    return false
+  }
+  return fields.scoring === 'scored'
+    ? fields.score !== null && fields.reason !== null
+    : fields.score === null && fields.reason === null && fields.fit === null
 }

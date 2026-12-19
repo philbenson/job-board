@@ -15,9 +15,12 @@ import { refusalSentence, type Named } from './profileRefusals.ts'
 // starts later, so this one is always the one that gives up.
 export const EXCHANGE_TIMEOUT_MS = 5_000
 
-/** The save line's words when the interviewer saved a section being edited. */
+/**
+ * The notice line's words when a section being edited was saved elsewhere. The
+ * page cannot tell who saved it: the interviewer may run on another page.
+ */
 export const KEPT_YOURS =
-  "The interviewer saved this section too. Save keeps your version; reloading the page shows the interviewer's."
+  'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
 
 /**
  * The profile panel's reads after its first: `version` numbers the read the
@@ -38,12 +41,14 @@ export type ProfilePart<Route extends SectionRoute> = {
   held: boolean
   /** False until the section is first saved, by any visit. */
   answered: boolean
-  /** The editors' notice line. */
+  /** The editors' notice line, which also says a section was saved elsewhere. */
   notice: string
   /** The save's line. */
   saveLine: string
   /** Puts a notice on the editors' line, as an editor refuses an edit. */
   say: (notice: string) => void
+  /** Says on the save's line why Save sent nothing, unless held. */
+  refuse: (message: string) => void
   /**
    * Applies an edit, unless held; an edit makes both lines out of date, so
    * it clears them.
@@ -60,7 +65,8 @@ export type ProfilePart<Route extends SectionRoute> = {
  * The save of one section, kept apart from every other part's: its own
  * request, aborted when the part goes, and its own lines. `stored` is the
  * section as the profile panel last read it, and `reads` numbers the panel's
- * reads after its first, which happen when the interviewer saves.
+ * reads after its first, made when the interviewer saves and as the page
+ * comes back into view.
  * `take` shows a stored section in the part's editors: the one a save
  * answers, or one a later read brings, which it takes while rendering, so a
  * part declares the state `take` sets before it calls this hook.
@@ -71,8 +77,10 @@ export type ProfilePart<Route extends SectionRoute> = {
  * replace, and Save cannot send a second body. No later read shows a section
  * older than the part's own last save: a read sent before that save answered
  * may have been served before it committed, so the part takes only reads
- * sent after. Nor does a read replace what the person has typed: a part with
- * unsaved edits keeps them and says the interviewer saved the section too.
+ * sent after. A read that answers while a save is out waits for the save's
+ * answer, which settles whether it is older. Nor does a read replace what the
+ * person has typed: a part with unsaved edits keeps them and says the section
+ * was saved elsewhere.
  */
 export function useProfilePart<Route extends SectionRoute>(
   route: Route,
@@ -98,17 +106,21 @@ export function useProfilePart<Route extends SectionRoute>(
   const held = save.kind === 'saving'
 
   // A newer read of the profile, taken in render as a prop change is, so the
-  // part never shows the old section beside the new version.
-  if (reads.version !== seenVersion) {
+  // part never shows the old section beside the new version. One that comes
+  // while a save is out is judged once the save has answered. After a save that
+  // was stored the read is older and dropped, so a section saved elsewhere
+  // just after that save landed is not shown until the next read. After one
+  // that failed or was refused it counts as any other. A save whose answer was
+  // lost may have been stored all the same, and a read that brings it back is
+  // then said to have been saved elsewhere.
+  if (!held && reads.version !== seenVersion) {
     setSeenVersion(reads.version)
-    // A save out answers with what it stored, which the part then shows. So
-    // the read is dropped here, and a section the interviewer saved just
-    // after that save landed is not shown until the next read or a reload.
-    if (!held && reads.version > savedAfter && stored !== null && !sameSection(stored, known)) {
+    if (reads.version > savedAfter && stored !== null && !sameSection(stored, known)) {
       setKnown(stored)
       setAnswered(true)
       if (unsaved) {
-        setSave({ kind: 'said', message: KEPT_YOURS })
+        // The save's line still holds: that the last save failed, say.
+        setNotice(KEPT_YOURS)
       } else {
         take(stored)
         // Both lines spoke of what the part showed before.
@@ -134,6 +146,14 @@ export function useProfilePart<Route extends SectionRoute>(
     setUnsaved(true)
     setNotice('')
     setSave({ kind: 'idle' })
+  }
+
+  function refuse(message: string): void {
+    if (held) {
+      return
+    }
+    setNotice('')
+    setSave({ kind: 'said', message })
   }
 
   function send(body: SectionBody<Route>, named: Named<SectionBody<Route>>): void {
@@ -179,6 +199,7 @@ export function useProfilePart<Route extends SectionRoute>(
     notice,
     saveLine: held ? 'Saving…' : save.kind === 'said' ? save.message : '',
     say: setNotice,
+    refuse,
     edit,
     send,
   }

@@ -18,6 +18,7 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
+import { focusHere } from './focusHere.ts'
 import { FAILURE_SENTENCES } from './interviewFailures.ts'
 
 // How long after a read answers the next one goes, while a turn runs.
@@ -69,7 +70,8 @@ type Sent = { text: string; after: number }
 type Then = 'read' | 'covered' | 'read if changed'
 
 // Where focus goes once the next render has put it on the page: a control,
-// the heading, or the heading only if what held focus has left the page.
+// the heading, or the heading only if what held focus has left the page. It
+// goes nowhere once the person has moved it out of the panel.
 type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
 
 /**
@@ -79,14 +81,16 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * Reads the interview on mount, and while a turn runs reads it again two
  * seconds after each read answers, one read at a time, none while the page is
  * hidden and one at once when it shows again, a newer read aborting the one
- * in flight, as the leads panel does. Every refusal and every "no interview"
- * reads it again, the backend's sentence staying in the alert line. `changes`
- * counts the page's changes to the key and the resume: each new count reads
- * the interview once more, unless a turn's poll is reading it already; one
- * that comes while a request is out waits for the request's answer, and reads
- * only if the answer brings no read of its own. `onSaved` hears when a read
- * holds more saved entries than the one before it; the first read does not
- * count, since the profile's own load is current.
+ * in flight, as the leads panel does. Every conflict and every "no interview"
+ * reads it again, the backend's sentence staying in the alert line; after a
+ * refused answer or a request that failed it is read only if a change came
+ * while the request was out. `changes` counts the page's changes to the key
+ * and the resume: each new count reads the interview once more, unless a
+ * turn's poll is reading it already; one that comes while a request is out
+ * waits for the request's answer, and reads only if the answer brings no read
+ * of its own. `onSaved` hears when a read holds more saved entries than the
+ * one before it; the first read does not count, since the profile's own load
+ * is current.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -145,6 +149,9 @@ export function InterviewPanel({
       return
     }
     focusNext.current = null
+    if (!focusHere(section.current)) {
+      return
+    }
     if (target === 'start' || target === 'delete' || target === 'keep') {
       const controls = { start: startButton, delete: deleteButton, keep: keepButton }
       controls[target].current?.focus()
@@ -291,9 +298,6 @@ export function InterviewPanel({
     }
   }, [running, getToken, show])
 
-  // The page counts changes to the key and the resume, each of which can
-  // change what the interview is missing. A running turn's poll is already
-  // reading, and its last read is current.
   // A request the person makes answers with the interview as it now is, so a
   // read for a change still out would show it as it was: the request drops it
   // as it is sent, and again once its answer is in.
@@ -313,6 +317,9 @@ export function InterviewPanel({
     }
   }
 
+  // The page counts changes to the key and the resume, each of which can
+  // change what the interview is missing. A running turn's poll is already
+  // reading, and its last read is current.
   const seenChanges = useRef(changes)
   useEffect(() => {
     if (changes === seenChanges.current) {
@@ -613,7 +620,7 @@ export function InterviewPanel({
               }}
             >
               Delete it
-            </button>
+            </button>{' '}
             <button
               ref={keepButton}
               type="button"

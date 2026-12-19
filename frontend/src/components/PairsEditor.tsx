@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { Choice } from './profileChoices.ts'
 import { composed } from './profileText.ts'
+import { useUnadded } from './unadded.ts'
 
 // Where focus goes after the last item is removed.
 const FIRST_INPUT = Symbol('the first input')
@@ -86,6 +87,13 @@ export function PairsEditor<Item>({
   const firstInput = useRef<HTMLInputElement>(null)
   const firstId = useId()
   const secondId = useId()
+  const firstTyped = composed(first) !== ''
+  // A choice always has a value, so only a typed second part counts alone.
+  const secondAlone = !firstTyped && second.kind !== 'select' && composed(secondValue) !== ''
+  useUnadded(
+    firstTyped ? firstLabel : secondAlone ? second.label : null,
+    secondAlone ? firstLabel : undefined,
+  )
 
   useEffect(() => {
     const target = focusNext.current

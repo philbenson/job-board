@@ -300,7 +300,7 @@ describe('LinksPanel', () => {
     render(<LinksPanel />)
     await screen.findByRole('list')
 
-    await user.click(button('Remove Harbour Engineer, Ottermere Example'))
+    await user.click(button('Remove Harbour Engineer, Ottermere Example, Remote'))
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Job removed')
@@ -326,6 +326,96 @@ describe('LinksPanel', () => {
     expect(addressInput()).toHaveValue(ADDRESS)
   })
 
+  it('says a removal failed though the list could not be refreshed either, and goes on saying it', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith()), broken, listed(linkWith())], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    fireEvent(document, new Event('visibilitychange'))
+    const refresh = await screen.findByText(NOT_REFRESHED)
+
+    await user.click(button(`Remove ${NUMBERED}`))
+
+    const removal = await screen.findByText(REMOVE_FAILED)
+    expect(refresh).toHaveTextContent(NOT_REFRESHED)
+    // Each in a line of its own, so neither is read out again when the other changes.
+    expect(removal).not.toBe(refresh)
+    expect(removal).toHaveAttribute('role', 'alert')
+
+    await user.click(button('Retry links'))
+    await waitFor(() => {
+      expect(screen.queryByText(NOT_REFRESHED)).toBeNull()
+    })
+    expect(screen.getByText(REMOVE_FAILED)).toBe(removal)
+  })
+
+  it('stops saying a removal failed once a reading shows the job has gone', async () => {
+    const user = userEvent.setup()
+    const other = linkWith({ id: 3, external_id: '3003' })
+    service({ get: [listed(linkWith(), other), listed(other)], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    await user.click(button(`Remove ${NUMBERED}`))
+    expect(await screen.findByText(REMOVE_FAILED)).toBeVisible()
+
+    fireEvent(document, new Event('visibilitychange'))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: NUMBERED })).toBeNull()
+    })
+    expect(screen.queryByText(REMOVE_FAILED)).toBeNull()
+  })
+
+  it.each([
+    ['refused', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
+    ['not answered', broken, ADD_FAILED],
+  ])('leaves focus where the person has moved it when an add is %s', async (_name, reply, sentence) => {
+    const user = userEvent.setup()
+    const post = heldReply()
+    service({ get: [listed()], post: [post.reply] })
+    render(
+      <>
+        <LinksPanel />
+        <input aria-label="Words" />
+      </>,
+    )
+    await add(user)
+    const words = screen.getByRole('textbox', { name: 'Words' })
+    await user.type(words, 'mark')
+
+    await post.give(reply())
+
+    expect(screen.getByText(sentence)).toBeVisible()
+    expect(words).toHaveFocus()
+    await user.keyboard('eting')
+    expect(words).toHaveValue('marketing')
+    expect(addressInput()).toHaveValue(ADDRESS)
+  })
+
+  it('names each Remove button by its place too, which may be all that differs', async () => {
+    service({
+      get: [
+        listed(
+          openLink({ location: 'New York' }),
+          { ...openLink({ location: 'London' }), id: 3 },
+          { ...openLink({ location: null }), id: 4 },
+        ),
+      ],
+    })
+
+    render(<LinksPanel />)
+
+    await screen.findByRole('list')
+    const names = screen
+      .getAllByRole('button', { name: /^Remove / })
+      .map((one) => one.getAttribute('aria-label'))
+    expect(names).toEqual([
+      'Remove Harbour Engineer, Ottermere Example, New York',
+      'Remove Harbour Engineer, Ottermere Example, London',
+      'Remove Harbour Engineer, Ottermere Example',
+    ])
+  })
+
   it('offers Retry when the list does not load, and still takes an address', async () => {
     const user = userEvent.setup()
     service({ get: [broken, listed(linkWith())] })
@@ -333,11 +423,11 @@ describe('LinksPanel', () => {
     expect(await screen.findByText(NOT_LOADED)).toBeVisible()
     expect(button('Add')).toHaveAttribute('aria-disabled', 'false')
 
-    await user.click(button('Retry'))
+    await user.click(button('Retry links'))
 
     expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
     expect(screen.queryByText(NOT_LOADED)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry links' })).toBeNull()
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 
@@ -354,15 +444,24 @@ describe('LinksPanel', () => {
     expect(screen.getByText('Harbour Engineer')).toBeVisible()
   })
 
-  it('gives up its requests when it goes', async () => {
-    const fetchMock = service({})
+  it.each(['GET', 'POST', 'DELETE'])('gives up a %s still out when it goes', async (method) => {
+    const user = userEvent.setup()
+    const fetchMock = service(method === 'GET' ? {} : { get: [listed(openLink())] })
     const { unmount } = render(<LinksPanel />)
+    if (method === 'POST') {
+      await screen.findByRole('listitem')
+      await add(user)
+    } else if (method === 'DELETE') {
+      await user.click(await screen.findByRole('button', { name: /^Remove/ }))
+    }
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled()
+      expect(callsWith(fetchMock, method)).toHaveLength(1)
     })
+    const signal = callsWith(fetchMock, method)[0][1]?.signal
+    expect(signal?.aborted).toBe(false)
 
     unmount()
 
-    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+    expect(signal?.aborted).toBe(true)
   })
 })

@@ -49,7 +49,13 @@ run "app_uses_what_bootstrap_creates" {
   }
 
   assert {
-    condition     = alltrue([for alarm in aws_cloudwatch_metric_alarm.errors : endswith(one(alarm.alarm_actions), ":${run.bootstrap.names.alarm_topic}")])
+    condition = alltrue([
+      for alarm in concat(
+        values(aws_cloudwatch_metric_alarm.errors),
+        values(aws_cloudwatch_metric_alarm.silence),
+        [aws_cloudwatch_metric_alarm.dead_letter, aws_cloudwatch_metric_alarm.overdue],
+      ) : endswith(one(alarm.alarm_actions), ":${run.bootstrap.names.alarm_topic}")
+    ])
     error_message = "The alarms must go to the topic that bootstrap creates."
   }
 
@@ -59,7 +65,7 @@ run "app_uses_what_bootstrap_creates" {
   }
 
   assert {
-    condition     = alltrue([for role in aws_iam_role.function : endswith(role.permissions_boundary, ":policy/${run.bootstrap.names.function_boundary}")])
+    condition     = alltrue([for role in concat(values(aws_iam_role.function), values(aws_iam_role.schedule)) : endswith(role.permissions_boundary, ":policy/${run.bootstrap.names.function_boundary}")])
     error_message = "The roles must carry the boundary that bootstrap creates."
   }
 }

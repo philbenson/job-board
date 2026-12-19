@@ -24,7 +24,7 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LARGEST = 5 * 1024 * 1024
 
 const LOADING = 'Loading your resume…'
-const NOT_LOADED = 'Could not load your resume'
+const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const NONE_YET = 'No resume yet'
 const UPLOADING = 'Uploading and reading your resume…'
 const UPLOADED = 'Resume uploaded'
@@ -178,8 +178,8 @@ describe('ResumePanel', () => {
     expect(screen.getByText(LOADING)).toBeInTheDocument()
     await loaded()
     expect(screen.getByText(NONE_YET)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove resume' })).not.toBeInTheDocument()
     expect(chooser()).toHaveAttribute('accept', 'application/pdf,.pdf')
     // The status line is on the page, empty, so what it later says is announced.
     expect(status()).toHaveTextContent(/^$/)
@@ -201,8 +201,8 @@ describe('ResumePanel', () => {
     await loaded()
 
     expect(screen.getByText(`${shown}, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Replace resume' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove resume' })).toBeInTheDocument()
   })
 
   it('says storage is not set up, and offers nothing to do, when the service has none', async () => {
@@ -238,11 +238,11 @@ describe('ResumePanel', () => {
     const file = pdf(2064)
 
     await user.upload(chooser(), file)
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     expect(await screen.findByText(UPLOADING)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upload' })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
     expect(sent(fetchMock, 'PUT')).toHaveLength(1)
 
     await act(async () => {
@@ -257,7 +257,7 @@ describe('ResumePanel', () => {
 
     expect(await screen.findByText(UPLOADED)).toBeInTheDocument()
     expect(screen.getByText(`2 KB, uploaded ${shownTime(LATER)}`)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Replace resume' })).toHaveAttribute('aria-disabled', 'false')
     const [init] = sent(fetchMock, 'PUT')
     expect(init?.body).toBe(file)
     const headers = new Headers(init?.headers)
@@ -274,7 +274,7 @@ describe('ResumePanel', () => {
     await loaded()
 
     await user.upload(chooser(), pdf(LARGEST))
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
 
     expect(await screen.findByText(`5.0 MB, uploaded ${shownTime(LATER)}`)).toBeInTheDocument()
     expect(status()).toHaveTextContent(UPLOADED)
@@ -297,7 +297,7 @@ describe('ResumePanel', () => {
     await loaded()
 
     await user.upload(chooser(), file())
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     expect(await screen.findByText(refusal)).toBeInTheDocument()
     expect(sent(fetchMock, 'PUT')).toEqual([])
@@ -327,7 +327,7 @@ describe('ResumePanel', () => {
     const second = pdf(4096, 'second.pdf')
 
     await user.upload(chooser(), pdf(2064, 'first.pdf'))
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
     await screen.findByText(UPLOADING)
     await user.upload(chooser(), second)
     // Choosing while a request is out leaves its status line alone.
@@ -339,7 +339,7 @@ describe('ResumePanel', () => {
     expect(await screen.findByText(said)).toBeInTheDocument()
     expect(screen.getByText(`2 KB, uploaded ${shownTime(shownAt)}`)).toBeInTheDocument()
     expect(chooser().files?.[0]).toBe(second)
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
 
     expect(await screen.findByText(`4 KB, uploaded ${shownTime(LATER)}`)).toBeInTheDocument()
     const puts = sent(fetchMock, 'PUT')
@@ -360,10 +360,10 @@ describe('ResumePanel', () => {
       }) as unknown as Blob
 
     await user.upload(chooser(), changed)
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     expect(await screen.findByText(NOT_READ)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upload' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toHaveAttribute('aria-disabled', 'false')
     expect(sent(fetchMock, 'PUT')).toEqual([])
   })
 
@@ -373,7 +373,7 @@ describe('ResumePanel', () => {
     render(<ResumePanel />)
     await loaded()
 
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     expect(status()).toHaveTextContent(CHOOSE_FIRST)
     expect(sent(fetchMock, 'PUT')).toEqual([])
@@ -392,11 +392,11 @@ describe('ResumePanel', () => {
     await loaded()
 
     await user.upload(chooser(), pdf(4096))
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
 
     expect(await screen.findByText(said)).toBeInTheDocument()
     expect(screen.getByText(`2 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Replace resume' })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('removes the resume without asking, holding the buttons while it goes', async () => {
@@ -411,12 +411,12 @@ describe('ResumePanel', () => {
     render(<ResumePanel />)
     await loaded()
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
 
     expect(await screen.findByText(REMOVING)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Replace' })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByRole('button', { name: 'Remove resume' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Replace resume' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
     expect(sent(fetchMock, 'DELETE')).toHaveLength(1)
 
     await act(async () => {
@@ -426,10 +426,38 @@ describe('ResumePanel', () => {
 
     expect(await screen.findByText(REMOVED)).toBeInTheDocument()
     expect(screen.getByText(NONE_YET)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upload' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.queryByRole('button', { name: 'Remove resume' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toHaveAttribute('aria-disabled', 'false')
     const [init] = sent(fetchMock, 'DELETE')
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${SESSION_TOKEN}`)
+  })
+
+  it('leaves focus where the person has moved it while the resume was being removed', async () => {
+    let remove: (response: Response) => void = () => {}
+    service(() => answer(200, held(2064, EARLIER)), {
+      remove: () =>
+        new Promise<Response>((resolve) => {
+          remove = resolve
+        }),
+    })
+    const user = userEvent.setup()
+    render(
+      <>
+        <ResumePanel />
+        <input aria-label="Words" />
+      </>,
+    )
+    await loaded()
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+    const words = screen.getByRole('textbox', { name: 'Words' })
+    await user.type(words, 'mark')
+
+    await act(async () => {
+      remove(new Response(null, { status: 204 }))
+    })
+
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument()
+    expect(words).toHaveFocus()
   })
 
   it('moves focus to the file chooser once the resume is removed', async () => {
@@ -440,7 +468,7 @@ describe('ResumePanel', () => {
     render(<ResumePanel />)
     await loaded()
 
-    screen.getByRole('button', { name: 'Remove' }).focus()
+    screen.getByRole('button', { name: 'Remove resume' }).focus()
     await user.keyboard('{Enter}')
 
     expect(await screen.findByText(REMOVED)).toBeInTheDocument()
@@ -457,11 +485,11 @@ describe('ResumePanel', () => {
     render(<ResumePanel />)
     await loaded()
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
 
     expect(await screen.findByText(said)).toBeInTheDocument()
     expect(screen.getByText(`2 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Remove resume' })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('gives up on an upload after two and a half minutes, the session token included', async () => {
@@ -473,13 +501,13 @@ describe('ResumePanel', () => {
     clerk.getToken.mockReturnValue(new Promise<string | null>(() => {}))
 
     fireEvent.change(chooser(), { target: { files: [pdf(2064)] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload resume' }))
     await act(() => vi.advanceTimersByTimeAsync(149_999))
     expect(status()).toHaveTextContent(UPLOADING)
     await act(() => vi.advanceTimersByTimeAsync(1))
 
     expect(status()).toHaveTextContent(NOT_UPLOADED)
-    expect(screen.getByRole('button', { name: 'Upload' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('cancels an upload still going when the panel goes', async () => {
@@ -489,7 +517,7 @@ describe('ResumePanel', () => {
     await loaded()
 
     await user.upload(chooser(), pdf(2064))
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
     await screen.findByText(UPLOADING)
     await act(async () => {
       await Promise.resolve()
@@ -511,7 +539,7 @@ describe('ResumePanel', () => {
     expect(screen.queryByRole('region', { name: 'Resume text' })).not.toBeInTheDocument()
 
     await user.upload(chooser(), pdf(2064))
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     const check = await screen.findByRole('region', { name: 'Resume text' })
     expect(await within(check).findByLabelText("Your resume's text")).toHaveValue(TEXT_READ)
@@ -533,7 +561,7 @@ describe('ResumePanel', () => {
     fireEvent.change(box, { target: { value: 'typed for the old file' } })
 
     await user.upload(chooser(), pdf(4096))
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
 
     expect(await screen.findByDisplayValue(NEW_TEXT_READ)).toBe(
       screen.getByLabelText("Your resume's text"),
@@ -568,22 +596,22 @@ describe('ResumePanel', () => {
     await loaded()
 
     await user.upload(chooser(), pdf(4096))
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
     expect(await screen.findByText(NOT_UPLOADED)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('button', { name: 'Upload resume' }))
     expect(await screen.findByText(`4 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(1)
 
     await user.upload(chooser(), pdf(4096))
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
     expect(await screen.findByText(`4 KB, uploaded ${shownTime(LATER)}`)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
     expect(await screen.findByText(NOT_REMOVED)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
     expect(await screen.findByText(REMOVED)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(3)
   })
@@ -607,7 +635,7 @@ describe('ResumePanel', () => {
     const check = await screen.findByRole('region', { name: 'Resume text' })
     await screen.findByDisplayValue(TEXT_READ)
 
-    await user.click(within(check).getByRole('button', { name: 'Save' }))
+    await user.click(within(check).getByRole('button', { name: 'Save text' }))
 
     expect(await within(check).findByText('Saved.')).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(1)

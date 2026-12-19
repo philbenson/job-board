@@ -26,6 +26,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const RATED = { scoring: 'scored', score: 2, reason: 'Asks for welding.', fit: 35 } as const
+
+// An answer listing one open job, with any field of its posting replaced or, when undefined, left out.
+function listing(posting: Record<string, unknown>): () => Promise<Response> {
+  return () => linksAnswer(200, { links: [openLink(posting)] })
+}
+
 describe('readLinks', () => {
   it("gives the person's links in the order the service sent them", async () => {
     const links = [openLink(), linkWith({ id: 3, source: 'lever', external_id: 'abc' })]
@@ -34,6 +41,17 @@ describe('readLinks', () => {
     expect(await readLinks(TOKEN, signal())).toEqual({ links })
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/links')
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual(BEARER)
+  })
+
+  it.each([
+    ['with a fit', RATED],
+    ['rated before a fit was asked for', { ...RATED, fit: null }],
+    ['whose score could not be read', { scoring: 'unreadable' }],
+  ] as const)('gives a job %s', async (_name, posting) => {
+    const links = [openLink(posting)]
+    reply(() => linksAnswer(200, { links }))
+
+    expect(await readLinks(TOKEN, signal())).toEqual({ links })
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -48,6 +66,14 @@ describe('readLinks', () => {
       'a posting with an unknown scoring',
       () => linksAnswer(200, { links: [openLink({ scoring: 'maybe' as 'scored' })] }),
     ],
+    ['a scored job without its score', listing({ ...RATED, score: undefined })],
+    ['a scored job with a null score', listing({ ...RATED, score: null })],
+    ['a scored job without its reason', listing({ ...RATED, reason: null })],
+    ['a scored job without its fit', listing({ ...RATED, fit: undefined })],
+    ['a score off the scale', listing({ ...RATED, score: 6 })],
+    ['a fit off the scale', listing({ ...RATED, fit: 101 })],
+    ['a score for a job not scored yet', listing({ ...RATED, scoring: 'not_yet' })],
+    ['a fit for a job whose score could not be read', listing({ scoring: 'unreadable', fit: 35 })],
     ['no connection', down],
   ])('takes %s as no answer', async (_name, answer) => {
     reply(answer)

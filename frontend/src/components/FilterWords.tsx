@@ -16,33 +16,49 @@ import { FilteredList } from './FilteredList.tsx'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
+import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
-const NOT_LOADED = 'Could not load your words. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your words.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
   'The service is busy checking other lists. Try again in a moment; your changes are still here.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
+const KEPT_YOURS =
+  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
- * The words the signed-in person rules out of a title: reads them once on
- * mount, and checks or saves the list as it stands on the page.
+ * The words the signed-in person rules out of a title: reads them on mount,
+ * and checks or saves the list as it stands on the page. Text typed and not
+ * added stops both, with a line that names the box.
  *
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
  * the last answer off the page. After a save the list shown is the one stored.
  *
- * A list that could not be read offers nothing to change: a save replaces the
- * whole list, so one made from an empty page would drop the words unseen. The
- * controls are held with aria-disabled and guarded handlers, so focus stays.
+ * A save replaces the whole list, so the words are read again each time the
+ * page comes back into view: one left open while another page saved would
+ * otherwise save its old list over the new. An unsaved edit is kept, and the
+ * page says so. Two pages in view at once, or a save pressed before this read
+ * has answered, can still replace a newer list, since the service takes the
+ * last save without asking what it replaces.
+ *
+ * A list that could not be read offers Retry and nothing to change: a save made
+ * from an empty page would drop the words unseen. The controls are held with
+ * aria-disabled and guarded handlers, so focus stays; Retry leaves the page
+ * once the words load, and focus it holds goes to the heading.
  */
 export function FilterWords() {
   const { getToken } = useAuth()
-  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'loaded'>('loading')
+  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'retrying' | 'loaded'>(
+    'loading',
+  )
+  // Bumped by Retry, to run the loading effect again.
+  const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
   // The editor's line, and the line under Check and Save.
   const [notice, setNotice] = useState('')
@@ -50,35 +66,94 @@ export function FilterWords() {
   const [out, setOut] = useState<'check' | 'save' | null>(null)
   const [preview, setPreview] = useState<FilterPreview | null>(null)
   const asking = useRef<AbortController | null>(null)
+  // The list as last read or saved, to tell an unsaved edit by; null before
+  // the first read.
+  const [stored, setStored] = useState<readonly string[] | null>(null)
+  // A list read and not yet taken.
+  const [found, setFound] = useState<string[] | null>(null)
+  const reading = useRef<AbortController | null>(null)
+  const [unadded] = useState<Unadded>(() => new Map())
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const held = out !== null
 
-  useEffect(() => {
-    const controller = new AbortController()
-    // No token to give is no answer either.
-    void withToken(
-      getToken,
-      FILTERS_TIMEOUT_MS,
-      controller.signal,
-      fetchFilterWords,
-      'unavailable',
-    ).then((read: WordsRead) => {
-      // An aborted load belongs to an effect that has been cleaned up; see
-      // ServiceStatus for why its answer must not be shown.
-      if (read === 'aborted') {
-        return
+  // A list read from the service is taken while rendering, once no check or
+  // save is out, so it is judged against the list as it then stands. One that
+  // is already known to be stored changes nothing.
+  if (found !== null && !held) {
+    setFound(null)
+    if (stored === null || !sameWords(found, stored)) {
+      const unsaved = stored !== null && !sameWords(words, stored) && !sameWords(words, found)
+      setStored(found)
+      setNotice(unsaved ? KEPT_YOURS : '')
+      // A check compares with the stored list, so its answer is out of date
+      // either way. Any other line under an unsaved edit, that its save
+      // failed say, still holds.
+      if (!unsaved || preview !== null) {
+        setSaid('')
       }
-      if (read === 'unavailable') {
-        setLoading('unavailable')
-      } else {
-        setLoading('loaded')
-        setWords(read.words)
+      setPreview(null)
+      if (!unsaved) {
+        setWords(found)
       }
-    })
-    return () => {
-      controller.abort()
     }
-  }, [getToken])
+  }
+
+  useEffect(() => {
+    function read(): void {
+      reading.current?.abort()
+      const controller = new AbortController()
+      reading.current = controller
+      // No token to give is no answer either.
+      void withToken(
+        getToken,
+        FILTERS_TIMEOUT_MS,
+        controller.signal,
+        fetchFilterWords,
+        'unavailable',
+      ).then((answer: WordsRead) => {
+        // An aborted read was replaced by a newer one or a save, or belongs to
+        // an effect that has been cleaned up.
+        if (answer === 'aborted') {
+          return
+        }
+        if (answer === 'unavailable') {
+          // Nobody asked for a read after the list loaded, so one that fails
+          // says nothing.
+          setLoading((was) => (was === 'loaded' ? was : 'unavailable'))
+        } else {
+          setLoading('loaded')
+          setFound(answer.words)
+          // The heading stays, so it can take focus now, before Retry goes.
+          if (retryButton.current !== null && document.activeElement === retryButton.current) {
+            heading.current?.focus()
+          }
+        }
+      })
+    }
+
+    function readWhenVisible(): void {
+      if (document.visibilityState === 'visible') {
+        read()
+      }
+    }
+
+    read()
+    document.addEventListener('visibilitychange', readWhenVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', readWhenVisible)
+      reading.current?.abort()
+    }
+  }, [getToken, attempt])
+
+  function retry(): void {
+    if (loading !== 'unavailable') {
+      return
+    }
+    setLoading('retrying')
+    setAttempt((count) => count + 1)
+  }
 
   // A check or save still out when the part goes has nobody to tell.
   useEffect(
@@ -87,6 +162,21 @@ export function FilterWords() {
     },
     [],
   )
+
+  /**
+   * Whether text typed and not added stops a check or a save; if so, says why
+   * in place of the last answer.
+   */
+  function refused(act: 'check' | 'save'): boolean {
+    const refusal = unaddedSentence(unadded, act)
+    if (refusal === null) {
+      return false
+    }
+    setNotice('')
+    setSaid(refusal)
+    setPreview(null)
+    return true
+  }
 
   function start(what: 'check' | 'save'): AbortSignal {
     const controller = new AbortController()
@@ -99,7 +189,7 @@ export function FilterWords() {
   }
 
   async function check(): Promise<void> {
-    if (held) {
+    if (held || refused('check')) {
       return
     }
     const checked: WordsPreview = await withToken(
@@ -126,7 +216,7 @@ export function FilterWords() {
   }
 
   async function save(): Promise<void> {
-    if (held) {
+    if (held || refused('save')) {
       return
     }
     const saved: WordsSave = await withToken(
@@ -145,6 +235,10 @@ export function FilterWords() {
     } else if (saved.kind === 'refused') {
       setSaid(refusalSentence(saved.message, saved.at, { words }))
     } else {
+      // A list read while the save was out may be the one it replaced.
+      reading.current?.abort()
+      setFound(null)
+      setStored(saved.words)
       setWords(saved.words)
       setSaid(SAVED)
     }
@@ -152,11 +246,25 @@ export function FilterWords() {
 
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId}>Words that rule a title out</h3>
+      <h3 id={headingId} ref={heading} tabIndex={-1}>
+        Words that rule a title out
+      </h3>
       {/* Each line stays on the page and changes its words, which is what a
           screen reader announces. */}
-      <p role="status">{loading === 'loading' ? 'Loading your words…' : ''}</p>
+      <p role="status">
+        {loading === 'loading' || loading === 'retrying' ? 'Loading your words…' : ''}
+      </p>
       <p role="alert">{loading === 'unavailable' ? NOT_LOADED : ''}</p>
+      {(loading === 'unavailable' || loading === 'retrying') && (
+        <button
+          ref={retryButton}
+          type="button"
+          aria-disabled={loading === 'retrying'}
+          onClick={retry}
+        >
+          Retry <span className="visually-hidden">words</span>
+        </button>
+      )}
       {loading === 'loaded' && (
         <>
           <p>
@@ -164,25 +272,27 @@ export function FilterWords() {
             first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
             role that holds one of your target or nearby titles is never dropped by these words.
           </p>
-          <TextListEditor
-            items={words}
-            onChange={(next) => {
-              setWords(next)
-              setNotice('')
-              setSaid('')
-              setPreview(null)
-            }}
-            onNotice={setNotice}
-            held={held}
-            inputLabel="Add a word or phrase"
-            itemNoun="word"
-            listLabel="Your words"
-            oneNoun="A word"
-            pluralNoun="words"
-            cap={MAX_FILTER_WORDS}
-            maxLength={MAX_TITLE_LENGTH}
-            emptyText="No words yet, so no title is ruled out by one."
-          />
+          <UnaddedContext value={unadded}>
+            <TextListEditor
+              items={words}
+              onChange={(next) => {
+                setWords(next)
+                setNotice('')
+                setSaid('')
+                setPreview(null)
+              }}
+              onNotice={setNotice}
+              held={held}
+              inputLabel="Add a word or phrase"
+              itemNoun="word"
+              listLabel="Your words"
+              oneNoun="A word"
+              pluralNoun="words"
+              cap={MAX_FILTER_WORDS}
+              maxLength={MAX_TITLE_LENGTH}
+              emptyText="No words yet, so no title is ruled out by one."
+            />
+          </UnaddedContext>
           <p role="status">{notice}</p>
           {/* Named for the list, after the word each shows, as a profile part's Save is. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
@@ -207,7 +317,12 @@ function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: Fi
       {drops.total > 0 && (
         <>
           <h4>Would be dropped</h4>
-          <FilteredList label="Would be dropped, newest first" list="this list" filtered={drops} />
+          <FilteredList
+            label="Would be dropped, newest first"
+            which="the newest"
+            list="this list"
+            filtered={drops}
+          />
         </>
       )}
       {letsBack.total > 0 && (
@@ -215,6 +330,7 @@ function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: Fi
           <h4>Would come back</h4>
           <FilteredList
             label="Would come back, newest first"
+            which="the newest"
             list="your saved list"
             filtered={letsBack}
           />
@@ -234,6 +350,10 @@ function foundLine({ drops, lets_back: letsBack }: FilterPreview): string {
   }
   const more = `This list would drop ${drops.total} more ${drops.total === 1 ? 'posting' : 'postings'}`
   return letsBack.total === 0 ? `${more}.` : `${more} and let ${letsBack.total} back.`
+}
+
+function sameWords(one: readonly string[], other: readonly string[]): boolean {
+  return JSON.stringify(one) === JSON.stringify(other)
 }
 
 function counted(postings: number): string {

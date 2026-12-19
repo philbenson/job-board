@@ -103,8 +103,8 @@ export function DroppedPostings() {
         Postings filtered out
       </h3>
       <p>
-        As the last scoring run found them; the newest {MAX_DROPPED} are shown when there are more.
-        A change to your words, titles or skills shows here after the next run.
+        As the last scoring run found them; the {MAX_DROPPED} filtered out most recently are shown
+        when there are more. A change to your words, titles or skills shows here after the next run.
       </p>
       <p role="status">{reading === null ? '' : LOADING}</p>
       <p role="alert">{failed ? (dropped === null ? NOT_LOADED : NOT_REFRESHED) : ''}</p>
@@ -115,7 +115,7 @@ export function DroppedPostings() {
           aria-disabled={reading !== null}
           onClick={retry}
         >
-          Retry
+          Retry <span className="visually-hidden">filtered-out postings</span>
         </button>
       )}
       {dropped !== null &&
@@ -133,7 +133,8 @@ export function DroppedPostings() {
               in its turn, newest first.
             </p>
             <FilteredList
-              label="Postings filtered out, newest first"
+              label="Postings, the most recently filtered out first"
+              which="those filtered out most recently"
               list="your list"
               filtered={dropped}
             />

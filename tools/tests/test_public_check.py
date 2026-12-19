@@ -307,6 +307,12 @@ class RepositoryTestCase(unittest.TestCase):
         self.commit(message)
         return self.head()
 
+    def annotate(self, name: str, message: str, of: str = "HEAD", **identity: str) -> str:
+        """Make an annotated tag, which is an object of its own, and give its name."""
+        environment = dict(self.environment, **identity)
+        self.git("tag", "--annotate", name, "--message", message, of, environment=environment)
+        return self.git("rev-parse", f"refs/tags/{name}")
+
 
 class StagedModeTest(RepositoryTestCase):
     def test_clean_staged_files_pass(self) -> None:
@@ -502,6 +508,25 @@ class PushModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 files, 0 commits, 0 refs, 0 findings", result.stdout)
 
+    def test_checks_an_annotated_tag_of_a_commit_the_remote_has(self) -> None:
+        self.git("update-ref", "refs/remotes/origin/main", self.add_and_commit("a.md", "a\n", "a"))
+        clean = self.annotate("v1", "first release")
+        result = self.push(f"refs/tags/v1 {clean} refs/tags/v1 {NO_COMMIT}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        told = self.annotate("v2", joined("call 212", "-555-0234"))
+        result = self.push(f"refs/tags/v2 {told} refs/tags/v2 {NO_COMMIT}")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"tag {told[:12]} message:1: phone-number: ***34", result.stdout)
+        self.assertIn("0 files, 0 commits, 1 refs, 1 findings", result.stdout)
+
+    def test_checks_the_name_a_tag_was_made_under_when_pushed_as_another(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        tag = self.annotate(joined("ask-jane", "@", "mail.invalid"), "first release")
+        result = self.push(f"{tag} {tag} refs/tags/v1 {NO_COMMIT}")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"tag {tag[:12]} name: email-address: a***@m***", result.stdout)
+        self.assertNotIn("jane", result.stdout)
+
     def test_a_malformed_line_is_a_usage_error(self) -> None:
         self.assertEqual(self.push("refs/heads/main only-two").returncode, 2)
 
@@ -516,6 +541,37 @@ class RefsModeTest(RepositoryTestCase):
         self.assertIn("refs/tags/*** (ref): email-address: a***@m***", result.stdout)
         self.assertNotIn("jane", result.stdout)
         self.assertIn("0 files, 0 commits, 3 refs, 1 findings", result.stdout)
+
+    def test_checks_the_tagger_and_message_of_every_annotated_tag(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        self.git("tag", "plain")
+        self.annotate("v1", "first release")
+        told = self.annotate("v2", "second release\n\n" + joined("call 212", "-555-0234"))
+        address = joined("jane", "@", "mail.invalid")
+        signed = self.annotate("v3", "third release", GIT_COMMITTER_EMAIL=address)
+        result = self.check("--refs")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"tag {told[:12]} message:3: phone-number: ***34", result.stdout)
+        self.assertIn(f"tag {signed[:12]} tagger: email-address: j***@m***", result.stdout)
+        self.assertNotIn("jane", result.stdout)
+        self.assertIn("0 files, 0 commits, 5 refs, 2 findings", result.stdout)
+
+    def test_checks_a_tag_that_only_another_tag_points_at(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        inner = self.annotate("inner", joined("call 212", "-555-0234"))
+        self.annotate("outer", "a tag of a tag", of="inner")
+        self.git("update-ref", "-d", "refs/tags/inner")
+        result = self.check("--refs")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"tag {inner[:12]} message:1: phone-number: ***34", result.stdout)
+
+    def test_a_name_holding_a_line_separator_is_still_one_name(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        for separator in ("\u2028", "\u2029", "\u0085"):
+            self.git("update-ref", f"refs/heads/one{separator}two", "HEAD")
+        result = self.check("--refs")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("0 files, 0 commits, 4 refs, 0 findings", result.stdout)
 
 
 class UsageTest(RepositoryTestCase):

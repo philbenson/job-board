@@ -1,8 +1,8 @@
 name: public check
 
 # Every push proves that no tracked file, path, commit message, commit
-# identity or ref name, in any commit of the history, carries a private name or
-# personal contact details.
+# identity, ref name or annotated tag, in any commit of the history, carries a
+# private name or personal contact details.
 on:
   push:
   workflow_dispatch:
@@ -29,5 +29,5 @@ jobs:
       - name: Check history
         run: python3 tools/public_check.py --history
 
-      - name: Check ref names
+      - name: Check ref names and annotated tags
         run: python3 tools/public_check.py --refs

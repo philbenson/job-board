@@ -80,7 +80,7 @@ async function type(user: ReturnType<typeof userEvent.setup>, name: string, text
   }
 }
 
-const save = () => screen.getByRole('button', { name: 'Save' })
+const save = () => screen.getByRole('button', { name: 'Save weights' })
 const useDefaults = () => screen.getByRole('button', { name: 'Use the defaults' })
 
 function showPage(state: DocumentVisibilityState): void {
@@ -150,10 +150,18 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
 
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 39% of the rank\./)
-    expect(input('Newness')).toHaveAccessibleDescription(/About 28% of the rank\./)
-    expect(input('Pay')).toHaveAccessibleDescription(/About 17% of the rank\./)
-    expect(input('Place')).toHaveAccessibleDescription(/About 17% of the rank\./)
+    expect(input('Fit')).toHaveAccessibleDescription(
+      'About 39% of the total. How well the posting fits your profile.',
+    )
+    expect(input('Newness')).toHaveAccessibleDescription(
+      'About 28% of the total. How recently the posting was first published.',
+    )
+    expect(input('Pay')).toHaveAccessibleDescription(
+      'About 17% of the total. The posted pay against the lowest you would take and what you would ask for.',
+    )
+    expect(input('Place')).toHaveAccessibleDescription(
+      /^About 17% of the total\. Remote work, or an office in a city you named and few days in it\./,
+    )
   })
 
   it('says beside the place weight that nearness is judged by name, and what that misses', async () => {
@@ -175,13 +183,14 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, 'Newness', '100')
 
-    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the rank\./)
-    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the rank\./)
+    expect(input('Newness')).toHaveAccessibleDescription(/About 50% of the total\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 25% of the total\./)
   })
 
   it.each([
     ['a weight is blank', ['Fit', '']],
     ['a weight is not a whole number', ['Fit', '1.5']],
+    ['a weight is past the most one can be', ['Fit', '101']],
   ])('gives no shares while %s', async (_case, [name, text]) => {
     const user = userEvent.setup()
     service({})
@@ -190,7 +199,7 @@ describe('LeadWeightsPanel', () => {
 
     await type(user, name, text)
 
-    expect(screen.queryByText(/of the rank/)).toBeNull()
+    expect(screen.queryByText(/% of the total/)).toBeNull()
   })
 
   it('gives no shares while every weight is 0', async () => {
@@ -198,11 +207,11 @@ describe('LeadWeightsPanel', () => {
     service({ reads: [stored({ fit: 5, newness: 0, pay: 0, place: 0 })] })
     render(<LeadWeightsPanel />)
     await screen.findByRole('textbox', { name: 'Fit' })
-    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the rank\./)
+    expect(input('Fit')).toHaveAccessibleDescription(/About 100% of the total\./)
 
     await type(user, 'Fit', '0')
 
-    expect(screen.queryByText(/of the rank/)).toBeNull()
+    expect(screen.queryByText(/% of the total/)).toBeNull()
   })
 
   it('saves all four, shows them as stored, and tells the page', async () => {
@@ -247,11 +256,12 @@ describe('LeadWeightsPanel', () => {
   })
 
   it.each([
-    ['', 'Enter the weight for Pay as a whole number'],
-    ['1.5', 'Enter the weight for Pay as a whole number'],
-    ['-3', 'Enter the weight for Pay as a whole number'],
-    ['99999999999999999999', 'The weight for Pay is too large'],
-  ])('does not send a weight of "%s"', async (text, words) => {
+    '',
+    '1.5',
+    '-3',
+    '101',
+    '99999999999999999999',
+  ])('does not send a weight of "%s", and says what one can be', async (text) => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     const fetchMock = service({})
@@ -261,7 +271,9 @@ describe('LeadWeightsPanel', () => {
 
     await user.click(save())
 
-    expect(screen.getByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The weight for Pay must be a whole number from 0 to 100$/,
+    )
     expect(sentBodies(fetchMock)).toEqual([])
     expect(onSaved).not.toHaveBeenCalled()
   })
@@ -269,6 +281,7 @@ describe('LeadWeightsPanel', () => {
   it('names the part a refused save is about, and keeps what was typed', async () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
+    // A service newer than the page, whose range is another.
     service({
       saves: [
         () =>
@@ -277,7 +290,7 @@ describe('LeadWeightsPanel', () => {
               {
                 type: 'less_than_equal',
                 loc: ['body', 'pay'],
-                msg: 'Input should be less than or equal to 100',
+                msg: 'Input should be less than or equal to 90',
               },
             ],
           }),
@@ -285,15 +298,15 @@ describe('LeadWeightsPanel', () => {
     })
     render(<LeadWeightsPanel onSaved={onSaved} />)
     await screen.findByRole('textbox', { name: 'Pay' })
-    await type(user, 'Pay', '101')
+    await type(user, 'Pay', '95')
 
     await user.click(save())
 
-    expect(await screen.findByText('Input should be less than or equal to 100: Pay')).toBe(
+    expect(await screen.findByText('Input should be less than or equal to 90: Pay')).toBe(
       screen.getByRole('alert'),
     )
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(input('Pay')).toHaveValue('101')
+    expect(input('Pay')).toHaveValue('95')
     expect(onSaved).not.toHaveBeenCalled()
   })
 
@@ -397,7 +410,7 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
     expect(await screen.findByText(NOT_LOADED)).toBe(screen.getByRole('alert'))
     expect(screen.queryByRole('textbox')).toBeNull()
-    const retry = screen.getByRole('button', { name: 'Retry' })
+    const retry = screen.getByRole('button', { name: 'Retry weights' })
 
     await user.click(retry)
 
@@ -413,7 +426,7 @@ describe('LeadWeightsPanel', () => {
     })
 
     expect(shown()).toEqual({ Fit: '50', Newness: '0', Pay: '30', Place: '20' })
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry weights' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'How your leads are ranked' })).toHaveFocus()
   })
 
@@ -556,7 +569,7 @@ describe('LeadWeightsPanel', () => {
     render(<LeadWeightsPanel />)
     await screen.findByText(NOT_LOADED)
     act(() => {
-      screen.getByRole('button', { name: 'Retry' }).focus()
+      screen.getByRole('button', { name: 'Retry weights' }).focus()
     })
 
     showPage('visible')

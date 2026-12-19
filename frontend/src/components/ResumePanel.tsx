@@ -13,6 +13,7 @@ import {
   type ResumeUpload,
 } from '../api/resume.ts'
 import { withToken } from '../api/withToken.ts'
+import { focusHere } from './focusHere.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { timeOf } from './timeOf.ts'
 
@@ -25,6 +26,7 @@ const PDF_SIGNATURE = '%PDF-'
 const KILOBYTE = 1024
 const MEGABYTE = 1024 * 1024
 
+const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const NOT_SET_UP = 'Resume storage is not set up on this service yet'
 const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
@@ -60,6 +62,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
+  const section = useRef<HTMLElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
   const held = shown.kind === 'uploading' || shown.kind === 'removing'
   const headingId = useId()
@@ -187,14 +190,16 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     say('Resume removed')
     onChange?.()
     // The Remove button goes with the resume, and would take focus with it.
-    chooser.current?.focus()
+    if (focusHere(section.current)) {
+      chooser.current?.focus()
+    }
   }
 
   return (
-    <section aria-labelledby={headingId}>
+    <section ref={section} aria-labelledby={headingId}>
       <h2 id={headingId}>Resume</h2>
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
-      {loading.kind === 'unavailable' && <p role="alert">Could not load your resume</p>}
+      {loading.kind === 'unavailable' && <p role="alert">{NOT_LOADED}</p>}
       {loading.kind === 'not set up' && <p>{NOT_SET_UP}</p>}
       {loading.kind === 'loaded' && (
         <>
@@ -227,7 +232,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               void upload()
             }}
           >
-            {loading.resume === null ? 'Upload' : 'Replace'}
+            {loading.resume === null ? 'Upload' : 'Replace'}{' '}
+            <span className="visually-hidden">resume</span>
           </button>
           {loading.resume !== null && (
             <>
@@ -239,7 +245,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
                   void remove()
                 }}
               >
-                Remove
+                Remove <span className="visually-hidden">resume</span>
               </button>
             </>
           )}

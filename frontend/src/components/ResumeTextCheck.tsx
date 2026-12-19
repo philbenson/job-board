@@ -179,7 +179,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
               void save()
             }}
           >
-            Save
+            Save <span className="visually-hidden">text</span>
           </button>
         </>
       )}

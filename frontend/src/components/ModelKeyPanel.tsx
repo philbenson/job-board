@@ -10,6 +10,7 @@ import {
   saveModelKey,
 } from '../api/modelKey.ts'
 import { withToken } from '../api/withToken.ts'
+import { focusHere } from './focusHere.ts'
 
 // Reading and removing touch one row, so a reply slower than this is no reply.
 const READ_TIMEOUT_MS = 5_000
@@ -32,7 +33,8 @@ const REMOVED = 'Key removed'
 
 type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 
-// Where focus goes once the next render has put it on the page.
+// Where focus goes once the next render has put it on the page, unless the
+// person has moved it out of the panel by then.
 type FocusTarget = 'input' | 'replace'
 
 const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
@@ -67,6 +69,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
   const [busy, setBusy] = useState<'reading' | 'checking' | 'removing' | null>(null)
   const [status, setStatus] = useState('')
   const [problem, setProblem] = useState('')
+  const section = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const replaceButton = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
@@ -79,6 +82,9 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
       return
     }
     focusNext.current = null
+    if (!focusHere(section.current)) {
+      return
+    }
     const element = target === 'input' ? keyInput.current : replaceButton.current
     element?.focus()
   })
@@ -220,7 +226,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
   const held = busy !== null
 
   return (
-    <section aria-label="Model key">
+    <section ref={section} aria-label="Model key">
       {saved === 'loading' && <p>{LOADING}</p>}
       {saved === 'none' && <p>No key saved</p>}
       {typeof saved === 'object' && (
@@ -234,9 +240,9 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
               aria-disabled={held}
               onClick={openReplace}
             >
-              Replace
+              Replace <span className="visually-hidden">key</span>
             </button>
-          )}
+          )}{' '}
           <button
             type="button"
             aria-disabled={held}
@@ -244,7 +250,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
               void remove()
             }}
           >
-            Remove
+            Remove <span className="visually-hidden">key</span>
           </button>
         </>
       )}
@@ -265,7 +271,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
             />
           </label>{' '}
           <button type="submit" aria-disabled={held}>
-            Save
+            Save <span className="visually-hidden">key</span>
           </button>
           {usable && (
             <>
@@ -287,7 +293,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
             void readAgain()
           }}
         >
-          Try again
+          Try again <span className="visually-hidden">to load your model key</span>
         </button>
       )}
     </section>

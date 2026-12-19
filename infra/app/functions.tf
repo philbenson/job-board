@@ -7,8 +7,8 @@
 locals {
   log_group_names = { for name in local.functions : name => "/aws/lambda/${local.name}-${name}" }
 
-  # A list that is empty is left out, because the fetcher takes a setting that is
-  # there and empty as a mistake.
+  # A list that is empty is left out. The fetcher would read it as no list in
+  # either case, and the function below refuses to be made when none is left.
   lists = {
     for name, list in {
       GREENHOUSE_BOARDS = var.greenhouse_boards
