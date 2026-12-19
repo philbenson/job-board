@@ -1,4 +1,8 @@
+import re
+from typing import get_args
+
 import pytest
+from sqlalchemy import create_engine, text
 
 from job_board.links.addresses import (
     LONGEST_ADDRESS,
@@ -160,3 +164,20 @@ def test_a_refusal_never_carries_what_was_pasted() -> None:
 
     assert "secret" not in repr(refused.value)
     assert refused.value.__cause__ is None
+
+
+def test_the_table_takes_links_on_exactly_the_sources_an_address_can_name(
+    migrated_database_url: str,
+) -> None:
+    engine = create_engine(migrated_database_url)
+    with engine.connect() as connection:
+        check = connection.execute(
+            text(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conrelid = 'pasted_links'::regclass "
+                "AND conname = 'ck_pasted_links_source_is_known'"
+            )
+        ).scalar_one()
+    engine.dispose()
+
+    assert sorted(re.findall(r"'([^']+)'", check)) == sorted(get_args(Source))

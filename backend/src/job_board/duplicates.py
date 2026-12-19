@@ -79,7 +79,11 @@ from job_board.models import Posting, Score
 # run of the fetcher can be late, or miss a board, without the job changing.
 SLACK = timedelta(days=2)
 
-_LISTS_OTHERS_JOBS = "jobicy"  # the one source whose postings are not their employer's own
+# The one source whose postings are not their employer's own. Nothing ties it to
+# the fetcher's list of sources (fetcher/internal/sources/sources.go) or to the
+# one the pages credit (frontend/src/components/SourceCredit.tsx); CLAUDE.md
+# names every place a new source is written.
+_LISTS_OTHERS_JOBS = "jobicy"
 
 # Later than every closing time.
 _STILL_OPEN: ColumnElement[datetime] = literal_column("'infinity'::timestamptz")

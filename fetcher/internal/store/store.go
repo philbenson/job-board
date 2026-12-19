@@ -38,14 +38,15 @@ func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 	return &Store{config: config, conn: conn}, nil
 }
 
-// ErrNotMigrated: the database lacks a table or a column the fetcher writes,
-// which the backend's migrations create.
+// ErrNotMigrated: the database lacks a table or a column the fetcher reads or
+// writes, which the backend's migrations create.
 var ErrNotMigrated = errors.New("the database is not migrated")
 
 // CheckMigrated returns ErrNotMigrated unless the database has both tables the
 // fetcher writes and the newest column it writes, so an unmigrated database, or
-// one a migration behind, stops the run before any board is tried. A change
-// that makes the fetcher write a newer column names that one here.
+// one a migration behind, stops the run before any board is tried. The
+// migrations are one line, so the newest stands for all before it: a change that
+// makes the fetcher read or write a newer table or column names that one here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
 	err := s.conn.QueryRow(ctx, `
