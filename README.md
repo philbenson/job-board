@@ -22,7 +22,7 @@ It is early. What exists today is the skeleton of the backend and the web app, s
 - tests, lint and strict type checks for each part, run by GitHub Actions on every push that changes that part, and on every push to `main` for the parts that are deployed together;
 - a check that keeps personal contact details and private names out of this public repository.
 
-Running the fetcher and scoring on a schedule comes next.
+The fetcher and scoring can run on a schedule as AWS functions; [`infra/`](infra/README.md) sets them up.
 
 ## Running it
 
@@ -180,7 +180,7 @@ The web service runs from one container image. It serves the web app at `/` and 
 | Sign-in | Clerk |
 | Resumes | a bucket in any S3-compatible store, such as Cloudflare R2 or Amazon S3 |
 
-The blueprint does not start the fetcher or scoring. Each is a command meant for a schedule, and the database accepts encrypted connections from outside Render so that they can run elsewhere.
+The blueprint does not start the fetcher or scoring. Each is a command meant for a schedule, and the database accepts encrypted connections from outside Render so that they can run elsewhere. [`infra/README.md`](infra/README.md) sets them up on AWS, once this is running.
 
 ### Before you start
 
