@@ -31,6 +31,7 @@ func TestMain(m *testing.M) {
 // answers 502. One address stands in for all four, since their paths differ.
 // Jobicy has no boards: its last page answers when the places asked for are the
 // two its test names, and 400 does otherwise, as Jobicy does for one it lacks.
+// Asked about jobs by id, it says each is still open.
 func feeds(t *testing.T) sources.Clients {
 	t.Helper()
 	fixture := func(name string) []byte {
@@ -61,6 +62,13 @@ func feeds(t *testing.T) sources.Clients {
 			return
 		}
 		_, _ = w.Write(jobs)
+	})
+	mux.HandleFunc("/api/jobs/status", func(w http.ResponseWriter, r *http.Request) {
+		var open []string
+		for id := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
+			open = append(open, fmt.Sprintf(`{"id": %s, "status": "active"}`, id))
+		}
+		fmt.Fprintf(w, `{"success": true, "jobs": [%s]}`, strings.Join(open, ","))
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -149,6 +157,34 @@ func TestASecondRunWithinTheHourLeavesJobicyAloneAndExitsZero(t *testing.T) {
 
 	if code != 0 || !strings.Contains(second.String(), "source=jobicy board=jobicy outcome=skipped reason=too-soon") {
 		t.Errorf("exit code %d, want 0 and Jobicy skipped; standard error:\n%s", code, &second)
+	}
+}
+
+// Declared as a feed of every open job, Jobicy would have each job older than
+// its week closed at the next run, with nobody told.
+func TestAJobJobicyNoLongerListsStaysOpenWhileJobicySaysItIs(t *testing.T) {
+	clients := feeds(t) // which empties the tables when the test ends
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, testdb.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO postings (source, board, external_id, title, url, first_seen_at, last_seen_at)
+		VALUES ('jobicy', 'jobicy', '4001', 'Lock Keeper', 'https://jobicy.example.com/jobs/4001',
+		        now() - interval '9 days', now() - interval '1 day')`); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	code := execute(ctx, environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "JOBICY_GEO": "usa,canada",
+	}), &stderr, clients)
+
+	want := "source=jobicy board=jobicy outcome=succeeded seen=3 new=2 closed=0" // the two it lists, and 4001
+	if code != 0 || !strings.Contains(stderr.String(), want) {
+		t.Errorf("exit code %d, want 0 and %q; standard error:\n%s", code, want, &stderr)
 	}
 }
 
