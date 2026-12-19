@@ -225,7 +225,7 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 		{"its tables are from before the newest column", "outdated", `
 			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
 			CREATE TABLE outdated.postings (LIKE public.postings);
-			ALTER TABLE outdated.postings DROP COLUMN workplace`},
+			ALTER TABLE outdated.postings DROP COLUMN expires_at`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

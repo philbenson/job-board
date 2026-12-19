@@ -51,7 +51,7 @@ func (s *Store) CheckMigrated(ctx context.Context) error {
 	err := s.conn.QueryRow(ctx, `
 		SELECT to_regclass('fetch_runs') IS NOT NULL AND EXISTS (
 			SELECT FROM pg_attribute
-			WHERE attrelid = to_regclass('postings') AND attname = 'workplace' AND NOT attisdropped)`).Scan(&migrated)
+			WHERE attrelid = to_regclass('postings') AND attname = 'expires_at' AND NOT attisdropped)`).Scan(&migrated)
 	if err != nil {
 		return err
 	}
