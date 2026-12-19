@@ -324,7 +324,7 @@ type Outcome string
 
 const (
 	Succeeded Outcome = "succeeded"
-	Empty     Outcome = "empty" // fetched and stored, and the board listed nothing at all
+	Empty     Outcome = "empty" // fetched and stored, and the source named no open posting at all
 	Failed    Outcome = "failed"
 )
 
