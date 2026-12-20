@@ -23,6 +23,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    and_,
     column,
     func,
     text,
@@ -225,6 +226,13 @@ class PostingForm(Base):
     read_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     written_answers: Mapped[int | None] = mapped_column(SmallInteger)
     long_answers: Mapped[int | None] = mapped_column(SmallInteger)  # of the written ones
+    # Not stored: worked out where it is read, and null when the form is unknown.
+    # A single short answer, such as a first name to go by or a link, takes less
+    # time than opening the form; a second one, or one that asks for a paragraph,
+    # is what makes applying something to sit down to.
+    quick_apply: Mapped[bool | None] = column_property(
+        and_(written_answers <= 1, long_answers == 0)
+    )
 
 
 class FetchRun(Base):

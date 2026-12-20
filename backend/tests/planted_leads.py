@@ -137,6 +137,17 @@ class Planted:
             **details,
         )
 
+    def form(self, posting_id: int, written: int | None, long: int | None) -> None:
+        """What the fetcher read of the posting's application form; None twice is unknown."""
+        self._one(
+            "INSERT INTO posting_forms (posting_id, asked_at, written_answers, long_answers) "
+            "VALUES (:posting, :asked, :written, :long) RETURNING posting_id",
+            posting=posting_id,
+            asked=LATER,
+            written=written,
+            long=long,
+        )
+
     def keep(self, reader: Reader, posting_id: int, lead: dict[str, Any]) -> None:
         """A mark made when a lead was written as ``lead`` is."""
         self._one(

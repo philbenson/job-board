@@ -371,6 +371,41 @@ async def test_a_rating_read_from_a_closed_copy_keeps_the_open_ones_place_and_da
     assert (lead["fit"], lead["posted_pay_high"]) == (50, 1000)
 
 
+@pytest.mark.parametrize(
+    ("written", "long", "quick"),
+    [(0, 0, True), (1, 0, True), (1, 1, False), (2, 0, False), (2, 1, False), (None, None, None)],
+)
+async def test_a_lead_is_quick_to_apply_to_with_one_short_written_answer_at_most(
+    planted: Planted, written: int | None, long: int | None, quick: bool | None
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    planted.form(posting, written, long)
+
+    [lead] = (await leads_for(planted, reader))["leads"]
+
+    assert lead["quick_apply"] is quick
+
+
+async def test_a_lead_speaks_of_the_form_on_its_own_board_and_no_other_boards(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    shown = planted.posting()
+    twin = planted.posting(board="example-two", source="lever")
+    planted.score(reader, shown)
+    planted.form(twin, 0, 0)
+
+    body = await leads_for(planted, reader)
+    assert [(lead["posting_id"], lead["quick_apply"]) for lead in body["leads"]] == [(shown, None)]
+    assert body["total"] == 1
+
+    planted.change(shown, closed_at=LATER)
+    body = await leads_for(planted, reader)
+    assert [(lead["posting_id"], lead["quick_apply"]) for lead in body["leads"]] == [(twin, True)]
+
+
 async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_given(
     planted: Planted,
 ) -> None:
@@ -434,6 +469,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "posted_pay_high": 220_000,
             "workplace": "hybrid",
             "starred": False,
+            "quick_apply": None,
         },
         {
             "posting_id": unnamed,
@@ -454,6 +490,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "posted_pay_high": None,
             "workplace": None,
             "starred": False,
+            "quick_apply": None,
         },
     ]
     assert body["total"] == 2

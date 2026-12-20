@@ -88,7 +88,8 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
 
 // What the list says of a lead beyond what a mark keeps, in the same way.
 const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
-  starred: (value) => typeof value === 'boolean',
+  starred: isYesOrNo,
+  quick_apply: orNull(isYesOrNo),
 }
 
 /**
@@ -150,6 +151,10 @@ function isListedLead(value: unknown): value is ListedLead {
       check(fields?.[name as keyof typeof LISTED_FIELDS]),
     )
   )
+}
+
+function isYesOrNo(value: unknown): boolean {
+  return typeof value === 'boolean'
 }
 
 function isLines(value: unknown): boolean {
