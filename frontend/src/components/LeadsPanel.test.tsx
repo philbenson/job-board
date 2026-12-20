@@ -21,8 +21,8 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
-const NONE_YET =
-  'No leads yet. Leads appear once your model key and at least one target title are saved and scoring next runs. Only postings that match your titles and places are scored; if none appear, try a shorter or more common title.'
+const NONE_TO_SHOW =
+  'No leads to show. Leads appear once your model key and at least one target title are saved and scoring next runs, and leave when you say you applied or pass. Only postings that match your titles and places are scored; if no new ones appear, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
   'Each lead was rated against your profile as it was when the lead was scored. A change to your profile applies to postings rated after it.'
 const NEWER_FIRST =
@@ -364,12 +364,12 @@ describe('LeadsPanel', () => {
     expect(screen.getByText(ORDERED_BY)).toBeInTheDocument()
   })
 
-  it('says there are no leads yet and when to expect them, and nothing about how they are rated', async () => {
+  it('says there are no leads, when they come and go, and nothing about how they are rated', async () => {
     service(() => leads())
 
     render(<LeadsPanel />)
 
-    expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
+    expect(await screen.findByText(NONE_TO_SHOW)).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText(PROFILE_AS_IT_WAS)).not.toBeInTheDocument()
     expect(screen.queryByText(NEWER_FIRST)).not.toBeInTheDocument()
@@ -853,7 +853,7 @@ describe('marking a lead', () => {
     expect(onMarked).toHaveBeenCalledTimes(1)
   })
 
-  it('lets a marked lead go with the next list, and shows one undone elsewhere unmarked', async () => {
+  it('lets a marked lead go with the next list, its focus to the heading, and shows one undone elsewhere unmarked', async () => {
     const user = userEvent.setup()
     const { lists } = marksService(() => marked())
     const { rerender } = render(<LeadsPanel changes={0} />)
@@ -865,6 +865,7 @@ describe('marking a lead', () => {
     showPage('visible')
     await settle()
     expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
 
     rerender(<LeadsPanel changes={1} />)
     await settle()
@@ -887,5 +888,6 @@ describe('marking a lead', () => {
     await settle()
 
     expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 })

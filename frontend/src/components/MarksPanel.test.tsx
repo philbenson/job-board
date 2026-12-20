@@ -56,6 +56,9 @@ function service(marks: Mark[]) {
     add: (mark: Mark) => {
       kept = [mark, ...kept]
     },
+    remove: (postingId: number) => {
+      kept = kept.filter((mark) => mark.posting_id !== postingId)
+    },
     fail: () => {
       failing = true
     },
@@ -71,11 +74,14 @@ function service(marks: Mark[]) {
   }
 }
 
+type Service = ReturnType<typeof service>
+
+function job(posting_id: number): Mark {
+  return markWith({ lead: leadWith({ posting_id, title: `Job ${posting_id}` }) })
+}
+
 function numbered(count: number): Mark[] {
-  return Array.from({ length: count }, (_, place) => {
-    const posting_id = place + 1
-    return markWith({ lead: leadWith({ posting_id, title: `Job ${posting_id}` }) })
-  })
+  return Array.from({ length: count }, (_, place) => job(place + 1))
 }
 
 function titles(): (string | null)[] {
@@ -228,7 +234,7 @@ describe('MarksPanel', () => {
     expect(screen.getByLabelText('elsewhere')).toHaveFocus()
   })
 
-  it('says an undone job that has closed does not come back', async () => {
+  it('says an undone job that has closed comes back only from another board', async () => {
     const user = userEvent.setup()
     service([markWith({ listed: false, lead: leadWith({ title: 'Job 1' }) })])
     render(<MarksPanel kind="applied" />)
@@ -238,7 +244,7 @@ describe('MarksPanel', () => {
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Undone. Its board no longer lists this job, so it does not return to your leads.',
+      'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.',
     )
   })
 
@@ -321,18 +327,96 @@ describe('MarksPanel', () => {
     expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
   })
 
-  it('shows a job once when the list grew at its start between two pages', async () => {
+  it('shows a job once when one joined the list and another left it between two pages', async () => {
     const user = userEvent.setup()
     const api = service(numbered(4))
     render(<MarksPanel kind="applied" />)
     await screen.findByText('Showing 2 of 4.')
-    api.add(markWith({ posting_id: 9 }))
+    api.add(job(9))
+    api.remove(4)
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
 
     expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3'])
-    expect(screen.getByText('Showing 3 of 5.')).toBeInTheDocument()
+    expect(screen.getByText('Showing 3 of 4.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['grew', (api: Service) => api.add(job(9)), ['Job 9', 'Job 1', 'Job 2', 'Job 3'], 'Showing 4 of 5.'],
+    ['shrank', (api: Service) => api.remove(1), ['Job 2', 'Job 3', 'Job 4'], 'Showing 3 of 3.'],
+  ] as const)('reads the list from its start when it %s before the next page', async (_, change, jobs, count) => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    change(api)
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(titles()).toEqual(jobs)
+    expect(screen.getByText(count)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    ['failed', (api: Service): void => api.fail()],
+    ['is still out', (api: Service): void => void api.hold()],
+  ] as const)('shows what a refresh that %s would have, when more are asked for', async (_, spoil) => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    // The same total, so only the refresh says the list is another.
+    api.add(job(9))
+    api.remove(4)
+    spoil(api)
+    comeBack()
+    await settle()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByText('Showing 4 of 4.')).toHaveFocus()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('says more could not be loaded when the list read for it fails, and reads it whole again', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    api.add(job(9))
+    api.remove(4)
+    api.fail()
+    comeBack()
+    await settle()
+    api.fail()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+  })
+
+  it('moves focus to the heading when a job undone elsewhere leaves with it', async () => {
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    undoOf('Job 1').focus()
+    api.remove(1)
+
+    comeBack()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2'])
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 
   it('reads as many pages again as are shown when the page changes or comes back into view', async () => {

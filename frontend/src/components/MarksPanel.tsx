@@ -25,7 +25,10 @@ const WORDS: Record<MarkKind, Words> = {
 
 const UNDOING = 'Undoing…'
 const UNDONE = 'Undone'
-const UNDONE_UNLISTED = 'Undone. Its board no longer lists this job, so it does not return to your leads.'
+// What is known of the marked posting alone: an open copy on another board is
+// a lead again.
+const UNDONE_UNLISTED =
+  'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
 const NOT_UNDONE = 'Could not undo that. Try again.'
 
 function postingId(mark: Mark): number {
@@ -57,10 +60,9 @@ export function MarksPanel({
 }) {
   const words = WORDS[kind]
   const heading = useRef<HTMLHeadingElement>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
-  const refs: PageRefs = { heading, retryButton, countLine, moreButton }
+  const refs: PageRefs = { heading, countLine, moreButton }
   const readPage = useCallback(
     (token: string, offset: number, signal: AbortSignal) =>
       readMarks(token, kind, offset, signal),
@@ -118,7 +120,7 @@ export function MarksPanel({
       <p role="status">{reading === null ? status : `Loading ${words.jobs}…`}</p>
       <p role="alert">{problem}</p>
       {(failed === 'list' || reading === 'retry') && (
-        <button ref={retryButton} type="button" aria-disabled={reading !== null} onClick={retry}>
+        <button type="button" aria-disabled={reading !== null} onClick={retry}>
           Retry <span className="visually-hidden">{words.jobs}</span>
         </button>
       )}

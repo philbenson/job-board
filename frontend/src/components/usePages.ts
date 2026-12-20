@@ -1,6 +1,7 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { withToken } from '../api/withToken.ts'
+import { showKeepingFocus } from './showKeepingFocus.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
@@ -17,12 +18,12 @@ export type ReadPage<Item> = (
 type Reading = 'first' | 'retry' | 'more' | null
 
 /**
- * Where focus goes when the button that holds it leaves the page: from Retry
- * to the heading, and from "Show more" to the line that counts the list.
+ * Where focus goes when the control that holds it leaves the page: from "Show
+ * more" to the line that counts the list, and from any other, as Retry or an
+ * item the new list does not hold, to the heading.
  */
 export type PageRefs = {
   heading: RefObject<HTMLHeadingElement | null>
-  retryButton: RefObject<HTMLButtonElement | null>
   countLine: RefObject<HTMLParagraphElement | null>
   moreButton: RefObject<HTMLButtonElement | null>
 }
@@ -41,13 +42,18 @@ const EXCHANGE_TIMEOUT_MS = 5_000
  * before it, and a refresh reads as many pages as are shown, and the one being
  * waited on, so it never shortens the list under the person.
  *
+ * The next page joins the list only while that list is the service's, as far as
+ * this can tell. After a refresh that failed or was given up, or when the page
+ * counts another total, the whole list is read again instead: what was added at
+ * its start would be missing, and what was taken off it would stay.
+ *
  * `readPage` and `keyOf` must keep their identity between renders.
  */
 export function usePages<Item>(
   readPage: ReadPage<Item>,
   keyOf: (item: Item) => number,
   changes: number,
-  { heading, retryButton, countLine, moreButton }: PageRefs,
+  { heading, countLine, moreButton }: PageRefs,
 ) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Page<Item> | null>(null)
@@ -57,10 +63,14 @@ export function usePages<Item>(
   const newest = useRef<AbortController | null>(null)
   const pagesShown = useRef(0)
   const pagesWanted = useRef(1)
+  // Whether a refresh was asked for that has not been shown.
+  const refreshDue = useRef(false)
 
-  // Reads what is wanted: all of it, or what comes after `start`.
+  // Reads what is wanted: all of it, or what comes after `start`. `what` is
+  // what to say could not be read.
   const read = useCallback(
-    (start: Page<Item> | null): void => {
+    function read(start: Page<Item> | null, what: 'list' | 'more'): void {
+      refreshDue.current ||= start === null
       newest.current?.abort()
       const controller = new AbortController()
       newest.current = controller
@@ -80,34 +90,38 @@ export function usePages<Item>(
         if (found === 'aborted') {
           return
         }
-        setReading(null)
         if (found === 'unavailable') {
           pagesWanted.current = Math.max(pagesShown.current, 1)
-          setFailed(start === null ? 'list' : 'more')
+          setReading(null)
+          setFailed(what)
+          return
+        }
+        if (start !== null && found.total !== start.total) {
+          read(null, what)
           return
         }
         pagesShown.current = wanted
-        // The button leaves the page with this answer, so focus goes first.
-        if (holdsFocus(retryButton)) {
-          heading.current?.focus()
-        } else if (holdsFocus(moreButton) && found.items.length >= found.total) {
-          countLine.current?.focus()
-        }
-        setFailed(null)
-        setShown(found)
+        refreshDue.current = false
+        const onMore =
+          moreButton.current !== null && document.activeElement === moreButton.current
+        showKeepingFocus(onMore ? countLine.current : heading.current, () => {
+          setReading(null)
+          setFailed(null)
+          setShown(found)
+        })
       })
     },
-    [getToken, readPage, keyOf, heading, retryButton, countLine, moreButton],
+    [getToken, readPage, keyOf, heading, countLine, moreButton],
   )
 
   useEffect(() => {
     function readWhenVisible() {
       if (document.visibilityState === 'visible') {
-        read(null)
+        read(null, 'list')
       }
     }
 
-    read(null)
+    read(null, 'list')
     document.addEventListener('visibilitychange', readWhenVisible)
     return () => {
       document.removeEventListener('visibilitychange', readWhenVisible)
@@ -119,7 +133,7 @@ export function usePages<Item>(
     if (reading === null) {
       setReading('retry')
       setFailed(null)
-      read(null)
+      read(null, 'list')
     }
   }
 
@@ -128,7 +142,7 @@ export function usePages<Item>(
       setReading('more')
       setFailed(null)
       pagesWanted.current = pagesShown.current + 1
-      read(shown)
+      read(refreshDue.current ? null : shown, 'more')
     }
   }
 
@@ -144,7 +158,7 @@ export function usePages<Item>(
           total: Math.max(0, page.total - 1),
         },
     )
-    read(null)
+    read(null, 'list')
   }
 
   return { shown, reading, failed, retry, more, drop }
@@ -171,8 +185,4 @@ async function readOn<Item>(
     found = { items: [...found.items, ...added], total: next.total }
   }
   return found
-}
-
-function holdsFocus(button: RefObject<HTMLButtonElement | null>): boolean {
-  return button.current !== null && document.activeElement === button.current
 }
