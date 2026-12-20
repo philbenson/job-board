@@ -276,6 +276,14 @@ describe('finding a lead', () => {
     expect(place()).toHaveAccessibleDescription(/type NY or WA for the states\.$/)
   })
 
+  it('says that a lead with no date or no pay comes last unless it is starred', async () => {
+    await shown(fourJobs())
+
+    expect(form()).toHaveTextContent(
+      'One that gives no date or no pay comes last when the order goes by it, unless you starred it.',
+    )
+  })
+
   it('has no form while there are no leads to find, and focus goes to the heading when it leaves', async () => {
     const { user, api } = await shown([job(1)])
     api.remove(1)

@@ -115,7 +115,7 @@ export function LeadFilter({ onFind }: { onFind: (query: LeadQuery) => void }) {
       </button>
       <p>
         A posting that gives no date or no workplace is left out when you ask for one. One that
-        gives no date or no pay comes last when the order goes by it.
+        gives no date or no pay comes last when the order goes by it, unless you starred it.
       </p>
     </form>
   )
