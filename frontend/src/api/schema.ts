@@ -867,12 +867,12 @@ export interface components {
             workplaces: ("remote" | "hybrid" | "on-site")[];
             /**
              * Place
-             * @description A city, which finds its suburbs too, a state, a country, or any whole words of the place as the job board writes it.
+             * @description A city, which finds its suburbs too, a state, a country, or any whole words of the place as the job board writes it. New York and Washington are the cities: NY and WA are the states. Remote finds remote work, and beside a place the remote work there.
              */
             place?: string | null;
             /**
              * Company
-             * @description Any part of the company's name.
+             * @description Any part of the company's name, with or without its accents and apostrophes.
              */
             company?: string | null;
             /** Published Within Days */

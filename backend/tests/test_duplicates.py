@@ -145,7 +145,9 @@ class Jobs:
         """Each lead's posting and score, best first."""
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
         async with self.engine.connect() as connection:
-            statement = leads_statement(person, rank, LeadSearch(), places=None, now=START)
+            statement = leads_statement(
+                person, rank, LeadSearch(), places=None, companies=None, now=START
+            )
             rows = (await connection.execute(statement)).all()
         assert all(row.total == len(rows) for row in rows), "the total counts what is shown"
         return [(row.posting_id, row.score) for row in rows]

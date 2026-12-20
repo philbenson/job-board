@@ -318,7 +318,9 @@ LISTED = (
     *PENNSYLVANIAN,
     *("New York, NY", "Jersey City, NJ", "Buffalo, NY"),
     *("Remote", "Remote - US", "Berlin, Germany", "Work remotely"),
+    *("Boston, MA", "Boston, MA (Remote)", "St. John's"),
 )
+REMOTE = ["Remote", "Remote - US", "Work remotely", "Boston, MA (Remote)"]
 
 
 @pytest.mark.parametrize(
@@ -331,10 +333,16 @@ LISTED = (
         ("new york state", ["New York, NY", "Buffalo, NY"]),
         ("germany", ["Berlin, Germany"]),
         ("conshohocken", ["Conshohocken, PA"]),
-        ("REMOTE", ["Remote", "Remote - US"]),  # whole words only
+        # Said beside a place, the word keeps to the remote work there.
+        ("REMOTE", REMOTE),
+        ("Remote, US", ["Remote - US", "Boston, MA (Remote)"]),
+        ("remote (Boston)", ["Boston, MA (Remote)"]),
+        ("Boston, MA or Remote", [*REMOTE[:3], "Boston, MA", "Boston, MA (Remote)"]),
         ("Berlin or Pittsburgh", ["Pittsburgh, Pennsylvania", "Berlin, Germany"]),
-        ("phila", []),
+        ("phila", []),  # whole words only
         ("an", []),
+        ("st johns", ["St. John's"]),
+        (".", []),
     ],
 )
 def test_a_place_looked_for_among_the_leads(typed: str, found: list[str]) -> None:

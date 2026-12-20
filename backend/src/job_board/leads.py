@@ -24,8 +24,9 @@ Which offices are near, and which companies the person would move for, are
 worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
 two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
-a list of cities misses. Reading them is plain code over every lead of theirs, so
-it runs in a thread, and the service answers others meanwhile.
+a list of cities misses. What a place or a company looked for names is worked
+out the same way. Reading them is plain code over every lead of theirs, so it
+runs in a thread, and the service answers others meanwhile.
 """
 
 import asyncio
@@ -42,7 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.duplicates import leads_of, rating_read
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
-from job_board.lead_search import LeadSearch, conditions, order
+from job_board.lead_search import LeadSearch, companies_named, conditions, order
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
@@ -140,6 +141,7 @@ def leads_statement(
     search: LeadSearch,
     *,
     places: list[str] | None,
+    companies: list[str] | None,
     now: datetime,
 ) -> Select[*tuple[Any, ...]]:
     """Up to MAX_LEADS of the leads asked for, each carrying the count of all those."""
@@ -154,16 +156,14 @@ def leads_statement(
         )
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
-        .where(*conditions(search, places, now))
+        .where(*conditions(search, places, companies, now))
         .subquery()
     )
     standing = found.c.standing
     # A company as its leads show it: one that two boards spell in two ways is
     # two groups, as it is to the page, which reads its groups off the names.
-    companies = (
-        (func.min(standing).over(partition_by=found.c.company),) if search.by_company else ()
-    )
-    return select(found).order_by(*companies, standing).offset(search.offset).limit(MAX_LEADS)
+    together = (func.min(standing).over(partition_by=found.c.company),) if search.by_company else ()
+    return select(found).order_by(*together, standing).offset(search.offset).limit(MAX_LEADS)
 
 
 async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
@@ -229,14 +229,27 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     return None if row is None else Lead.model_validate(row, from_attributes=True)
 
 
-async def _locations_for(
-    session: AsyncSession, typed: str | None, named: Select[str | None, str]
-) -> list[str] | None:
-    """The locations, of those ``named`` gives, that a place looked for names; None for no place."""
-    if typed is None:
-        return None
-    found = {location for location, _ in await session.execute(named) if location is not None}
-    return await asyncio.to_thread(found_for, typed, found)
+async def _names_for(
+    session: AsyncSession, search: LeadSearch, named: Select[str | None, str]
+) -> tuple[list[str] | None, list[str] | None]:
+    """The locations and the companies, of those ``named`` gives, that the search names.
+
+    None for the one it does not ask about.
+    """
+    place, company = search.place, search.company
+    if place is None and company is None:
+        return None, None
+    rows = (await session.execute(named)).all()
+    locations = {location for location, _ in rows if location is not None}
+    companies = {company for _, company in rows}
+
+    def read() -> tuple[list[str] | None, list[str] | None]:
+        return (
+            None if place is None else found_for(place, locations),
+            None if company is None else companies_named(company, companies),
+        )
+
+    return await asyncio.to_thread(read)
 
 
 @router.post("/leads/search", responses=SIGN_IN_REQUIRED)
@@ -250,10 +263,10 @@ async def search_leads(
     mine = leads_of(person.id)
     named = select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id)
     rank = await _rank_for(session, person.id, named, now)
-    places = await _locations_for(session, search.place, named.distinct())
+    places, companies = await _names_for(session, search, named.distinct())
 
     def statement(search: LeadSearch) -> Select[*tuple[Any, ...]]:
-        return leads_statement(person.id, rank, search, places=places, now=now)
+        return leads_statement(person.id, rank, search, places=places, companies=companies, now=now)
 
     found = (await session.execute(statement(search))).all()
     if found:

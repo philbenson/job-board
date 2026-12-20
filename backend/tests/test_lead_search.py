@@ -7,6 +7,10 @@ from typing import Any
 
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
+from sqlalchemy import ColumnElement, literal
+from sqlalchemy.exc import DBAPIError
+
+from job_board.lead_search import conditions
 
 
 @pytest.fixture
@@ -83,6 +87,41 @@ async def test_finds_a_company_by_any_part_of_its_name_as_the_page_shows_it(
     assert await found(planted, reader, company="_") == []
 
 
+async def test_finds_a_company_whatever_its_accents_and_apostrophes(planted: Planted) -> None:
+    reader = planted.person()
+    accented = lead(planted, reader, company="Café Lumière", score=5)
+    curly = lead(planted, reader, company="O\u2019Hara & Sons", score=4)
+
+    assert await found(planted, reader, company="cafe lumiere") == [accented]
+    assert await found(planted, reader, company="CAFÉ") == [accented]
+    assert await found(planted, reader, company="o'hara") == [curly]
+    # Nothing is left of it to look for.
+    assert await found(planted, reader, company="'") == []
+
+
+async def test_a_search_that_fails_says_nothing_of_what_was_looked_for(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing(*values: Any) -> list[ColumnElement[bool]]:
+        return [*conditions(*values), literal(1) / literal(0) == 1]
+
+    monkeypatch.setattr("job_board.leads.conditions", failing)
+    reader = planted.person()
+    lead(planted, reader, company="Zanzibar", location="Denver, CO")
+
+    async with client_for(planted.database_url) as client:
+        with pytest.raises(DBAPIError) as failure:  # nothing catches it, so it is logged
+            await client.post(
+                "/leads/search",
+                json={"company": "Zanzibar", "place": "Denver"},
+                headers=reader.headers,
+            )
+
+    assert "division by zero" in str(failure.value)
+    assert "Zanzibar" not in str(failure.value)
+    assert "Denver" not in str(failure.value)
+
+
 async def test_finds_what_was_published_in_the_last_days_and_nothing_undated(
     planted: Planted,
 ) -> None:
@@ -146,6 +185,16 @@ async def test_keeps_a_companys_leads_together_by_its_first(planted: Planted) ->
     # The companies stand in the order asked for, not always by the best.
     newest = [lamps_second, lamps_first, oil, ropes]
     assert await found(planted, reader, by_company=True, sort="newest") == newest
+
+
+async def test_a_company_in_other_capitals_is_a_group_of_its_own(planted: Planted) -> None:
+    # As it is to the page, which reads its groups off the names.
+    reader = planted.person()
+    first = lead(planted, reader, company="Lamps", score=5)
+    capitals = lead(planted, reader, company="LAMPS", score=4)
+    second = lead(planted, reader, company="Lamps", score=3)
+
+    assert await found(planted, reader, by_company=True) == [first, second, capitals]
 
 
 async def test_reaches_every_lead_a_page_at_a_time(planted: Planted) -> None:

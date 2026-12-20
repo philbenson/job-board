@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
 
-from job_board.lead_rank import PlacesRead, lead_rank, places_read
+from job_board import leads as leads_module
+from job_board.lead_rank import lead_rank
 from job_board.lead_search import LeadSearch, Sort
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
@@ -204,21 +205,33 @@ async def test_a_place_of_100_000_characters_is_not_near_and_its_neighbor_is(
     assert [lead["posting_id"] for lead in body["leads"]] == [near, endless]
 
 
-async def test_others_are_answered_while_a_persons_places_are_read(
-    planted: Planted, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("reads", "asked"),
+    [
+        ("places_read", {}),  # for the rank
+        ("found_for", {"place": "Boston"}),
+        ("companies_named", {"company": "Lamp"}),
+    ],
+)
+async def test_others_are_answered_while_a_persons_leads_are_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch, reads: str, asked: dict[str, str]
 ) -> None:
     reading, answered = threading.Event(), threading.Event()
     in_time: list[bool] = []
 
-    def slow(*values: Any) -> PlacesRead:
+    read = getattr(leads_module, reads)
+
+    def slow(*values: Any) -> Any:
         reading.set()
         in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
-        return places_read(*values)
+        return read(*values)
 
-    monkeypatch.setattr("job_board.leads.places_read", slow)
+    monkeypatch.setattr(leads_module, reads, slow)
     reader = planted.person(answered_places("New York"))
     async with client_for(planted.database_url) as client:
-        leads = asyncio.create_task(client.post("/leads/search", json={}, headers=reader.headers))
+        leads = asyncio.create_task(
+            client.post("/leads/search", json=asked, headers=reader.headers)
+        )
         await asyncio.to_thread(reading.wait, 5)
         other = await client.get("/health")
         answered.set()
@@ -300,7 +313,9 @@ def test_breaks_every_remaining_tie_by_the_highest_posting_id(sort: Sort) -> Non
     # may happen to list ties by id anyway, so no planted rows could show the
     # key missing every time.
     rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
-    statement = leads_statement(1, rank, LeadSearch(sort=sort), places=None, now=START)
+    statement = leads_statement(
+        1, rank, LeadSearch(sort=sort), places=None, companies=None, now=START
+    )
     standing = str(statement).split("row_number() OVER (ORDER BY", 2)[-1]
     order_by = standing.split(") AS standing", 1)[0]
 

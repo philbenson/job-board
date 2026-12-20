@@ -524,7 +524,8 @@ def _is_in(wanted: Place, offered: Place) -> bool:
 
 
 def _has_words(name: str, text: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+    """Whether ``name`` is whole words of ``text``; no name at all, as of ".", is in nothing."""
+    return name != "" and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
 
 
 def _is_near(city: _City, offered: Offer) -> bool:
@@ -549,10 +550,12 @@ def _is_near(city: _City, offered: Offer) -> bool:
     )
 
 
-def _near(cities: Sequence[_City], location: str) -> bool:
-    return len(location) <= LONGEST_FOR_THE_RANK and any(
-        _is_near(city, offer) for offer in offers(location) for city in cities
-    )
+def _read(location: str) -> list[Offer]:
+    return offers(location) if len(location) <= LONGEST_FOR_THE_RANK else []
+
+
+def _is_near_any(cities: Iterable[_City], offered: Offer) -> bool:
+    return any(_is_near(city, offered) for city in cities)
 
 
 def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
@@ -561,7 +564,15 @@ def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
     One longer than ``LONGEST_FOR_THE_RANK`` is not read, and so is not among them.
     """
     cities = _cities(office.city for office in section.offices)
-    return [location for location in locations if _near(cities, location)]
+    return [
+        location
+        for location in locations
+        if any(_is_near_any(cities, offer) for offer in _read(location))
+    ]
+
+
+def _says_where(offer: Offer) -> bool:
+    return bool(offer.places or offer.unread)
 
 
 def found_for(typed: str, locations: Iterable[str]) -> list[str]:
@@ -569,13 +580,27 @@ def found_for(typed: str, locations: Iterable[str]) -> list[str]:
 
     A place in or around the city typed, as the rank reads it, or anywhere in
     the state or country typed; or one that holds the words typed, whatever
-    they are, such as "remote". One too long to read is found by its words.
+    they are. One too long to read is found by its words.
+
+    "Remote" finds what is remote, and beside a place only what is remote
+    there: "Remote, US" is no office in the country, nor work that is remote
+    without saying where.
     """
-    cities, words = _cities([typed]), folded(typed)
+    parts = [(part, _offer(part)) for part in _CHOICE.split(typed)]
+    here = _cities(part for part, read in parts if not read.remote)
+    remote_there = _cities(part for part, read in parts if read.remote and _says_where(read))
+    remote_anywhere = any(read.remote and not _says_where(read) for _, read in parts)
+    words = folded(typed)
+
+    def is_meant(offer: Offer) -> bool:
+        return _is_near_any(here, offer) or (
+            offer.remote and (remote_anywhere or _is_near_any(remote_there, offer))
+        )
+
     return [
         location
         for location in locations
-        if _near(cities, location) or _has_words(words, folded(location))
+        if any(map(is_meant, _read(location))) or _has_words(words, folded(location))
     ]
 
 
