@@ -344,7 +344,8 @@ function LeadList({
       {query.by_company ? (
         <ul aria-label={`Your leads by company, ${name}`}>
           {companiesOf(leads).map(([first, ...others]) => (
-            <li key={first.posting_id}>
+            // By company, as a star or a mark can change which lead is first.
+            <li key={first.company}>
               <h3>{first.company}</h3>
               <ol aria-label={`${first.company}, ${name}`}>{items([first, ...others], 'h4')}</ol>
             </li>

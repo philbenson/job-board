@@ -110,6 +110,7 @@ const find = () => within(form()).getByRole('button', { name: 'Find leads' })
 const clear = () => within(form()).getByRole('button', { name: 'Clear what to find' })
 const more = () => screen.getByRole('button', { name: 'Show more of your leads' })
 const heading = () => screen.getByRole('heading', { level: 2, name: 'Your leads' })
+const star = (title: string) => screen.getByRole('button', { name: `Star ${title}, Remote` })
 
 // Lets settled requests reach the component before the page is read.
 async function settle(): Promise<void> {
@@ -509,8 +510,6 @@ describe('marking a lead while more are to be read', () => {
 })
 
 describe('starring a lead while more are to be read', () => {
-  const star = (title: string) => screen.getByRole('button', { name: `Star ${title}, Remote` })
-
   it('reads the list from its start on Show more, so the lead a star was taken from is not missed', async () => {
     const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
     expect(titles()).toEqual(['Job 5', 'Job 4'])
@@ -535,5 +534,29 @@ describe('starring a lead while more are to be read', () => {
     await comeBack()
 
     expect(titles()).toEqual(['Job 2', 'Job 1'])
+  })
+})
+
+describe('a list that loads after a lead was starred', () => {
+  it('keeps the reason being typed for another lead of the company, and the focus on the star', async () => {
+    const { user } = await shown([job(1), job(2)])
+    await user.click(
+      within(form()).getByRole('checkbox', { name: 'Keep each company’s leads together' }),
+    )
+    await user.click(find())
+    await settle()
+    const why = { name: 'Why pass? (optional)' }
+    await user.click(
+      screen.getByRole('button', { name: 'Pass on Job 1, Ottermere Example, Remote' }),
+    )
+    await user.type(screen.getByRole('textbox', why), 'Too far.')
+    await user.click(star('Job 2, Ottermere Example'))
+    await settle()
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(screen.getByRole('textbox', why)).toHaveValue('Too far.')
+    expect(star('Job 2, Ottermere Example')).toHaveFocus()
   })
 })
