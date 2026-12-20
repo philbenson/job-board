@@ -14,8 +14,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import URL, make_url
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
+from job_board.database import make_engine
 from job_board.functions.start import RunFailed
 
 ENCRYPTED_MODES = frozenset({"require", "verify-ca", "verify-full"})
@@ -49,7 +50,7 @@ def encrypted(address: str, parameter: str) -> URL:
 @asynccontextmanager
 async def one_runs_engine(url: URL) -> AsyncIterator[AsyncEngine]:
     """An engine for this run and its event loop, every connection closed on leaving."""
-    engine = create_async_engine(url, pool_pre_ping=True)
+    engine = make_engine(url)
     try:
         yield engine
     finally:

@@ -14,9 +14,8 @@ import asyncio
 import logging
 
 from pydantic import ValidationError
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from job_board.database import make_sessionmaker
+from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import refused_settings
 from job_board.logging_setup import configure_logging
 from job_board.scoring.batch import score_everyone
@@ -41,7 +40,7 @@ def _settings() -> ScoringSettings | None:
 
 
 async def _score(settings: ScoringSettings, model_factory: ModelFactory) -> int:
-    engine = create_async_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+    engine = make_engine(settings.database_url.get_secret_value())
     try:
         results = await score_everyone(
             engine,
