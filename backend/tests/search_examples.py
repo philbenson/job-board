@@ -422,7 +422,10 @@ CITIES = (
     # a town the list lacks is untold in either.
     City(
         "Philadelphia, PA",
-        near=("Philadelphia, NJ", "Philadelphia, DE"),
+        near=(
+            *("Philadelphia, NJ", "Philadelphia, DE", "Greater Area of Philadelphia"),
+            *("King of Prussia, PA", "King of Prussia PA"),
+        ),
         untold=("Camden, NJ", "Wilmington, DE", "Newark, DE"),
         elsewhere=(
             "Newark, NJ",
@@ -433,7 +436,12 @@ CITIES = (
     ),
     City("Louisville, KY", untold=("Jeffersonville, IN",), elsewhere=("Indianapolis, IN",)),
     City("Omaha, NE", untold=("Council Bluffs, IA",), elsewhere=("Des Moines, IA",)),
-    City("Minneapolis, MN", untold=("Hudson, WI",), elsewhere=("Madison, WI",)),
+    City(
+        "Minneapolis, MN",
+        near=("Twin Cities", "Twin Cities Metro Area, MN"),
+        untold=("Hudson, WI",),
+        elsewhere=("Madison, WI",),
+    ),
     City("Providence, RI", untold=("Fall River, MA",), elsewhere=("Boston, MA",)),
     City(
         "Cincinnati, OH",

@@ -112,6 +112,12 @@ _NOISE = frozenset(
         *("statewide", "various", "multiple", "several", "location", "locations", "cities"),
     }
 )
+# Names with such a word inside them, which is then no noise: "King of Prussia".
+_NAMES_WITH_NOISE = [
+    words
+    for words in (name.split() for name in NAMES)
+    if len(words) > 1 and not (_SMALL_WORDS | _NOISE).isdisjoint(words)
+]
 # No step names this many words of places. Its names are sought at every split
 # of it, so a longer one, which a board may send, would take minutes to read.
 _LONGEST_STEP = 12
@@ -127,14 +133,25 @@ _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECAS
 
 def _without_noise(step: str) -> str:
     words = step.split()
+    plain = [folded(word) for word in words]
+    named = {
+        at
+        for name in _NAMES_WITH_NOISE
+        for start in range(len(words))
+        if plain[start : start + len(name)] == name
+        for at in range(start, start + len(name))
+    }
     return " ".join(
         word
         for at, word in enumerate(words)
-        if word not in _SMALL_WORDS
-        # "REMOTE IN US" is no remark about Indiana.
-        and not (word == "IN" and at + 1 < len(words))
-        and folded(word) not in _NOISE
-        and not any(character.isdigit() for character in word)
+        if at in named
+        or (
+            word not in _SMALL_WORDS
+            # "REMOTE IN US" is no remark about Indiana.
+            and not (word == "IN" and at + 1 < len(words))
+            and plain[at] not in _NOISE
+            and not any(character.isdigit() for character in word)
+        )
     )
 
 

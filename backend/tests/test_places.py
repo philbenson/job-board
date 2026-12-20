@@ -6,7 +6,8 @@ import pytest
 from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
-from job_board.searches.places import LONGEST_FOR_THE_RANK, near_an_office, place_suits
+from job_board.searches.place_names import NAMES
+from job_board.searches.places import LONGEST_FOR_THE_RANK, near_an_office, offers, place_suits
 
 
 def answer(
@@ -301,3 +302,10 @@ def test_holds_every_other_company_to_their_places(company: str | None) -> None:
     places = answer("New York", moves_for=("Ottermere LLC",))
     assert not place_suits(places, company, "Austin, TX")
     assert place_suits(places, company, "New York, NY")
+
+
+def test_reads_every_name_it_lists() -> None:
+    read = {name for name in NAMES if any(offer.sure for offer in offers(name))}
+
+    # Small words until they are in capitals.
+    assert NAMES.keys() - read == {"at", "in", "on", "or"}
