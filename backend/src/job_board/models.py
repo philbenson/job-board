@@ -194,6 +194,39 @@ Index(
 )
 
 
+class PostingForm(Base):
+    """How much writing a posting's application form asks for, as the fetcher last read it.
+
+    The fetcher writes this table, for postings of a source that publishes its
+    forms. A posting with no row was never asked about. Both counts are null when
+    the form is unknown: the source showed none, or one that cannot be read. What
+    counts as a written answer is said once, in the fetcher's package ``form``.
+    The questions themselves are never kept.
+
+    ``asked_at`` is when the source was last asked, whatever came of it.
+    ``read_for`` is the posting's ``source_updated_at`` the form was last read
+    for, so a form is read again only once its posting has changed.
+    """
+
+    __tablename__ = "posting_forms"
+    __table_args__ = (
+        CheckConstraint(
+            "0 <= long_answers AND long_answers <= written_answers", name="long_among_written"
+        ),
+        CheckConstraint(
+            "(written_answers IS NULL) = (long_answers IS NULL)", name="counted_together"
+        ),
+    )
+
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True
+    )
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    read_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    written_answers: Mapped[int | None] = mapped_column(SmallInteger)
+    long_answers: Mapped[int | None] = mapped_column(SmallInteger)  # of the written ones
+
+
 class FetchRun(Base):
     """One attempt to fetch one board, successful or not.
 
