@@ -22,8 +22,9 @@ type Asked = LeadQuery & { offset: number }
 
 /**
  * The search route over `leads`, two to a page, which finds by the company
- * alone and turns the list about for any order but the best first; and the
- * marks route, which takes the lead marked off them. `fail` answers the next
+ * alone, turns the list about for any order but the best first, and puts the
+ * starred leads first; the marks route, which takes the lead marked off them;
+ * and the stars route. `fail` answers the next
  * request a 500, and `hold` keeps the next search waiting until the function it
  * gives is called.
  */
@@ -35,6 +36,12 @@ function service(leads: ListedLead[]) {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const fails = failing
     failing = false
+    if (url.startsWith('/api/stars/')) {
+      const id = Number(url.split('/').at(-1))
+      const starred = init?.method === 'PUT'
+      kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
+      return new Response(null, { status: 204 })
+    }
     if (init?.method === 'PUT') {
       if (fails) {
         return marksAnswer(500, { detail: 'down' })
@@ -47,7 +54,9 @@ function service(leads: ListedLead[]) {
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
     const found = kept.filter(({ company }) => company.includes(body.company ?? ''))
-    const ordered = body.sort === 'best' ? found : found.toReversed()
+    const ordered = (body.sort === 'best' ? found : found.toReversed()).toSorted(
+      (one, other) => Number(other.starred) - Number(one.starred),
+    )
     const wait = holding
     holding = null
     await wait
@@ -271,9 +280,9 @@ describe('finding a lead', () => {
   })
 
   it.each([
-    ['Best first', 'Your leads, best first', /^The order follows your weights/],
-    ['Newest first', 'Your leads, newest first', /^The order goes by the date/],
-    ['Highest posted pay first', 'Your leads, highest posted pay first', /^The order goes by the most/],
+    ['Best first', 'Your leads, best first', /^Starred leads come first\. The order follows your weights/],
+    ['Newest first', 'Your leads, newest first', /^Starred leads come first\. The order goes by the date/],
+    ['Highest posted pay first', 'Your leads, highest posted pay first', /^Starred leads come first\. The order goes by the most/],
   ])('names the list by its order, and says what it goes by: %s', async (order, name, note) => {
     const { user } = await shown(fourJobs())
 
@@ -283,7 +292,7 @@ describe('finding a lead', () => {
 
     expect(screen.getByRole('list', { name })).toBeInTheDocument()
     expect(screen.getByText(note)).toBeInTheDocument()
-    expect(screen.getAllByText(/^The order /)).toHaveLength(1)
+    expect(screen.getAllByText(/The order /)).toHaveLength(1)
   })
 
   it("keeps each company's leads under its name, over every page, when asked", async () => {
@@ -496,5 +505,35 @@ describe('marking a lead while more are to be read', () => {
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent(/^3 leads found$/)
+  })
+})
+
+describe('starring a lead while more are to be read', () => {
+  const star = (title: string) => screen.getByRole('button', { name: `Star ${title}, Remote` })
+
+  it('reads the list from its start on Show more, so the lead a star was taken from is not missed', async () => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+
+    await user.click(star('Job 5, Ottermere Example'))
+    await settle()
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+    await user.click(more())
+    await settle()
+
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 0, 2])
+    expect(titles()).toEqual(['Job 4', 'Job 3', 'Job 2', 'Job 1'])
+    expect(screen.getByText('Showing 4 of 5.')).toBeInTheDocument()
+  })
+
+  it('puts a lead starred first when the list next loads', async () => {
+    const { user } = await shown(fourJobs())
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
   })
 })

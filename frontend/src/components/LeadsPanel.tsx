@@ -1,7 +1,14 @@
 import { type ReactNode, useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { EVERY_LEAD, type Lead, type LeadQuery, type LeadSort, readLeads } from '../api/leads.ts'
+import {
+  EVERY_LEAD,
+  type LeadQuery,
+  type LeadSort,
+  type ListedLead,
+  readLeads,
+} from '../api/leads.ts'
 import { type Mark, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
+import { starLead } from '../api/stars.ts'
 import { LeadActions } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
@@ -17,12 +24,15 @@ const NOT_SEARCHED = 'Could not search your leads. Try again.'
 const SAVING = 'Saving…'
 const MARKED = 'Saved'
 const UNDONE = 'Undone'
+const STARRED = 'Starred. It moves up when the list next loads.'
+const UNSTARRED = 'Star removed'
 const NOT_MARKED = 'Could not save that. Try again.'
 const NOT_UNDONE = 'Could not undo that. Try again.'
 
 const NO_MARKS: ReadonlyMap<number, Mark> = new Map()
+const NO_STARS: ReadonlyMap<number, boolean> = new Map()
 
-// The list's name, and what its order goes by.
+// The list's name, and what its order goes by after the starred leads.
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
     name: 'best first',
@@ -41,7 +51,7 @@ const ORDERS: Record<LeadSort, { name: string; note: string }> = {
 
 type Problem = { postingId: number; text: string }
 
-function postingId(lead: Lead): number {
+function postingId(lead: ListedLead): number {
   return lead.posting_id
 }
 
@@ -65,7 +75,8 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * for before a change is shown after it, so a change starts a read that is
  * under way again. `onMarked` is called after each change, and after a mark
  * refused because the job has another, for the page to have what shows the
- * marks read again.
+ * marks read again. A star given or taken away is the same, but that nothing
+ * else on the page shows it, so `onMarked` is not called.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Retry stays on
@@ -88,6 +99,8 @@ export function LeadsPanel({
   const refs: PageRefs = { heading, countLine, moreButton }
   // The marks made since the list was read, by the posting shown.
   const [marks, setMarks] = useState(NO_MARKS)
+  // Whether each lead starred or unstarred since the list was read now has one.
+  const [stars, setStars] = useState(NO_STARS)
   const [status, setStatus] = useState('')
   // How many the last search found, until another list takes its place or the
   // person asks for anything else: kept longer, it would be read out again as
@@ -97,6 +110,7 @@ export function LeadsPanel({
   const [problem, setProblem] = useState<Problem | null>(null)
   const listShown = useCallback((total: number, searched: boolean): void => {
     setMarks(NO_MARKS)
+    setStars(NO_STARS)
     setFound(searched ? total : null)
   }, [])
   const { shown, reading, failed, retry, more, search, changed } = usePages(
@@ -195,6 +209,18 @@ export function LeadsPanel({
     return undone === 'undone'
   }
 
+  async function star(id: number, starred: boolean): Promise<void> {
+    startChange()
+    const saved = await marking.ask((token, signal) => starLead(token, id, starred, signal))
+    if (saved === 'unavailable') {
+      notChanged(id, NOT_MARKED)
+    } else if (saved === 'saved') {
+      setStatus(starred ? STARRED : UNSTARRED)
+      setStars((given) => new Map(given).set(id, starred))
+      changed()
+    }
+  }
+
   let readProblem = ''
   if (failed === 'list') {
     readProblem = shown === null ? NOT_LOADED : NOT_REFRESHED
@@ -244,10 +270,14 @@ export function LeadsPanel({
               <LeadActions
                 lead={lead}
                 mark={marks.get(lead.posting_id)}
+                starred={stars.get(lead.posting_id) ?? lead.starred}
                 held={marking.held}
                 problem={problem?.postingId === lead.posting_id ? problem.text : ''}
                 onMark={(toMake) => mark(lead.posting_id, toMake)}
                 onUndo={(made) => undo(lead.posting_id, made)}
+                onStar={(starred) => {
+                  void star(lead.posting_id, starred)
+                }}
               />
             )}
           </LeadList>
@@ -280,12 +310,12 @@ function LeadList({
   query,
   children,
 }: {
-  leads: Lead[]
+  leads: ListedLead[]
   query: LeadQuery
-  children: (lead: Lead) => ReactNode
+  children: (lead: ListedLead) => ReactNode
 }) {
   const { name, note } = ORDERS[query.sort]
-  const items = (some: Lead[], level: 'h3' | 'h4') =>
+  const items = (some: ListedLead[], level: 'h3' | 'h4') =>
     some.map((lead) => (
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
@@ -308,7 +338,7 @@ function LeadList({
         there is room.
       </p>
       <p>
-        {note}
+        Starred leads come first. {note}
         {query.by_company && ' Each company stands where its first lead does.'}
       </p>
       {query.by_company ? (
@@ -332,8 +362,8 @@ function LeadList({
  * together, but a lead whose place in the order changed between the reads of
  * two pages can come again after another company's.
  */
-function companiesOf(leads: Lead[]): [Lead, ...Lead[]][] {
-  const companies = new Map<string, [Lead, ...Lead[]]>()
+function companiesOf(leads: ListedLead[]): [ListedLead, ...ListedLead[]][] {
+  const companies = new Map<string, [ListedLead, ...ListedLead[]]>()
   for (const lead of leads) {
     const others = companies.get(lead.company)
     if (others === undefined) {
