@@ -1,0 +1,96 @@
+"""What a person asks of their own leads: which ones, in what order, and from where on.
+
+The search is sent as a body and never in the address, since an address is
+written to the server's log and a place or a company says something of the
+person. Everything in it goes into the statement as a bound value.
+
+Invariant: a filter leaves out what it cannot judge. A posting with no date is
+not among those published in the last week, and one that nowhere says where the
+work is done is neither remote nor on site.
+"""
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Annotated, Any, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from sqlalchemy import ColumnElement, Text, UnaryExpression, any_, literal
+from sqlalchemy.dialects.postgresql import ARRAY
+
+from job_board.lead_rank import TOP_PAY, WORKPLACE
+from job_board.models import Posting, Score
+from job_board.profile_rules import checked_text
+from job_board.scoring.model import Workplace
+
+LARGEST_OFFSET = 2**63 - 1  # PostgreSQL's own
+MAX_PLACE_LENGTH = 100
+MAX_COMPANY_LENGTH = 100
+MAX_DAYS = 365
+
+type Sort = Literal["best", "newest", "pay"]
+
+Place = Annotated[str, AfterValidator(checked_text("a place", MAX_PLACE_LENGTH))]
+Company = Annotated[str, AfterValidator(checked_text("a company", MAX_COMPANY_LENGTH))]
+
+
+class LeadSearch(BaseModel):
+    """What to show of the person's leads. An empty body asks for the first page of them all."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    offset: int = Field(default=0, ge=0, le=LARGEST_OFFSET)
+    workplaces: list[Workplace] = Field(
+        default=[], max_length=3, description="Any of these; none asks for every one."
+    )
+    place: Place | None = Field(
+        default=None,
+        description=(
+            "A city, which finds its suburbs too, a state, a country, or any whole words of the "
+            "place as the job board writes it."
+        ),
+    )
+    company: Company | None = Field(default=None, description="Any part of the company's name.")
+    published_within_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
+    sort: Sort = "best"
+    by_company: bool = Field(
+        default=False,
+        description=(
+            "Whether to keep each company's leads together, the company whose first lead "
+            "stands highest first."
+        ),
+    )
+
+
+def conditions(
+    search: LeadSearch, places: list[str] | None, now: datetime
+) -> list[ColumnElement[bool]]:
+    """What a lead must be, over ``postings`` joined to ``scores``.
+
+    ``places`` are the locations that the place searched for names, or None
+    when none was: see ``found_for`` in ``job_board.searches.places``.
+    """
+    asked: list[ColumnElement[bool]] = []
+    if search.workplaces:
+        asked.append(WORKPLACE.in_(search.workplaces))
+    if places is not None:
+        # One bound array, so a long list meets no limit on bound values.
+        asked.append(Posting.location == any_(literal(places, ARRAY(Text))))
+    if search.company is not None:
+        asked.append(Posting.company.icontains(search.company, autoescape=True))
+    if search.published_within_days is not None:
+        since = now - timedelta(days=search.published_within_days)
+        asked.append(Posting.first_published_at >= since)
+    return asked
+
+
+def order(sort: Sort, rank: ColumnElement[Decimal]) -> tuple[UnaryExpression[Any], ...]:
+    """The order asked for, always total: its last key is the posting's id."""
+    newest = (
+        Posting.first_published_at.desc().nulls_last(),
+        Posting.first_seen_at.desc(),
+        Posting.id.desc(),
+    )
+    if sort == "newest":
+        return newest
+    best = (rank.desc(), Score.score.desc(), *newest)
+    return best if sort == "best" else (TOP_PAY.desc().nulls_last(), *best)

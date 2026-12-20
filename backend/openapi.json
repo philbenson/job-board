@@ -551,11 +551,21 @@
         ]
       }
     },
-    "/leads": {
-      "get": {
-        "summary": "Read Leads",
-        "description": "The signed-in person's leads: open postings with a rating for them, best first.",
-        "operationId": "read_leads_leads_get",
+    "/leads/search": {
+      "post": {
+        "summary": "Search Leads",
+        "description": "The signed-in person's leads that the search asks for: open postings rated for them.",
+        "operationId": "search_leads_leads_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadSearch"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -573,6 +583,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2670,6 +2690,83 @@
         "title": "Lead",
         "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
       },
+      "LeadSearch": {
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          },
+          "workplaces": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "remote",
+                "hybrid",
+                "on-site"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Workplaces",
+            "description": "Any of these; none asks for every one.",
+            "default": []
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "A city, which finds its suburbs too, a state, a country, or any whole words of the place as the job board writes it."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company",
+            "description": "Any part of the company's name."
+          },
+          "published_within_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Within Days"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/Sort",
+            "default": "best"
+          },
+          "by_company": {
+            "type": "boolean",
+            "title": "By Company",
+            "description": "Whether to keep each company's leads together, the company whose first lead stands highest first.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LeadSearch",
+        "description": "What to show of the person's leads. An empty body asks for the first page of them all."
+      },
       "LeadWeights": {
         "properties": {
           "fit": {
@@ -2749,7 +2846,7 @@
           "total"
         ],
         "title": "Leads",
-        "description": "A page of the person's leads, highest rank first, and how many they have in all."
+        "description": "A page of the leads asked for, in the order asked for, and how many there are in all."
       },
       "Link": {
         "properties": {
@@ -3792,6 +3889,14 @@
         ],
         "title": "Skills",
         "description": "The skills a person brings."
+      },
+      "Sort": {
+        "type": "string",
+        "enum": [
+          "best",
+          "newest",
+          "pay"
+        ]
       },
       "TargetTitles": {
         "properties": {

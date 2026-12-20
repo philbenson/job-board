@@ -24,7 +24,8 @@ code is either: "Perth, WA" is in Western Australia or in Washington State.
 ``near_an_office`` and ``would_move_for`` answer a narrower question for the rank
 of a lead: which places are in or around a city the person named, and which
 companies they would move for. They use the same reading, and give nothing the
-benefit of the doubt: a place that cannot be read is not near.
+benefit of the doubt: a place that cannot be read is not near. ``found_for`` is
+the same reading again, for a place typed to look through the leads with.
 
 What this misses:
 
@@ -483,7 +484,7 @@ def place_suits(
 
 @dataclass(frozen=True)
 class _City:
-    """One place typed as an office, as ``near_an_office`` looks for it.
+    """One place typed as an office, or looked for among the leads, as ``_near`` looks for it.
 
     ``names`` are what to look for in a name a posting gives that is not read;
     every name of one set must be there. ``regions`` is where it then may lie.
@@ -494,9 +495,9 @@ class _City:
     regions: Meanings
 
 
-def _cities(section: Places) -> list[_City]:
+def _cities(typed_places: Iterable[str]) -> list[_City]:
     found: list[_City] = []
-    for part in (part for office in section.offices for part in _CHOICE.split(office.city)):
+    for part in (part for typed_place in typed_places for part in _CHOICE.split(typed_place)):
         offer = _offer(part)
         places = tuple(place for meanings in offer.sure for place in _city(meanings))
         areas = tuple(place for place in places if place.charted)
@@ -548,17 +549,33 @@ def _is_near(city: _City, offered: Offer) -> bool:
     )
 
 
+def _near(cities: Sequence[_City], location: str) -> bool:
+    return len(location) <= LONGEST_FOR_THE_RANK and any(
+        _is_near(city, offer) for offer in offers(location) for city in cities
+    )
+
+
 def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
     """Those of ``locations`` that name a city the person would go to, or its area.
 
     One longer than ``LONGEST_FOR_THE_RANK`` is not read, and so is not among them.
     """
-    cities = _cities(section)
+    cities = _cities(office.city for office in section.offices)
+    return [location for location in locations if _near(cities, location)]
+
+
+def found_for(typed: str, locations: Iterable[str]) -> list[str]:
+    """Those of ``locations`` a person looking for ``typed`` among their leads means.
+
+    A place in or around the city typed, as the rank reads it, or anywhere in
+    the state or country typed; or one that holds the words typed, whatever
+    they are, such as "remote". One too long to read is found by its words.
+    """
+    cities, words = _cities([typed]), folded(typed)
     return [
         location
         for location in locations
-        if len(location) <= LONGEST_FOR_THE_RANK
-        and any(_is_near(city, offer) for offer in offers(location) for city in cities)
+        if _near(cities, location) or _has_words(words, folded(location))
     ]
 
 

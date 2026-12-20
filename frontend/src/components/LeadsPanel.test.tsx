@@ -102,7 +102,7 @@ function laterAnswer(): {
 // The leads route answers each request with the next reply in turn.
 function service(...replies: Array<(init?: RequestInit) => Promise<Response>>) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-    if (url !== '/api/leads') {
+    if (url !== '/api/leads/search') {
       return Promise.reject(new TypeError(`unexpected request to ${url}`))
     }
     const reply = replies.shift()
@@ -648,7 +648,7 @@ describe('marking a lead', () => {
     const asked: { method: string; url: string; body: unknown }[] = []
     const lists: Array<() => Promise<Response>> = []
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-      if (url === '/api/leads') {
+      if (url === '/api/leads/search') {
         return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STAFF_ENGINEER)))()
       }
       const { method = 'GET', body } = init ?? {}

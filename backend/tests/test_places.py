@@ -7,7 +7,13 @@ from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
 from job_board.searches.place_names import NAMES
-from job_board.searches.places import LONGEST_FOR_THE_RANK, near_an_office, offers, place_suits
+from job_board.searches.places import (
+    LONGEST_FOR_THE_RANK,
+    found_for,
+    near_an_office,
+    offers,
+    place_suits,
+)
 
 
 def answer(
@@ -302,6 +308,44 @@ def test_holds_every_other_company_to_their_places(company: str | None) -> None:
     places = answer("New York", moves_for=("Ottermere LLC",))
     assert not place_suits(places, company, "Austin, TX")
     assert place_suits(places, company, "New York, NY")
+
+
+PENNSYLVANIAN = (
+    *("Philadelphia, PA", "Conshohocken, PA"),
+    *("King of Prussia, PA", "Pittsburgh, Pennsylvania"),
+)
+LISTED = (
+    *PENNSYLVANIAN,
+    *("New York, NY", "Jersey City, NJ", "Buffalo, NY"),
+    *("Remote", "Remote - US", "Berlin, Germany", "Work remotely"),
+)
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("Philly", ["Philadelphia, PA", "King of Prussia, PA"]),
+        ("PA", list(PENNSYLVANIAN)),
+        ("pennsylvania", list(PENNSYLVANIAN)),
+        ("New York", ["New York, NY", "Jersey City, NJ"]),  # the city, as everywhere here
+        ("new york state", ["New York, NY", "Buffalo, NY"]),
+        ("germany", ["Berlin, Germany"]),
+        ("conshohocken", ["Conshohocken, PA"]),
+        ("REMOTE", ["Remote", "Remote - US"]),  # whole words only
+        ("Berlin or Pittsburgh", ["Pittsburgh, Pennsylvania", "Berlin, Germany"]),
+        ("phila", []),
+        ("an", []),
+    ],
+)
+def test_a_place_looked_for_among_the_leads(typed: str, found: list[str]) -> None:
+    assert found_for(typed, LISTED) == found
+
+
+def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
+    long = "Philadelphia, PA".ljust(LONGEST_FOR_THE_RANK + 1)
+
+    assert found_for("philadelphia", [long]) == [long]
+    assert found_for("Philly", [long]) == []
 
 
 def test_reads_every_name_it_lists() -> None:

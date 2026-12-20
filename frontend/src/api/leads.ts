@@ -4,7 +4,7 @@ import type { paths } from './schema.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
 export type LeadsBody =
-  paths['/leads']['get']['responses'][200]['content']['application/json']
+  paths['/leads/search']['post']['responses'][200]['content']['application/json']
 
 /** One open posting scored for the signed-in person. */
 export type Lead = LeadsBody['leads'][number]
@@ -70,8 +70,13 @@ export function fetchLeads(
 ): Promise<LeadsRead> {
   return askWithin(LEADS_TIMEOUT_MS, signal, async (requestSignal) => {
     try {
-      const response = await fetch('/api/leads', {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await fetch('/api/leads/search', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
         signal: requestSignal,
       })
       if (response.status !== 200) {

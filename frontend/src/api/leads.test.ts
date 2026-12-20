@@ -92,7 +92,7 @@ describe('fetchLeads', () => {
       leads: [LEAD, OLD_LEAD],
       total: 3,
     })
-    expect(fetchMock).toHaveBeenCalledWith('/api/leads', expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith('/api/leads/search', expect.anything())
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${TOKEN}`,
     )

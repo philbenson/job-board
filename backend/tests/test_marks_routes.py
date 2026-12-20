@@ -44,7 +44,7 @@ async def marks(
 
 
 async def leads(client: httpx.AsyncClient, reader: Reader) -> list[int]:
-    response = await client.get("/leads", headers=reader.headers)
+    response = await client.post("/leads/search", json={}, headers=reader.headers)
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == len(body["leads"])
@@ -68,7 +68,9 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     other_kind = "passed" if body["kind"] == "applied" else "applied"
 
     async with client_for(planted.database_url) as client:
-        before = (await client.get("/leads", headers=reader.headers)).json()["leads"][0]
+        before = (await client.post("/leads/search", json={}, headers=reader.headers)).json()[
+            "leads"
+        ][0]
         made = await mark(client, reader, marked, body)
         assert made.status_code == 200
         assert await leads(client, reader) == [left]

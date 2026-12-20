@@ -177,20 +177,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/leads": {
+    "/leads/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read Leads
-         * @description The signed-in person's leads: open postings with a rating for them, best first.
-         */
-        get: operations["read_leads_leads_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Search Leads
+         * @description The signed-in person's leads that the search asks for: open postings rated for them.
+         */
+        post: operations["search_leads_leads_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -850,6 +850,43 @@ export interface components {
             rank: number;
         };
         /**
+         * LeadSearch
+         * @description What to show of the person's leads. An empty body asks for the first page of them all.
+         */
+        LeadSearch: {
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Workplaces
+             * @description Any of these; none asks for every one.
+             * @default []
+             */
+            workplaces: ("remote" | "hybrid" | "on-site")[];
+            /**
+             * Place
+             * @description A city, which finds its suburbs too, a state, a country, or any whole words of the place as the job board writes it.
+             */
+            place?: string | null;
+            /**
+             * Company
+             * @description Any part of the company's name.
+             */
+            company?: string | null;
+            /** Published Within Days */
+            published_within_days?: number | null;
+            /** @default best */
+            sort: components["schemas"]["Sort"];
+            /**
+             * By Company
+             * @description Whether to keep each company's leads together, the company whose first lead stands highest first.
+             * @default false
+             */
+            by_company: boolean;
+        };
+        /**
          * LeadWeights
          * @description How much each part counts, as whole numbers from 0 to 100, not all of them 0.
          *
@@ -887,7 +924,7 @@ export interface components {
         };
         /**
          * Leads
-         * @description A page of the person's leads, highest rank first, and how many they have in all.
+         * @description A page of the leads asked for, in the order asked for, and how many there are in all.
          */
         Leads: {
             /** Leads */
@@ -1309,6 +1346,8 @@ export interface components {
              */
             skills: components["schemas"]["Skill"][];
         };
+        /** @enum {string} */
+        Sort: "best" | "newest" | "pay";
         /**
          * TargetTitles
          * @description The body that replaces the target titles. An empty list means none chosen.
@@ -1836,14 +1875,18 @@ export interface operations {
             };
         };
     };
-    read_leads_leads_get: {
+    search_leads_leads_search_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadSearch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1861,6 +1904,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
