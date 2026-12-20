@@ -45,6 +45,10 @@ months later does not come back as new. The other side of that is a second
 opening, the same in all three, which leaves with the first. The person can
 always take the mark back.
 
+Invariant: a star reaches as far as a mark does, so a starred job is starred
+whichever board's posting of it is shown, and unstarring it takes away the
+star on every board (``stars_of_job``).
+
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
 board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
@@ -82,7 +86,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
-from job_board.models import LeadMark, Posting, Score
+from job_board.models import LeadMark, LeadStar, Posting, Score
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -196,6 +200,16 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
         select(LeadMark.id)
         .join(marked, marked.id == LeadMark.posting_id)
         .where(LeadMark.person_id == person_id, marked.job_key == job_key)
+    )
+
+
+def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    """The postings of a job, by its key, that this person starred, correlated to its query."""
+    starred = aliased(Posting)
+    return (
+        select(LeadStar.posting_id)
+        .join(starred, starred.id == LeadStar.posting_id)
+        .where(LeadStar.person_id == person_id, starred.job_key == job_key)
     )
 
 
