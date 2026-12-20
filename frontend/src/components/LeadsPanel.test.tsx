@@ -842,9 +842,9 @@ describe('marking a lead', () => {
     await user.type(screen.getByRole('textbox', WHY), 'Too junior.{Enter}')
     await settle()
 
-    const [first, second] = await shownLeads()
+    const [first] = await shownLeads()
     expect(first).toHaveTextContent('Could not save that. Try again.')
-    expect(second).not.toHaveTextContent('Could not save that.')
+    expect(screen.getAllByText(/Could not save/)).toHaveLength(1)
     expect(screen.getByRole('textbox', WHY)).toHaveValue('Too junior.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(onMarked).not.toHaveBeenCalled()
@@ -883,6 +883,34 @@ describe('marking a lead', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the job whose undo was refused after it left the list, until another change', async () => {
+    const user = userEvent.setup()
+    const later = laterAnswer()
+    const { lists } = marksService(() => marked(), () => later.reply)
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    lists.push(() => leads(STAFF_ENGINEER), () => leads(STAFF_ENGINEER))
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    showPage('visible')
+    await settle()
+
+    later.send(undoRefused(2))
+    await settle()
+    // The person may have been in another tab when the answer came.
+    showPage('visible')
+    await settle()
+
+    expect(await shownLeads()).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^Platform Lead, Example Co, Remote: This application has 2 updates\./,
+    )
+
+    await user.click(button('I applied to Staff Engineer, example-board'))
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
   it('says the job has another mark when the service does, and has the page read the marks', async () => {
