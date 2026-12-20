@@ -369,9 +369,9 @@ function LeadList({
 }
 
 /**
- * What applying asks for, as far as the job board's own form tells. Null is a
- * form nobody could read, which is said, so that a lead with no tag is known to
- * ask for more.
+ * What applying asks for, as far as the job board's own form tells. Null is an
+ * unknown form, which is said, so that it is told apart from one that asks for
+ * more, of which nothing is said.
  */
 function LeadForm({ quick }: { quick: boolean | null }) {
   if (quick === null) {

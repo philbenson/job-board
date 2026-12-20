@@ -92,6 +92,7 @@ A written answer is a required question that a person has to write the answer to
 - A form is read once, and again only when the board says the job changed. So a change to what counts as a written answer comes with a database revision that empties `posting_forms`, or the forms already read keep the old counts. Jobs whose form was never asked for go first, those that have a rating before the others and the newest before the older. The rest follow, the one last asked for longest ago first, so that forms that fail every day cannot hold back the others.
 - A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
 - An answer that cannot be counted, such as one with a kind of field the source's documentation does not name, or a job the source does not know, is stored as unknown. Any other failure is tried again the next day, and whatever was read before stays until then.
+- A job of a board the settings no longer name stays open and is still shown as a lead, so its form is read too. Emptying `GREENHOUSE_BOARDS` therefore does not stop Greenhouse being asked for the forms of the jobs already stored.
 - A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429.
 - No form fails a run, and neither does running out of time while they are read: only the database does. Another run already reading forms leaves this one with none to read.
 
@@ -103,7 +104,7 @@ time=2026-11-07T12:02:31.000-05:00 level=INFO msg="forms read" source=greenhouse
 
 When the run's time ends with forms left, the line is a warning that ends with `reason=interrupted`. Without that, the forms left are past the 300, or their source is asked for no more in that run.
 
-To stop reading forms, take the line that gives Greenhouse its reader out of `internal/sources/sources.go`. What was read stays.
+To stop reading forms, take the line that gives Greenhouse its reader out of `internal/sources/sources.go`, and the name out of the test beside it that expects one. What was read stays.
 
 ## Running it once by hand
 
