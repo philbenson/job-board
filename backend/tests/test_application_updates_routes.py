@@ -57,6 +57,14 @@ async def remove(
     return await client.delete(f"/marks/{posting}/updates/{update}", headers=reader.headers)
 
 
+async def undo(
+    client: httpx.AsyncClient, reader: Reader, posting: int, losing: int | None = None
+) -> httpx.Response:
+    """Take the mark back, saying how many updates the person was told would go, if any."""
+    said = {} if losing is None else {"losing": losing}
+    return await client.delete(f"/marks/{posting}", params=said, headers=reader.headers)
+
+
 async def listed(
     client: httpx.AsyncClient, reader: Reader, kind: str = "applied"
 ) -> dict[int, list[dict[str, Any]]]:
@@ -346,6 +354,76 @@ def test_the_table_takes_exactly_the_stages_an_update_can_name(migrated_database
     engine.dispose()
 
     assert sorted(re.findall(r"'([^']+)'", check)) == sorted(get_args(Stage))
+
+
+@pytest.mark.parametrize("losing", [None, 0, 1])
+async def test_an_undo_that_would_lose_more_than_was_said_changes_nothing(
+    planted: Planted, losing: int | None
+) -> None:
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        posting = await applied(client, planted, reader)
+        for body in (HEARD_BACK, INTERVIEW):
+            await add(client, reader, posting, body)
+        before = await listed(client, reader)
+        refused = await undo(client, reader, posting, losing)
+        assert await listed(client, reader) == before
+
+    assert refused.status_code == 409
+    assert refused.json() == {
+        "detail": (
+            "This application has 2 updates, which would go with it. "
+            "To undo it all the same, use its Undo among the jobs you applied to."
+        ),
+        "updates": 2,
+    }
+
+
+async def test_the_refusal_of_one_update_speaks_of_one(planted: Planted) -> None:
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        posting = await applied(client, planted, reader)
+        await add(client, reader, posting, HEARD_BACK)
+        refused = await undo(client, reader, posting)
+
+    assert refused.json()["detail"].startswith("This application has 1 update, which would go")
+    assert refused.json()["updates"] == 1
+
+
+@pytest.mark.parametrize("losing", [2, 3])
+async def test_an_undo_that_loses_no_more_than_was_said_goes_ahead(
+    planted: Planted, losing: int
+) -> None:
+    """Fewer, as after one was removed in another tab, is less than the person agreed to."""
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        posting, other = [await applied(client, planted, reader) for _ in range(2)]
+        for on in (posting, posting, other, other, other):
+            await add(client, reader, on, HEARD_BACK)
+        gone = await undo(client, reader, posting, losing)
+        left = await listed(client, reader)
+
+    assert gone.status_code == 204
+    assert {on: len(updates) for on, updates in left.items()} == {other: 3}
+
+
+@pytest.mark.parametrize("losing", [-1, "all"])
+async def test_a_number_of_updates_there_cannot_be_is_refused(
+    planted: Planted, losing: int | str
+) -> None:
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        posting = await applied(client, planted, reader)
+        refused = await client.delete(
+            f"/marks/{posting}", params={"losing": losing}, headers=reader.headers
+        )
+        assert await listed(client, reader) == {posting: []}
+
+    assert refused.status_code == 422
 
 
 @pytest.mark.parametrize("number", [0, -1, 2**63, "one"])

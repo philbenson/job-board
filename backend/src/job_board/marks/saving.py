@@ -12,12 +12,12 @@ listed and taken back on its own, and the job returns once both are gone.
 
 from typing import Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import marks_of_job
 from job_board.leads import lead_now
-from job_board.models import LeadMark, Person, Posting
+from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
 
 MarkKind = Literal["applied", "passed"]
 
@@ -28,6 +28,14 @@ class MarkedOtherwise(Exception):
     def __init__(self, kind: MarkKind) -> None:
         super().__init__(kind)
         self.kind: MarkKind = kind
+
+
+class WouldLoseUpdates(Exception):
+    """The mark has more updates than the person was told would go, so nothing was changed."""
+
+    def __init__(self, updates: int) -> None:
+        super().__init__(updates)
+        self.updates = updates  # how many there are
 
 
 async def take_turn(session: AsyncSession, person_id: int) -> None:
@@ -76,13 +84,25 @@ async def mark_lead(
     return mark
 
 
-async def take_back(session: AsyncSession, person_id: int, posting_id: int) -> bool:
-    """Remove the person's mark on this posting; False when there is none. Commits."""
+async def take_back(session: AsyncSession, person_id: int, posting_id: int, losing: int) -> bool:
+    """Remove the person's mark on this posting; False when there is none. Commits.
+
+    Its updates go with it, so it stays, and all of them, when there are more
+    than ``losing``, the number the person was told of.
+    """
     await take_turn(session, person_id)
-    taken = await session.scalar(
-        delete(LeadMark)
-        .where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
-        .returning(LeadMark.id)
+    mark = await session.scalar(
+        select(LeadMark.id).where(
+            LeadMark.person_id == person_id, LeadMark.posting_id == posting_id
+        )
     )
+    if mark is None:
+        return False
+    updates = await session.scalar(
+        select(func.count()).select_from(ApplicationUpdate).where(ApplicationUpdate.mark_id == mark)
+    )
+    if updates is not None and updates > losing:
+        raise WouldLoseUpdates(updates)
+    await session.execute(delete(LeadMark).where(LeadMark.id == mark))
     await session.commit()
-    return taken is not None
+    return True

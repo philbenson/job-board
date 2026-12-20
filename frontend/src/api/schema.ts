@@ -1432,6 +1432,13 @@ export interface components {
              */
             lower_level_ok: boolean;
         };
+        /** UndoRefused */
+        UndoRefused: {
+            /** Detail */
+            detail: string;
+            /** Updates */
+            updates: number;
+        };
         /**
          * Update
          * @description One thing that happened after the person applied.
@@ -2260,7 +2267,10 @@ export interface operations {
     };
     take_mark_back_marks__posting_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many updates the person was told would go with it. */
+                losing?: number;
+            };
             header?: never;
             path: {
                 posting_id: number;
@@ -2292,6 +2302,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description More updates would go with the mark than the person was told of */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoRefused"];
                 };
             };
             /** @description Validation Error */

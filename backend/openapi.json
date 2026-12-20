@@ -973,6 +973,19 @@
               "minimum": 1,
               "title": "Posting Id"
             }
+          },
+          {
+            "name": "losing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many updates the person was told would go with it.",
+              "default": 0,
+              "title": "Losing"
+            },
+            "description": "How many updates the person was told would go with it."
           }
         ],
         "responses": {
@@ -995,6 +1008,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "More updates would go with the mark than the person was told of",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoRefused"
                 }
               }
             }
@@ -4213,6 +4236,24 @@
         ],
         "title": "TitleRange",
         "description": "How far from their target titles a person will look."
+      },
+      "UndoRefused": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "updates": {
+            "type": "integer",
+            "title": "Updates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "updates"
+        ],
+        "title": "UndoRefused"
       },
       "Update": {
         "properties": {

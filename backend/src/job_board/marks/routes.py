@@ -22,7 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.leads import Lead
-from job_board.marks.saving import MarkedOtherwise, MarkKind, mark_lead, take_back
+from job_board.marks.saving import (
+    MarkedOtherwise,
+    MarkKind,
+    WouldLoseUpdates,
+    mark_lead,
+    take_back,
+)
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
@@ -87,6 +93,19 @@ class Marks(BaseModel):
 class MarkRefused(BaseModel):
     detail: str
     marked: MarkKind  # what the job is marked as
+
+
+class UndoRefused(BaseModel):
+    detail: str
+    updates: int  # how many would go
+
+
+def _would_lose(updates: int) -> str:
+    """Said beside a lead just marked too, where its updates are not shown, so it says where."""
+    return (
+        f"This application has {updates} update{'' if updates == 1 else 's'}, which would go "
+        "with it. To undo it all the same, use its Undo among the jobs you applied to."
+    )
 
 
 async def _listed(session: AsyncSession, posting_id: int) -> bool:
@@ -164,14 +183,29 @@ async def mark(
 @router.delete(
     "/marks/{posting_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={**SIGN_IN_REQUIRED, 404: {"model": Refused, "description": "No such mark"}},
+    responses={
+        **SIGN_IN_REQUIRED,
+        404: {"model": Refused, "description": "No such mark"},
+        409: {
+            "model": UndoRefused,
+            "description": "More updates would go with the mark than the person was told of",
+        },
+    },
 )
 async def take_mark_back(
     posting_id: PostingId,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    losing: Annotated[
+        int, Query(ge=0, description="How many updates the person was told would go with it.")
+    ] = 0,
 ) -> Response:
     """Take back the person's mark on a posting, which is a lead again if it is still open."""
-    if not await take_back(session, person.id, posting_id):
+    try:
+        taken = await take_back(session, person.id, posting_id, losing)
+    except WouldLoseUpdates as refusal:
+        body = UndoRefused(detail=_would_lose(refusal.updates), updates=refusal.updates)
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())
+    if not taken:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_MARK)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
