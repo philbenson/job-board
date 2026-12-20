@@ -8,7 +8,9 @@ from typing import Any
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
 
-from job_board.lead_rank import PlacesRead, lead_rank, places_read
+from job_board import leads as leads_module
+from job_board.lead_rank import lead_rank
+from job_board.lead_search import LeadSearch, Sort
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
 
@@ -24,7 +26,7 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
 
 async def leads_for(planted: Planted, reader: Reader) -> dict[str, Any]:
     async with client_for(planted.database_url) as client:
-        response = await client.get("/leads", headers=reader.headers)
+        response = await client.post("/leads/search", json={}, headers=reader.headers)
     assert response.status_code == 200
     body: dict[str, Any] = response.json()
     return body
@@ -203,21 +205,33 @@ async def test_a_place_of_100_000_characters_is_not_near_and_its_neighbor_is(
     assert [lead["posting_id"] for lead in body["leads"]] == [near, endless]
 
 
-async def test_others_are_answered_while_a_persons_places_are_read(
-    planted: Planted, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("reads", "asked"),
+    [
+        ("places_read", {}),  # for the rank
+        ("found_for", {"place": "Boston"}),
+        ("companies_named", {"company": "Lamp"}),
+    ],
+)
+async def test_others_are_answered_while_a_persons_leads_are_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch, reads: str, asked: dict[str, str]
 ) -> None:
     reading, answered = threading.Event(), threading.Event()
     in_time: list[bool] = []
 
-    def slow(*values: Any) -> PlacesRead:
+    read = getattr(leads_module, reads)
+
+    def slow(*values: Any) -> Any:
         reading.set()
         in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
-        return places_read(*values)
+        return read(*values)
 
-    monkeypatch.setattr("job_board.leads.places_read", slow)
+    monkeypatch.setattr(leads_module, reads, slow)
     reader = planted.person(answered_places("New York"))
     async with client_for(planted.database_url) as client:
-        leads = asyncio.create_task(client.get("/leads", headers=reader.headers))
+        leads = asyncio.create_task(
+            client.post("/leads/search", json=asked, headers=reader.headers)
+        )
         await asyncio.to_thread(reading.wait, 5)
         other = await client.get("/health")
         answered.set()
@@ -293,13 +307,17 @@ async def test_lists_the_leads_of_someone_whose_profile_cannot_be_read(
     assert "98765" not in caplog.text and "plenty" not in caplog.text
 
 
-def test_breaks_every_remaining_tie_by_the_highest_posting_id() -> None:
+@pytest.mark.parametrize("sort", ["best", "newest", "pay"])
+def test_breaks_every_remaining_tie_by_the_highest_posting_id(sort: Sort) -> None:
     # Read from the statement, not from an answer: at these sizes PostgreSQL
     # may happen to list ties by id anyway, so no planted rows could show the
     # key missing every time.
     rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
-    compiled = str(leads_statement(1, rank))
-    order_by = compiled.rsplit("ORDER BY", 1)[1].split("LIMIT", 1)[0].strip()
+    statement = leads_statement(
+        1, rank, LeadSearch(sort=sort), places=None, companies=None, now=START
+    )
+    standing = str(statement).split("row_number() OVER (ORDER BY", 2)[-1]
+    order_by = standing.split(") AS standing", 1)[0]
 
     assert order_by.endswith("postings.id DESC")
 
@@ -444,7 +462,7 @@ async def test_refuses_a_request_without_a_session_token_before_the_database(
 ) -> None:
     unreachable = f"postgresql://job_board:s3cret@127.0.0.1:{closed_port}/job_board"
     async with client_for(unreachable) as client:
-        response = await client.get("/leads")
+        response = await client.post("/leads/search", json={})
 
     assert response.status_code == 401
     assert response.content == REFUSED_BODY

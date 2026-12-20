@@ -1,13 +1,28 @@
-"""The database engine's sessions, one per request.
+"""The database engine, and its sessions, one per request.
 
-The engine and its session maker live on the application's state, made and
-disposed of by the lifespan in ``app.py``.
+The service's engine and its session maker live on the application's state,
+made and disposed of by the lifespan in ``app.py``.
+
+Invariant: the text of a statement that fails holds none of its values. An
+error nothing catches is written to the log, and the values may be what a
+person looks for, or what they ask to be paid.
 """
 
 from collections.abc import AsyncIterator
 
 from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy import URL
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+
+def make_engine(address: str | URL) -> AsyncEngine:
+    """The engine for a database that holds what people say of themselves."""
+    return create_async_engine(address, pool_pre_ping=True, hide_parameters=True)
 
 
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

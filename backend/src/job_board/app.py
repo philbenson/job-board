@@ -2,11 +2,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from job_board import health, lead_weights, leads, me, profiles
 from job_board.body_limit import BodyLimit
-from job_board.database import make_sessionmaker
+from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
@@ -50,7 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = create_async_engine(resolved.database_url.get_secret_value(), pool_pre_ping=True)
+        engine = make_engine(resolved.database_url.get_secret_value())
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
         store = open_store(resolved.resume_storage())

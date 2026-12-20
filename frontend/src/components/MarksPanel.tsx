@@ -73,6 +73,8 @@ export function MarksPanel({
     postingId,
     changes,
     refs,
+    // There is nothing to search these by.
+    null,
   )
   const marking = useMarking()
   const [status, setStatus] = useState('')

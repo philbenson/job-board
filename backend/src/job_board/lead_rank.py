@@ -83,6 +83,10 @@ PLACE_UNKNOWN = _mark("0.5")
 WORKPLACE: ColumnElement[str | None] = func.coalesce(Posting.workplace, Score.workplace)
 
 
+# The most a posting says it pays, or the least when it names no most.
+TOP_PAY: ColumnElement[int | None] = func.coalesce(Score.posted_pay_high, Score.posted_pay_low)
+
+
 def _fit() -> Mark:
     return func.coalesce(
         cast(Score.fit, Numeric) / 100,
@@ -105,7 +109,7 @@ def _newness(now: datetime) -> Mark:
 def _pay(wanted: Pay | None) -> Mark:
     if wanted is None:
         return PAY_UNKNOWN
-    top = func.coalesce(Score.posted_pay_high, Score.posted_pay_low)
+    top = TOP_PAY
     return case(
         (top.is_(None), PAY_UNKNOWN),
         # The ask before the floor, so one that equals the floor earns it all.

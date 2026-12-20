@@ -1,0 +1,499 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EVERY_LEAD, type Lead, type LeadQuery } from '../api/leads.ts'
+import { leadWith, marksAnswer, markWith } from '../test/markAnswers.ts'
+import { LeadsPanel } from './LeadsPanel.tsx'
+
+// Clerk replaced by a stand-in that hands out a session token, so no test
+// reaches Clerk's servers.
+const clerk = vi.hoisted(() => ({
+  getToken: vi.fn<() => Promise<string | null>>(),
+}))
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
+}))
+
+const PAGE = 2
+
+type Asked = LeadQuery & { offset: number }
+
+/**
+ * The search route over `leads`, two to a page, which finds by the company
+ * alone and turns the list about for any order but the best first; and the
+ * marks route, which takes the lead marked off them. `fail` answers the next
+ * request a 500, and `hold` keeps the next search waiting until the function it
+ * gives is called.
+ */
+function service(leads: Lead[]) {
+  let kept = leads
+  let failing = false
+  let holding: Promise<void> | null = null
+  const asked: Asked[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const fails = failing
+    failing = false
+    if (init?.method === 'PUT') {
+      if (fails) {
+        return marksAnswer(500, { detail: 'down' })
+      }
+      const id = Number(url.split('/').at(-1))
+      const lead = kept.find(({ posting_id }) => posting_id === id)
+      kept = kept.filter((other) => other !== lead)
+      return marksAnswer(200, markWith({ lead }))
+    }
+    const body = JSON.parse(String(init?.body)) as Asked
+    asked.push(body)
+    const found = kept.filter(({ company }) => company.includes(body.company ?? ''))
+    const ordered = body.sort === 'best' ? found : found.toReversed()
+    const wait = holding
+    holding = null
+    await wait
+    return fails
+      ? new Response('{"detail": "down"}', { status: 500 })
+      : Response.json({
+          leads: ordered.slice(body.offset, body.offset + PAGE),
+          total: ordered.length,
+        })
+  })
+  return {
+    asked,
+    add: (lead: Lead) => {
+      kept = [lead, ...kept]
+    },
+    remove: (id: number) => {
+      kept = kept.filter(({ posting_id }) => posting_id !== id)
+    },
+    fail: () => {
+      failing = true
+    },
+    hold: () => {
+      let go: () => void = () => {}
+      holding = new Promise((resolve) => {
+        go = resolve
+      })
+      return () => {
+        go()
+      }
+    },
+  }
+}
+
+function job(posting_id: number, company = 'Ottermere Example'): Lead {
+  return leadWith({ posting_id, title: `Job ${posting_id}`, company })
+}
+
+/** Jobs 1 and 3 at Ottermere Example, 2 and 4 at Harbour Example. */
+function fourJobs(): Lead[] {
+  return [job(1), job(2, 'Harbour Example'), job(3), job(4, 'Harbour Example')]
+}
+
+function titles(): (string | null)[] {
+  return screen.queryAllByRole('link', { name: /^Job / }).map((title) => title.textContent)
+}
+
+const form = () => screen.getByRole('search', { name: 'Find a lead' })
+const company = () => within(form()).getByRole('textbox', { name: 'Company' })
+const place = () => within(form()).getByRole('textbox', { name: 'Place' })
+const find = () => within(form()).getByRole('button', { name: 'Find leads' })
+const clear = () => within(form()).getByRole('button', { name: 'Clear what to find' })
+const more = () => screen.getByRole('button', { name: 'Show more of your leads' })
+const heading = () => screen.getByRole('heading', { level: 2, name: 'Your leads' })
+
+// Lets settled requests reach the component before the page is read.
+async function settle(): Promise<void> {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+async function shown(leads: Lead[]) {
+  const user = userEvent.setup()
+  const api = service(leads)
+  render(<LeadsPanel />)
+  await settle()
+  return { user, api }
+}
+
+async function comeBack(): Promise<void> {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await settle()
+}
+
+beforeEach(() => {
+  clerk.getToken.mockReset()
+  clerk.getToken.mockResolvedValue('header.payload.signature')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('finding a lead', () => {
+  it('asks for all that was filled in once Find is pressed, and says how many were found', async () => {
+    const { user, api } = await shown(fourJobs())
+    expect(api.asked).toEqual([{ ...EVERY_LEAD, offset: 0 }])
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await user.type(company(), ' Harbour ')
+    await user.type(place(), 'Denver')
+    await user.click(within(form()).getByRole('checkbox', { name: 'Remote' }))
+    await user.click(within(form()).getByRole('checkbox', { name: 'On site' }))
+    await user.selectOptions(within(form()).getByLabelText('Published'), 'The last week')
+    await user.selectOptions(within(form()).getByLabelText('Order'), 'Newest first')
+    await user.click(
+      within(form()).getByRole('checkbox', { name: 'Keep each company’s leads together' }),
+    )
+    await settle()
+    expect(api.asked).toHaveLength(1)
+
+    await user.click(find())
+    await settle()
+
+    expect(api.asked.slice(1)).toEqual([
+      {
+        company: 'Harbour',
+        place: 'Denver',
+        workplaces: ['remote', 'on-site'],
+        published_within_days: 7,
+        sort: 'newest',
+        by_company: true,
+        offset: 0,
+      },
+    ])
+    expect(titles()).toEqual(['Job 4', 'Job 2'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 leads found$/)
+    expect(find()).toHaveFocus()
+  })
+
+  it('asks for nothing by a box left blank, and finds on Enter', async () => {
+    const { user, api } = await shown(fourJobs())
+
+    await user.type(place(), '   {Enter}')
+    await settle()
+
+    expect(api.asked[1]).toEqual({ ...EVERY_LEAD, offset: 0 })
+  })
+
+  it('clears the form and shows every lead, best first, when asked', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5, 'Quayside Example')])
+    await user.type(company(), 'Quayside')
+    await user.selectOptions(within(form()).getByLabelText('Order'), 'Newest first')
+    await user.click(find())
+    await settle()
+    expect(titles()).toEqual(['Job 5'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^1 lead found$/)
+
+    await user.click(clear())
+    await settle()
+
+    expect(company()).toHaveValue('')
+    expect(within(form()).getByLabelText('Order')).toHaveDisplayValue('Best first')
+    expect(api.asked.at(-1)).toEqual({ ...EVERY_LEAD, offset: 0 })
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^5 leads found$/)
+  })
+
+  it('says none match and keeps the form when nothing is found', async () => {
+    const { user } = await shown(fourJobs())
+
+    await user.type(company(), 'Nowhere{Enter}')
+    await settle()
+
+    expect(titles()).toEqual([])
+    expect(screen.getByRole('status')).toHaveTextContent(/^0 leads found$/)
+    expect(
+      screen.getByText(
+        'No leads match: company “Nowhere”. Ask for less, or clear the form to see them all.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/^No leads to show/)).not.toBeInTheDocument()
+    expect(company()).toHaveValue('Nowhere')
+  })
+
+  it('says what the list shows, whatever the form holds since', async () => {
+    const { user, api } = await shown(fourJobs())
+    expect(screen.queryByText(/^Only leads that match/)).not.toBeInTheDocument()
+
+    await user.type(company(), 'Harbour{Enter}')
+    await settle()
+    expect(screen.getByText('Only leads that match: company “Harbour”.')).toBeInTheDocument()
+
+    api.fail()
+    await user.click(clear())
+    await settle()
+    await comeBack()
+
+    // The form is empty and the failure forgotten, and the list is as it was.
+    expect(company()).toHaveValue('')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+    expect(screen.getByText('Only leads that match: company “Harbour”.')).toBeInTheDocument()
+
+    await user.click(clear())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(screen.queryByText(/^Only leads that match/)).not.toBeInTheDocument()
+  })
+
+  it('says there are no leads, not that none match, when only an order was asked for', async () => {
+    const { user, api } = await shown([job(1)])
+    api.remove(1)
+
+    await user.selectOptions(within(form()).getByLabelText('Order'), 'Newest first')
+    await user.click(find())
+    await settle()
+
+    expect(screen.getByText(/^No leads to show/)).toBeInTheDocument()
+    expect(screen.queryByText(/^No leads match/)).not.toBeInTheDocument()
+  })
+
+  it('tells the Place box how a place is read', async () => {
+    await shown(fourJobs())
+
+    expect(place()).toHaveAccessibleDescription(/type NY or WA for the states\.$/)
+  })
+
+  it('has no form while there are no leads to find, and focus goes to the heading when it leaves', async () => {
+    const { user, api } = await shown([job(1)])
+    api.remove(1)
+
+    await user.click(clear())
+    await settle()
+
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    expect(screen.getByText(/^No leads to show/)).toBeInTheDocument()
+    expect(heading()).toHaveFocus()
+  })
+
+  it.each([
+    ['Best first', 'Your leads, best first', /^The order follows your weights/],
+    ['Newest first', 'Your leads, newest first', /^The order goes by the date/],
+    ['Highest posted pay first', 'Your leads, highest posted pay first', /^The order goes by the most/],
+  ])('names the list by its order, and says what it goes by: %s', async (order, name, note) => {
+    const { user } = await shown(fourJobs())
+
+    await user.selectOptions(within(form()).getByLabelText('Order'), order)
+    await user.click(find())
+    await settle()
+
+    expect(screen.getByRole('list', { name })).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getAllByText(/^The order /)).toHaveLength(1)
+  })
+
+  it("keeps each company's leads under its name, over every page, when asked", async () => {
+    const { user } = await shown([
+      job(1),
+      job(3),
+      job(5),
+      job(2, 'Harbour Example'),
+    ])
+    const together = { name: 'Keep each company’s leads together' }
+    expect(screen.queryByRole('heading', { name: 'Ottermere Example' })).not.toBeInTheDocument()
+
+    await user.click(within(form()).getByRole('checkbox', together))
+    expect(screen.queryByRole('heading', { name: 'Ottermere Example' })).not.toBeInTheDocument()
+    await user.click(find())
+    await settle()
+    await user.click(more())
+    await settle()
+
+    const all = screen.getByRole('list', { name: 'Your leads by company, best first' })
+    const companies = within(all).getAllByRole('heading', { level: 3 })
+    expect(companies.map((one) => one.textContent)).toEqual([
+      'Ottermere Example',
+      'Harbour Example',
+    ])
+    const ottermere = within(all).getByRole('list', { name: 'Ottermere Example, best first' })
+    const jobs = within(ottermere).getAllByRole('heading', { level: 4 })
+    expect(jobs.map((one) => one.textContent)).toEqual(['Job 1', 'Job 3', 'Job 5'])
+    expect(screen.getByText(/Each company stands where its first lead does\.$/)).toBeInTheDocument()
+  })
+
+  it('keeps one heading for a company whose lead moved to a later page', async () => {
+    // The stand-in keeps the order it was given, as if Job 3 had been on the
+    // first page until its place changed between the two reads.
+    const { user } = await shown([job(1), job(2, 'Harbour Example'), job(3)])
+    await user.click(
+      within(form()).getByRole('checkbox', { name: 'Keep each company’s leads together' }),
+    )
+    await user.click(find())
+    await settle()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2'])
+    expect(screen.getAllByRole('heading', { name: 'Ottermere Example' })).toHaveLength(1)
+  })
+
+  it('shows more of what was found, and puts focus on the count once all is shown', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5)])
+    await user.type(company(), 'Ottermere{Enter}')
+    await settle()
+    expect(screen.getByText('Showing 2 of 3.')).toBeInTheDocument()
+
+    await user.click(more())
+    await settle()
+
+    expect(api.asked.at(-1)).toEqual({ ...EVERY_LEAD, company: 'Ottermere', offset: 2 })
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 5'])
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 3 of 3.')).toHaveFocus()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('looks for the same again when the page comes back into view, and no longer says what was found', async () => {
+    const { user, api } = await shown(fourJobs())
+    await user.type(company(), 'Ottermere{Enter}')
+    await settle()
+    api.add(job(5))
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 5', 'Job 1'])
+    expect(screen.getByText('Showing 2 of 3.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('keeps the list when a search fails, as the one read again and read on, and lets Find try again', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.fail()
+
+    await user.type(company(), 'Harbour{Enter}')
+    await settle()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search your leads. Try again.')
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(company()).toHaveValue('Harbour')
+
+    await comeBack()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3', 'Job 4'])
+
+    await user.click(find())
+    await settle()
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('says once how many were found, and not again when what follows fails', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5)])
+    const findOttermere = async () => {
+      await user.clear(company())
+      await user.type(company(), 'Ottermere{Enter}')
+      await settle()
+      expect(screen.getByRole('status')).toHaveTextContent(/^3 leads found$/)
+    }
+
+    await findOttermere()
+    api.fail()
+    await user.click(find())
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search your leads.')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await findOttermere()
+    api.fail()
+    await user.click(more())
+    await settle()
+    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await findOttermere()
+    api.fail()
+    await user.click(screen.getByRole('button', { name: /^I applied to Job 1,/ }))
+    await settle()
+    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says a search failed, not a refresh, when the page came back while it ran', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.hold()
+    await user.type(company(), 'Harbour{Enter}')
+    api.fail()
+
+    await comeBack()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search your leads. Try again.')
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+  })
+
+  it('gives up a search for the next, and shows only what the last one found', async () => {
+    const { user, api } = await shown(fourJobs())
+    const go = api.hold()
+    await user.type(company(), 'Harbour{Enter}')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your leads…')
+
+    await user.clear(company())
+    await user.type(company(), 'Ottermere{Enter}')
+    await settle()
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3'])
+  })
+
+  it('shows the first page of a search, however many were shown before', async () => {
+    const { user, api } = await shown(fourJobs())
+    await user.click(more())
+    await settle()
+    expect(titles()).toHaveLength(4)
+
+    await user.click(find())
+    await settle()
+
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 2, 0])
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+  })
+})
+
+describe('marking a lead while more are to be read', () => {
+  const applied = (title: string) =>
+    screen.getByRole('button', { name: `I applied to ${title}, Remote` })
+
+  it('reads the list from its start on Show more, so none is missed and the marked one goes', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5)])
+    await user.click(applied('Job 1, Ottermere Example'))
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await user.click(more())
+    await settle()
+
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 0, 2])
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 4', 'Job 5'])
+    expect(screen.getByText('Showing 4 of 4.')).toBeInTheDocument()
+  })
+
+  it('reads the next page again when a lead is marked while it loads', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5)])
+    const go = api.hold()
+    await user.click(more())
+    await user.click(applied('Job 2, Harbour Example'))
+    await settle()
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 4', 'Job 5'])
+  })
+
+  it('says what a search found, and no longer that a mark was saved', async () => {
+    const { user } = await shown(fourJobs())
+    await user.click(applied('Job 1, Ottermere Example'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+
+    await user.click(find())
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^3 leads found$/)
+  })
+})

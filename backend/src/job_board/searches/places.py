@@ -24,7 +24,8 @@ code is either: "Perth, WA" is in Western Australia or in Washington State.
 ``near_an_office`` and ``would_move_for`` answer a narrower question for the rank
 of a lead: which places are in or around a city the person named, and which
 companies they would move for. They use the same reading, and give nothing the
-benefit of the doubt: a place that cannot be read is not near.
+benefit of the doubt: a place that cannot be read is not near. ``found_for`` is
+the same reading again, for a place typed to look through the leads with.
 
 What this misses:
 
@@ -112,6 +113,12 @@ _NOISE = frozenset(
         *("statewide", "various", "multiple", "several", "location", "locations", "cities"),
     }
 )
+# Names with such a word inside them, which is then no noise: "King of Prussia".
+_NAMES_WITH_NOISE = [
+    words
+    for words in (name.split() for name in NAMES)
+    if len(words) > 1 and not (_SMALL_WORDS | _NOISE).isdisjoint(words)
+]
 # No step names this many words of places. Its names are sought at every split
 # of it, so a longer one, which a board may send, would take minutes to read.
 _LONGEST_STEP = 12
@@ -127,14 +134,25 @@ _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECAS
 
 def _without_noise(step: str) -> str:
     words = step.split()
+    plain = [folded(word) for word in words]
+    named = {
+        at
+        for name in _NAMES_WITH_NOISE
+        for start in range(len(words))
+        if plain[start : start + len(name)] == name
+        for at in range(start, start + len(name))
+    }
     return " ".join(
         word
         for at, word in enumerate(words)
-        if word not in _SMALL_WORDS
-        # "REMOTE IN US" is no remark about Indiana.
-        and not (word == "IN" and at + 1 < len(words))
-        and folded(word) not in _NOISE
-        and not any(character.isdigit() for character in word)
+        if at in named
+        or (
+            word not in _SMALL_WORDS
+            # "REMOTE IN US" is no remark about Indiana.
+            and not (word == "IN" and at + 1 < len(words))
+            and plain[at] not in _NOISE
+            and not any(character.isdigit() for character in word)
+        )
     )
 
 
@@ -466,7 +484,7 @@ def place_suits(
 
 @dataclass(frozen=True)
 class _City:
-    """One place typed as an office, as ``near_an_office`` looks for it.
+    """One place typed as an office, or looked for among the leads, as ``_near`` looks for it.
 
     ``names`` are what to look for in a name a posting gives that is not read;
     every name of one set must be there. ``regions`` is where it then may lie.
@@ -477,9 +495,9 @@ class _City:
     regions: Meanings
 
 
-def _cities(section: Places) -> list[_City]:
+def _cities(typed_places: Iterable[str]) -> list[_City]:
     found: list[_City] = []
-    for part in (part for office in section.offices for part in _CHOICE.split(office.city)):
+    for part in (part for typed_place in typed_places for part in _CHOICE.split(typed_place)):
         offer = _offer(part)
         places = tuple(place for meanings in offer.sure for place in _city(meanings))
         areas = tuple(place for place in places if place.charted)
@@ -506,7 +524,8 @@ def _is_in(wanted: Place, offered: Place) -> bool:
 
 
 def _has_words(name: str, text: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+    """Whether ``name`` is whole words of ``text``; no name at all, as of ".", is in nothing."""
+    return name != "" and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
 
 
 def _is_near(city: _City, offered: Offer) -> bool:
@@ -531,17 +550,57 @@ def _is_near(city: _City, offered: Offer) -> bool:
     )
 
 
+def _read(location: str) -> list[Offer]:
+    return offers(location) if len(location) <= LONGEST_FOR_THE_RANK else []
+
+
+def _is_near_any(cities: Iterable[_City], offered: Offer) -> bool:
+    return any(_is_near(city, offered) for city in cities)
+
+
 def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
     """Those of ``locations`` that name a city the person would go to, or its area.
 
     One longer than ``LONGEST_FOR_THE_RANK`` is not read, and so is not among them.
     """
-    cities = _cities(section)
+    cities = _cities(office.city for office in section.offices)
     return [
         location
         for location in locations
-        if len(location) <= LONGEST_FOR_THE_RANK
-        and any(_is_near(city, offer) for offer in offers(location) for city in cities)
+        if any(_is_near_any(cities, offer) for offer in _read(location))
+    ]
+
+
+def _says_where(offer: Offer) -> bool:
+    return bool(offer.places or offer.unread)
+
+
+def found_for(typed: str, locations: Iterable[str]) -> list[str]:
+    """Those of ``locations`` a person looking for ``typed`` among their leads means.
+
+    A place in or around the city typed, as the rank reads it, or anywhere in
+    the state or country typed; or one that holds the words typed, whatever
+    they are. One too long to read is found by its words.
+
+    "Remote" finds what is remote, and beside a place only what is remote
+    there: "Remote, US" is no office in the country, nor work that is remote
+    without saying where.
+    """
+    parts = [(part, _offer(part)) for part in _CHOICE.split(typed)]
+    here = _cities(part for part, read in parts if not read.remote)
+    remote_there = _cities(part for part, read in parts if read.remote and _says_where(read))
+    remote_anywhere = any(read.remote and not _says_where(read) for _, read in parts)
+    words = folded(typed)
+
+    def is_meant(offer: Offer) -> bool:
+        return _is_near_any(here, offer) or (
+            offer.remote and (remote_anywhere or _is_near_any(remote_there, offer))
+        )
+
+    return [
+        location
+        for location in locations
+        if any(map(is_meant, _read(location))) or _has_words(words, folded(location))
     ]
 
 

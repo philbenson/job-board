@@ -102,7 +102,7 @@ function laterAnswer(): {
 // The leads route answers each request with the next reply in turn.
 function service(...replies: Array<(init?: RequestInit) => Promise<Response>>) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-    if (url !== '/api/leads') {
+    if (url !== '/api/leads/search') {
       return Promise.reject(new TypeError(`unexpected request to ${url}`))
     }
     const reply = replies.shift()
@@ -376,15 +376,15 @@ describe('LeadsPanel', () => {
     expect(screen.queryByText(ORDERED_BY)).not.toBeInTheDocument()
   })
 
-  it('says how many of all the leads it shows when there are more than shown', async () => {
+  it('says how many of all the leads it shows', async () => {
     service(() =>
-      answer(200, { leads: [PLATFORM_LEAD, STAFF_ENGINEER], total: 140 }),
+      answer(200, { leads: [PLATFORM_LEAD, STAFF_ENGINEER], total: 1400 }),
     )
 
     render(<LeadsPanel />)
     await shownLeads()
 
-    expect(screen.getByText('Showing the best 2 of 140.')).toBeInTheDocument()
+    expect(screen.getByText('Showing 2 of 1,400.')).toBeInTheDocument()
   })
 
   it('says it could not load the leads, asks again on Retry, and moves focus to the heading once it loads', async () => {
@@ -638,6 +638,7 @@ describe('LeadsPanel', () => {
 })
 
 describe('marking a lead', () => {
+  const WHY = { name: 'Why pass? (optional)' }
   const ON_PLATFORM = 'Platform Lead, Example Co, Remote'
   const APPLIED = 'You applied to this job. It leaves this list when the list next loads.'
   const PASSED = 'You passed on this job. It leaves this list when the list next loads.'
@@ -648,7 +649,7 @@ describe('marking a lead', () => {
     const asked: { method: string; url: string; body: unknown }[] = []
     const lists: Array<() => Promise<Response>> = []
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-      if (url === '/api/leads') {
+      if (url === '/api/leads/search') {
         return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STAFF_ENGINEER)))()
       }
       const { method = 'GET', body } = init ?? {}
@@ -700,7 +701,7 @@ describe('marking a lead', () => {
     await shownLeads()
 
     await user.click(button(`Pass on ${ON_PLATFORM}`))
-    const why = screen.getByRole('textbox', { name: 'Why pass? (optional)' })
+    const why = screen.getByRole('textbox', WHY)
     expect(why).toHaveFocus()
     expect(why).toHaveAccessibleDescription(
       'It changes no score. The interviewer reads your latest reasons when your next interview starts.',
@@ -735,15 +736,15 @@ describe('marking a lead', () => {
     render(<LeadsPanel />)
     await shownLeads()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
-    await user.type(screen.getByRole('textbox'), 'Too jun')
+    await user.type(screen.getByRole('textbox', WHY), 'Too jun')
 
     await user.click(button(`Cancel passing on ${ON_PLATFORM}`))
 
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', WHY)).not.toBeInTheDocument()
     expect(button(`Pass on ${ON_PLATFORM}`)).toHaveFocus()
     expect(asked).toEqual([])
     await user.click(button(`Pass on ${ON_PLATFORM}`))
-    expect(screen.getByRole('textbox')).toHaveValue('Too jun')
+    expect(screen.getByRole('textbox', WHY)).toHaveValue('Too jun')
   })
 
   it('takes a mark back by the posting the service marked, which may be another board\'s', async () => {
@@ -779,7 +780,7 @@ describe('marking a lead', () => {
       expect(button(name)).toHaveAttribute('aria-disabled', 'true')
       await user.click(button(name))
     }
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', WHY)).not.toBeInTheDocument()
     later.send(marked())
     await settle()
     expect(asked).toHaveLength(1)
@@ -813,13 +814,13 @@ describe('marking a lead', () => {
     render(<LeadsPanel onMarked={onMarked} />)
     await shownLeads()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
-    await user.type(screen.getByRole('textbox'), 'Too junior.{Enter}')
+    await user.type(screen.getByRole('textbox', WHY), 'Too junior.{Enter}')
     await settle()
 
     const [first, second] = await shownLeads()
     expect(first).toHaveTextContent('Could not save that. Try again.')
     expect(second).not.toHaveTextContent('Could not save that.')
-    expect(screen.getByRole('textbox')).toHaveValue('Too junior.')
+    expect(screen.getByRole('textbox', WHY)).toHaveValue('Too junior.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(onMarked).not.toHaveBeenCalled()
 
@@ -835,7 +836,7 @@ describe('marking a lead', () => {
     await settle()
     expect(screen.queryByText(PASSED)).not.toBeInTheDocument()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
-    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(screen.getByRole('textbox', WHY)).toHaveValue('')
   })
 
   it('says the job has another mark when the service does, and has the page read the marks', async () => {

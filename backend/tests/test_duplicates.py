@@ -22,6 +22,7 @@ from job_board.duplicates import (
     still_to_be_rated,
 )
 from job_board.lead_rank import lead_rank
+from job_board.lead_search import LeadSearch
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
 from job_board.models import Posting
@@ -144,7 +145,10 @@ class Jobs:
         """Each lead's posting and score, best first."""
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
         async with self.engine.connect() as connection:
-            rows = (await connection.execute(leads_statement(person, rank))).all()
+            statement = leads_statement(
+                person, rank, LeadSearch(), places=None, companies=None, now=START
+            )
+            rows = (await connection.execute(statement)).all()
         assert all(row.total == len(rows) for row in rows), "the total counts what is shown"
         return [(row.posting_id, row.score) for row in rows]
 

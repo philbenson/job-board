@@ -114,7 +114,7 @@ function stubFullPage() {
           return json(200, profileWith(['Designer']))
         case '/api/lead-weights':
           return json(200, { weights, defaults: weights })
-        case '/api/leads':
+        case '/api/leads/search':
           return json(200, { leads: [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')], total: 2 })
         case '/api/marks?kind=applied&offset=0':
           return marksAnswer(200, { marks: [markWith({ posting_id: 3 })], total: 101 })
@@ -302,7 +302,7 @@ describe('Account', () => {
     stubPage('working-key', {
       'GET /api/lead-weights': () => json(200, { weights, defaults: weights }),
       'PUT /api/lead-weights': () => json(200, { weights, defaults: weights }),
-      'GET /api/leads': () => {
+      'POST /api/leads/search': () => {
         leadsReads += 1
         const shown = [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')]
         return json(200, { leads: leadsReads === 1 ? shown : shown.toReversed(), total: 2 })
@@ -331,7 +331,7 @@ describe('Account', () => {
     const harbour = lead(7, 'Harbour Engineer')
     let marks: Mark[] = []
     stubPage('working-key', {
-      'GET /api/leads': () =>
+      'POST /api/leads/search': () =>
         json(200, marks.length === 0 ? { leads: [harbour], total: 1 } : { leads: [], total: 0 }),
       'GET /api/marks?kind=applied&offset=0': () =>
         marksAnswer(200, { marks, total: marks.length }),
