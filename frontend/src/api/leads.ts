@@ -1,5 +1,13 @@
-import { askWithin } from './askWithin.ts'
-import { type Check, isDate, isFit, isScore, isText, orNull, wholeFrom } from './checks.ts'
+import {
+  type Check,
+  fieldsOf,
+  isDate,
+  isFit,
+  isScore,
+  isText,
+  orNull,
+  wholeFrom,
+} from './checks.ts'
 import type { paths } from './schema.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
@@ -12,14 +20,32 @@ export type Lead = LeadsBody['leads'][number]
 /** Where a posting says the work is done. */
 export type Workplace = NonNullable<Lead['workplace']>
 
-/** The person's best leads, best first, and how many they have in all. */
-export type Loaded = { kind: 'loaded'; leads: Lead[]; total: number }
+/** What to look for among the person's leads: which, and in what order. */
+export type LeadQuery = Required<
+  Omit<
+    paths['/leads/search']['post']['requestBody']['content']['application/json'],
+    'offset'
+  >
+>
 
-export type LeadsRead = Loaded | 'unavailable' | 'aborted'
+/** The orders the backend can put leads in. */
+export type LeadSort = LeadQuery['sort']
 
-// The backend checks a token without a network call and reads one person's
-// scored rows, so a reply slower than this is treated as no reply at all.
-const LEADS_TIMEOUT_MS = 5_000
+/** Every lead, best first. */
+export const EVERY_LEAD: LeadQuery = {
+  company: null,
+  place: null,
+  workplaces: [],
+  published_within_days: null,
+  sort: 'best',
+  by_company: false,
+}
+
+/** The backend's longest company and place to look for, in lead_search.py. */
+export const MAX_SEARCH_LENGTH = 100
+
+/** Some of the leads a query finds, and how many it finds in all. */
+export type LeadsPage = { items: Lead[]; total: number }
 
 // The top of the backend's scale for a rank.
 const HIGHEST_RANK = 100
@@ -58,51 +84,43 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
 }
 
 /**
- * Reads the signed-in person's leads. Resolves to them only when the service
- * answers exactly 200 with leads of the expected shape and a total no smaller
- * than the leads it sent; any other answer, a failed request, or no answer
- * within LEADS_TIMEOUT_MS resolves to "unavailable", and the caller's abort
- * to "aborted". Never rejects.
+ * The signed-in person's leads that `query` finds, in the order it asks for,
+ * from the `offset`-th on. What is looked for goes in the body and never in
+ * the address, which servers write to their logs. "unavailable" for any answer
+ * but a 200 with a body inside the contract, and for a failed request. Never
+ * rejects; the caller sets the time limit.
  */
-export function fetchLeads(
+export async function readLeads(
   token: string,
-  signal?: AbortSignal,
-): Promise<LeadsRead> {
-  return askWithin(LEADS_TIMEOUT_MS, signal, async (requestSignal) => {
-    try {
-      const response = await fetch('/api/leads/search', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: '{}',
-        signal: requestSignal,
-      })
-      if (response.status !== 200) {
-        return 'unavailable'
-      }
-      return loadedFrom(await response.json())
-    } catch {
+  query: LeadQuery,
+  offset: number,
+  signal: AbortSignal,
+): Promise<LeadsPage | 'unavailable'> {
+  try {
+    const response = await fetch('/api/leads/search', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ...query, offset }),
+      signal,
+    })
+    if (response.status !== 200) {
       return 'unavailable'
     }
-  })
-}
-
-function loadedFrom(body: unknown): Loaded | 'unavailable' {
-  if (typeof body !== 'object' || body === null) {
+    const body = fieldsOf<LeadsBody>(await response.json())
+    const leads = body?.leads
+    const total = body?.total
+    if (!Array.isArray(leads) || !leads.every(isLead)) {
+      return 'unavailable'
+    }
+    return Number.isInteger(total) && (total as number) >= leads.length
+      ? { items: leads, total: total as number }
+      : 'unavailable'
+  } catch {
     return 'unavailable'
   }
-  // Every field may be missing or of any type until checked; naming the field
-  // through the body's type ties it to the backend's name for it.
-  const { leads, total } = body as Partial<Record<keyof LeadsBody, unknown>>
-  if (!Array.isArray(leads) || !leads.every(isLead)) {
-    return 'unavailable'
-  }
-  if (!Number.isInteger(total) || (total as number) < leads.length) {
-    return 'unavailable'
-  }
-  return { kind: 'loaded', leads, total: total as number }
 }
 
 /** Whether a value is a lead the page can show. */

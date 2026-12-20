@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchLeads, type Lead, type LeadsBody } from './leads.ts'
+import { EVERY_LEAD, type Lead, type LeadsBody, readLeads } from './leads.ts'
 
 const TOKEN = 'header.payload.signature'
 
@@ -74,12 +74,15 @@ function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>
   return fetchMock
 }
 
+function read() {
+  return readLeads(TOKEN, EVERY_LEAD, 0, new AbortController().signal)
+}
+
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
-describe('fetchLeads', () => {
+describe('readLeads', () => {
   it('reads the leads and their total from a 200, sending the token as a bearer token', async () => {
     let init: RequestInit | undefined
     const fetchMock = stubFetch(async (_url, given) => {
@@ -87,9 +90,8 @@ describe('fetchLeads', () => {
       return answer(200, LEADS)
     })
 
-    await expect(fetchLeads(TOKEN)).resolves.toEqual({
-      kind: 'loaded',
-      leads: [LEAD, OLD_LEAD],
+    await expect(read()).resolves.toEqual({
+      items: [LEAD, OLD_LEAD],
       total: 3,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/leads/search', expect.anything())
@@ -133,7 +135,7 @@ describe('fetchLeads', () => {
   ])('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchLeads(TOKEN)).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('unavailable')
   })
 
   it('reports unavailable when the request fails', async () => {
@@ -141,30 +143,29 @@ describe('fetchLeads', () => {
       throw new TypeError('Failed to fetch')
     })
 
-    await expect(fetchLeads(TOKEN)).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('unavailable')
   })
 
-  it('gives up after five seconds and reports unavailable, not aborted', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    let result: unknown
-    void fetchLeads(TOKEN, new AbortController().signal).then((read) => {
-      result = read
+  it('sends what is looked for and where to start in the body, and nothing in the address', async () => {
+    const sent: { url: string; body: unknown }[] = []
+    stubFetch(async (url, init) => {
+      sent.push({ url, body: JSON.parse(String(init?.body)) })
+      return answer(200, LEADS)
     })
+    const query = { ...EVERY_LEAD, company: 'Ottermere', workplaces: ['remote' as const] }
 
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(result).toBe('unavailable')
+    await readLeads(TOKEN, query, 100, new AbortController().signal)
+
+    expect(sent).toEqual([{ url: '/api/leads/search', body: { ...query, offset: 100 } }])
   })
 
-  it('reports aborted when the caller aborts', async () => {
+  it('reports unavailable when the caller gives the request up', async () => {
     stubFetch(answerOnlyAbort)
     const controller = new AbortController()
 
-    const result = fetchLeads(TOKEN, controller.signal)
+    const result = readLeads(TOKEN, EVERY_LEAD, 0, controller.signal)
     controller.abort()
 
-    await expect(result).resolves.toBe('aborted')
+    await expect(result).resolves.toBe('unavailable')
   })
 })
