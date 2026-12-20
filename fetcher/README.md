@@ -12,7 +12,7 @@ A board is stored whole or not at all: if the request fails, the answer is not t
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
-The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that both tables it writes and the newest column it reads or writes exist before it tries any board, and stops if they do not.
+The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that the newest table it writes exists before it tries any board, and stops if it does not.
 
 ## What each source gives
 
@@ -83,6 +83,26 @@ In the web app a person can add a job by pasting its address. The backend keeps 
 - The run fails if the database does, if it is interrupted before the last linked board is done, or if another run holds a board that is to be closed.
 - Should the links themselves not be readable, the settings' boards are still read, nothing is closed on the links' account, and the run fails.
 
+## Application forms
+
+The last thing a run does is count how much writing each job's application form asks for, so that the web app can say which jobs are quick to apply to. Greenhouse alone publishes its forms, at a public address a job, so a job from another source has none read and its form stays unknown.
+
+A written answer is a required question that only typing answers. One that also takes a file or a choice is not, and neither is one that asks for a name, a contact detail, an address, a link, a resume or a cover letter. A long one has a box of several lines. Both counts go in `posting_forms`, one row a posting, and no question is kept. The counts err high: a question is passed over as a contact detail only when every word of it is known, so one in another language counts as a written answer. An employer that takes applications on its own site can ask for more there than its board's form does, which nothing here can see.
+
+- A form is read once, and again only when the board says the job changed. Jobs that have a rating go first, then those seen newest.
+- A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
+- An answer that cannot be counted, such as one with a kind of field the source's documentation does not name, or a job the source does not know, is stored as unknown. Any other failure is tried again the next day, and whatever was read before stays until then.
+- A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429.
+- No form fails a run, and neither does running out of time while they are read: only the database does. Another run already reading forms leaves this one with none to read.
+
+Each source has one line in the log, or one line says why no form was read:
+
+```text
+time=2026-11-07T12:02:31.000-05:00 level=INFO msg="forms read" source=greenhouse read=287 unknown=13 failed=0 left=1040
+```
+
+To stop reading forms, take the line that gives Greenhouse its reader out of `internal/sources/sources.go`. What was read stays.
+
 ## Running it once by hand
 
 With the database running and migrated (see the [root README](../README.md)), from this folder:
@@ -96,7 +116,7 @@ JOBICY_GEO=usa,canada \
 go run ./cmd/fetcher
 ```
 
-It reads the Greenhouse boards first, then Lever's, then Ashby's, each list in the order given, then Jobicy's feed, then the boards only links name. It sends one request per board, and for Jobicy one per page or per hundred jobs asked about, each with a 30-second limit and a 64 MiB cap on the answer, and logs one line per board to standard error:
+It reads the Greenhouse boards first, then Lever's, then Ashby's, each list in the order given, then Jobicy's feed, then the boards only links name, and last the [application forms](#application-forms) that are due. It sends one request per board, and for Jobicy one per page or per hundred jobs asked about, each with a 30-second limit and a 64 MiB cap on the answer, and logs one line per board to standard error:
 
 ```text
 time=2026-11-07T12:00:00.000-05:00 level=INFO msg="board fetched" source=greenhouse board=<token> outcome=succeeded seen=42 new=42 closed=0
@@ -111,7 +131,7 @@ docker compose exec db psql -U job_board -d job_board \
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 
-It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, no other board is started, and the postings that have expired are closed. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, no other board is started, the postings that have expired are closed, and no form is read. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
 
 A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `too-many-pages`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
 
