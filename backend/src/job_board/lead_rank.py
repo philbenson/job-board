@@ -4,9 +4,10 @@ Four parts each give a mark from 0 to 1, and the rank is their weighted sum
 over the sum of the person's weights, times 100. So full marks give 100
 whatever the weights add to. A part that cannot be known gets a fixed middle
 mark instead of dropping out, so a posting that says little stays comparable
-with one that says a lot. A job rated 1 always comes last: its rank is 0,
-whatever its parts would give, because 1 is what a deal-breaker or an earlier
-application scores, and no pay or newness makes up for either.
+with one that says a lot. A job rated 1 comes last, unless the person
+starred it: its rank is 0, whatever its parts would give, because 1 is what a
+deal-breaker or an earlier application scores, and no pay or newness makes up
+for either.
 
 - Fit: the rating's fit out of 100, or its 1 to 5 score for a rating made
   before the fit was asked for.
