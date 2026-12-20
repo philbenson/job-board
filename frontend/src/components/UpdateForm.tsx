@@ -19,15 +19,24 @@ const NO_DAY = 'Choose the day it happened.'
 const DAY_TO_COME = 'That day is after today. Choose today or a day before it.'
 const NO_STAGE = 'Choose a stage.'
 
+const CHANGED = 'This update was changed somewhere else. Saving replaces it.'
+const GONE = 'This update was removed somewhere else, so it can no longer be saved.'
+
 /**
  * The day, stage and note of an update, to add one or to correct `update`. The
  * day starts from the person's own today, which the service cannot know, so
  * the page is what refuses a day after it. What was typed stays until `onSave`
  * resolves to "made", which it does not while another change runs.
+ *
+ * A correction replaces all of the update, and the last one saved wins. So when
+ * `update` is no longer as it was when the form was opened, nor as the form has
+ * it, the form says so before it is saved, and when it is `gone`, that it was
+ * removed.
  */
 export function UpdateForm({
   name,
   update,
+  gone = false,
   save,
   saveName,
   held,
@@ -36,20 +45,30 @@ export function UpdateForm({
 }: {
   name: string
   update?: Update
+  gone?: boolean
   save: string
   saveName: string
   held: boolean
   onSave: (says: UpdateToWrite) => Promise<UpdateOutcome>
   cancel?: { name: string; onCancel: () => void }
 }) {
+  const [opened] = useState(update)
   // Null until a day is chosen, so a page left open past midnight moves on.
   const [chosenDay, setChosenDay] = useState<string | null>(update?.happened_on ?? null)
   const [stage, setStage] = useState<string>(update?.stage ?? '')
   const [note, setNote] = useState(update?.note ?? '')
   const [problem, setProblem] = useState('')
   const problemId = useId()
+  const newsId = useId()
   const today = todayHere()
   const day = chosenDay ?? today
+  const says = { happened_on: day, stage, note: note.trim() || null }
+  let news = ''
+  if (gone) {
+    news = GONE
+  } else if (update && opened && !saysTheSame(update, opened) && !saysTheSame(update, says)) {
+    news = CHANGED
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -62,7 +81,7 @@ export function UpdateForm({
       return
     }
     setProblem('')
-    const outcome = await onSave({ happened_on: day, stage, note: note.trim() || null })
+    const outcome = await onSave({ ...says, stage })
     if (outcome === 'made') {
       setChosenDay(null)
       setStage('')
@@ -76,11 +95,18 @@ export function UpdateForm({
     <form
       noValidate
       aria-label={name}
-      aria-describedby={problem === '' ? undefined : problemId}
+      aria-describedby={
+        [news && newsId, problem && problemId].filter(Boolean).join(' ') || undefined
+      }
       onSubmit={(event) => {
         void submit(event)
       }}
     >
+      {news !== '' && (
+        <p id={newsId} role="alert">
+          {news}
+        </p>
+      )}
       <p>
         <label>
           Day{' '}
@@ -133,5 +159,13 @@ export function UpdateForm({
         </p>
       )}
     </form>
+  )
+}
+
+type Said = { happened_on: string; stage: string; note: string | null }
+
+function saysTheSame(one: Said, other: Said): boolean {
+  return (
+    one.happened_on === other.happened_on && one.stage === other.stage && one.note === other.note
   )
 }

@@ -340,6 +340,49 @@ describe('correcting an update', () => {
     ])
   })
 
+  it('says when it was changed elsewhere since it was opened, and saves over that all the same', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    await fill('Interview', undefined, 'Mine', form(`Correct ${HEARD_NAME}`))
+    expect(within(first()).queryByRole('alert')).not.toBeInTheDocument()
+    api.update(1, [SCREEN, { ...HEARD, stage: 'offer', note: 'Theirs' }])
+    comeBack()
+    await settle()
+
+    const name = `Offer on Dec 2, 2026 for ${JOB}`
+    expect(form(`Correct ${name}`).getByRole('alert')).toHaveTextContent(
+      'This update was changed somewhere else. Saving replaces it.',
+    )
+    expect(form(`Correct ${name}`).getByLabelText('Note (optional)')).toHaveValue('Mine')
+
+    await user.click(button(`Save ${name}`))
+    await settle()
+    expect(api.sent).toEqual([{ happened_on: '2026-12-02', stage: 'interview', note: 'Mine' }])
+    expect(said()).toEqual(['Recruiter screen on Dec 9, 2026', 'Interview on Dec 2, 2026'])
+    expect(within(first()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('stays open with what was typed when the update is removed elsewhere, until Cancel', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+    await user.click(button(`Correct ${SCREEN_NAME}`))
+    await fill('Offer', undefined, 'By Friday', form(`Correct ${SCREEN_NAME}`))
+    api.update(1, [HEARD])
+    comeBack()
+    await settle()
+
+    expect(api.summary).toHaveTextContent('1 update')
+    const correcting = form(`Correct ${SCREEN_NAME}`)
+    expect(correcting.getByRole('alert')).toHaveTextContent(
+      'This update was removed somewhere else, so it can no longer be saved.',
+    )
+    expect(correcting.getByLabelText('Note (optional)')).toHaveValue('By Friday')
+    expect(correcting.getByLabelText('Note (optional)')).toHaveFocus()
+
+    await user.click(button(`Cancel correcting ${SCREEN_NAME}`))
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
+    expect(button(`Correct ${HEARD_NAME}`)).toHaveFocus()
+  })
+
   it('leaves focus where the person has gone meanwhile', async () => {
     const api = await open([job(1, [HEARD])])
     await user.click(button(`Correct ${HEARD_NAME}`))
@@ -394,6 +437,21 @@ describe('removing an update', () => {
     expect(said()).toEqual([])
     expect(api.summary.closest('summary')).toHaveFocus()
     expect(api.summary).toHaveTextContent('No updates yet')
+  })
+
+  it('is asked about one update at a time, so focus never lands on the answer for another', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+    await user.click(button(`Remove ${HEARD_NAME}`))
+
+    await user.click(button(`Remove ${SCREEN_NAME}`))
+    expect(screen.getAllByText('Remove this update?')).toHaveLength(1)
+    expect(button(`Keep it: ${SCREEN_NAME}`)).toHaveFocus()
+
+    await user.click(button(`Remove it: ${SCREEN_NAME}`))
+    await settle()
+    expect(button(`Correct ${HEARD_NAME}`)).toHaveFocus()
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
+    expect(api.asked.slice(1)).toEqual(['DELETE /1/updates/2'])
   })
 
   it('keeps the question open when it fails, and says so beside it', async () => {

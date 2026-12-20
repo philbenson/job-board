@@ -120,18 +120,15 @@ function notThere(body: unknown): string | null {
     : null
 }
 
-/**
- * An application's updates once a change is made, in the order the service
- * lists them: the latest day first, then the one written last, then the
- * highest number.
- */
+/** An application's updates once a change is made, in the order the service lists them. */
 export function updatesAfter(updates: readonly Update[], made: UpdateMade): Update[] {
   const changed = 'update' in made ? made.update.id : made.removed
   const others = updates.filter((update) => update.id !== changed)
   return 'update' in made ? [...others, made.update].sort(latestFirst) : others
 }
 
-function latestFirst(one: Update, other: Update): number {
+/** The service's order: the latest day first, then the one written last, then the highest number. */
+export function latestFirst(one: Update, other: Update): number {
   if (one.happened_on !== other.happened_on) {
     return one.happened_on < other.happened_on ? 1 : -1
   }
