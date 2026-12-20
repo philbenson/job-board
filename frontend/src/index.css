@@ -31,12 +31,13 @@ main {
   white-space: nowrap;
 }
 
-/* A word or two about a job, set apart by its outline, which takes the text's
-   own color and so shows in light and in dark. */
+/* A word or two about a job, set apart by a tint of the text's own color, so it
+   shows in light and in dark. Round-ended and with no outline, as the buttons
+   under it are neither. */
 .tag {
-  padding: 0.1rem 0.5rem;
-  border: 1px solid;
-  border-radius: 0.25rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentcolor 14%, transparent);
   font-size: 0.875rem;
   white-space: nowrap;
 }
