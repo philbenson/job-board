@@ -174,19 +174,26 @@ describe('adding an update', () => {
   })
 
   it.each([
-    ['', 'Offer', 'Choose the day it happened.'],
+    ['', 'Offer', 'Choose the day it happened.', 'Day'],
     // Today in London already, but not where the person is.
-    ['2026-12-20', 'Offer', 'That day is after today. Choose today or a day before it.'],
-    ['2026-12-18', 'Choose one', 'Choose a stage.'],
-  ])('is refused on the page with the day "%s" and the stage "%s"', async (day, stage, sentence) => {
+    ['2026-12-20', 'Offer', 'That day is after today. Choose today or a day before it.', 'Day'],
+    ['2026-12-18', 'Choose one', 'Choose a stage.', 'Stage'],
+  ])('is refused on the page with the day "%s" and the stage "%s"', async (day, stage, sentence, field) => {
     const api = await open([job(1)])
 
     await fill(stage, day, 'Kept')
     await user.click(button(ADD))
 
     expect(form().getByRole('alert')).toHaveTextContent(sentence)
+    expect(form().getByLabelText(field)).toHaveFocus()
     expect(form().getByLabelText('Note (optional)')).toHaveValue('Kept')
     expect(api.sent).toEqual([])
+  })
+
+  it('takes no more of a note than the service keeps', async () => {
+    await open([job(1)])
+
+    expect(form().getByLabelText('Note (optional)')).toHaveAttribute('maxlength', '500')
   })
 
   it.each([
@@ -294,6 +301,24 @@ describe('correcting an update', () => {
     ])
     expect(said()).toEqual(['Heard back on Dec 2, 2026', 'Final round on Dec 1, 2026'])
     expect(button(`Correct Final round on Dec 1, 2026 for ${JOB}`)).toHaveFocus()
+  })
+
+  it('keeps a day saved where it was already the day after, and takes no other day to come', async () => {
+    const api = await open([job(1, [updateWith({ ...HEARD, happened_on: '2026-12-20' })])])
+    const name = `Heard back on Dec 20, 2026 for ${JOB}`
+    await user.click(button(`Correct ${name}`))
+    const correcting = form(`Correct ${name}`)
+    expect(correcting.getByLabelText('Day')).toHaveAttribute('max', '2026-12-20')
+
+    await fill('Heard back', '2026-12-21', 'By phone', correcting)
+    await user.click(button(`Save ${name}`))
+    expect(correcting.getByRole('alert')).toHaveTextContent('That day is after today.')
+    expect(api.sent).toEqual([])
+
+    await fill('Heard back', '2026-12-20', undefined, correcting)
+    await user.click(button(`Save ${name}`))
+    await settle()
+    expect(api.sent).toEqual([{ happened_on: '2026-12-20', stage: 'heard-back', note: 'By phone' }])
   })
 
   it('leaves it as it was on Cancel, with focus back on Correct', async () => {

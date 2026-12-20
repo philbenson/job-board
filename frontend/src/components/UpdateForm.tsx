@@ -25,7 +25,9 @@ const GONE = 'This update was removed somewhere else, so it can no longer be sav
 /**
  * The day, stage and note of an update, to add one or to correct `update`. The
  * day starts from the person's own today, which the service cannot know, so
- * the page is what refuses a day after it. What was typed stays until `onSave`
+ * the page is what refuses a day after it, with focus on the field it refuses.
+ * The day a correction started from is never refused: it may have been saved
+ * where the date was already the next. What was typed stays until `onSave`
  * resolves to "made", which it does not while another change runs.
  *
  * A correction replaces all of the update, and the last one saved wins. So when
@@ -62,6 +64,7 @@ export function UpdateForm({
   const newsId = useId()
   const today = todayHere()
   const day = chosenDay ?? today
+  const saved = opened?.happened_on
   const says = { happened_on: day, stage, note: note.trim() || null }
   let news = ''
   if (gone) {
@@ -72,12 +75,15 @@ export function UpdateForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    if (day === '' || day > todayHere()) {
+    const fields = event.currentTarget
+    if (day === '' || (day > todayHere() && day !== saved)) {
       setProblem(day === '' ? NO_DAY : DAY_TO_COME)
+      fields.querySelector('input')?.focus()
       return
     }
     if (!isStage(stage)) {
       setProblem(NO_STAGE)
+      fields.querySelector('select')?.focus()
       return
     }
     setProblem('')
@@ -112,7 +118,7 @@ export function UpdateForm({
           Day{' '}
           <input
             type="date"
-            max={today}
+            max={saved !== undefined && saved > today ? saved : today}
             value={day}
             readOnly={held}
             onChange={(event) => {
