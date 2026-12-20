@@ -1,7 +1,7 @@
 """add the application updates table
 
 Revision ID: 967ec5aa70d2
-Revises: 3f6a1c8e52d7
+Revises: 8d4c5b7e1f29
 Create Date: 2026-12-20 12:46:29.941905
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "967ec5aa70d2"
-down_revision: str | Sequence[str] | None = "3f6a1c8e52d7"
+down_revision: str | Sequence[str] | None = "8d4c5b7e1f29"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

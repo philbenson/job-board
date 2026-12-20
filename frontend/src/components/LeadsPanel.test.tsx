@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Lead, LeadsBody } from '../api/leads.ts'
+import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { Mark } from '../api/marks.ts'
 import { marksAnswer, markWith, undoneAnswer, undoRefused } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
@@ -28,7 +28,7 @@ const PROFILE_AS_IT_WAS =
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =
-  'The order follows your weights, and the pay and places in your profile, as they were when this list last loaded.'
+  'Starred leads come first. The order follows your weights, and the pay and places in your profile, as they were when this list last loaded.'
 
 const PLATFORM_LEAD = {
   posting_id: 7,
@@ -49,7 +49,8 @@ const PLATFORM_LEAD = {
   posted_pay_high: 220_000,
   workplace: 'hybrid',
   rank: 87,
-} satisfies Lead
+  starred: false,
+} satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
 const STAFF_ENGINEER = {
@@ -71,7 +72,8 @@ const STAFF_ENGINEER = {
   posted_pay_high: null,
   workplace: null,
   rank: 41,
-} satisfies Lead
+  starred: false,
+} satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {
@@ -83,7 +85,7 @@ function answer(status: number, body: LeadsBody | { detail: string }): Promise<R
   )
 }
 
-function leads(...shown: Lead[]): Promise<Response> {
+function leads(...shown: ListedLead[]): Promise<Response> {
   return answer(200, { leads: shown, total: shown.length })
 }
 
@@ -284,7 +286,7 @@ describe('LeadsPanel', () => {
       'Score 4 out of 5 · Overall 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
-      'I applied Pass',
+      'I applied Pass ☆ Star',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })
@@ -911,5 +913,197 @@ describe('marking a lead', () => {
 
     expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+})
+
+describe('starring a lead', () => {
+  const STAR_PLATFORM = 'Star Platform Lead, Example Co, Remote'
+  const STAR_STAFF = 'Star Staff Engineer, example-board'
+  const STARRED = { ...STAFF_ENGINEER, starred: true }
+
+  /** Leads that load, the first not starred and the second starred, and each change answered with the next of `replies`. */
+  function starsService(...replies: Array<() => Promise<Response>>) {
+    const asked: string[] = []
+    const lists: Array<() => Promise<Response>> = []
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (url === '/api/leads/search') {
+        return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STARRED)))()
+      }
+      asked.push(`${init?.method} ${url}`)
+      return (replies.shift() ?? (() => new Promise<Response>(() => {})))()
+    })
+    return { asked, lists }
+  }
+
+  const done = () => Promise.resolve(new Response(null, { status: 204 }))
+  const down = () => answer(500, { detail: 'down' })
+  const star = (name: string) => screen.getByRole('button', { name })
+
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('has a button beside the others that says whether the lead is starred, its star left out of its name', async () => {
+    starsService()
+    render(<LeadsPanel />)
+    const [first, second] = await shownLeads()
+
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
+    expect(star(STAR_STAFF)).toHaveAttribute('aria-pressed', 'true')
+    expect(first).toHaveTextContent(/I applied Pass ☆ Star$/)
+    expect(second).toHaveTextContent(/I applied Pass ★ Star$/)
+    expect(within(star(STAR_STAFF)).getByText('★')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('stars a lead and takes a star away, where it stands and with focus where it was', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const { asked } = starsService(done, done)
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+
+    expect(asked).toEqual(['PUT /api/stars/7'])
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
+    expect(star(STAR_PLATFORM)).toHaveTextContent('★ Star')
+    expect(star(STAR_PLATFORM)).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Starred. It moves up when the list next loads.',
+    )
+
+    await user.click(star(STAR_STAFF))
+    await settle()
+
+    expect(asked[1]).toBe('DELETE /api/stars/8')
+    expect(star(STAR_STAFF)).toHaveAttribute('aria-pressed', 'false')
+    expect(star(STAR_STAFF)).toHaveFocus()
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent(/^Star removed$/)
+    expect(titlesShown(await shownLeads())).toEqual(['Platform Lead', 'Staff Engineer'])
+    expect(onMarked).not.toHaveBeenCalled()
+  })
+
+  it('takes away a star given since the list was read', async () => {
+    const user = userEvent.setup()
+    const { asked } = starsService(done, done)
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+
+    expect(asked).toEqual(['PUT /api/stars/7', 'DELETE /api/stars/7'])
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('holds the buttons of every lead while a star is saved, and sends it once', async () => {
+    const user = userEvent.setup()
+    const later = laterAnswer()
+    const { asked } = starsService(() => later.reply)
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(star(STAR_PLATFORM))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
+    for (const name of [
+      STAR_PLATFORM,
+      STAR_STAFF,
+      'I applied to Platform Lead, Example Co, Remote',
+      'Pass on Platform Lead, Example Co, Remote',
+    ]) {
+      expect(star(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(star(name))
+    }
+    later.send(done())
+    await settle()
+    expect(asked).toEqual(['PUT /api/stars/7'])
+    expect(star(STAR_STAFF)).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('says beside the lead that a star was not saved, shows it as it was, and lets it be tried again', async () => {
+    const user = userEvent.setup()
+    starsService(down, done)
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+
+    const [first, second] = await shownLeads()
+    expect(first).toHaveTextContent('Could not save that. Try again.')
+    expect(second).not.toHaveTextContent('Could not save that.')
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+    expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument()
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps the star given to a lead that is then marked and the mark undone', async () => {
+    const user = userEvent.setup()
+    starsService(done, () => marksAnswer(200, markWith({ lead: PLATFORM_LEAD })), undoneAnswer)
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+
+    await user.click(star('I applied to Platform Lead, Example Co, Remote'))
+    await settle()
+    expect(screen.queryByRole('button', { name: STAR_PLATFORM })).not.toBeInTheDocument()
+    await user.click(star('Undo applying to Platform Lead, Example Co, Remote'))
+    await settle()
+
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('goes by the next list, whatever was changed before it', async () => {
+    const user = userEvent.setup()
+    const { lists } = starsService(done)
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+
+    lists.push(() => leads(STARRED, PLATFORM_LEAD))
+    showPage('visible')
+    await settle()
+
+    expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer', 'Platform Lead'])
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('never shows a list asked for before a star after it', async () => {
+    const user = userEvent.setup()
+    const before = laterAnswer()
+    const { lists } = starsService(done)
+    render(<LeadsPanel />)
+    await shownLeads()
+    lists.push(
+      () => before.reply,
+      () => leads({ ...PLATFORM_LEAD, starred: true }, STARRED),
+    )
+    showPage('visible')
+
+    await user.click(star(STAR_PLATFORM))
+    await settle()
+    before.send(leads(PLATFORM_LEAD, STARRED))
+    await settle()
+
+    expect(lists).toEqual([])
+    expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
   })
 })

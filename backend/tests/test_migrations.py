@@ -20,6 +20,7 @@ HEAD_TABLES = [
     "filter_words",
     "interviews",
     "lead_marks",
+    "lead_stars",
     "lead_weights",
     "model_keys",
     "pasted_links",
