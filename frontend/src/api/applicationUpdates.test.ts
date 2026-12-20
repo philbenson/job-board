@@ -57,14 +57,19 @@ describe('changeUpdates', () => {
     expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
   })
 
-  it.each(['no such update', 'no such mark'])(
-    'has removed an update that had already gone, with "%s"',
-    async (detail) => {
-      reply(() => marksAnswer(404, { detail }))
+  it('has removed an update that had already gone', async () => {
+    reply(() => marksAnswer(404, { detail: 'no such update' }))
 
-      expect(await send(REMOVE)).toEqual({ removed: 3 })
-    },
-  )
+    expect(await send(REMOVE)).toEqual({ removed: 3 })
+  })
+
+  it('has removed nothing from a job that is no longer marked, and says so', async () => {
+    reply(() => marksAnswer(404, { detail: 'no such mark' }))
+
+    expect(await send(REMOVE)).toEqual({
+      refused: 'This job is no longer marked as one you applied to.',
+    })
+  })
 
   it.each([
     ['no such mark', 'This job is no longer marked as one you applied to.'],

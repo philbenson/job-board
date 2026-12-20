@@ -85,6 +85,8 @@ async function fill(stage: string, day?: string, note?: string, at = form()) {
   }
 }
 
+const NOT_KNOWN =
+  'Could not tell whether that was saved. Look at the updates before adding it again.'
 const ADD = `Add an update on ${JOB}`
 const SCREEN_NAME = `Recruiter screen on ${dayText('2026-12-09')} for ${JOB}`
 const HEARD_NAME = `Heard back on ${dayText('2026-12-02')} for ${JOB}`
@@ -189,7 +191,7 @@ describe('adding an update', () => {
 
   it.each([
     ['a refusal', 409, 'An application can have at most 50 updates.', 'An application can have at most 50 updates.'],
-    ['a failure', 500, 'down', 'Could not save that. Try again.'],
+    ['a failure', 500, 'down', NOT_KNOWN],
   ])('keeps what was typed through %s, and says why beside it', async (_name, status, detail, sentence) => {
     const api = await open([job(1, [HEARD])])
     await fill('Interview', '2026-12-04', 'Two engineers')
@@ -209,6 +211,23 @@ describe('adding an update', () => {
     await settle()
     expect(form().queryByRole('alert')).not.toBeInTheDocument()
     expect(said()).toHaveLength(2)
+  })
+
+  it('shows the update that was saved although its answer was lost, before any second press', async () => {
+    const api = await open([job(1, [HEARD])])
+    await fill('Interview', '2026-12-04', 'Two engineers')
+    api.lose()
+
+    await user.click(button(ADD))
+    await settle()
+
+    expect(form().getByRole('alert')).toHaveTextContent(NOT_KNOWN)
+    expect(said()).toEqual(['Interview on Dec 4, 2026', 'Heard back on Dec 2, 2026'])
+    expect(api.summary).toHaveTextContent('2 updates')
+    expect(form().getByLabelText('Note (optional)')).toHaveValue('Two engineers')
+    expect(form().getByLabelText('Stage')).toHaveDisplayValue('Interview')
+    expect(button(ADD)).toHaveFocus()
+    expect(api.asked.slice(1)).toEqual(['POST /1/updates', 'GET ?kind=applied&offset=0'])
   })
 
   it('holds every button while it runs, and sends one change at a time', async () => {
@@ -305,6 +324,22 @@ describe('correcting an update', () => {
     expect(correcting.getByLabelText('Note (optional)')).toHaveValue('By Friday')
   })
 
+  it('shows what was saved although its answer was lost, and keeps the form open', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    await fill('Offer', undefined, undefined, form(`Correct ${HEARD_NAME}`))
+    api.lose()
+
+    await user.click(button(`Save ${HEARD_NAME}`))
+    await settle()
+
+    expect(first()).toHaveTextContent('· Offer on Dec 2, 2026')
+    const correcting = form(`Correct Offer on Dec 2, 2026 for ${JOB}`)
+    expect(correcting.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'Could not save that. Try again.',
+    ])
+  })
+
   it('leaves focus where the person has gone meanwhile', async () => {
     const api = await open([job(1, [HEARD])])
     await user.click(button(`Correct ${HEARD_NAME}`))
@@ -372,6 +407,22 @@ describe('removing an update', () => {
     expect(within(first()).getByRole('alert')).toHaveTextContent('Could not remove that. Try again.')
     expect(button(`Remove it: ${HEARD_NAME}`)).toHaveFocus()
     expect(said()).toHaveLength(1)
+  })
+
+  it('says that the job is no longer marked, and reads the list without it', async () => {
+    const api = await open([job(1, [SCREEN, HEARD]), job(2)])
+    await user.click(button(`Remove ${HEARD_NAME}`))
+    api.remove(1)
+    api.refuse(404, { detail: 'no such mark' })
+
+    await user.click(button(`Remove it: ${HEARD_NAME}`))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^This job is no longer marked as one you applied to\.$/,
+    )
+    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 })
 

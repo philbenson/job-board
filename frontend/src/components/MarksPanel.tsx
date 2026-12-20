@@ -39,15 +39,23 @@ const NOT_UNDONE = 'Could not undo that. Try again.'
 
 type ChangeWords = { running: string; made: string; failed: string }
 
-const SAVE: ChangeWords = {
-  running: 'Saving…',
-  made: 'Saved',
-  failed: 'Could not save that. Try again.',
-}
-const REMOVE: ChangeWords = {
-  running: 'Removing…',
-  made: 'Removed',
-  failed: 'Could not remove that. Try again.',
+const CHANGE_WORDS: Record<UpdateChange['do'], ChangeWords> = {
+  add: {
+    running: 'Saving…',
+    made: 'Saved',
+    // Sent twice it is two updates, where the others can be sent again.
+    failed: 'Could not tell whether that was saved. Look at the updates before adding it again.',
+  },
+  correct: {
+    running: 'Saving…',
+    made: 'Saved',
+    failed: 'Could not save that. Try again.',
+  },
+  remove: {
+    running: 'Removing…',
+    made: 'Removed',
+    failed: 'Could not remove that. Try again.',
+  },
 }
 
 function postingId(mark: Mark): number {
@@ -160,7 +168,7 @@ export function MarksPanel({
     if (marking.held) {
       return null
     }
-    const words = wanted.do === 'remove' ? REMOVE : SAVE
+    const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
     const outcome = await marking.ask((token, signal) =>
@@ -169,11 +177,25 @@ export function MarksPanel({
     if (outcome === null) {
       return null
     }
-    if (outcome === 'unavailable' || 'refused' in outcome) {
+    if (outcome === 'unavailable') {
       setStatus('')
-      // It may have been made all the same, or not fit what is shown.
+      // It may have been made all the same, so what there is now is shown.
+      refresh()
+      return { problem: words.failed }
+    }
+    if ('refused' in outcome) {
+      if (wanted.do === 'remove') {
+        // The job is no longer marked: it leaves the list, and the question
+        // with it, so this is said in the line that stays.
+        setStatus(outcome.refused)
+        refresh()
+        return null
+      }
+      setStatus('')
+      // What is shown may be what did not fit. It is left until the next read,
+      // which could take away the form that holds what was typed.
       changed()
-      return { problem: outcome === 'unavailable' ? words.failed : outcome.refused }
+      return { problem: outcome.refused }
     }
     // Shown before this resolves, for what asked to find its place for focus.
     flushSync(() => {

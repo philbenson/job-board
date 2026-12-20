@@ -10,12 +10,14 @@ const PAGE = 2
  * The marks routes over `marks`, two to a page, with the updates on them. They
  * keep what they are sent, as the backend does, and a new update is the last
  * written. `fail` answers the next request a 500 and `refuse` answers it what
- * it is given, with nothing changed; `hold` keeps the next waiting until the
- * function it gives is called.
+ * it is given, with nothing changed; `lose` makes the next change and answers it
+ * a 500 all the same; `hold` keeps the next waiting until the function it gives
+ * is called.
  */
 export function marksService(marks: Mark[]) {
   let kept = marks
   let refusal: [number, { detail: string }] | null = null
+  let losing = false
   let holding: Promise<void> | null = null
   let nextUpdate = 100
   const asked: string[] = []
@@ -65,6 +67,8 @@ export function marksService(marks: Mark[]) {
     asked.push(`${init?.method ?? 'GET'} ${address.replace('/api/marks', '')}`)
     const refused = refusal
     refusal = null
+    const lost = losing
+    losing = false
     const wait = holding
     holding = null
     // Worked out before the wait, so a held answer is the service's of then.
@@ -73,7 +77,7 @@ export function marksService(marks: Mark[]) {
         ? answer(new URL(address, 'https://example.com'), init)
         : marksAnswer(...refused)
     await wait
-    return answered
+    return lost ? marksAnswer(500, { detail: 'down' }) : answered
   })
 
   return {
@@ -91,6 +95,9 @@ export function marksService(marks: Mark[]) {
     },
     fail: () => {
       refusal = [500, { detail: 'down' }]
+    },
+    lose: () => {
+      losing = true
     },
     refuse: (status: number, body: { detail: string }) => {
       refusal = [status, body]

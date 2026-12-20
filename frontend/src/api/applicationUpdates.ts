@@ -42,11 +42,13 @@ export function isStage(value: unknown): value is Stage {
 /** The backend's longest note, MAX_NOTE_LENGTH in marks/updates.py. */
 export const MAX_NOTE_LENGTH = 500
 
+const NO_SUCH_UPDATE = 'no such update'
+
 // What the backend says of what is not there, and not of a route that is not,
-// and what the page says when there was something to save.
+// and what the page says of it.
 const NOT_THERE: Record<string, string> = {
   'no such mark': 'This job is no longer marked as one you applied to.',
-  'no such update': 'This update is no longer there. It was removed somewhere else.',
+  [NO_SUCH_UPDATE]: 'This update is no longer there. It was removed somewhere else.',
 }
 
 // Keyed by the body's own names, so one the backend adds or renames fails the
@@ -61,9 +63,10 @@ const UPDATE_FIELDS: Record<keyof Update, Check> = {
 
 /**
  * Adds, corrects or removes one update on the application for a posting. One
- * already gone counts as removed, as after a removal in another tab. A refusal
- * comes back with a sentence to show; anything else is "unavailable". Never
- * rejects; the caller sets the time limit.
+ * already gone counts as removed, as after a removal in another tab, so a
+ * removal is refused only when the job is no longer marked. A refusal comes
+ * back with a sentence to show; anything else is "unavailable". Never rejects;
+ * the caller sets the time limit.
  */
 export async function changeUpdates(
   token: string,
@@ -80,10 +83,15 @@ export async function changeUpdates(
         headers: authorization,
         signal,
       })
-      const gone =
-        response.status === 204 ||
-        (response.status === 404 && notThere(await response.json()) !== null)
-      return gone ? { removed: change.id } : 'unavailable'
+      if (response.status === 204) {
+        return { removed: change.id }
+      }
+      const body: unknown = await response.json()
+      const missing = response.status === 404 ? notThere(body) : null
+      if (missing === NOT_THERE[NO_SUCH_UPDATE]) {
+        return { removed: change.id }
+      }
+      return missing === null ? 'unavailable' : { refused: missing }
     }
     const adding = change.do === 'add'
     const response = await fetch(adding ? all : `${all}/${change.id}`, {
