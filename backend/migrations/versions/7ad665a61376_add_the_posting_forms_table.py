@@ -4,7 +4,7 @@ How much writing each posting's application form asks for. A form goes with its
 posting.
 
 Revision ID: 7ad665a61376
-Revises: 8d4c5b7e1f29
+Revises: 967ec5aa70d2
 Create Date: 2026-12-20 13:19:05.977858
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "7ad665a61376"
-down_revision: str | Sequence[str] | None = "8d4c5b7e1f29"
+down_revision: str | Sequence[str] | None = "967ec5aa70d2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

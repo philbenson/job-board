@@ -73,9 +73,9 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * A lead the person marks stays in its place, with how it is marked and an
  * Undo, until the next list, which does not hold it. Invariant: no list asked
  * for before a change is shown after it, so a change starts a read that is
- * under way again. `onMarked` is called after each change, and after a mark
- * refused because the job has another, for the page to have what shows the
- * marks read again. A star given or taken away is the same, but that nothing
+ * under way again. `onMarked` is called after each change, and after a mark or
+ * an undo the service refused, for the page to have what shows the marks read
+ * again. A star given or taken away is the same, but that nothing
  * else on the page shows it, so `onMarked` is not called.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
@@ -207,6 +207,10 @@ export function LeadsPanel({
       notChanged(id, NOT_UNDONE)
     } else if (undone === 'undone') {
       showChange(id, null)
+    } else if (undone !== null) {
+      // It has updates this list does not show: the marks below do, once read.
+      notChanged(id, undone.refused)
+      onMarked()
     }
     return undone === 'undone'
   }

@@ -169,12 +169,35 @@ export function usePages<Item, Query>(
     ask('search', null)
   }
 
+  /** Reads the list again on the panel's own account, as when the page comes back into view. */
+  const refresh = (): void => {
+    read(null)
+  }
+
   /**
    * Tells that the service's list is no longer the one shown, which stays until
    * the next read. One asked for before that is asked for again.
    */
   const changed = (): void => {
     refreshDue.current = true
+    if (newest.current !== null) {
+      read(null)
+    }
+  }
+
+  /**
+   * Shows what a change the service made has left of one item, in its place. A
+   * read sent before that may still hold the item as it was, so one under way
+   * is asked for again.
+   */
+  const change = (key: number, edit: (item: Item) => Item): void => {
+    setShown(
+      (page) =>
+        page && {
+          ...page,
+          items: page.items.map((item) => (keyOf(item) === key ? edit(item) : item)),
+        },
+    )
     if (newest.current !== null) {
       read(null)
     }
@@ -196,7 +219,7 @@ export function usePages<Item, Query>(
     read(null)
   }
 
-  return { shown, reading, failed, retry, more, search, changed, drop }
+  return { shown, reading, failed, retry, more, search, refresh, changed, change, drop }
 }
 
 /**

@@ -4,7 +4,7 @@ The migrations are generated from and checked against these models, so a
 table changes here first and then in a new migration.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -12,6 +12,7 @@ from sqlalchemy import (
     CheckConstraint,
     ColumnElement,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -451,6 +452,33 @@ class LeadMark(Base):
     reason: Mapped[str | None] = mapped_column(Text)  # why they passed, if they said
     lead: Mapped[dict[str, Any]] = mapped_column(JSONB)
     marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ApplicationUpdate(Base):
+    """One thing that happened after a person applied, on the day it happened.
+
+    Invariant: an update belongs to a mark of kind ``applied`` and goes with
+    it. A pass never has one: ``job_board.marks.updates`` writes them, and
+    finds an application first. The stages are that module's own.
+    """
+
+    __tablename__ = "application_updates"
+    __table_args__ = (
+        CheckConstraint(
+            "stage IN ('heard-back', 'recruiter-screen', 'interview', 'final-round', 'offer', "
+            "'rejected', 'withdrew', 'no-response')",
+            name="stage",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    mark_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("lead_marks.id", ondelete="CASCADE"), index=True
+    )
+    happened_on: Mapped[date] = mapped_column(Date)
+    stage: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class LeadStar(Base):
