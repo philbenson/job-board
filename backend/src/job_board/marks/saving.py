@@ -88,7 +88,9 @@ async def take_back(session: AsyncSession, person_id: int, posting_id: int, losi
     """Remove the person's mark on this posting; False when there is none. Commits.
 
     Its updates go with it, so it stays, and all of them, when there are more
-    than ``losing``, the number the person was told of.
+    than ``losing``, how many the person was told of. Only the number is
+    compared, not which ones they are: an update that another tab removed and
+    one it added in its place count as the same, and the new one goes unnoticed.
     """
     await take_turn(session, person_id)
     mark = await session.scalar(

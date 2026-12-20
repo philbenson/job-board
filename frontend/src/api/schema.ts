@@ -2345,7 +2345,7 @@ export interface operations {
     take_mark_back_marks__posting_id__delete: {
         parameters: {
             query?: {
-                /** @description How many updates the person was told would go with it. */
+                /** @description How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed. */
                 losing?: number;
             };
             header?: never;

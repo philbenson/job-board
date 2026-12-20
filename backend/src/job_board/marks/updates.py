@@ -145,7 +145,11 @@ async def add_update(
 async def correct_update(
     session: AsyncSession, person_id: int, posting_id: int, update_id: int, to_write: UpdateToWrite
 ) -> Update:
-    """Replace the day, stage and note of one update, and not when it was written. Commits."""
+    """Replace the day, stage and note of one update, and not when it was written. Commits.
+
+    The last one to save wins: a correction made somewhere else since the
+    person read the update is replaced, whatever it changed.
+    """
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
     there = await session.scalar(

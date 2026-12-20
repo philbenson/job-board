@@ -197,7 +197,12 @@ async def take_mark_back(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     losing: Annotated[
-        int, Query(ge=0, description="How many updates the person was told would go with it.")
+        int,
+        Query(
+            ge=0,
+            description="How many updates the person was told would go with it. Only the number "
+            "is compared: one update swapped for another since is not noticed.",
+        ),
     ] = 0,
 ) -> Response:
     """Take back the person's mark on a posting, which is a lead again if it is still open."""

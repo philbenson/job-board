@@ -121,8 +121,9 @@ export async function markLead(
 /**
  * Takes back one of the person's marks; "undone" also when it had already
  * gone, as after an undo in another tab. `losing` is how many updates the
- * person was told would go with it: the service refuses to lose more. Never
- * rejects; the caller sets the time limit.
+ * person was told would go with it: the service refuses to lose more, but does
+ * not notice one swapped for another since. Never rejects; the caller sets the
+ * time limit.
  */
 export async function undoMark(
   token: string,

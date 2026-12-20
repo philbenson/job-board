@@ -981,11 +981,11 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "How many updates the person was told would go with it.",
+              "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed.",
               "default": 0,
               "title": "Losing"
             },
-            "description": "How many updates the person was told would go with it."
+            "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed."
           }
         ],
         "responses": {
