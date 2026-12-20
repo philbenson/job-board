@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { leadWith, marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import { leadWith, marksAnswer, markWith, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import type { Update } from './applicationUpdates.ts'
 import { type Mark, markLead, readMarks, undoMark } from './marks.ts'
 
 const TOKEN = 'header.payload.signature'
@@ -25,6 +26,11 @@ function listing(fields: Partial<Record<keyof Mark, unknown>>): () => Promise<Re
   return text(200, JSON.stringify({ marks: [{ ...markWith(), ...fields }], total: 1 }))
 }
 
+// A page of one mark with one update on it, its fields replaced the same way.
+function listingUpdate(fields: Partial<Record<keyof Update, unknown>>): () => Promise<Response> {
+  return listing({ updates: [{ ...updateWith(), ...fields }] })
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -33,7 +39,7 @@ describe('readMarks', () => {
   it('asks for one kind from a place in the list, and gives the marks in the order sent', async () => {
     const marks = [
       markWith({ posting_id: 9, kind: 'passed', reason: 'Too junior.' }),
-      markWith({ posting_id: 3, kind: 'passed', listed: false }),
+      markWith({ posting_id: 3, listed: false, updates: [updateWith(), updateWith({ note: 'x' })] }),
     ]
     const fetchMock = reply(() => marksAnswer(200, { marks, total: 40 }))
 
@@ -57,6 +63,13 @@ describe('readMarks', () => {
     ['a time that is none', listing({ marked_at: 'today' })],
     ['a mark that does not say whether it is listed', listing({ listed: undefined })],
     ['a lead outside the contract', listing({ lead: { ...leadWith(), title: null } })],
+    ['a mark without its updates', listing({ updates: undefined })],
+    ['an update at no stage there is', listingUpdate({ stage: 'saved' })],
+    ['an update without its number', listingUpdate({ id: undefined })],
+    ['an update on a day with a time', listingUpdate({ happened_on: '2026-12-18T00:00:00Z' })],
+    ['an update on a day no month has', listingUpdate({ happened_on: '2026-02-30' })],
+    ['an update without its note', listingUpdate({ note: undefined })],
+    ['an update without when it was written', listingUpdate({ written_at: undefined })],
     ['no connection', down],
   ])('is unavailable on %s', async (_name, answer) => {
     reply(answer)

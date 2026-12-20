@@ -7,7 +7,8 @@ them and another person's lead all answer the same 404.
 A marked job leaves the person's leads at once and is not rated for them again
 (``job_board.duplicates`` says which postings that covers). Its lead is kept as
 they saw it, so the list reads the same after the posting closes, changes or is
-rated anew.
+rated anew. A job they applied for comes with what has happened since, which
+``job_board.marks.update_routes`` writes.
 """
 
 from datetime import datetime
@@ -22,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.leads import Lead
 from job_board.marks.saving import MarkedOtherwise, MarkKind, mark_lead, take_back
+from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profile_rules import checked_text
@@ -70,6 +72,9 @@ class Mark(BaseModel):
     marked_at: datetime
     listed: bool = Field(description="Whether the posting is still open on its board today.")
     lead: Lead
+    updates: list[Update] = Field(
+        description="What has happened since they applied, latest first; none for a pass."
+    )
 
 
 class Marks(BaseModel):
@@ -89,7 +94,7 @@ async def _listed(session: AsyncSession, posting_id: int) -> bool:
     return closed_at is None
 
 
-def _answer(mark: LeadMark, *, listed: bool) -> Mark:
+def _answer(mark: LeadMark, updates: list[Update], *, listed: bool) -> Mark:
     return Mark.model_validate(
         {
             "posting_id": mark.posting_id,
@@ -98,6 +103,7 @@ def _answer(mark: LeadMark, *, listed: bool) -> Mark:
             "marked_at": mark.marked_at,
             "listed": listed,
             "lead": mark.lead,
+            "updates": updates,
         }
     )
 
@@ -112,7 +118,7 @@ async def read_marks(
     """The signed-in person's marks of one kind, newest first, from the ``offset``-th on."""
     theirs = (LeadMark.person_id == person.id, LeadMark.kind == kind)
     total = await session.scalar(select(func.count()).select_from(LeadMark).where(*theirs))
-    rows = await session.execute(
+    found = await session.execute(
         select(LeadMark, Posting.closed_at.is_(None))
         .join(Posting, Posting.id == LeadMark.posting_id)
         .where(*theirs)
@@ -120,7 +126,9 @@ async def read_marks(
         .offset(offset)
         .limit(MAX_MARKS)
     )
-    marks = [_answer(mark, listed=listed) for mark, listed in rows]
+    rows = found.all()
+    updates = await updates_on(session, [mark for mark, _ in rows])
+    marks = [_answer(mark, updates[mark.id], listed=listed) for mark, listed in rows]
     # Two statements, so a mark made between them could leave the count behind.
     return Marks(marks=marks, total=max(total or 0, offset + len(marks) if marks else 0))
 
@@ -149,7 +157,8 @@ async def mark(
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())
     if made is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
-    return _answer(made, listed=await _listed(session, made.posting_id))
+    updates = await updates_on(session, [made])
+    return _answer(made, updates[made.id], listed=await _listed(session, made.posting_id))
 
 
 @router.delete(

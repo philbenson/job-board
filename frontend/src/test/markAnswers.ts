@@ -1,3 +1,4 @@
+import type { Update } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
 import type { Mark, MarkRefusedBody, MarksBody } from '../api/marks.ts'
 
@@ -35,8 +36,21 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
     reason: null,
     marked_at: '2026-11-07T12:00:00Z',
     listed: true,
+    updates: [],
     ...fields,
     lead,
+  }
+}
+
+/** An update on an application, with any of its fields replaced. */
+export function updateWith(fields: Partial<Update> = {}): Update {
+  return {
+    id: 3,
+    happened_on: '2026-12-18',
+    stage: 'interview',
+    note: null,
+    written_at: '2026-12-18T15:00:00.123456Z',
+    ...fields,
   }
 }
 

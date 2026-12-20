@@ -91,6 +91,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         "marked_at": made.json()["marked_at"],
         "listed": True,
         "lead": before,
+        "updates": [],
     }
 
 

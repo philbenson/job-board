@@ -285,6 +285,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/marks/{posting_id}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description Add an update to the person's application for this posting.
+         */
+        post: operations["add_marks__posting_id__updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marks/{posting_id}/updates/{update_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct
+         * @description Replace what one update says: its day, its stage and its note.
+         */
+        put: operations["correct_marks__posting_id__updates__update_id__put"];
+        post?: never;
+        /**
+         * Remove
+         * @description Remove one update from the person's application for this posting.
+         */
+        delete: operations["remove_marks__posting_id__updates__update_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -1037,6 +1081,11 @@ export interface components {
              */
             listed: boolean;
             lead: components["schemas"]["Lead"];
+            /**
+             * Updates
+             * @description What has happened since they applied, latest first; none for a pass.
+             */
+            updates: components["schemas"]["Update"][];
         };
         /** MarkRefused */
         MarkRefused: {
@@ -1382,6 +1431,50 @@ export interface components {
              * @description Whether a role one level below the target titles is fine.
              */
             lower_level_ok: boolean;
+        };
+        /**
+         * Update
+         * @description One thing that happened after the person applied.
+         */
+        Update: {
+            /** Id */
+            id: number;
+            /**
+             * Happened On
+             * Format: date
+             * @description A day, with no time and no time zone.
+             */
+            happened_on: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "heard-back" | "recruiter-screen" | "interview" | "final-round" | "offer" | "rejected" | "withdrew" | "no-response";
+            /** Note */
+            note: string | null;
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
+        };
+        /**
+         * UpdateToWrite
+         * @description The body that adds an update, or takes the place of all that one says.
+         */
+        UpdateToWrite: {
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "heard-back" | "recruiter-screen" | "interview" | "final-round" | "offer" | "rejected" | "withdrew" | "no-response";
+            /** Note */
+            note?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2193,6 +2286,170 @@ export interface operations {
                 };
             };
             /** @description No such mark */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_marks__posting_id__updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Update"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such mark */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The application holds all the updates it can */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_marks__posting_id__updates__update_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+                update_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Update"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such mark, or no such update on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_marks__posting_id__updates__update_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+                update_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such mark, or no such update on it */
             404: {
                 headers: {
                     [name: string]: unknown;

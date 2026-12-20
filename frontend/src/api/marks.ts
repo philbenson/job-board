@@ -1,3 +1,4 @@
+import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, orNull } from './checks.ts'
 import { isLead } from './leads.ts'
 import type { paths } from './schema.ts'
@@ -44,6 +45,7 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   marked_at: isDate,
   listed: (value) => typeof value === 'boolean',
   lead: isLead,
+  updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }
 
 /**

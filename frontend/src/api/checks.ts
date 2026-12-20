@@ -15,6 +15,18 @@ export function isDate(value: unknown): boolean {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value))
 }
 
+/**
+ * A day with no time, as `2026-12-18`. One no month has, as February 30, parses
+ * in some browsers as a day of the next month, so it must also read back the same.
+ */
+export function isDay(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const midnight = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(value)
+}
+
 export function orNull(check: Check): Check {
   return (value) => value === null || check(value)
 }

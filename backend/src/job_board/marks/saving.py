@@ -30,7 +30,7 @@ class MarkedOtherwise(Exception):
         self.kind: MarkKind = kind
 
 
-async def _take_turn(session: AsyncSession, person_id: int) -> None:
+async def take_turn(session: AsyncSession, person_id: int) -> None:
     """Wait for any other change of this person's marks, and have the next wait for this one."""
     await session.execute(
         select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
@@ -47,7 +47,7 @@ async def mark_lead(
     takes the reason given last, if one is given, and everything else of it
     stays: undoing the pass is how a reason is taken away.
     """
-    await _take_turn(session, person_id)
+    await take_turn(session, person_id)
     there = await session.scalar(
         select(LeadMark)
         .join(Posting, Posting.id == posting_id)
@@ -78,7 +78,7 @@ async def mark_lead(
 
 async def take_back(session: AsyncSession, person_id: int, posting_id: int) -> bool:
     """Remove the person's mark on this posting; False when there is none. Commits."""
-    await _take_turn(session, person_id)
+    await take_turn(session, person_id)
     taken = await session.scalar(
         delete(LeadMark)
         .where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
