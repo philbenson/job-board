@@ -25,9 +25,14 @@ export type MarkRefusedBody = MarkRoute['responses'][409]['content']['applicatio
 /** Some of the person's marks of one kind, and how many of that kind they have in all. */
 export type MarksPage = { items: Mark[]; total: number }
 
+/** The service's answer to an undo that would lose updates the person was not told of. */
+export type UndoRefusedBody =
+  paths['/marks/{posting_id}']['delete']['responses'][409]['content']['application/json']
+
 export type MarkMade = { mark: Mark } | { refused: string } | 'unavailable'
 
-export type MarkUndone = 'undone' | 'unavailable'
+/** An undo the service refused also says how many updates it would lose. */
+export type MarkUndone = 'undone' | { refused: string; updates: number } | 'unavailable'
 
 /** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
 export const MAX_REASON_LENGTH = 200
@@ -115,16 +120,19 @@ export async function markLead(
 
 /**
  * Takes back one of the person's marks; "undone" also when it had already
- * gone, as after an undo in another tab. Never rejects; the caller sets the
- * time limit.
+ * gone, as after an undo in another tab. `losing` is how many updates the
+ * person was told would go with it: the service refuses to lose more. Never
+ * rejects; the caller sets the time limit.
  */
 export async function undoMark(
   token: string,
   postingId: number,
   signal: AbortSignal,
+  losing = 0,
 ): Promise<MarkUndone> {
   try {
-    const response = await fetch(`${MARKS_URL}/${postingId}`, {
+    const told = losing > 0 ? `?losing=${losing}` : ''
+    const response = await fetch(`${MARKS_URL}/${postingId}${told}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
       signal,
@@ -132,10 +140,14 @@ export async function undoMark(
     if (response.status === 204) {
       return 'undone'
     }
-    if (response.status !== 404) {
-      return 'unavailable'
+    const body: unknown = await response.json()
+    if (response.status === 409) {
+      const refusal = fieldsOf<UndoRefusedBody>(body)
+      return typeof refusal?.detail === 'string' && Number.isInteger(refusal.updates)
+        ? { refused: refusal.detail, updates: Number(refusal.updates) }
+        : 'unavailable'
     }
-    const gone = fieldsOf<{ detail: string }>(await response.json())?.detail === NO_SUCH_MARK
+    const gone = response.status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_MARK
     return gone ? 'undone' : 'unavailable'
   } catch {
     return 'unavailable'

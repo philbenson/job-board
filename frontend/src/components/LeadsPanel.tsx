@@ -191,6 +191,10 @@ export function LeadsPanel({
       notChanged(id, NOT_UNDONE)
     } else if (undone === 'undone') {
       showChange(id, null)
+    } else if (undone !== null) {
+      // It has updates this list does not show: the marks below do, once read.
+      notChanged(id, undone.refused)
+      onMarked()
     }
     return undone === 'undone'
   }

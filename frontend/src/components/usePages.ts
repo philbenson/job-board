@@ -169,6 +169,11 @@ export function usePages<Item, Query>(
     ask('search', null)
   }
 
+  /** Reads the list again on the panel's own account, as when the page comes back into view. */
+  const refresh = (): void => {
+    read(null)
+  }
+
   /**
    * Tells that the service's list is no longer the one shown, which stays until
    * the next read. One asked for before that is asked for again.
@@ -214,7 +219,7 @@ export function usePages<Item, Query>(
     read(null)
   }
 
-  return { shown, reading, failed, retry, more, search, changed, change, drop }
+  return { shown, reading, failed, retry, more, search, refresh, changed, change, drop }
 }
 
 /**

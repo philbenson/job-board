@@ -3,6 +3,7 @@ import type { Update, UpdateChange } from '../api/applicationUpdates.ts'
 import { focusHere } from './focusHere.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 import { UpdateItem } from './UpdateItem.tsx'
+import { updateCount } from './updateText.ts'
 
 /**
  * What has happened since the person applied for `job`, closed at first: each
@@ -41,7 +42,8 @@ export function ApplicationUpdates({
   return (
     <details ref={area}>
       <summary ref={summary}>
-        {updateCount(updates.length)} <span className="visually-hidden">on {job}</span>
+        {updates.length === 0 ? 'No updates yet' : updateCount(updates.length)}{' '}
+        <span className="visually-hidden">on {job}</span>
       </summary>
       {updates.length > 0 && (
         <ol ref={list} aria-label={`Updates on ${job}`}>
@@ -68,11 +70,4 @@ export function ApplicationUpdates({
       />
     </details>
   )
-}
-
-function updateCount(count: number): string {
-  if (count === 0) {
-    return 'No updates yet'
-  }
-  return count === 1 ? '1 update' : `${count} updates`
 }

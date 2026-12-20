@@ -385,3 +385,120 @@ it('puts focus on the Undo of the next job after an undo, not inside its closed 
     screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
   ).toHaveFocus()
 })
+
+describe('undoing an application that has updates', () => {
+  const UNDO = `Undo the mark on ${JOB}`
+  const YES = `Undo it: the mark on ${JOB}`
+  const KEEP = `Keep it: the mark on ${JOB}`
+  const BOTH = 'Undo this application? Its 2 updates go with it.'
+  const ONE = 'Undo this application? Its 1 update goes with it.'
+
+  it('asks first, saying how many would go, and Keep it goes back to Undo', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+
+    await user.click(button(UNDO))
+    expect(button(KEEP)).toHaveFocus()
+    expect(button(KEEP)).toHaveAccessibleDescription(BOTH)
+
+    await user.click(button(KEEP))
+    expect(screen.queryByText(BOTH)).not.toBeInTheDocument()
+    expect(button(UNDO)).toHaveFocus()
+    expect(api.asked).toHaveLength(1)
+  })
+
+  it('tells the service the number it said, and goes on to the next job', async () => {
+    const api = await open([job(1, [SCREEN, HEARD]), job(2, [HEARD])])
+
+    await user.click(button(UNDO))
+    await user.click(button(YES))
+    await settle()
+
+    expect(api.asked[1]).toBe('DELETE /1?losing=2')
+    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
+    expect(
+      screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
+    ).toHaveFocus()
+  })
+
+  it('is asked about afresh when the job is applied to again', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+    await user.click(button(UNDO))
+    await user.click(button(YES))
+    await settle()
+
+    api.add(job(1, [HEARD]))
+    comeBack()
+    await settle()
+
+    expect(button(UNDO)).toBeInTheDocument()
+    expect(screen.queryByText(BOTH)).not.toBeInTheDocument()
+  })
+
+  it('asks with the number the service gives when the page knew of none', async () => {
+    const api = await open([job(1)])
+    api.update(1, [HEARD])
+
+    await user.click(button(UNDO))
+    await settle()
+
+    expect(api.asked.slice(1)).toEqual(['DELETE /1', 'GET ?kind=applied&offset=0'])
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nothing was undone: this application has 1 update.',
+    )
+    expect(button(KEEP)).toHaveFocus()
+    expect(button(KEEP)).toHaveAccessibleDescription(ONE)
+    // Read again, to show what would go.
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
+
+    await user.click(button(YES))
+    await settle()
+    expect(api.asked[3]).toBe('DELETE /1?losing=1')
+    expect(screen.getByText(/^None yet\./)).toBeInTheDocument()
+  })
+
+  it('asks again, with focus back on Keep it, when more were added since it asked', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(UNDO))
+    expect(screen.getByText(ONE)).toBeVisible()
+    api.update(1, [SCREEN, HEARD])
+
+    await user.click(button(YES))
+    await settle()
+
+    expect(screen.queryByText(ONE)).not.toBeInTheDocument()
+    expect(screen.getByText(BOTH)).toBeVisible()
+    expect(button(KEEP)).toHaveFocus()
+    await user.click(button(YES))
+    await settle()
+    expect(api.asked.filter((one) => one.startsWith('DELETE'))).toEqual([
+      'DELETE /1?losing=1',
+      'DELETE /1?losing=2',
+    ])
+  })
+
+  it('keeps the question open when the undo fails, and says so beside it', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(UNDO))
+    api.fail()
+
+    await user.click(button(YES))
+    await settle()
+
+    expect(within(first()).getByRole('alert')).toHaveTextContent('Could not undo that. Try again.')
+    expect(button(YES)).toHaveFocus()
+  })
+
+  it('takes the question away once an update changes the number it names', async () => {
+    await open([job(1, [HEARD])])
+    await user.click(button(UNDO))
+
+    await fill('Offer')
+    await user.click(button(ADD))
+    await settle()
+
+    expect(screen.queryByText(ONE)).not.toBeInTheDocument()
+    await user.click(button(UNDO))
+    expect(screen.getByText(BOTH)).toBeVisible()
+  })
+})

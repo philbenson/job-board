@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { leadWith, marksAnswer, markWith, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import {
+  leadWith,
+  marksAnswer,
+  markWith,
+  undoneAnswer,
+  undoRefused,
+  updateWith,
+} from '../test/markAnswers.ts'
 import type { Update } from './applicationUpdates.ts'
 import { type Mark, markLead, readMarks, undoMark } from './marks.ts'
 
@@ -133,6 +140,22 @@ describe('undoMark', () => {
     expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
   })
 
+  it('says how many updates the person was told would go, when there are any', async () => {
+    const fetchMock = reply(undoneAnswer)
+
+    expect(await undoMark(TOKEN, 7, signal(), 2)).toBe('undone')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/marks/7?losing=2')
+  })
+
+  it('gives the sentence and the count when more would go than that', async () => {
+    reply(() => undoRefused(3))
+
+    expect(await undoMark(TOKEN, 7, signal(), 2)).toEqual({
+      refused: 'This application has 3 updates.',
+      updates: 3,
+    })
+  })
+
   it('is undone when the mark had already gone', async () => {
     reply(() => marksAnswer(404, { detail: 'no such mark' }))
 
@@ -143,6 +166,8 @@ describe('undoMark', () => {
     ['a route that is not there', () => marksAnswer(404, { detail: 'Not Found' })],
     ['a 404 that is not JSON', text(404, '<html>')],
     ['another status', () => marksAnswer(500, { detail: 'no' })],
+    ['a refusal that does not say how many', () => marksAnswer(409, { detail: 'no' })],
+    ['a refusal that is not JSON', text(409, '<html>')],
     ['no connection', down],
   ])('is unavailable on %s', async (_name, answer) => {
     reply(answer)

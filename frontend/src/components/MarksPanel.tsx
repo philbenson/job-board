@@ -3,13 +3,14 @@ import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import { type Mark, type MarkKind, readMarks, undoMark } from '../api/marks.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
+import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
-import { updateText } from './updateText.ts'
+import { updateCount, updateText } from './updateText.ts'
 import { useMarking } from './useMarking.ts'
 import { type PageRefs, usePages } from './usePages.ts'
 
@@ -60,6 +61,9 @@ function postingId(mark: Mark): number {
  * list read again, as after a lead is marked, and `onUndone` is called after
  * each mark taken back, for the page to have the leads read again. A job they
  * applied to also has its updates, which are added, corrected and removed here.
+ * Undoing one that has any asks first, with how many would go; the service is
+ * told that number, and when there are more by then it undoes nothing and the
+ * question is asked again with the number it gives.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -87,7 +91,7 @@ export function MarksPanel({
       readMarks(token, kind, offset, signal),
     [kind],
   )
-  const { shown, reading, failed, retry, more, changed, change, drop } = usePages(
+  const { shown, reading, failed, retry, more, refresh, changed, change, drop } = usePages(
     readPage,
     postingId,
     changes,
@@ -99,16 +103,27 @@ export function MarksPanel({
   const [status, setStatus] = useState('')
   // The mark the last undo failed for.
   const [notUndone, setNotUndone] = useState<number | null>(null)
+  // The application whose undo is asked about, and how many updates would go.
+  const [asking, setAsking] = useState<{ postingId: number; updates: number } | null>(null)
   const headingId = useId()
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (marking.held) {
       return
     }
-    setStatus(UNDOING)
     setNotUndone(null)
+    const told = asking?.postingId === mark.posting_id ? asking.updates : 0
+    if (told === 0) {
+      // A question open on another job goes: there is one at a time.
+      const updates = mark.updates.length
+      setAsking(updates > 0 ? { postingId: mark.posting_id, updates } : null)
+      if (updates > 0) {
+        return
+      }
+    }
+    setStatus(UNDOING)
     const outcome = await marking.ask((token, signal) =>
-      undoMark(token, mark.posting_id, signal),
+      undoMark(token, mark.posting_id, signal, told),
     )
     if (outcome === null) {
       return
@@ -118,6 +133,17 @@ export function MarksPanel({
       setNotUndone(mark.posting_id)
       return
     }
+    if (outcome !== 'undone') {
+      // Asked before the list is read again, so that the question has focus by
+      // then, and not the button it replaces, whose loss sends it to the heading.
+      flushSync(() => {
+        setStatus(`Nothing was undone: this application has ${updateCount(outcome.updates)}.`)
+        setAsking({ postingId: mark.posting_id, updates: outcome.updates })
+      })
+      refresh()
+      return
+    }
+    setAsking(null)
     setStatus(mark.listed ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
@@ -152,6 +178,8 @@ export function MarksPanel({
     // Shown before this resolves, for what asked to find its place for focus.
     flushSync(() => {
       setStatus(words.made)
+      // It named a number that may be another now.
+      setAsking(null)
       change(id, (mark) => ({ ...mark, updates: updatesAfter(mark.updates, outcome) }))
     })
     return 'made'
@@ -186,8 +214,15 @@ export function MarksPanel({
                   mark={mark}
                   held={marking.held}
                   problem={notUndone === mark.posting_id ? NOT_UNDONE : ''}
+                  losing={asking?.postingId === mark.posting_id ? asking.updates : null}
                   onUndo={(item) => {
                     void undo(mark, item)
+                  }}
+                  onKeep={() => {
+                    flushSync(() => {
+                      setAsking(null)
+                      setNotUndone(null)
+                    })
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
                 />
@@ -213,23 +248,33 @@ export function MarksPanel({
   )
 }
 
+/**
+ * A marked job. `losing` is null until its undo is asked about, in place of the
+ * Undo button, and then how many updates would go.
+ */
 function MarkItem({
   mark,
   held,
   problem,
+  losing,
   onUndo,
+  onKeep,
   onChangeUpdate,
 }: {
   mark: Mark
   held: boolean
   problem: string
+  losing: number | null
   onUndo: (item: Element | null) => void
+  onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
 }) {
   const { lead } = mark
   const latest = mark.updates.at(0)
+  const item = useRef<HTMLLIElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
   return (
-    <li>
+    <li ref={item}>
       <LeadName lead={lead} />
       <Facts
         facts={[
@@ -255,17 +300,38 @@ function MarkItem({
         </summary>
         <LeadRating lead={lead} />
       </details>
-      <button
-        type="button"
-        aria-disabled={held}
-        aria-label={`Undo the mark on ${spokenPosting(lead)}`}
-        onClick={(event) => {
-          onUndo(event.currentTarget.closest('li'))
-        }}
-      >
-        Undo
-      </button>
-      {problem !== '' && <p role="alert">{problem}</p>}
+      {losing === null ? (
+        <>
+          <button
+            ref={undoButton}
+            type="button"
+            aria-disabled={held}
+            aria-label={`Undo the mark on ${spokenPosting(lead)}`}
+            onClick={() => {
+              onUndo(item.current)
+            }}
+          >
+            Undo
+          </button>
+          {problem !== '' && <p role="alert">{problem}</p>}
+        </>
+      ) : (
+        <Confirm
+          key={losing}
+          question={`Undo this application? Its ${updateCount(losing)} ${losing === 1 ? 'goes' : 'go'} with it.`}
+          yes="Undo it"
+          about={`the mark on ${spokenPosting(lead)}`}
+          held={held}
+          problem={problem}
+          onYes={() => {
+            onUndo(item.current)
+          }}
+          onKeep={() => {
+            onKeep()
+            undoButton.current?.focus()
+          }}
+        />
+      )}
     </li>
   )
 }

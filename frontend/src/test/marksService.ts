@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Update, UpdateToWrite } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, undoneAnswer } from './markAnswers.ts'
+import { marksAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
 
 const PAGE = 2
 
@@ -36,6 +36,10 @@ export function marksService(marks: Mark[]) {
     const [postingId = 0, updateId = 0] = (url.pathname.match(/\d+/g) ?? []).map(Number)
     if (method === 'DELETE') {
       if (updateId === 0) {
+        const updates = kept.find((mark) => mark.posting_id === postingId)?.updates.length ?? 0
+        if (updates > Number(url.searchParams.get('losing'))) {
+          return undoRefused(updates)
+        }
         kept = kept.filter((mark) => mark.posting_id !== postingId)
       } else {
         keepUpdates(postingId, (updates) => updates.filter((one) => one.id !== updateId))
@@ -75,6 +79,10 @@ export function marksService(marks: Mark[]) {
   return {
     asked,
     sent,
+    /** Puts updates on an application as another tab would. */
+    update: (postingId: number, updates: Update[]) => {
+      keepUpdates(postingId, () => updates)
+    },
     add: (mark: Mark) => {
       kept = [mark, ...kept]
     },
