@@ -973,6 +973,19 @@
               "minimum": 1,
               "title": "Posting Id"
             }
+          },
+          {
+            "name": "losing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed.",
+              "default": 0,
+              "title": "Losing"
+            },
+            "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed."
           }
         ],
         "responses": {
@@ -991,6 +1004,260 @@
           },
           "404": {
             "description": "No such mark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "More updates would go with the mark than the person was told of",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoRefused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/marks/{posting_id}/updates": {
+      "post": {
+        "summary": "Add",
+        "description": "Add an update to the person's application for this posting.",
+        "operationId": "add_marks__posting_id__updates_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateToWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Update"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The application holds all the updates it can",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/marks/{posting_id}/updates/{update_id}": {
+      "put": {
+        "summary": "Correct",
+        "description": "Replace what one update says: its day, its stage and its note.",
+        "operationId": "correct_marks__posting_id__updates__update_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "update_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Update Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateToWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Update"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mark, or no such update on it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove",
+        "description": "Remove one update from the person's application for this posting.",
+        "operationId": "remove_marks__posting_id__updates__update_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "update_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Update Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mark, or no such update on it",
             "content": {
               "application/json": {
                 "schema": {
@@ -3402,6 +3669,14 @@
           },
           "lead": {
             "$ref": "#/components/schemas/Lead"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/Update"
+            },
+            "type": "array",
+            "title": "Updates",
+            "description": "What has happened since they applied, latest first; none for a pass."
           }
         },
         "type": "object",
@@ -3411,7 +3686,8 @@
           "reason",
           "marked_at",
           "listed",
-          "lead"
+          "lead",
+          "updates"
         ],
         "title": "Mark",
         "description": "One job the person marked, with its lead as it stood then."
@@ -4256,6 +4532,120 @@
         ],
         "title": "TitleRange",
         "description": "How far from their target titles a person will look."
+      },
+      "UndoRefused": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "updates": {
+            "type": "integer",
+            "title": "Updates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "updates"
+        ],
+        "title": "UndoRefused"
+      },
+      "Update": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "happened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Happened On",
+            "description": "A day, with no time and no time zone."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "heard-back",
+              "recruiter-screen",
+              "interview",
+              "final-round",
+              "offer",
+              "rejected",
+              "withdrew",
+              "no-response"
+            ],
+            "title": "Stage"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "written_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Written At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "happened_on",
+          "stage",
+          "note",
+          "written_at"
+        ],
+        "title": "Update",
+        "description": "One thing that happened after the person applied."
+      },
+      "UpdateToWrite": {
+        "properties": {
+          "happened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Happened On"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "heard-back",
+              "recruiter-screen",
+              "interview",
+              "final-round",
+              "offer",
+              "rejected",
+              "withdrew",
+              "no-response"
+            ],
+            "title": "Stage"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "happened_on",
+          "stage"
+        ],
+        "title": "UpdateToWrite",
+        "description": "The body that adds an update, or takes the place of all that one says."
       },
       "ValidationError": {
         "properties": {

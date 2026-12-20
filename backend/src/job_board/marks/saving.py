@@ -12,12 +12,12 @@ listed and taken back on its own, and the job returns once both are gone.
 
 from typing import Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import marks_of_job
 from job_board.leads import lead_now
-from job_board.models import LeadMark, Person, Posting
+from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
 
 MarkKind = Literal["applied", "passed"]
 
@@ -30,7 +30,15 @@ class MarkedOtherwise(Exception):
         self.kind: MarkKind = kind
 
 
-async def _take_turn(session: AsyncSession, person_id: int) -> None:
+class WouldLoseUpdates(Exception):
+    """The mark has more updates than the person was told would go, so nothing was changed."""
+
+    def __init__(self, updates: int) -> None:
+        super().__init__(updates)
+        self.updates = updates  # how many there are
+
+
+async def take_turn(session: AsyncSession, person_id: int) -> None:
     """Wait for any other change of this person's marks, and have the next wait for this one."""
     await session.execute(
         select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
@@ -47,7 +55,7 @@ async def mark_lead(
     takes the reason given last, if one is given, and everything else of it
     stays: undoing the pass is how a reason is taken away.
     """
-    await _take_turn(session, person_id)
+    await take_turn(session, person_id)
     there = await session.scalar(
         select(LeadMark)
         .join(Posting, Posting.id == posting_id)
@@ -76,13 +84,27 @@ async def mark_lead(
     return mark
 
 
-async def take_back(session: AsyncSession, person_id: int, posting_id: int) -> bool:
-    """Remove the person's mark on this posting; False when there is none. Commits."""
-    await _take_turn(session, person_id)
-    taken = await session.scalar(
-        delete(LeadMark)
-        .where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
-        .returning(LeadMark.id)
+async def take_back(session: AsyncSession, person_id: int, posting_id: int, losing: int) -> bool:
+    """Remove the person's mark on this posting; False when there is none. Commits.
+
+    Its updates go with it, so it stays, and all of them, when there are more
+    than ``losing``, how many the person was told of. Only the number is
+    compared, not which ones they are: an update that another tab removed and
+    one it added in its place count as the same, and the new one goes unnoticed.
+    """
+    await take_turn(session, person_id)
+    mark = await session.scalar(
+        select(LeadMark.id).where(
+            LeadMark.person_id == person_id, LeadMark.posting_id == posting_id
+        )
     )
+    if mark is None:
+        return False
+    updates = await session.scalar(
+        select(func.count()).select_from(ApplicationUpdate).where(ApplicationUpdate.mark_id == mark)
+    )
+    if updates is not None and updates > losing:
+        raise WouldLoseUpdates(updates)
+    await session.execute(delete(LeadMark).where(LeadMark.id == mark))
     await session.commit()
-    return taken is not None
+    return True

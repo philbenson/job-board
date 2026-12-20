@@ -1,8 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../api/marks.ts'
-import { leadWith, marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import { leadWith, markWith } from '../test/markAnswers.ts'
+import { comeBack, marksService as service, settle } from '../test/marksService.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -14,65 +15,6 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
 }))
-
-const PAGE = 2
-
-/**
- * The marks route over `marks`, two to a page, which an undo takes one from.
- * `fail` answers the next request a 500, and `hold` keeps the next waiting
- * until the function it gives is called.
- */
-function service(marks: Mark[]) {
-  let kept = marks
-  let failing = false
-  let holding: Promise<void> | null = null
-  const asked: string[] = []
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    asked.push(`${init?.method ?? 'GET'} ${url.replace('/api/marks', '')}`)
-    const fails = failing
-    failing = false
-    const answered = kept
-    if (init?.method === 'DELETE' && !fails) {
-      const id = Number(url.split('/').at(-1))
-      kept = kept.filter((mark) => mark.posting_id !== id)
-    }
-    const wait = holding
-    holding = null
-    await wait
-    if (fails) {
-      return marksAnswer(500, { detail: 'down' })
-    }
-    if (init?.method === 'DELETE') {
-      return undoneAnswer()
-    }
-    const offset = Number(new URL(url, 'https://example.com').searchParams.get('offset'))
-    return marksAnswer(200, {
-      marks: answered.slice(offset, offset + PAGE),
-      total: answered.length,
-    })
-  })
-  return {
-    asked,
-    add: (mark: Mark) => {
-      kept = [mark, ...kept]
-    },
-    remove: (postingId: number) => {
-      kept = kept.filter((mark) => mark.posting_id !== postingId)
-    },
-    fail: () => {
-      failing = true
-    },
-    hold: () => {
-      let go: () => void = () => {}
-      holding = new Promise((resolve) => {
-        go = resolve
-      })
-      return () => {
-        go()
-      }
-    },
-  }
-}
 
 type Service = ReturnType<typeof service>
 
@@ -91,18 +33,6 @@ function titles(): (string | null)[] {
 function undoOf(title: string): HTMLElement {
   return screen.getByRole('button', {
     name: `Undo the mark on ${title}, Ottermere Example, Remote`,
-  })
-}
-
-// Lets settled requests reach the component before the page is read.
-async function settle(): Promise<void> {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-}
-
-function comeBack(): void {
-  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'))
   })
 }
 

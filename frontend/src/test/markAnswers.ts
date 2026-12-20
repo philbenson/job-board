@@ -1,5 +1,6 @@
+import type { Update } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
-import type { Mark, MarkRefusedBody, MarksBody } from '../api/marks.ts'
+import type { Mark, MarkRefusedBody, MarksBody, UndoRefusedBody } from '../api/marks.ts'
 
 /** A lead with every detail a rating can have, with any field replaced. */
 export function leadWith(fields: Partial<Lead> = {}): Lead {
@@ -35,15 +36,28 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
     reason: null,
     marked_at: '2026-11-07T12:00:00Z',
     listed: true,
+    updates: [],
     ...fields,
     lead,
+  }
+}
+
+/** An update on an application, with any of its fields replaced. */
+export function updateWith(fields: Partial<Update> = {}): Update {
+  return {
+    id: 3,
+    happened_on: '2026-12-18',
+    stage: 'interview',
+    note: null,
+    written_at: '2026-12-18T15:00:00.123456Z',
+    ...fields,
   }
 }
 
 /** A reply the contract allows, typed so it changes when the backend's does. */
 export function marksAnswer(
   status: number,
-  body: MarksBody | Mark | MarkRefusedBody | { detail: string },
+  body: MarksBody | Mark | Update | MarkRefusedBody | UndoRefusedBody | { detail: string },
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -51,6 +65,11 @@ export function marksAnswer(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
+}
+
+/** The answer to an undo that would lose more updates than it was told of. */
+export function undoRefused(updates: number): Promise<Response> {
+  return marksAnswer(409, { detail: `This application has ${updates} updates.`, updates })
 }
 
 /** The answer to a mark taken back. */

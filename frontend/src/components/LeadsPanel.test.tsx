@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import { marksAnswer, markWith, undoneAnswer, undoRefused } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -839,6 +839,27 @@ describe('marking a lead', () => {
     expect(screen.queryByText(PASSED)).not.toBeInTheDocument()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
     expect(screen.getByRole('textbox', WHY)).toHaveValue('')
+  })
+
+  it('keeps a mark whose undo would lose updates, says so beside the lead, and has the page read the marks', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(() => marked(), () => undoRefused(2))
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent('This application has 2 updates.')
+    expect(first).toHaveTextContent('You applied to this job.')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
   })
 
   it('says the job has another mark when the service does, and has the page read the marks', async () => {

@@ -1,10 +1,16 @@
 import { useCallback, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import { type Mark, type MarkKind, readMarks, undoMark } from '../api/marks.ts'
+import { ApplicationUpdates } from './ApplicationUpdates.tsx'
+import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { spokenPosting } from './spokenPosting.ts'
+import type { UpdateOutcome } from './UpdateForm.tsx'
+import { updateCount, updateText } from './updateText.ts'
 import { useMarking } from './useMarking.ts'
 import { type PageRefs, usePages } from './usePages.ts'
 
@@ -31,6 +37,27 @@ const UNDONE_UNLISTED =
   'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
 const NOT_UNDONE = 'Could not undo that. Try again.'
 
+type ChangeWords = { running: string; made: string; failed: string }
+
+const CHANGE_WORDS: Record<UpdateChange['do'], ChangeWords> = {
+  add: {
+    running: 'Saving…',
+    made: 'Saved',
+    // Sent twice it is two updates, where the others can be sent again.
+    failed: 'Could not tell whether that was saved. Look at the updates before adding it again.',
+  },
+  correct: {
+    running: 'Saving…',
+    made: 'Saved',
+    failed: 'Could not save that. Try again.',
+  },
+  remove: {
+    running: 'Removing…',
+    made: 'Removed',
+    failed: 'Could not remove that. Try again.',
+  },
+}
+
 function postingId(mark: Mark): number {
   return mark.posting_id
 }
@@ -40,7 +67,11 @@ function postingId(mark: Mark): number {
  * first, each with its lead as it stood when they marked it and a button to
  * take the mark back. More are read as they are asked for; `changes` has the
  * list read again, as after a lead is marked, and `onUndone` is called after
- * each mark taken back, for the page to have the leads read again.
+ * each mark taken back, for the page to have the leads read again. A job they
+ * applied to also has its updates, which are added, corrected and removed here.
+ * Undoing one that has any asks first, with how many would go; the service is
+ * told that number, and when there are more by then it undoes nothing and the
+ * question is asked again with the number it gives.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -68,7 +99,7 @@ export function MarksPanel({
       readMarks(token, kind, offset, signal),
     [kind],
   )
-  const { shown, reading, failed, retry, more, drop } = usePages(
+  const { shown, reading, failed, retry, more, refresh, changed, change, drop } = usePages(
     readPage,
     postingId,
     changes,
@@ -80,16 +111,27 @@ export function MarksPanel({
   const [status, setStatus] = useState('')
   // The mark the last undo failed for.
   const [notUndone, setNotUndone] = useState<number | null>(null)
+  // The application whose undo is asked about, and how many updates would go.
+  const [asking, setAsking] = useState<{ postingId: number; updates: number } | null>(null)
   const headingId = useId()
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (marking.held) {
       return
     }
-    setStatus(UNDOING)
     setNotUndone(null)
+    const told = asking?.postingId === mark.posting_id ? asking.updates : 0
+    if (told === 0) {
+      // A question open on another job goes: there is one at a time.
+      const updates = mark.updates.length
+      setAsking(updates > 0 ? { postingId: mark.posting_id, updates } : null)
+      if (updates > 0) {
+        return
+      }
+    }
+    setStatus(UNDOING)
     const outcome = await marking.ask((token, signal) =>
-      undoMark(token, mark.posting_id, signal),
+      undoMark(token, mark.posting_id, signal, told),
     )
     if (outcome === null) {
       return
@@ -99,14 +141,70 @@ export function MarksPanel({
       setNotUndone(mark.posting_id)
       return
     }
+    if (outcome !== 'undone') {
+      // Asked before the list is read again, so that the question has focus by
+      // then, and not the button it replaces, whose loss sends it to the heading.
+      flushSync(() => {
+        setStatus(`Nothing was undone: this application has ${updateCount(outcome.updates)}.`)
+        setAsking({ postingId: mark.posting_id, updates: outcome.updates })
+      })
+      refresh()
+      return
+    }
+    setAsking(null)
     setStatus(mark.listed ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      const next = beside?.querySelector('button') ?? heading.current
+      // Its own button, the Undo: those of its updates come before it, and may
+      // be out of sight.
+      const next = beside?.querySelector<HTMLElement>(':scope > button') ?? heading.current
       next?.focus()
     }
     drop(mark.posting_id)
     onUndone()
+  }
+
+  const changeUpdate = async (id: number, wanted: UpdateChange): Promise<UpdateOutcome> => {
+    if (marking.held) {
+      return null
+    }
+    const words = CHANGE_WORDS[wanted.do]
+    setStatus(words.running)
+    setNotUndone(null)
+    const outcome = await marking.ask((token, signal) =>
+      changeUpdates(token, id, wanted, signal),
+    )
+    if (outcome === null) {
+      return null
+    }
+    if (outcome === 'unavailable') {
+      setStatus('')
+      // It may have been made all the same, so what there is now is shown.
+      refresh()
+      return { problem: words.failed }
+    }
+    if ('refused' in outcome) {
+      if (wanted.do === 'remove') {
+        // The job is no longer marked: it leaves the list, and the question
+        // with it, so this is said in the line that stays.
+        setStatus(outcome.refused)
+        refresh()
+        return null
+      }
+      setStatus('')
+      // What is shown may be what did not fit. It is left until the next read,
+      // which could take away the form that holds what was typed.
+      changed()
+      return { problem: outcome.refused }
+    }
+    // Shown before this resolves, for what asked to find its place for focus.
+    flushSync(() => {
+      setStatus(words.made)
+      // It named a number that may be another now.
+      setAsking(null)
+      change(id, (mark) => ({ ...mark, updates: updatesAfter(mark.updates, outcome) }))
+    })
+    return 'made'
   }
 
   let problem = ''
@@ -138,9 +236,17 @@ export function MarksPanel({
                   mark={mark}
                   held={marking.held}
                   problem={notUndone === mark.posting_id ? NOT_UNDONE : ''}
+                  losing={asking?.postingId === mark.posting_id ? asking.updates : null}
                   onUndo={(item) => {
                     void undo(mark, item)
                   }}
+                  onKeep={() => {
+                    flushSync(() => {
+                      setAsking(null)
+                      setNotUndone(null)
+                    })
+                  }}
+                  onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
                 />
               ))}
             </ul>
@@ -164,28 +270,50 @@ export function MarksPanel({
   )
 }
 
+/**
+ * A marked job. `losing` is null until its undo is asked about, in place of the
+ * Undo button, and then how many updates would go.
+ */
 function MarkItem({
   mark,
   held,
   problem,
+  losing,
   onUndo,
+  onKeep,
+  onChangeUpdate,
 }: {
   mark: Mark
   held: boolean
   problem: string
+  losing: number | null
   onUndo: (item: Element | null) => void
+  onKeep: () => void
+  onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
 }) {
   const { lead } = mark
+  const latest = mark.updates.at(0)
+  const item = useRef<HTMLLIElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
   return (
-    <li>
+    <li ref={item}>
       <LeadName lead={lead} />
       <Facts
         facts={[
           `Marked ${dateText(mark.marked_at)}`,
+          latest !== undefined && updateText(latest),
           !mark.listed && 'No longer listed on its board',
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}
+      {mark.kind === 'applied' && (
+        <ApplicationUpdates
+          job={spokenPosting(lead)}
+          updates={mark.updates}
+          held={held}
+          onChange={onChangeUpdate}
+        />
+      )}
       {/* As it stood when the job was marked: a later rating changes the lead,
           not this. */}
       <details>
@@ -194,17 +322,38 @@ function MarkItem({
         </summary>
         <LeadRating lead={lead} />
       </details>
-      <button
-        type="button"
-        aria-disabled={held}
-        aria-label={`Undo the mark on ${spokenPosting(lead)}`}
-        onClick={(event) => {
-          onUndo(event.currentTarget.closest('li'))
-        }}
-      >
-        Undo
-      </button>
-      {problem !== '' && <p role="alert">{problem}</p>}
+      {losing === null ? (
+        <>
+          <button
+            ref={undoButton}
+            type="button"
+            aria-disabled={held}
+            aria-label={`Undo the mark on ${spokenPosting(lead)}`}
+            onClick={() => {
+              onUndo(item.current)
+            }}
+          >
+            Undo
+          </button>
+          {problem !== '' && <p role="alert">{problem}</p>}
+        </>
+      ) : (
+        <Confirm
+          key={losing}
+          question={`Undo this application? Its ${updateCount(losing)} ${losing === 1 ? 'goes' : 'go'} with it.`}
+          yes="Undo it"
+          about={`the mark on ${spokenPosting(lead)}`}
+          held={held}
+          problem={problem}
+          onYes={() => {
+            onUndo(item.current)
+          }}
+          onKeep={() => {
+            onKeep()
+            undoButton.current?.focus()
+          }}
+        />
+      )}
     </li>
   )
 }

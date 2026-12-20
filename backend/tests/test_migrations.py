@@ -10,6 +10,7 @@ ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 # Every table the migrations create, in name order; base holds alembic_version alone.
 HEAD_TABLES = [
     "alembic_version",
+    "application_updates",
     "checkpoint_blobs",
     "checkpoint_migrations",
     "checkpoint_writes",
