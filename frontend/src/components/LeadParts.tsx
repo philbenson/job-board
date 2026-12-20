@@ -1,0 +1,109 @@
+import { useId } from 'react'
+import { type Lead, WORKPLACE_NAMES } from '../api/leads.ts'
+import { dateText } from './dateText.ts'
+import { Facts } from './Facts.tsx'
+import { grouped } from './profileText.ts'
+import { scoreFacts } from './scoreText.ts'
+import { SourceCredit } from './SourceCredit.tsx'
+import { isWebAddress } from './webAddress.ts'
+
+// The top of the backend's scale for a rank. The page says "Overall" and never
+// "Rank", since a rank in an ordered list reads as a place in it.
+const HIGHEST_RANK = 100
+
+/** What a lead's job is: its title, linked to its posting, its company and its place. */
+export function LeadName({ lead }: { lead: Lead }) {
+  return (
+    <>
+      <h3>
+        {isWebAddress(lead.url) ? (
+          <a href={lead.url} target="_blank" rel="noopener noreferrer">
+            {lead.title}
+          </a>
+        ) : (
+          lead.title
+        )}
+      </h3>
+      <p>
+        {lead.location === null
+          ? lead.company
+          : `${lead.company} · ${lead.location}`}
+      </p>
+      <SourceCredit posting={lead} />
+    </>
+  )
+}
+
+/**
+ * How a lead was rated, and what its posting states. A rating made before the
+ * details were asked for has none of them, and a posting may state no pay or
+ * workplace, so each shows only when there is one.
+ */
+export function LeadRating({ lead }: { lead: Lead }) {
+  return (
+    <>
+      <Facts
+        facts={[
+          ...scoreFacts(lead.score, lead.fit),
+          `Overall ${lead.rank} out of ${HIGHEST_RANK}`,
+        ]}
+      />
+      <p>{lead.reason}</p>
+      <NamedLines name="Matches" lines={lead.matches} />
+      <NamedLines name="Gaps" lines={lead.gaps} />
+      <Facts
+        facts={[
+          lead.workplace !== null && WORKPLACE_NAMES[lead.workplace],
+          postedPayWords(lead.posted_pay_low, lead.posted_pay_high),
+          lead.pay_ask !== null && `Ask for ${dollars(lead.pay_ask)} a year`,
+        ]}
+      />
+      <Facts
+        facts={[
+          lead.published_at !== null && `Published ${dateText(lead.published_at)}`,
+          `Rated ${dateText(lead.scored_at)}`,
+        ]}
+      />
+    </>
+  )
+}
+
+/**
+ * A list under its own name, which is shown and is the list's own name too, so
+ * a screen reader tells a lead's matches from its gaps. Nothing to list shows
+ * nothing.
+ */
+function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
+  const nameId = useId()
+  if (lines === null || lines.length === 0) {
+    return null
+  }
+  return (
+    <>
+      <p id={nameId}>{name}</p>
+      <ul aria-labelledby={nameId}>
+        {/* Keyed by place: the contract does not promise lines that differ. */}
+        {lines.map((line, place) => (
+          <li key={place}>{line}</li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** The pay a posting states, or false when it states none. */
+function postedPayWords(low: number | null, high: number | null): string | false {
+  if (low !== null && high !== null) {
+    return low === high
+      ? `Posted pay ${dollars(low)} a year`
+      : `Posted pay ${dollars(low)} to ${dollars(high)} a year`
+  }
+  if (low !== null) {
+    return `Posted pay from ${dollars(low)} a year`
+  }
+  return high !== null && `Posted pay up to ${dollars(high)} a year`
+}
+
+function dollars(amount: number): string {
+  return `$${grouped(amount)}`
+}

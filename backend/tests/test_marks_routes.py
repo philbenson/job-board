@@ -1,0 +1,415 @@
+"""The routes for what a person did about their leads: applied for the job, or passed on it."""
+
+import asyncio
+import logging
+from collections.abc import Iterator
+from datetime import datetime
+from typing import Any
+
+import httpx
+import pytest
+from planted_leads import LATER, START, Planted, Reader, client_for
+from sqlalchemy import text
+
+REFUSED_BODY = b'{"detail":"sign-in required"}'
+APPLIED = {"kind": "applied"}
+PASSED = {"kind": "passed"}
+
+
+@pytest.fixture
+def planted(migrated_database_url: str) -> Iterator[Planted]:
+    plant = Planted(migrated_database_url)
+    yield plant
+    plant.remove()
+
+
+async def mark(
+    client: httpx.AsyncClient, reader: Reader, posting: int, body: dict[str, Any]
+) -> httpx.Response:
+    return await client.put(f"/marks/{posting}", json=body, headers=reader.headers)
+
+
+async def undo(client: httpx.AsyncClient, reader: Reader, posting: int) -> httpx.Response:
+    return await client.delete(f"/marks/{posting}", headers=reader.headers)
+
+
+async def marks(
+    client: httpx.AsyncClient, reader: Reader, kind: str, offset: int = 0
+) -> dict[str, Any]:
+    response = await client.get(
+        "/marks", params={"kind": kind, "offset": offset}, headers=reader.headers
+    )
+    assert response.status_code == 200
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def leads(client: httpx.AsyncClient, reader: Reader) -> list[int]:
+    response = await client.get("/leads", headers=reader.headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == len(body["leads"])
+    return [lead["posting_id"] for lead in body["leads"]]
+
+
+def postings_of(body: dict[str, Any]) -> list[int]:
+    return [made["posting_id"] for made in body["marks"]]
+
+
+@pytest.mark.parametrize(
+    "body", [APPLIED, PASSED, {"kind": "passed", "reason": "Too much travel."}]
+)
+async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_back(
+    planted: Planted, body: dict[str, Any]
+) -> None:
+    reader = planted.person()
+    marked, left = planted.posting(), planted.posting(title="Harbour Engineer")
+    planted.score(reader, marked, score=5, reason="Right on target.")
+    planted.score(reader, left)
+    other_kind = "passed" if body["kind"] == "applied" else "applied"
+
+    async with client_for(planted.database_url) as client:
+        before = (await client.get("/leads", headers=reader.headers)).json()["leads"][0]
+        made = await mark(client, reader, marked, body)
+        assert made.status_code == 200
+        assert await leads(client, reader) == [left]
+        listed = await marks(client, reader, body["kind"])
+        assert await marks(client, reader, other_kind) == {"marks": [], "total": 0}
+
+        assert (await undo(client, reader, marked)).status_code == 204
+        assert await leads(client, reader) == [marked, left]
+        assert await marks(client, reader, body["kind"]) == {"marks": [], "total": 0}
+
+    assert listed == {"marks": [made.json()], "total": 1}
+    assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
+    assert made.json() == {
+        "posting_id": marked,
+        "kind": body["kind"],
+        "reason": body.get("reason"),
+        "marked_at": made.json()["marked_at"],
+        "listed": True,
+        "lead": before,
+    }
+
+
+async def test_the_lead_is_kept_as_it_stood_after_its_posting_changes_and_closes(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    posting = planted.posting(title="Harbour Engineer")
+    planted.score(reader, posting, score=4)
+
+    async with client_for(planted.database_url) as client:
+        made = (await mark(client, reader, posting, APPLIED)).json()
+        planted.change(posting, title="Another Title", closed_at=LATER)
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+
+    assert kept["lead"]["title"] == "Harbour Engineer"
+    assert kept == {**made, "listed": False}
+
+
+# A lead as marks have kept it since the first one, written out by hand. A mark
+# is read for good, so this copy must stay readable as it is: when a change of
+# ``Lead`` fails here, change ``Lead``, or the stored copies in a migration.
+KEPT_LEAD = {
+    "posting_id": 7,
+    "title": "Harbour Engineer",
+    "company": "Ottermere Example",
+    "location": None,
+    "url": "https://boards.example.com/jobs/7",
+    "source": "greenhouse",
+    "published_at": None,
+    "score": 4,
+    "reason": "A fair match.",
+    "scored_at": "2026-09-02T12:00:00Z",
+    "fit": None,
+    "matches": ["Eight years of Go"],
+    "gaps": None,
+    "pay_ask": None,
+    "posted_pay_low": 180000,
+    "posted_pay_high": None,
+    "workplace": "on-site",
+    "rank": 41,
+}
+
+
+async def test_a_lead_kept_by_an_earlier_version_is_still_read(planted: Planted) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.keep(reader, posting, KEPT_LEAD)
+
+    async with client_for(planted.database_url) as client:
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+
+    assert {name: kept["lead"][name] for name in KEPT_LEAD} == KEPT_LEAD
+
+
+async def test_taking_back_a_closed_postings_mark_returns_the_job_from_another_board(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    marked = planted.posting()
+    twin = planted.posting(board="example-two", source="lever")
+    planted.score(reader, marked)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, marked, APPLIED)
+        planted.change(marked, closed_at=LATER)
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+        assert await leads(client, reader) == []
+        await undo(client, reader, marked)
+
+        assert kept["listed"] is False  # which is said of the posting alone
+        assert await leads(client, reader) == [twin]
+
+
+async def test_a_lead_whose_posting_closed_while_they_were_applying_can_be_marked(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    posting = planted.posting(closed=True)
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        made = await mark(client, reader, posting, APPLIED)
+
+    assert made.status_code == 200
+    assert made.json()["listed"] is False
+
+
+async def test_a_lead_read_through_its_twins_rating_can_be_marked(planted: Planted) -> None:
+    reader = planted.person()
+    rated = planted.posting(closed=True)
+    twin = planted.posting(board="example-two", source="lever")
+    planted.score(reader, rated, score=5, reason="Right on target.")
+
+    async with client_for(planted.database_url) as client:
+        assert await leads(client, reader) == [twin]
+        made = await mark(client, reader, twin, PASSED)
+        assert await leads(client, reader) == []
+
+    assert made.json()["lead"]["score"] == 5
+    assert made.json()["posting_id"] == twin
+
+
+async def test_only_what_was_rated_for_the_person_can_be_marked(planted: Planted) -> None:
+    reader, other = planted.person(), planted.person()
+    unrated, unreadable, others = (planted.posting(title=title) for title in ("A", "B", "C"))
+    planted.score(reader, unreadable, score=None, reason=None, outcome="unreadable")
+    planted.score(other, others)
+
+    async with client_for(planted.database_url) as client:
+        answers = [
+            await mark(client, reader, posting, APPLIED)
+            for posting in (unrated, unreadable, others, 2**63 - 1)
+        ]
+        assert await leads(client, other) == [others]
+
+    assert {(answer.status_code, answer.content) for answer in answers} == {
+        (404, b'{"detail":"no such lead"}')
+    }
+
+
+async def test_nobody_sees_or_takes_back_anothers_mark_or_loses_a_lead_to_it(
+    planted: Planted,
+) -> None:
+    reader, other = planted.person(), planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    planted.score(other, posting)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, APPLIED)
+
+        assert await marks(client, other, "applied") == {"marks": [], "total": 0}
+        assert await leads(client, other) == [posting]
+        refused = await undo(client, other, posting)
+        assert (refused.status_code, refused.content) == (404, b'{"detail":"no such mark"}')
+        assert postings_of(await marks(client, reader, "applied")) == [posting]
+
+
+async def test_marking_again_answers_the_mark_there_is_and_takes_the_last_reason(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        first = (await mark(client, reader, posting, {"kind": "passed", "reason": "Far."})).json()
+        again = await mark(client, reader, posting, {"kind": "passed", "reason": "Too far."})
+        bare = await mark(client, reader, posting, PASSED)
+
+    assert again.json() == {**first, "reason": "Too far."}
+    assert bare.json() == again.json()  # a pass that gives no reason takes none away
+
+
+async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Planted) -> None:
+    reader = planted.person()
+    one = planted.posting()
+    two = planted.posting(board="example-two", source="lever")
+    planted.score(reader, one)
+    planted.score(reader, two)
+
+    async with client_for(planted.database_url) as client:
+        first = await mark(client, reader, one, APPLIED)
+        second = await mark(client, reader, two, APPLIED)
+        listed = await marks(client, reader, "applied")
+
+    assert second.json() == first.json()
+    assert postings_of(listed) == [one]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "detail"),
+    [
+        (
+            APPLIED,
+            PASSED,
+            "You already marked this job as applied. Undo that first to pass on it.",
+        ),
+        (
+            PASSED,
+            APPLIED,
+            "You already passed on this job. Undo that first to mark it as applied.",
+        ),
+    ],
+)
+async def test_the_other_mark_on_a_marked_job_is_refused_and_changes_nothing(
+    planted: Planted, first: dict[str, str], second: dict[str, str], detail: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        made = (await mark(client, reader, posting, first)).json()
+        refused = await mark(client, reader, posting, second)
+        listed = await marks(client, reader, first["kind"])
+
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": detail, "marked": first["kind"]}
+    assert listed == {"marks": [made], "total": 1}
+
+
+async def test_one_jobs_marks_made_at_once_on_two_boards_leave_one(planted: Planted) -> None:
+    reader = planted.person()
+    one = planted.posting()
+    two = planted.posting(board="example-two", source="lever")
+    planted.score(reader, one)
+    planted.score(reader, two)
+
+    async with client_for(planted.database_url) as client:
+        answers = await asyncio.gather(
+            *(mark(client, reader, posting, APPLIED) for posting in (one, two) * 4)
+        )
+        listed = await marks(client, reader, "applied")
+
+    assert [answer.status_code for answer in answers] == [200] * 8
+    assert listed["total"] == 1
+    assert {answer.json()["posting_id"] for answer in answers} == set(postings_of(listed))
+
+
+async def test_taking_a_mark_back_waits_for_a_mark_the_person_is_making(planted: Planted) -> None:
+    """Between them, the second would find the mark and then nothing to change."""
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, PASSED)
+        with planted.engine.begin() as marking:
+            marking.execute(
+                text("SELECT 1 FROM people WHERE id = :id FOR NO KEY UPDATE"), {"id": reader.id}
+            )
+            undoing = asyncio.create_task(undo(client, reader, posting))
+            finished, _ = await asyncio.wait({undoing}, timeout=0.5)
+            assert not finished
+        assert (await undoing).status_code == 204
+
+
+async def test_marks_are_listed_newest_first_a_page_at_a_time(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("job_board.marks.routes.MAX_MARKS", 2)
+    reader = planted.person()
+    postings = [planted.posting(title=f"Engineer {number}") for number in range(3)]
+    for posting in postings:
+        planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        for posting in postings:
+            await mark(client, reader, posting, APPLIED)
+        first = await marks(client, reader, "applied")
+        second = await marks(client, reader, "applied", offset=2)
+        past = await marks(client, reader, "applied", offset=9)
+
+    assert (postings_of(first), first["total"]) == ([postings[2], postings[1]], 3)
+    assert (postings_of(second), second["total"]) == ([postings[0]], 3)
+    assert (postings_of(past), past["total"]) == ([], 3)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"kind": "starred"},
+        {"kind": "applied", "reason": "Why not."},
+        {"kind": "passed", "reason": "   "},
+        {"kind": "passed", "reason": "a" * 201},
+        {"kind": "passed", "note": "Too far."},
+    ],
+)
+async def test_a_body_that_does_not_fit_is_refused(planted: Planted, body: dict[str, Any]) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        refused = await mark(client, reader, posting, body)
+        assert await leads(client, reader) == [posting]
+
+    assert refused.status_code == 422
+
+
+@pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])
+async def test_a_posting_number_no_posting_could_have_is_refused(
+    planted: Planted, posting: int | str
+) -> None:
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        put = await client.put(f"/marks/{posting}", json=APPLIED, headers=reader.headers)
+        deleted = await client.delete(f"/marks/{posting}", headers=reader.headers)
+
+    assert (put.status_code, deleted.status_code) == (422, 422)
+
+
+async def test_every_route_asks_for_a_sign_in(planted: Planted) -> None:
+    posting = planted.posting()
+
+    async with client_for(planted.database_url) as client:
+        answers = [
+            await client.get("/marks", params={"kind": "applied"}),
+            await client.put(f"/marks/{posting}", json=APPLIED),
+            await client.delete(f"/marks/{posting}"),
+        ]
+
+    assert {(answer.status_code, answer.content) for answer in answers} == {(401, REFUSED_BODY)}
+
+
+async def test_a_reason_is_kept_out_of_the_logs(
+    planted: Planted, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    reader = planted.person()
+    posting = planted.posting(published=START)
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        kept = await mark(
+            client, reader, posting, {"kind": "passed", "reason": "A private reason."}
+        )
+
+    assert kept.json()["reason"] == "A private reason."
+    assert "private reason" not in caplog.text

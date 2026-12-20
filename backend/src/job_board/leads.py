@@ -33,7 +33,7 @@ from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.duplicates import leads_of
+from job_board.duplicates import leads_of, rating_read
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, ProfileRow, Score
@@ -52,6 +52,9 @@ log = logging.getLogger(__name__)
 MAX_LEADS = 100
 
 
+# Invariant: a lead kept with a mark (``LeadMark.lead``) is read back as this
+# model however old it is. A new field takes a default, and a field or one of
+# its values goes only with a migration of the kept ones.
 class Lead(BaseModel):
     """One open posting scored for the person: enough to judge it and follow the link.
 
@@ -98,33 +101,38 @@ class Leads(BaseModel):
 router = APIRouter()
 
 
+def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
+    """What a ``Lead`` is read from, of postings yet to be joined to their scores."""
+    return select(
+        Posting.id.label("posting_id"),
+        Posting.title,
+        Posting.company,
+        Posting.location,
+        Posting.url,
+        Posting.source,
+        Posting.first_published_at.label("published_at"),
+        Score.score,
+        Score.reason,
+        Score.scored_at,
+        Score.fit,
+        Score.matches,
+        Score.gaps,
+        Score.pay_ask,
+        Score.posted_pay_low,
+        Score.posted_pay_high,
+        WORKPLACE.label("workplace"),
+        cast(func.round(rank), Integer).label("rank"),
+    )
+
+
 def leads_statement(person_id: int, rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     """The MAX_LEADS of the person's leads that rank highest, each carrying the count of all."""
     # One statement for the page and the count, so the two always agree. The
     # window counts every row the joins keep, before the limit cuts the page.
     mine = leads_of(person_id)
     return (
-        select(
-            Posting.id.label("posting_id"),
-            Posting.title,
-            Posting.company,
-            Posting.location,
-            Posting.url,
-            Posting.source,
-            Posting.first_published_at.label("published_at"),
-            Score.score,
-            Score.reason,
-            Score.scored_at,
-            Score.fit,
-            Score.matches,
-            Score.gaps,
-            Score.pay_ask,
-            Score.posted_pay_low,
-            Score.posted_pay_high,
-            WORKPLACE.label("workplace"),
-            cast(func.round(rank), Integer).label("rank"),
-            func.count().over().label("total"),
-        )
+        _described(rank)
+        .add_columns(func.count().over().label("total"))
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
         .order_by(
@@ -155,20 +163,14 @@ async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
 
 
 async def _places_of(
-    session: AsyncSession, person_id: int, answer: Places | None
+    session: AsyncSession, answer: Places | None, named: Select[str | None, str]
 ) -> PlacesRead | None:
-    """The person's answer about places, read against what every lead of theirs names."""
+    """The person's answer about places, read against the places and companies ``named`` gives."""
     if answer is None:
         return None
     if not (answer.offices or answer.relocate_for):  # nothing to look for in them
         return places_read(answer, (), ())
-    mine = leads_of(person_id)
-    rows = await session.execute(
-        select(Posting.location, Posting.company)
-        .join(mine, mine.c.posting_id == Posting.id)
-        .distinct()
-    )
-    found = rows.all()
+    found = (await session.execute(named.distinct())).all()
     # Plain values only: the session and its rows belong to this thread.
     return await asyncio.to_thread(
         places_read,
@@ -178,16 +180,44 @@ async def _places_of(
     )
 
 
+async def _rank_for(
+    session: AsyncSession, person_id: int, named: Select[str | None, str]
+) -> ColumnElement[Decimal]:
+    """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
+    profile = await _profile_of(session, person_id)
+    weights = await weights_of(session, person_id)
+    places = await _places_of(session, profile.places, named)
+    return lead_rank(weights, pay=profile.pay, places=places, now=datetime.now(UTC))
+
+
+async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Lead | None:
+    """One posting as the person's leads show it, open or closed; None with no rating to read."""
+    this_one = Posting.id == posting_id
+    rank = await _rank_for(
+        session, person_id, select(Posting.location, Posting.company).where(this_one)
+    )
+    row = (
+        await session.execute(
+            _described(rank)
+            .join(Score, Score.id == rating_read(Posting, person_id))
+            .where(this_one)
+        )
+    ).one_or_none()
+    return None if row is None else Lead.model_validate(row, from_attributes=True)
+
+
 @router.get("/leads", responses=SIGN_IN_REQUIRED)
 async def read_leads(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Leads:
     """The signed-in person's leads: open postings with a rating for them, best first."""
-    profile = await _profile_of(session, person.id)
-    weights = await weights_of(session, person.id)
-    places = await _places_of(session, person.id, profile.places)
-    rank = lead_rank(weights, pay=profile.pay, places=places, now=datetime.now(UTC))
+    mine = leads_of(person.id)
+    rank = await _rank_for(
+        session,
+        person.id,
+        select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id),
+    )
     rows = await session.execute(leads_statement(person.id, rank))
     found = rows.all()
     return Leads(

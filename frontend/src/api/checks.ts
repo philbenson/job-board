@@ -26,3 +26,14 @@ export function wholeFrom(lowest: number, highest: number): Check {
 
 export const isScore: Check = wholeFrom(LOWEST_SCORE, HIGHEST_SCORE)
 export const isFit: Check = wholeFrom(0, HIGHEST_FIT)
+
+/**
+ * A body's fields by the names of its type, which ties them to the backend's,
+ * or null for anything but an object. Every field may be missing or of any
+ * type until checked.
+ */
+export function fieldsOf<T>(body: unknown): Partial<Record<keyof T, unknown>> | null {
+  return typeof body === 'object' && body !== null && !Array.isArray(body)
+    ? (body as Partial<Record<keyof T, unknown>>)
+    : null
+}

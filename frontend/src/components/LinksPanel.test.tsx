@@ -154,6 +154,28 @@ describe('LinksPanel', () => {
     expect(screen.queryByText(/out of/)).toBeNull()
   })
 
+  it.each([
+    [
+      'applied to',
+      { marked: 'applied', scoring: 'scored', score: 4, reason: 'A close match.' },
+      'You applied to this job.',
+      'Open, and scored.',
+    ],
+    [
+      'passed on and never scored',
+      { marked: 'passed', scoring: 'not_yet' },
+      'You passed on this job.',
+      'Open. Not scored, since you marked it.',
+    ],
+  ] as const)('says how a job %s is marked, and whether it was scored', async (_name, posting, sentence, standing) => {
+    service({ get: [listed(openLink(posting))] })
+
+    render(<LinksPanel />)
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(screen.getByText(standing)).toBeInTheDocument()
+  })
+
   it("shows a listed job by its title, linked to the board's own address", async () => {
     service({ get: [listed(openLink(), linkWith({ id: 3, source: 'ashby', external_id: 'ab-12' }))] })
 
@@ -444,6 +466,20 @@ describe('LinksPanel', () => {
     fireEvent(document, new Event('visibilitychange'))
     expect(await screen.findByText(NOT_REFRESHED)).toBeVisible()
     expect(screen.getByText('Harbour Engineer')).toBeVisible()
+  })
+
+  it('reads the list once on mount, and again each time the page changes', async () => {
+    const fetchMock = service({
+      get: [listed(openLink()), listed(openLink({ marked: 'applied' }))],
+    })
+    const { rerender } = render(<LinksPanel changes={0} />)
+    expect(await screen.findByText('Harbour Engineer')).toBeVisible()
+    expect(callsWith(fetchMock, 'GET')).toHaveLength(1)
+
+    rerender(<LinksPanel changes={1} />)
+
+    expect(await screen.findByText('You applied to this job.')).toBeVisible()
+    expect(callsWith(fetchMock, 'GET')).toHaveLength(2)
   })
 
   it.each(['GET', 'POST', 'DELETE'])('gives up a %s still out when it goes', async (method) => {

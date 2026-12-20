@@ -16,9 +16,11 @@ import {
   removeLink,
 } from '../api/links.ts'
 import { withToken } from '../api/withToken.ts'
+import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { scoreFacts } from './scoreText.ts'
+import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
 
 // Each exchange touches a few rows, so a reply slower than this is no reply.
@@ -39,9 +41,6 @@ const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
 const NOTHING_PASTED = "Paste the job's address first."
 
-// The person's own locale, from the browser.
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
 const SOURCE_NAMES: Record<Link['source'], string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
@@ -54,11 +53,17 @@ const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string>
   unreadable: 'Open, but the score that came back could not be read.',
 }
 
+const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked']>, string> = {
+  applied: 'You applied to this job.',
+  passed: 'You passed on this job.',
+}
+
 /**
  * The jobs the signed-in person added by address: a form to add one, and the
  * list, newest first, each with how it stands and a button to remove it.
- * Asks on mount, again each time the page comes back into view, and after
- * each change, so what a daily reading found shows in a tab left open. Only
+ * Asks on mount, again each time the page comes back into view, after each
+ * change, and each time `changes` does, as when a job is marked elsewhere on
+ * the page, so what a daily reading found shows in a tab left open. Only
  * the newest answer is ever shown: a change gives up any read sent before it,
  * whose list may not hold it. A list already shown stays until a new one
  * replaces it.
@@ -77,7 +82,7 @@ const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string>
  * that held focus leaves the page, focus goes to the heading. A refused add
  * puts focus back in the input, unless the person has left the form.
  */
-export function LinksPanel() {
+export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   // The newest list the service gave, kept through any failure since.
   const [links, setLinks] = useState<Link[] | null>(null)
@@ -147,6 +152,13 @@ export function LinksPanel() {
       newestRead.current?.abort()
     }
   }, [load])
+
+  // The read on mount is the effect above's.
+  useEffect(() => {
+    if (changes > 0) {
+      load()
+    }
+  }, [changes, load])
 
   const retry = (): void => {
     if (reading !== null) {
@@ -351,13 +363,14 @@ function LinkItem({
         </p>
       )}
       <p>{standing(link)}</p>
+      {posting !== null && posting.marked !== null && <p>{MARKED_SENTENCES[posting.marked]}</p>}
       {posting !== null && posting.score !== null && (
         <>
           <Facts facts={scoreFacts(posting.score, posting.fit)} />
           <p>{posting.reason}</p>
         </>
       )}
-      <p>Added {DATE.format(new Date(link.pasted_at))}</p>
+      <p>Added {dateText(link.pasted_at)}</p>
       <button
         type="button"
         aria-disabled={held}
@@ -370,13 +383,8 @@ function LinkItem({
   )
 }
 
-// Title, company and place: one company may list a title in several places, and
-// a screen reader's list of buttons shows nothing but their names.
 function spokenName(link: Link): string {
-  const { posting } = link
-  return posting === null
-    ? numberedName(link)
-    : [posting.title, posting.company, posting.location].filter(Boolean).join(', ')
+  return link.posting === null ? numberedName(link) : spokenPosting(link.posting)
 }
 
 // What a job is called while no board has given its title.
@@ -389,7 +397,7 @@ function standing(link: Link): string {
     case 'waiting':
       return 'Waiting for its board to be read.'
     case 'open':
-      return link.posting === null ? '' : SCORING_SENTENCES[link.posting.scoring]
+      return link.posting === null ? '' : openSentence(link.posting)
     case 'closed':
       return 'Closed. Its board no longer lists it.'
     case 'not_listed':
@@ -397,6 +405,13 @@ function standing(link: Link): string {
     case 'unreadable':
       return 'Its board could not be read. It is tried again each day. Check the address if this lasts.'
   }
+}
+
+// A marked job is not scored any more, so one that never was is not waiting.
+function openSentence({ marked, scoring }: NonNullable<Link['posting']>): string {
+  return marked !== null && scoring === 'not_yet'
+    ? 'Open. Not scored, since you marked it.'
+    : SCORING_SENTENCES[scoring]
 }
 
 // The list with `link` in it: in its place when it was there, or first.

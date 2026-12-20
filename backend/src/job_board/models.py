@@ -384,6 +384,35 @@ class Score(Base):
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class LeadMark(Base):
+    """What a person did about one lead: applied for the job, or passed on it.
+
+    Invariant: at most one row for a person and posting, and a job they marked
+    is neither a lead of theirs nor rated for them again, on any board, until
+    the row goes (``job_board.duplicates`` says which postings are that job).
+
+    ``lead`` is the lead as it stood when they marked it, so the record
+    stands whatever the posting or the rating says since. Deleting a posting
+    someone marked is an error: nothing does today, and whatever first does has
+    to decide what becomes of their record.
+    """
+
+    __tablename__ = "lead_marks"
+    __table_args__ = (
+        UniqueConstraint("person_id", "posting_id"),
+        CheckConstraint("kind IN ('applied', 'passed')", name="kind"),
+        CheckConstraint("kind = 'passed' OR reason IS NULL", name="reason_only_when_passed"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)  # why they passed, if they said
+    lead: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class LeadWeightsRow(Base):
     """How much each part of a lead's rank counts for one person, once they have changed it.
 

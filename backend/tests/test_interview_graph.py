@@ -51,14 +51,17 @@ from job_board.interview.graph import (
 )
 from job_board.interview.model import anthropic_interviewer
 from job_board.interview.prompt import (
+    ABOUT_THE_PASSED,
     INSTRUCTIONS,
     LIMIT_REACHED,
     SAY_IT_AGAIN,
     is_notice,
+    opening_message,
     system_message,
 )
 from job_board.interview.saver import STATE_TYPES, SaverPool, interview_saver, saver_pool
 from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
+from job_board.marks.passes import PassedOn
 from job_board.profiles import save_section
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
@@ -246,10 +249,12 @@ TAGS = [
     "<resume>",
     "</profile>",
     "<profile>",
+    "</passed>",
+    "<passed>",
     "< /Resume >",
-    *hidden_tags("resume", "profile"),
+    *hidden_tags("resume", "profile", "passed"),
 ]
-BLOCK_TAG = re.compile(r"<\s*/?\s*(resume|profile)\b", re.IGNORECASE)
+BLOCK_TAG = re.compile(r"<\s*/?\s*(resume|profile|passed)\b", re.IGNORECASE)
 
 
 def smuggled(tag: str) -> str:
@@ -311,6 +316,28 @@ async def test_a_profile_value_cannot_open_or_close_a_block(interview: Run, tag:
     inside = profile.removeprefix("<profile>\n").removesuffix("\n</profile>")
     assert broken(tag) in inside
     assert tags_read_in(inside) == []
+
+
+@pytest.mark.parametrize("field", PassedOn._fields)
+@pytest.mark.parametrize("tag", TAGS)
+def test_a_job_passed_on_cannot_open_or_close_a_block(tag: str, field: str) -> None:
+    passed = PassedOn("Harbour Engineer", "Example Co", "Too far.")
+    opening = opening_message("{}", [passed._replace(**{field: smuggled(tag)})])
+
+    assert isinstance(opening.content, list)
+    block = opening.content[1]
+    assert isinstance(block, dict)
+    about, _, inside = block["text"].removesuffix("\n</passed>").partition("\n\n<passed>\n")
+    assert about == ABOUT_THE_PASSED
+    assert json.loads(inside)[0][field] == broken(tag)
+    assert tags_read_in(inside) == []
+
+
+def test_with_no_passes_to_read_the_opening_message_says_nothing_of_them() -> None:
+    assert opening_message("{}", []).content == [
+        {"type": "text", "text": "<profile>\n{}\n</profile>"},
+        {"type": "text", "text": "Please begin the interview."},
+    ]
 
 
 # Saving

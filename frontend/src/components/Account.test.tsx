@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilterWordsBody } from '../api/filters.ts'
 import type { Lead, LeadsBody } from '../api/leads.ts'
 import type { LeadWeightsBody } from '../api/leadWeights.ts'
+import type { Mark } from '../api/marks.ts'
 import type { SavedModelKeyBody } from '../api/modelKey.ts'
 import type { ProfileBody } from '../api/profile.ts'
 import type { ResumeBody } from '../api/resume.ts'
@@ -17,6 +18,7 @@ import {
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
 import { linksAnswer, openLink } from '../test/linkAnswers.ts'
+import { leadWith, marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
 import { Account } from './Account.tsx'
 
@@ -62,26 +64,7 @@ function json(
 }
 
 function lead(postingId: number, title: string): Lead {
-  return {
-    posting_id: postingId,
-    title,
-    company: 'Example Co',
-    location: null,
-    url: `https://boards.example.com/jobs/${postingId}`,
-    source: 'greenhouse',
-    published_at: null,
-    score: 4,
-    reason: 'A close match.',
-    scored_at: '2026-09-03T12:00:00Z',
-    fit: null,
-    matches: null,
-    gaps: null,
-    pay_ask: null,
-    posted_pay_low: null,
-    posted_pay_high: null,
-    workplace: null,
-    rank: 41,
-  }
+  return leadWith({ posting_id: postingId, title })
 }
 
 // The interview's read names `first` as missing until the page has told it
@@ -131,6 +114,15 @@ function stubFullPage() {
           return json(200, profileWith(['Designer']))
         case '/api/lead-weights':
           return json(200, { weights, defaults: weights })
+        case '/api/leads':
+          return json(200, { leads: [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')], total: 2 })
+        case '/api/marks?kind=applied&offset=0':
+          return marksAnswer(200, { marks: [markWith({ posting_id: 3 })], total: 101 })
+        case '/api/marks?kind=passed&offset=0':
+          return marksAnswer(200, {
+            marks: [markWith({ kind: 'passed', lead: lead(4, 'Press Operator') })],
+            total: 101,
+          })
         case '/api/links':
           return linksAnswer(200, { links: [openLink()] })
         case '/api/filters/words':
@@ -173,7 +165,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs added by link and what was filtered out when signed in', () => {
+  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link and what was filtered out when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -181,12 +173,14 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-7)).toEqual([
+    expect(headings.slice(-9)).toEqual([
       'Resume',
       'Interview',
       'Your profile',
       'How your leads are ranked',
       'Your leads',
+      'Jobs you applied to',
+      'Jobs you passed on',
       'Add a job by its link',
       'Filtered out',
     ])
@@ -328,6 +322,50 @@ describe('Account', () => {
       expect(titles()).toEqual(['Staff Engineer', 'Platform Lead'])
     })
     expect(leadsReads).toBe(2)
+  })
+
+  it('shows a lead marked or undone in each place that says so, with no reload', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    const harbour = lead(7, 'Harbour Engineer')
+    let marks: Mark[] = []
+    stubPage('working-key', {
+      'GET /api/leads': () =>
+        json(200, marks.length === 0 ? { leads: [harbour], total: 1 } : { leads: [], total: 0 }),
+      'GET /api/marks?kind=applied&offset=0': () =>
+        marksAnswer(200, { marks, total: marks.length }),
+      'GET /api/marks?kind=passed&offset=0': () => marksAnswer(200, { marks: [], total: 0 }),
+      'GET /api/links': () =>
+        linksAnswer(200, { links: [openLink({ marked: marks[0]?.kind ?? null })] }),
+      'PUT /api/marks/7': () => {
+        marks = [markWith({ lead: harbour })]
+        return marksAnswer(200, marks[0])
+      },
+      'DELETE /api/marks/7': () => {
+        marks = []
+        return undoneAnswer()
+      },
+    })
+    render(<Account />)
+    const leads = within(screen.getByRole('region', { name: 'Your leads' }))
+    const applied = within(screen.getByRole('region', { name: 'Jobs you applied to' }))
+    const links = within(screen.getByRole('region', { name: 'Add a job by its link' }))
+    expect(await applied.findByText(/^None yet\./)).toBeInTheDocument()
+
+    await user.click(await leads.findByRole('button', { name: /^I applied to Harbour Engineer/ }))
+
+    expect(await applied.findByRole('link', { name: 'Harbour Engineer' })).toBeInTheDocument()
+    expect(await links.findByText('You applied to this job.')).toBeInTheDocument()
+    expect(leads.getByRole('button', { name: /^Undo applying to/ })).toBeInTheDocument()
+
+    await user.click(applied.getByRole('button', { name: /^Undo the mark on/ }))
+
+    expect(await leads.findByRole('button', { name: /^I applied to/ })).toBeInTheDocument()
+    expect(await applied.findByText(/^None yet\./)).toBeInTheDocument()
+    await vi.waitFor(() => {
+      expect(links.queryByText('You applied to this job.')).not.toBeInTheDocument()
+    })
   })
 
   it('gives no two buttons the same name, whether every part loaded or none did', async () => {

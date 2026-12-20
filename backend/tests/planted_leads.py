@@ -1,0 +1,159 @@
+"""People, postings and their scores, planted for a test of what a person does with their leads."""
+
+import json
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from session_tokens import claims, signed
+from settings_for_tests import make_settings
+from sqlalchemy import create_engine, text
+
+from job_board.app import create_app
+
+START = datetime(2026, 9, 1, 12, tzinfo=UTC)
+LATER = START + timedelta(days=1)
+
+
+@asynccontextmanager
+async def client_for(database_url: str) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(make_settings(database_url=database_url))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client
+
+
+@dataclass(frozen=True)
+class Reader:
+    """A person already in the table, and the session token that names them."""
+
+    id: int
+    headers: dict[str, str]
+
+
+class Planted:
+    """The people, postings and scores one test adds, all removed after it."""
+
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url
+        self.engine = create_engine(database_url)
+        self.people: list[int] = []
+        self.postings: list[int] = []
+
+    def _one(self, sql: str, **values: Any) -> int:
+        with self.engine.begin() as connection:
+            found: int = connection.execute(text(sql), values).scalar_one()
+        return found
+
+    def person(self, profile: dict[str, Any] | None = None) -> Reader:
+        clerk_user_id = f"user_{secrets.token_hex(12)}"
+        person_id = self._one(
+            "INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id", user=clerk_user_id
+        )
+        self.people.append(person_id)
+        if profile is not None:
+            self._one(
+                "INSERT INTO profiles (person_id, document) "
+                "VALUES (:person, CAST(:document AS jsonb)) RETURNING person_id",
+                person=person_id,
+                document=json.dumps(profile),
+            )
+        token = signed(claims(sub=clerk_user_id))
+        return Reader(person_id, {"Authorization": f"Bearer {token}"})
+
+    def posting(
+        self,
+        *,
+        title: str = "Staff Engineer",
+        company: str | None = "Example Co",
+        board: str = "example",
+        location: str | None = "Remote",
+        url: str = "https://boards.example.com/jobs/1",
+        workplace: str | None = None,
+        published: datetime | None = START,
+        seen: datetime = START,
+        closed: bool = False,
+        source: str = "greenhouse",
+    ) -> int:
+        posting_id = self._one(
+            "INSERT INTO postings (source, board, external_id, title, company_name, location, "
+            "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
+            "last_seen_at, closed_at) VALUES (:source, :board, :external, :title, "
+            ":company, :location, :url, '<p>Build the platform.</p>', :workplace, :published, "
+            ":seen, :seen, :seen, CASE WHEN :closed THEN now() END) RETURNING id",
+            source=source,
+            board=board,
+            external=str(secrets.randbelow(10**12)),
+            title=title,
+            company=company,
+            location=location,
+            url=url,
+            workplace=workplace,
+            published=published,
+            seen=seen,
+            closed=closed,
+        )
+        self.postings.append(posting_id)
+        return posting_id
+
+    def change(self, posting_id: int, **values: Any) -> None:
+        """What a later run of the fetcher wrote over the posting."""
+        columns = ", ".join(f"{name} = :{name}" for name in values)
+        self._one(
+            f"UPDATE postings SET {columns} WHERE id = :posting RETURNING id",
+            posting=posting_id,
+            **values,
+        )
+
+    def score(
+        self,
+        reader: Reader,
+        posting_id: int,
+        *,
+        score: int | None = 3,
+        reason: str | None = "A fair match.",
+        outcome: str = "scored",
+        scored_at: datetime = LATER,
+        **details: Any,
+    ) -> None:
+        """One rating; with no details it is one made before they were asked for."""
+        columns = "".join(f", {name}" for name in details)
+        values = "".join(f", :{name}" for name in details)
+        self._one(
+            "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, scored_at"
+            f"{columns}) VALUES (:person, :posting, :outcome, :score, :reason, 'a-model', "
+            f":scored_at{values}) RETURNING id",
+            person=reader.id,
+            posting=posting_id,
+            outcome=outcome,
+            score=score,
+            reason=reason,
+            scored_at=scored_at,
+            **details,
+        )
+
+    def keep(self, reader: Reader, posting_id: int, lead: dict[str, Any]) -> None:
+        """A mark made when a lead was written as ``lead`` is."""
+        self._one(
+            "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "VALUES (:person, :posting, 'applied', CAST(:lead AS jsonb)) RETURNING id",
+            person=reader.id,
+            posting=posting_id,
+            lead=json.dumps(lead),
+        )
+
+    def remove(self) -> None:
+        # Each person's scores go with them, and each posting's with it.
+        with self.engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM people WHERE id = ANY(:ids)"), {"ids": self.people}
+            )
+            connection.execute(
+                text("DELETE FROM postings WHERE id = ANY(:ids)"), {"ids": self.postings}
+            )
+        self.engine.dispose()

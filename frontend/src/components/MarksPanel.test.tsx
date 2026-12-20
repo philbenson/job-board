@@ -1,0 +1,491 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Mark } from '../api/marks.ts'
+import { leadWith, marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import { MarksPanel } from './MarksPanel.tsx'
+
+// Clerk replaced by a stand-in that hands out a session token, so no test
+// reaches Clerk's servers.
+const clerk = vi.hoisted(() => ({
+  getToken: vi.fn<() => Promise<string | null>>(),
+}))
+
+vi.mock('@clerk/react', () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
+}))
+
+const PAGE = 2
+
+/**
+ * The marks route over `marks`, two to a page, which an undo takes one from.
+ * `fail` answers the next request a 500, and `hold` keeps the next waiting
+ * until the function it gives is called.
+ */
+function service(marks: Mark[]) {
+  let kept = marks
+  let failing = false
+  let holding: Promise<void> | null = null
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    asked.push(`${init?.method ?? 'GET'} ${url.replace('/api/marks', '')}`)
+    const fails = failing
+    failing = false
+    const answered = kept
+    if (init?.method === 'DELETE' && !fails) {
+      const id = Number(url.split('/').at(-1))
+      kept = kept.filter((mark) => mark.posting_id !== id)
+    }
+    const wait = holding
+    holding = null
+    await wait
+    if (fails) {
+      return marksAnswer(500, { detail: 'down' })
+    }
+    if (init?.method === 'DELETE') {
+      return undoneAnswer()
+    }
+    const offset = Number(new URL(url, 'https://example.com').searchParams.get('offset'))
+    return marksAnswer(200, {
+      marks: answered.slice(offset, offset + PAGE),
+      total: answered.length,
+    })
+  })
+  return {
+    asked,
+    add: (mark: Mark) => {
+      kept = [mark, ...kept]
+    },
+    remove: (postingId: number) => {
+      kept = kept.filter((mark) => mark.posting_id !== postingId)
+    },
+    fail: () => {
+      failing = true
+    },
+    hold: () => {
+      let go: () => void = () => {}
+      holding = new Promise((resolve) => {
+        go = resolve
+      })
+      return () => {
+        go()
+      }
+    },
+  }
+}
+
+type Service = ReturnType<typeof service>
+
+function job(posting_id: number): Mark {
+  return markWith({ lead: leadWith({ posting_id, title: `Job ${posting_id}` }) })
+}
+
+function numbered(count: number): Mark[] {
+  return Array.from({ length: count }, (_, place) => job(place + 1))
+}
+
+function titles(): (string | null)[] {
+  return screen.queryAllByRole('heading', { level: 3 }).map((title) => title.textContent)
+}
+
+function undoOf(title: string): HTMLElement {
+  return screen.getByRole('button', {
+    name: `Undo the mark on ${title}, Ottermere Example, Remote`,
+  })
+}
+
+// Lets settled requests reach the component before the page is read.
+async function settle(): Promise<void> {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+function comeBack(): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+beforeEach(() => {
+  clerk.getToken.mockReset()
+  clerk.getToken.mockResolvedValue('header.payload.signature')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('MarksPanel', () => {
+  it.each([
+    ['applied', 'Jobs you applied to', 'Loading the jobs you applied to…', 'A lead you say you applied to moves here.'],
+    ['passed', 'Jobs you passed on', 'Loading the jobs you passed on…', 'A lead you pass on moves here.'],
+  ] as const)('says it is loading the jobs %s, then that there are none', async (kind, heading, loading, none) => {
+    const { asked } = service([])
+
+    render(<MarksPanel kind={kind} />)
+
+    expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(loading)
+    expect(await screen.findByText(`None yet. ${none}`)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(asked).toEqual([`GET ?kind=${kind}&offset=0`])
+  })
+
+  it('shows a job with its lead as it stood, when it was marked, why, and that it has closed', async () => {
+    const marked_at = '2026-11-07T12:00:00Z'
+    service([
+      markWith({
+        kind: 'passed',
+        reason: 'Too junior.',
+        listed: false,
+        marked_at,
+        lead: leadWith({ title: 'Harbour Engineer', rank: 74 }),
+      }),
+    ])
+
+    render(<MarksPanel kind="passed" />)
+
+    const list = await screen.findByRole('list', { name: 'Jobs you passed on, newest first' })
+    expect(within(list).getByRole('link', { name: 'Harbour Engineer' })).toHaveAttribute(
+      'href',
+      'https://boards.example.com/jobs/7',
+    )
+    const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
+      new Date(marked_at),
+    )
+    expect(list).toHaveTextContent('Ottermere Example · Remote')
+    expect(list).toHaveTextContent(`Marked ${day} · No longer listed on its board`)
+    expect(list).toHaveTextContent('Your reason: Too junior.')
+    expect(within(list).getByText('Overall 74 out of 100')).toBeInTheDocument()
+    expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
+  })
+
+  it('says nothing of a reason or a closing there is none of', async () => {
+    service([markWith()])
+
+    render(<MarksPanel kind="applied" />)
+
+    await screen.findByRole('link', { name: 'Harbour Engineer' })
+    expect(screen.queryByText(/Your reason/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No longer listed/)).not.toBeInTheDocument()
+  })
+
+  it("credits a job board's feed that asks for it", async () => {
+    service([markWith({ lead: leadWith({ source: 'jobicy' }) })])
+
+    render(<MarksPanel kind="applied" />)
+
+    expect(await screen.findByRole('link', { name: 'Jobicy' })).toBeInTheDocument()
+  })
+
+  it('takes a mark back, says so, tells the page, and puts focus on the next job', async () => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const { asked } = service(numbered(2))
+    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    await screen.findByText('Showing 2 of 2.')
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(asked[1]).toBe('DELETE /1')
+    expect(titles()).toEqual(['Job 2'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
+    expect(screen.getByText('Showing 1 of 1.')).toBeInTheDocument()
+    expect(undoOf('Job 2')).toHaveFocus()
+    expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts focus on the job before when the last is undone, then on the heading when none is left', async () => {
+    const user = userEvent.setup()
+    service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+
+    await user.click(undoOf('Job 2'))
+    await settle()
+    expect(undoOf('Job 1')).toHaveFocus()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+    expect(screen.getByText(/^None yet\./)).toBeInTheDocument()
+  })
+
+  it('leaves focus where the person has gone meanwhile', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(2))
+    render(
+      <>
+        <MarksPanel kind="applied" />
+        <input aria-label="elsewhere" />
+      </>,
+    )
+    await screen.findByText('Showing 2 of 2.')
+    const go = api.hold()
+    await user.click(undoOf('Job 1'))
+    await user.click(screen.getByLabelText('elsewhere'))
+
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2'])
+    expect(screen.getByLabelText('elsewhere')).toHaveFocus()
+  })
+
+  it('says an undone job that has closed comes back only from another board', async () => {
+    const user = userEvent.setup()
+    service([markWith({ listed: false, lead: leadWith({ title: 'Job 1' }) })])
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 1 of 1.')
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.',
+    )
+  })
+
+  it('holds every button while an undo runs, and sends it once', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    const go = api.hold()
+
+    await user.click(undoOf('Job 1'))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Undoing…')
+    expect(undoOf('Job 1')).toHaveAttribute('aria-disabled', 'true')
+    expect(undoOf('Job 2')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(undoOf('Job 2'))
+    go()
+    await settle()
+    expect(api.asked.filter((one) => one.startsWith('DELETE'))).toEqual(['DELETE /1'])
+    expect(undoOf('Job 2')).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('keeps a job whose undo failed, and says so beside it', async () => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    await screen.findByText('Showing 2 of 2.')
+    api.fail()
+
+    await user.click(undoOf('Job 2'))
+    await settle()
+
+    const item = undoOf('Job 2').closest('li')
+    expect(item).toHaveTextContent('Could not undo that. Try again.')
+    expect(undoOf('Job 1').closest('li')).not.toHaveTextContent('Could not undo')
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(onUndone).not.toHaveBeenCalled()
+
+    await user.click(undoOf('Job 2'))
+    await settle()
+    expect(titles()).toEqual(['Job 1'])
+    expect(screen.queryByText(/Could not undo/)).not.toBeInTheDocument()
+  })
+
+  it('never shows a list asked for before an undo, which still holds the job', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    const go = api.hold()
+    comeBack()
+    await settle()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2'])
+  })
+
+  it('shows more when asked, keeping what is shown, and puts focus on the count once all are', async () => {
+    const user = userEvent.setup()
+    const { asked } = service(numbered(5))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 5.')
+    const more = () => screen.getByRole('button', { name: 'Show more of the jobs you applied to' })
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3', 'Job 4'])
+    expect(more()).toHaveFocus()
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toHaveLength(5)
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 5 of 5.')).toHaveFocus()
+    expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
+  })
+
+  it('shows a job once when one joined the list and another left it between two pages', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    api.add(job(9))
+    api.remove(4)
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByText('Showing 3 of 4.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['grew', (api: Service) => api.add(job(9)), ['Job 9', 'Job 1', 'Job 2', 'Job 3'], 'Showing 4 of 5.'],
+    ['shrank', (api: Service) => api.remove(1), ['Job 2', 'Job 3', 'Job 4'], 'Showing 3 of 3.'],
+  ] as const)('reads the list from its start when it %s before the next page', async (_, change, jobs, count) => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    change(api)
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(titles()).toEqual(jobs)
+    expect(screen.getByText(count)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    ['failed', (api: Service): void => api.fail()],
+    ['is still out', (api: Service): void => void api.hold()],
+  ] as const)('shows what a refresh that %s would have, when more are asked for', async (_, spoil) => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    // The same total, so only the refresh says the list is another.
+    api.add(job(9))
+    api.remove(4)
+    spoil(api)
+    comeBack()
+    await settle()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByText('Showing 4 of 4.')).toHaveFocus()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('says more could not be loaded when the list read for it fails, and reads it whole again', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+    api.add(job(9))
+    api.remove(4)
+    api.fail()
+    comeBack()
+    await settle()
+    api.fail()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+  })
+
+  it('moves focus to the heading when a job undone elsewhere leaves with it', async () => {
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    undoOf('Job 1').focus()
+    api.remove(1)
+
+    comeBack()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2'])
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
+  it('reads as many pages again as are shown when the page changes or comes back into view', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(5))
+    const { rerender } = render(<MarksPanel kind="applied" changes={0} />)
+    await screen.findByText('Showing 2 of 5.')
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    api.add(markWith({ lead: leadWith({ posting_id: 9, title: 'Job 9' }) }))
+
+    rerender(<MarksPanel kind="applied" changes={1} />)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await settle()
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+
+    api.add(markWith({ lead: leadWith({ posting_id: 10, title: 'Job 10' }) }))
+    comeBack()
+    await settle()
+    expect(titles()).toEqual(['Job 10', 'Job 9', 'Job 1', 'Job 2'])
+  })
+
+  it('keeps what is shown when the next page fails, says so there, and tries it again', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(3))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 3.')
+    api.fail()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(titles()).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(titles()).toHaveLength(3)
+    expect(screen.queryByText(/Could not load more/)).not.toBeInTheDocument()
+  })
+
+  it('says it could not load, and loads on Retry, with focus on the heading', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(1))
+    api.fail()
+    render(<MarksPanel kind="passed" />)
+    expect(await screen.findByText('Could not load the jobs you passed on.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Retry the jobs you passed on' }))
+    await settle()
+
+    expect(titles()).toEqual(['Job 1'])
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
+  it('keeps the list when a refresh fails, and says so', async () => {
+    const api = service(numbered(1))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 1 of 1.')
+    api.fail()
+
+    comeBack()
+    await settle()
+
+    expect(titles()).toEqual(['Job 1'])
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not refresh the jobs you applied to.',
+    )
+  })
+})

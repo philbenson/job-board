@@ -399,6 +399,7 @@ async def test_is_open_with_its_posting_when_the_board_lists_it(planted: Planted
         "score": None,
         "reason": None,
         "fit": None,
+        "marked": None,
     }
 
 
@@ -460,6 +461,32 @@ async def test_waits_for_its_own_rating_when_a_copys_could_not_be_read(planted: 
     planted.score(reader, planted.posting(7, source="lever"), "unreadable")
 
     assert scored(await only_link(planted, reader)) == NOT_SCORED
+
+
+@pytest.mark.parametrize("kind", ["applied", "passed"])
+async def test_says_when_they_marked_the_job_on_this_board_or_another(
+    planted: Planted, kind: str
+) -> None:
+    reader, other = planted.person(), planted.person()
+    for number in (1001, 7):
+        planted.link(reader, number)
+        planted.link(other, number)
+    planted.posting()
+    copy = planted.posting(7, source="lever")
+    planted.run(
+        "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+        "VALUES (:person, :posting, :kind, '{}')",
+        person=reader.id,
+        posting=copy,
+        kind=kind,
+    )
+
+    async with client_for(planted.database_url) as client:
+        [_, theirs] = await links_of(client, reader)
+        [_, anothers] = await links_of(client, other)
+
+    assert (theirs["posting"]["marked"], theirs["posting"]["scoring"]) == (kind, "not_yet")
+    assert anothers["posting"]["marked"] is None
 
 
 async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Planted) -> None:
