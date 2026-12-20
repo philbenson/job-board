@@ -1,0 +1,387 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Update } from '../api/applicationUpdates.ts'
+import type { Mark } from '../api/marks.ts'
+import { leadWith, markWith, updateWith } from '../test/markAnswers.ts'
+import { comeBack, marksService, settle } from '../test/marksService.ts'
+import { dayText } from './day.ts'
+import { MarksPanel } from './MarksPanel.tsx'
+
+// Clerk replaced by a stand-in that hands out a session token, so no test
+// reaches Clerk's servers.
+vi.mock('@clerk/react', () => {
+  const getToken = () => Promise.resolve('header.payload.signature')
+  return { useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken }) }
+})
+
+const HEARD: Update = updateWith({ id: 1, happened_on: '2026-12-02', stage: 'heard-back' })
+const SCREEN: Update = updateWith({
+  id: 2,
+  happened_on: '2026-12-09',
+  stage: 'recruiter-screen',
+  note: 'Asked about <b>pay</b>.',
+})
+const JOB = 'Job 1, Ottermere Example, Remote'
+
+function job(posting_id: number, updates: Update[] = []): Mark {
+  return markWith({ updates, lead: leadWith({ posting_id, title: `Job ${posting_id}` }) })
+}
+
+const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+/** The panel over `marks`, with the updates on the first of them opened. */
+async function open(marks: Mark[]) {
+  const api = marksService(marks)
+  render(
+    <>
+      <MarksPanel kind="applied" />
+      <input aria-label="elsewhere" />
+    </>,
+  )
+  await screen.findByText(/^Showing/)
+  const summary = screen.getAllByText(/^(No|\d+) updates?/)[0]
+  if (summary === undefined) {
+    throw new Error('no updates on the page')
+  }
+  await user.click(summary)
+  return { ...api, summary }
+}
+
+function first(): HTMLElement {
+  const item = screen.getByRole('heading', { level: 3, name: 'Job 1' }).closest('li')
+  if (item === null) {
+    throw new Error('no such job on the page')
+  }
+  return item
+}
+
+/** What the first job's updates say, in the order they are shown. */
+function said(): (string | null)[] {
+  const list = within(first()).queryByRole('list', { name: `Updates on ${JOB}` })
+  return list === null
+    ? []
+    : within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('p')?.textContent ?? null)
+}
+
+function button(name: string): HTMLElement {
+  return within(first()).getByRole('button', { name })
+}
+
+function form(name = `Add an update on ${JOB}`) {
+  return within(within(first()).getByRole('form', { name }))
+}
+
+async function fill(stage: string, day?: string, note?: string, at = form()) {
+  await user.selectOptions(at.getByLabelText('Stage'), stage)
+  if (day !== undefined) {
+    fireEvent.change(at.getByLabelText('Day'), { target: { value: day } })
+  }
+  if (note !== undefined) {
+    await user.clear(at.getByLabelText('Note (optional)'))
+    await user.type(at.getByLabelText('Note (optional)'), note)
+  }
+}
+
+const ADD = `Add an update on ${JOB}`
+const SCREEN_NAME = `Recruiter screen on ${dayText('2026-12-09')} for ${JOB}`
+const HEARD_NAME = `Heard back on ${dayText('2026-12-02')} for ${JOB}`
+
+beforeEach(() => {
+  // Half past nine in the evening in New York, where it is the 19th, and the
+  // 20th in London.
+  vi.stubEnv('TZ', 'America/New_York')
+  vi.useFakeTimers({ now: new Date('2026-12-20T02:30:00Z'), shouldAdvanceTime: true })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe("a job's updates", () => {
+  it('are counted, listed the latest first, and the latest stage is among the facts', async () => {
+    const { summary } = await open([job(1, [SCREEN, HEARD])])
+
+    expect(summary.closest('summary')).toHaveTextContent(`2 updates on ${JOB}`)
+    expect(first()).toHaveTextContent('· Recruiter screen on Dec 9, 2026')
+    expect(said()).toEqual(['Recruiter screen on Dec 9, 2026', 'Heard back on Dec 2, 2026'])
+    expect(within(first()).getByText('Asked about <b>pay</b>.')).toBeVisible()
+  })
+
+  it('are said to be none when there are none, and one when there is one', async () => {
+    const { summary } = await open([job(1), job(2, [HEARD])])
+
+    expect(summary.closest('summary')).toHaveTextContent(`No updates yet on ${JOB}`)
+    expect(screen.getByText(/^1 update(?!s)/)).toBeInTheDocument()
+    expect(first()).toHaveTextContent(/Marked [^·]*No updates yet/)
+  })
+
+  it('are not asked for on a job passed on', async () => {
+    marksService([markWith({ kind: 'passed', lead: leadWith({ title: 'Job 1' }) })])
+    render(<MarksPanel kind="passed" />)
+    await screen.findByText('Showing 1 of 1.')
+
+    expect(first()).not.toHaveTextContent(/update/)
+    expect(within(first()).queryByRole('form')).not.toBeInTheDocument()
+  })
+})
+
+describe('adding an update', () => {
+  it("starts from the person's own today with no stage, and puts it in its place", async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-19')
+    expect(form().getByLabelText('Day')).toHaveAttribute('max', '2026-12-19')
+    expect(form().getByLabelText('Stage')).toHaveDisplayValue('Choose one')
+
+    await fill('Interview', '2026-12-04', ' With two engineers. ')
+    await user.click(button(ADD))
+    await settle()
+
+    expect(api.asked).toEqual(['GET ?kind=applied&offset=0', 'POST /1/updates'])
+    expect(api.sent).toEqual([
+      { happened_on: '2026-12-04', stage: 'interview', note: 'With two engineers.' },
+    ])
+    expect(said()).toEqual([
+      'Recruiter screen on Dec 9, 2026',
+      'Interview on Dec 4, 2026',
+      'Heard back on Dec 2, 2026',
+    ])
+    expect(api.summary).toHaveTextContent('3 updates')
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/)
+    // Ready for the next, with focus where it was.
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-19')
+    expect(form().getByLabelText('Stage')).toHaveDisplayValue('Choose one')
+    expect(form().getByLabelText('Note (optional)')).toHaveValue('')
+    expect(button(ADD)).toHaveFocus()
+  })
+
+  it('sends today as it is shown, and no note when none is written', async () => {
+    const api = await open([job(1)])
+
+    await fill('Offer')
+    await user.click(button(ADD))
+    await settle()
+
+    expect(api.sent).toEqual([{ happened_on: '2026-12-19', stage: 'offer', note: null }])
+    expect(first()).toHaveTextContent('· Offer on Dec 19, 2026')
+  })
+
+  it.each([
+    ['', 'Offer', 'Choose the day it happened.'],
+    // Today in London already, but not where the person is.
+    ['2026-12-20', 'Offer', 'That day is after today. Choose today or a day before it.'],
+    ['2026-12-18', 'Choose one', 'Choose a stage.'],
+  ])('is refused on the page with the day "%s" and the stage "%s"', async (day, stage, sentence) => {
+    const api = await open([job(1)])
+
+    await fill(stage, day, 'Kept')
+    await user.click(button(ADD))
+
+    expect(form().getByRole('alert')).toHaveTextContent(sentence)
+    expect(form().getByLabelText('Note (optional)')).toHaveValue('Kept')
+    expect(api.sent).toEqual([])
+  })
+
+  it.each([
+    ['a refusal', 409, 'An application can have at most 50 updates.', 'An application can have at most 50 updates.'],
+    ['a failure', 500, 'down', 'Could not save that. Try again.'],
+  ])('keeps what was typed through %s, and says why beside it', async (_name, status, detail, sentence) => {
+    const api = await open([job(1, [HEARD])])
+    await fill('Interview', '2026-12-04', 'Two engineers')
+    api.refuse(status, { detail })
+
+    await user.click(button(ADD))
+    await settle()
+
+    expect(form().getByRole('alert')).toHaveTextContent(sentence)
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-04')
+    expect(form().getByLabelText('Stage')).toHaveDisplayValue('Interview')
+    expect(form().getByLabelText('Note (optional)')).toHaveValue('Two engineers')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(button(ADD)).toHaveFocus()
+
+    await user.click(button(ADD))
+    await settle()
+    expect(form().queryByRole('alert')).not.toBeInTheDocument()
+    expect(said()).toHaveLength(2)
+  })
+
+  it('holds every button while it runs, and sends one change at a time', async () => {
+    const api = await open([job(1, [HEARD])])
+    await fill('Interview', undefined, 'Two engineers')
+    const go = api.hold()
+
+    await user.click(button(ADD))
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    for (const name of [ADD, `Correct ${HEARD_NAME}`, `Remove ${HEARD_NAME}`, `Undo the mark on ${JOB}`]) {
+      expect(button(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button(name))
+    }
+    await user.type(form().getByLabelText('Note (optional)'), ' more')
+    expect(form().getByLabelText('Note (optional)')).toHaveValue('Two engineers')
+    go()
+    await settle()
+
+    expect(api.asked.slice(1)).toEqual(['POST /1/updates'])
+    expect(said()).toHaveLength(2)
+    expect(button(ADD)).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('is not undone by a list asked for before it', async () => {
+    const api = await open([job(1)])
+    const go = api.hold()
+    comeBack()
+    await settle()
+
+    await fill('Offer')
+    await user.click(button(ADD))
+    await settle()
+    expect(said()).toEqual(['Offer on Dec 19, 2026'])
+    go()
+    await settle()
+
+    expect(said()).toEqual(['Offer on Dec 19, 2026'])
+    expect(api.asked.slice(1)).toEqual([
+      'GET ?kind=applied&offset=0',
+      'POST /1/updates',
+      'GET ?kind=applied&offset=0',
+    ])
+  })
+})
+
+describe('correcting an update', () => {
+  it('turns it into a form filled in, and shows what was saved in its new place', async () => {
+    const api = await open([job(1, [SCREEN, HEARD])])
+
+    await user.click(button(`Correct ${SCREEN_NAME}`))
+    const correcting = form(`Correct ${SCREEN_NAME}`)
+    expect(correcting.getByLabelText('Day')).toHaveFocus()
+    expect(correcting.getByLabelText('Day')).toHaveValue('2026-12-09')
+    expect(correcting.getByLabelText('Stage')).toHaveDisplayValue('Recruiter screen')
+    expect(correcting.getByLabelText('Note (optional)')).toHaveValue('Asked about <b>pay</b>.')
+
+    await fill('Final round', '2026-12-01', undefined, correcting)
+    await user.click(button(`Save ${SCREEN_NAME}`))
+    await settle()
+
+    expect(api.asked[1]).toBe('PUT /1/updates/2')
+    expect(api.sent).toEqual([
+      { happened_on: '2026-12-01', stage: 'final-round', note: 'Asked about <b>pay</b>.' },
+    ])
+    expect(said()).toEqual(['Heard back on Dec 2, 2026', 'Final round on Dec 1, 2026'])
+    expect(button(`Correct Final round on Dec 1, 2026 for ${JOB}`)).toHaveFocus()
+  })
+
+  it('leaves it as it was on Cancel, with focus back on Correct', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    await fill('Offer', undefined, undefined, form(`Correct ${HEARD_NAME}`))
+
+    await user.click(button(`Cancel correcting ${HEARD_NAME}`))
+
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
+    expect(button(`Correct ${HEARD_NAME}`)).toHaveFocus()
+    expect(api.sent).toEqual([])
+  })
+
+  it('says when it was removed elsewhere, and keeps what was typed', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    const correcting = form(`Correct ${HEARD_NAME}`)
+    await fill('Offer', undefined, 'By Friday', correcting)
+    api.refuse(404, { detail: 'no such update' })
+
+    await user.click(button(`Save ${HEARD_NAME}`))
+    await settle()
+
+    expect(correcting.getByRole('alert')).toHaveTextContent(
+      'This update is no longer there. It was removed somewhere else.',
+    )
+    expect(correcting.getByLabelText('Note (optional)')).toHaveValue('By Friday')
+  })
+
+  it('leaves focus where the person has gone meanwhile', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    const go = api.hold()
+    await user.click(button(`Save ${HEARD_NAME}`))
+    await user.click(screen.getByLabelText('elsewhere'))
+
+    go()
+    await settle()
+
+    expect(button(`Correct ${HEARD_NAME}`)).toBeInTheDocument()
+    expect(screen.getByLabelText('elsewhere')).toHaveFocus()
+  })
+})
+
+describe('removing an update', () => {
+  it('asks first, with focus on Keep it, which goes back to Remove', async () => {
+    const api = await open([job(1, [HEARD])])
+
+    await user.click(button(`Remove ${HEARD_NAME}`))
+    const keep = button(`Keep it: ${HEARD_NAME}`)
+    expect(keep).toHaveFocus()
+    expect(keep).toHaveAccessibleDescription('Remove this update?')
+
+    await user.click(keep)
+    expect(screen.queryByText('Remove this update?')).not.toBeInTheDocument()
+    expect(button(`Remove ${HEARD_NAME}`)).toHaveFocus()
+    expect(api.asked).toHaveLength(1)
+  })
+
+  it('takes it off the list, with focus on the one now in its place, then on the summary', async () => {
+    const offer = updateWith({ id: 9, happened_on: '2026-12-16', stage: 'offer' })
+    const offerName = `Offer on Dec 16, 2026 for ${JOB}`
+    const api = await open([job(1, [offer, SCREEN, HEARD])])
+
+    await user.click(button(`Remove ${offerName}`))
+    await user.click(button(`Remove it: ${offerName}`))
+    await settle()
+    expect(api.asked[1]).toBe('DELETE /1/updates/9')
+    expect(button(`Correct ${SCREEN_NAME}`)).toHaveFocus()
+
+    await user.click(button(`Remove ${SCREEN_NAME}`))
+    await user.click(button(`Remove it: ${SCREEN_NAME}`))
+    await settle()
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^Removed$/)
+    expect(button(`Correct ${HEARD_NAME}`)).toHaveFocus()
+
+    await user.click(button(`Remove ${HEARD_NAME}`))
+    await user.click(button(`Remove it: ${HEARD_NAME}`))
+    await settle()
+    expect(said()).toEqual([])
+    expect(api.summary.closest('summary')).toHaveFocus()
+    expect(api.summary).toHaveTextContent('No updates yet')
+  })
+
+  it('keeps the question open when it fails, and says so beside it', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Remove ${HEARD_NAME}`))
+    api.fail()
+
+    await user.click(button(`Remove it: ${HEARD_NAME}`))
+    await settle()
+
+    expect(within(first()).getByRole('alert')).toHaveTextContent('Could not remove that. Try again.')
+    expect(button(`Remove it: ${HEARD_NAME}`)).toHaveFocus()
+    expect(said()).toHaveLength(1)
+  })
+})
+
+it('puts focus on the Undo of the next job after an undo, not inside its closed updates', async () => {
+  await open([job(1), job(2, [HEARD])])
+
+  await user.click(button(`Undo the mark on ${JOB}`))
+  await settle()
+
+  expect(
+    screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
+  ).toHaveFocus()
+})

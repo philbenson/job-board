@@ -57,7 +57,7 @@ export function updateWith(fields: Partial<Update> = {}): Update {
 /** A reply the contract allows, typed so it changes when the backend's does. */
 export function marksAnswer(
   status: number,
-  body: MarksBody | Mark | MarkRefusedBody | { detail: string },
+  body: MarksBody | Mark | Update | MarkRefusedBody | { detail: string },
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {

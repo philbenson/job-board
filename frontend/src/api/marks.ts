@@ -1,6 +1,7 @@
 import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, orNull } from './checks.ts'
 import { isLead } from './leads.ts'
+import { refusedSentence } from './refusedSentence.ts'
 import type { paths } from './schema.ts'
 
 type MarksRoute = paths['/marks']['get']
@@ -105,16 +106,8 @@ export async function markLead(
     if (response.status === 200) {
       return isMark(body) ? { mark: body } : 'unavailable'
     }
-    const detail = fieldsOf<MarkRefusedBody>(body)?.detail
-    if (response.status === 409 && typeof detail === 'string') {
-      return { refused: detail }
-    }
-    // A reason the backend's text rules refuse is said in its own words.
-    if (response.status === 422 && Array.isArray(detail)) {
-      const said = fieldsOf<{ msg: string }>(detail[0])?.msg
-      return typeof said === 'string' ? { refused: `${said}.` } : 'unavailable'
-    }
-    return 'unavailable'
+    const refused = refusedSentence(response.status, body)
+    return refused === null ? 'unavailable' : { refused }
   } catch {
     return 'unavailable'
   }

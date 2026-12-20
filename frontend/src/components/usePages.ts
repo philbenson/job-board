@@ -181,6 +181,24 @@ export function usePages<Item, Query>(
   }
 
   /**
+   * Shows what a change the service made has left of one item, in its place. A
+   * read sent before that may still hold the item as it was, so one under way
+   * is asked for again.
+   */
+  const change = (key: number, edit: (item: Item) => Item): void => {
+    setShown(
+      (page) =>
+        page && {
+          ...page,
+          items: page.items.map((item) => (keyOf(item) === key ? edit(item) : item)),
+        },
+    )
+    if (newest.current !== null) {
+      read(null)
+    }
+  }
+
+  /**
    * Takes an item the service has let go off the list, and reads the list
    * again: a read sent before that may still hold it.
    */
@@ -196,7 +214,7 @@ export function usePages<Item, Query>(
     read(null)
   }
 
-  return { shown, reading, failed, retry, more, search, changed, drop }
+  return { shown, reading, failed, retry, more, search, changed, change, drop }
 }
 
 /**
