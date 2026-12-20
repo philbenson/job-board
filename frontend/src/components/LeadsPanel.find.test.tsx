@@ -24,13 +24,14 @@ type Asked = LeadQuery & { offset: number }
  * The search route over `leads`, two to a page, which finds by the company
  * alone, turns the list about for any order but the best first, and puts the
  * starred leads first; the marks route, which takes the lead marked off them;
- * and the stars route. `fail` answers the next
- * request a 500, and `hold` keeps the next search waiting until the function it
- * gives is called.
+ * and the stars route. `fail` answers the next request a 500, `lose` has the
+ * next star changed but its answer lost, and `hold` keeps the next search
+ * waiting until the function it gives is called.
  */
 function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
+  let losing = false
   let holding: Promise<void> | null = null
   const asked: Asked[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -40,6 +41,10 @@ function service(leads: ListedLead[]) {
       const id = Number(url.split('/').at(-1))
       const starred = init?.method === 'PUT'
       kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
+      if (losing) {
+        losing = false
+        throw new TypeError('the answer was lost')
+      }
       return new Response(null, { status: 204 })
     }
     if (init?.method === 'PUT') {
@@ -77,6 +82,9 @@ function service(leads: ListedLead[]) {
     },
     fail: () => {
       failing = true
+    },
+    lose: () => {
+      losing = true
     },
     hold: () => {
       let go: () => void = () => {}
@@ -525,6 +533,19 @@ describe('starring a lead while more are to be read', () => {
     expect(screen.getByText('Showing 4 of 5.')).toBeInTheDocument()
   })
 
+  it('misses none either when the star was taken away but the answer was lost', async () => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    api.lose()
+
+    await user.click(star('Job 5, Ottermere Example'))
+    await settle()
+    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 4', 'Job 3', 'Job 2', 'Job 1'])
+  })
+
   it('puts a lead starred first when the list next loads', async () => {
     const { user } = await shown(fourJobs())
     await user.click(star('Job 2, Harbour Example'))
@@ -558,5 +579,47 @@ describe('a list that loads after a lead was starred', () => {
     expect(titles()).toEqual(['Job 2', 'Job 1'])
     expect(screen.getByRole('textbox', why)).toHaveValue('Too far.')
     expect(star('Job 2, Ottermere Example')).toHaveFocus()
+  })
+
+  it('no longer says that the lead will move up', async () => {
+    const { user } = await shown(fourJobs())
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Starred\./)
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says how many a search found when the lead was starred while it ran', async () => {
+    const { user, api } = await shown(fourJobs())
+    const go = api.hold()
+    await user.type(company(), 'Harbour')
+    await user.click(find())
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 leads found$/)
+  })
+
+  it.each([
+    ['Star removed', () => star('Job 1, Ottermere Example')],
+    [
+      'Saved',
+      () => screen.getByRole('button', { name: 'I applied to Job 1, Ottermere Example, Remote' }),
+    ],
+  ])('still says what stays true: %s', async (said, button) => {
+    const { user } = await shown([{ ...job(1), starred: true }, job(2)])
+    await user.click(button())
+    await settle()
+
+    await comeBack()
+
+    expect(screen.getByRole('status')).toHaveTextContent(said)
   })
 })

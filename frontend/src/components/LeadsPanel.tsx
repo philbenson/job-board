@@ -111,6 +111,8 @@ export function LeadsPanel({
   const listShown = useCallback((total: number, searched: boolean): void => {
     setMarks(NO_MARKS)
     setStars(NO_STARS)
+    // The list that loaded has moved it; the other words stay true.
+    setStatus((before) => (before === STARRED ? '' : before))
     setFound(searched ? total : null)
   }, [])
   const { shown, reading, failed, retry, more, search, changed } = usePages(
@@ -214,6 +216,9 @@ export function LeadsPanel({
     const saved = await marking.ask((token, signal) => starLead(token, id, starred, signal))
     if (saved === 'unavailable') {
       notChanged(id, NOT_MARKED)
+      // The service may have changed it and only the answer been lost, and then
+      // the order is another, with no change of the total to tell it by.
+      changed()
     } else if (saved === 'saved') {
       setStatus(starred ? STARRED : UNSTARRED)
       setStars((given) => new Map(given).set(id, starred))
