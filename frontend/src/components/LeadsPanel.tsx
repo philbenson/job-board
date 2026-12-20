@@ -5,6 +5,7 @@ import { type Mark, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
 import { LeadActions } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
+import { searchedFor } from './leadSearchText.ts'
 import { grouped } from './profileText.ts'
 import { useMarking } from './useMarking.ts'
 import { type PageRefs, usePages } from './usePages.ts'
@@ -88,7 +89,9 @@ export function LeadsPanel({
   // The marks made since the list was read, by the posting shown.
   const [marks, setMarks] = useState(NO_MARKS)
   const [status, setStatus] = useState('')
-  // How many the last search found, until another list takes its place.
+  // How many the last search found, until another list takes its place or the
+  // person asks for anything else: kept longer, it would be read out again as
+  // the answer to that.
   const [found, setFound] = useState<number | null>(null)
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -107,10 +110,23 @@ export function LeadsPanel({
   const marking = useMarking()
   const headingId = useId()
 
-  function find(query: LeadQuery): void {
+  function forgetSaid(): void {
     setStatus('')
+    setFound(null)
+  }
+
+  function find(query: LeadQuery): void {
+    forgetSaid()
     setProblem(null)
     search(query)
+  }
+
+  // Retry and Show more do nothing while a read runs.
+  function askAgain(ask: () => void): void {
+    if (reading === null) {
+      forgetSaid()
+      ask()
+    }
   }
 
   // Shown before the next line runs, so the lead's buttons can move focus.
@@ -134,6 +150,7 @@ export function LeadsPanel({
   function startChange(): void {
     if (!marking.held) {
       setStatus(SAVING)
+      setFound(null)
       setProblem(null)
     }
   }
@@ -190,8 +207,7 @@ export function LeadsPanel({
   } else if (status === '' && found !== null) {
     said = found === 1 ? '1 lead found' : `${grouped(found)} leads found`
   }
-  // Clear asks for EVERY_LEAD itself, so any other query came of the form.
-  const searched = shown !== null && shown.query !== EVERY_LEAD
+  const lookedFor = shown === null ? '' : searchedFor(shown.query)
 
   return (
     <section aria-labelledby={headingId}>
@@ -201,11 +217,11 @@ export function LeadsPanel({
       <p role="status">{said}</p>
       <p role="alert">{readProblem}</p>
       {(failed === 'list' || reading === 'retry') && (
-        <button type="button" aria-disabled={reading !== null} onClick={retry}>
+        <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
         </button>
       )}
-      {shown !== null && shown.items.length === 0 && !searched && (
+      {shown !== null && shown.items.length === 0 && lookedFor === '' && (
         <p>
           No leads to show. Leads appear once your model key and at least one
           target title are saved and scoring next runs, and leave when you say
@@ -214,12 +230,15 @@ export function LeadsPanel({
           title.
         </p>
       )}
-      {shown !== null && (shown.items.length > 0 || searched) && <LeadFilter onFind={find} />}
-      {shown !== null && shown.items.length === 0 && searched && (
-        <p>No leads match. Ask for less, or clear the form to see them all.</p>
+      {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (
+        <LeadFilter onFind={find} />
+      )}
+      {shown !== null && shown.items.length === 0 && lookedFor !== '' && (
+        <p>{`No leads match: ${lookedFor}. Ask for less, or clear the form to see them all.`}</p>
       )}
       {shown !== null && shown.items.length > 0 && (
         <>
+          {lookedFor !== '' && <p>{`Only leads that match: ${lookedFor}.`}</p>}
           <LeadList leads={shown.items} query={shown.query}>
             {(lead) => (
               <LeadActions
@@ -241,7 +260,7 @@ export function LeadsPanel({
               ref={moreButton}
               type="button"
               aria-disabled={reading !== null}
-              onClick={more}
+              onClick={() => askAgain(more)}
             >
               Show more <span className="visually-hidden">of your leads</span>
             </button>
@@ -308,16 +327,20 @@ function LeadList({
   )
 }
 
-/** The leads cut where the company changes: the backend keeps each one's together. */
+/**
+ * Each company's leads, in the order of its first. The backend keeps them
+ * together, but a lead whose place in the order changed between the reads of
+ * two pages can come again after another company's.
+ */
 function companiesOf(leads: Lead[]): [Lead, ...Lead[]][] {
-  const companies: [Lead, ...Lead[]][] = []
+  const companies = new Map<string, [Lead, ...Lead[]]>()
   for (const lead of leads) {
-    const last = companies.at(-1)
-    if (last !== undefined && last[0].company === lead.company) {
-      last.push(lead)
+    const others = companies.get(lead.company)
+    if (others === undefined) {
+      companies.set(lead.company, [lead])
     } else {
-      companies.push([lead])
+      others.push(lead)
     }
   }
-  return companies
+  return [...companies.values()]
 }

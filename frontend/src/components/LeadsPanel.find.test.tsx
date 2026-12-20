@@ -23,8 +23,8 @@ type Asked = LeadQuery & { offset: number }
  * The search route over `leads`, two to a page, which finds by the company
  * alone and turns the list about for any order but the best first; and the
  * marks route, which takes the lead marked off them. `fail` answers the next
- * search a 500, and `hold` keeps the next waiting until the function it gives
- * is called.
+ * request a 500, and `hold` keeps the next search waiting until the function it
+ * gives is called.
  */
 function service(leads: Lead[]) {
   let kept = leads
@@ -32,7 +32,12 @@ function service(leads: Lead[]) {
   let holding: Promise<void> | null = null
   const asked: Asked[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const fails = failing
+    failing = false
     if (init?.method === 'PUT') {
+      if (fails) {
+        return marksAnswer(500, { detail: 'down' })
+      }
       const id = Number(url.split('/').at(-1))
       const lead = kept.find(({ posting_id }) => posting_id === id)
       kept = kept.filter((other) => other !== lead)
@@ -40,8 +45,6 @@ function service(leads: Lead[]) {
     }
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
-    const fails = failing
-    failing = false
     const found = kept.filter(({ company }) => company.includes(body.company ?? ''))
     const ordered = body.sort === 'best' ? found : found.toReversed()
     const wait = holding
@@ -203,10 +206,55 @@ describe('finding a lead', () => {
     expect(titles()).toEqual([])
     expect(screen.getByRole('status')).toHaveTextContent(/^0 leads found$/)
     expect(
-      screen.getByText('No leads match. Ask for less, or clear the form to see them all.'),
+      screen.getByText(
+        'No leads match: company “Nowhere”. Ask for less, or clear the form to see them all.',
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/^No leads to show/)).not.toBeInTheDocument()
     expect(company()).toHaveValue('Nowhere')
+  })
+
+  it('says what the list shows, whatever the form holds since', async () => {
+    const { user, api } = await shown(fourJobs())
+    expect(screen.queryByText(/^Only leads that match/)).not.toBeInTheDocument()
+
+    await user.type(company(), 'Harbour{Enter}')
+    await settle()
+    expect(screen.getByText('Only leads that match: company “Harbour”.')).toBeInTheDocument()
+
+    api.fail()
+    await user.click(clear())
+    await settle()
+    await comeBack()
+
+    // The form is empty and the failure forgotten, and the list is as it was.
+    expect(company()).toHaveValue('')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+    expect(screen.getByText('Only leads that match: company “Harbour”.')).toBeInTheDocument()
+
+    await user.click(clear())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(screen.queryByText(/^Only leads that match/)).not.toBeInTheDocument()
+  })
+
+  it('says there are no leads, not that none match, when only an order was asked for', async () => {
+    const { user, api } = await shown([job(1)])
+    api.remove(1)
+
+    await user.selectOptions(within(form()).getByLabelText('Order'), 'Newest first')
+    await user.click(find())
+    await settle()
+
+    expect(screen.getByText(/^No leads to show/)).toBeInTheDocument()
+    expect(screen.queryByText(/^No leads match/)).not.toBeInTheDocument()
+  })
+
+  it('tells the Place box how a place is read', async () => {
+    await shown(fourJobs())
+
+    expect(place()).toHaveAccessibleDescription(/type NY or WA for the states\.$/)
   })
 
   it('has no form while there are no leads to find, and focus goes to the heading when it leaves', async () => {
@@ -266,6 +314,22 @@ describe('finding a lead', () => {
     expect(screen.getByText(/Each company stands where its first lead does\.$/)).toBeInTheDocument()
   })
 
+  it('keeps one heading for a company whose lead moved to a later page', async () => {
+    // The stand-in keeps the order it was given, as if Job 3 had been on the
+    // first page until its place changed between the two reads.
+    const { user } = await shown([job(1), job(2, 'Harbour Example'), job(3)])
+    await user.click(
+      within(form()).getByRole('checkbox', { name: 'Keep each company’s leads together' }),
+    )
+    await user.click(find())
+    await settle()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2'])
+    expect(screen.getAllByRole('heading', { name: 'Ottermere Example' })).toHaveLength(1)
+  })
+
   it('shows more of what was found, and puts focus on the count once all is shown', async () => {
     const { user, api } = await shown([...fourJobs(), job(5)])
     await user.type(company(), 'Ottermere{Enter}')
@@ -317,6 +381,37 @@ describe('finding a lead', () => {
     await settle()
     expect(titles()).toEqual(['Job 2', 'Job 4'])
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('says once how many were found, and not again when what follows fails', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5)])
+    const findOttermere = async () => {
+      await user.clear(company())
+      await user.type(company(), 'Ottermere{Enter}')
+      await settle()
+      expect(screen.getByRole('status')).toHaveTextContent(/^3 leads found$/)
+    }
+
+    await findOttermere()
+    api.fail()
+    await user.click(find())
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search your leads.')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await findOttermere()
+    api.fail()
+    await user.click(more())
+    await settle()
+    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    await findOttermere()
+    api.fail()
+    await user.click(screen.getByRole('button', { name: /^I applied to Job 1,/ }))
+    await settle()
+    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('says a search failed, not a refresh, when the page came back while it ran', async () => {

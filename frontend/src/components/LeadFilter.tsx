@@ -8,19 +8,11 @@ import {
   WORKPLACE_NAMES,
 } from '../api/leads.ts'
 import { ChoiceSet } from './ChoiceSet.tsx'
+import { WITHIN_CHOICES } from './leadSearchText.ts'
 import type { Choice } from './profileChoices.ts'
 import { ChoiceField, YesNoField } from './ProfileFields.tsx'
 
 const WORKPLACE_CHOICES = Object.entries(WORKPLACE_NAMES) as [Workplace, string][]
-
-// In days, as text, since a select holds nothing else.
-const WITHIN_CHOICES: readonly Choice<string>[] = [
-  ['', 'Any time'],
-  ['3', 'The last 3 days'],
-  ['7', 'The last week'],
-  ['14', 'The last 2 weeks'],
-  ['30', 'The last 30 days'],
-]
 
 const SORT_CHOICES: readonly Choice<LeadSort>[] = [
   ['best', 'Best first'],
@@ -69,7 +61,8 @@ export function LeadFilter({ onFind }: { onFind: (query: LeadQuery) => void }) {
           edit({ place })
         }}
       >
-        A city, with its suburbs, or a state or a country.
+        A city, with its suburbs, or a state or a country. New York and Washington are the
+        cities: type NY or WA for the states.
       </TextField>
       <ChoiceSet
         legend="Workplace"
