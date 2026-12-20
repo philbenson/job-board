@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilterWordsBody } from '../api/filters.ts'
-import type { Lead, LeadsBody } from '../api/leads.ts'
+import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { LeadWeightsBody } from '../api/leadWeights.ts'
 import type { Mark } from '../api/marks.ts'
 import type { SavedModelKeyBody } from '../api/modelKey.ts'
@@ -18,7 +18,8 @@ import {
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
 import { linksAnswer, openLink } from '../test/linkAnswers.ts'
-import { leadWith, marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import { listedLeadWith } from '../test/listedLeads.ts'
+import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
 import { Account } from './Account.tsx'
 
@@ -63,8 +64,8 @@ function json(
   )
 }
 
-function lead(postingId: number, title: string): Lead {
-  return leadWith({ posting_id: postingId, title })
+function lead(postingId: number, title: string): ListedLead {
+  return listedLeadWith({ posting_id: postingId, title })
 }
 
 // The interview's read names `first` as missing until the page has told it

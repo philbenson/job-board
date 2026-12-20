@@ -1,8 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EVERY_LEAD, type Lead, type LeadQuery } from '../api/leads.ts'
-import { leadWith, marksAnswer, markWith } from '../test/markAnswers.ts'
+import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../api/leads.ts'
+import { listedLeadWith } from '../test/listedLeads.ts'
+import { marksAnswer, markWith } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -26,7 +27,7 @@ type Asked = LeadQuery & { offset: number }
  * request a 500, and `hold` keeps the next search waiting until the function it
  * gives is called.
  */
-function service(leads: Lead[]) {
+function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
   let holding: Promise<void> | null = null
@@ -59,7 +60,7 @@ function service(leads: Lead[]) {
   })
   return {
     asked,
-    add: (lead: Lead) => {
+    add: (lead: ListedLead) => {
       kept = [lead, ...kept]
     },
     remove: (id: number) => {
@@ -80,12 +81,12 @@ function service(leads: Lead[]) {
   }
 }
 
-function job(posting_id: number, company = 'Ottermere Example'): Lead {
-  return leadWith({ posting_id, title: `Job ${posting_id}`, company })
+function job(posting_id: number, company = 'Ottermere Example'): ListedLead {
+  return listedLeadWith({ posting_id, title: `Job ${posting_id}`, company })
 }
 
 /** Jobs 1 and 3 at Ottermere Example, 2 and 4 at Harbour Example. */
-function fourJobs(): Lead[] {
+function fourJobs(): ListedLead[] {
   return [job(1), job(2, 'Harbour Example'), job(3), job(4, 'Harbour Example')]
 }
 
@@ -106,7 +107,7 @@ async function settle(): Promise<void> {
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 }
 
-async function shown(leads: Lead[]) {
+async function shown(leads: ListedLead[]) {
   const user = userEvent.setup()
   const api = service(leads)
   render(<LeadsPanel />)

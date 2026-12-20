@@ -869,7 +869,7 @@ export interface components {
             workplace: ("remote" | "hybrid" | "on-site") | null;
             /**
              * Rank
-             * @description The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ.
+             * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
              */
             rank: number;
         };
@@ -905,7 +905,7 @@ export interface components {
             sort: components["schemas"]["Sort"];
             /**
              * By Company
-             * @description Whether to keep each company's leads together, the company whose first lead stands highest first.
+             * @description Whether to keep each company's leads together, the company whose first lead stands highest first, so one with a starred lead before one without.
              * @default false
              */
             by_company: boolean;
@@ -948,11 +948,11 @@ export interface components {
         };
         /**
          * Leads
-         * @description A page of the leads asked for, in the order asked for, and how many there are in all.
+         * @description A page of the leads asked for, the starred ones first, and how many there are in all.
          */
         Leads: {
             /** Leads */
-            leads: components["schemas"]["Lead"][];
+            leads: components["schemas"]["ListedLead"][];
             /** Total */
             total: number;
         };
@@ -1035,6 +1035,59 @@ export interface components {
         Links: {
             /** Links */
             links: components["schemas"]["Link"][];
+        };
+        /**
+         * ListedLead
+         * @description A lead as the list shows it: with whether it is starred, which no kept lead says.
+         */
+        ListedLead: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string;
+            /** Published At */
+            published_at: string | null;
+            /** Score */
+            score: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Scored At
+             * Format: date-time
+             */
+            scored_at: string;
+            /** Fit */
+            fit: number | null;
+            /** Matches */
+            matches: string[] | null;
+            /** Gaps */
+            gaps: string[] | null;
+            /** Pay Ask */
+            pay_ask: number | null;
+            /** Posted Pay Low */
+            posted_pay_low: number | null;
+            /** Posted Pay High */
+            posted_pay_high: number | null;
+            /** Workplace */
+            workplace: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Rank
+             * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
+             */
+            rank: number;
+            /**
+             * Starred
+             * @description Whether the person starred this job, on any board. Starred leads come first.
+             */
+            starred: boolean;
         };
         /**
          * Mark

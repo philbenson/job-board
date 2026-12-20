@@ -2771,7 +2771,7 @@
             "maximum": 100.0,
             "minimum": 0.0,
             "title": "Rank",
-            "description": "The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ."
+            "description": "The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ."
           }
         },
         "type": "object",
@@ -2866,7 +2866,7 @@
           "by_company": {
             "type": "boolean",
             "title": "By Company",
-            "description": "Whether to keep each company's leads together, the company whose first lead stands highest first.",
+            "description": "Whether to keep each company's leads together, the company whose first lead stands highest first, so one with a starred lead before one without.",
             "default": false
           }
         },
@@ -2938,7 +2938,7 @@
         "properties": {
           "leads": {
             "items": {
-              "$ref": "#/components/schemas/Lead"
+              "$ref": "#/components/schemas/ListedLead"
             },
             "type": "array",
             "title": "Leads"
@@ -2954,7 +2954,7 @@
           "total"
         ],
         "title": "Leads",
-        "description": "A page of the leads asked for, in the order asked for, and how many there are in all."
+        "description": "A page of the leads asked for, the starred ones first, and how many there are in all."
       },
       "Link": {
         "properties": {
@@ -3176,6 +3176,194 @@
           "links"
         ],
         "title": "Links"
+      },
+      "ListedLead": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "scored_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scored At"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
+          },
+          "gaps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps"
+          },
+          "pay_ask": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Ask"
+          },
+          "posted_pay_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay Low"
+          },
+          "posted_pay_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay High"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "on-site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "rank": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rank",
+            "description": "The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ."
+          },
+          "starred": {
+            "type": "boolean",
+            "title": "Starred",
+            "description": "Whether the person starred this job, on any board. Starred leads come first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "location",
+          "url",
+          "source",
+          "published_at",
+          "score",
+          "reason",
+          "scored_at",
+          "fit",
+          "matches",
+          "gaps",
+          "pay_ask",
+          "posted_pay_low",
+          "posted_pay_high",
+          "workplace",
+          "rank",
+          "starred"
+        ],
+        "title": "ListedLead",
+        "description": "A lead as the list shows it: with whether it is starred, which no kept lead says."
       },
       "Mark": {
         "properties": {

@@ -2,10 +2,11 @@
 
 import asyncio
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
-from planted_leads import Planted, Reader, client_for
+from planted_leads import LATER, Planted, Reader, client_for
 from sqlalchemy import text
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
@@ -33,6 +34,13 @@ def starred(planted: Planted, reader: Reader) -> set[int]:
             text("SELECT posting_id FROM lead_stars WHERE person_id = :id"), {"id": reader.id}
         )
         return set(rows.scalars())
+
+
+async def leads(client: httpx.AsyncClient, reader: Reader) -> list[tuple[int, bool]]:
+    """Each lead of the person's and whether it is starred, in the order listed."""
+    response = await client.post("/leads/search", json={}, headers=reader.headers)
+    assert response.status_code == 200
+    return [(lead["posting_id"], lead["starred"]) for lead in response.json()["leads"]]
 
 
 def said(answer: httpx.Response) -> tuple[int, bytes]:
@@ -110,6 +118,57 @@ async def test_unstarring_a_job_takes_its_star_from_every_board(planted: Planted
         assert (await unstar(client, reader, three)).status_code == 204
 
     assert starred(planted, reader) == {another}
+
+
+async def test_a_starred_job_is_starred_whichever_boards_posting_is_shown(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    rated = planted.posting()
+    twin = planted.posting(board="example-two", source="lever")
+    other = planted.posting(title="Harbour Engineer")
+    planted.score(reader, rated, score=1)
+    planted.score(reader, other, score=5)
+
+    async with client_for(planted.database_url) as client:
+        assert await leads(client, reader) == [(other, False), (rated, False)]
+        await star(client, reader, rated)
+        assert await leads(client, reader) == [(rated, True), (other, False)]
+
+        planted.change(rated, closed_at=LATER)
+        assert await leads(client, reader) == [(twin, True), (other, False)]
+
+        await unstar(client, reader, twin)
+        assert await leads(client, reader) == [(other, False), (twin, False)]
+
+
+@pytest.mark.parametrize("body", [{"kind": "applied"}, {"kind": "passed"}])
+async def test_a_mark_leaves_the_star_and_keeps_the_lead_without_it(
+    planted: Planted, body: dict[str, Any]
+) -> None:
+    reader = planted.person()
+    starred_one, other = planted.posting(), planted.posting(title="Harbour Engineer")
+    planted.score(reader, starred_one, score=1)
+    planted.score(reader, other, score=5)
+
+    async with client_for(planted.database_url) as client:
+        await star(client, reader, starred_one)
+        made = await client.put(f"/marks/{starred_one}", json=body, headers=reader.headers)
+        assert made.status_code == 200
+        assert await leads(client, reader) == [(other, False)]
+
+        kept = await client.get("/marks", params=body, headers=reader.headers)
+        assert [one["lead"]["posting_id"] for one in kept.json()["marks"]] == [starred_one]
+        assert "starred" not in kept.json()["marks"][0]["lead"]
+        with planted.engine.connect() as connection:
+            stored = connection.execute(
+                text("SELECT lead FROM lead_marks WHERE posting_id = :id"), {"id": starred_one}
+            ).scalar_one()
+        assert "starred" not in stored
+
+        undone = await client.delete(f"/marks/{starred_one}", headers=reader.headers)
+        assert undone.status_code == 204
+        assert await leads(client, reader) == [(starred_one, True), (other, False)]
 
 
 async def test_unstarring_what_has_no_star_answers_the_same(planted: Planted) -> None:

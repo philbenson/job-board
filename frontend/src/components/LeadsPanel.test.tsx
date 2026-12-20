@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Lead, LeadsBody } from '../api/leads.ts'
+import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { Mark } from '../api/marks.ts'
 import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
@@ -49,7 +49,8 @@ const PLATFORM_LEAD = {
   posted_pay_high: 220_000,
   workplace: 'hybrid',
   rank: 87,
-} satisfies Lead
+  starred: false,
+} satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
 const STAFF_ENGINEER = {
@@ -71,7 +72,8 @@ const STAFF_ENGINEER = {
   posted_pay_high: null,
   workplace: null,
   rank: 41,
-} satisfies Lead
+  starred: false,
+} satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {
@@ -83,7 +85,7 @@ function answer(status: number, body: LeadsBody | { detail: string }): Promise<R
   )
 }
 
-function leads(...shown: Lead[]): Promise<Response> {
+function leads(...shown: ListedLead[]): Promise<Response> {
   return answer(200, { leads: shown, total: shown.length })
 }
 

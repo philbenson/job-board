@@ -433,6 +433,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "posted_pay_low": 180_000,
             "posted_pay_high": 220_000,
             "workplace": "hybrid",
+            "starred": False,
         },
         {
             "posting_id": unnamed,
@@ -452,6 +453,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "posted_pay_low": None,
             "posted_pay_high": None,
             "workplace": None,
+            "starred": False,
         },
     ]
     assert body["total"] == 2
