@@ -47,7 +47,7 @@ from job_board.duplicates import leads_of, rating_read, stars_of_job
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.lead_search import LeadSearch, companies_named, conditions, order
 from job_board.lead_weights import weights_of
-from job_board.models import Person, Posting, ProfileRow, Score
+from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
@@ -104,10 +104,17 @@ class Lead(BaseModel):
 
 
 class ListedLead(Lead):
-    """A lead as the list shows it: with whether it is starred, which no kept lead says."""
+    """A lead as the list shows it, with what is true of it now and no kept lead says."""
 
     starred: bool = Field(
         description="Whether the person starred this job, on any board. Starred leads come first."
+    )
+    quick_apply: bool | None = Field(
+        description=(
+            "Whether the application form on this posting's job board asks for at most one "
+            "written answer, and no long one. Null when the form is unknown: not read yet, not "
+            "published by the board, or not readable. The employer's own site may ask for more."
+        )
     )
 
 
@@ -154,7 +161,7 @@ def leads_statement(
     companies: list[str] | None,
     now: datetime,
 ) -> Select[*tuple[Any, ...]]:
-    """Up to MAX_LEADS of the leads asked for, each with its star and the count of all those."""
+    """Up to MAX_LEADS of the leads asked for, each with its star and form, and the count of all."""
     # One statement for the page and the count, so the two always agree. The
     # window counts every row the joins keep, before the limit cuts the page.
     mine = leads_of(person_id)
@@ -163,11 +170,13 @@ def leads_statement(
         _described(rank)
         .add_columns(
             starred.label("starred"),
+            PostingForm.quick_apply.label("quick_apply"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
+        .outerjoin(PostingForm, PostingForm.posting_id == Posting.id)  # its key: one row at most
         .where(*conditions(search, places, companies, now))
         .subquery()
     )

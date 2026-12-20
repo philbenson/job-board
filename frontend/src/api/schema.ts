@@ -1082,7 +1082,7 @@ export interface components {
         };
         /**
          * ListedLead
-         * @description A lead as the list shows it: with whether it is starred, which no kept lead says.
+         * @description A lead as the list shows it, with what is true of it now and no kept lead says.
          */
         ListedLead: {
             /** Posting Id */
@@ -1132,6 +1132,11 @@ export interface components {
              * @description Whether the person starred this job, on any board. Starred leads come first.
              */
             starred: boolean;
+            /**
+             * Quick Apply
+             * @description Whether the application form on this posting's job board asks for at most one written answer, and no long one. Null when the form is unknown: not read yet, not published by the board, or not readable. The employer's own site may ask for more.
+             */
+            quick_apply: boolean | null;
         };
         /**
          * Mark

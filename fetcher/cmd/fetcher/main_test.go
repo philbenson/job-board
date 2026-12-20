@@ -19,6 +19,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/jobicy"
 	"github.com/philbenson/job-board/fetcher/internal/lever"
+	"github.com/philbenson/job-board/fetcher/internal/settings"
 	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
@@ -28,7 +29,7 @@ func TestMain(m *testing.M) {
 }
 
 // feeds serves each source's fixture for every board but "larkspur", which
-// answers 502. One address stands in for all four, since their paths differ.
+// answers 502, and one form for every Greenhouse job. One address stands in for all four, since their paths differ.
 // Jobicy has no boards: its last page answers when the places asked for are the
 // two its test names, and 400 does otherwise, as Jobicy does for one it lacks.
 // Asked about jobs by id, it says each is still open.
@@ -55,6 +56,8 @@ func feeds(t *testing.T) sources.Clients {
 			_, _ = w.Write(body)
 		})
 	}
+	form := fixture("greenhouse/testdata/form.json")
+	mux.HandleFunc("/v1/boards/{board}/jobs/{id}", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(form) })
 	jobs := fixture("jobicy/testdata/second-page.json")
 	mux.HandleFunc("/api/jobs", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("geo") != "usa,canada" {
@@ -142,6 +145,33 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 	}
 	if !slices.Equal(reported, want) {
 		t.Errorf("reported:\n%s\nwant:\n%s", strings.Join(reported, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Only sources that publish their application forms are asked for them, and
+// internal/sources says which: with none there, this has nothing to check.
+func TestReadsTheFormsOfTheSourcesThatPublishThemAfterTheBoards(t *testing.T) {
+	clients := feeds(t)
+	var publish []string
+	for _, source := range clients.Configured(settings.Settings{}) {
+		if source.Forms != nil {
+			publish = append(publish, source.Name)
+		}
+	}
+	if len(publish) == 0 {
+		t.Skip("no source has a reader of forms")
+	}
+	var stderr bytes.Buffer
+	code := execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere", "LEVER_BOARDS": "ferry", "ASHBY_BOARDS": "quillfeather",
+	}), &stderr, clients)
+
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	last := lines[len(lines)-1]
+	if code != 0 || !slices.Equal(publish, []string{"greenhouse"}) ||
+		!strings.HasSuffix(last, `msg="forms read" source=greenhouse read=3 unknown=0 failed=0 left=0`) {
+		t.Errorf("exit code %d with forms read from %q, want 0 and greenhouse's three forms read last; standard error:\n%s",
+			code, publish, &stderr)
 	}
 }
 
@@ -287,10 +317,9 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 	// A schema of its own stands in for each database.
 	cases := []struct{ name, schema, tables string }{
 		{"nobody migrated it", "unmigrated", ""},
-		{"its tables are from before the newest column", "outdated", `
+		{"it is from before the newest table", "outdated", `
 			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
-			CREATE TABLE outdated.postings (LIKE public.postings);
-			ALTER TABLE outdated.postings DROP COLUMN expires_at`},
+			CREATE TABLE outdated.postings (LIKE public.postings)`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

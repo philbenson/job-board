@@ -42,17 +42,14 @@ func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 // writes, which the backend's migrations create.
 var ErrNotMigrated = errors.New("the database is not migrated")
 
-// CheckMigrated returns ErrNotMigrated unless the database has both tables the
-// fetcher writes and the newest column it writes, so an unmigrated database, or
-// one a migration behind, stops the run before any board is tried. The
-// migrations are one line, so the newest stands for all before it: a change that
-// makes the fetcher read or write a newer table or column names that one here.
+// CheckMigrated returns ErrNotMigrated unless the database has the newest table
+// the fetcher writes, so an unmigrated database, or one a migration behind, stops
+// the run before any board is tried. The migrations are one line, so the newest
+// stands for all before it: a change that makes the fetcher read or write a newer
+// table or column names that one here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
-	err := s.conn.QueryRow(ctx, `
-		SELECT to_regclass('fetch_runs') IS NOT NULL AND EXISTS (
-			SELECT FROM pg_attribute
-			WHERE attrelid = to_regclass('postings') AND attname = 'expires_at' AND NOT attisdropped)`).Scan(&migrated)
+	err := s.conn.QueryRow(ctx, `SELECT to_regclass('posting_forms') IS NOT NULL`).Scan(&migrated)
 	if err != nil {
 		return err
 	}
@@ -88,13 +85,13 @@ func (s *Store) Close(ctx context.Context) error {
 // "FETC".
 const boardLockClass int32 = 0x46455443
 
-// ErrLocked: another session holds the board's lock, so another run is
-// fetching it.
-var ErrLocked = errors.New("another run holds the board's lock")
+// ErrLocked: another session holds the lock, so another run is fetching the
+// board, or reading forms.
+var ErrLocked = errors.New("another run holds the lock")
 
-// errLockLost: the connection that took the board's lock has closed, and the
-// lock went with it.
-var errLockLost = errors.New("the connection holding the board's lock has closed")
+// errLockLost: the connection that took the lock has closed, and the lock went
+// with it.
+var errLockLost = errors.New("the connection holding the lock has closed")
 
 // BoardLock is one board's advisory lock, held by the session that took it.
 type BoardLock struct {

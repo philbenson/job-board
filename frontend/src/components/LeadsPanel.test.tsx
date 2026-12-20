@@ -50,6 +50,7 @@ const PLATFORM_LEAD = {
   workplace: 'hybrid',
   rank: 87,
   starred: false,
+  quick_apply: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -73,6 +74,7 @@ const STAFF_ENGINEER = {
   workplace: null,
   rank: 41,
   starred: false,
+  quick_apply: null,
 } satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -286,9 +288,30 @@ describe('LeadsPanel', () => {
       'Score 4 out of 5 · Overall 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
+      'Form unknown',
       'I applied Pass ☆ Star',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'tags a lead that is quick to apply to, and tells a screen reader why',
+      true,
+      'Quick apply, at most one short written answer',
+    ],
+    ['says when the form is unknown', null, 'Form unknown'],
+    ['says nothing of a form that asks for more', false, undefined],
+  ])('%s', async (_case, quick, words) => {
+    service(() => leads({ ...PLATFORM_LEAD, quick_apply: quick }))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+
+    const lines = [...(item as HTMLElement).children].map((line) => line.textContent)
+    expect(lines.filter((line) => /\b(apply|form)\b/i.test(line))).toEqual(
+      words === undefined ? [] : [words],
+    )
   })
 
   it('credits Jobicy, with a link to the job there, and names no other source', async () => {

@@ -65,6 +65,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     reader = planted.person()
     marked, left = planted.posting(), planted.posting(title="Harbour Engineer")
     planted.score(reader, marked, score=5, reason="Right on target.")
+    planted.form(marked, 0, 0)
     planted.score(reader, left)
     other_kind = "passed" if body["kind"] == "applied" else "applied"
 
@@ -82,8 +83,9 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         assert await leads(client, reader) == [marked, left]
         assert await marks(client, reader, body["kind"]) == {"marks": [], "total": 0}
 
-    # The list says of each lead whether it is starred; a kept lead does not.
+    # What the list alone says of a lead, and a kept lead does not.
     assert before.pop("starred") is False
+    assert before.pop("quick_apply") is True
     assert listed == {"marks": [made.json()], "total": 1}
     assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
     assert made.json() == {

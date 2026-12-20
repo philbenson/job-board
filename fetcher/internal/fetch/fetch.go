@@ -1,5 +1,5 @@
 // Package fetch is one whole run of the fetcher, from its settings to its last
-// board. The command and the scheduled function both call it, so a run does
+// application form. The command and the scheduled function both call it, so a run does
 // the same whichever starts it.
 package fetch
 
@@ -26,14 +26,15 @@ import (
 //     or its source is not one the fetcher knows;
 //   - the database failed, or the run was interrupted, on the way.
 //
-// Two things are no failure: a linked board that gives no usable answer, and a
-// board left alone because its source was asked too recently. Any other error
-// means no board was tried.
+// Three things are no failure: a linked board that gives no usable answer, a
+// board left alone because its source was asked too recently, and an application
+// form left unread, whatever the source answered and however the run ended. Any
+// other error means no board was tried.
 var ErrBoardFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
 // Once reads the settings through getenv, then fetches every configured board
 // and every board only a pasted link names, once, with one line per board on
-// logs.
+// logs, and then reads the application forms that are due.
 //
 // Invariant: no error it returns carries the database's address, a server's
 // message or a posting's text, so any of them can be printed or reported.

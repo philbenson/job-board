@@ -13,6 +13,20 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
+// No other source documents a public address for a job's application form. To
+// stop reading forms, take Greenhouse's reader out and expect none here.
+func TestAsksOnlyGreenhouseForApplicationForms(t *testing.T) {
+	var readers []string
+	for _, source := range (Clients{}).Configured(settings.Settings{}) {
+		if source.Forms != nil {
+			readers = append(readers, source.Name)
+		}
+	}
+	if want := []string{"greenhouse"}; !slices.Equal(readers, want) {
+		t.Errorf("sources with a reader of forms: %q, want %q", readers, want)
+	}
+}
+
 func TestMain(m *testing.M) {
 	testdb.Main(m)
 }

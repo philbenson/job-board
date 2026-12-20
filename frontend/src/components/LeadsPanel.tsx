@@ -329,6 +329,7 @@ function LeadList({
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
         <LeadRating lead={lead} />
+        <LeadForm quick={lead.quick_apply} />
         {children(lead)}
       </li>
     ))
@@ -364,6 +365,25 @@ function LeadList({
         <ol aria-label={`Your leads, ${name}`}>{items(leads, 'h3')}</ol>
       )}
     </>
+  )
+}
+
+/**
+ * What applying asks for, as far as the job board's own form tells. Null is an
+ * unknown form, which is said, so that it is told apart from one that asks for
+ * more, of which nothing is said.
+ */
+function LeadForm({ quick }: { quick: boolean | null }) {
+  if (quick === null) {
+    return <p>Form unknown</p>
+  }
+  return (
+    quick && (
+      <p>
+        <span className="tag">Quick apply</span>
+        <span className="visually-hidden">, at most one short written answer</span>
+      </p>
+    )
   )
 }
 

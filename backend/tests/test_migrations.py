@@ -25,6 +25,7 @@ HEAD_TABLES = [
     "model_keys",
     "pasted_links",
     "people",
+    "posting_forms",
     "postings",
     "profiles",
     "resumes",
@@ -34,8 +35,11 @@ HEAD_TABLES = [
 # each named by the models' naming convention.
 FETCHER_CONSTRAINTS = [
     "ck_fetch_runs_outcome",
+    "ck_posting_forms_counted_together",
+    "ck_posting_forms_long_among_written",
     "ck_postings_workplace",
     "pk_fetch_runs",
+    "pk_posting_forms",
     "pk_postings",
     "uq_postings_source_board_external_id",
 ]
@@ -82,7 +86,8 @@ def fetcher_constraints(database_url: str) -> list[str]:
     return query(
         database_url,
         "SELECT conname FROM pg_constraint "
-        "WHERE conrelid IN ('postings'::regclass, 'fetch_runs'::regclass) "
+        "WHERE conrelid IN "
+        "('postings'::regclass, 'fetch_runs'::regclass, 'posting_forms'::regclass) "
         "AND contype IN ('p', 'u', 'c') ORDER BY 1",
     )
 
