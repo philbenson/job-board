@@ -246,6 +246,33 @@ func TestThreeFailuresInARowEndASourcesForms(t *testing.T) {
 	}
 }
 
+func TestFormsThatFailEveryDayDoNotKeepAnotherFromBeingRead(t *testing.T) {
+	h := withForms(t)
+	h.open(t, "greenhouse", 4)
+	exec := func(statement string) {
+		t.Helper()
+		if _, err := h.conn.Exec(context.Background(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The oldest was read as a short form, and its job has changed since.
+	exec(`INSERT INTO posting_forms (posting_id, asked_at, read_for, written_answers, long_answers)
+		SELECT id, now() - interval '2 days', '2026-10-01', 0, 0 FROM postings WHERE external_id = '4'`)
+	forms := &reader{answer: func(_ context.Context, id string) (*form.Counts, error) {
+		if id != "4" {
+			return nil, feed.ErrTooLarge
+		}
+		return &form.Counts{Written: 5, Long: 5}, nil
+	}}
+
+	for range 2 {
+		h.runner.Boards(context.Background(), Source{Name: "greenhouse", Forms: forms})
+		exec("UPDATE posting_forms SET asked_at = asked_at - interval '1 day'")
+	}
+
+	h.expectForms(t, "1 asked - -", "2 asked - -", "3 asked - -", "4 read 5 5")
+}
+
 func TestARunAsksForThreeHundredFormsAndLeavesTheRest(t *testing.T) {
 	h := withForms(t)
 	h.open(t, "greenhouse", 302)

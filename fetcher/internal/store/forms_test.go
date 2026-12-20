@@ -133,7 +133,7 @@ func TestAFormIsDueWhenNeverAskedForOrOnceADayWhileTheJobHasChangedSince(t *test
 	}
 }
 
-func TestFormsNeverAskedForComeFirstThenRatedJobsThenTheNewest(t *testing.T) {
+func TestFormsGoByWhenTheyWereLastAskedForThenRatedJobsThenTheNewest(t *testing.T) {
 	f := newForms(t)
 	// Seen in an order no part of the answer repeats.
 	f.posting(t, "greenhouse", "asked-old", 50)
@@ -143,9 +143,10 @@ func TestFormsNeverAskedForComeFirstThenRatedJobsThenTheNewest(t *testing.T) {
 	f.posting(t, "greenhouse", "old-rated", 90)
 	f.posting(t, "greenhouse", "rated", 80)
 	f.posting(t, "greenhouse", "old", 70)
-	for _, id := range []string{"asked-old", "asked-rated"} {
-		f.asked(t, id, 40, "")
-	}
+	f.posting(t, "greenhouse", "asked-yesterday", 3)
+	f.asked(t, "asked-old", 48, "")
+	f.asked(t, "asked-rated", 24, "")
+	f.asked(t, "asked-yesterday", 30, "")
 	for _, id := range []string{"asked-rated", "old-rated", "rated"} {
 		f.rated(t, id, "scored")
 	}
@@ -154,7 +155,7 @@ func TestFormsNeverAskedForComeFirstThenRatedJobsThenTheNewest(t *testing.T) {
 	f.exec(t, "UPDATE postings SET first_seen_at = (SELECT first_seen_at FROM postings WHERE external_id = 'new') "+
 		"WHERE external_id = 'unreadable-rating'")
 
-	want := []string{"rated", "old-rated", "new", "unreadable-rating", "old", "asked-rated", "asked-old"}
+	want := []string{"rated", "old-rated", "new", "unreadable-rating", "old", "asked-old", "asked-yesterday", "asked-rated"}
 	if due := f.due(t); !slices.Equal(due, want) {
 		t.Errorf("due in the order %q, want %q", due, want)
 	}

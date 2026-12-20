@@ -69,9 +69,10 @@ type DueForm struct {
 // and asked for once a day at most: 20 hours and not 24, so that a run starting a
 // little earlier than yesterday's is not a day late.
 //
-// The forms never asked for come first, then those of postings some person has a
-// rating for, which are the ones a list shows, then the newest. The id makes the
-// order total.
+// The forms never asked for come first, then the one last asked for longest ago,
+// so forms that fail every day cannot keep the others from their turn. Among those
+// never asked for, the postings some person has a rating for go first, which are
+// the ones a list shows, then the newest. The id makes the order total.
 func (s *Store) DueForms(ctx context.Context, lock *FormsLock, sources []string) ([]DueForm, error) {
 	if s.lost(lock) {
 		return nil, errLockLost
@@ -82,7 +83,7 @@ func (s *Store) DueForms(ctx context.Context, lock *FormsLock, sources []string)
 		WHERE closed_at IS NULL AND source = ANY ($1::text[])
 		  AND (form.posting_id IS NULL
 		       OR (asked_at < now() - interval '20 hours' AND read_for IS DISTINCT FROM source_updated_at))
-		ORDER BY form.posting_id IS NOT NULL,
+		ORDER BY form.asked_at NULLS FIRST,
 		         postings.id NOT IN (SELECT posting_id FROM scores WHERE outcome = 'scored'),
 		         first_seen_at DESC, postings.id`, sources)
 	if err != nil {
