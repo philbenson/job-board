@@ -15,7 +15,8 @@ import (
 const maxFormBytes = 1 << 20
 
 // fieldKinds are the kinds of field the API's documentation names. Any other is
-// form.Unknown, the zero value.
+// form.Unknown, the zero value. A change here reaches a form already stored only
+// with a revision that empties posting_forms, as package form says.
 var fieldKinds = map[string]form.Field{
 	"input_text":                form.ShortText,
 	"textarea":                  form.LongText,

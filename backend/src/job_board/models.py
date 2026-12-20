@@ -229,7 +229,7 @@ class PostingForm(Base):
     long_answers: Mapped[int | None] = mapped_column(SmallInteger)  # of the written ones
     # Not stored: worked out where it is read, and null when the form is unknown.
     # One short answer, such as how the person heard of the job, can be typed on
-    # the spot. A second, or one that asks for a paragraph, has to be thought out.
+    # the spot. A second, or one that asks for a paragraph or a file, has to be thought out.
     quick_apply: Mapped[bool | None] = column_property(
         and_(written_answers <= 1, long_answers == 0)
     )

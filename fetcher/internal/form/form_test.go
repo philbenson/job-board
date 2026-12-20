@@ -20,7 +20,7 @@ func opening() []Question {
 	}
 }
 
-func TestCountsTheRequiredQuestionsThatOnlyTypingAnswers(t *testing.T) {
+func TestCountsTheRequiredQuestionsThatHaveToBeWritten(t *testing.T) {
 	cases := []struct {
 		name  string
 		added []Question
@@ -32,9 +32,16 @@ func TestCountsTheRequiredQuestionsThatOnlyTypingAnswers(t *testing.T) {
 		{"an optional long box", []Question{optional("Why otters?", LongText)}, Counts{}},
 		{"a one-line box and a long box in one question",
 			[]Question{asked("Why otters?", ShortText, LongText)}, Counts{Written: 1, Long: 1}},
-		{"a long box or a file", []Question{asked("Share some work", File, LongText)}, Counts{}},
+		{"a long box or a file", []Question{asked("Share some work", File, LongText)}, Counts{Written: 1, Long: 1}},
+		{"a one-line box or a file", []Question{asked("Share some work", File, ShortText)}, Counts{Written: 1, Long: 1}},
 		{"a one-line box or a choice", []Question{asked("How did you hear of us?", Choice, ShortText)}, Counts{}},
-		{"a file alone", []Question{asked("Writing sample", File)}, Counts{}},
+		{"a file alone", []Question{asked("Writing sample", File)}, Counts{Written: 1, Long: 1}},
+		{"a file whose label says nothing of it", []Question{asked("Upload a file", File)}, Counts{Written: 1, Long: 1}},
+		{"an optional file", []Question{optional("Writing sample", File)}, Counts{}},
+		{"a file or a choice", []Question{asked("Writing sample", File, Choice)}, Counts{}},
+		{"a hidden field beside a file", []Question{asked("Writing sample", Hidden, File)}, Counts{Written: 1, Long: 1}},
+		{"a resume and a cover letter, each a file",
+			[]Question{asked("Attach your resume (PDF)", File), asked("Cover Letter", File, LongText)}, Counts{}},
 		{"a choice alone", []Question{asked("Can you lift an otter?", Choice)}, Counts{}},
 		{"a hidden field alone", []Question{asked("Campaign", Hidden)}, Counts{}},
 		{"a hidden field beside a long box", []Question{asked("Why otters?", Hidden, LongText)}, Counts{Written: 1, Long: 1}},
@@ -80,6 +87,8 @@ func TestALabelMadeOnlyOfContactWordsIsNotAWrittenAnswer(t *testing.T) {
 		"First Name", "Preferred first name", "What is your full legal name?", "Surname *",
 		"Email", "E-mail address", "Please enter your phone number", "Mobile",
 		"City and state", "Zip/Postal Code", "Your home address", "Country", "Location",
+		"Country code", "Area code", "Phone number and area code", "Profile URL", "Link to your profile",
+		"Current location", "Personal email", "Upload your CV (PDF, DOC or DOCX)", "Please attach a cover letter",
 		"LinkedIn profile URL", "LinkedIn Profile", "GitHub", "Website", "Link to your portfolio",
 		"Resume", "Your résumé", "CV", "Cover Letter", "PLEASE ENTER YOUR CITY",
 	} {
@@ -94,6 +103,9 @@ func TestOneOtherWordMakesALabelAWrittenAnswer(t *testing.T) {
 		"Name a project you are proud of", "Describe your last address book", "Link to work you admire, and why",
 		"How do you pronounce your name?", "Name of your current employer", "State your salary expectations",
 		"Why this city?", "Email we should never send", "Cover letter in verse",
+		"Profile", "Personal profile", "Please provide your personal profile", "Personal letter", "Please provide a letter",
+		"What is the current state of your code?", "Upload your code (zip)", "Attach a zip file of your code",
+		"What is your area?", "Upload a file", "Attached PDF",
 		"Vorname", "名前", "", "  ", "Please", "What is your?", "*",
 	} {
 		if got := Count([]Question{asked(label, ShortText)}); got == nil || *got != (Counts{Written: 1}) {

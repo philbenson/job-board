@@ -1,21 +1,29 @@
 // Package form counts the written answers a job's application form asks for. It
 // knows no source: each source's reader puts its form in the terms here.
 //
-// A written answer is a required question that only typing answers: every field
-// of it a person sees is a box for text. One that also takes a file or a choice
-// is not, so a resume or a cover letter, which take a file or text, never is. A
-// written answer is long when it has a box of several lines, which is the form's
-// own difference and not a guess from its wording.
+// A written answer is a required question that a person has to write the answer
+// to: every field of it they see is a box for text or takes a file. One that also
+// takes a choice is not. A written answer is long when it has a box of several
+// lines, which is the form's own difference and not a guess from its wording, or
+// when it takes a file, whatever box stands beside it: a writing sample or a case
+// study is more work than a paragraph.
 //
 // A question that asks for a name, a contact detail, an address, a link, a
-// resume or a cover letter is not one either, whichever box it has. The label
-// alone decides that, and only when every word of it is known: see contactWords.
-// So the count errs high: a label in another language, or with one word the
-// lists lack, counts as a written answer. That can hide that a form is short,
-// and is never what makes a long one look short.
+// resume or a cover letter is not one, whether it has a box or takes a file. The
+// label alone decides that, and only when every word of it is known: see
+// contactWords. So the count errs high: a label in another language, or with one
+// word the lists lack, counts as a written answer, which can hide that a form is
+// short. It errs low only for a label made of known words alone that asks for
+// writing all the same, such as "What is the current state of your portfolio?"
+//
+// No stored count changes with the rule. A form is read again only when its job
+// changes, so a change here, to a word or to a kind of field a source's reader
+// knows, comes with a database revision that empties posting_forms. Every form is
+// then due again.
 package form
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -65,11 +73,11 @@ func Count(questions []Question) *Counts {
 		switch {
 		case len(has) == 0 || has[Unknown]:
 			return nil
-		case has[File] || has[Choice] || !has[ShortText] && !has[LongText] || asksForContact(question.Label):
+		case has[Choice] || !has[ShortText] && !has[LongText] && !has[File] || asksForContact(question.Label):
 			continue
 		}
 		counts.Written++
-		if has[LongText] {
+		if has[LongText] || has[File] {
 			counts.Long++
 		}
 	}
@@ -83,16 +91,31 @@ func Count(questions []Question) *Counts {
 // you are proud of" has four words that are in neither.
 //
 // Add a word only if the questions that can be made of it and the others here
-// still ask for nothing to be written.
+// still ask for nothing to be written. One that asks for nothing only in some
+// company goes in knownWith too. Either way the stored counts have to go: see the
+// package's comment.
 var (
 	contactWords = words(`
 		name names first last middle full legal preferred given family surname nickname
 		email mail phone telephone mobile cell number contact
-		address street city town state province region county country zip postal postcode code location
+		address street city town state province region county country zip postal postcode area code location
 		link links url urls website site web page profile portfolio linkedin github gitlab
 		resume résumé cv cover letter`)
-	smallWords = words(`your you please the a an to and or of is what enter provide current home personal e`)
+	smallWords = words(`your you please the a an to and or of is what enter provide current home personal e
+		upload attach attached file pdf doc docx`)
 )
+
+// knownWith are the contact words that are known only in a label that also says
+// one of these, its words side by side. "Cover letter" asks for nothing to be
+// written and "Personal letter" does, as "LinkedIn profile" and "Personal
+// profile" do. A code has to follow its word at once, since "Upload your code
+// (zip)" asks for a program.
+var knownWith = map[string][]string{
+	"letter":  {"cover letter"},
+	"code":    {"zip code", "postal code", "country code", "area code"},
+	"area":    {"area code"},
+	"profile": {"linkedin", "github", "gitlab", "link", "links", "url", "urls", "website"},
+}
 
 func words(list string) map[string]bool {
 	set := map[string]bool{}
@@ -103,11 +126,18 @@ func words(list string) map[string]bool {
 }
 
 func asksForContact(label string) bool {
-	contact := false
-	for _, word := range strings.FieldsFunc(strings.ToLower(label), func(r rune) bool {
+	said := strings.FieldsFunc(strings.ToLower(label), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	}) {
+	})
+	whole := " " + strings.Join(said, " ") + " "
+	contact := false
+	for _, word := range said {
 		if !contactWords[word] && !smallWords[word] {
+			return false
+		}
+		if company, limited := knownWith[word]; limited && !slices.ContainsFunc(company, func(with string) bool {
+			return strings.Contains(whole, " "+with+" ")
+		}) {
 			return false
 		}
 		contact = contact || contactWords[word]
