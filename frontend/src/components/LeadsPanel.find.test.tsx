@@ -1,8 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EVERY_LEAD, type Lead, type LeadQuery } from '../api/leads.ts'
-import { leadWith, marksAnswer, markWith } from '../test/markAnswers.ts'
+import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../api/leads.ts'
+import { listedLeadWith } from '../test/listedLeads.ts'
+import { marksAnswer, markWith } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -21,19 +22,31 @@ type Asked = LeadQuery & { offset: number }
 
 /**
  * The search route over `leads`, two to a page, which finds by the company
- * alone and turns the list about for any order but the best first; and the
- * marks route, which takes the lead marked off them. `fail` answers the next
- * request a 500, and `hold` keeps the next search waiting until the function it
- * gives is called.
+ * alone, turns the list about for any order but the best first, and puts the
+ * starred leads first; the marks route, which takes the lead marked off them;
+ * and the stars route. `fail` answers the next request a 500, `lose` has the
+ * next star changed but its answer lost, and `hold` keeps the next search
+ * waiting until the function it gives is called.
  */
-function service(leads: Lead[]) {
+function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
+  let losing = false
   let holding: Promise<void> | null = null
   const asked: Asked[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const fails = failing
     failing = false
+    if (url.startsWith('/api/stars/')) {
+      const id = Number(url.split('/').at(-1))
+      const starred = init?.method === 'PUT'
+      kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
+      if (losing) {
+        losing = false
+        throw new TypeError('the answer was lost')
+      }
+      return new Response(null, { status: 204 })
+    }
     if (init?.method === 'PUT') {
       if (fails) {
         return marksAnswer(500, { detail: 'down' })
@@ -46,7 +59,9 @@ function service(leads: Lead[]) {
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
     const found = kept.filter(({ company }) => company.includes(body.company ?? ''))
-    const ordered = body.sort === 'best' ? found : found.toReversed()
+    const ordered = (body.sort === 'best' ? found : found.toReversed()).toSorted(
+      (one, other) => Number(other.starred) - Number(one.starred),
+    )
     const wait = holding
     holding = null
     await wait
@@ -59,7 +74,7 @@ function service(leads: Lead[]) {
   })
   return {
     asked,
-    add: (lead: Lead) => {
+    add: (lead: ListedLead) => {
       kept = [lead, ...kept]
     },
     remove: (id: number) => {
@@ -67,6 +82,9 @@ function service(leads: Lead[]) {
     },
     fail: () => {
       failing = true
+    },
+    lose: () => {
+      losing = true
     },
     hold: () => {
       let go: () => void = () => {}
@@ -80,12 +98,12 @@ function service(leads: Lead[]) {
   }
 }
 
-function job(posting_id: number, company = 'Ottermere Example'): Lead {
-  return leadWith({ posting_id, title: `Job ${posting_id}`, company })
+function job(posting_id: number, company = 'Ottermere Example'): ListedLead {
+  return listedLeadWith({ posting_id, title: `Job ${posting_id}`, company })
 }
 
 /** Jobs 1 and 3 at Ottermere Example, 2 and 4 at Harbour Example. */
-function fourJobs(): Lead[] {
+function fourJobs(): ListedLead[] {
   return [job(1), job(2, 'Harbour Example'), job(3), job(4, 'Harbour Example')]
 }
 
@@ -100,13 +118,14 @@ const find = () => within(form()).getByRole('button', { name: 'Find leads' })
 const clear = () => within(form()).getByRole('button', { name: 'Clear what to find' })
 const more = () => screen.getByRole('button', { name: 'Show more of your leads' })
 const heading = () => screen.getByRole('heading', { level: 2, name: 'Your leads' })
+const star = (title: string) => screen.getByRole('button', { name: `Star ${title}, Remote` })
 
 // Lets settled requests reach the component before the page is read.
 async function settle(): Promise<void> {
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 }
 
-async function shown(leads: Lead[]) {
+async function shown(leads: ListedLead[]) {
   const user = userEvent.setup()
   const api = service(leads)
   render(<LeadsPanel />)
@@ -257,6 +276,14 @@ describe('finding a lead', () => {
     expect(place()).toHaveAccessibleDescription(/type NY or WA for the states\.$/)
   })
 
+  it('says that a lead with no date or no pay comes last unless it is starred', async () => {
+    await shown(fourJobs())
+
+    expect(form()).toHaveTextContent(
+      'One that gives no date or no pay comes last when the order goes by it, unless you starred it.',
+    )
+  })
+
   it('has no form while there are no leads to find, and focus goes to the heading when it leaves', async () => {
     const { user, api } = await shown([job(1)])
     api.remove(1)
@@ -270,9 +297,9 @@ describe('finding a lead', () => {
   })
 
   it.each([
-    ['Best first', 'Your leads, best first', /^The order follows your weights/],
-    ['Newest first', 'Your leads, newest first', /^The order goes by the date/],
-    ['Highest posted pay first', 'Your leads, highest posted pay first', /^The order goes by the most/],
+    ['Best first', 'Your leads, best first', /^Starred leads come first\. The order follows your weights/],
+    ['Newest first', 'Your leads, newest first', /^Starred leads come first\. The order goes by the date/],
+    ['Highest posted pay first', 'Your leads, highest posted pay first', /^Starred leads come first\. The order goes by the most/],
   ])('names the list by its order, and says what it goes by: %s', async (order, name, note) => {
     const { user } = await shown(fourJobs())
 
@@ -282,7 +309,7 @@ describe('finding a lead', () => {
 
     expect(screen.getByRole('list', { name })).toBeInTheDocument()
     expect(screen.getByText(note)).toBeInTheDocument()
-    expect(screen.getAllByText(/^The order /)).toHaveLength(1)
+    expect(screen.getAllByText(/The order /)).toHaveLength(1)
   })
 
   it("keeps each company's leads under its name, over every page, when asked", async () => {
@@ -495,5 +522,112 @@ describe('marking a lead while more are to be read', () => {
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent(/^3 leads found$/)
+  })
+})
+
+describe('starring a lead while more are to be read', () => {
+  it('reads the list from its start on Show more, so the lead a star was taken from is not missed', async () => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+
+    await user.click(star('Job 5, Ottermere Example'))
+    await settle()
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+    await user.click(more())
+    await settle()
+
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 0, 2])
+    expect(titles()).toEqual(['Job 4', 'Job 3', 'Job 2', 'Job 1'])
+    expect(screen.getByText('Showing 4 of 5.')).toBeInTheDocument()
+  })
+
+  it('misses none either when the star was taken away but the answer was lost', async () => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    api.lose()
+
+    await user.click(star('Job 5, Ottermere Example'))
+    await settle()
+    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 4', 'Job 3', 'Job 2', 'Job 1'])
+  })
+
+  it('puts a lead starred first when the list next loads', async () => {
+    const { user } = await shown(fourJobs())
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
+  })
+})
+
+describe('a list that loads after a lead was starred', () => {
+  it('keeps the reason being typed for another lead of the company, and the focus on the star', async () => {
+    const { user } = await shown([job(1), job(2)])
+    await user.click(
+      within(form()).getByRole('checkbox', { name: 'Keep each company’s leads together' }),
+    )
+    await user.click(find())
+    await settle()
+    const why = { name: 'Why pass? (optional)' }
+    await user.click(
+      screen.getByRole('button', { name: 'Pass on Job 1, Ottermere Example, Remote' }),
+    )
+    await user.type(screen.getByRole('textbox', why), 'Too far.')
+    await user.click(star('Job 2, Ottermere Example'))
+    await settle()
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(screen.getByRole('textbox', why)).toHaveValue('Too far.')
+    expect(star('Job 2, Ottermere Example')).toHaveFocus()
+  })
+
+  it('no longer says that the lead will move up', async () => {
+    const { user } = await shown(fourJobs())
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Starred\./)
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says how many a search found when the lead was starred while it ran', async () => {
+    const { user, api } = await shown(fourJobs())
+    const go = api.hold()
+    await user.type(company(), 'Harbour')
+    await user.click(find())
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 leads found$/)
+  })
+
+  it.each([
+    ['Star removed', () => star('Job 1, Ottermere Example')],
+    [
+      'Saved',
+      () => screen.getByRole('button', { name: 'I applied to Job 1, Ottermere Example, Remote' }),
+    ],
+  ])('still says what stays true: %s', async (said, button) => {
+    const { user } = await shown([{ ...job(1), starred: true }, job(2)])
+    await user.click(button())
+    await settle()
+
+    await comeBack()
+
+    expect(screen.getByRole('status')).toHaveTextContent(said)
   })
 })

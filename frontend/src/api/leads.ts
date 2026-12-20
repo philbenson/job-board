@@ -8,14 +8,17 @@ import {
   orNull,
   wholeFrom,
 } from './checks.ts'
-import type { paths } from './schema.ts'
+import type { components, paths } from './schema.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
 export type LeadsBody =
   paths['/leads/search']['post']['responses'][200]['content']['application/json']
 
-/** One open posting scored for the signed-in person. */
-export type Lead = LeadsBody['leads'][number]
+/** One posting scored for the signed-in person, as the list or a mark gives it. */
+export type Lead = components['schemas']['Lead']
+
+/** A lead on the list, open, which also says whether the person starred it. */
+export type ListedLead = LeadsBody['leads'][number]
 
 /** Where a posting says the work is done. */
 export type Workplace = NonNullable<Lead['workplace']>
@@ -45,7 +48,7 @@ export const EVERY_LEAD: LeadQuery = {
 export const MAX_SEARCH_LENGTH = 100
 
 /** Some of the leads a query finds, and how many it finds in all. */
-export type LeadsPage = { items: Lead[]; total: number }
+export type LeadsPage = { items: ListedLead[]; total: number }
 
 // The top of the backend's scale for a rank.
 const HIGHEST_RANK = 100
@@ -83,6 +86,11 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   rank: wholeFrom(0, HIGHEST_RANK),
 }
 
+// What the list says of a lead beyond what a mark keeps, in the same way.
+const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
+  starred: (value) => typeof value === 'boolean',
+}
+
 /**
  * The signed-in person's leads that `query` finds, in the order it asks for,
  * from the `offset`-th on. What is looked for goes in the body and never in
@@ -112,7 +120,7 @@ export async function readLeads(
     const body = fieldsOf<LeadsBody>(await response.json())
     const leads = body?.leads
     const total = body?.total
-    if (!Array.isArray(leads) || !leads.every(isLead)) {
+    if (!Array.isArray(leads) || !leads.every(isListedLead)) {
       return 'unavailable'
     }
     return Number.isInteger(total) && (total as number) >= leads.length
@@ -131,6 +139,16 @@ export function isLead(value: unknown): value is Lead {
   const fields = value as Partial<Record<keyof Lead, unknown>>
   return Object.entries(LEAD_FIELDS).every(([name, check]) =>
     check(fields[name as keyof Lead]),
+  )
+}
+
+function isListedLead(value: unknown): value is ListedLead {
+  const fields = fieldsOf<ListedLead>(value)
+  return (
+    isLead(value) &&
+    Object.entries(LISTED_FIELDS).every(([name, check]) =>
+      check(fields?.[name as keyof typeof LISTED_FIELDS]),
+    )
   )
 }
 

@@ -593,6 +593,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stars/{posting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Star
+         * @description Star one of the person's leads, open or closed, which then stands above their others.
+         */
+        put: operations["star_stars__posting_id__put"];
+        post?: never;
+        /**
+         * Unstar
+         * @description Take the person's star off a posting's job, on every board; the same answer with none.
+         */
+        delete: operations["unstar_stars__posting_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -845,7 +869,7 @@ export interface components {
             workplace: ("remote" | "hybrid" | "on-site") | null;
             /**
              * Rank
-             * @description The weighted share of the four parts the leads are ordered by, rounded: two leads that show one rank may still differ.
+             * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
              */
             rank: number;
         };
@@ -881,7 +905,7 @@ export interface components {
             sort: components["schemas"]["Sort"];
             /**
              * By Company
-             * @description Whether to keep each company's leads together, the company whose first lead stands highest first.
+             * @description Whether to keep each company's leads together, the company whose first lead stands highest first, so one with a starred lead before one without.
              * @default false
              */
             by_company: boolean;
@@ -924,11 +948,11 @@ export interface components {
         };
         /**
          * Leads
-         * @description A page of the leads asked for, in the order asked for, and how many there are in all.
+         * @description A page of the leads asked for, the starred ones first, and how many there are in all.
          */
         Leads: {
             /** Leads */
-            leads: components["schemas"]["Lead"][];
+            leads: components["schemas"]["ListedLead"][];
             /** Total */
             total: number;
         };
@@ -1011,6 +1035,59 @@ export interface components {
         Links: {
             /** Links */
             links: components["schemas"]["Link"][];
+        };
+        /**
+         * ListedLead
+         * @description A lead as the list shows it: with whether it is starred, which no kept lead says.
+         */
+        ListedLead: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string;
+            /** Published At */
+            published_at: string | null;
+            /** Score */
+            score: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Scored At
+             * Format: date-time
+             */
+            scored_at: string;
+            /** Fit */
+            fit: number | null;
+            /** Matches */
+            matches: string[] | null;
+            /** Gaps */
+            gaps: string[] | null;
+            /** Pay Ask */
+            pay_ask: number | null;
+            /** Posted Pay Low */
+            posted_pay_low: number | null;
+            /** Posted Pay High */
+            posted_pay_high: number | null;
+            /** Workplace */
+            workplace: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Rank
+             * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
+             */
+            rank: number;
+            /**
+             * Starred
+             * @description Whether the person starred this job, on any board. Starred leads come first.
+             */
+            starred: boolean;
         };
         /**
          * Mark
@@ -3079,6 +3156,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    star_stars__posting_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unstar_stars__posting_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

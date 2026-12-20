@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
-from sqlalchemy import ColumnElement, literal
+from sqlalchemy import ColumnElement, literal, text
 from sqlalchemy.exc import DBAPIError
 
 from job_board.lead_search import conditions
@@ -41,6 +41,15 @@ def lead(planted: Planted, reader: Reader, score: int = 3, **posting: Any) -> in
     posting_id = planted.posting(**{"title": title, **posting})
     planted.score(reader, posting_id, score=score)
     return posting_id
+
+
+def star(planted: Planted, reader: Reader, *postings: int) -> None:
+    with planted.engine.begin() as connection:
+        for posting_id in postings:
+            connection.execute(
+                text("INSERT INTO lead_stars (person_id, posting_id) VALUES (:person, :posting)"),
+                {"person": reader.id, "posting": posting_id},
+            )
 
 
 async def test_finds_leads_by_where_the_work_is_done(planted: Planted) -> None:
@@ -187,6 +196,64 @@ async def test_keeps_a_companys_leads_together_by_its_first(planted: Planted) ->
     assert await found(planted, reader, by_company=True, sort="newest") == newest
 
 
+async def test_starred_leads_stand_first_in_every_order_and_in_that_order_among_themselves(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+
+    def rated(title: str, published: datetime, score: int, pay: int) -> int:
+        posting_id = planted.posting(title=title, published=published)
+        planted.score(reader, posting_id, score=score, posted_pay_high=pay)
+        return posting_id
+
+    # No date here earns any newness, so the rank is the same and the score decides.
+    one = rated("Keeper", START, 5, 90_000)
+    two = rated("Pilot", LATER, 4, 120_000)
+    older = rated("Signaller", START - timedelta(days=9), 3, 60_000)
+    oldest = rated("Cook", START - timedelta(days=10), 2, 70_000)
+    star(planted, reader, older, oldest)
+
+    assert await found(planted, reader) == [older, oldest, one, two]
+    assert await found(planted, reader, sort="newest") == [older, oldest, two, one]
+    assert await found(planted, reader, sort="pay") == [oldest, older, two, one]
+    leads = (await search(planted, reader))["leads"]
+    assert [one["starred"] for one in leads] == [True, True, False, False]
+
+
+async def test_a_company_with_a_starred_lead_stands_first(planted: Planted) -> None:
+    reader = planted.person()
+    oil = lead(planted, reader, company="Oil", score=5)
+    lamps = lead(planted, reader, company="Lamps", score=4)
+    lamps_starred = lead(planted, reader, company="Lamps", score=2)
+    star(planted, reader, lamps_starred)
+
+    assert await found(planted, reader) == [lamps_starred, oil, lamps]
+    assert await found(planted, reader, by_company=True) == [lamps_starred, lamps, oil]
+
+
+async def test_a_starred_lead_must_pass_the_filters_too(planted: Planted) -> None:
+    reader = planted.person()
+    remote = lead(planted, reader, workplace="remote")
+    on_site = lead(planted, reader, workplace="on-site")
+    star(planted, reader, on_site)
+
+    assert await found(planted, reader, workplaces=["remote"]) == [remote]
+
+
+async def test_another_persons_star_moves_nothing(planted: Planted) -> None:
+    reader, other = planted.person(), planted.person()
+    best = lead(planted, reader, score=5)
+    starred = lead(planted, reader, score=1)
+    planted.score(other, starred)
+    star(planted, other, starred)
+
+    leads = (await search(planted, reader))["leads"]
+    assert [(one["posting_id"], one["starred"]) for one in leads] == [
+        (best, False),
+        (starred, False),
+    ]
+
+
 async def test_a_company_in_other_capitals_is_a_group_of_its_own(planted: Planted) -> None:
     # As it is to the page, which reads its groups off the names.
     reader = planted.person()
@@ -203,16 +270,21 @@ async def test_reaches_every_lead_a_page_at_a_time(planted: Planted) -> None:
         lead(planted, reader, company="Oil" if number % 2 else "Lamps")
     other = planted.person()
     lead(planted, other)
+    # Last of them all without its star: the lowest rated.
+    starred = lead(planted, reader, company="Lamps", score=1)
+    star(planted, reader, starred)
+    everyone = {*planted.postings[:103], starred}
 
     for asked in ({}, {"by_company": True}, {"sort": "newest"}):
         first = await search(planted, reader, **asked)
         second = await search(planted, reader, offset=100, **asked)
-        past = await search(planted, reader, offset=103, **asked)
+        past = await search(planted, reader, offset=104, **asked)
 
-        assert [len(page["leads"]) for page in (first, second, past)] == [100, 3, 0]
-        assert [page["total"] for page in (first, second, past)] == [103, 103, 103]
+        assert [len(page["leads"]) for page in (first, second, past)] == [100, 4, 0]
+        assert [page["total"] for page in (first, second, past)] == [104, 104, 104]
+        assert first["leads"][0]["posting_id"] == starred
         ids = {one["posting_id"] for page in (first, second) for one in page["leads"]}
-        assert ids == set(planted.postings[:103])
+        assert ids == everyone
 
     # The group at the end of the first page goes on at the start of the next.
     by_company = (await search(planted, reader, by_company=True))["leads"]

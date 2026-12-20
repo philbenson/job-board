@@ -9,7 +9,9 @@ a score whose ``person_id`` is the signed-in person's.
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.duplicates`` says which of its postings is shown.
 
-Invariant: the order is total, and the same for every row at one moment.
+Invariant: the order is total, and the same for every row at one moment. The
+leads the person starred come first in every order (``job_board.stars``), and
+the order goes on among them as among the rest.
 Unless another is asked for, highest rank first, by the person's own weights
 (see ``lead_rank``), then the best score, then the order scoring itself uses for
 the newest postings: newest published, undated ones after every dated one, then
@@ -41,7 +43,7 @@ from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.duplicates import leads_of, rating_read
+from job_board.duplicates import leads_of, rating_read, stars_of_job
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.lead_search import LeadSearch, companies_named, conditions, order
 from job_board.lead_weights import weights_of
@@ -95,16 +97,24 @@ class Lead(BaseModel):
         ge=0,
         le=100,
         description=(
-            "The weighted share of the four parts the leads are ordered by, rounded: two leads "
-            "that show one rank may still differ."
+            "The weighted share of the four parts the leads are ordered by, after the starred "
+            "ones, rounded: two leads that show one rank may still differ."
         ),
     )
 
 
-class Leads(BaseModel):
-    """A page of the leads asked for, in the order asked for, and how many there are in all."""
+class ListedLead(Lead):
+    """A lead as the list shows it: with whether it is starred, which no kept lead says."""
 
-    leads: list[Lead]
+    starred: bool = Field(
+        description="Whether the person starred this job, on any board. Starred leads come first."
+    )
+
+
+class Leads(BaseModel):
+    """A page of the leads asked for, the starred ones first, and how many there are in all."""
+
+    leads: list[ListedLead]
     total: int
 
 
@@ -144,15 +154,17 @@ def leads_statement(
     companies: list[str] | None,
     now: datetime,
 ) -> Select[*tuple[Any, ...]]:
-    """Up to MAX_LEADS of the leads asked for, each carrying the count of all those."""
+    """Up to MAX_LEADS of the leads asked for, each with its star and the count of all those."""
     # One statement for the page and the count, so the two always agree. The
     # window counts every row the joins keep, before the limit cuts the page.
     mine = leads_of(person_id)
+    starred = stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
     found = (
         _described(rank)
         .add_columns(
+            starred.label("starred"),
             func.count().over().label("total"),
-            func.row_number().over(order_by=order(search.sort, rank)).label("standing"),
+            func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
@@ -277,5 +289,5 @@ async def search_leads(
         row = (await session.execute(statement(first).limit(1))).first() if search.offset else None
         total = row.total if row else 0
     return Leads(
-        leads=[Lead.model_validate(row, from_attributes=True) for row in found], total=total
+        leads=[ListedLead.model_validate(row, from_attributes=True) for row in found], total=total
     )

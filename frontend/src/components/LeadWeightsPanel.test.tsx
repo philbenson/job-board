@@ -444,13 +444,13 @@ describe('LeadWeightsPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(NOT_LOADED)
   })
 
-  it('says that a job rated 1 comes last whatever the weights', async () => {
+  it('says that a job rated 1 comes last whatever the weights, unless it is starred', async () => {
     service({})
 
     render(<LeadWeightsPanel />)
 
     expect(
-      await screen.findByText(/A job rated 1 out of 5 always comes last, whatever the weights\./),
+      await screen.findByText(/A job rated 1 out of 5 comes last, whatever the weights, unless you star it\./),
     ).toBeVisible()
   })
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EVERY_LEAD, type Lead, type LeadsBody, readLeads } from './leads.ts'
+import { EVERY_LEAD, type LeadsBody, type ListedLead, readLeads } from './leads.ts'
 
 const TOKEN = 'header.payload.signature'
 
@@ -22,7 +22,8 @@ const LEAD = {
   posted_pay_high: 220_000,
   workplace: 'hybrid',
   rank: 87,
-} satisfies Lead
+  starred: true,
+} satisfies ListedLead
 
 // A rating made before its details were asked for.
 const OLD_LEAD = {
@@ -35,7 +36,8 @@ const OLD_LEAD = {
   posted_pay_high: null,
   workplace: null,
   rank: 41,
-} satisfies Lead
+  starred: false,
+} satisfies ListedLead
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
 
@@ -126,6 +128,8 @@ describe('readLeads', () => {
     ['a lead without its rank', () => withLead({ rank: undefined })],
     ['a rank that is null', () => withLead({ rank: null })],
     ['a rank below 0', () => withLead({ rank: -1 })],
+    ['a lead that does not say whether it is starred', () => withLead({ starred: undefined })],
+    ['a star that is neither yes nor no', () => withLead({ starred: 1 })],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],
     ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],

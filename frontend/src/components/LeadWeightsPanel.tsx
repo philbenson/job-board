@@ -234,8 +234,8 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
         >
           <p>
             Give each part a whole number from 0 to 100; 0 leaves it out. They need not add to
-            100: each part counts for its share of the total. A job rated 1 out of 5 always
-            comes last, whatever the weights.
+            100: each part counts for its share of the total. A job rated 1 out of 5
+            comes last, whatever the weights, unless you star it.
           </p>
           {PARTS.map(({ part, label, counts }) => (
             <WholeNumberField

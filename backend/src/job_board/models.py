@@ -413,6 +413,27 @@ class LeadMark(Base):
     marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class LeadStar(Base):
+    """A lead a person starred, to stand above their others until they unstar it.
+
+    Invariant: at most one row for a person and posting. A star covers its
+    posting's job on every board, as a mark does (``job_board.duplicates``),
+    so one job can have several rows, and unstarring it removes them all.
+
+    A mark leaves the star as it is: the job is in no list while it is marked,
+    and back among the starred once the mark is taken back. As with a mark,
+    deleting a starred posting is an error.
+    """
+
+    __tablename__ = "lead_stars"
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"), primary_key=True)
+    starred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class LeadWeightsRow(Base):
     """How much each part of a lead's rank counts for one person, once they have changed it.
 

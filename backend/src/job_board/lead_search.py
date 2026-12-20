@@ -62,7 +62,7 @@ class LeadSearch(BaseModel):
         default=False,
         description=(
             "Whether to keep each company's leads together, the company whose first lead "
-            "stands highest first."
+            "stands highest first, so one with a starred lead before one without."
         ),
     )
 
@@ -104,14 +104,22 @@ def _is_among(name: SQLColumnExpression[Any], names: list[str]) -> ColumnElement
     return name == any_(literal(names, ARRAY(Text)))
 
 
-def order(sort: Sort, rank: ColumnElement[Decimal]) -> tuple[UnaryExpression[Any], ...]:
-    """The order asked for, always total: its last key is the posting's id."""
+def order(
+    sort: Sort, starred: ColumnElement[bool], rank: ColumnElement[Decimal]
+) -> tuple[UnaryExpression[Any], ...]:
+    """The starred leads, then the rest, each in the order asked for.
+
+    Always total: its last key is the posting's id. Starred goes ahead of
+    every other key, so a company with a starred lead goes ahead too.
+    """
     newest = (
         Posting.first_published_at.desc().nulls_last(),
         Posting.first_seen_at.desc(),
         Posting.id.desc(),
     )
     if sort == "newest":
-        return newest
+        return (starred.desc(), *newest)
     best = (rank.desc(), Score.score.desc(), *newest)
-    return best if sort == "best" else (TOP_PAY.desc().nulls_last(), *best)
+    if sort == "pay":
+        return (starred.desc(), TOP_PAY.desc().nulls_last(), *best)
+    return (starred.desc(), *best)

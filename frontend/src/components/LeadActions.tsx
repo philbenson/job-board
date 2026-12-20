@@ -13,29 +13,35 @@ const UNDOING: Record<MarkKind, string> = { applied: 'applying to', passed: 'pas
 
 /**
  * What a person can do about a lead: say they applied, pass on it with or
- * without a reason, or take either back. A marked lead stays where it is, so
- * nothing on a long list moves under the person.
+ * without a reason, or take either back; or star it, so that it comes first,
+ * until they press the star again. A lead marked or starred stays where it is,
+ * so nothing on a long list moves under the person.
  *
  * `onMark` and `onUndo` resolve to whether the change was made, once the page
  * shows it. The button that asked for it has then left the page, so focus goes
  * to the first control that took its place, unless the person has moved on.
+ * The star's button stays, pressed or not, and focus with it.
  * While any change runs the buttons are held with aria-disabled, which keeps
  * focus where it is, and the panel that sends the changes does nothing.
  */
 export function LeadActions({
   lead,
   mark,
+  starred,
   held,
   problem,
   onMark,
   onUndo,
+  onStar,
 }: {
   lead: Lead
   mark: Mark | undefined
+  starred: boolean
   held: boolean
   problem: string
   onMark: (toMake: MarkToMake) => Promise<boolean>
   onUndo: (mark: Mark) => Promise<boolean>
+  onStar: (starred: boolean) => void
 }) {
   const [passing, setPassing] = useState(false)
   const [reason, setReason] = useState('')
@@ -168,6 +174,17 @@ export function LeadActions({
           onClick={held ? undefined : startPassing}
         >
           Pass
+        </button>{' '}
+        <button
+          type="button"
+          aria-pressed={starred}
+          aria-disabled={held}
+          aria-label={`Star ${name}`}
+          onClick={() => {
+            onStar(!starred)
+          }}
+        >
+          <span aria-hidden="true">{starred ? '★' : '☆'}</span> Star
         </button>
       </p>
     )
