@@ -101,6 +101,8 @@ Each source has one line in the log, or one line says why no form was read:
 time=2026-11-07T12:02:31.000-05:00 level=INFO msg="forms read" source=greenhouse read=287 unknown=13 failed=0 left=1040
 ```
 
+When the run's time ends with forms left, the line is a warning that ends with `reason=interrupted`. Without that, the forms left are past the 300, or their source is asked for no more in that run.
+
 To stop reading forms, take the line that gives Greenhouse its reader out of `internal/sources/sources.go`. What was read stays.
 
 ## Running it once by hand

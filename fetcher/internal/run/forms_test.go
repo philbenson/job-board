@@ -329,10 +329,28 @@ func TestFormsStopWhenTheRunsTimeEnds(t *testing.T) {
 			}
 
 			h.expectForms(t, "1 read 0 0")
-			h.expectLog(t, `level=INFO msg="forms read" source=greenhouse read=1 unknown=0 failed=0 left=2`)
+			h.expectLog(t, `level=WARN msg="forms read" source=greenhouse read=1 unknown=0 failed=0 left=2 reason=interrupted`)
 			h.expectFormsUnlocked(t)
 		})
 	}
+}
+
+func TestASourceWithNoFormLeftIsNotSaidToBeInterrupted(t *testing.T) {
+	h := withForms(t)
+	h.open(t, "lever", 1)
+	h.open(t, "greenhouse", 1) // the newer, so the first due
+	ctx, end := context.WithCancel(context.Background())
+	defer end()
+	greenhouse := &reader{answer: shortForm}
+	lever := &reader{answer: func(context.Context, string) (*form.Counts, error) {
+		end()
+		return nil, feed.ErrRequest
+	}}
+
+	h.runner.Boards(ctx, Source{Name: "greenhouse", Forms: greenhouse}, Source{Name: "lever", Forms: lever})
+
+	h.expectLog(t, `level=INFO msg="forms read" source=greenhouse read=1 unknown=0 failed=0 left=0`)
+	h.expectLog(t, `level=WARN msg="forms read" source=lever read=0 unknown=0 failed=0 left=1 reason=interrupted`)
 }
 
 // expectFormsUnlocked fails the test unless another run could read forms now.

@@ -85,13 +85,13 @@ func (s *Store) Close(ctx context.Context) error {
 // "FETC".
 const boardLockClass int32 = 0x46455443
 
-// ErrLocked: another session holds the board's lock, so another run is
-// fetching it.
-var ErrLocked = errors.New("another run holds the board's lock")
+// ErrLocked: another session holds the lock, so another run is fetching the
+// board, or reading forms.
+var ErrLocked = errors.New("another run holds the lock")
 
-// errLockLost: the connection that took the board's lock has closed, and the
-// lock went with it.
-var errLockLost = errors.New("the connection holding the board's lock has closed")
+// errLockLost: the connection that took the lock has closed, and the lock went
+// with it.
+var errLockLost = errors.New("the connection holding the lock has closed")
 
 // BoardLock is one board's advisory lock, held by the session that took it.
 type BoardLock struct {

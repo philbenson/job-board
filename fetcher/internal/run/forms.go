@@ -167,7 +167,8 @@ func waitUntil(ctx context.Context, at time.Time) bool {
 	}
 }
 
-// logForms writes one line for a source, with the last failure if there was one.
+// logForms writes one line for a source, with the last failure if there was one,
+// and why forms were left if the run's time ended before they were asked for.
 // Like every line of a run it holds no address and no text of the source's.
 func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 	attributes := []any{"source", source, "read", of.read, "unknown", of.unknown, "failed", of.failed, "left", of.left}
@@ -177,6 +178,10 @@ func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 		code := failure(context.WithoutCancel(ctx), of.last) // the source's failure, though the run may have ended since
 		attributes = append(attributes, "failure", code)
 		attributes = append(attributes, detail(code, of.last)...)
+	}
+	if of.left > 0 && ctx.Err() != nil {
+		level = slog.LevelWarn
+		attributes = append(attributes, "reason", "interrupted")
 	}
 	r.Log.Log(ctx, level, "forms read", attributes...)
 }
