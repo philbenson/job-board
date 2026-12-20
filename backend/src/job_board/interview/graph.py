@@ -15,6 +15,7 @@ Invariant: the ``ask`` node does nothing before it waits. When an answer
 arrives, LangGraph runs the node again from its first line.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, TypedDict
 
@@ -42,6 +43,7 @@ from job_board.interview.prompt import (
     system_message,
 )
 from job_board.interview.tools import FINISH, TOOLS, finished, save
+from job_board.marks.passes import PassedOn
 from job_board.models import ProfileRow
 from job_board.profiles import Profile, stored_profile
 
@@ -86,10 +88,10 @@ def thread_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": thread_id}}
 
 
-def start_input(resume_text: str, shown: str) -> InterviewState:
-    """A new interview's state: the opening message, holding the stored profile ``shown``."""
+def start_input(resume_text: str, shown: str, passes: Sequence[PassedOn] = ()) -> InterviewState:
+    """A new interview's state: the opening message, holding the profile ``shown`` and passes."""
     return {
-        "messages": [opening_message(shown)],
+        "messages": [opening_message(shown, passes)],
         "resume_text": resume_text,
         "profile_shown": shown,
         "model_calls": 0,

@@ -27,7 +27,7 @@ import httpx2
 import pytest
 from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT
 from fastapi import FastAPI
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from profile_requests import Someone, run
 from psycopg_pool import AsyncConnectionPool
 from scripted_model import Hold, ScriptedModel, calling, scripted
@@ -54,6 +54,7 @@ from job_board.interview.routes import (
 from job_board.interview.runs import SHUTDOWN_GRACE_SECONDS, InterviewRuns
 from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
+from job_board.marks import passes
 from job_board.model_key.sealing import seal
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -316,6 +317,85 @@ async def test_a_start_answers_running_and_the_run_waits_on_the_first_question(
     assert service.keys == [KEY]
     row = interview_row(ready)
     assert (row.run_id, row.running_since, row.failure) == (None, None, None)
+
+
+class Passes:
+    """Jobs people passed on, their postings gone after the test."""
+
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url
+        self.board = f"board-{secrets.token_hex(6)}"
+
+    def add(self, who: Someone, title: str, reason: str | None, *, hours_ago: int = 0) -> None:
+        [posting] = run(
+            self.database_url,
+            "INSERT INTO postings (source, board, external_id, title, url, first_seen_at, "
+            "last_seen_at) VALUES ('greenhouse', :board, :external, :title, "
+            "'https://jobs.example.com/1', now(), now()) RETURNING id",
+            board=self.board,
+            external=secrets.token_hex(8),
+            title=title,
+        )
+        run(
+            self.database_url,
+            "INSERT INTO lead_marks (person_id, posting_id, kind, reason, lead, marked_at) VALUES "
+            "(:person, :posting, 'passed', :reason, CAST(:lead AS jsonb), "
+            "now() - make_interval(hours => :hours_ago))",
+            person=who.person_id(),
+            posting=posting.id,
+            reason=reason,
+            lead=json.dumps({"title": title, "company": "Example Co"}),
+            hours_ago=hours_ago,
+        )
+
+    def remove(self) -> None:
+        theirs = "SELECT id FROM postings WHERE board = :board"
+        run(
+            self.database_url,
+            f"DELETE FROM lead_marks WHERE posting_id IN ({theirs})",
+            board=self.board,
+        )
+        run(self.database_url, "DELETE FROM postings WHERE board = :board", board=self.board)
+
+
+@pytest.fixture
+def passed_on(migrated_database_url: str) -> Iterator[Passes]:
+    passed = Passes(migrated_database_url)
+    yield passed
+    passed.remove()
+
+
+def passes_sent(request: list[BaseMessage]) -> Any:
+    """The jobs passed on that a request's opening message lists."""
+    opening = request[1].content
+    assert isinstance(opening, list)
+    block = opening[1]
+    assert isinstance(block, dict)
+    return json.loads(block["text"].partition("\n\n<passed>\n")[2].removesuffix("\n</passed>"))
+
+
+async def test_the_first_request_holds_the_latest_passes_that_say_why_newest_first(
+    service: Service,
+    ready: Someone,
+    someone_else: Someone,
+    passed_on: Passes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(passes, "PASSES_READ", 2)
+    passed_on.add(ready, "Too Old to Read", "Too far.", hours_ago=9)
+    passed_on.add(ready, "Harbour Engineer", "Too much travel.", hours_ago=2)
+    passed_on.add(ready, "E" * 300, "All nights.", hours_ago=1)
+    passed_on.add(ready, "Said Nothing", None)
+    passed_on.add(someone_else, "Another's", "Not mine to read.")
+    service.script(AIMessage(FIRST_QUESTION))
+    await start(service, ready)
+    await service.settled()
+
+    assert passes_sent(service.model.requests[0]) == [
+        {"title": "E" * 200, "company": "Example Co", "reason": "All nights."},
+        {"title": "Harbour Engineer", "company": "Example Co", "reason": "Too much travel."},
+    ]
+    assert (await read(service, ready))["entries"] == [said("interviewer", FIRST_QUESTION)]
 
 
 async def test_an_answer_runs_on_and_the_entries_show_the_conversation_without_the_workings(
@@ -782,7 +862,7 @@ async def test_an_empty_balance_and_the_persons_own_limit_stop_the_run_as_no_cre
     [("another service key", "not-sealed-here"), ("another person", "unopenable")],
 )
 async def test_a_key_that_will_not_open_fails_the_start_and_a_retry_starts_it_afresh(
-    service: Service, someone: Someone, sealed_for: str, failure: str
+    service: Service, someone: Someone, passed_on: Passes, sealed_for: str, failure: str
 ) -> None:
     person = someone.person_id()
     if sealed_for == "another service key":
@@ -806,8 +886,10 @@ async def test_a_key_that_will_not_open_fails_the_start_and_a_retry_starts_it_af
         sealed=seal(KEY, person, "anthropic", service_key=SERVICE_KEY),
         person=person,
     )
+    passed_on.add(someone, "Harbour Engineer", "Too far.")
     assert (await retry(service, someone)).status_code == 202
     await service.settled()
+    assert [passed["reason"] for passed in passes_sent(service.model.requests[0])] == ["Too far."]
     interview = await read(service, someone)
     assert (interview["status"], interview["question"]) == ("waiting", FIRST_QUESTION)
     assert interview["entries"] == [said("interviewer", FIRST_QUESTION)]
