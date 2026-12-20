@@ -391,7 +391,7 @@ class LeadMark(Base):
     is neither a lead of theirs nor rated for them again, on any board, until
     the row goes (``job_board.duplicates`` says which postings are that job).
 
-    ``lead`` is the lead as they saw it when they marked it, so the record
+    ``lead`` is the lead as it stood when they marked it, so the record
     stands whatever the posting or the rating says since. Deleting a posting
     someone marked is an error: nothing does today, and whatever first does has
     to decide what becomes of their record.

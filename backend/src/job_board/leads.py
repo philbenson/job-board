@@ -52,6 +52,9 @@ log = logging.getLogger(__name__)
 MAX_LEADS = 100
 
 
+# Invariant: a lead kept with a mark (``LeadMark.lead``) is read back as this
+# model however old it is. A new field takes a default, and a field or one of
+# its values goes only with a migration of the kept ones.
 class Lead(BaseModel):
     """One open posting scored for the person: enough to judge it and follow the link.
 

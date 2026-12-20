@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
+from sqlalchemy import text
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 APPLIED = {"kind": "applied"}
@@ -107,6 +108,61 @@ async def test_the_lead_is_kept_as_it_stood_after_its_posting_changes_and_closes
     assert kept == {**made, "listed": False}
 
 
+# A lead as marks have kept it since the first one, written out by hand. A mark
+# is read for good, so this copy must stay readable as it is: when a change of
+# ``Lead`` fails here, change ``Lead``, or the stored copies in a migration.
+KEPT_LEAD = {
+    "posting_id": 7,
+    "title": "Harbour Engineer",
+    "company": "Ottermere Example",
+    "location": None,
+    "url": "https://boards.example.com/jobs/7",
+    "source": "greenhouse",
+    "published_at": None,
+    "score": 4,
+    "reason": "A fair match.",
+    "scored_at": "2026-09-02T12:00:00Z",
+    "fit": None,
+    "matches": ["Eight years of Go"],
+    "gaps": None,
+    "pay_ask": None,
+    "posted_pay_low": 180000,
+    "posted_pay_high": None,
+    "workplace": "on-site",
+    "rank": 41,
+}
+
+
+async def test_a_lead_kept_by_an_earlier_version_is_still_read(planted: Planted) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.keep(reader, posting, KEPT_LEAD)
+
+    async with client_for(planted.database_url) as client:
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+
+    assert {name: kept["lead"][name] for name in KEPT_LEAD} == KEPT_LEAD
+
+
+async def test_taking_back_a_closed_postings_mark_returns_the_job_from_another_board(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    marked = planted.posting()
+    twin = planted.posting(board="example-two", source="lever")
+    planted.score(reader, marked)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, marked, APPLIED)
+        planted.change(marked, closed_at=LATER)
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+        assert await leads(client, reader) == []
+        await undo(client, reader, marked)
+
+        assert kept["listed"] is False  # which is said of the posting alone
+        assert await leads(client, reader) == [twin]
+
+
 async def test_a_lead_whose_posting_closed_while_they_were_applying_can_be_marked(
     planted: Planted,
 ) -> None:
@@ -185,7 +241,7 @@ async def test_marking_again_answers_the_mark_there_is_and_takes_the_last_reason
         bare = await mark(client, reader, posting, PASSED)
 
     assert again.json() == {**first, "reason": "Too far."}
-    assert bare.json() == {**first, "reason": None}
+    assert bare.json() == again.json()  # a pass that gives no reason takes none away
 
 
 async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Planted) -> None:
@@ -252,6 +308,24 @@ async def test_one_jobs_marks_made_at_once_on_two_boards_leave_one(planted: Plan
     assert [answer.status_code for answer in answers] == [200] * 8
     assert listed["total"] == 1
     assert {answer.json()["posting_id"] for answer in answers} == set(postings_of(listed))
+
+
+async def test_taking_a_mark_back_waits_for_a_mark_the_person_is_making(planted: Planted) -> None:
+    """Between them, the second would find the mark and then nothing to change."""
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, PASSED)
+        with planted.engine.begin() as marking:
+            marking.execute(
+                text("SELECT 1 FROM people WHERE id = :id FOR NO KEY UPDATE"), {"id": reader.id}
+            )
+            undoing = asyncio.create_task(undo(client, reader, posting))
+            finished, _ = await asyncio.wait({undoing}, timeout=0.5)
+            assert not finished
+        assert (await undoing).status_code == 204
 
 
 async def test_marks_are_listed_newest_first_a_page_at_a_time(

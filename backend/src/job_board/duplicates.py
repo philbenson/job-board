@@ -36,13 +36,14 @@ other posting's words, which can differ from those of the one shown.
 Invariant: a job a person's checks drop on several boards is counted once
 wherever the dropped are listed (``shown_among``).
 
-Invariant: a job a person marked, applied for or passed on, is in neither their
-leads nor what is left to rate, and costs no rating, until they take the mark
-back. The mark reaches every posting with the company, title and place the
-marked one has today, on any board and whenever it opened: wider than a twin,
-so the same job listed again months later does not come back as new. The other
-side of that is a second opening, the same in all three, which leaves with the
-first. The person can always take the mark back.
+Invariant: a job a person marked, applied for or passed on, is neither in their
+leads nor chosen for rating until they take the mark back; a batch that had
+already chosen it when they marked it still rates it. The mark reaches every
+posting with the company, title and place the marked one has today, on any
+board and whenever it opened: wider than a twin, so the same job listed again
+months later does not come back as new. The other side of that is a second
+opening, the same in all three, which leaves with the first. The person can
+always take the mark back.
 
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
