@@ -100,7 +100,8 @@ function loadedFrom(body: unknown): Loaded | 'unavailable' {
   return { kind: 'loaded', leads, total: total as number }
 }
 
-function isLead(value: unknown): value is Lead {
+/** Whether a value is a lead the page can show. */
+export function isLead(value: unknown): value is Lead {
   if (typeof value !== 'object' || value === null) {
     return false
   }

@@ -2,6 +2,8 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lead, LeadsBody } from '../api/leads.ts'
+import type { Mark } from '../api/marks.ts'
+import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -282,6 +284,7 @@ describe('LeadsPanel', () => {
       'Score 4 out of 5 · Overall 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
+      'I applied Pass',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })
@@ -561,10 +564,10 @@ describe('LeadsPanel', () => {
   it('reads the list again each time the weights are saved, keeping the old list and quiet meanwhile', async () => {
     const later = laterAnswer()
     const fetchMock = service(() => leads(PLATFORM_LEAD, STAFF_ENGINEER), () => later.reply)
-    const { rerender } = render(<LeadsPanel weightSaves={0} />)
+    const { rerender } = render(<LeadsPanel changes={0} />)
     expect(await shownLeads()).toHaveLength(2)
 
-    rerender(<LeadsPanel weightSaves={1} />)
+    rerender(<LeadsPanel changes={1} />)
     await settle()
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -575,7 +578,7 @@ describe('LeadsPanel', () => {
     await settle()
 
     expect(await shownLeads()).toHaveLength(1)
-    rerender(<LeadsPanel weightSaves={1} />)
+    rerender(<LeadsPanel changes={1} />)
     await settle()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -583,9 +586,9 @@ describe('LeadsPanel', () => {
   it('never shows an answer asked for before the weights were saved over one asked for after', async () => {
     const before = laterAnswer()
     service(() => before.reply, () => leads(STAFF_ENGINEER))
-    const { rerender } = render(<LeadsPanel weightSaves={0} />)
+    const { rerender } = render(<LeadsPanel changes={0} />)
     await settle()
-    rerender(<LeadsPanel weightSaves={1} />)
+    rerender(<LeadsPanel changes={1} />)
     expect(await shownLeads()).toHaveLength(1)
 
     before.send(leads(PLATFORM_LEAD, STAFF_ENGINEER))
@@ -631,5 +634,258 @@ describe('LeadsPanel', () => {
     unmount()
 
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+  })
+})
+
+describe('marking a lead', () => {
+  const ON_PLATFORM = 'Platform Lead, Example Co, Remote'
+  const APPLIED = 'You applied to this job. It leaves this list when the list next loads.'
+  const PASSED = 'You passed on this job. It leaves this list when the list next loads.'
+  const ALREADY = 'You already passed on this job. Undo that first to mark it as applied.'
+
+  /** Leads that load, and the marks routes answering each request with the next of `replies`. */
+  function marksService(...replies: Array<() => Promise<Response>>) {
+    const asked: { method: string; url: string; body: unknown }[] = []
+    const lists: Array<() => Promise<Response>> = []
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (url === '/api/leads') {
+        return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STAFF_ENGINEER)))()
+      }
+      const { method = 'GET', body } = init ?? {}
+      asked.push({ method, url, body: body === undefined ? null : JSON.parse(String(body)) })
+      return (replies.shift() ?? (() => new Promise<Response>(() => {})))()
+    })
+    return { asked, lists }
+  }
+
+  const marked = (fields: Partial<Mark> = {}) =>
+    marksAnswer(200, markWith({ lead: PLATFORM_LEAD, ...fields }))
+
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('marks a lead as applied to, leaves it in its place with an Undo in focus, and tells the page', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const { asked } = marksService(() => marked())
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(asked).toEqual([{ method: 'PUT', url: '/api/marks/7', body: { kind: 'applied' } }])
+    const items = await shownLeads()
+    expect(titlesShown(items)).toEqual(['Platform Lead', 'Staff Engineer'])
+    expect(items[0]).toHaveTextContent(APPLIED)
+    expect(items[1]).not.toHaveTextContent(APPLIED)
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks why before passing, says who reads it, and sends the reason', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService(() => marked({ kind: 'passed', reason: 'Too junior.' }))
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    const why = screen.getByRole('textbox', { name: 'Why pass? (optional)' })
+    expect(why).toHaveFocus()
+    expect(why).toHaveAccessibleDescription(
+      'It changes no score. The interviewer reads your latest reasons when your next interview starts.',
+    )
+    expect(asked).toEqual([])
+    await user.type(why, '  Too junior. {Enter}')
+    await settle()
+
+    expect(asked).toEqual([
+      { method: 'PUT', url: '/api/marks/7', body: { kind: 'passed', reason: 'Too junior.' } },
+    ])
+    expect((await shownLeads())[0]).toHaveTextContent(PASSED)
+    expect(button(`Undo passing on ${ON_PLATFORM}`)).toHaveFocus()
+  })
+
+  it('passes with no reason', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService(() => marked({ kind: 'passed' }))
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await settle()
+
+    expect(asked[0]?.body).toEqual({ kind: 'passed', reason: null })
+  })
+
+  it('passes on nothing when that is cancelled, with focus back on Pass and the reason kept', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService()
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await user.type(screen.getByRole('textbox'), 'Too jun')
+
+    await user.click(button(`Cancel passing on ${ON_PLATFORM}`))
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(button(`Pass on ${ON_PLATFORM}`)).toHaveFocus()
+    expect(asked).toEqual([])
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    expect(screen.getByRole('textbox')).toHaveValue('Too jun')
+  })
+
+  it('takes a mark back by the posting the service marked, which may be another board\'s', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const { asked } = marksService(() => marked({ posting_id: 31 }), undoneAnswer)
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(asked[1]).toEqual({ method: 'DELETE', url: '/api/marks/31', body: null })
+    expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
+  })
+
+  it('holds the buttons while a change runs, and sends it once', async () => {
+    const user = userEvent.setup()
+    const later = laterAnswer()
+    const { asked } = marksService(() => later.reply)
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    for (const name of [`I applied to ${ON_PLATFORM}`, 'Pass on Staff Engineer, example-board']) {
+      expect(button(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button(name))
+    }
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    later.send(marked())
+    await settle()
+    expect(asked).toHaveLength(1)
+    expect(button('Pass on Staff Engineer, example-board')).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    )
+  })
+
+  it('leaves focus where the person has gone meanwhile', async () => {
+    const user = userEvent.setup()
+    const later = laterAnswer()
+    marksService(() => later.reply)
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    screen.getByRole('link', { name: 'Staff Engineer' }).focus()
+
+    later.send(marked())
+    await settle()
+
+    expect(screen.getByText(APPLIED)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Staff Engineer' })).toHaveFocus()
+  })
+
+  it('says beside the lead that a change failed, keeps what was typed, and lets it be tried again', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const down = () => marksAnswer(500, { detail: 'down' })
+    marksService(down, () => marked({ kind: 'passed' }), down, undoneAnswer)
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await user.type(screen.getByRole('textbox'), 'Too junior.{Enter}')
+    await settle()
+
+    const [first, second] = await shownLeads()
+    expect(first).toHaveTextContent('Could not save that. Try again.')
+    expect(second).not.toHaveTextContent('Could not save that.')
+    expect(screen.getByRole('textbox')).toHaveValue('Too junior.')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(onMarked).not.toHaveBeenCalled()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await settle()
+    expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument()
+    await user.click(button(`Undo passing on ${ON_PLATFORM}`))
+    await settle()
+    expect(screen.getByText('Could not undo that. Try again.')).toBeInTheDocument()
+    expect(screen.getByText(PASSED)).toBeInTheDocument()
+
+    await user.click(button(`Undo passing on ${ON_PLATFORM}`))
+    await settle()
+    expect(screen.queryByText(PASSED)).not.toBeInTheDocument()
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+
+  it('says the job has another mark when the service does, and has the page read the marks', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(() => marksAnswer(409, { detail: ALREADY, marked: 'passed' }))
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    expect((await shownLeads())[0]).toHaveTextContent(ALREADY)
+    expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a marked lead go with the next list, and shows one undone elsewhere unmarked', async () => {
+    const user = userEvent.setup()
+    const { lists } = marksService(() => marked())
+    const { rerender } = render(<LeadsPanel changes={0} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    lists.push(() => leads(STAFF_ENGINEER))
+    showPage('visible')
+    await settle()
+    expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
+
+    rerender(<LeadsPanel changes={1} />)
+    await settle()
+    expect(titlesShown(await shownLeads())).toEqual(['Platform Lead', 'Staff Engineer'])
+    expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
+  })
+
+  it('never shows a list asked for before a mark after it', async () => {
+    const user = userEvent.setup()
+    const before = laterAnswer()
+    const { lists } = marksService(() => marked())
+    render(<LeadsPanel />)
+    await shownLeads()
+    lists.push(() => before.reply, () => leads(STAFF_ENGINEER))
+    showPage('visible')
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    before.send(leads(PLATFORM_LEAD, STAFF_ENGINEER))
+    await settle()
+
+    expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
   })
 })
