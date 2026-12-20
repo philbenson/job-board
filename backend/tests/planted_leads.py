@@ -137,6 +137,16 @@ class Planted:
             **details,
         )
 
+    def keep(self, reader: Reader, posting_id: int, lead: dict[str, Any]) -> None:
+        """A mark made when a lead was written as ``lead`` is."""
+        self._one(
+            "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "VALUES (:person, :posting, 'applied', CAST(:lead AS jsonb)) RETURNING id",
+            person=reader.id,
+            posting=posting_id,
+            lead=json.dumps(lead),
+        )
+
     def remove(self) -> None:
         # Each person's scores go with them, and each posting's with it.
         with self.engine.begin() as connection:

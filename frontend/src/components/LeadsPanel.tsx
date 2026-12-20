@@ -6,6 +6,7 @@ import { type Mark, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
 import { withToken } from '../api/withToken.ts'
 import { LeadActions } from './LeadActions.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
+import { showKeepingFocus } from './showKeepingFocus.ts'
 import { useMarking } from './useMarking.ts'
 
 // One limit for each exchange, Clerk's session token included, so a token
@@ -50,9 +51,9 @@ type Problem = { postingId: number; text: string }
  * say, so a screen reader hears each change of their words. Retry stays on
  * the page while the read it asked for runs, held with aria-disabled rather
  * than disabled, which would drop keyboard focus to the page, and its handler
- * does nothing meanwhile. When a list loads, Retry leaves the page: if it
- * held focus, focus goes to the heading rather than to the page; otherwise
- * focus stays where it is.
+ * does nothing meanwhile. When a list loads, Retry leaves the page, and so
+ * does each lead the list does not hold: if one of them held focus, focus goes
+ * to the heading rather than to the page; otherwise it stays where it is.
  */
 export function LeadsPanel({
   changes = 0,
@@ -79,7 +80,6 @@ export function LeadsPanel({
   const underWay = useRef(false)
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let controller: AbortController | undefined
@@ -103,21 +103,18 @@ export function LeadsPanel({
           return
         }
         underWay.current = false
-        setReading(null)
         if (read === 'unavailable') {
+          setReading(null)
           setFailed(true)
         } else {
-          setFailed(false)
-          setLoaded(read)
-          setMarks(new Map())
-          // Retry leaves the page with this answer. The heading stays, so it
-          // can take focus now, before Retry goes.
-          const retryFocused =
-            retryButton.current !== null &&
-            document.activeElement === retryButton.current
-          if (retryFocused) {
-            heading.current?.focus()
-          }
+          // Retry leaves the page with this answer, and so does each marked
+          // lead, with its Undo.
+          showKeepingFocus(heading.current, () => {
+            setReading(null)
+            setFailed(false)
+            setLoaded(read)
+            setMarks(new Map())
+          })
         }
       })
     }
@@ -226,7 +223,6 @@ export function LeadsPanel({
       <p role="alert">{readProblem}</p>
       {(failed || reading === 'retry') && (
         <button
-          ref={retryButton}
           type="button"
           aria-disabled={reading !== null}
           onClick={retry}
@@ -237,10 +233,11 @@ export function LeadsPanel({
       {loaded !== null &&
         (loaded.leads.length === 0 ? (
           <p>
-            No leads yet. Leads appear once your model key and at least one
-            target title are saved and scoring next runs. Only postings that
-            match your titles and places are scored; if none appear, try a
-            shorter or more common title.
+            No leads to show. Leads appear once your model key and at least one
+            target title are saved and scoring next runs, and leave when you say
+            you applied or pass. Only postings that match your titles and places
+            are scored; if no new ones appear, try a shorter or more common
+            title.
           </p>
         ) : (
           <LeadList leads={loaded.leads} total={loaded.total}>
