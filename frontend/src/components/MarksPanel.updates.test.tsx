@@ -387,6 +387,20 @@ describe('correcting an update', () => {
     expect(within(first()).queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it.each<[string, Partial<Update>]>([
+    ['day', { happened_on: '2026-12-03' }],
+    ['stage', { stage: 'offer' }],
+    ['note', { note: 'Theirs' }],
+  ])('says so when only the %s was changed elsewhere', async (_name, theirs) => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    api.update(1, [{ ...HEARD, ...theirs }])
+    comeBack()
+    await settle()
+
+    expect(within(first()).getByRole('alert')).toHaveTextContent(/changed somewhere else/)
+  })
+
   it('stays open with what was typed when the update is removed elsewhere, until Cancel', async () => {
     const api = await open([job(1, [SCREEN, HEARD])])
     await user.click(button(`Correct ${SCREEN_NAME}`))
