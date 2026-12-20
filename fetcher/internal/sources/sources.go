@@ -32,7 +32,10 @@ func (c Clients) Configured(config settings.Settings) []run.Source {
 		jobicyBoards = []string{jobicy.Board}
 	}
 	return []run.Source{
-		{Name: greenhouse.Source, Feed: c.Greenhouse, Lists: store.EveryOpen, Boards: config.GreenhouseBoards},
+		{Name: greenhouse.Source, Feed: c.Greenhouse, Lists: store.EveryOpen, Boards: config.GreenhouseBoards,
+			// The switch for reading application forms: without this line a run asks for none.
+			Forms: c.Greenhouse,
+		},
 		{Name: lever.Source, Feed: c.Lever, Lists: store.EveryOpen, Boards: config.LeverBoards},
 		{Name: ashby.Source, Feed: c.Ashby, Lists: store.EveryOpen, Boards: config.AshbyBoards},
 		{Name: jobicy.Source, Feed: ofPlaces, Status: ofPlaces, Lists: store.RecentOnly,

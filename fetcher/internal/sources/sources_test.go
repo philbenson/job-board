@@ -13,6 +13,15 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
+// No other source documents a public address for a job's application form.
+func TestAsksOnlyGreenhouseForApplicationForms(t *testing.T) {
+	for _, source := range (Clients{}).Configured(settings.Settings{}) {
+		if source.Forms != nil && source.Name != "greenhouse" {
+			t.Errorf("%s has a reader of forms", source.Name)
+		}
+	}
+}
+
 func TestMain(m *testing.M) {
 	testdb.Main(m)
 }

@@ -1,11 +1,12 @@
 // Command fetcher reads the configured Greenhouse, Lever and Ashby boards and
-// Jobicy's feed once into PostgreSQL and exits.
+// Jobicy's feed once into PostgreSQL, then the application forms that are due
+// from a source that publishes them, and exits.
 //
 // It exits 0 when every board its settings name was fetched and stored, or left
 // alone because its source was asked too recently, 1 when any of those failed
 // or the run itself did, and 2 when its settings are refused, the database
 // cannot be reached, or it is not migrated, before any board is tried. A board
-// only a pasted link names may fail without changing that.
+// only a pasted link names may fail without changing that, and so may a form.
 package main
 
 import (

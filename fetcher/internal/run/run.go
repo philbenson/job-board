@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
+	"github.com/philbenson/job-board/fetcher/internal/form"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
@@ -51,6 +52,14 @@ type Statuses interface {
 	Statuses(ctx context.Context, ids []string) (map[string]posting.Status, error)
 }
 
+// Forms reads one posting's application form: the written answers it asks for, or
+// nil for a form that is unknown. The error is one of package feed's. A source
+// with a reader of forms says when each posting last changed, since that is what
+// has a form read again.
+type Forms interface {
+	Form(ctx context.Context, board, externalID string) (*form.Counts, error)
+}
+
 // Source is one source to read and the boards to read from it, in order.
 type Source struct {
 	Name   string // as the postings and fetch_runs tables name it
@@ -58,13 +67,17 @@ type Source struct {
 	Status Statuses      // for a feed that lists only its newest postings; nil for any other
 	Lists  store.Listing // what a posting missing from the feed means; the store refuses a source that does not say
 	Every  time.Duration // the shortest time the source allows between two starts; zero when it sets none
+	Forms  Forms         // for a source that publishes its application forms; nil for any other
 	Boards []string
 }
 
-// Runner fetches boards into Store and logs one line per board.
+// Runner fetches boards into Store and logs one line per board, then reads forms
+// and logs one line per source.
 type Runner struct {
 	Store *store.Store
 	Log   *slog.Logger
+
+	betweenForms time.Duration // zero, outside the tests, means betweenForms
 }
 
 // Boards fetches every board in turn, source by source in the order given,
@@ -95,14 +108,18 @@ type Runner struct {
 // Links that cannot be read fail the run, but only once the settings' boards
 // have been read, and then nothing is closed on their account.
 //
-// Last, however the rest went, every open posting whose expiry has passed is
+// Then, however the rest went, every open posting whose expiry has passed is
 // closed, whether or not this run read its board.
+//
+// Last of all come the application forms of the open postings, so that a slow
+// form never costs a board its reading. Only the database can fail the run there.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	allSucceeded := r.everyBoard(ctx, sources)
-	return r.closeExpired(ctx) && allSucceeded
+	allSucceeded = r.closeExpired(ctx) && allSucceeded
+	return r.forms(ctx, sources) && allSucceeded
 }
 
-// everyBoard is Boards without its last step.
+// everyBoard is Boards without its last two steps.
 func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 	linked, linksErr := r.Store.LinkedBoards(ctx)
 	allSucceeded := true
