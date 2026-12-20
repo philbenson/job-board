@@ -14,6 +14,7 @@ import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
 import { grouped } from './profileText.ts'
+import { spokenPosting } from './spokenPosting.ts'
 import { useMarking } from './useMarking.ts'
 import { type PageRefs, usePages } from './usePages.ts'
 
@@ -24,7 +25,8 @@ const NOT_SEARCHED = 'Could not search your leads. Try again.'
 const SAVING = 'Saving…'
 const MARKED = 'Saved'
 const UNDONE = 'Undone'
-const STARRED = 'Starred. It moves up when the list next loads.'
+const STARRED = 'Starred'
+const STARRED_TO_MOVE = 'Starred. It moves up when the list next loads.'
 const UNSTARRED = 'Star removed'
 const NOT_MARKED = 'Could not save that. Try again.'
 const NOT_UNDONE = 'Could not undo that. Try again.'
@@ -49,7 +51,8 @@ const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   },
 }
 
-type Problem = { postingId: number; text: string }
+// `job` names the lead, which may have left the list by the time it is said.
+type Problem = { postingId: number; job: string; text: string }
 
 function postingId(lead: ListedLead): number {
   return lead.posting_id
@@ -77,6 +80,11 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * an undo the service refused, for the page to have what shows the marks read
  * again. A star given or taken away is the same, but that nothing
  * else on the page shows it, so `onMarked` is not called.
+ *
+ * A change that failed is said beside its lead while the list on show holds it,
+ * and otherwise in the panel's alert line, by the job's name: another list can
+ * load before the change is answered, or after. It is said until the person
+ * searches or makes another change.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Retry stays on
@@ -108,11 +116,14 @@ export function LeadsPanel({
   const [found, setFound] = useState<number | null>(null)
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
+  // How many lists have loaded, for a change to tell whether one did meanwhile.
+  const listsLoaded = useRef(0)
   const listShown = useCallback((total: number, searched: boolean): void => {
+    listsLoaded.current += 1
     setMarks(NO_MARKS)
     setStars(NO_STARS)
     // The list that loaded has moved it; the other words stay true.
-    setStatus((before) => (before === STARRED ? '' : before))
+    setStatus((before) => (before === STARRED_TO_MOVE ? '' : before))
     setFound(searched ? total : null)
   }, [])
   const { shown, reading, failed, retry, more, search, changed } = usePages(
@@ -171,12 +182,13 @@ export function LeadsPanel({
     }
   }
 
-  function notChanged(id: number, text: string): void {
+  function notChanged(lead: ListedLead, text: string): void {
     setStatus('')
-    setProblem({ postingId: id, text })
+    setProblem({ postingId: lead.posting_id, job: spokenPosting(lead), text })
   }
 
-  async function mark(id: number, toMake: MarkToMake): Promise<boolean> {
+  async function mark(lead: ListedLead, toMake: MarkToMake): Promise<boolean> {
+    const id = lead.posting_id
     startChange()
     const made = await marking.ask((token, signal) =>
       markLead(token, id, toMake, signal),
@@ -185,11 +197,11 @@ export function LeadsPanel({
       return false
     }
     if (made === 'unavailable') {
-      notChanged(id, NOT_MARKED)
+      notChanged(lead, NOT_MARKED)
       return false
     }
     if ('refused' in made) {
-      notChanged(id, made.refused)
+      notChanged(lead, made.refused)
       onMarked()
       return false
     }
@@ -198,34 +210,37 @@ export function LeadsPanel({
   }
 
   // The mark may name another board's posting of the job than the one shown.
-  async function undo(id: number, made: Mark): Promise<boolean> {
+  async function undo(lead: ListedLead, made: Mark): Promise<boolean> {
     startChange()
     const undone = await marking.ask((token, signal) =>
       undoMark(token, made.posting_id, signal),
     )
     if (undone === 'unavailable') {
-      notChanged(id, NOT_UNDONE)
+      notChanged(lead, NOT_UNDONE)
     } else if (undone === 'undone') {
-      showChange(id, null)
+      showChange(lead.posting_id, null)
     } else if (undone !== null) {
       // It has updates this list does not show: the marks below do, once read.
-      notChanged(id, undone.refused)
+      notChanged(lead, undone.refused)
       onMarked()
     }
     return undone === 'undone'
   }
 
-  async function star(id: number, starred: boolean): Promise<void> {
+  async function star(lead: ListedLead, starred: boolean): Promise<void> {
+    const id = lead.posting_id
+    const listsBefore = listsLoaded.current
     startChange()
     const saved = await marking.ask((token, signal) => starLead(token, id, starred, signal))
     if (saved === 'unavailable') {
-      notChanged(id, NOT_MARKED)
+      notChanged(lead, NOT_MARKED)
       // The service may have changed it and only the answer been lost, and then
       // the order is another, with no change of the total to tell it by.
       changed()
     } else if (saved === 'saved') {
-      setStatus(starred ? STARRED : UNSTARRED)
-      setStars((given) => new Map(given).set(id, starred))
+      const given = listsLoaded.current === listsBefore ? STARRED_TO_MOVE : STARRED
+      setStatus(starred ? given : UNSTARRED)
+      setStars((before) => new Map(before).set(id, starred))
       changed()
     }
   }
@@ -236,6 +251,10 @@ export function LeadsPanel({
   } else if (failed === 'search') {
     readProblem = NOT_SEARCHED
   }
+  const problemOnList =
+    shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
+  const problemElsewhere =
+    problem === null || problemOnList ? '' : `${problem.job}: ${problem.text}`
   let said = status
   if (reading !== null) {
     said = LOADING
@@ -250,7 +269,7 @@ export function LeadsPanel({
         Your leads
       </h2>
       <p role="status">{said}</p>
-      <p role="alert">{readProblem}</p>
+      <p role="alert">{[readProblem, problemElsewhere].filter(Boolean).join(' ')}</p>
       {(failed === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
@@ -282,10 +301,10 @@ export function LeadsPanel({
                 starred={stars.get(lead.posting_id) ?? lead.starred}
                 held={marking.held}
                 problem={problem?.postingId === lead.posting_id ? problem.text : ''}
-                onMark={(toMake) => mark(lead.posting_id, toMake)}
-                onUndo={(made) => undo(lead.posting_id, made)}
+                onMark={(toMake) => mark(lead, toMake)}
+                onUndo={(made) => undo(lead, made)}
                 onStar={(starred) => {
-                  void star(lead.posting_id, starred)
+                  void star(lead, starred)
                 }}
               />
             )}
