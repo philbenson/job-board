@@ -27,6 +27,7 @@ export function openLink(posting: Partial<NonNullable<Link['posting']>> = {}): L
       score: null,
       reason: null,
       fit: null,
+      marked: null,
       ...posting,
     },
   })

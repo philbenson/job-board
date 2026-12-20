@@ -27,10 +27,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.duplicates import rating_read
+from job_board.duplicates import marks_of_job, rating_read
 from job_board.links.addresses import Source
 from job_board.links.postings import NAMED_BY_LINK
-from job_board.models import FetchRun, PastedLink, Posting, Score
+from job_board.marks.saving import MarkKind
+from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "unreadable"]
 # "scored" when the posting has a rating, or reads the one its twin on another board
@@ -44,6 +45,8 @@ class LinkedPosting(BaseModel):
 
     The score and its reason are there exactly when ``scoring`` is "scored". The
     fit may still be null then: a rating made before it was asked for has none.
+    A job they marked is no longer rated for them, so "not_yet" is then for good
+    unless they take the mark back.
     """
 
     title: str
@@ -54,6 +57,7 @@ class LinkedPosting(BaseModel):
     score: int | None = Field(ge=1, le=5)
     reason: str | None
     fit: int | None = Field(ge=0, le=100)
+    marked: MarkKind | None  # what they did about this job, on whichever board
 
 
 class Link(BaseModel):
@@ -94,6 +98,14 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (rating.id.is_not(None), "scored"),
         else_=func.coalesce(answer.outcome, "not_yet"),
     )
+    marked = (
+        select(LeadMark.kind)
+        .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
+        .order_by(LeadMark.id)
+        .limit(1)
+        .correlate(Posting)
+        .scalar_subquery()
+    )
     return (
         select(
             PastedLink.id,
@@ -110,6 +122,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             rating.score,
             rating.reason,
             rating.fit,
+            marked.label("marked"),
         )
         .outerjoin(Posting, NAMED_BY_LINK)
         .outerjoin(answer, and_(answer.posting_id == Posting.id, answer.person_id == person_id))

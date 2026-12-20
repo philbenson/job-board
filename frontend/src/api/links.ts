@@ -1,4 +1,4 @@
-import { type Check, isDate, isFit, isScore, isText, orNull } from './checks.ts'
+import { type Check, fieldsOf, isDate, isFit, isScore, isText, orNull } from './checks.ts'
 import type { paths } from './schema.ts'
 
 type LinksRoute = paths['/links']
@@ -39,6 +39,7 @@ const SCORINGS: Record<LinkedPosting['scoring'], true> = {
   scored: true,
   unreadable: true,
 }
+const MARKS: Record<NonNullable<LinkedPosting['marked']>, true> = { applied: true, passed: true }
 // One check per field, so one the backend adds fails the type check here until
 // it is checked.
 const POSTING_FIELDS: Record<keyof LinkedPosting, Check> = {
@@ -50,6 +51,7 @@ const POSTING_FIELDS: Record<keyof LinkedPosting, Check> = {
   score: orNull(isScore),
   reason: orNull(isText),
   fit: orNull(isFit),
+  marked: orNull((value) => isOneOf(value, MARKS)),
 }
 // Whether a link in each state comes with its posting.
 const HAS_POSTING: Record<Link['state'], boolean> = {
@@ -146,14 +148,6 @@ export async function removeLink(
   } catch {
     return 'unavailable'
   }
-}
-
-// Every field may be missing or of any type until checked; naming the fields
-// through the body's type ties them to the backend's names.
-function fieldsOf<T>(body: unknown): Partial<Record<keyof T, unknown>> | null {
-  return typeof body === 'object' && body !== null && !Array.isArray(body)
-    ? (body as Partial<Record<keyof T, unknown>>)
-    : null
 }
 
 function isOneOf(value: unknown, known: object): boolean {

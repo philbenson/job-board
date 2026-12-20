@@ -761,6 +761,237 @@
         }
       }
     },
+    "/marks": {
+      "get": {
+        "summary": "Read Marks",
+        "description": "The signed-in person's marks of one kind, newest first, from the ``offset``-th on.",
+        "operationId": "read_marks_marks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "applied",
+                "passed"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Marks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/marks/{posting_id}": {
+      "put": {
+        "summary": "Mark",
+        "description": "Mark one of the person's leads, or answer the mark its job already has.",
+        "operationId": "mark_marks__posting_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Applied"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Passed"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "applied": "#/components/schemas/Applied",
+                    "passed": "#/components/schemas/Passed"
+                  }
+                },
+                "title": "To Mark"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mark"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The job is marked as the other kind",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkRefused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Take Mark Back",
+        "description": "Take back the person's mark on a posting, which is a lead again if it is still open.",
+        "operationId": "take_mark_back_marks__posting_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such mark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "summary": "Me",
@@ -1851,6 +2082,22 @@
         "title": "Application",
         "description": "One job a person has applied to: the company and the title of the role."
       },
+      "Applied": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "applied",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Applied",
+        "description": "The body that marks a lead as applied for."
+      },
       "CheckedText": {
         "properties": {
           "text": {
@@ -2677,6 +2924,21 @@
               }
             ],
             "title": "Fit"
+          },
+          "marked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "applied",
+                  "passed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked"
           }
         },
         "type": "object",
@@ -2688,10 +2950,11 @@
           "scoring",
           "score",
           "reason",
-          "fit"
+          "fit",
+          "marked"
         ],
         "title": "LinkedPosting",
-        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none."
+        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none.\nA job they marked is no longer rated for them, so \"not_yet\" is then for good\nunless they take the mark back."
       },
       "Links": {
         "properties": {
@@ -2708,6 +2971,101 @@
           "links"
         ],
         "title": "Links"
+      },
+      "Mark": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "passed"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "marked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Marked At"
+          },
+          "listed": {
+            "type": "boolean",
+            "title": "Listed",
+            "description": "Whether the posting is still open on its board today."
+          },
+          "lead": {
+            "$ref": "#/components/schemas/Lead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "kind",
+          "reason",
+          "marked_at",
+          "listed",
+          "lead"
+        ],
+        "title": "Mark",
+        "description": "One job the person marked, with its lead as it stood then."
+      },
+      "MarkRefused": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "marked": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "passed"
+            ],
+            "title": "Marked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "marked"
+        ],
+        "title": "MarkRefused"
+      },
+      "Marks": {
+        "properties": {
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "type": "array",
+            "title": "Marks"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marks",
+          "total"
+        ],
+        "title": "Marks",
+        "description": "A page of one kind of the person's marks, newest first, and how many there are in all."
       },
       "Me": {
         "properties": {
@@ -2845,6 +3203,33 @@
         ],
         "title": "Pace",
         "description": "How many postings a person wants a day, and which deserve a written brief."
+      },
+      "Passed": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "passed",
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Passed",
+        "description": "The body that passes on a lead, with why if they care to say."
       },
       "Pay": {
         "properties": {

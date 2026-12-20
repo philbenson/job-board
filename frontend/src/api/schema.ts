@@ -241,6 +241,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Marks
+         * @description The signed-in person's marks of one kind, newest first, from the ``offset``-th on.
+         */
+        get: operations["read_marks_marks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marks/{posting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark
+         * @description Mark one of the person's leads, or answer the mark its job already has.
+         */
+        put: operations["mark_marks__posting_id__put"];
+        post?: never;
+        /**
+         * Take Mark Back
+         * @description Take back the person's mark on a posting, which is a lead again if it is still open.
+         */
+        delete: operations["take_mark_back_marks__posting_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -575,6 +619,17 @@ export interface components {
             title: string;
         };
         /**
+         * Applied
+         * @description The body that marks a lead as applied for.
+         */
+        Applied: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "applied";
+        };
+        /**
          * CheckedText
          * @description The text the person checked, and the upload time of the file it was read from.
          */
@@ -889,6 +944,8 @@ export interface components {
          *
          *     The score and its reason are there exactly when ``scoring`` is "scored". The
          *     fit may still be null then: a rating made before it was asked for has none.
+         *     A job they marked is no longer rated for them, so "not_yet" is then for good
+         *     unless they take the mark back.
          */
         LinkedPosting: {
             /** Title */
@@ -910,11 +967,59 @@ export interface components {
             reason: string | null;
             /** Fit */
             fit: number | null;
+            /** Marked */
+            marked: ("applied" | "passed") | null;
         };
         /** Links */
         Links: {
             /** Links */
             links: components["schemas"]["Link"][];
+        };
+        /**
+         * Mark
+         * @description One job the person marked, with its lead as it stood then.
+         */
+        Mark: {
+            /** Posting Id */
+            posting_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "applied" | "passed";
+            /** Reason */
+            reason: string | null;
+            /**
+             * Marked At
+             * Format: date-time
+             */
+            marked_at: string;
+            /**
+             * Listed
+             * @description Whether the posting is still open on its board today.
+             */
+            listed: boolean;
+            lead: components["schemas"]["Lead"];
+        };
+        /** MarkRefused */
+        MarkRefused: {
+            /** Detail */
+            detail: string;
+            /**
+             * Marked
+             * @enum {string}
+             */
+            marked: "applied" | "passed";
+        };
+        /**
+         * Marks
+         * @description A page of one kind of the person's marks, newest first, and how many there are in all.
+         */
+        Marks: {
+            /** Marks */
+            marks: components["schemas"]["Mark"][];
+            /** Total */
+            total: number;
         };
         /** Me */
         Me: {
@@ -986,6 +1091,19 @@ export interface components {
              * @description The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.
              */
             brief_from_score: number | null;
+        };
+        /**
+         * Passed
+         * @description The body that passes on a lead, with why if they care to say.
+         */
+        Passed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "passed";
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * Pay
@@ -1873,6 +1991,156 @@ export interface operations {
                 };
             };
             /** @description No such link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_marks_marks_get: {
+        parameters: {
+            query: {
+                kind: "applied" | "passed";
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marks"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_marks__posting_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Applied"] | components["schemas"]["Passed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The job is marked as the other kind */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkRefused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_mark_back_marks__posting_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such mark */
             404: {
                 headers: {
                     [name: string]: unknown;

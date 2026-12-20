@@ -36,6 +36,14 @@ other posting's words, which can differ from those of the one shown.
 Invariant: a job a person's checks drop on several boards is counted once
 wherever the dropped are listed (``shown_among``).
 
+Invariant: a job a person marked, applied for or passed on, is in neither their
+leads nor what is left to rate, and costs no rating, until they take the mark
+back. The mark reaches every posting with the company, title and place the
+marked one has today, on any board and whenever it opened: wider than a twin,
+so the same job listed again months later does not come back as new. The other
+side of that is a second opening, the same in all three, which leaves with the
+first. The person can always take the mark back.
+
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
 board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
@@ -73,7 +81,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
-from job_board.models import Posting, Score
+from job_board.models import LeadMark, Posting, Score
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -180,8 +188,18 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     )
 
 
+def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    """The ids of the marks this person has on a job, by its key, correlated to its query."""
+    marked = aliased(Posting)
+    return (
+        select(LeadMark.id)
+        .join(marked, marked.id == LeadMark.posting_id)
+        .where(LeadMark.person_id == person_id, marked.job_key == job_key)
+    )
+
+
 def still_to_be_rated(person_id: int) -> Subquery:
-    """The open postings this person has neither an answer for nor a twin's rating.
+    """The open postings this person has no answer for, no twin's rating and no mark on.
 
     A row for each, with ``posting_id``, ``job_key``, ``source``, ``board`` and
     ``fresh``, which is judged against every open posting of the job, rated or
@@ -226,7 +244,11 @@ def still_to_be_rated(person_id: int) -> Subquery:
         select(
             open_one.posting_id, open_one.job_key, open_one.source, open_one.board, open_one.fresh
         )
-        .where(~answered.correlate(listed), ~twin_rated.correlate(listed))
+        .where(
+            ~answered.correlate(listed),
+            ~twin_rated.correlate(listed),
+            ~marks_of_job(person_id, open_one.job_key).correlate(listed).exists(),
+        )
         .subquery()
     )
 
@@ -270,7 +292,8 @@ def asked_for_first[Row: Listing](
 def leads_of(person_id: int) -> Subquery:
     """The person's leads: the id of each open posting to show, and of the score it reads.
 
-    Every score in it is this person's and was read.
+    Every score in it is this person's and was read, and no job in it is one
+    they marked.
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
@@ -299,6 +322,7 @@ def leads_of(person_id: int) -> Subquery:
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
+        .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )
     # One row for each posting that could be shown.

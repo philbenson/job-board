@@ -111,6 +111,15 @@ class Jobs:
             reason=None if score is None else "A fair match.",
         )
 
+    async def mark(self, person: int, posting: int, kind: str = "passed") -> None:
+        await self._run(
+            "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "VALUES (:person, :posting, :kind, '{}') RETURNING id",
+            person=person,
+            posting=posting,
+            kind=kind,
+        )
+
     async def to_rate(self, person: int) -> list[int]:
         """The next batch of someone whose search and checks let every one of these titles by."""
         numbers = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
@@ -438,6 +447,44 @@ async def test_the_database_and_python_put_the_boards_in_one_order(jobs: Jobs) -
         left = [row for row in left if row.posting_id != shown]
 
     assert order == [FIRST, SECOND, THIRD, LAST]
+
+
+@pytest.mark.parametrize("kind", ["applied", "passed"])
+async def test_a_marked_job_is_neither_shown_nor_rated_again_on_any_board(
+    jobs: Jobs, kind: str
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    marked = await jobs.posting(SECOND)
+    await jobs.rate(person, marked)
+    # Another opening of the job on the same board, which is nobody's twin there
+    # and so would be rated and shown as a second lead.
+    second_opening = await jobs.posting(SECOND)
+    elsewhere = await jobs.posting(SECOND, location="Porto")
+    assert await jobs.to_rate(person) == [elsewhere, second_opening]
+
+    await jobs.mark(person, marked, kind)
+
+    assert [left.posting_id for left in await jobs.still_to_rate(person)] == [elsewhere]
+    assert await jobs.to_rate(person) == [elsewhere]
+    assert len(await jobs.to_rate(other)) == 3
+
+    await jobs.rate(person, second_opening)  # as if rated before the mark
+    await jobs.rate(person, await jobs.posting(FIRST))
+    assert await jobs.leads(person) == []
+
+
+async def test_a_marked_job_listed_again_after_it_closed_does_not_come_back(jobs: Jobs) -> None:
+    person = await jobs.person()
+    marked = await jobs.posting(FIRST)
+    await jobs.rate(person, marked)
+    await jobs.mark(person, marked)
+    await jobs.close(marked, START + timedelta(days=3))
+
+    again = await jobs.posting(FIRST, seen=START + timedelta(days=200))
+    assert await jobs.to_rate(person) == []
+
+    await jobs.rate(person, again)  # as if rated before the mark
+    assert await jobs.leads(person) == []
 
 
 async def test_one_persons_rating_neither_spares_nor_shows_anothers(jobs: Jobs) -> None:

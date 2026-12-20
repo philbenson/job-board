@@ -1,3 +1,4 @@
+import { fieldsOf } from './checks.ts'
 import type { paths } from './schema.ts'
 
 type ModelKeyRoute = paths['/model-key']
@@ -123,14 +124,6 @@ export async function removeModelKey(
   } catch {
     return 'unavailable'
   }
-}
-
-// Every field may be missing or of any type until checked; naming the fields
-// through the body's type ties them to the backend's names.
-function fieldsOf<T>(body: unknown): Partial<Record<keyof T, unknown>> | null {
-  return typeof body === 'object' && body !== null && !Array.isArray(body)
-    ? (body as Partial<Record<keyof T, unknown>>)
-    : null
 }
 
 function isSavedKey(body: unknown): body is SavedModelKeyBody {

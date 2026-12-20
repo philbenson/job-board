@@ -18,6 +18,7 @@ HEAD_TABLES = [
     "fetch_runs",
     "filter_words",
     "interviews",
+    "lead_marks",
     "lead_weights",
     "model_keys",
     "pasted_links",
