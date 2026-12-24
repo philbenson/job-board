@@ -23,6 +23,6 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  /* Reads a file with Node, whose types the pages must not have: tsconfig.node.json checks it. */
-  "exclude": ["src/components/numberLimits.test.ts"]
+  /* These read files with Node, whose types the pages must not have: tsconfig.node.json checks them. */
+  "exclude": ["src/components/keyCosts.test.ts", "src/components/numberLimits.test.ts"]
 }

@@ -52,6 +52,11 @@ h1 {
   white-space: pre-wrap;
 }
 
+/* Numbered steps of several lines each, set apart so each is found again. */
+.steps > li + li {
+  margin-top: 0.75rem;
+}
+
 /* The interview and the profile it fills. Narrower than 64rem they stack at
    the page's measure, the conversation first; wider, they sit side by side,
    the area widening past the measure, centred on the page, up to two columns

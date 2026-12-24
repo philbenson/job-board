@@ -19,5 +19,9 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "src/components/numberLimits.test.ts"]
+  "include": [
+    "vite.config.ts",
+    "src/components/keyCosts.test.ts",
+    "src/components/numberLimits.test.ts"
+  ]
 }

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +127,19 @@ function later(): { reply: Reply; give: (response: Response) => void } {
       give = resolve
     })
   return { reply, give: (response) => give(response) }
+}
+
+// The steps to a key, folded or not, and the line that folds them.
+function guide(): HTMLElement {
+  const found = guideLine().closest('details')
+  if (found === null) {
+    throw new Error('nothing folds the steps to a key')
+  }
+  return found
+}
+
+function guideLine(): HTMLElement {
+  return screen.getByText('How to get a key')
 }
 
 function callsWith(fetchMock: ReturnType<typeof service>, method: string) {
@@ -662,6 +675,137 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByRole('button', { name: 'Replace key' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Remove key' })).toHaveFocus()
+  })
+
+  it('opens the steps to a key once it finds that none is saved', async () => {
+    const read = later()
+    service({ get: read.reply })
+    render(<ModelKeyPanel />)
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled()
+    })
+    expect(guide()).not.toHaveAttribute('open')
+
+    read.give(await answer(404, NONE))
+
+    expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
+    expect(guide()).toHaveAttribute('open')
+    expect(document.body).toHaveFocus()
+  })
+
+  it.each([
+    ['this service can no longer open', { usable: false }],
+    ['Anthropic rejected', { failure: 'rejected', failed_at: '2026-11-09T12:00:00Z' }],
+    ['is not permitted', { failure: 'not-permitted', failed_at: '2026-11-09T12:00:00Z' }],
+    ['has no credit left', { failure: 'no-credit', failed_at: '2026-11-09T12:00:00Z' }],
+  ] as const)(
+    'opens the steps when the saved key is one that %s, since scoring waits for a key',
+    async (_why, stopped) => {
+      service({ get: () => answer(200, { ...SAVED, ...stopped }) })
+
+      render(<ModelKeyPanel />)
+
+      expect(await screen.findByText(/key ending in abcd/)).toBeInTheDocument()
+      expect(guide()).toHaveAttribute('open')
+      expect(document.body).toHaveFocus()
+    },
+  )
+
+  it('keeps the steps folded with a working key saved, and opens and folds them when asked', async () => {
+    service({ get: () => answer(200, SAVED) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(SAVED_LINE)
+    expect(guide()).not.toHaveAttribute('open')
+
+    await user.click(guideLine())
+    expect(guide()).toHaveAttribute('open')
+
+    await user.click(guideLine())
+    expect(guide()).not.toHaveAttribute('open')
+  })
+
+  it('folds the steps once a key is saved, and opens them again once it is removed', async () => {
+    service({
+      get: () => answer(404, NONE),
+      put: () => answer(200, NEWLY_SAVED),
+      delete: noContent,
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+
+    await user.type(keyInput(), KEY)
+    await user.click(button('Save key'))
+    expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+    expect(guide()).not.toHaveAttribute('open')
+    expect(button('Replace key')).toHaveFocus()
+
+    await user.click(button('Remove key'))
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument()
+    expect(guide()).toHaveAttribute('open')
+    expect(keyInput()).toHaveFocus()
+  })
+
+  it('leaves the steps as the person set them when a save is refused', async () => {
+    service({
+      get: () => answer(404, NONE),
+      put: () => Promise.reject(new TypeError('no network')),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.click(guideLine())
+
+    await user.type(keyInput(), KEY)
+    await user.click(button('Save key'))
+
+    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
+    expect(guide()).not.toHaveAttribute('open')
+  })
+
+  it('leaves the steps open, and focus in them, when it reads the key again and finds one', async () => {
+    const again = later()
+    let reads = 0
+    service({
+      get: () => {
+        reads += 1
+        return reads === 1 ? Promise.reject(new TypeError('no network')) : again.reply()
+      },
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(READ_FAILED)
+    await user.click(guideLine())
+    const steps = guide()
+    await user.click(button('Try again to load your model key'))
+    const link = within(guide()).getByRole('link', { name: 'Billing page' })
+    link.focus()
+
+    again.give(await answer(200, SAVED))
+
+    expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+    expect(guide()).toBe(steps)
+    expect(guide()).toHaveAttribute('open')
+    expect(link).toHaveFocus()
+  })
+
+  it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {
+    const check = later()
+    service({ get: () => answer(404, NONE), put: check.reply })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.type(keyInput(), KEY)
+    await user.click(button('Save key'))
+    const link = within(guide()).getByRole('link', { name: 'Billing page' })
+    link.focus()
+
+    check.give(await answer(200, NEWLY_SAVED))
+
+    expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+    expect(guide()).toHaveAttribute('open')
+    expect(link).toHaveFocus()
   })
 })
 
