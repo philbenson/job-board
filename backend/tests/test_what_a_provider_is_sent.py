@@ -24,7 +24,7 @@ import httpx2
 import openai
 import pytest
 from canned_anthropic import CannedAnthropic, Reply, canned_anthropic, message, rating
-from canned_providers import OPENAIS, Canned
+from canned_providers import GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, canned_server
 from canned_tool_use import tool_use
 from langchain_core.messages import BaseMessage, ToolMessage
@@ -55,6 +55,7 @@ from job_board.interview.tools import TOOLS
 from job_board.model_key.check import check_key
 from job_board.model_key.sealing import seal
 from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.google import GOOGLE
 from job_board.providers.openai import OPENAI
 from job_board.providers.provider import Provider
 from job_board.scoring.batch import score_person
@@ -66,6 +67,7 @@ KEY = "an invented key"
 THIS_COMPUTER = {
     "host",
     "user-agent",
+    "x-goog-api-client",
     "x-stainless-arch",
     "x-stainless-os",
     "x-stainless-package-version",
@@ -167,10 +169,11 @@ async def test_the_evaluations_choice_of_an_answer() -> None:
     [
         (ANTHROPIC, anthropic.DefaultAsyncHttpxClient),
         (OPENAI, openai.DefaultAsyncHttpxClient),
+        (GOOGLE, httpx2.AsyncClient),
     ],
-    ids=["anthropic", "openai"],
+    ids=["anthropic", "openai", "google"],
 )
-async def test_the_check_of_a_key_tried_again_once(
+async def test_the_check_of_a_key_as_often_as_it_is_tried(
     provider: Provider, client: Callable[..., httpx2.AsyncClient]
 ) -> None:
     requests: list[httpx2.Request] = []
@@ -189,7 +192,7 @@ async def test_the_check_of_a_key_tried_again_once(
 
 # Those no key can be saved of yet, asked by the functions that a batch and an interview
 # ask through.
-@pytest.mark.parametrize("canned", [OPENAIS], ids=lambda canned: canned.provider.code)
+@pytest.mark.parametrize("canned", [OPENAIS, GOOGLES], ids=lambda canned: canned.provider.code)
 async def test_the_requests_of_a_provider_that_is_not_offered_yet(canned: Canned) -> None:
     provider, code = canned.provider, canned.provider.code
     with canned_server(canned.said('{"score": 4, "reason": "A close match."}')) as server:

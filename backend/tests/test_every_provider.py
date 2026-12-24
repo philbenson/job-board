@@ -15,7 +15,6 @@ from canned_providers import CLOSED_BY_WHOEVER_BUILT, EVERY, Canned
 from canned_server import Received, Reply, canned_server
 from langchain_core.load import dumpd
 from langchain_core.messages import HumanMessage
-from usage_rows import KINDS
 
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
@@ -122,7 +121,19 @@ async def test_each_token_is_counted_as_the_one_kind_it_is_billed_as(canned: Can
     assert answer.usage_metadata is not None
     counts = canned.provider.token_counts(answer.usage_metadata)
     kinds = (counts.input, counts.cache_read, counts.cache_write, counts.output)
-    assert kinds == KINDS
+    assert kinds == canned.kinds
+
+
+@every_provider
+async def test_a_reply_names_the_model_that_wrote_it(canned: Canned) -> None:
+    """Where the count of the requests looks for another than the one it asked."""
+    reply = canned.said("Where will you work?")
+    reply.body = json.loads(json.dumps(reply.body).replace(canned.provider.model, "another-model"))
+    with canned_server(reply) as server:
+        answer = await interview_model(canned.provider, new_key(), base_url=server.url).ainvoke(
+            "Go on."
+        )
+    assert answer.response_metadata["model_name"] == "another-model"
 
 
 @every_provider
