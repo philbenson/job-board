@@ -3,10 +3,10 @@ import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import {
-  type AnswerPart,
   askQuestion,
   fetchQuestions,
   type LastQuestion,
+  type NamedLead,
   type QuestionAsked,
   type QuestionsBody,
   type QuestionsRead,
@@ -306,7 +306,7 @@ function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }
       <p className="said">{question}</p>
       {about !== null && (
         <p>
-          About <NamedLead lead={about} />
+          About <LeadInWords lead={about} />
         </p>
       )}
       {answer !== null && (
@@ -315,7 +315,7 @@ function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }
           <p className="said">
             {/* Keyed by place: an answer never changes, and may name a lead twice. */}
             {answer.map((part, place) =>
-              'lead' in part ? <NamedLead key={place} lead={part.lead} /> : part.text,
+              'lead' in part ? <LeadInWords key={place} lead={part.lead} /> : part.text,
             )}
           </p>
           <p>
@@ -329,7 +329,7 @@ function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }
 }
 
 /** A lead in the middle of a sentence, linked as in the list of leads. */
-function NamedLead({ lead }: { lead: Extract<AnswerPart, { lead: unknown }>['lead'] }) {
+function LeadInWords({ lead }: { lead: NamedLead }) {
   return (
     <>
       <LeadLink lead={lead} /> at {lead.company}
