@@ -4,8 +4,9 @@ import asyncio
 import json
 import logging
 import secrets
+import time
 from collections.abc import AsyncIterator, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
@@ -248,8 +249,29 @@ async def test_a_run_past_its_time_is_ended_as_timed_out(
     asking: Asking, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(runs, "RUN_SECONDS", 0.2)
-    assert (await asking.ask(Hold(AIMessage("Too late.")))).failure == "timed-out"
+    async with asyncio.timeout(10):  # so that a run with no end fails here, and is not waited for
+        last = await asking.ask(Hold(AIMessage("Too late.")))
+    assert last.failure == "timed-out"
     assert warnings(caplog) == [f"person {asking.reader.id}: a question's run failed: timed-out"]
+
+
+async def test_loading_the_providers_client_takes_none_of_the_questions_time(
+    asking: Asking, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runs, "RUN_SECONDS", 1)
+    loaded: list[str] = []
+
+    def load() -> None:
+        time.sleep(1.1)
+        loaded.append("the client")
+
+    asked = await asking.take()
+    slow = replace(asked.key, provider=replace(asked.key.provider, load_client=load))
+    asking.model.script.append(AIMessage("In time."))
+
+    await answer_question(asking.services(), replace(asked, key=slow))
+
+    assert (loaded, (await asking.last()).failure) == (["the client"], None)
 
 
 async def test_a_run_shutdown_cuts_off_is_written_as_interrupted(asking: Asking) -> None:

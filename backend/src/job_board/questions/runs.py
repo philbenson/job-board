@@ -1,9 +1,9 @@
 """The run that answers one question: the model reads with the tools until it answers.
 
 Invariant: a run asks the model MODEL_CALLS times at most and lasts no longer than
-RUN_SECONDS. Its last request can call no tool, and is sent when the calls run out or
-when less time is left than two replies may take, so that what was paid for ends in an
-answer.
+RUN_SECONDS once its provider's client is loaded. Its last request can call no tool, and
+is sent when the calls run out or when less time is left than two replies may take, so
+that what was paid for ends in an answer.
 
 Invariant: before each request the question is looked for again. A run whose
 question was ended for it, or went with its person's data, sends nothing more,
@@ -113,14 +113,18 @@ async def _answer(services: QuestionServices, asked: Asked, ends: float) -> list
 
 
 async def _run(services: QuestionServices, asked: Asked) -> None:
-    limit = asyncio.timeout(RUN_SECONDS)
-    ends = asyncio.get_running_loop().time() + RUN_SECONDS
+    limit = asyncio.timeout(None)
     code: InterviewFailure
     try:
         async with (
             limit,
             marking_a_failed_key(services.sessionmaker, asked.person_id, asked.key),
         ):
+            # In a thread, since the event loop has everybody else's requests to answer
+            # meanwhile, and before the limit, which is for what the question takes.
+            await asyncio.to_thread(asked.key.provider.load_client)
+            ends = asyncio.get_running_loop().time() + RUN_SECONDS
+            limit.reschedule(ends)
             answer = await _answer(services, asked, ends)
         await end_question(services.sessionmaker, asked.id, answer=answer)
         return
