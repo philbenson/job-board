@@ -27,10 +27,10 @@ from job_board.database import get_session
 from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
+from job_board.model_key.saved_key import of_a_provider_known_here
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
-from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import provider_named
 from job_board.providers.provider import Provider, ProviderCode
 from job_board.settings import Settings
@@ -114,7 +114,7 @@ def well_formed(key: str) -> bool:
 def saved(row: ModelKey, settings: Settings) -> SavedModelKey:
     service_key = settings.model_key_encryption_key.get_secret_value()
     return SavedModelKey(
-        provider=ANTHROPIC.code,
+        provider=cast(ProviderCode, row.provider),  # as the table and the lookup both hold it
         last_four=row.last_four,
         checked_at=row.checked_at,
         usable=sealed_with(row.sealed_key, service_key=service_key),
@@ -136,7 +136,7 @@ async def read_model_key(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SavedModelKey:
     row = await session.scalar(
-        select(ModelKey).where(ModelKey.person_id == person.id, ModelKey.provider == ANTHROPIC.code)
+        select(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no model key saved")
@@ -220,7 +220,7 @@ async def remove_model_key(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     await session.execute(
-        delete(ModelKey).where(ModelKey.person_id == person.id, ModelKey.provider == ANTHROPIC.code)
+        delete(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
     )
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

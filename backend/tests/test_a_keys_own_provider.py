@@ -1,0 +1,249 @@
+"""A key is opened, used, counted and marked as its own row's provider says.
+
+The table lets in one provider's keys alone, which would hide a place that takes
+every key for Anthropic's. Its check is taken away here, in this module's own
+database, and a person's key is of a provider made up for these tests, whose
+model is a scripted one.
+"""
+
+import base64
+import json
+import secrets
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field, replace
+from typing import cast
+
+import httpx
+import pytest
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+from profile_requests import Someone, run
+from scripted_model import scripted
+from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
+from usage_rows import METADATA, counted_for, of_calls
+
+from job_board.app import create_app
+from job_board.database import make_engine, make_sessionmaker
+from job_board.interview.answers import readiness
+from job_board.interview.runs import InterviewRuns
+from job_board.model_key.failure import KeyFailure
+from job_board.model_key.sealing import seal
+from job_board.providers import anthropic
+from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.named import PROVIDERS
+from job_board.providers.provider import ChatLimits, ProviderCode
+from job_board.scoring.batch import BatchResult, score_person
+from job_board.scoring.model import Rating
+from job_board.scoring.people import candidate, eligible_people
+
+SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
+CODE = "other"
+MODEL = "other-model-1"
+KEY = "the key a person made with the other provider"
+
+
+class OtherRefused(Exception):
+    """What the made-up provider's client raises for a key it does not take."""
+
+
+def refused(_: Exception) -> tuple[str, KeyFailure | None]:
+    return "rejected", "rejected"
+
+
+@dataclass
+class Other:
+    """What the made-up provider was handed, and what its model answers."""
+
+    keys: list[str] = field(default_factory=list)
+    replies: list[AIMessage | BaseException] = field(default_factory=list)
+
+    def chat_model(self, key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
+        self.keys.append(key)
+        model = scripted()
+        model.script.extend(self.replies)
+        return model
+
+
+@pytest.fixture
+def other(monkeypatch: pytest.MonkeyPatch, closed_port: int) -> Other:
+    # A place that took this key for Anthropic's would send it there.
+    monkeypatch.setattr(anthropic, "ANTHROPIC_API", f"http://127.0.0.1:{closed_port}")
+    made = Other()
+    provider = replace(
+        ANTHROPIC,
+        code=cast(ProviderCode, CODE),
+        name="The other provider",
+        model=MODEL,
+        chat_model=made.chat_model,
+        answering=lambda chat, form: chat | RunnableLambda(as_rated),
+        errors=(OtherRefused,),
+        failure_reason=refused,
+    )
+    monkeypatch.setitem(PROVIDERS, CODE, provider)
+    return made
+
+
+def as_rated(reply: AIMessage) -> dict[str, object]:
+    return {"raw": reply, "parsed": Rating.model_validate_json(reply.text), "parsing_error": None}
+
+
+@pytest.fixture(scope="module")
+def database_url(module_database_url: str) -> str:
+    run(
+        module_database_url,
+        "ALTER TABLE model_keys DROP CONSTRAINT ck_model_keys_provider_is_known",
+    )
+    return module_database_url
+
+
+@pytest.fixture
+def someone(database_url: str) -> Iterator[Someone]:
+    """Someone with a title, a posting to rate, a checked resume and a key of the other provider."""
+    run(database_url, "TRUNCATE postings CASCADE")
+    who = Someone(database_url)
+    run(database_url, "INSERT INTO people (clerk_user_id) VALUES (:user)", user=who.clerk_user_id)
+    person = who.person_id()
+    run(
+        database_url,
+        "INSERT INTO profiles (person_id, document) VALUES (:person, :document)",
+        person=person,
+        document=json.dumps({"target_titles": ["Staff Engineer"]}),
+    )
+    run(
+        database_url,
+        "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text, text_checked_at)"
+        " VALUES (:person, :key, 9, 'found', 'Ran a platform.', now())",
+        person=person,
+        key=f"resumes/{secrets.token_hex(8)}.pdf",
+    )
+    run(
+        database_url,
+        "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
+        "VALUES (:person, :code, :sealed, :last_four, now())",
+        person=person,
+        code=CODE,
+        sealed=seal(KEY, person, CODE, service_key=SERVICE_KEY),
+        last_four=KEY[-4:],
+    )
+    run(
+        database_url,
+        "INSERT INTO postings (source, board, external_id, title, company_name, url, "
+        "content_html, source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
+        "'example', '1', 'Staff Engineer', 'Example Co', 'https://boards.example.com/1', "
+        "'<p>Build the platform.</p>', now(), now(), now())",
+    )
+    yield who
+    who.remove()
+
+
+def key_failure(who: Someone) -> str | None:
+    (row,) = run(
+        who.database_url,
+        "SELECT failure FROM model_keys WHERE person_id = :person",
+        person=who.person_id(),
+    )
+    failure: str | None = row.failure
+    return failure
+
+
+async def scored(who: Someone) -> BatchResult:
+    engine = make_engine(who.database_url)
+    try:
+        return await score_person(
+            engine,
+            make_sessionmaker(engine),
+            who.person_id(),
+            service_key=SERVICE_KEY,
+            model_factory=None,
+        )
+    finally:
+        await engine.dispose()
+
+
+@asynccontextmanager
+async def a_service(database_url: str) -> AsyncIterator[tuple[httpx.AsyncClient, InterviewRuns]]:
+    app = create_app(make_settings(database_url=database_url))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client, app.state.interview_runs
+
+
+async def interviewed(who: Someone) -> dict[str, object]:
+    """The interview as its page reads it, once the run its start began has ended."""
+    async with a_service(who.database_url) as (client, runs):
+        assert (await client.post("/interview", headers=who.headers)).status_code == 202
+        await runs.settle()
+        interview: dict[str, object] = (await client.get("/interview", headers=who.headers)).json()
+        return interview
+
+
+async def test_a_rating_is_asked_for_kept_and_counted_as_the_keys_own_providers(
+    other: Other, someone: Someone
+) -> None:
+    rating = Rating(score=4, reason="A close match.")
+    other.replies.append(AIMessage(rating.model_dump_json(), usage_metadata=METADATA))
+
+    result = await scored(someone)
+
+    assert (result.rated, result.reason, other.keys) == (1, None, [KEY])
+    assert [
+        row.model
+        for row in run(
+            someone.database_url,
+            "SELECT model FROM scores WHERE person_id = :person",
+            person=someone.person_id(),
+        )
+    ] == [MODEL]
+    assert counted_for(someone.database_url, someone.person_id()) == {
+        ("scoring", MODEL): of_calls(1)
+    }
+
+
+async def test_a_key_its_own_provider_refuses_a_rating_is_marked(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(OtherRefused())
+
+    result = await scored(someone)
+
+    assert (result.end, result.reason) == ("stopped", "rejected")
+    assert key_failure(someone) == "rejected"
+
+
+async def test_an_interview_is_held_with_the_keys_own_provider(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(AIMessage("Which work would you like?", usage_metadata=METADATA))
+
+    interview = await interviewed(someone)
+
+    assert (interview["status"], other.keys) == ("waiting", [KEY])
+    assert counted_for(someone.database_url, someone.person_id()) == {
+        ("interview", MODEL): of_calls(1)
+    }
+
+
+async def test_a_key_its_own_provider_refuses_an_interview_is_marked(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(OtherRefused())
+
+    interview = await interviewed(someone)
+
+    assert (interview["status"], interview["failure"]) == ("failed", "rejected")
+    assert key_failure(someone) == "rejected"
+
+
+async def test_a_key_of_a_provider_this_build_does_not_know_is_no_key(someone: Someone) -> None:
+    person = someone.person_id()
+    engine = make_engine(someone.database_url)
+    async with make_sessionmaker(engine)() as session:
+        assert await eligible_people(session) == []
+        assert await candidate(session, person) is None
+        assert (await readiness(session, person)).missing == ["working-key"]
+    await engine.dispose()
+    async with a_service(someone.database_url) as (client, _):
+        assert (await client.get("/model-key", headers=someone.headers)).status_code == 404

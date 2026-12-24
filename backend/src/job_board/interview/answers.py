@@ -21,8 +21,8 @@ from job_board.interview.failures import InterviewFailure
 from job_board.interview.graph import InterviewGraph, thread_config
 from job_board.interview.prompt import is_notice
 from job_board.interview.tools import SectionName, saved_section
+from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import InterviewRow, ModelKey, ResumeRow
-from job_board.providers.anthropic import ANTHROPIC
 
 InterviewStatus = Literal["not-started", "running", "waiting", "failed", "finished", "stopped"]
 # What a start still needs: a key its provider has not refused, and the resume's
@@ -68,13 +68,13 @@ class Interview(BaseModel):
 class Readiness:
     """What a run needs from the person's other rows."""
 
-    sealed_key: bytes | None = field(repr=False)  # the person's key, unless its provider refused it
+    key: SavedKey | None  # the person's, unless its provider refused it
     resume_text: str | None = field(repr=False)  # the resume's text, once the person checked it
 
     @property
     def missing(self) -> list[Missing]:
         missing: list[Missing] = []
-        if self.sealed_key is None:
+        if self.key is None:
             missing.append("working-key")
         if self.resume_text is None:
             missing.append("checked-resume-text")
@@ -82,19 +82,20 @@ class Readiness:
 
 
 async def readiness(session: AsyncSession, person_id: int) -> Readiness:
-    sealed_key = await session.scalar(
-        select(ModelKey.sealed_key).where(
+    keys = await session.execute(
+        select(ModelKey.provider, ModelKey.sealed_key).where(
             ModelKey.person_id == person_id,
-            ModelKey.provider == ANTHROPIC.code,
+            of_a_provider_known_here(),
             ModelKey.failure.is_(None),
         )
     )
+    key = keys.first()
     resume_text = await session.scalar(
         select(ResumeRow.text).where(
             ResumeRow.person_id == person_id, ResumeRow.text_checked_at.is_not(None)
         )
     )
-    return Readiness(sealed_key, resume_text)
+    return Readiness(None if key is None else saved_key(*key), resume_text)
 
 
 @dataclass(frozen=True)

@@ -42,8 +42,9 @@ from job_board.interview.failures import (
 from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
 from job_board.interview.model import InterviewModelFactory, interview_model
 from job_board.model_errors import failure_reason, mark_key_failure
+from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed
-from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.provider import Provider
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ class Turn:
     person_id: int
     run_id: str
     thread_id: str
-    sealed_key: bytes = field(repr=False)
+    key: SavedKey
     # The start's input, the person's answer, or None to go on from the last saved step.
     graph_input: InterviewState | Command[str] | None = field(repr=False)
 
@@ -126,7 +127,7 @@ def _stored(reason: str) -> InterviewFailure:
     return "unexpected"
 
 
-def _failure(error: Exception) -> tuple[InterviewFailure, str]:
+def _failure(provider: Provider, error: Exception) -> tuple[InterviewFailure, str]:
     """The interview's code for what ended a run, and the reason the log gives."""
     code: InterviewFailure
     match error:
@@ -136,8 +137,8 @@ def _failure(error: Exception) -> tuple[InterviewFailure, str]:
             code = "unopenable"
         case ReplyCutOff() | ModelDeclined() | EmptyReply():
             code = error.code
-        case _ if isinstance(error, ANTHROPIC.errors):
-            reason, _ = failure_reason(ANTHROPIC, error)
+        case _ if isinstance(error, provider.errors):
+            reason, _ = failure_reason(provider, error)
             return _stored(reason), reason
         case _:
             return "unexpected", f"unexpected: {type(error).__name__}"
@@ -161,22 +162,21 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
 
 
 async def _converse(services: RunServices, turn: Turn) -> None:
+    provider = turn.key.provider
     key = open_sealed(
-        turn.sealed_key, turn.person_id, ANTHROPIC.code, service_key=services.service_key
+        turn.key.sealed, turn.person_id, provider.code, service_key=services.service_key
     )
-    model = (services.model_factory or partial(interview_model, ANTHROPIC))(key)
+    model = (services.model_factory or partial(interview_model, provider))(key)
     del key
-    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, ANTHROPIC)
+    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, provider)
     try:
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context
         )
-    except ANTHROPIC.errors as error:
-        _, key_failure = failure_reason(ANTHROPIC, error)
+    except provider.errors as error:
+        _, key_failure = failure_reason(provider, error)
         if key_failure is not None:
-            await mark_key_failure(
-                services.sessionmaker, turn.person_id, turn.sealed_key, key_failure
-            )
+            await mark_key_failure(services.sessionmaker, turn.person_id, turn.key, key_failure)
         raise
 
 
@@ -194,7 +194,7 @@ async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
     except LostClaim:
         raise
     except Exception as error:
-        code, reason = _failure(error)
+        code, reason = _failure(turn.key.provider, error)
     if await _has_lost_its_claim(services, turn):
         raise LostClaim
     logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason)

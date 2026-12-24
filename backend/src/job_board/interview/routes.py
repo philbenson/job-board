@@ -180,13 +180,13 @@ async def start_interview(
 ) -> Interview:
     """Starts the interview, whose run asks the first question; read it to see the run end."""
     ready = await readiness(session, person.id)
-    sealed_key, resume_text = ready.sealed_key, ready.resume_text
-    if sealed_key is None:
+    key, resume_text = ready.key, ready.resume_text
+    if key is None:
         raise _conflict(NO_WORKING_KEY)
     if resume_text is None:
         raise _conflict(NO_CHECKED_TEXT)
     graph_input = await _from_the_start(session, services, person.id, resume_text)
-    turn = Turn(person.id, _new_run_id(), str(uuid.uuid4()), sealed_key, graph_input)
+    turn = Turn(person.id, _new_run_id(), str(uuid.uuid4()), key, graph_input)
     # Made with its claim taken, in the one statement, so of two starts at once
     # one makes the interview and the other finds it.
     made = await session.scalar(
@@ -238,10 +238,10 @@ async def answer_interview(
     if status_of(found)[0] != "waiting":
         raise _conflict(NOT_WAITING)
     ready = await readiness(session, person.id)
-    if ready.sealed_key is None:
+    if ready.key is None:
         raise _conflict(NO_WORKING_KEY)
     resume: Command[str] = Command(resume=body.text)
-    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.sealed_key, resume)
+    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.key, resume)
     await _claimed_run(session, runs, services, turn, found)
     return interview_answer(found, ready.missing, started=True)
 
@@ -270,7 +270,7 @@ async def retry_interview(
     if status_of(found)[0] != "failed":
         raise _conflict(NOT_FAILED)
     ready = await readiness(session, person.id)
-    if ready.sealed_key is None:
+    if ready.key is None:
         raise _conflict(NO_WORKING_KEY)
     graph_input: InterviewState | None = None
     if found.snapshot.created_at is None:
@@ -279,7 +279,7 @@ async def retry_interview(
         if ready.resume_text is None:
             raise _conflict(NO_CHECKED_TEXT)
         graph_input = await _from_the_start(session, services, person.id, ready.resume_text)
-    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.sealed_key, graph_input)
+    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.key, graph_input)
     await _claimed_run(session, runs, services, turn, found)
     return interview_answer(found, ready.missing, started=True)
 

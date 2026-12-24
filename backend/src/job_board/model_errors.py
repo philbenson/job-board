@@ -10,8 +10,8 @@ from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_key.failure import KeyFailure
+from job_board.model_key.saved_key import SavedKey
 from job_board.models import ModelKey
-from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.provider import Provider
 
 
@@ -34,7 +34,7 @@ def failure_reason(provider: Provider, error: Exception) -> tuple[str, KeyFailur
 async def mark_key_failure(
     sessionmaker: async_sessionmaker[AsyncSession],
     person_id: int,
-    sealed_key: bytes,
+    key: SavedKey,
     failure: KeyFailure,
 ) -> None:
     """Record the key's failure, unless the person has saved another key meanwhile."""
@@ -43,8 +43,8 @@ async def mark_key_failure(
             update(ModelKey)
             .where(
                 ModelKey.person_id == person_id,
-                ModelKey.provider == ANTHROPIC.code,
-                ModelKey.sealed_key == sealed_key,
+                ModelKey.provider == key.provider.code,
+                ModelKey.sealed_key == key.sealed,
                 ModelKey.failure.is_(None),
             )
             .values(failure=failure, failed_at=func.now())
