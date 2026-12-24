@@ -33,9 +33,12 @@ _IN_CHINESE = re.compile(LOWERED_IN_CHINESE)
 
 
 def titles_of(words: list[str]) -> list[str]:
-    """The words and the parts of those with a hyphen, each as one and not as several."""
+    """The words, whole and in the parts a hyphen joins, and each of them without its ending.
+
+    So "awards" is "award" too, and "fluently" is "fluent".
+    """
     parts = [part for word in words for part in {word, *word.split("-")}]
-    return [*parts, *(part.removesuffix("s") for part in parts)]
+    return [*parts, *(part.removesuffix("s").removesuffix("ly") for part in parts)]
 
 
 def raises_a_title(line: str, own: str) -> bool:

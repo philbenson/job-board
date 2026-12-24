@@ -14,12 +14,13 @@ def separate(words: str) -> list[str]:
     return words.split()
 
 
-# Words of a degree, a certificate, or another thing that is given to a person to hold.
+# Words of a degree, a certificate, a prize, or another thing that is given to a person to hold.
 CREDENTIALS = frozenset(
     separate("""
-        accredited bachelor certificate certification certified chartered degree diploma
-        distinction doctor doctoral doctorate gpa graduate graduated honor honour laude licence
-        license licensed master mba phd postdoctoral postgraduate qualified undergraduate
+        accredited award awarded bachelor certificate certification certified chartered clearance
+        degree diploma distinction doctor doctoral doctorate gpa graduate graduated honor honored
+        honour honoured laude licence licensed license master mba medal patent patented phd
+        postdoctoral postgraduate prize qualified scholar scholarship undergraduate
     """)
 )
 
@@ -181,7 +182,7 @@ _OTHER_OPENINGS = frozenset(
     automation availability back backend background based because been before being between both
     but by cloud communication contributions courses coursework cross customer daily data
     databases day design details documentation during each earlier early education either end
-    event every examples experience experienced external for former formerly frameworks from
+    event every examples experience experienced external fluent for former formerly frameworks from
     front frontend full further given had has have he her high highlights his how i if in
     including infrastructure interests internal into is it its key knowledge languages large
     later leadership libraries like low main many member methods migration migrations mobile

@@ -121,6 +121,8 @@
 108 Senior Engineer 2019\u20132021 Lead Engineer 2021\u20132023
 109 Swift: 6 years, Dart: 2 years
 110 Five years in payments and two years in logistics, with four junior backend engineers and six clerks
+111 Speaks Portuguese fluently; patent pending on a tide gauge
+112 Winner of two awards and of a scholarship
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -427,6 +429,19 @@
 13 | stands | Mentored two engineers.
 13 | title | Engineer who mentored two others
 13 14 | stands | Software Engineer who mentored two others
+24 | title | Wrote Terraform and C++ expertly
+25 | title | Speaks Spanish fluently
+111 | stands | Fluent in Portuguese
+8 | title | Led eight engineers rebuilding the harbour scheduling service, winning an award.
+8 | title | Award-winning harbour scheduling service in Go
+8 | title | Led eight engineers, with a security clearance, on harbour scheduling.
+8 | title | Patented the harbour scheduling service.
+9 | title | Awarded for rewriting the import jobs
+22 | title | Computer science on a scholarship, Harbour State College
+16 | title | Won a prize for a card settlement API
+111 | title | Patent on a tide gauge
+111 | stands | Tide gauge (patent pending)
+112 | stands | Won two awards and a scholarship
 
 == Lines with contact details in them
 1 | stands | Mara Quill
@@ -550,7 +565,6 @@
 19 | claim | Led the migration from Oracle to PostgreSQL.
 17 | limit | Designed the rules that blocked over 90% of stolen-card orders.
 25 | limit | Worked in Spanish, with complete ease
-24 | limit | Wrote Terraform and C++ expertly
 18 | limit | Added automated tests to the whole codebase, with none left out, reaching 80% coverage.
 6 14 | limit | Senior Software Engineer, Tidewater Payments
 9 11 | limit | Cut cloud spending from 6 hours to 40 minutes, saving $1.2M a year.
