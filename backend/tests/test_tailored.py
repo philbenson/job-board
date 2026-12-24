@@ -3,7 +3,9 @@
 import pytest
 
 from job_board.interview.failures import EmptyReply
+from job_board.resumes.text_rules import checked_resume_text
 from job_board.tailoring.draft import Draft
+from job_board.tailoring.own_lines import own_lines
 from job_board.tailoring.tailored import (
     LONGEST_TAILORED_LINE,
     MAX_CHARACTERS,
@@ -180,7 +182,7 @@ def test_what_runs_past_the_most_is_left_out_and_counted() -> None:
     words = ("Tide tables " * 80).strip()
     assert len(words) <= LONGEST_TAILORED_LINE
     long = {"text": words, "rests_on": [9]}
-    kept = MAX_CHARACTERS // len(words)
+    kept = MAX_CHARACTERS // (len(words) + 1)
     written = of(*[long] * (kept + 2), short)
     assert (len(shown(written)), written.left_out) == (kept + 1, 2)
 
@@ -197,6 +199,24 @@ def test_what_runs_past_the_most_is_left_out_and_counted() -> None:
         many,
     )
     assert (len(written.contact), written.left_out) == (MAX_CONTACT_LINES, 2)
+
+
+def test_all_of_one_is_never_longer_than_a_resume_may_be_so_what_is_shown_can_be_saved() -> None:
+    heading, sentence = "h" * 99, "x" * 990
+    own = own_lines(checked_resume_text("\n".join([heading, *[sentence] * 15])))
+    refused = {"heading": heading, "lines": [{"text": "Rust", "rests_on": [2, 3, 4]}]}
+    wide = {"heading": heading, "lines": [{"text": sentence, "rests_on": [2]}]}
+    none_left = {"heading": "Projects", "lines": [{"text": "Rust", "rests_on": [5, 6, 7, 8]}]}
+
+    written = tailored(
+        {"contact": list(range(2, 12)), "sections": [refused, wide, wide, none_left, wide]}, own
+    )
+
+    text = as_text(written)
+    assert MAX_CHARACTERS - 1_000 < len(text) <= MAX_CHARACTERS
+    assert checked_resume_text(text) == text
+    assert [section.lines[0].own_words for section in written.sections] == [True, False]
+    assert counts(written) == (1, 3, 0)
 
 
 def test_a_section_with_nothing_to_show_goes_and_what_was_in_it_is_counted_once() -> None:

@@ -16,6 +16,9 @@ true of one job may stand under the heading of another.
 
 The numbered lines are kept beside the result, so that what is shown as the person's own
 is what the line was held to, whatever becomes of their resume.
+
+Invariant: all of it as plain text is no longer than a resume's text may be, their own
+words included, so that whatever is shown can be changed and saved.
 """
 
 from collections.abc import Sequence
@@ -31,8 +34,8 @@ from job_board.tailoring.headings import INSTEAD, heading_in
 from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of
 
 LONGEST_TAILORED_LINE = LONGEST_SENTENCE  # as long as the longest of their own may be
-MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of the model's words: it cuts a resume, or orders it
-MAX_LINES = 200  # some four pages, past which nobody would check one line by line
+MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of all of it as text: it is a resume, cut or ordered
+MAX_LINES = 200  # that are read: some four pages, past which nobody would check them one by one
 MAX_SECTIONS = 30  # a heading for each job of a long life, and the rest of the headings
 MAX_CONTACT_LINES = 10
 
@@ -89,7 +92,7 @@ class _Reading:
     def __init__(self, own: Sequence[str]) -> None:
         self.own = own
         self.replaced = self.left_out = self.headings_replaced = 0
-        self._lines = self._characters = 0
+        self._lines_read = self._characters = 0
         self._own_words_shown: set[int] = set()
 
     def _numbers(self, sent: list[object]) -> list[int]:
@@ -107,6 +110,7 @@ class _Reading:
         different = list(dict.fromkeys(numbers))
         kept = different[:MAX_CONTACT_LINES]
         self.left_out += len(sent) - len(numbers) + len(different) - len(kept)
+        self._characters += sum(len(self.own[number - 1]) + 1 for number in kept)
         return kept
 
     def sections(self, sent: list[object]) -> list[TailoredSection]:
@@ -116,49 +120,58 @@ class _Reading:
             if not lines or len(kept) == MAX_SECTIONS:
                 self.left_out += len(lines) or 1
                 continue
+            sent_heading = section.get("heading") if isinstance(section, dict) else None
+            heading = heading_in(sent_heading, self.own)
+            above = len(heading or INSTEAD) + 2  # its own end, and the empty line over it
+            self._characters += above
             read = [line for item in lines if (line := self._line(item)) is not None]
             if read:
-                kept.append(TailoredSection(heading=self._heading(section), lines=read))
+                self.headings_replaced += heading is None
+                kept.append(TailoredSection(heading=heading or INSTEAD, lines=read))
+            else:
+                self._characters -= above
         return kept
 
-    def _heading(self, section: object) -> str:
-        sent = section.get("heading") if isinstance(section, dict) else None
-        heading = heading_in(sent, self.own)
-        if heading is None:
-            self.headings_replaced += 1
-        return heading or INSTEAD
+    def _fits(self, text: str) -> bool:
+        """Whether there is room for the text on a line of its own, which it then takes."""
+        characters = self._characters + len(text) + 1
+        if characters > MAX_CHARACTERS:
+            return False
+        self._characters = characters
+        return True
 
     def _line(self, sent: object) -> TailoredLine | None:
+        """What stands for one line that was sent, or None, once it is counted why nothing does."""
         named = _listed(sent, "rests_on")
         numbers = self._numbers(named)
-        text = sent.get("text") if isinstance(sent, dict) else None
-        line = line_in(text, longest=LONGEST_TAILORED_LINE)
-        characters = self._characters + len(line or "")
-        if not numbers or self._lines == MAX_LINES or characters > MAX_CHARACTERS:
+        if not numbers or self._lines_read == MAX_LINES:
             self.left_out += 1
             return None
+        self._lines_read += 1
         rests_on = sorted(set(numbers))
-        may_stand = (
-            line is not None
-            and len(numbers) == len(named)
-            and len(rests_on) <= MOST_SOURCES
-            and added_fact(line, text_of(self.own, rests_on)) is None
-        )
-        if line is None or not may_stand:
+        text = sent.get("text") if isinstance(sent, dict) else None
+        line = line_in(text, longest=LONGEST_TAILORED_LINE)
+        if (
+            line is None
+            or len(numbers) != len(named)
+            or len(rests_on) > MOST_SOURCES
+            or added_fact(line, text_of(self.own, rests_on)) is not None
+        ):
             return self._in_their_own_words(rests_on)
-        self._lines += 1
-        self._characters = characters
+        if not self._fits(line):
+            self.left_out += 1
+            return None
         return TailoredLine(text=line, rests_on=rests_on, own_words=False)
 
     def _in_their_own_words(self, rests_on: list[int]) -> TailoredLine | None:
-        self.replaced += 1
         not_yet = [number for number in rests_on if number not in self._own_words_shown]
-        if not not_yet:
-            return None
-        self._own_words_shown.update(not_yet)
-        self._lines += 1
         words = "\n".join(self.own[number - 1] for number in not_yet)
-        return TailoredLine(text=words, rests_on=not_yet, own_words=True)
+        if not_yet and not self._fits(words):
+            self.left_out += 1
+            return None
+        self.replaced += 1
+        self._own_words_shown.update(not_yet)
+        return TailoredLine(text=words, rests_on=not_yet, own_words=True) if not_yet else None
 
 
 def tailored(sent: object, own: Sequence[str]) -> Tailored:
