@@ -175,8 +175,6 @@ export function useBriefs(listed: number[], onEnded: () => void) {
         }
       }),
     )
-    // Asked of what is held by now: another may have been asked for meanwhile.
-    return !signal.aborted && beingWritten().length > 0
   })
 
   /** Shows a job's brief, which is read now unless something is under way with it. */

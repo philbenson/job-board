@@ -462,6 +462,82 @@ describe('a brief about a job, below its lead', () => {
     expect(onEnded).toHaveBeenCalledTimes(2)
   })
 
+  // Of the reads that follow one brief to its end and the next to its own, the
+  // one that gives no answer: refused by the service, or never answered at all.
+  it.each(
+    [0, 1, 2, 3].flatMap((point) => [
+      { point, kind: 'failed', none: lost },
+      { point, kind: 'went unanswered', none: never },
+    ]),
+  )('follows two briefs in turn to their ends when read $point $kind', async ({ point, none }) => {
+    const second = writtenBriefWith({ id: 13 })
+    const reads = [
+      gives({ running: true, last_asked: 12 }),
+      written(),
+      written({ running: true, last_asked: 13 }),
+      written({ brief: second }),
+    ]
+    reads.splice(point, 0, none)
+    stubBriefService({
+      read: [gives(), ...reads],
+      write: [taken({ last_asked: 12 }), taken({ brief: writtenBriefWith(), last_asked: 13 })],
+    })
+    const { onEnded } = mount()
+    await open()
+
+    for (const [asks, ended] of [
+      [/^Write it now/, 1],
+      [/^Write it again/, 2],
+    ] as const) {
+      await press(asks)
+      expect(statusLine()).toHaveTextContent(WRITING)
+      await later(20_000)
+      expect(statusLine()).toHaveTextContent(WRITTEN)
+      expect(onEnded).toHaveBeenCalledTimes(ended)
+    }
+  })
+
+  it.each([
+    ['before', ['first', 'second']],
+    ['after', ['second', 'first']],
+  ] as const)(
+    'goes on asking about a second one when the first is found written just %s it is taken',
+    async (_when, order) => {
+      const answers = { first: () => {}, second: () => {} }
+      const held = (which: keyof typeof answers, reply: () => Promise<Response>) => () =>
+        new Promise<Response>((resolve) => {
+          answers[which] = () => {
+            void reply().then(resolve)
+          }
+        })
+      stubBriefService({
+        read: [gives(), gives(), held('first', written()), written()],
+        write: [taken(), held('second', taken())],
+      })
+      const { onEnded } = mount([HARBOUR, TIDE])
+      await open()
+      await press(/^Write it now/)
+      await open(OF_TIDE)
+      await later(2_000)
+      fireEvent.click(within(job('Tide Clerk')).getByRole('button', { name: /^Write it now/ }))
+      await later(0)
+
+      // Both answers come before the page shows either.
+      await act(async () => {
+        for (const which of order) {
+          answers[which]()
+          await vi.advanceTimersByTimeAsync(0)
+        }
+      })
+      expect(statusLine()).toHaveTextContent(WRITTEN)
+      expect(statusLine('Tide Clerk')).toHaveTextContent(WRITING)
+      await later(2_000)
+
+      expect(statusLine('Tide Clerk')).toHaveTextContent(WRITTEN)
+      expect(onEnded).toHaveBeenCalledTimes(2)
+    },
+  )
+
   it('names the job in each button, so that two briefs open at once have none alike', async () => {
     stubBriefService({ read: [written()] })
     mount([{ ...HARBOUR, has_brief: true }, TIDE])

@@ -155,18 +155,16 @@ export function QuestionPanel({
   usePoll(running, async (signal) => {
     const got = await read(signal)
     if (got === 'aborted') {
-      return false
+      return
     }
     if (got === 'unavailable') {
       setLostTouch(true)
-      return true
+      return
     }
     show(got.questions)
-    const goesOn = got.questions.last?.running === true
-    if (!goesOn) {
+    if (got.questions.last?.running !== true) {
       sayEnded(got.questions)
     }
-    return goesOn
   })
 
   async function ask(): Promise<void> {

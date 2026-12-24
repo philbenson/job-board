@@ -252,14 +252,13 @@ export function InterviewPanel({
     )
     // Replaced by a newer read, or the poll has stopped.
     if (got === 'aborted') {
-      return false
+      return
     }
     if (got === 'unavailable') {
       setLostTouch(true)
-      return true
+      return
     }
     show(got.interview, true)
-    return got.interview.status === 'running'
   })
 
   // A request the person makes answers with the interview as it now is, so a

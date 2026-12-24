@@ -12,10 +12,11 @@ export const LOST_TOUCH = 'Lost touch with the service; still trying'
  * hidden and one at once when it shows again, a newer read aborting the one in
  * flight, as the leads panel does. It ends when the panel leaves the page.
  *
- * `read` asks once, shows what came, and resolves to whether to go on. It says
- * no once what it reads has ended, or its signal has aborted.
+ * `read` asks once and shows what came. It is that which ends the reading, by
+ * `running`, and never the read's own word: another thing may begin before the
+ * page has shown that the last one ended, and `running` is then true throughout.
  */
-export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise<boolean>): void {
+export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise<void>): void {
   // The page's latest `read`, so a new one does not start the wait over.
   const latest = useRef(read)
   useEffect(() => {
@@ -34,8 +35,9 @@ export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise
       timer = undefined
       controller?.abort()
       controller = new AbortController()
-      void latest.current(controller.signal).then((goesOn) => {
-        if (goesOn) {
+      const { signal } = controller
+      void latest.current(signal).then(() => {
+        if (!signal.aborted) {
           readLater()
         }
       })
