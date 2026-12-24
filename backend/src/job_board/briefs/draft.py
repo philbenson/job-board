@@ -30,7 +30,7 @@ ASKED_LINE_LENGTH = 200
 MAX_LINE_LENGTH = 2 * ASKED_LINE_LENGTH
 
 
-class DraftFit(BaseModel):
+class Fit(BaseModel):
     """Something the posting asks for that the person has."""
 
     asked: str = Field(description="What the posting asks for.")
@@ -40,7 +40,7 @@ class DraftFit(BaseModel):
     )
 
 
-class DraftGap(BaseModel):
+class Gap(BaseModel):
     """Something the posting asks for that neither the resume nor the profile shows."""
 
     asked: str = Field(description="What the posting asks for.")
@@ -71,8 +71,8 @@ def _parts(form: type[BaseModel]) -> Callable[[object], dict[str, str] | None]:
 # How each list's lines are read, and the most it keeps.
 _LISTS: dict[str, tuple[Callable[[object], object | None], int]] = {
     "job": (_line, MAX_SENTENCES),
-    "fits": (_parts(DraftFit), MAX_FITS),
-    "gaps": (_parts(DraftGap), MAX_GAPS),
+    "fits": (_parts(Fit), MAX_FITS),
+    "gaps": (_parts(Gap), MAX_GAPS),
     "questions": (_line, MAX_QUESTIONS),
     "not_said": (_line, MAX_NOT_SAID),
 }
@@ -84,10 +84,10 @@ class Draft(BaseModel):
     job: list[str] = Field(
         description=f"What the work is, from the posting: up to {MAX_SENTENCES} plain sentences."
     )
-    fits: list[DraftFit] = Field(
+    fits: list[Fit] = Field(
         description=f"Where the person fits what the posting asks for: up to {MAX_FITS}."
     )
-    gaps: list[DraftGap] = Field(
+    gaps: list[Gap] = Field(
         description="What the posting asks for that neither the resume nor the profile shows: "
         f"up to {MAX_GAPS}."
     )

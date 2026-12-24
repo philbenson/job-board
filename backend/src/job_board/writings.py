@@ -1,0 +1,148 @@
+"""What a model writes about a lead and keeps with it: the statements each kind shares.
+
+Invariant: a person has one document of a kind about a job, the last one finished, and
+it is read, replaced and thrown away on whichever board's posting of the job is named
+(``job_board.duplicates``). Finishing the next empties the one before it, in the same
+transaction, and one that fails leaves it standing. Two jobs that an edit makes one may
+have two until the next is finished: the later one is read.
+
+Invariant: the day's limit counts all that were asked for. So one thrown away keeps its
+row, empty, and an empty row goes only as another is asked for, once it is a day old.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import ColumnElement, and_, delete, func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from job_board.duplicates import writings_of_job
+from job_board.interview.failures import InterviewFailure
+from job_board.models import LeadWriting, Posting
+from job_board.on_request.taking import A_DAY, Kind, ended_in
+from job_board.writing_kinds import WritingKind
+
+
+@dataclass(frozen=True, eq=False)
+class Writing(Kind):
+    """One kind of ``lead_writings``, whose rows ``code`` names."""
+
+    code: WritingKind
+
+    def of(self, person_id: int) -> ColumnElement[bool]:
+        return and_(super().of(person_id), LeadWriting.kind == self.code)
+
+    def about(self, person_id: int, posting_id: int) -> ColumnElement[bool]:
+        """Whether a row is one of the kind, this person's, on the posting's job on any board."""
+        job_key = select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
+        on_the_job = writings_of_job(person_id, job_key).correlate(None)
+        return and_(self.of(person_id), LeadWriting.id.in_(on_the_job))
+
+
+@dataclass(frozen=True)
+class Document:
+    """What was written, and of what."""
+
+    posting_id: int  # the posting it was written from, of all its job's
+    asked_at: datetime
+    content: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Standing:
+    """What a person has of one kind about one job."""
+
+    document: Document | None
+    running: bool  # whether another is being written
+    failure: InterviewFailure | None  # why the last one asked for was not written
+    asked_for: bool  # whether any row says that one was ever asked for
+
+
+async def write_down(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> int:
+    """The id of a new one's row, in the transaction in which its turn was taken."""
+    await session.execute(
+        delete(LeadWriting).where(
+            kind.of(person_id),
+            LeadWriting.document.is_(None),
+            LeadWriting.asked_at <= func.now() - A_DAY,
+        )
+    )
+    row = (
+        insert(LeadWriting)
+        .values(person_id=person_id, posting_id=posting_id, kind=kind.code)
+        .returning(LeadWriting.id)
+    )
+    return (await session.execute(row)).scalar_one()
+
+
+async def finish(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    kind: Writing,
+    writing_id: int,
+    person_id: int,
+    posting_id: int,
+    content: dict[str, Any],
+) -> bool:
+    """Ends one with what was written, in the place of the one before it.
+
+    False, with nothing changed, when it had ended already or went with its person.
+    """
+    async with sessionmaker() as session, session.begin():
+        if not await ended_in(session, kind, writing_id, document=content):
+            return False
+        await session.execute(
+            update(LeadWriting)
+            .where(kind.about(person_id, posting_id), LeadWriting.id != writing_id)
+            .values(document=None)
+        )
+    return True
+
+
+async def standing(
+    session: AsyncSession, kind: Writing, person_id: int, posting_id: int
+) -> Standing:
+    """What the person has of the kind about the posting's job."""
+    about = kind.about(person_id, posting_id)
+    # The last one first: read after the document, a run that ended in between would show
+    # as over with nothing written, and whoever was waiting for it would stop.
+    last = (
+        await session.execute(
+            select(
+                LeadWriting.finished_at.is_(None).label("unfinished"),
+                LeadWriting.failure,
+                kind.died().label("died"),
+            )
+            .where(about)
+            .order_by(LeadWriting.id.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    if last is None:
+        return Standing(None, running=False, failure=None, asked_for=False)
+    written = (
+        await session.execute(
+            select(LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document)
+            .where(about, LeadWriting.document.is_not(None))
+            .order_by(LeadWriting.id.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    return Standing(
+        None if written is None else Document(*written),
+        running=last.unfinished and not last.died,
+        failure="interrupted" if last.died else last.failure,
+        asked_for=True,
+    )
+
+
+async def throw_away(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> None:
+    """Empties what was written about the posting's job; nothing to do when there is none.
+
+    One being written goes on, and is kept when it is finished. Whoever calls commits.
+    """
+    await session.execute(
+        update(LeadWriting)
+        .where(kind.about(person_id, posting_id), LeadWriting.document.is_not(None))
+        .values(document=None)
+    )

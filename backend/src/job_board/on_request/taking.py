@@ -23,7 +23,7 @@ from job_board.duplicates import rating_read
 from job_board.interview.answers import working_key
 from job_board.marks.saving import take_turn
 from job_board.model_key.saved_key import SavedKey
-from job_board.models import LeadQuestion, Posting
+from job_board.models import LeadQuestion, LeadWriting, Posting
 
 A_DAY = timedelta(hours=24)
 
@@ -52,7 +52,7 @@ class NoneLeft(Exception):
 class Kind:
     """One kind of thing a person asks for: where its rows are, and its limits."""
 
-    table: type[LeadQuestion]
+    table: type[LeadQuestion] | type[LeadWriting]
     named: str  # one of them, as the log names it
     a_day: int  # in any 24 hours, failed ones too, since they may have been paid for
     stale_after: timedelta  # older than any run of one can be
