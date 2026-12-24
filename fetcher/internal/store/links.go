@@ -6,8 +6,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// LinkedBoard is a board that links people pasted name. The links are the
-// backend's rows; the fetcher only reads them.
+// LinkedBoard is a board that links people pasted name, or named before they
+// went. The links are the backend's rows; the fetcher only reads them.
 type LinkedBoard struct {
 	Source, Board string
 }
@@ -27,27 +27,38 @@ func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
 }
 
 // leftByLinks holds for a row of a statement over postings when its board is
-// read no more because its last link was removed: a removed link names it, no
-// live one does, and no reading of it started more than a day after the last was
-// removed. A later reading means the settings named the board too, so the link's
-// going is not why it stopped. The day is for a run under way at the removal. A
-// board no link ever named never passes.
+// read no more because its last link went: a link that is gone named it, no live
+// one does, and no reading of it started more than a day after the last went. A
+// later reading means the settings named the board too, so the link's going is
+// not why it stopped. The day is for a run under way as the link went. A board no
+// link ever named never passes.
+//
+// A link goes in one of two ways. The person removes it, and its row stays and
+// says when. Or they delete their data, and all their links' rows go with them:
+// left_boards then holds the boards those named and the midnight, in UTC, that
+// ends the day the last of them went. The moment itself is not kept, since it
+// would tell which boards were one person's. So the day after a link that went
+// in this way is between one day and two.
 const leftByLinks = `
-	EXISTS (SELECT FROM pasted_links AS link
-	        WHERE link.source = postings.source AND link.board = postings.board)
+	(EXISTS (SELECT FROM pasted_links AS link
+	         WHERE link.source = postings.source AND link.board = postings.board)
+	 OR EXISTS (SELECT FROM left_boards AS gone
+	            WHERE gone.source = postings.source AND gone.board = postings.board))
 	AND NOT EXISTS (SELECT FROM pasted_links AS link
 	                WHERE link.source = postings.source AND link.board = postings.board
 	                  AND link.removed_at IS NULL)
 	AND NOT EXISTS (SELECT FROM fetch_runs AS reading
 	                WHERE reading.source = postings.source AND reading.board = postings.board
 	                  AND reading.outcome <> 'failed'
-	                  AND reading.started_at > (
-	                      SELECT max(link.removed_at) FROM pasted_links AS link
-	                      WHERE link.source = postings.source AND link.board = postings.board
+	                  AND reading.started_at > greatest(
+	                      (SELECT max(link.removed_at) FROM pasted_links AS link
+	                       WHERE link.source = postings.source AND link.board = postings.board),
+	                      (SELECT gone.left_at FROM left_boards AS gone
+	                       WHERE gone.source = postings.source AND gone.board = postings.board)
 	                  ) + interval '1 day')`
 
 // LeftBoards is every board with open postings that is read no more because its
-// last link was removed. The settings may still name some of them, which only
+// last link went. The settings may still name some of them, which only
 // the caller knows.
 func (s *Store) LeftBoards(ctx context.Context) ([]LinkedBoard, error) {
 	return s.boards(ctx, `

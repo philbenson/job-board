@@ -612,7 +612,16 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
 
     assert set(route) == {"get", "put", "delete"}
     assert set(route["get"]["responses"]) == {"200", "401", "503"}
-    assert set(route["put"]["responses"]) == {"200", "400", "401", "411", "413", "415", "503"}
+    assert set(route["put"]["responses"]) == {
+        "200",
+        "400",
+        "401",
+        "409",
+        "411",
+        "413",
+        "415",
+        "503",
+    }
     assert route["put"]["responses"]["503"]["description"] == (
         "Resume storage is not set up, or did not answer, or reading is busy"
     )
@@ -621,7 +630,7 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
         "required": True,
         "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
     }
-    for status in ("400", "411", "413", "415", "503"):
+    for status in ("400", "409", "411", "413", "415", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
         assert refusal == {"$ref": "#/components/schemas/Refused"}
     assert schemas["Resume"]["required"] == ["resume"]

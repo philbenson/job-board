@@ -475,4 +475,4 @@ def test_the_description_says_every_section_route_needs_a_bearer_token() -> None
     for section in SECTIONS.values():
         save = paths[section.path]["put"]
         assert save["security"] == [{"HTTPBearer": []}], section.path
-        assert set(save["responses"]) == {"200", "401", "422"}, section.path
+        assert set(save["responses"]) == {"200", "401", "409", "422"}, section.path

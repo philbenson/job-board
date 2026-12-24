@@ -5,8 +5,11 @@ import {
   SignInButton,
   UserButton,
 } from '@clerk/react'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import { AccountPanel } from './AccountPanel.tsx'
+import { DataDeleted } from './DataDeleted.tsx'
+import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 import { InterviewPanel } from './InterviewPanel.tsx'
 import { LeadsPanel } from './LeadsPanel.tsx'
@@ -18,13 +21,81 @@ import { ProfilePanel } from './ProfilePanel.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
 
 /**
- * Clerk's sign-in button when signed out; its user button, what the backend
- * made of the sign-in, the person's model key, their resume, the interview
- * beside their profile, the weights their leads are ranked by, the leads, the
- * jobs they applied to and passed on, the jobs they added by link, and what
- * their filters dropped when signed in. Until Clerk has loaded neither shows,
- * so the area says it is loading, or that Clerk could not load, rather than
- * standing empty.
+ * Clerk's sign-in button when signed out, and the signed-in page when signed
+ * in. Until Clerk has loaded neither shows, so the area says it is loading, or
+ * that Clerk could not load, rather than standing empty.
+ */
+export function Account() {
+  return (
+    <section aria-label="Account">
+      <ClerkLoading>
+        <p>Loading sign-in…</p>
+      </ClerkLoading>
+      <ClerkFailed>
+        <p>Sign-in could not load</p>
+      </ClerkFailed>
+      <Show when="signed-out">
+        <SignInButton mode="modal">
+          <button type="button">Sign in</button>
+        </SignInButton>
+      </Show>
+      <Show when="signed-in">
+        <SignedIn />
+      </Show>
+    </section>
+  )
+}
+
+/** Whether the person's data is there, is being deleted, or is gone. */
+type Stage = 'here' | 'deleting' | 'deleted'
+
+/**
+ * Clerk's user button, the panels, and last the one that deletes what they
+ * show. The panels are on the page only while the data is there: the service
+ * makes a person's row at the first request that names them, so one panel
+ * reading itself again, on a timer or on coming back into view, would bring
+ * back an empty row just after the deletion. They go when it is asked for, not
+ * when it is done, since the answer comes after the row has gone. A person who
+ * keeps their data after a failure, or starts again, gets them anew.
+ */
+function SignedIn() {
+  const [stage, setStage] = useState<Stage>('here')
+  const statusLine = useRef<HTMLParagraphElement>(null)
+  return (
+    <>
+      <UserButton />
+      {stage === 'here' && <Panels statusLine={statusLine} />}
+      {stage === 'deleted' ? (
+        <DataDeleted
+          onStartAgain={() => {
+            flushSync(() => {
+              setStage('here')
+            })
+            statusLine.current?.focus()
+          }}
+        />
+      ) : (
+        <DeleteMyDataPanel
+          onBegin={() => {
+            setStage('deleting')
+          }}
+          onKeep={() => {
+            setStage('here')
+          }}
+          onDeleted={() => {
+            setStage('deleted')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/**
+ * What the backend made of the sign-in, in a line `statusLine` points at, then
+ * the person's model key, their resume, the interview beside their profile, the
+ * weights their leads are ranked by, the leads, the jobs they applied to and
+ * passed on, the jobs they added by link, and what their filters dropped.
  *
  * The page counts the changes the key and resume panels report, and the
  * interview reads itself again for each, so what it says is missing stays
@@ -35,7 +106,7 @@ import { ResumePanel } from './ResumePanel.tsx'
  * in the lists of marked jobs, so each has the other read again and not itself,
  * and either has the jobs added by link say how they are marked.
  */
-export function Account() {
+function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const [changes, setChanges] = useState(0)
   const changed = useCallback(() => {
     setChanges((count) => count + 1)
@@ -59,35 +130,21 @@ export function Account() {
   }, [])
 
   return (
-    <section aria-label="Account">
-      <ClerkLoading>
-        <p>Loading sign-in…</p>
-      </ClerkLoading>
-      <ClerkFailed>
-        <p>Sign-in could not load</p>
-      </ClerkFailed>
-      <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button type="button">Sign in</button>
-        </SignInButton>
-      </Show>
-      <Show when="signed-in">
-        <UserButton />
-        <AccountPanel />
-        <ModelKeyPanel onChange={changed} />
-        <ResumePanel onChange={changed} />
-        {/* Side by side on a wide window, the conversation first; see index.css. */}
-        <div className="interview-area">
-          <InterviewPanel changes={changes} onSaved={saved} />
-          <ProfilePanel saves={saves} />
-        </div>
-        <LeadWeightsPanel onSaved={weightsSaved} />
-        <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} />
-        <MarksPanel kind="applied" changes={marksMade} onUndone={undone} />
-        <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
-        <LinksPanel changes={marksMade + marksUndone} />
-        <FilteredOutPanel />
-      </Show>
-    </section>
+    <>
+      <AccountPanel ref={statusLine} />
+      <ModelKeyPanel onChange={changed} />
+      <ResumePanel onChange={changed} />
+      {/* Side by side on a wide window, the conversation first; see index.css. */}
+      <div className="interview-area">
+        <InterviewPanel changes={changes} onSaved={saved} />
+        <ProfilePanel saves={saves} />
+      </div>
+      <LeadWeightsPanel onSaved={weightsSaved} />
+      <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} />
+      <MarksPanel kind="applied" changes={marksMade} onUndone={undone} />
+      <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
+      <LinksPanel changes={marksMade + marksUndone} />
+      <FilteredOutPanel />
+    </>
   )
 }

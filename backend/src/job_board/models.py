@@ -272,8 +272,8 @@ class PastedLink(Base):
     Invariant: at most one live row per person and posting. Removing a link
     marks the row and keeps it: the fetcher closes the postings of a board that
     only removed links name, and the cap on links pasted in a day counts them.
-    Rows go with the person, so a board only they named is closed by nobody
-    once they have gone.
+    Rows go with the person, and what the fetcher needs of them is then kept,
+    without the person, as ``LeftBoard``.
     """
 
     __tablename__ = "pasted_links"
@@ -300,6 +300,29 @@ Index(
     unique=True,
     postgresql_where=PastedLink.removed_at.is_(None),
 )
+
+
+class LeftBoard(Base):
+    """A board that links of someone who deleted their data named, and the day the last went.
+
+    The fetcher reads a row as one more removed link to the board, so a board
+    only that person named is still closed once they have gone, and one that a
+    live link names stays open. It names no person and no job, so it says a
+    board was linked and never by whom.
+
+    ``left_at`` is the midnight, in UTC, that ends the day the last of those
+    links went, never the moment: that would be one person's alone, and tie the
+    boards they had linked together.
+
+    A row is never deleted. If the settings name the board later, the readings
+    from then on tell the fetcher so, as they do for a removed link.
+    """
+
+    __tablename__ = "left_boards"
+
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    board: Mapped[str] = mapped_column(Text, primary_key=True)
+    left_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ProfileRow(Base):
@@ -330,8 +353,8 @@ class ResumeRow(Base):
     it. Each upload reads its own file and clears the check. A row from before
     the text was read has none of the three.
 
-    Removing a person removes this row but not the file in the store.
-    TODO: removing a person's data must also delete their resume from the store.
+    Removing a person's row removes this one but not the file in the store, so
+    a person is removed only through ``deletion.py``, which takes the file first.
     """
 
     __tablename__ = "resumes"

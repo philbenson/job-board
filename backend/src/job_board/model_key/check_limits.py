@@ -10,6 +10,13 @@ processes keeps one count in each, so it lets each person check that many
 times as many keys. Nothing here touches the database, so nothing is held
 there while a check runs.
 
+A person is known here by the id Clerk gives their account, not by their row's:
+one who deletes their data and comes back has a new row, and the hour would
+start again. So that id outlives a deletion here, with the times of the checks
+made in the hour before it. Both are in this memory alone, and go at the first
+check anyone asks for once the last of theirs is an hour old, or with the
+process.
+
 The service runs on one event loop, and nothing here awaits, so a check and
 its admission happen with no other request in between: no lock is needed.
 """
@@ -28,33 +35,33 @@ LimitReason = Literal["check-running", "too-many-checks"]
 class CheckLimits:
     def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._running: set[int] = set()
+        self._running: set[str] = set()
         # The times of each person's checks in the last hour, oldest first.
-        self._recent: dict[int, deque[float]] = {}
+        self._recent: dict[str, deque[float]] = {}
 
-    def admit(self, person_id: int) -> LimitReason | None:
+    def admit(self, clerk_user_id: str) -> LimitReason | None:
         """Start a check for this person, or say why not; ``done`` must follow a start."""
         self._forget_before(self._clock() - WINDOW_SECONDS)
-        if person_id in self._running:
+        if clerk_user_id in self._running:
             return "check-running"
-        recent = self._recent.setdefault(person_id, deque())
+        recent = self._recent.setdefault(clerk_user_id, deque())
         if len(recent) >= CHECKS_PER_HOUR:
             return "too-many-checks"
         recent.append(self._clock())
-        self._running.add(person_id)
+        self._running.add(clerk_user_id)
         return None
 
-    def done(self, person_id: int) -> None:
-        self._running.discard(person_id)
+    def done(self, clerk_user_id: str) -> None:
+        self._running.discard(clerk_user_id)
 
     def __len__(self) -> int:
         """How many people are remembered, which stays no more than those active this hour."""
         return len(self._recent)
 
     def _forget_before(self, cutoff: float) -> None:
-        for person_id in list(self._recent):
-            recent = self._recent[person_id]
+        for clerk_user_id in list(self._recent):
+            recent = self._recent[clerk_user_id]
             while recent and recent[0] <= cutoff:
                 recent.popleft()
             if not recent:
-                del self._recent[person_id]
+                del self._recent[clerk_user_id]

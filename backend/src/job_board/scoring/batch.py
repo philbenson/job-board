@@ -42,12 +42,16 @@ Invariants:
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
+- A person whose data was deleted while their batch ran ends it as nothing to do,
+  never as a failure, whatever it was that stopped it: no other posting is sent,
+  and the answer to the one that was out is not kept, since it has nobody to be
+  kept for.
 """
 
 import logging
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 import anthropic
@@ -57,7 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, a
 
 from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
-from job_board.models import ModelKey, Score
+from job_board.models import ModelKey, Person, Score
 from job_board.profile_sections import Pay
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
@@ -81,7 +85,15 @@ UNANSWERED = frozenset({"timed-out", "server-error"})
 
 log = logging.getLogger(__name__)
 
-type End = Literal["finished", "daily limit reached", "out of time", "locked", "skipped", "stopped"]
+type End = Literal[
+    "finished",
+    "daily limit reached",
+    "out of time",
+    "locked",
+    "skipped",
+    "person gone",
+    "stopped",
+]
 
 
 @dataclass(frozen=True)
@@ -97,9 +109,10 @@ class BatchResult:
     failure. ``locked``: another run holds the person. ``skipped``: nothing to
     do, or nothing more, with this key here, such as a key sealed under another
     service key, or one removed, replaced or failed while the batch ran.
-    ``stopped``: a failure, named by ``reason``, ended the batch early, or no
-    request was answered after one that was passed over for want of an answer;
-    the command exits 1.
+    ``person gone``: everything kept of the person was deleted before the batch
+    or while it ran; an ordinary end, not a failure. ``stopped``: a failure,
+    named by ``reason``, ended the batch early, or no request was answered after
+    one that was passed over for want of an answer; the command exits 1.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -334,6 +347,15 @@ async def _rate_batch(
             tally.rated += 1
 
 
+async def _is_gone(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> bool:
+    """Whether the person's data is known to be deleted; False when the database will not say."""
+    try:
+        async with sessionmaker() as session:
+            return not await session.scalar(select(exists().where(Person.id == person_id)))
+    except Exception:
+        return False  # what ended the batch is still what there is to report
+
+
 def _logged(result: BatchResult) -> BatchResult:
     end = result.end if result.reason is None else f"{result.end}: {result.reason}"
     if result.refused:
@@ -393,6 +415,9 @@ async def score_person(
             result = tally.result(person_id, "finished")
         finally:
             await _unlock(lock, person_id)
+    if result.end != "finished" and await _is_gone(sessionmaker, person_id):
+        # A deletion shows as a rating the database will not take, or as a key no longer saved.
+        result = replace(result, end="person gone", reason=None)
     return _logged(result)
 
 

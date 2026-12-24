@@ -35,6 +35,7 @@ from test_scoring_batch import (
     add_person,
     add_posting,
     connection_error,
+    deletes,
     scores_of,
     status_error,
 )
@@ -346,6 +347,22 @@ async def test_the_locks_own_session_ends_by_itself_once_a_killed_run_leaves_it_
 
 async def test_a_person_gone_since_the_dispatch_ends_the_run_well(engine: AsyncEngine) -> None:
     await run(1, Fake(GOOD))
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [GOOD, connection_error(anthropic.APIConnectionError)],
+    ids=["rated", "connection-lost"],
+)
+async def test_a_person_deleted_while_the_model_answers_ends_the_run_well(
+    engine: AsyncEngine, module_database_url: str, reply: object
+) -> None:
+    # A run that failed would be tried again, and its message set aside for an operator.
+    person = await add_person(engine)
+    await add_posting(engine)
+    fake = Fake(reply, meanwhile=deletes(module_database_url, person))
+    await run(person, fake)
+    assert fake.calls == 1
 
 
 async def test_one_key_sealed_under_another_service_key_is_a_warning(

@@ -74,8 +74,15 @@ async def eligible_people(session: AsyncSession) -> list[int]:
 
 
 async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
-    """This person, if they are still to be scored."""
-    row = (await session.execute(_with_a_working_key().where(Person.id == person_id))).first()
+    """This person, if they are still to be scored, kept from being deleted until the caller ends.
+
+    The caller goes on to change rows of theirs. A deletion holds the person's
+    row before it takes any other, so a transaction that held one of the others
+    first would leave each waiting for the other.
+    """
+    found = _with_a_working_key().where(Person.id == person_id)
+    kept = found.with_for_update(read=True, key_share=True, of=Person)
+    row = (await session.execute(kept)).first()
     return None if row is None else _candidate(row)
 
 

@@ -12,7 +12,7 @@ A board is stored whole or not at all: if the request fails, the answer is not t
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
-The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that the newest table it writes exists before it tries any board, and stops if it does not.
+The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that the newest table it reads or writes exists before it tries any board, and stops if it does not.
 
 ## What each source gives
 
@@ -77,8 +77,8 @@ In the web app a person can add a job by pasting its address. The backend keeps 
 
 - It is read like any other: the whole board is stored, not only the job pasted, so its other postings can reach other people whose searches they fit.
 - Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
-- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. It does so after the settings' boards and before any linked one. The closing is logged, and writes no row in `fetch_runs`.
-- A board dropped from the settings, perhaps by mistake, keeps its postings, even if links to it were removed long before. The fetcher tells the two apart by the readings: one that started more than a day after the last link was removed means the settings named the board as well. One case is left: a board dropped from the settings within a day of its last link's removal is closed. Putting its name back opens its postings again at the next run, with their ratings kept.
+- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. The same happens when a person deletes their data and their links go with it: the backend keeps in `left_boards` which boards those named and the day the last of them went, without saying whose they were, and the fetcher reads each row there as one more removed link. The closing comes after the settings' boards and before any linked one. It is logged, and writes no row in `fetch_runs`.
+- A board dropped from the settings, perhaps by mistake, keeps its postings, even if links to it were removed long before. The fetcher tells the two apart by the readings: one that started more than a day after the last link was removed means the settings named the board as well. One case is left: a board dropped from the settings within a day of its last link's removal is closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
 - A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run: anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped.
 - The run fails if the database does, if it is interrupted before the last linked board is done, or if another run holds a board that is to be closed.
 - Should the links themselves not be readable, the settings' boards are still read, nothing is closed on the links' account, and the run fails.

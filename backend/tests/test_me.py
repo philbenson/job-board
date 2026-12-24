@@ -9,10 +9,12 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from session_tokens import ABSENT, USER_ID, claims, forged, signed
 from settings_for_tests import ISSUER, ORIGIN, make_settings
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from job_board.app import create_app
+from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
+from job_board.people import current_person
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 ANOTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -46,6 +48,15 @@ def rows_for(database_url: str, clerk_user_id: str) -> list[int]:
     return result
 
 
+def delete_person(database_url: str, clerk_user_id: str) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("DELETE FROM people WHERE clerk_user_id = :user"), {"user": clerk_user_id}
+        )
+    engine.dispose()
+
+
 async def test_answers_the_signed_in_person_and_remembers_them(
     migrated_database_url: str,
 ) -> None:
@@ -73,6 +84,23 @@ async def test_two_first_requests_at_once_make_one_row(migrated_database_url: st
     assert [answer.status_code for answer in answers] == [200, 200]
     assert answers[0].json() == answers[1].json()
     assert len(rows_for(migrated_database_url, user)) == 1
+
+
+async def test_a_deletion_between_a_first_requests_insert_and_its_read_is_no_fault(
+    migrated_database_url: str,
+) -> None:
+    user = new_user_id()
+    engine = make_engine(migrated_database_url)
+    async with make_sessionmaker(engine)() as session:
+
+        @event.listens_for(session.sync_session, "after_commit", once=True)
+        def another_tab_deletes_it(_: object) -> None:
+            delete_person(migrated_database_url, user)
+
+        person = await current_person(user, session)
+    await engine.dispose()
+
+    assert rows_for(migrated_database_url, user) == [person.id]
 
 
 @pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])

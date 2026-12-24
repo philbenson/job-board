@@ -43,13 +43,13 @@ func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 var ErrNotMigrated = errors.New("the database is not migrated")
 
 // CheckMigrated returns ErrNotMigrated unless the database has the newest table
-// the fetcher writes, so an unmigrated database, or one a migration behind, stops
+// the fetcher uses, so an unmigrated database, or one a migration behind, stops
 // the run before any board is tried. The migrations are one line, so the newest
 // stands for all before it: a change that makes the fetcher read or write a newer
 // table or column names that one here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
-	err := s.conn.QueryRow(ctx, `SELECT to_regclass('posting_forms') IS NOT NULL`).Scan(&migrated)
+	err := s.conn.QueryRow(ctx, `SELECT to_regclass('left_boards') IS NOT NULL`).Scan(&migrated)
 	if err != nil {
 		return err
 	}

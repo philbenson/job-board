@@ -4,7 +4,9 @@ Invariant: one run at a time per person. A run holds the interview while its
 row names the run's id; the run renews the claim around each model call and
 before each tool step, so a claim older than ``STALE_AFTER`` belongs to a run
 that stopped without releasing it, and the next run may take it over. The run
-that lost it finds out at its next renewal and stops, saving nothing more.
+that lost it finds out at its next renewal and stops, saving nothing more. So
+does a run whose interview is gone, deleted with everything else of its
+person's while it ran: there is no row left to renew.
 """
 
 from datetime import timedelta
@@ -72,7 +74,7 @@ async def claim(session: AsyncSession, person_id: int, run_id: str, seen_step: s
 async def renew_claim(
     sessionmaker: async_sessionmaker[AsyncSession], person_id: int, run_id: str
 ) -> bool:
-    """Renews ``run_id``'s claim; False when another run has taken it over."""
+    """Renews ``run_id``'s claim; False when another run has it, or the interview is gone."""
     async with sessionmaker() as session, session.begin():
         renewed = await session.scalar(
             update(InterviewRow)
