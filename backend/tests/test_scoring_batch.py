@@ -38,6 +38,7 @@ from resume_service import run as sql
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from usage_rows import counted_for, of_calls, reporting
 from waiting_sessions import until_waiting
 
 from job_board.database import make_sessionmaker
@@ -54,7 +55,13 @@ from job_board.scoring.batch import (
     score_person,
 )
 from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
-from job_board.scoring.model import ModelFactory, Rating, RatingModel, anthropic_model
+from job_board.scoring.model import (
+    SCORING_MODEL,
+    ModelFactory,
+    Rating,
+    RatingModel,
+    anthropic_model,
+)
 from job_board.scoring.people import candidate, eligible_people
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -1478,6 +1485,61 @@ async def test_handles_each_answer_from_the_real_client(
     assert result.refused == (reply.status in (400, 413))
     assert await scores_of(engine, person) == expected
     assert (await failure_of(engine, person))[0] == failure
+
+
+async def test_counts_every_reply_that_came_whatever_became_of_it_and_no_failed_request(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 5)
+    replies = [
+        rating(4, "A close match."),
+        message('{"score": 9, "reason": "Off the scale."}'),
+        message('{"score": 4, "rea', stop_reason="max_tokens"),
+        message(None, stop_reason="refusal"),
+    ]
+    with canned_anthropic(*map(reporting, replies), error(500, "api_error")) as server:
+        result = await run(engine, person, real(server.url))
+
+    assert (result.rated, result.unreadable, result.reason) == (1, 3, "server-error")
+    assert counted_for(module_database_url, person) == {("scoring", SCORING_MODEL): of_calls(4)}
+
+
+@pytest.mark.parametrize("lost", ["the lock", "the person"])
+async def test_a_reply_nobody_may_keep_any_more_is_counted_while_there_is_someone_to_count_for(
+    engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture, lost: str
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+
+    def losing(url: str) -> ModelFactory:
+        def factory(key: str) -> RatingModel:
+            model = real(url)(key)
+
+            async def answer(messages: LanguageModelInput) -> object:
+                reply = await model.ainvoke(messages)
+                if lost == "the lock":
+                    end_the_locks_session(module_database_url, person)
+                else:
+                    deletes(module_database_url, person)()
+                return reply
+
+            return RunnableLambda(answer)
+
+        return factory
+
+    caplog.set_level(logging.WARNING, logger=LOGGER_NAME)
+    with canned_anthropic(reporting(rating(4, "A close match."))) as server:
+        result = await run(engine, person, losing(server.url))
+
+    assert await scores_of(engine, person) == []
+    if lost == "the lock":
+        assert result.reason == "lost-the-lock"
+        assert counted_for(module_database_url, person) == {("scoring", SCORING_MODEL): of_calls(1)}
+    else:
+        assert result.end == "person gone"
+        assert counted_for(module_database_url, person) == {}
+        assert [line for line in caplog.messages if "count" in line] == []
 
 
 REFUSED = "refused-400 (invalid_request_error)"

@@ -10,6 +10,7 @@ import type { SavedModelKeyBody } from '../api/modelKey.ts'
 import type { ProfileBody } from '../api/profile.ts'
 import type { ResumeBody } from '../api/resume.ts'
 import type { ResumeTextBody } from '../api/resumeText.ts'
+import type { UsageBody } from '../api/usage.ts'
 import {
   callsTo,
   heldInterviewReply,
@@ -45,6 +46,32 @@ const NEEDS_KEY = 'Save a working Anthropic key above first'
 const NEEDS_TEXT = "Check your resume's text above first"
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 
+const NOTHING_USED: UsageBody = {
+  days: 30,
+  lines: [],
+  estimated_cents: null,
+  some_costs_missing: false,
+  prices_read_on: '2026-12-24',
+  counted_since: null,
+}
+const ONE_TURN_USED: UsageBody = {
+  ...NOTHING_USED,
+  lines: [
+    {
+      purpose: 'interview',
+      model: 'claude-opus-5-5',
+      calls: 2,
+      input_tokens: 5_000,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      output_tokens: 400,
+      estimated_cents: 3,
+    },
+  ],
+  estimated_cents: 3,
+  counted_since: '2026-12-24',
+}
+
 // A body the contract allows, typed so it changes when the backend's does.
 function json(
   status: number,
@@ -55,7 +82,8 @@ function json(
     | ProfileBody
     | LeadWeightsBody
     | LeadsBody
-    | FilterWordsBody,
+    | FilterWordsBody
+    | UsageBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -172,6 +200,8 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
           return linksAnswer(200, { links: [openLink()] })
         case '/api/filters/words':
           return json(200, { words: ['sales'] })
+        case '/api/usage':
+          return json(200, NOTHING_USED)
         default:
           return new Promise<Response>(() => {})
       }
@@ -210,7 +240,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
+  it('shows what the key was used for, then the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -218,7 +248,8 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-10)).toEqual([
+    expect(headings.slice(-11)).toEqual([
+      'What your key was used for',
       'Resume',
       'Interview',
       'Your profile',
@@ -337,6 +368,34 @@ describe('Account', () => {
 
     expect(titles.getByText('Platform Engineer')).toBeVisible()
     expect(profileReads).toBe(2)
+  })
+
+  it('reads what the key was used for again once a turn of the interview has ended, and shows it', async () => {
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const read = heldInterviewReply()
+    let usageReads = 0
+    stubInterviewService({ read: read.reply }, (url) => {
+      if (url !== '/api/usage') {
+        return new Promise<Response>(() => {})
+      }
+      usageReads += 1
+      return usageReads === 1 ? json(200, NOTHING_USED) : json(200, ONE_TURN_USED)
+    })
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    await act(() => read.finish(200, interviewWith({ status: 'running' })))
+    const used = within(screen.getByRole('region', { name: 'What your key was used for' }))
+    expect(used.getByText('Nothing has been counted yet.')).toBeVisible()
+    expect(usageReads).toBe(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    await act(() => read.finish(200, interviewWith({ status: 'waiting' })))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(used.getByRole('listitem')).toHaveTextContent('Your interview')
+    expect(usageReads).toBe(2)
   })
 
   it('reads the leads again once the weights are saved, and shows them in their new order', async () => {

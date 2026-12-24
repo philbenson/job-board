@@ -12,12 +12,13 @@ import re
 import secrets
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, get_args
 
 import ormsgpack
 import pytest
-from canned_anthropic import canned_anthropic, message
+from canned_anthropic import Reply, canned_anthropic, message
 from canned_tool_use import tool_use
 from hidden_tags import as_a_model_might_read, hidden_tags
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -36,6 +37,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from usage_rows import METADATA, counted_for, of_calls, reporting
 
 from job_board.database import make_sessionmaker
 from job_board.interview.claims import renew_claim
@@ -49,7 +51,7 @@ from job_board.interview.graph import (
     profile_json,
     start_input,
 )
-from job_board.interview.model import anthropic_interviewer
+from job_board.interview.model import INTERVIEW_MODEL, anthropic_interviewer
 from job_board.interview.prompt import (
     ABOUT_THE_PASSED,
     INSTRUCTIONS,
@@ -667,10 +669,10 @@ async def test_a_run_whose_claim_was_taken_stops_before_calling_the_model(
     assert interview.model.requests == []
 
 
-async def test_a_run_whose_claim_was_taken_while_the_model_answered_keeps_nothing_of_the_reply(
-    interview: Run, engine: AsyncEngine
+async def test_a_run_whose_claim_was_taken_while_the_model_answered_only_counts_the_reply(
+    interview: Run, engine: AsyncEngine, migrated_database_url: str
 ) -> None:
-    held = Hold(AIMessage(FIRST_QUESTION))
+    held = Hold(AIMessage(FIRST_QUESTION, usage_metadata=METADATA))
     script(interview, held)
     started = asyncio.create_task(interview.start())
     await held.reached.wait()
@@ -685,6 +687,9 @@ async def test_a_run_whose_claim_was_taken_while_the_model_answered_keeps_nothin
         await started
     assert [type(message) for message in await interview.messages()] == [HumanMessage]
     assert await interview.question() is None
+    assert counted_for(migrated_database_url, interview.who.person_id) == {
+        ("interview", INTERVIEW_MODEL): of_calls(1)
+    }
 
 
 async def test_a_tool_step_run_again_after_its_claim_was_taken_over_saves_nothing(
@@ -883,6 +888,40 @@ async def test_a_saved_value_typed_pickle_is_refused_and_never_loaded(
     with pytest.raises(NotImplementedError):
         await interview_saver(pool).aget_tuple(written)
     assert BUILT == []
+
+
+# What a reply came to
+
+
+@pytest.mark.parametrize(
+    ("reply", "raised"),
+    [
+        (message(FIRST_QUESTION), None),
+        (message("Which ti", stop_reason="max_tokens"), ReplyCutOff),
+        (message(None, stop_reason="refusal"), ModelDeclined),
+        (message(None), EmptyReply),
+    ],
+    ids=["asks", "cut off", "declined", "empty"],
+)
+async def test_each_reply_of_the_real_client_is_counted_whatever_became_of_it(
+    graph: InterviewGraph,
+    someone: Interviewee,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    migrated_database_url: str,
+    reply: Reply,
+    raised: type[Exception] | None,
+) -> None:
+    with canned_anthropic(reporting(reply)) as server:
+        model = anthropic_interviewer(
+            f"sk-ant-api03-{secrets.token_urlsafe(48)}", base_url=server.url
+        )
+        context = Context(someone.person_id, someone.run_id, model, sessionmaker)
+        with pytest.raises(raised) if raised else nullcontext():
+            await graph.ainvoke(start_input(RESUME, "{}"), someone.config, context=context)
+
+    assert counted_for(migrated_database_url, someone.person_id) == {
+        ("interview", INTERVIEW_MODEL): of_calls(1)
+    }
 
 
 # What goes on the wire

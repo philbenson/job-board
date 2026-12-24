@@ -58,7 +58,7 @@ describe('DeleteMyDataPanel', () => {
 
     const lists = screen.getAllByRole('list')
     expect(lists).toHaveLength(2)
-    for (const goes of [/profile/, /resume/, /Anthropic key/, /interview/, /stars/, /links/, /weights/]) {
+    for (const goes of [/profile/, /resume/, /Anthropic key/, /used for/, /interview/, /stars/, /links/, /weights/]) {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [

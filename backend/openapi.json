@@ -2707,6 +2707,40 @@
           }
         }
       }
+    },
+    "/usage": {
+      "get": {
+        "summary": "Read Usage",
+        "description": "What the signed-in person's key was used for in the last 30 days, and about its cost.",
+        "operationId": "read_usage_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4955,6 +4989,143 @@
         ],
         "title": "UpdateToWrite",
         "description": "The body that adds an update, or takes the place of all that one says."
+      },
+      "UsageAnswer": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "description": "How many days the lines cover, today among them, in UTC."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/UsageLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "estimated_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0,
+                "description": "US cents, an estimate. 0 stands for less than one cent."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cents",
+            "description": "The costs that are known, added up. Null when none is."
+          },
+          "some_costs_missing": {
+            "type": "boolean",
+            "title": "Some Costs Missing",
+            "description": "Whether a line has no estimated cost."
+          },
+          "prices_read_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Prices Read On"
+          },
+          "counted_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Since",
+            "description": "The first day anything was counted for the person, in UTC, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "lines",
+          "estimated_cents",
+          "some_costs_missing",
+          "prices_read_on",
+          "counted_since"
+        ],
+        "title": "UsageAnswer",
+        "description": "What the person's key was used for in the last days, the most costly first."
+      },
+      "UsageLine": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "scoring",
+              "interview"
+            ],
+            "title": "Purpose"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Calls",
+            "description": "Requests whose reply said what it came to."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens",
+            "description": "Read by the model at its full price."
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cache Read Tokens",
+            "description": "Read again from what an earlier request kept."
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cache Write Tokens",
+            "description": "Read, and kept for the requests after it."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens",
+            "description": "Written by the model, its thinking among them."
+          },
+          "estimated_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0,
+                "description": "US cents, an estimate. 0 stands for less than one cent."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cents",
+            "description": "Null for a model whose price is not known here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "model",
+          "calls",
+          "input_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "output_tokens",
+          "estimated_cents"
+        ],
+        "title": "UsageLine",
+        "description": "What the requests for one purpose to one model came to. A token is in one count alone."
       },
       "ValidationError": {
         "properties": {

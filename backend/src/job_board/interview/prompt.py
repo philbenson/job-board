@@ -22,7 +22,8 @@ from job_board.marks.passes import PassedOn
 from job_board.prompt_data import tag_breaker
 
 as_data = tag_breaker("resume", "profile", "passed")
-_CACHED = {"type": "ephemeral"}  # five minutes, renewed by each request that reads it
+# Five minutes, renewed by each request that reads it: the lifetime usage/prices.py prices.
+_CACHED = {"type": "ephemeral"}
 # Marks the service's own lines, which the screen shows as notices. LangChain's
 # Anthropic client never sends a message's additional_kwargs.
 _NOTICE = "job_board_notice"

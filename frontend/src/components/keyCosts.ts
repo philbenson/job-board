@@ -1,14 +1,18 @@
 /**
  * What a person's key is likely to be billed, worked out from what this app
  * sends and from Anthropic's published prices. An estimate and never a promise:
- * nothing here is measured from a real bill, and each guess is named as one.
+ * nothing here is measured from a real bill, and each guess is named as one. In
+ * none of the figures: a discount or a tax on the person's account, and the tenth
+ * more that Anthropic asks of a workspace that keeps its requests in the United
+ * States.
  *
  * When a price changes, change it in PRICES with the date it was read. When the
  * app sends more or less, change the part of it that did. The figures shown
  * follow.
  *
- * Four parts are held to the backend's own by keyCosts.test.ts: the model, the
- * postings in a day, the postings in a run and the longest reply to a rating.
+ * Held to the backend's own by keyCosts.test.ts: the model, the postings in a
+ * day, the postings in a run, the longest reply to a rating, and the prices with
+ * their address and date, which the backend works out what was spent from.
  * Nothing holds the counts of characters: they were measured by hand on December
  * 24, 2026, so a longer prompt or a wider limit on a profile leaves them behind.
  */

@@ -46,10 +46,12 @@ services:
     # How long a stopping service is left before it is killed. It must cover, in turn:
     #   30 s  requests in flight, uvicorn's --timeout-graceful-shutdown in the Dockerfile
     #   20 s  interview turns in flight, SHUTDOWN_GRACE_SECONDS in interview/runs.py
+    #    3 s  counting the reply of a turn cut off, WRITE_SECONDS in usage/counting.py
     #    5 s  closing the interview's database connections
-    # That is 55 in the ordinary case, and a service with nothing in flight stops at
-    # once. If the database hangs, an interview turn cut off after its 20 seconds can
-    # wait on it past the 60; its claim then goes stale and the person retries.
+    # That is 58 at most while the database answers and 55 in the ordinary case, where
+    # a count takes milliseconds; a service with nothing in flight stops at once. If
+    # the database hangs, an interview turn cut off after its 20 seconds can wait on it
+    # past the 60; its claim then goes stale and the person retries.
     maxShutdownDelaySeconds: 60
     envVars:
       - key: DATABASE_URL

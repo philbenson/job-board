@@ -24,6 +24,7 @@ HEAD_TABLES = [
     "lead_weights",
     "left_boards",
     "model_keys",
+    "model_usage",
     "pasted_links",
     "people",
     "posting_forms",
