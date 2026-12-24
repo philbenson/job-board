@@ -1,5 +1,6 @@
 """Canned answers of OpenAI's Responses API, for a local server to give."""
 
+from itertools import count
 from typing import Any
 
 from canned_server import Reply
@@ -7,6 +8,9 @@ from canned_server import Reply
 from job_board.providers.openai import MODEL
 
 CALL_ID = "call_canned"
+# Each reply has a name of its own, as OpenAI's do: a conversation that is kept takes
+# two of one name for one.
+_NUMBERS = count(1)
 # What the model thought, as OpenAI hands it over to be brought back, and to nobody to read.
 SEALED = "sealed by OpenAI"
 # Four counts that all differ, so none can stand in another's place unseen.
@@ -33,7 +37,7 @@ def response(*output: dict[str, Any], **changes: Any) -> Reply:
     return Reply(
         200,
         {
-            "id": "resp_canned",
+            "id": f"resp_canned_{next(_NUMBERS)}",
             "object": "response",
             "created_at": 1798000000,
             "status": "completed",

@@ -259,6 +259,59 @@ async def test_replaces_a_saved_key(service: Service, migrated_database_url: str
     assert after.checked_at > before.checked_at
 
 
+async def test_a_key_of_any_provider_replaces_the_one_saved_whichever_it_was_of(
+    service: Service, migrated_database_url: str
+) -> None:
+    person = new_person()
+    for provider in ("openai", "google", "anthropic", "google", "openai"):
+        key = fake_key()
+        saved = await service.client.put("/model-key", headers=person, json=save(key, provider))
+
+        assert saved.status_code == 200
+        assert (saved.json()["provider"], saved.json()["last_four"]) == (provider, key[-4:])
+        (row,) = stored_rows(migrated_database_url, person)
+        assert row.provider == provider
+        assert open_sealed(row.sealed_key, row.person_id, provider, service_key=SERVICE_KEY) == key
+
+
+async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
+    service: Service, migrated_database_url: str
+) -> None:
+    """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
+    person = new_person()
+    assert (await service.client.get("/model-key", headers=person)).status_code == 404
+    token = person["Authorization"].removeprefix("Bearer ")
+    user = jwt.decode(token, options={"verify_signature": False})["sub"]
+    engine = create_engine(migrated_database_url)
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+        "AND wait_event_type = 'Lock' AND query LIKE '%model_keys%'"
+    )
+    with engine.connect() as other, engine.connect() as watching:
+        other.execute(
+            text(
+                "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
+                "SELECT id, 'anthropic', 'sealed', 'abcd', now() FROM people "
+                "WHERE clerk_user_id = :user"
+            ),
+            {"user": user},
+        )
+        key = fake_key()
+        saving = asyncio.create_task(
+            service.client.put("/model-key", headers=person, json=save(key, "openai"))
+        )
+        async with asyncio.timeout(10):
+            while not watching.execute(waiting).scalar_one():
+                watching.rollback()  # or it reads the same list of activity again
+                await asyncio.sleep(0.01)
+        other.commit()
+    engine.dispose()
+
+    assert (await saving).status_code == 200
+    (row,) = stored_rows(migrated_database_url, person)
+    assert (row.provider, row.last_four) == ("openai", key[-4:])
+
+
 async def test_removes_a_saved_key_and_answers_alike_when_there_is_none(
     service: Service, migrated_database_url: str
 ) -> None:
@@ -463,7 +516,7 @@ def broken_bodies(key: str) -> list[Any]:
     """Bodies FastAPI itself refuses before the route runs, each carrying the key."""
     return [
         {"key": key},
-        {"provider": "openai", "key": key},
+        {"provider": "another", "key": key},
         [key],
         key,
     ]

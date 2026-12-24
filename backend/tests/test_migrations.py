@@ -179,3 +179,41 @@ def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
 
     kept = query(database_url, "SELECT thread_id || ' ' || failure FROM interviews ORDER BY 1")
     assert kept == ["key-gone interrupted", "rejected rejected"]
+
+
+def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failures_as_it_can(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The version before can open no key of theirs, and has no names for two of the failures."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "4b7f0c92d6e1")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE people CASCADE"))
+        connection.execute(
+            text(
+                "WITH had AS (SELECT * FROM (VALUES ('anthropic', 'key-gone'), "
+                "('openai', 'country-refused'), ('google', 'billing-or-country')) "
+                "AS had (provider, failure)), "
+                "person AS (INSERT INTO people (clerk_user_id) SELECT provider FROM had "
+                "RETURNING id, clerk_user_id), "
+                "failed AS (SELECT * FROM person JOIN had ON provider = clerk_user_id), "
+                "key AS (INSERT INTO model_keys (person_id, provider, sealed_key, last_four, "
+                "checked_at) SELECT id, provider, 'sealed', 'abcd', now() FROM failed), "
+                "interview AS (INSERT INTO interviews (person_id, thread_id, failure) "
+                "SELECT id, provider, failure FROM failed) "
+                "INSERT INTO lead_questions (person_id, question, failure, finished_at) "
+                "SELECT id, provider, failure, now() FROM failed"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "c1d8a57e02b4")
+
+    assert query(database_url, "SELECT provider FROM model_keys") == ["anthropic"]
+    kept = ["anthropic key-gone", "google refused", "openai refused"]
+    interviews = "SELECT thread_id || ' ' || failure FROM interviews ORDER BY 1"
+    assert query(database_url, interviews) == kept
+    questions = "SELECT question || ' ' || failure FROM lead_questions ORDER BY 1"
+    assert query(database_url, questions) == kept

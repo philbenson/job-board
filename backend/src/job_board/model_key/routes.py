@@ -11,10 +11,12 @@ check is committed first.
 Nothing is written unless the check accepts the key; a refused key leaves an
 earlier one in place.
 
-Invariant: a person has one key at a time, and Remove leaves them none. Both
-hold for a key of a provider this build does not name, which another build may
-have saved: left there, that build would go on spending on a key its owner had
-replaced or removed.
+Invariant: a person has one key at a time, whichever provider it is of, and
+Remove leaves them none. A saved key takes the earlier one's place in one
+statement, so there is no moment with neither, and of two saved at the same
+instant the later one stays. All of it holds for a key of a provider this build
+does not name, which another build may have saved: left there, that build would go
+on spending on a key its owner had replaced or removed.
 """
 
 from datetime import datetime
@@ -201,16 +203,11 @@ async def save_model_key(
         last_four=key[-4:],
         checked_at=func.now(),
     )
-    # Before the insert, for a table that lets a person have one row alone.
-    await session.execute(
-        delete(ModelKey).where(
-            ModelKey.person_id == person.id, ModelKey.provider != to_save.provider
-        )
-    )
     upserted = await session.scalars(
         upsert.on_conflict_do_update(
-            index_elements=[ModelKey.person_id, ModelKey.provider],
+            index_elements=[ModelKey.person_id],
             set_={
+                "provider": upsert.excluded.provider,
                 "sealed_key": upsert.excluded.sealed_key,
                 "last_four": upsert.excluded.last_four,
                 "checked_at": upsert.excluded.checked_at,

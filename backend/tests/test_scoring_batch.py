@@ -105,6 +105,7 @@ async def add_person(
     document: dict[str, Any] | None = TITLES,
     *,
     key: str | None = None,
+    provider: str = "anthropic",
     failure: str | None = None,
     sealed: Callable[[str, int], bytes] | None = None,
 ) -> int:
@@ -130,17 +131,18 @@ async def add_person(
             sealed_key = (
                 sealed(plain, person)
                 if sealed
-                else seal(plain, person, "anthropic", service_key=SERVICE_KEY)
+                else seal(plain, person, provider, service_key=SERVICE_KEY)
             )
             await connection.execute(
                 text(
                     "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, "
-                    "checked_at, failure, failed_at) VALUES (:person, 'anthropic', :sealed, "
+                    "checked_at, failure, failed_at) VALUES (:person, :provider, :sealed, "
                     ":last_four, now(), CAST(:failure AS text), CASE WHEN CAST(:failure AS text) "
                     "IS NOT NULL THEN now() END)"
                 ),
                 {
                     "person": person,
+                    "provider": provider,
                     "sealed": sealed_key,
                     "last_four": plain[-4:],
                     "failure": failure,

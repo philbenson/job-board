@@ -185,9 +185,11 @@ def time_for_one_rating(provider: Provider) -> float:
 def _of_the_posting(reason: str) -> bool:
     """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
 
-    Only of a bad or too large request: any other answer would meet every posting.
+    Only of a bad or too large request, or of what it asked for, which OpenAI says
+    with a 403 or in a reply that came as a success: any other answer would meet
+    every posting.
     """
-    return reason.startswith(("refused-400", "refused-413"))
+    return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
 
 
 def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:

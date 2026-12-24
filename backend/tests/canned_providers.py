@@ -13,7 +13,7 @@ import canned_tool_use
 from canned_server import Reply
 from usage_rows import KINDS, reporting
 
-from job_board.providers import anthropic_chat, google, openai
+from job_board.providers import anthropic, anthropic_chat, google, openai
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.google import GOOGLE
 from job_board.providers.openai import OPENAI
@@ -25,6 +25,7 @@ class Canned:
     """A provider, and how its API says each thing."""
 
     provider: Provider
+    address: tuple[ModuleType, str]  # the module that names its address, and what as
     connects_in: ModuleType  # the module that sets how long connecting may take
     said: Callable[[str], Reply]
     kinds: tuple[int, int, int, int]  # the counts ``said`` reports, as the meter keeps them
@@ -36,6 +37,7 @@ class Canned:
 
 ANTHROPICS = Canned(
     ANTHROPIC,
+    address=(anthropic, "ANTHROPIC_API"),
     connects_in=anthropic_chat,
     said=lambda text: reporting(canned_anthropic.message(text)),
     kinds=KINDS,
@@ -46,6 +48,7 @@ ANTHROPICS = Canned(
 )
 OPENAIS = Canned(
     OPENAI,
+    address=(openai, "OPENAI_API"),
     connects_in=openai,
     said=canned_openai.said,
     kinds=KINDS,
@@ -56,6 +59,7 @@ OPENAIS = Canned(
 )
 GOOGLES = Canned(
     GOOGLE,
+    address=(google, "GOOGLE_API"),
     connects_in=google,
     said=canned_google.said,
     kinds=(7, 1100, 0, 41),  # it reports no tokens written to its cache

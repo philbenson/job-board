@@ -942,7 +942,7 @@ export interface components {
             /** Missing */
             missing: ("working-key" | "checked-resume-text")[];
             /** Failure */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
             /** Question */
             question: string | null;
             /** Entries */
@@ -970,7 +970,7 @@ export interface components {
             /** Answer */
             answer: components["schemas"]["AnswerPart"][] | null;
             /** Failure */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
         };
         /**
          * Lead
@@ -1320,9 +1320,9 @@ export interface components {
         ModelKeyToSave: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "google";
             /**
              * Key
              * Format: password
@@ -1574,9 +1574,9 @@ export interface components {
         SavedModelKey: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "google";
             /** Last Four */
             last_four: string;
             /**

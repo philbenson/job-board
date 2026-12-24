@@ -65,16 +65,18 @@ class Person(Base):
 class ModelKey(Base):
     """A person's own key for a model provider, sealed so only the service can open it.
 
-    The table takes one per person and provider, and saving one removes the
-    person's others. Only the last four characters are kept in the clear, to
-    show which key is saved. ``failure`` says why scoring stopped using the key,
-    if it did; saving a key again clears it.
+    A person has one, whichever provider it is of. Only the last four characters
+    are kept in the clear, to show which key is saved. ``failure`` says why
+    scoring stopped using the key, if it did; saving a key again clears it.
     """
 
     __tablename__ = "model_keys"
     __table_args__ = (
+        UniqueConstraint("person_id"),
+        # Says nothing the one above does not. The version that serves while a deploy
+        # changes over still saves a key by it, so it goes with a later deploy's revision.
         UniqueConstraint("person_id", "provider"),
-        CheckConstraint("provider = 'anthropic'", name="provider_is_known"),
+        CheckConstraint("provider IN ('anthropic', 'openai', 'google')", name="provider_is_known"),
         CheckConstraint(
             "failure IN ('rejected', 'not-permitted', 'no-credit')", name="failure_is_known"
         ),

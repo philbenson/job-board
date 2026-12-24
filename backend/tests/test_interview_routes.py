@@ -140,15 +140,22 @@ def someone_else(migrated_database_url: str) -> Iterator[Someone]:
     yield from signed_up(migrated_database_url)
 
 
-def save_key(who: Someone, *, failure: str | None = None, sealed: bytes | None = None) -> None:
+def save_key(
+    who: Someone,
+    *,
+    failure: str | None = None,
+    sealed: bytes | None = None,
+    provider: str = "anthropic",
+) -> None:
     person = who.person_id()
     run(
         who.database_url,
         "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at, failure, "
-        "failed_at) VALUES (:person, 'anthropic', :sealed, :last_four, now(), "
+        "failed_at) VALUES (:person, :provider, :sealed, :last_four, now(), "
         "CAST(:failure AS text), CASE WHEN CAST(:failure AS text) IS NOT NULL THEN now() END)",
         person=person,
-        sealed=sealed or seal(KEY, person, "anthropic", service_key=SERVICE_KEY),
+        provider=provider,
+        sealed=sealed or seal(KEY, person, provider, service_key=SERVICE_KEY),
         last_four=KEY[-4:],
         failure=failure,
     )

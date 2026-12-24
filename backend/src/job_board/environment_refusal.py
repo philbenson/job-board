@@ -20,7 +20,7 @@ import logging
 import os
 from collections.abc import Mapping
 
-from job_board.providers.named import WRITTEN
+from job_board.providers.named import PROVIDERS
 
 TRACING_VARIABLES = (
     "LANGSMITH_TRACING_V2",
@@ -73,7 +73,7 @@ def refused_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
             GATEWAY_VARIABLE,
         )
         refused.append(GATEWAY_VARIABLE)
-    for provider in WRITTEN:
+    for provider in PROVIDERS.values():
         for setting in provider.refused_settings:
             value = environment.get(setting.name)
             if value or (value is not None and setting.refused_when_empty):

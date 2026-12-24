@@ -3240,6 +3240,8 @@
                   "rejected",
                   "not-permitted",
                   "model-not-found",
+                  "country-refused",
+                  "billing-or-country",
                   "no-credit",
                   "rate-limited",
                   "server-error",
@@ -3365,6 +3367,8 @@
                   "rejected",
                   "not-permitted",
                   "model-not-found",
+                  "country-refused",
+                  "billing-or-country",
                   "no-credit",
                   "rate-limited",
                   "server-error",
@@ -4319,7 +4323,11 @@
         "properties": {
           "provider": {
             "type": "string",
-            "const": "anthropic",
+            "enum": [
+              "anthropic",
+              "openai",
+              "google"
+            ],
             "title": "Provider"
           },
           "key": {
@@ -4988,7 +4996,11 @@
         "properties": {
           "provider": {
             "type": "string",
-            "const": "anthropic",
+            "enum": [
+              "anthropic",
+              "openai",
+              "google"
+            ],
             "title": "Provider"
           },
           "last_four": {

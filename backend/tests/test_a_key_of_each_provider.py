@@ -1,0 +1,245 @@
+"""A person's key of each provider, saved and used through the code the service runs.
+
+Nothing stands in for a model here but the provider's own address, which is a
+local server's, so what is held is that a key's row alone decides who is asked.
+The address of each provider the key is not of is a port that answers nobody.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import pytest
+from canned_google import error as google_error
+from canned_openai import SEALED
+from canned_openai import error as openai_error
+from canned_providers import EVERY, GOOGLES, OPENAIS, Canned
+from canned_server import CannedServer, Reply, canned_server
+from profile_requests import run
+from sqlalchemy.ext.asyncio import AsyncEngine
+from test_interview_routes import (
+    answer,
+    interview_service,
+    key_failure,
+    read,
+    retry,
+    save_key,
+    save_resume_text,
+    signed_up,
+    start,
+)
+from test_scoring_batch import SERVICE_KEY, add_person, add_posting
+from test_scoring_batch import engine as engine  # emptied of everybody and every posting
+from usage_rows import counted_for
+
+from job_board.database import make_sessionmaker
+from job_board.interview.routes import interview_model_factory
+from job_board.questions.asking import take_question
+from job_board.questions.runs import QuestionServices, answer_question
+from job_board.scoring.batch import BatchResult, score_person
+
+KEY = "a-key-a-person-made-with-the-provider"
+RATED = '{"score": 4, "reason": "A close match."}'
+PACE = {"leads_per_day": 10, "brief_from_score": None}
+
+
+@contextmanager
+def answering(
+    canned: Canned, *replies: Reply, monkeypatch: pytest.MonkeyPatch, closed_port: int
+) -> Iterator[CannedServer]:
+    """The provider's own address answers ``replies`` in turn, and no other's answers anything."""
+    with canned_server(*replies) as server:
+        for each in EVERY:
+            address = server.url if each is canned else f"http://127.0.0.1:{closed_port}"
+            monkeypatch.setattr(*each.address, address)
+        yield server
+
+
+def holding(server: CannedServer, key: str) -> list[int]:
+    """How many of each request's headers hold the key."""
+    return [sum(key in value for value in request.headers.values()) for request in server.received]
+
+
+async def scored(engine: AsyncEngine, person: int) -> BatchResult:
+    sessions = make_sessionmaker(engine)
+    return await score_person(engine, sessions, person, service_key=SERVICE_KEY, model_factory=None)
+
+
+@pytest.mark.parametrize("canned", EVERY, ids=lambda canned: canned.provider.code)
+async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
+    canned: Canned,
+    engine: AsyncEngine,
+    module_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    closed_port: int,
+) -> None:
+    code, model = canned.provider.code, canned.provider.model
+    replies = [
+        canned.said("The model's own entry, which says nothing that is read."),
+        canned.said("How many leads a day?"),
+        canned.said(RATED),
+        canned.said("None of them is."),
+    ]
+    sessions = make_sessionmaker(engine)
+    await add_posting(engine)
+    with answering(canned, *replies, monkeypatch=monkeypatch, closed_port=closed_port) as server:
+        for who in signed_up(module_database_url):
+            save_resume_text(who)
+            person = who.person_id()
+            run(
+                module_database_url,
+                "INSERT INTO profiles (person_id, document) "
+                'VALUES (:person, \'{"target_titles": ["Staff Engineer"]}\')',
+                person=person,
+            )
+            async with interview_service(module_database_url) as service:
+                del service.app.dependency_overrides[interview_model_factory]
+                saved = await service.client.put(
+                    "/model-key", headers=who.headers, json={"provider": code, "key": KEY}
+                )
+                assert (saved.status_code, saved.json()["provider"]) == (200, code)
+                assert (await start(service, who)).status_code == 202
+                await service.settled()
+                assert (await read(service, who))["question"] == "How many leads a day?"
+
+            assert (await scored(engine, person)).rated == 1
+            async with sessions() as session:
+                asked = await take_question(session, person, "Is any of them remote?", None)
+            await answer_question(QuestionServices(sessions, SERVICE_KEY, None), asked)
+
+            assert holding(server, KEY) == [1, 1, 1, 1]
+            assert {
+                (row.model, row.reason)
+                for row in run(
+                    module_database_url,
+                    "SELECT model, reason FROM scores WHERE person_id = :person",
+                    person=person,
+                )
+            } == {(model, "A close match.")}
+            assert set(counted_for(module_database_url, person)) == {
+                ("interview", model),
+                ("scoring", model),
+                ("questions", model),
+            }
+
+
+COUNTRY = "unsupported_country_region_territory"
+
+
+@pytest.mark.parametrize(
+    ("canned", "refusal", "failure"),
+    [
+        (OPENAIS, openai_error(403, COUNTRY), "country-refused"),
+        (GOOGLES, google_error(400, "FAILED_PRECONDITION"), "billing-or-country"),
+    ],
+    ids=["openai", "google"],
+)
+async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_use_and_marks_no_key(
+    canned: Canned,
+    refusal: Reply,
+    failure: str,
+    engine: AsyncEngine,
+    module_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    closed_port: int,
+) -> None:
+    code = canned.provider.code
+    person = await add_person(engine, key=KEY, provider=code)
+    await add_posting(engine)
+    await add_posting(engine, title="Platform Lead")
+    sessions = make_sessionmaker(engine)
+    with answering(canned, refusal, monkeypatch=monkeypatch, closed_port=closed_port) as server:
+        batch = await scored(engine, person)
+        assert (batch.end, batch.reason, batch.rated) == ("stopped", failure, 0)
+        assert len(server.received) == 1  # the next posting would be refused as this one was
+
+        async with sessions() as session:
+            asked = await take_question(session, person, "Is any of them remote?", None)
+        await answer_question(QuestionServices(sessions, SERVICE_KEY, None), asked)
+        (question,) = run(module_database_url, "SELECT failure FROM lead_questions")
+        assert question.failure == failure
+
+        for who in signed_up(module_database_url):
+            save_key(who, provider=code)
+            save_resume_text(who)
+            async with interview_service(module_database_url) as service:
+                del service.app.dependency_overrides[interview_model_factory]
+                assert (await start(service, who)).status_code == 202
+                await service.settled()
+                interview = await read(service, who)
+            assert (interview["status"], interview["failure"]) == ("failed", failure)
+
+            keys = run(module_database_url, "SELECT failure FROM model_keys")
+            assert [key.failure for key in keys] == [None, None]
+
+
+async def test_a_posting_openai_refuses_to_read_is_passed_over_and_the_next_is_rated(
+    engine: AsyncEngine,
+    module_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    closed_port: int,
+) -> None:
+    person = await add_person(engine, key=KEY, provider="openai")
+    await add_posting(engine)
+    await add_posting(engine, title="Platform Lead")
+    refused = openai_error(403, "misalignment_policy_violation")
+    with answering(
+        OPENAIS, refused, OPENAIS.said(RATED), monkeypatch=monkeypatch, closed_port=closed_port
+    ) as server:
+        batch = await scored(engine, person)
+
+    assert (batch.rated, len(server.received)) == (1, 2)
+    (key,) = run(module_database_url, "SELECT failure FROM model_keys")
+    assert key.failure is None
+
+
+async def test_an_interview_goes_on_with_a_key_of_another_account_saved_after_a_tool_ran(
+    module_database_url: str, monkeypatch: pytest.MonkeyPatch, closed_port: int
+) -> None:
+    """What the first key's model thought opens for the first account alone: it stays behind."""
+    second = "a-key-of-another-account-of-the-same-provider"
+    entry = OPENAIS.said("The model's own entry.")
+    replies = [
+        entry,
+        OPENAIS.said("How many leads a day?"),
+        OPENAIS.calling("save_pace", PACE),
+        openai_error(401, "invalid_api_key"),
+        entry,
+        OPENAIS.said("Where will you work?"),
+        OPENAIS.said("What pay would you take?"),
+    ]
+    with answering(OPENAIS, *replies, monkeypatch=monkeypatch, closed_port=closed_port) as server:
+        for who in signed_up(module_database_url):
+            save_resume_text(who)
+            async with interview_service(module_database_url) as service:
+                del service.app.dependency_overrides[interview_model_factory]
+                for key in (KEY, second):
+                    saved = await service.client.put(
+                        "/model-key", headers=who.headers, json={"provider": "openai", "key": key}
+                    )
+                    assert saved.status_code == 200
+                    if key == second:
+                        assert (await retry(service, who)).status_code == 202
+                        await service.settled()
+                        continue
+                    assert (await start(service, who)).status_code == 202
+                    await service.settled()
+                    assert (await answer(service, who, "Ten leads a day.")).status_code == 202
+                    await service.settled()
+                    assert (await read(service, who))["failure"] == "rejected"
+                    assert key_failure(who) == "rejected"
+                assert (await answer(service, who, "Near Porto.")).status_code == 202
+                await service.settled()
+                assert (await read(service, who))["question"] == "What pay would you take?"
+
+    assert holding(server, KEY) == [1, 1, 1, 1, 0, 0, 0]
+    assert holding(server, second) == [0, 0, 0, 0, 1, 1, 1]
+    sent = [
+        [item.get("type", "message") for item in request.body.get("input", [])]
+        for request in server.received
+    ]
+    # Its own thinking goes back to each key, and the call with its result to both.
+    assert sent[3].count("reasoning") == 2
+    assert sent[5].count("reasoning") == 0
+    assert sent[5][-2:] == ["function_call", "function_call_output"]
+    assert SEALED not in str(server.received[5].body)
+    assert sent[6].count("reasoning") == 1

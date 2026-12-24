@@ -47,9 +47,7 @@ from pydantic import BaseModel
 from job_board.model_key.failure import KeyFailure
 
 # As the seal binds it and the table and the routes name it: never change one.
-ProviderCode = Literal["anthropic"]
-# Written and tested, and offered to nobody yet: no key of theirs can be saved.
-NotYetOffered = Literal["openai", "google"]
+ProviderCode = Literal["anthropic", "openai", "google"]
 # How a reply ended: at the token limit, by the model declining to go on, or neither.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
@@ -123,7 +121,7 @@ class RefusedSetting:
 class Provider:
     """One provider: its words, its model, and everything its client does for this service."""
 
-    code: ProviderCode | NotYetOffered
+    code: ProviderCode
     name: str  # as a sentence names it
     api_key_words: str  # a key of its own, with the article the name takes
     console: str  # where a person manages their account, as a sentence names it
