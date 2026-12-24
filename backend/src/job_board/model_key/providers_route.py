@@ -43,6 +43,7 @@ class ProviderToChoose(BaseModel):
     name: str
     model: str = Field(description="The one model asked for everything, as its own page calls it.")
     keys_page: ProvidersPage
+    turn_off_page: ProvidersPage
     limits_page: ProvidersPage
     usage_page: ProvidersPage
     prices_page: ProvidersPage
@@ -83,6 +84,7 @@ def _to_choose(provider: Provider) -> ProviderToChoose:
         name=provider.name,
         model=provider.model_name,
         keys_page=page("keys_page"),
+        turn_off_page=page("turn_off_page"),
         limits_page=page("limits_page"),
         usage_page=page("usage_page"),
         prices_page=page("prices_page"),

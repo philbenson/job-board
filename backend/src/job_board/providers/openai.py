@@ -334,6 +334,7 @@ OPENAI = Provider(
     # As https://developers.openai.com/api/docs/guides/spend-limits links to them, read
     # on 2026-12-24.
     keys_page=Page("API keys page", f"{PLATFORM_ADDRESS}/api-keys"),
+    turn_off_page=Page("API keys page", f"{PLATFORM_ADDRESS}/api-keys"),
     limits_page=Page("Limits page", f"{PLATFORM_ADDRESS}/settings/organization/limits"),
     usage_page=Page("Usage page", f"{PLATFORM_ADDRESS}/settings/organization/usage"),
     model=MODEL,

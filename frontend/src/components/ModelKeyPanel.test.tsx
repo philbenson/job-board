@@ -7,6 +7,14 @@ import type {
   NoModelKeyBody,
   SavedModelKeyBody,
 } from '../api/modelKey.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
+import {
+  GOOGLE,
+  MODEL_PROVIDERS_URL,
+  OFFERED,
+  OPENAI,
+  providersAnswer,
+} from '../test/providerAnswers.ts'
 import { Account } from './Account.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 
@@ -67,17 +75,24 @@ const DAILY_LIMIT =
   'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview and the questions you ask about your leads.'
 
 type Reply = (init?: RequestInit) => Promise<Response>
+type KeyReplies = { get?: Reply; put?: Reply; delete?: Reply }
 
-// The panel's one route, answered per method as each test says; a method a
-// test does not answer never answers.
-function service(replies: { get?: Reply; put?: Reply; delete?: Reply }) {
-  const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-    const method = (init?.method ?? 'GET').toLowerCase() as keyof typeof replies
+// The key's route, answered per method as each test says; a method a test does
+// not answer never answers. What is offered answers apart, and is not among the
+// calls the mock given back has counted.
+function service({ offered = () => providersAnswer(), ...replies }: KeyReplies & { offered?: Reply }) {
+  const keyRoute = vi.fn((_url: string, init?: RequestInit) => {
+    const method = (init?.method ?? 'GET').toLowerCase() as keyof KeyReplies
     const reply = replies[method]
     return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
   })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      url === MODEL_PROVIDERS_URL ? offered(init) : keyRoute(url, init),
+    ),
+  )
+  return keyRoute
 }
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -101,8 +116,13 @@ function noContent(): Promise<Response> {
   return Promise.resolve(new Response(null, { status: 204 }))
 }
 
-function keyInput(): HTMLInputElement {
-  return screen.getByLabelText<HTMLInputElement>('Anthropic API key')
+function keyInput(name = 'Anthropic'): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>(`${name} API key`)
+}
+
+// The choice of one of the three, by the start of its label.
+function choice(name: string): HTMLInputElement {
+  return screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${name}, `) })
 }
 
 function button(name: string): HTMLElement {
@@ -653,12 +673,14 @@ describe('ModelKeyPanel', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it('reaches the input and Save by Tab when no key is saved', async () => {
+  it('reaches the choice, the input and Save by Tab when no key is saved', async () => {
     service({ get: () => answer(404, NONE) })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
     await screen.findByText(NONE_SAVED)
 
+    await user.tab()
+    expect(choice('Anthropic')).toHaveFocus()
     await user.tab()
     expect(keyInput()).toHaveFocus()
     await user.tab()
@@ -677,14 +699,213 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByRole('button', { name: 'Remove key' })).toHaveFocus()
   })
 
+  describe('the choice of a provider', () => {
+    const GOOGLE_SAVED = { ...SAVED, provider: 'google' } satisfies SavedModelKeyBody
+
+    it('offers the three by name and estimated cost, the first chosen, and says what was not measured', async () => {
+      service({ get: () => answer(404, NONE) })
+      render(<ModelKeyPanel />)
+
+      const group = await screen.findByRole('group', { name: 'Which company’s model to use' })
+
+      const choices = within(group).getAllByRole<HTMLInputElement>('radio')
+      expect(choices.map((one) => one.labels?.[0].textContent?.trim())).toEqual([
+        'Anthropic, about $3.50 to rate 100 postings',
+        'OpenAI, about $1.50 to rate 100 postings',
+        'Google, about $2.50 to rate 100 postings',
+      ])
+      expect(choices.map((one) => one.checked)).toEqual([true, false, false])
+      expect(group).toHaveAccessibleDescription(
+        'How well the ratings fit has not been measured with any of them, so this is a choice about cost and about which company you have an account with. The costs are estimates.',
+      )
+    })
+
+    it('sends the key to the one chosen, and keeps what was typed when the choice changes', async () => {
+      const put = later()
+      const fetchMock = service({ get: () => answer(404, NONE), put: put.reply })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+
+      await user.click(choice('OpenAI'))
+
+      expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
+      expect(keyInput('OpenAI')).toHaveValue(KEY)
+      expect(within(guide()).getByRole('link', { name: 'OpenAI Platform' })).toBeInTheDocument()
+      expect(screen.getByText(DAILY_LIMIT.replace('Anthropic', 'OpenAI'))).toBeInTheDocument()
+
+      await user.click(button('Save key'))
+      expect(screen.getByRole('status')).toHaveTextContent('Checking the key with OpenAI…')
+      const [[, init]] = callsWith(fetchMock, 'PUT')
+      expect(JSON.parse(String(init?.body))).toEqual({ provider: 'openai', key: KEY })
+
+      await act(async () => {
+        put.give(new Response(JSON.stringify({ ...NEWLY_SAVED, provider: 'openai' })))
+      })
+      expect(
+        await screen.findByText('OpenAI key ending in wxyz, checked Nov 8, 2026'),
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the choice while a key is checked', async () => {
+      service({ get: () => answer(404, NONE), put: later().reply })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+      await user.click(button('Save key'))
+
+      await user.click(choice('Google'))
+
+      expect(choice('Anthropic')).toBeChecked()
+      for (const name of ['Anthropic', 'OpenAI', 'Google']) {
+        expect(choice(name)).toHaveAttribute('aria-disabled', 'true')
+      }
+      expect(screen.getByRole('status')).toHaveTextContent(CHECKING)
+    })
+
+    it('starts on the saved key’s own, and goes back to it on Cancel', async () => {
+      service({ get: () => answer(200, GOOGLE_SAVED) })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      expect(
+        await screen.findByText('Google key ending in abcd, checked Nov 7, 2026'),
+      ).toBeInTheDocument()
+      expect(screen.getByText(DAILY_LIMIT.replace('Anthropic', 'Google'))).toBeInTheDocument()
+
+      await user.click(button('Replace key'))
+      expect(choice('Google')).toBeChecked()
+      expect(keyInput('Google')).toHaveFocus()
+      await user.click(choice('OpenAI'))
+      // The saved key is still the one that is billed.
+      expect(screen.getByText(DAILY_LIMIT.replace('Anthropic', 'Google'))).toBeInTheDocument()
+      await user.click(button('Cancel'))
+      await user.click(button('Replace key'))
+
+      expect(choice('Google')).toBeChecked()
+    })
+
+    it('says before Save that a new key replaces the saved one, which goes on working', async () => {
+      service({ get: () => answer(200, GOOGLE_SAVED) })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await user.click(await screen.findByRole('button', { name: 'Replace key' }))
+
+      await user.click(choice('Anthropic'))
+
+      const said =
+        'The key you save here replaces the one saved now. If you stop using that one, turn it off on Google’s credentials page: it goes on working until you do.'
+      expect(keyInput()).toHaveAccessibleDescription(said)
+      const link = screen.getByRole('link', { name: 'credentials page' })
+      expect(link).toHaveAttribute('href', GOOGLE.turn_off_page.address)
+      expect(
+        link.compareDocumentPosition(button('Save key')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('says nothing of replacing when no key is saved', async () => {
+      service({ get: () => answer(404, NONE) })
+      render(<ModelKeyPanel />)
+
+      expect(await screen.findByLabelText('Anthropic API key')).not.toHaveAccessibleDescription()
+    })
+
+    it('says beside a key of Google’s, and of no other, that it cannot see whether billing is set up', async () => {
+      const said = /^This app cannot see whether the project of this key has billing set up\./
+      service({ get: () => answer(200, GOOGLE_SAVED) })
+      const { unmount } = render(<ModelKeyPanel />)
+      expect(await screen.findByText(said)).toBeInTheDocument()
+      unmount()
+
+      service({ get: () => answer(200, SAVED) })
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(said)).not.toBeInTheDocument()
+    })
+
+    it('says whose key stopped working', async () => {
+      service({
+        get: () =>
+          answer(200, {
+            ...SAVED,
+            provider: 'openai',
+            failure: 'rejected',
+            failed_at: '2026-11-09T12:00:00Z',
+          }),
+      })
+      render(<ModelKeyPanel />)
+
+      expect(
+        await screen.findByText(
+          'OpenAI stopped accepting this key. Save a new one to keep scoring.',
+        ),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('OpenAI key ending in abcd, stopped working Nov 9, 2026'),
+      ).toBeInTheDocument()
+    })
+
+    it('says how many postings a day are rated by the service’s own number', async () => {
+      service({
+        get: () => answer(404, NONE),
+        offered: () => providersAnswer({ ...OFFERED, ratings_a_day: 40 }),
+      })
+      render(<ModelKeyPanel />)
+
+      expect(await screen.findByText(DAILY_LIMIT.replace('100', '40'))).toBeInTheDocument()
+    })
+
+    it('offers no form until it knows what is offered, and reads both again on Try again', async () => {
+      let reads = 0
+      service({
+        get: () => answer(200, SAVED),
+        offered: () => {
+          reads += 1
+          return reads === 1 ? answerText(500, '{"detail": "down"}') : providersAnswer()
+        },
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(READ_FAILED)).toBeInTheDocument()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+
+      await user.click(button('Try again to load your model key'))
+
+      expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+      expect(button('Replace key')).toHaveFocus()
+    })
+
+    it('tells the page whose key is saved, as it is read, replaced and removed', async () => {
+      const heard: (ModelProvider | null)[] = []
+      const onProvider = vi.fn((provider: ModelProvider | null) => heard.push(provider))
+      service({
+        get: () => answer(200, GOOGLE_SAVED),
+        put: () => answer(200, { ...NEWLY_SAVED, provider: 'openai' }),
+        delete: noContent,
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel onProvider={onProvider} />)
+      await user.click(await screen.findByRole('button', { name: 'Replace key' }))
+      await user.click(choice('OpenAI'))
+      await user.type(keyInput('OpenAI'), KEY)
+      await user.click(button('Save key'))
+      await screen.findByText(/^OpenAI key ending in wxyz/)
+      await user.click(button('Remove key'))
+      await screen.findByText(NONE_SAVED)
+
+      expect(heard).toEqual([null, GOOGLE, OPENAI, null])
+      // The next key is likely one of the same company.
+      expect(choice('OpenAI')).toBeChecked()
+    })
+  })
+
   it('opens the steps to a key once it finds that none is saved', async () => {
     const read = later()
     service({ get: read.reply })
     render(<ModelKeyPanel />)
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(2)
     })
-    expect(guide()).not.toHaveAttribute('open')
+    expect(screen.queryByText('How to get a key')).not.toBeInTheDocument()
 
     read.give(await answer(404, NONE))
 

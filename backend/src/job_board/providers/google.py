@@ -327,6 +327,7 @@ GOOGLE = Provider(
     # As https://aistudio.google.com/docs/api-key and https://aistudio.google.com/docs/billing
     # link to them, read on 2026-12-24.
     keys_page=Page("API keys page", f"{STUDIO_ADDRESS}/api-keys"),
+    turn_off_page=Page("credentials page", "https://console.cloud.google.com/apis/credentials"),
     limits_page=Page("Spend page", f"{STUDIO_ADDRESS}/spend"),
     usage_page=Page("Usage page", f"{STUDIO_ADDRESS}/usage"),
     model=MODEL,

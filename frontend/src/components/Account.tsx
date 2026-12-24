@@ -8,6 +8,7 @@ import {
 import { useCallback, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { AccountPanel } from './AccountPanel.tsx'
 import { DataDeleted } from './DataDeleted.tsx'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
@@ -60,16 +61,23 @@ type Stage = 'here' | 'deleting' | 'deleted'
  * back an empty row just after the deletion. They go when it is asked for, not
  * when it is done, since the answer comes after the row has gone. A person who
  * keeps their data after a failure, or starts again, gets them anew.
+ *
+ * It holds whose key is saved, by the last the key's panel said of it, since the
+ * words on a deletion name it after that panel has gone.
  */
 function SignedIn() {
   const [stage, setStage] = useState<Stage>('here')
+  const [provider, setProvider] = useState<ModelProvider | null>(null)
   const statusLine = useRef<HTMLParagraphElement>(null)
   return (
     <>
       <UserButton />
-      {stage === 'here' && <Panels statusLine={statusLine} />}
+      {stage === 'here' && (
+        <Panels statusLine={statusLine} provider={provider} onProvider={setProvider} />
+      )}
       {stage === 'deleted' ? (
         <DataDeleted
+          provider={provider}
           onStartAgain={() => {
             flushSync(() => {
               setStage('here')
@@ -79,6 +87,7 @@ function SignedIn() {
         />
       ) : (
         <DeleteMyDataPanel
+          provider={provider}
           onBegin={() => {
             setStage('deleting')
           }}
@@ -112,9 +121,18 @@ function SignedIn() {
  * each has the other read again and not itself, and either has the jobs added
  * by link say how they are marked. It holds the job the person wants to ask
  * about, which a lead or a job applied to sets, and which stays until they take
- * it off or its question is asked.
+ * it off or its question is asked. `onProvider` hears from the key's panel whose
+ * key is saved, which the interview and the questions are given by name.
  */
-function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
+function Panels({
+  statusLine,
+  provider,
+  onProvider,
+}: {
+  statusLine: Ref<HTMLParagraphElement>
+  provider: ModelProvider | null
+  onProvider: (provider: ModelProvider | null) => void
+}) {
   const [changes, setChanges] = useState(0)
   const changed = useCallback(() => {
     setChanges((count) => count + 1)
@@ -157,17 +175,28 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   return (
     <>
       <AccountPanel ref={statusLine} />
-      <ModelKeyPanel onChange={changed} />
+      <ModelKeyPanel onChange={changed} onProvider={onProvider} />
       <UsagePanel changes={runs} />
       <ResumePanel onChange={changed} />
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <InterviewPanel changes={changes} onSaved={saved} onTurnEnded={runEnded} />
+        <InterviewPanel
+          changes={changes}
+          provider={provider}
+          onSaved={saved}
+          onTurnEnded={runEnded}
+        />
         <ProfilePanel saves={saves} />
       </div>
       <LeadWeightsPanel onSaved={weightsSaved} />
       <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} onAsk={askAbout} />
-      <QuestionPanel box={questionBox} about={about} onForget={forget} onEnded={runEnded} />
+      <QuestionPanel
+        box={questionBox}
+        about={about}
+        provider={provider}
+        onForget={forget}
+        onEnded={runEnded}
+      />
       <MarksPanel kind="applied" changes={marksMade} onUndone={undone} onAsk={askAbout} />
       <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
       <LinksPanel changes={marksMade + marksUndone} />

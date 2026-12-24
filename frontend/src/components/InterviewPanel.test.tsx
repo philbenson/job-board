@@ -9,6 +9,7 @@ import {
   interviewWith,
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
+import { GOOGLE } from '../test/providerAnswers.ts'
 import { InterviewPanel } from './InterviewPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -26,8 +27,8 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LOADING = 'Loading your interview…'
 const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
 const INTRODUCTION =
-  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own Anthropic key."
-const NEEDS_KEY = 'Save a working Anthropic key above first'
+  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own key."
+const NEEDS_KEY = 'Save a working key above first'
 const NEEDS_TEXT = "Check your resume's text above first"
 const STARTING = 'Starting the interview…'
 const TAKING_TURN = 'The interviewer is taking its turn…'
@@ -392,7 +393,7 @@ describe('InterviewPanel', () => {
     it.each([
       [
         'no-credit',
-        'Your Anthropic account is out of credit, or has reached a spending limit: one you set, or the monthly one of its usage tier. See How to get a key, above.',
+        'Your account with Google is out of credit, or has reached a spending limit: one you set, or the monthly one of its usage tier. See How to get a key, above.',
       ],
       [
         'not-permitted',
@@ -405,7 +406,7 @@ describe('InterviewPanel', () => {
         ),
       })
 
-      render(<InterviewPanel />)
+      render(<InterviewPanel provider={GOOGLE} />)
 
       expect(await screen.findByText(sentence)).toBe(alertLine())
       expect(lines()).toHaveLength(3)
@@ -914,7 +915,7 @@ describe('InterviewPanel', () => {
 
     it('shows the backend sentence when the retry is refused, reads again, and keeps Try again while it still failed', async () => {
       const user = userEvent.setup()
-      const sentence = 'The interview needs a working Anthropic key saved first'
+      const sentence = 'The interview needs a working Anthropic, OpenAI or Google key saved first'
       const fetchMock = stubInterviewService({
         read: always(FAILED),
         retry: () => interviewAnswer(409, { detail: sentence }),

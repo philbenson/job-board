@@ -28,8 +28,8 @@ import {
   questionsWith,
   runningQuestion,
 } from '../test/questionAnswers.ts'
+import { GOOGLE, MODEL_PROVIDERS_URL, providersAnswer } from '../test/providerAnswers.ts'
 import { Account } from './Account.tsx'
-import { API_KEYS } from './KeySetup.tsx'
 
 // Clerk replaced by a stand-in whose sign-in state each test sets, so no test
 // reaches Clerk's servers.
@@ -48,7 +48,7 @@ vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: clerk.signedIn, getToken: clerk.getToken }),
 }))
 
-const NEEDS_KEY = 'Save a working Anthropic key above first'
+const NEEDS_KEY = 'Save a working key above first'
 const NEEDS_TEXT = "Check your resume's text above first"
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 
@@ -121,8 +121,8 @@ function lead(postingId: number, title: string): ListedLead {
 }
 
 // The interview's read names `first` as missing until the page has told it
-// of a change, and nothing after; every other route answers as `others` says
-// or never.
+// of a change, and nothing after; what is offered is always answered, and every
+// other route answers as `others` says or never.
 function stubPage(
   first: 'working-key' | 'checked-resume-text',
   others: Record<string, (init?: RequestInit) => Promise<Response>>,
@@ -136,6 +136,9 @@ function stubPage(
       },
     },
     (url, init) => {
+      if (url === MODEL_PROVIDERS_URL) {
+        return providersAnswer()
+      }
       const reply = others[`${init?.method ?? 'GET'} ${url}`]
       return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
     },
@@ -193,9 +196,11 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
     { read: () => interviewAnswer(200, interviewWith({ status })) },
     (url) => {
       switch (url) {
+        case MODEL_PROVIDERS_URL:
+          return providersAnswer()
         case '/api/model-key':
           return json(200, {
-            provider: 'anthropic',
+            provider: 'google',
             last_four: 'wxyz',
             checked_at: '2026-11-07T12:00:00Z',
             usable: true,
@@ -289,6 +294,27 @@ describe('Account', () => {
     ])
   })
 
+  it('names the provider of the saved key wherever it says what is sent and who is paid', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const page = stubFullPage()
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/interview'
+        ? interviewAnswer(200, interviewWith({ missing: [] }))
+        : page(url, init),
+    )
+    render(<Account />)
+
+    const interview = screen.getByRole('region', { name: 'Interview' })
+    expect(await within(interview).findByText(/It runs on your own Google key\.$/)).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Ask about your leads' })).toHaveTextContent(
+      'It runs on your own Google key, which pays for it. Google is sent your question',
+    )
+    expect(screen.getByRole('region', { name: 'Delete my data' })).toHaveTextContent(
+      'The key itself, at Google.',
+    )
+  })
+
   it('holds the interview and the profile in one area, the conversation first', () => {
     clerk.signedIn = true
 
@@ -321,7 +347,7 @@ describe('Account', () => {
     render(<Account />)
     const interview = screen.getByRole('region', { name: 'Interview' })
     expect(await within(interview).findByText(NEEDS_KEY)).toBeVisible()
-    await user.type(screen.getByLabelText('Anthropic API key'), 'sk-ant-api03-placeholder-wxyz')
+    await user.type(await screen.findByLabelText('Anthropic API key'), 'sk-ant-api03-placeholder-wxyz')
 
     await user.click(within(screen.getByRole('region', { name: 'Model key' })).getByRole('button', { name: 'Save key' }))
 
@@ -629,7 +655,14 @@ describe('Account', () => {
     expect(headings()).toEqual(['Your data is deleted'])
     expect(said).toHaveFocus()
     expect(screen.getByText(/Close any other tab that has this service open/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'API keys page' })).toHaveAttribute('href', API_KEYS)
+    // Whose key it was is not asked again, now that nothing may be asked.
+    expect(screen.getByRole('region', { name: 'Your data is deleted' })).toHaveTextContent(
+      'Turn your Google key off on Google’s credentials page too: it goes on working until you do.',
+    )
+    expect(screen.getByRole('link', { name: 'credentials page' })).toHaveAttribute(
+      'href',
+      GOOGLE.turn_off_page.address,
+    )
     expect(screen.getByRole('button', { name: 'Open user menu' })).toBeInTheDocument()
     await comesBackLater()
     expect(asked(service)).toEqual(['DELETE /api/me'])

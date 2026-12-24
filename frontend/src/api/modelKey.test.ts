@@ -89,6 +89,12 @@ describe('readModelKey', () => {
     )
   })
 
+  it.each(['openai', 'google'] as const)('reads a saved key of %s', async (provider) => {
+    const saved = { ...SAVED, provider }
+    serviceAnswers(() => answer(200, saved))
+    await expect(readModelKey(TOKEN, signal())).resolves.toEqual({ saved })
+  })
+
   it.each(['rejected', 'not-permitted', 'no-credit'] as const)(
     'reads a key scoring found %s',
     async (failure) => {
@@ -108,6 +114,10 @@ describe('readModelKey', () => {
   it.each([
     ['a 500', () => answerText(500, '{"detail": "down"}')],
     ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
+    [
+      'a 200 of a provider the page does not know',
+      () => answerText(200, JSON.stringify({ ...SAVED, provider: 'other' })),
+    ],
     ['a 200 without the last four', () => answerText(200, '{"provider": "anthropic"}')],
     [
       'a 200 without whether the key is usable',
@@ -158,7 +168,7 @@ describe('saveModelKey', () => {
   it('puts the key with the session token and answers the saved key', async () => {
     const fetchMock = serviceAnswers(() => answer(200, SAVED))
 
-    await expect(saveModelKey(TOKEN, KEY, signal())).resolves.toEqual({
+    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toEqual({
       saved: SAVED,
     })
     const [url, init] = fetchMock.mock.calls[0]
@@ -168,7 +178,7 @@ describe('saveModelKey', () => {
     expect(headers.get('Authorization')).toBe(`Bearer ${TOKEN}`)
     expect(headers.get('Content-Type')).toBe('application/json')
     expect(JSON.parse(String(init?.body))).toEqual({
-      provider: 'anthropic',
+      provider: 'openai',
       key: KEY,
     })
   })
@@ -179,7 +189,7 @@ describe('saveModelKey', () => {
     ['a 429', 429, TOO_MANY_CHECKS],
   ])('passes on the sentence of %s refusal', async (_case, status, body) => {
     serviceAnswers(() => answer(status, body))
-    await expect(saveModelKey(TOKEN, KEY, signal())).resolves.toEqual({
+    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toEqual({
       refused: body.detail,
     })
   })
@@ -199,14 +209,14 @@ describe('saveModelKey', () => {
     ['a body that is not JSON', () => answerText(503, 'Service Unavailable')],
   ])('reports unavailable for %s', async (_case, response) => {
     serviceAnswers(response)
-    await expect(saveModelKey(TOKEN, KEY, signal())).resolves.toBe(
+    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toBe(
       'unavailable',
     )
   })
 
   it('reports unavailable when the request fails', async () => {
     serviceFails()
-    await expect(saveModelKey(TOKEN, KEY, signal())).resolves.toBe(
+    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toBe(
       'unavailable',
     )
   })

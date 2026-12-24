@@ -125,7 +125,8 @@ class Provider:
     name: str  # as a sentence names it
     api_key_words: str  # a key of its own, with the article the name takes
     console: str  # where a person manages their account, as a sentence names it
-    keys_page: Page
+    keys_page: Page  # where a person makes a key
+    turn_off_page: Page  # where one is turned off, by the provider's documentation
     limits_page: Page
     usage_page: Page
 

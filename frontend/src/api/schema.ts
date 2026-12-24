@@ -1570,6 +1570,7 @@ export interface components {
              */
             model: string;
             keys_page: components["schemas"]["ProvidersPage"];
+            turn_off_page: components["schemas"]["ProvidersPage"];
             limits_page: components["schemas"]["ProvidersPage"];
             usage_page: components["schemas"]["ProvidersPage"];
             prices_page: components["schemas"]["ProvidersPage"];

@@ -4899,6 +4899,9 @@
           "keys_page": {
             "$ref": "#/components/schemas/ProvidersPage"
           },
+          "turn_off_page": {
+            "$ref": "#/components/schemas/ProvidersPage"
+          },
           "limits_page": {
             "$ref": "#/components/schemas/ProvidersPage"
           },
@@ -4923,6 +4926,7 @@
           "name",
           "model",
           "keys_page",
+          "turn_off_page",
           "limits_page",
           "usage_page",
           "prices_page",

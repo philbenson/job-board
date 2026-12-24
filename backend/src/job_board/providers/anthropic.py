@@ -261,6 +261,7 @@ ANTHROPIC = Provider(
     api_key_words="an Anthropic API key",
     console="the Claude Console",
     keys_page=Page("API keys page", f"{CONSOLE_ADDRESS}/keys/api-keys"),
+    turn_off_page=Page("API keys page", f"{CONSOLE_ADDRESS}/keys/api-keys"),
     limits_page=Page("Spend limits page", f"{CONSOLE_ADDRESS}/spending/spend-limits"),
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,

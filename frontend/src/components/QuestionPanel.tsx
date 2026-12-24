@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import {
   askQuestion,
   fetchQuestions,
@@ -13,8 +14,9 @@ import {
   QUESTIONS_TIMEOUT_MS,
 } from '../api/questions.ts'
 import { withToken } from '../api/withToken.ts'
-import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
+import { providerWords } from './providerWords.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
@@ -40,6 +42,9 @@ const NOT_KNOWN =
  * hears of either, by the lead, since another can take its place meanwhile. The
  * page holds `box`, to put focus there when it sets a job.
  *
+ * `provider` is whose key is saved, which it names as the one sent the question
+ * and paid for the answer.
+ *
  * The words stay in the box, and the job above it, until the question asked here
  * is answered, so that one that failed is asked again by pressing Ask.
  *
@@ -57,10 +62,12 @@ const NOT_KNOWN =
 export function QuestionPanel({
   box,
   about,
+  provider = null,
   onForget,
   onEnded,
 }: {
   box: RefObject<HTMLTextAreaElement | null>
+  provider?: ModelProvider | null
   about: Lead | null
   onForget: (lead: Lead) => void
   onEnded: () => void
@@ -232,7 +239,7 @@ export function QuestionPanel({
   } else if (alertLine === '' && last?.answer === null && !running && !asking) {
     // Not while the next is being sent, or it would be heard as that one's failure.
     // The backend names why; without that, the fault is its own.
-    alertLine = FAILURE_SENTENCES[last.failure ?? 'unexpected']
+    alertLine = failureSentence(last.failure ?? 'unexpected', provider)
   }
 
   return (
@@ -245,10 +252,10 @@ export function QuestionPanel({
         nothing of the one before.
       </p>
       <p>
-        It runs on your own Anthropic key, which pays for it. Anthropic is sent
-        your question and what is read to answer it: your leads and their
-        postings, your profile, and the jobs you marked, with your reasons and
-        updates. Your resume is not sent.
+        It runs on your own {provider === null ? '' : `${provider.name} `}key, which pays for it.{' '}
+        {providerWords(provider).first} is sent your question and what is read to
+        answer it: your leads and their postings, your profile, and the jobs you
+        marked, with your reasons and updates. Your resume is not sent.
       </p>
       {about !== null && (
         <p>

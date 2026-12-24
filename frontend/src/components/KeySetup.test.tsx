@@ -1,21 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import type { ModelProvider, ProviderCode } from '../api/modelProviders.ts'
+import { ANTHROPIC, OFFERED, OPENAI } from '../test/providerAnswers.ts'
 import { KeySetup } from './KeySetup.tsx'
-import {
-  EXAMPLE_LIMIT_DAYS,
-  EXAMPLE_LIMIT_USD,
-  FULL_LENGTH_DAY_USD,
-  HUNDRED_RATINGS_USD,
-  INTERVIEW_USD,
-  LONGEST_QUESTION_USD,
-  PRICED_MODEL,
-  PRICES_READ,
-  PRICING_PAGE,
-  QUESTION_CENTS,
-} from './keyCosts.ts'
 
-function show(): void {
-  render(<KeySetup open onToggle={vi.fn()} />)
+const EACH = OFFERED.providers.map((provider) => [provider.name, provider] as const)
+
+function show(code: ProviderCode): void {
+  render(<KeySetup open onToggle={vi.fn()} offered={OFFERED} chosen={code} />)
 }
 
 // The items of the one numbered list, in order, without those of a list in one.
@@ -40,137 +32,297 @@ function item(words: RegExp): HTMLElement {
   return found
 }
 
+/** What to do about a trouble, which is said after the steps and may hold the same words. */
+function trouble(words: RegExp): HTMLElement {
+  const found = screen
+    .getAllByRole('listitem')
+    .filter((each) => !steps().some((step) => step.contains(each)))
+    .find((each) => words.test(each.textContent))
+  if (found === undefined) {
+    throw new Error(`no trouble says ${words}`)
+  }
+  return found
+}
+
+function expectLink(within_: HTMLElement, name: string, address: string): void {
+  expect(within(within_).getByRole('link', { name })).toHaveAttribute('href', address)
+}
+
 describe('KeySetup', () => {
-  it('goes from no account to a saved key, the limit set before there is a key', () => {
-    show()
+  it.each([
+    [
+      'anthropic',
+      [
+        'Make an account with Anthropic.',
+        'Buy a little credit.',
+        'Set a low monthly limit.',
+        'Make the key.',
+        'Copy the key straight here.',
+      ],
+    ],
+    [
+      'openai',
+      [
+        'Make an account with OpenAI.',
+        'Buy a little credit.',
+        'Set a low monthly limit, and have it enforced.',
+        'Make the key.',
+        'Copy the key straight here.',
+      ],
+    ],
+    [
+      'google',
+      [
+        'Open Google AI Studio.',
+        'Set up billing.',
+        'Set a low monthly cap.',
+        'Make the key.',
+        'Copy the key straight here.',
+      ],
+    ],
+  ] as const)('goes from no account to a saved key of %s, the limit before the key', (code, titles) => {
+    show(code)
 
-    expect(steps()).toHaveLength(5)
-    expect(step(1)).toHaveTextContent('Make an account with Anthropic.')
-    expect(step(2)).toHaveTextContent('Buy a little credit.')
-    expect(step(3)).toHaveTextContent('Set a low monthly limit.')
-    expect(step(4)).toHaveTextContent('Make the key.')
-    expect(step(5)).toHaveTextContent('Copy the key straight here.')
+    expect(steps()).toHaveLength(titles.length)
+    for (const [place, title] of titles.entries()) {
+      expect(step(place + 1)).toHaveTextContent(title)
+    }
   })
 
-  it('says what a key is, and that a Claude subscription does not pay for it by itself', () => {
-    show()
+  // What each provider's steps have in common.
+  describe.each(EACH)('for a key of %s', (name, provider: ModelProvider) => {
+    it('says what a key is, and whose box it goes into', () => {
+      show(provider.code)
 
-    expect(screen.getByText(/Treat it like a password/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/A paid Claude subscription does not pay for a key by itself/),
-    ).toBeInTheDocument()
-  })
+      expect(screen.getByText(/Treat it like a password/)).toHaveTextContent(`ask ${name}’s`)
+      expect(step(5)).toHaveTextContent(`marked ${name} API key`)
+    })
 
-  it('says the limit stops requests, and is the one for the whole organization', () => {
-    show()
+    it('links to the page a limit is set on, and to the one a key is made on', () => {
+      show(provider.code)
 
-    expect(step(3)).toHaveTextContent('stops requests, rather than only warning you')
-    expect(step(3)).toHaveTextContent('whole organization')
-  })
+      expectLink(step(3), provider.limits_page.name, provider.limits_page.address)
+      expectLink(step(4), provider.keys_page.name, provider.keys_page.address)
+    })
 
-  it('asks for a key kept to a workspace, since one for the organization cannot be used', () => {
-    show()
+    it('says a key goes on working after it is removed or replaced here, and where to end it', () => {
+      show(provider.code)
 
-    expect(step(4)).toHaveTextContent('Scope: choose a workspace')
-    expect(step(4)).toHaveTextContent('not Organization')
-  })
+      const line = trouble(/no longer use/)
+      expect(line).toHaveTextContent('removing or replacing it here does not')
+      expectLink(line, provider.turn_off_page.name, provider.turn_off_page.address)
+    })
 
-  it('shows the costs as estimates, with the date and a link to the prices', () => {
-    show()
+    it('promises no ceiling', () => {
+      show(provider.code)
 
-    expect(
-      screen.getByText((text) => /estimate/.test(text) && text.includes(PRICES_READ)),
-    ).toBeInTheDocument()
-    expect(item(/100 postings/)).toHaveTextContent(`About $${HUNDRED_RATINGS_USD} `)
-    expect(item(/one interview/)).toHaveTextContent(`About $${INTERVIEW_USD} `)
-    expect(item(/most questions/)).toHaveTextContent(
-      `About ${QUESTION_CENTS} cents for most questions about your leads, and about $${LONGEST_QUESTION_USD} for the longest. You can ask 20 in any 24 hours.`,
-    )
-    expect(item(/a day of scoring/)).toHaveTextContent(`About $${FULL_LENGTH_DAY_USD} `)
-    expect(screen.getByText((text) => text.includes(PRICED_MODEL))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'current prices' })).toHaveAttribute(
-      'href',
-      PRICING_PAGE,
-    )
-  })
+      expect(screen.getByRole('group')).not.toHaveTextContent(/at most/i)
+      expect(item(/a day of scoring/)).toHaveTextContent('does not stop at an amount of money')
+    })
 
-  it('promises no ceiling, and says that only the limit at Anthropic is one', () => {
-    show()
+    it('names the monthly limit the provider sets of its own beside the one the person set', () => {
+      show(provider.code)
 
-    expect(screen.getByRole('group')).not.toHaveTextContent(/at most/i)
-    expect(item(/a day of scoring/)).toHaveTextContent(
-      'only your monthly limit at Anthropic does (step 3)',
-    )
-  })
+      const line = trouble(/nothing here says why/)
+      expect(line).toHaveTextContent('step 3')
+      expect(line).toHaveTextContent(`the one ${name} sets for your account’s usage tier`)
+    })
 
-  it('says beside the first cost that it can be every day, and how long the limit lasts', () => {
-    show()
+    it('says when its pages were read, and that they may have changed since', () => {
+      show(provider.code)
 
-    expect(step(3)).toHaveTextContent(`such as $${EXAMPLE_LIMIT_USD}`)
-    expect(item(/100 postings/)).toHaveTextContent('that can be every day')
-    expect(item(/100 postings/)).toHaveTextContent(
-      `$${EXAMPLE_LIMIT_USD} can be gone in ${EXAMPLE_LIMIT_DAYS} days`,
-    )
-  })
+      expect(screen.getByText(/may have changed/)).toHaveTextContent(
+        `read from ${name}’s pages on December 24, 2026`,
+      )
+    })
 
-  it("lets a person with a plan's credit skip buying any, and warns of automatic reload", () => {
-    show()
+    it('opens every page in a new tab', () => {
+      show(provider.code)
 
-    expect(step(2)).toHaveTextContent('you can skip this until it runs out')
-    expect(step(2)).toHaveTextContent('even while a plan’s credit is left')
-  })
-
-  it('says a key goes on working at Anthropic after it is removed or replaced here', () => {
-    show()
-
-    const line = item(/no longer use/)
-    expect(line).toHaveTextContent('removing or replacing it here does not')
-    expect(within(line).getByRole('link', { name: 'API keys page' })).toHaveAttribute(
-      'href',
-      'https://platform.claude.com/keys/api-keys',
-    )
+      for (const link of screen.getAllByRole('link')) {
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      }
+    })
   })
 
   it.each([
-    [/refused, not confirmed, or stopped/, 4],
-    [/run out of credit/, 2],
-    [/scoring, the interview or a question .* reached your own monthly limit/, 3],
-  ])('sends %s to the step that fixes it', (trouble, number) => {
-    show()
+    ['anthropic', ['platform.claude.com']],
+    ['openai', ['platform.openai.com', 'developers.openai.com']],
+    ['google', ['aistudio.google.com', 'console.cloud.google.com']],
+  ] as const)('links only to addresses of its own for a key of %s', (code, hosts) => {
+    show(code)
 
-    const line = screen
-      .getAllByRole('listitem')
-      .filter((each) => !steps().includes(each))
-      .find((each) => trouble.test(each.textContent))
-    expect(line).toHaveTextContent(`step ${number}`)
+    const linked = screen
+      .getAllByRole<HTMLAnchorElement>('link')
+      .map((link) => new URL(link.href).host)
+    expect(new Set(linked)).toEqual(new Set(hosts))
   })
 
-  it("names the monthly limit Anthropic sets, which the person cannot raise, beside their own", () => {
-    show()
+  it("shows the service's estimates of the chosen provider, their date and its prices", () => {
+    show('openai')
 
-    const line = item(/reached your own monthly limit/)
-    expect(line).toHaveTextContent('the one Anthropic sets for your account’s usage tier')
-    expect(line).toHaveTextContent('you cannot raise in step 3')
-    expect(line).toHaveTextContent('lifts on the first of the month')
+    expect(screen.getByText(/estimate/)).toHaveTextContent('OpenAI’s prices on Dec 23, 2026')
+    expect(item(/100 postings/)).toHaveTextContent('About $1.50 to rate 100 postings.')
+    expect(item(/one interview/)).toHaveTextContent('About 85 cents for one interview.')
+    expect(item(/most questions/)).toHaveTextContent(
+      'About 5 cents for most questions about your leads, and about 45 cents for the longest. You can ask 20 in any 24 hours.',
+    )
+    expect(item(/a day of scoring/)).toHaveTextContent('About $10 for a day of scoring')
+    expect(screen.getByText(/The model this app uses/)).toHaveTextContent('GPT-6.2 Sol')
+    expectLink(document.body, 'current prices', OPENAI.prices_page.address)
   })
 
-  it('says when the steps were read, and that they may have changed since', () => {
-    show()
+  it.each([
+    [ANTHROPIC, 3],
+    [OPENAI, 6],
+  ])('says beside the first cost how soon a day after day of it uses up the limit', (provider, days) => {
+    show(provider.code)
 
-    expect(
-      screen.getByText(/read from Anthropic’s pages on December 24, 2026.*may have changed/),
-    ).toBeInTheDocument()
+    expect(step(3)).toHaveTextContent('such as $10')
+    expect(item(/100 postings/)).toHaveTextContent(
+      `Up to 100 are rated in a day, so a monthly limit of $10 can be gone in ${days} days.`,
+    )
   })
 
-  it("links only to Anthropic's own addresses, each in a new tab", () => {
-    show()
+  it('counts those days by the ratings a day allows, and says one day as one', () => {
+    render(
+      <KeySetup
+        open
+        onToggle={vi.fn()}
+        offered={{ ...OFFERED, ratings_a_day: 300 }}
+        chosen="anthropic"
+      />,
+    )
 
-    const links = screen.getAllByRole<HTMLAnchorElement>('link')
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(['platform.claude.com', 'support.claude.com']).toContain(new URL(link.href).host)
-      expect(link).toHaveAttribute('target', '_blank')
-      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    }
+    expect(item(/100 postings/)).toHaveTextContent('Up to 300 are rated in a day')
+    expect(item(/100 postings/)).toHaveTextContent('can be gone in 1 day.')
+  })
+
+  describe('for Anthropic', () => {
+    it('says a Claude subscription does not pay for a key by itself', () => {
+      show('anthropic')
+
+      expect(
+        screen.getByText(/A paid Claude subscription does not pay for a key by itself/),
+      ).toBeInTheDocument()
+    })
+
+    it('says the limit stops requests, and is the one for the whole organization', () => {
+      show('anthropic')
+
+      expect(step(3)).toHaveTextContent('stops requests, rather than only warning you')
+      expect(step(3)).toHaveTextContent('whole organization')
+      expect(item(/a day of scoring/)).toHaveTextContent(
+        'only your monthly limit at Anthropic does (step 3)',
+      )
+    })
+
+    it('asks for a key kept to a workspace, since one for the organization cannot be used', () => {
+      show('anthropic')
+
+      expect(step(4)).toHaveTextContent('Scope: choose a workspace')
+      expect(step(4)).toHaveTextContent('not Organization')
+    })
+
+    it("lets a person with a plan's credit skip buying any, and warns of automatic reload", () => {
+      show('anthropic')
+
+      expect(step(2)).toHaveTextContent('you can skip this until it runs out')
+      expect(step(2)).toHaveTextContent('even while a plan’s credit is left')
+    })
+
+    it.each([
+      [/refused, not confirmed, or stopped/, 4],
+      [/run out of credit/, 2],
+    ])('sends %s to the step that fixes it', (words, number) => {
+      show('anthropic')
+
+      expect(trouble(words)).toHaveTextContent(`step ${number}`)
+    })
+  })
+
+  describe('for OpenAI', () => {
+    it('says a ChatGPT subscription does not pay for a key, but that two plans have a credit', () => {
+      show('openai')
+
+      const said = screen.getByText(/A ChatGPT subscription does not pay for a key by itself/)
+      expect(said).toHaveTextContent('Only the Pro and Business plans include')
+      expect(step(2)).toHaveTextContent('you can skip this until it runs out')
+    })
+
+    it('warns that automatic reload is on unless it is turned off', () => {
+      show('openai')
+
+      expect(step(2)).toHaveTextContent('Use auto-reload, which is on unless you turn it off')
+    })
+
+    it('says that a hard limit stops requests, and an alert does not', () => {
+      show('openai')
+
+      expect(step(3)).toHaveTextContent('Enforce a hard limit')
+      expect(step(3)).toHaveTextContent('An alert only tells you')
+      expect(item(/a day of scoring/)).toHaveTextContent(
+        'only your hard limit at OpenAI does (step 3)',
+      )
+    })
+
+    it('keeps the key able to ask a model', () => {
+      show('openai')
+
+      expect(step(4)).toHaveTextContent('Permissions at All')
+    })
+
+    it.each([
+      [/refused, not confirmed, or stopped/, 4],
+      [/run out of credit/, 2],
+    ])('sends %s to the step that fixes it', (words, number) => {
+      show('openai')
+
+      expect(trouble(words)).toHaveTextContent(`step ${number}`)
+    })
+  })
+
+  describe('for Google', () => {
+    it('says billing must be on and why, and that Google asks for a person of 18', () => {
+      show('google')
+
+      const said = screen.getByText(/The model this app uses needs billing/)
+      expect(said).toHaveTextContent('does not use what is sent to improve its products')
+      expect(said).toHaveTextContent('18 or older')
+    })
+
+    it('says what stops requests: credit that runs out, and not billing paid afterwards', () => {
+      show('google')
+
+      expect(step(2)).toHaveTextContent('With Prepay')
+      expect(step(2)).toHaveTextContent('With Postpay')
+    })
+
+    it('says the cap is experimental and can be overshot', () => {
+      show('google')
+
+      expect(step(3)).toHaveTextContent('Google calls the cap experimental')
+      expect(step(3)).toHaveTextContent('the bill can go past it')
+    })
+
+    it('says a key just made may be refused for a minute, in the step and among the troubles', () => {
+      show('google')
+
+      expect(step(5)).toHaveTextContent('can be refused for about a minute')
+      expect(trouble(/refused, not confirmed, or stopped/)).toHaveTextContent(
+        'wait a minute and save it again',
+      )
+    })
+
+    it.each([
+      [/refused, not confirmed, or stopped/, 4],
+      [/run out of credit/, 2],
+      [/limits requests on your key/, 2],
+    ])('sends %s to the step that fixes it', (words, number) => {
+      show('google')
+
+      expect(trouble(words)).toHaveTextContent(`step ${number}`)
+    })
   })
 })

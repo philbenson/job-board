@@ -15,11 +15,12 @@ import {
   type InterviewStart,
   type MissingItem,
 } from '../api/interview.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
-import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
@@ -35,10 +36,10 @@ const NO_INTERVIEW = 'No interview started'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
 
 const INTRODUCTION =
-  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own Anthropic key."
+  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it."
 
 const MISSING_LINES: Record<MissingItem, string> = {
-  'working-key': 'Save a working Anthropic key above first',
+  'working-key': 'Save a working key above first',
   'checked-resume-text': "Check your resume's text above first",
 }
 
@@ -86,7 +87,8 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * of its own. `onSaved` hears when a read holds more saved entries than the
  * one before it; the first read does not count, since the profile's own load
  * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended.
+ * however it ended. `provider` is whose key is saved, or null where none is
+ * known: the introduction and a failed turn's sentence name it.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -96,10 +98,12 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  */
 export function InterviewPanel({
   changes = 0,
+  provider = null,
   onSaved,
   onTurnEnded,
 }: {
   changes?: number
+  provider?: ModelProvider | null
   onSaved?: () => void
   onTurnEnded?: () => void
 }) {
@@ -498,7 +502,7 @@ export function InterviewPanel({
     alertLine = NOT_LOADED
   } else if (alertLine === '' && interview?.status === 'failed') {
     // The backend names a failed turn's cause; without one, it is its own.
-    alertLine = FAILURE_SENTENCES[interview.failure ?? 'unexpected']
+    alertLine = failureSentence(interview.failure ?? 'unexpected', provider)
   }
 
   const boxShown = status === 'waiting' || (status === 'running' && boxKept)
@@ -512,7 +516,9 @@ export function InterviewPanel({
       {interview?.status === 'not-started' &&
         (interview.missing.length === 0 ? (
           <>
-            <p>{INTRODUCTION}</p>
+            <p>
+              {INTRODUCTION} It runs on your own {provider === null ? '' : `${provider.name} `}key.
+            </p>
             <button
               ref={startButton}
               type="button"

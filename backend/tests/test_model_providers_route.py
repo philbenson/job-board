@@ -39,6 +39,10 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
             "name": "API keys page",
             "address": "https://platform.openai.com/api-keys",
         },
+        "turn_off_page": {
+            "name": "API keys page",
+            "address": "https://platform.openai.com/api-keys",
+        },
         "limits_page": {
             "name": "Limits page",
             "address": "https://platform.openai.com/settings/organization/limits",
@@ -52,6 +56,11 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
             "address": "https://developers.openai.com/api/docs/pricing",
         },
         "prices_read_on": "2026-12-24",
+    }
+    # Google's documentation makes a key in one place and turns it off in another.
+    assert answer["providers"][2]["turn_off_page"] == {
+        "name": "credentials page",
+        "address": "https://console.cloud.google.com/apis/credentials",
     }
     for provider, answered in zip(PROVIDERS.values(), costs, strict=True):
         assert answered == {
