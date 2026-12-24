@@ -14,7 +14,6 @@ from job_board.briefs.asking import (
     BRIEFS,
     AskedBrief,
     BriefOfJob,
-    NoCheckedResume,
     brief_of,
     end_brief,
     take_brief,
@@ -23,6 +22,7 @@ from job_board.briefs.brief import Brief
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
+from job_board.on_request.checked_resume import NoCheckedResume
 from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning, end
 from job_board.writings import throw_away
 

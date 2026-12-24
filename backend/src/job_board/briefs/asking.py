@@ -9,31 +9,25 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
 
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.briefs.brief import Brief
 from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.briefs.listed import BRIEF
-from job_board.duplicates import rating_read
-from job_board.interview.answers import readiness
-from job_board.interview.failures import InterviewFailure
-from job_board.models import LeadWriting, Posting
+from job_board.models import LeadWriting
+from job_board.on_request.checked_resume import checked_resume
 from job_board.on_request.runs import Taken
-from job_board.on_request.taking import left_today, turn_to_ask
+from job_board.on_request.taking import turn_to_ask
 from job_board.profiles import profile_of
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import whole_postings
-from job_board.writings import Document, Writing, finish, standing, write_down
+from job_board.writing_state import WritingOfJob, state_of_job
+from job_board.writings import Document, Writing, finish, write_down
 
 BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
-
-
-class NoCheckedResume(Exception):
-    """The person has no resume text that they checked, so nothing was written."""
 
 
 @dataclass(frozen=True)
@@ -57,23 +51,10 @@ class WrittenBrief(Brief):
     changed: bool = Field(description="Whether the posting has changed since it was read.")
 
 
-class BriefOfJob(BaseModel):
+class BriefOfJob(WritingOfJob):
     """What the person has of a brief about one job, and how many more they may ask for."""
 
     brief: WrittenBrief | None = Field(description="The last one written, until the next is.")
-    running: bool = Field(description="Whether another is being written.")
-    last_asked: int | None = Field(
-        description="The number of the last one asked for, whatever became of it. A higher one "
-        "than before says that another was asked for since."
-    )
-    failure: InterviewFailure | None = Field(
-        description="Why the last one asked for was not written; the one before it stays."
-    )
-    left: int = Field(description="How many may still be asked for, of those in any 24 hours.")
-    a_day: int
-    next_at: datetime | None = Field(
-        description="When the next may be asked for, while none is left."
-    )
 
 
 def _digest(posting: str) -> str:
@@ -88,9 +69,7 @@ def _digest(posting: str) -> str:
 async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> AskedBrief:
     """Takes a brief, or raises why there can be none, having written nothing. Commits."""
     key = await turn_to_ask(session, BRIEFS, person_id, posting_id)
-    resume = (await readiness(session, person_id)).resume_text
-    if resume is None:
-        raise NoCheckedResume
+    resume = await checked_resume(session, person_id)
     profile = await profile_of(session, person_id)
     posting = (await whole_postings(session, [posting_id]))[posting_id]
     brief_id = await write_down(session, BRIEFS, person_id, posting_id)
@@ -129,18 +108,9 @@ async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
 
 async def brief_of(session: AsyncSession, person_id: int, posting_id: int) -> BriefOfJob | None:
     """What the person has about the posting's job, or None when it is no lead of theirs."""
-    found = await standing(session, BRIEFS, person_id, posting_id)
-    if found.last_asked is None:
-        rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
-        if await session.scalar(rated) is None:
-            return None
-    left = await left_today(session, BRIEFS, person_id)
-    return BriefOfJob(
-        brief=None if found.document is None else await _as_shown(session, found.document),
-        running=found.running,
-        last_asked=found.last_asked,
-        failure=found.failure,
-        left=left.count,
-        a_day=BRIEFS_A_DAY,
-        next_at=left.next_at,
-    )
+    found = await state_of_job(session, BRIEFS, person_id, posting_id)
+    if found is None:
+        return None
+    document, state = found
+    brief = None if document is None else await _as_shown(session, document)
+    return BriefOfJob(brief=brief, **state.model_dump())

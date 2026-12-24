@@ -818,8 +818,6 @@ export interface components {
          * @description What the person has of a brief about one job, and how many more they may ask for.
          */
         BriefOfJob: {
-            /** @description The last one written, until the next is. */
-            brief: components["schemas"]["WrittenBrief"] | null;
             /**
              * Running
              * @description Whether another is being written.
@@ -847,6 +845,8 @@ export interface components {
              * @description When the next may be asked for, while none is left.
              */
             next_at: string | null;
+            /** @description The last one written, until the next is. */
+            brief: components["schemas"]["WrittenBrief"] | null;
         };
         /**
          * CheckedFit

@@ -3150,17 +3150,6 @@
       },
       "BriefOfJob": {
         "properties": {
-          "brief": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WrittenBrief"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The last one written, until the next is."
-          },
           "running": {
             "type": "boolean",
             "title": "Running",
@@ -3230,17 +3219,28 @@
             ],
             "title": "Next At",
             "description": "When the next may be asked for, while none is left."
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrittenBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last one written, until the next is."
           }
         },
         "type": "object",
         "required": [
-          "brief",
           "running",
           "last_asked",
           "failure",
           "left",
           "a_day",
-          "next_at"
+          "next_at",
+          "brief"
         ],
         "title": "BriefOfJob",
         "description": "What the person has of a brief about one job, and how many more they may ask for."
