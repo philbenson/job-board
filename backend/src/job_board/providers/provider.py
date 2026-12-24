@@ -47,6 +47,8 @@ from job_board.model_key.failure import KeyFailure
 
 # As the seal binds it and the table and the routes name it: never change one.
 ProviderCode = Literal["anthropic"]
+# Written and tested, and offered to nobody yet: no key of theirs can be saved.
+NotYetOffered = Literal["openai", "google"]
 # How a reply ended: at the token limit, by the model declining to go on, or neither.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
@@ -57,6 +59,9 @@ Effort = Literal["low", "medium"]
 
 # For reading a whole prompt before the first word of the reply, at any provider.
 INPUT_READING_SECONDS = 30
+# A host that cannot be reached fails the run in seconds rather than after the
+# whole reply's timeout; one that can connects in well under a second.
+CONNECT_SECONDS = 5.0
 
 type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
@@ -77,9 +82,10 @@ class ChatLimits:
     max_tokens: int  # what the model thinks and what it writes, together
     effort: Effort
     timeout_seconds: float  # the longest wait for the reply; connecting has a short one of its own
-    # For a process whose event loops come and go: LangChain keeps one set of
-    # connections for the whole process, and one left open by a loop that has
-    # ended would be handed to the next, which cannot use it.
+    # For a process whose event loops come and go, at a provider whose package keeps
+    # one set of connections for the whole process: one left open by a loop that has
+    # ended would be handed to the next, which cannot use it. A chat model with
+    # connections of its own has no need of it, being closed in the loop that used it.
     closes_connection: bool = False
 
 
@@ -116,7 +122,7 @@ class RefusedSetting:
 class Provider:
     """One provider: its words, its model, and everything its client does for this service."""
 
-    code: ProviderCode
+    code: ProviderCode | NotYetOffered
     name: str  # as a sentence names it
     api_key_words: str  # a key of its own, with the article the name takes
     console: str  # where a person manages their account, as a sentence names it
@@ -143,6 +149,9 @@ class Provider:
 
     # The model on a person's key. The last is the address of a test's server, or None.
     chat_model: Callable[[str, ChatLimits, str | None], BaseChatModel]
+    # Ends the connections of a chat model that has some of its own. For whoever built
+    # it, once done with it, in the same event loop.
+    close: Callable[[BaseChatModel], Awaitable[None]]
     # That model answering in a set form. A reply gives ``raw``, the message as it
     # came, ``parsed``, and ``parsing_error`` where it could not be read, or was declined.
     answering: Callable[[BaseChatModel, AnswerForm], Runnable[LanguageModelInput, dict[str, Any]]]

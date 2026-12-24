@@ -11,7 +11,6 @@ Its client and LangChain's for it are imported by the functions that need them,
 as ``provider`` asks.
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -24,6 +23,7 @@ from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
+from job_board.providers.failed_requests import never_connected, refused
 from job_board.providers.provider import (
     AnswerForm,
     ChatLimits,
@@ -74,8 +74,6 @@ PRICES: Mapping[str, Price] = {
 # and gives the others; one that does not gives the first alone.
 _CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
 
-# An error body's type or code is named only when it looks like one; its message never.
-_CODE = re.compile(r"[a-z0-9_]{1,64}")
 # How the message of a 400 opens when the account's prepaid balance is empty, and
 # when a spending limit its owner set is reached, on the whole account or on the
 # key's workspace. Anthropic documents no code for any, so if the wording changes
@@ -164,6 +162,10 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
     )
 
 
+async def _close(chat: BaseChatModel) -> None:
+    """Nothing of its own to end: LangChain keeps one set of connections for every model."""
+
+
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
@@ -214,23 +216,11 @@ def _token_counts(usage: UsageMetadata) -> TokenCounts:
     )
 
 
-def _never_connected(error: BaseException) -> bool:
-    """Whether the request ran out of time before it had a connection to go out on.
-
-    The client reports that and a slow reply as one kind of error, and LangChain
-    wraps it in its own: only the error at the bottom tells the two apart.
-    """
-    cause: BaseException | None = error
-    while cause is not None and not isinstance(cause, httpx2.ConnectTimeout):
-        cause = cause.__cause__
-    return cause is not None
-
-
 def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     import anthropic
 
     if isinstance(error, anthropic.APITimeoutError):  # a kind of connection error
-        return "connection-error" if _never_connected(error) else "timed-out", None
+        return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
         return "connection-error", None
     if not isinstance(error, anthropic.APIStatusError):
@@ -258,8 +248,7 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
             return "no-credit", "no-credit"
         if error.api_message.startswith(_OWN_LIMIT_REACHED):
             return "spend-limit", None  # it lifts by itself, so the key is still a working one
-    codes = [code for code in (error.type, error.error_code) if code and _CODE.fullmatch(code)]
-    return f"refused-{status}" + (f" ({', '.join(codes)})" if codes else ""), None
+    return refused(status, error.type, error.error_code), None
 
 
 ANTHROPIC = Provider(
@@ -276,6 +265,7 @@ ANTHROPIC = Provider(
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
     chat_model=_chat_model,
+    close=_close,
     answering=_answering,
     with_tools=_with_tools,
     with_tools_not_to_call=_with_tools_not_to_call,

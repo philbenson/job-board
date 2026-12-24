@@ -10,9 +10,7 @@ from functools import cached_property
 import anthropic
 from langchain_anthropic import ChatAnthropic
 
-# A host that cannot be reached fails the run in seconds rather than after the
-# whole reply's timeout; one that can connects in well under a second.
-CONNECT_SECONDS = 5.0
+from job_board.providers.provider import CONNECT_SECONDS
 
 
 class ConnectsSoon(ChatAnthropic):

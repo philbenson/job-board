@@ -1,4 +1,6 @@
-"""Every request the service makes of a provider, whole, held to the file beside this one.
+"""Every request the service makes of a provider, whole, held to a file beside this one.
+
+Each provider has a file of its own, ``what_<its code>_is_sent.json``.
 
 Each use asks through the code the service runs, and its real client answers to
 a local server or a fake transport. A request is held to the last character of
@@ -6,22 +8,26 @@ its body, the order of its fields included, since a prompt that has changed is
 not read from the provider's cache; and to every header, but for the values that
 say which computer sent it.
 
-A change meant to alter what is sent rewrites the file, to be read in the diff:
+A change meant to alter what is sent rewrites its file, to be read in the diff:
 ``WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py``.
 """
 
 import json
 import os
-from collections.abc import AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 import anthropic
 import httpx2
+import openai
 import pytest
 from canned_anthropic import CannedAnthropic, Reply, canned_anthropic, message, rating
+from canned_providers import OPENAIS, Canned
+from canned_server import CannedServer, canned_server
 from canned_tool_use import tool_use
+from langchain_core.messages import BaseMessage, ToolMessage
 from profile_requests import Someone
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from test_interview_routes import (
@@ -38,16 +44,23 @@ from with_anthropic import (
     anthropic_chooser,
     anthropic_interviewer,
     anthropic_model,
-    check_with_anthropic,
 )
 
 from job_board.database import make_sessionmaker
 from job_board.evaluation.people import PEOPLE
+from job_board.interview.model import interview_model
+from job_board.interview.prompt import opening_message, system_message
 from job_board.interview.routes import interview_model_factory
+from job_board.interview.tools import TOOLS
+from job_board.model_key.check import check_key
 from job_board.model_key.sealing import seal
+from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.openai import OPENAI
+from job_board.providers.provider import Provider
 from job_board.scoring.batch import score_person
+from job_board.scoring.graph import rate
+from job_board.scoring.model import rating_model
 
-HELD = Path(__file__).with_name("what_anthropic_is_sent.json")
 KEY = "an invented key"
 # What tells one computer, or one run on it, from another.
 THIS_COMPUTER = {
@@ -74,15 +87,18 @@ def shown(where: str, headers: Mapping[str, str], body: object) -> dict[str, Any
     }
 
 
-def received(server: CannedAnthropic) -> list[dict[str, Any]]:
+def received(server: CannedServer) -> list[dict[str, Any]]:
     return [shown(f"POST {each.path}", each.headers, each.body) for each in server.received]
 
 
-def held_to_the_file(use: str, sent: Iterable[dict[str, Any]]) -> None:
-    held = json.loads(HELD.read_text()) if HELD.exists() else {}
+def held_to_the_file(
+    use: str, sent: Iterable[dict[str, Any]], *, provider: str = "anthropic"
+) -> None:
+    file = Path(__file__).with_name(f"what_{provider}_is_sent.json")
+    held = json.loads(file.read_text()) if file.exists() else {}
     if os.environ.get("WRITE_WHAT_IS_SENT") == "1":
         held[use] = list(sent)
-        HELD.write_text(json.dumps(dict(sorted(held.items())), indent=2) + "\n")
+        file.write_text(json.dumps(dict(sorted(held.items())), indent=2) + "\n")
         return
     # As text, which holds the order of a body's fields where two dictionaries would not.
     assert json.dumps(list(sent), indent=2) == json.dumps(held[use], indent=2)
@@ -146,16 +162,48 @@ async def test_the_evaluations_choice_of_an_answer() -> None:
     held_to_the_file("evaluation's chooser", received(server))
 
 
-async def test_the_check_of_a_key_tried_again_once() -> None:
+@pytest.mark.parametrize(
+    ("provider", "client"),
+    [
+        (ANTHROPIC, anthropic.DefaultAsyncHttpxClient),
+        (OPENAI, openai.DefaultAsyncHttpxClient),
+    ],
+    ids=["anthropic", "openai"],
+)
+async def test_the_check_of_a_key_tried_again_once(
+    provider: Provider, client: Callable[..., httpx2.AsyncClient]
+) -> None:
     requests: list[httpx2.Request] = []
 
     async def overloaded(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
         return httpx2.Response(529, headers={"retry-after-ms": "1"})  # so the retry waits for none
 
-    client = anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(overloaded))
-    assert await check_with_anthropic(KEY, http_client=client) == "unavailable"
+    answering = client(transport=httpx2.MockTransport(overloaded))
+    assert await check_key(provider, KEY, http_client=answering) == "unavailable"
     sent = [
         shown(f"{each.method} {each.url}", each.headers, each.read().decode()) for each in requests
     ]
-    held_to_the_file("key check", sent)
+    held_to_the_file("key check", sent, provider=provider.code)
+
+
+# Those no key can be saved of yet, asked by the functions that a batch and an interview
+# ask through.
+@pytest.mark.parametrize("canned", [OPENAIS], ids=lambda canned: canned.provider.code)
+async def test_the_requests_of_a_provider_that_is_not_offered_yet(canned: Canned) -> None:
+    provider, code = canned.provider, canned.provider.code
+    with canned_server(canned.said('{"score": 4, "reason": "A close match."}')) as server:
+        model = rating_model(provider, KEY, base_url=server.url)
+        await rate(provider, model, "Wants work in Lisbon.", "A platform engineer in Porto.")
+    held_to_the_file("scoring", received(server), provider=code)
+
+    messages: list[BaseMessage] = [
+        system_message(provider, "Ten years of platforms."),
+        opening_message("{}"),
+    ]
+    with canned_server(canned.calling("save_pace", PACE), canned.said("Saved.")) as server:
+        chat = interview_model(provider, KEY, base_url=server.url)
+        reply = await provider.with_tools(chat, TOOLS).ainvoke(messages)
+        saved = ToolMessage("Saved.", tool_call_id=reply.tool_calls[0]["id"])
+        await provider.with_tools(chat, TOOLS).ainvoke([*messages, reply, saved])
+    held_to_the_file("interview", received(server), provider=code)
