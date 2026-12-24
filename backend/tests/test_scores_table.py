@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from job_board.model_key.check import CHECK_MODEL
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 
 @pytest.fixture

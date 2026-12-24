@@ -28,6 +28,7 @@ import argparse
 import asyncio
 import logging
 from collections.abc import Callable, Sequence
+from functools import partial
 
 from langchain_core.language_models import BaseChatModel
 from langsmith import Client
@@ -36,7 +37,7 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, make_url
 
 from job_board.environment_refusal import refused_settings
-from job_board.evaluation.chooser import CHOOSER_MODEL, anthropic_chooser
+from job_board.evaluation.chooser import model_chooser
 from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.experiment import Measured, run_experiment
 from job_board.evaluation.interview import as_row, interviews, marked
@@ -46,15 +47,16 @@ from job_board.evaluation.ratings.command import CannotStart, add_arguments, mea
 from job_board.evaluation.report import Case, report
 from job_board.evaluation.run_database import NoDatabase, run_database
 from job_board.evaluation.settings import (
+    MEASURED,
     AnthropicSettings,
     EvaluationSettings,
     LangSmithRunSettings,
 )
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import INTERVIEW_MODEL, InterviewModelFactory, anthropic_interviewer
+from job_board.interview.model import InterviewModelFactory, interview_model
 from job_board.logging_setup import configure_logging
 from job_board.models import Base
-from job_board.scoring.model import ModelFactory, anthropic_model
+from job_board.scoring.model import ModelFactory, rating_model
 
 EXIT_FINISHED = 0
 EXIT_STOPPED = 1
@@ -164,7 +166,7 @@ async def _interview_everyone(
                 DATA_SET,
                 measure,
                 prefix="interviewer",
-                metadata={"interviewer_model": INTERVIEW_MODEL, "chooser_model": CHOOSER_MODEL},
+                metadata={"interviewer_model": MEASURED.model, "chooser_model": MEASURED.model},
             )
     return failed
 
@@ -210,7 +212,7 @@ def _run(
     return EXIT_STOPPED if failed or refusals or unmarked else EXIT_FINISHED
 
 
-def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory) -> int:
+def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory | None) -> int:
     try:
         plan = planned(arguments)
     except CannotStart as refusal:
@@ -220,20 +222,22 @@ def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory)
     settings = _settings(AnthropicSettings)
     if settings is None:
         return EXIT_REFUSED
-    whole = measure(plan, model_factory(settings.anthropic_api_key.get_secret_value()))
-    return EXIT_FINISHED if whole else EXIT_STOPPED
+    model = (model_factory or partial(rating_model, MEASURED))(
+        settings.anthropic_api_key.get_secret_value()
+    )
+    return EXIT_FINISHED if measure(plan, model) else EXIT_STOPPED
 
 
 def main(
     argv: Sequence[str] | None = None,
     *,
-    interviewer_factory: InterviewModelFactory = anthropic_interviewer,
-    chooser_factory: Callable[[str], Chooser] = anthropic_chooser,
-    rating_model_factory: ModelFactory = anthropic_model,
+    interviewer_factory: InterviewModelFactory | None = None,
+    chooser_factory: Callable[[str], Chooser] | None = None,
+    rating_model_factory: ModelFactory | None = None,
 ) -> int:
     """Interview everyone once, or measure the ratings, and give the exit code.
 
-    The factories are for the tests.
+    The factories are for the tests; without one the real model is asked.
     """
     arguments = _arguments(argv)
     configure_logging()
@@ -259,7 +263,9 @@ def main(
         )
     key = settings.anthropic_api_key.get_secret_value()
     try:
-        return _run(settings, interviewer_factory(key), chooser_factory(key), client, refusals)
+        interviewer = (interviewer_factory or partial(interview_model, MEASURED))(key)
+        choose = (chooser_factory or partial(model_chooser, MEASURED))(key)
+        return _run(settings, interviewer, choose, client, refusals)
     except NoDatabase as error:
         log.error("refusing to start: %s", error)
         return EXIT_REFUSED

@@ -16,9 +16,9 @@ from sqlalchemy import Row, Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import still_to_be_rated
-from job_board.model_errors import PROVIDER
 from job_board.models import ModelKey, Person, Posting, ProfileRow
 from job_board.profiles import Profile, stored_profile
+from job_board.providers.anthropic import ANTHROPIC
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ def _with_a_working_key() -> Select[int, bytes, dict[str, Any] | None]:
             ModelKey,
             and_(
                 ModelKey.person_id == Person.id,
-                ModelKey.provider == PROVIDER,
+                ModelKey.provider == ANTHROPIC.code,
                 ModelKey.failure.is_(None),
             ),
         )

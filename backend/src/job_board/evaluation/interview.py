@@ -11,7 +11,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-import anthropic
 from langchain_core.language_models import BaseChatModel
 from langgraph.types import Command
 from sqlalchemy import delete, func
@@ -24,6 +23,7 @@ from job_board.evaluation.person import MadeUpPerson
 from job_board.evaluation.player import Chooser, NoChoice, Player
 from job_board.evaluation.profile_fields import expected_fields, found_fields
 from job_board.evaluation.report import Case
+from job_board.evaluation.settings import MEASURED
 from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.interview.graph import (
     Context,
@@ -105,7 +105,7 @@ class Interviews:
         filled_early: set[str] = set()
         async with self._person() as (person_id, thread_id, run_id):
             config = thread_config(thread_id)
-            context = Context(person_id, run_id, interviewer, self.sessionmaker)
+            context = Context(person_id, run_id, interviewer, self.sessionmaker, MEASURED)
 
             async def saved() -> Profile:
                 stored = await profile_json(self.sessionmaker, person_id)
@@ -130,8 +130,8 @@ class Interviews:
                         answer = await player.answer(snapshot.interrupts[0].value)
                     await take_turn(Command(resume=answer))
                 ended = FINISHED if snapshot.values["ended"] == "finished" else AT_THE_LIMIT
-            except anthropic.APIError as error:
-                ended = FAILED + failure_reason(error)[0]
+            except MEASURED.errors as error:
+                ended = FAILED + failure_reason(MEASURED, error)[0]
             except (ReplyCutOff, ModelDeclined, EmptyReply) as error:
                 ended = FAILED + error.code
             except NoChoice:

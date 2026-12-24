@@ -8,10 +8,12 @@ from collections.abc import Callable, Coroutine
 import anthropic
 import httpx2
 import pytest
+from with_anthropic import check_with_anthropic
 
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key import check
-from job_board.model_key.check import CHECK_MODEL, CheckOutcome, check_with_anthropic
+from job_board.model_key.check import CheckOutcome
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 Handler = Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
 

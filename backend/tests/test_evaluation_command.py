@@ -22,9 +22,10 @@ from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
 from scripted_model import ScriptedModel, scripted
 from sqlalchemy import create_engine, text
+from with_anthropic import anthropic_chooser, anthropic_interviewer
 
 from job_board.environment_refusal import TRACING_VARIABLES
-from job_board.evaluation.chooser import NONE_FITS, anthropic_chooser
+from job_board.evaluation.chooser import NONE_FITS
 from job_board.evaluation.command import (
     DATA_SET,
     DATABASE_PREFIX,
@@ -38,7 +39,6 @@ from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.settings import LANGSMITH_API, LangSmithRunSettings
-from job_board.interview.model import anthropic_interviewer
 from job_board.interview.tools import FINISH
 
 ANTHROPIC_KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"

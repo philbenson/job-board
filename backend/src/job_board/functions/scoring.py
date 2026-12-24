@@ -4,9 +4,10 @@ A failed run leaves its message in the queue, whose own settings say when it is
 delivered again and after how many tries it is set aside, so a run fails only
 for what an operator must see. What the next dispatch will try again anyway
 ends well: above all a limit the person's key has just reached. A lost
-connection to Anthropic is both. Midway through a batch it is a passing fault
-and ends well; before Anthropic has answered about any posting it may be that
-no run can reach it, which nothing else would tell the operator, so it fails.
+connection to the model's provider is both. Midway through a batch it is a
+passing fault and ends well; before the provider has answered about any posting
+it may be that no run can reach it, which nothing else would tell the operator,
+so it fails.
 A person whose data was deleted, before their message came or while it was
 worked on, ends the run well whatever else went wrong.
 
@@ -32,11 +33,11 @@ from job_board.database import make_sessionmaker
 from job_board.functions.database import one_runs_engine
 from job_board.functions.function_settings import database_address_and_service_key
 from job_board.functions.start import RunFailed, failing_by_kind, start
-from job_board.model_errors import PROVIDER
 from job_board.model_key.sealing import sealed_with
 from job_board.models import ModelKey
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
-from job_board.scoring.model import ModelFactory, anthropic_model
+from job_board.scoring.model import ModelFactory
 from job_board.scoring.people import eligible_people
 
 # The reasons a batch stops that are the person's own key's or that pass by
@@ -101,14 +102,18 @@ async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> 
     sealed_keys = await session.scalars(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == any_(literal(eligible, ARRAY(BigInteger))),
-            ModelKey.provider == PROVIDER,
+            ModelKey.provider == ANTHROPIC.code,
         )
     )
     return any(sealed_with(sealed, service_key=service_key) for sealed in sealed_keys)
 
 
 async def _score(
-    address: URL, person: int, service_key: bytes, model_factory: ModelFactory, context: Context
+    address: URL,
+    person: int,
+    service_key: bytes,
+    model_factory: ModelFactory | None,
+    context: Context,
 ) -> tuple[BatchResult, bool]:
     """The batch's result, and whether its key is sealed under a service key nobody's is here."""
     async with one_runs_engine(address) as engine:
@@ -127,7 +132,7 @@ async def _score(
             return result, not await _any_key_is_sealed_here(session, service_key)
 
 
-def handler(event: object, context: Context, model_factory: ModelFactory = anthropic_model) -> None:
+def handler(event: object, context: Context, model_factory: ModelFactory | None = None) -> None:
     """Score one person once. ``model_factory`` is for the tests; Lambda passes the other two."""
     with failing_by_kind():
         start()

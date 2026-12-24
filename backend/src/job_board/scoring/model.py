@@ -1,21 +1,15 @@
-"""The rating a model gives one posting, and the real model that gives it.
+"""The rating a model gives one posting, and the model that gives it.
 
-Invariant: the person's key goes only to Anthropic's API, as the request's
-only credential. The base URL is set here, over anything the environment says,
-and the key goes only as ``api_key``, which LangChain keeps as a secret: out of
-the model's repr and its serialized form, which every callback is handed. The
-SDK would add headers from ``ANTHROPIC_CUSTOM_HEADERS`` over the client's own,
-so the scoring command refuses to start while that variable is set.
+Invariant: the person's key goes only to its provider's API, as the request's
+only credential (see ``job_board.providers``).
 """
 
 import json
 import unicodedata
 from collections.abc import Callable
-from functools import cached_property
+from functools import partial
 from typing import Annotated, Any, Literal
 
-import anthropic
-from langchain_anthropic import ChatAnthropic
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage
@@ -31,11 +25,10 @@ from pydantic import (
     model_validator,
 )
 
-from job_board.model_key.check import ANTHROPIC_API, CHECK_MODEL
 from job_board.profile_rules import DIRECTION_CONTROLS
 from job_board.profile_sections import MAX_PAY_USD, Pay
+from job_board.providers.provider import ChatLimits, Effort, Provider
 
-SCORING_MODEL = CHECK_MODEL  # the model a person's key was checked against
 MIN_SCORE = 1
 MAX_SCORE = 5
 MAX_REASON_LENGTH = 200  # one sentence, short enough to show beside a posting's title
@@ -49,16 +42,11 @@ MAX_LINE_LENGTH = 120  # a few words naming one fact
 MAX_OFFICE_DAYS = 5
 # A rating is a small judgement, paid for from the person's own key; raise it
 # only if a measured set of postings rates better at a higher one.
-EFFORT = "low"
+EFFORT: Effort = "low"
 # Thinking counts toward the limit on this model: this leaves room for short
 # thinking at that effort, and for the longest rating the rules below allow,
 # some 1,700 characters, and still bounds what a runaway reply costs.
 MAX_TOKENS = 5120
-# Thinking is always on; once an effort is set the library would ask for its
-# summaries, which nothing reads and which would carry text drawn from the
-# person's profile through every callback. Leaving them out changes only what
-# is returned, not what is thought or billed.
-THINKING = {"type": "adaptive", "display": "omitted"}
 # A rating that runs past its timeout is passed over, or stops the person's
 # batch, and records nothing, so the same posting would be asked for, and paid
 # for, on every run.
@@ -68,14 +56,11 @@ THINKING = {"type": "adaptive", "display": "omitted"}
 SLOWEST_TOKENS_PER_SECOND = 25
 INPUT_READING_SECONDS = 30
 TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
-# A host that cannot be reached fails the run in seconds rather than after the
-# whole reply's timeout; one that can connects in well under a second.
-CONNECT_SECONDS = 5.0
-CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 
 # A model that takes the prompt's messages and answers a Rating, or raises.
 type RatingModel = Runnable[LanguageModelInput, Any]
-# Builds the model for one batch from that person's key.
+# Builds the model for one batch from that person's key. Only the tests give one: None
+# in its place asks for the real model, ``rating_model``.
 type ModelFactory = Callable[[str], RatingModel]
 
 
@@ -288,24 +273,24 @@ def _is_whole_json(text: str) -> bool:
     return True
 
 
-def _one_rating(answer: dict[str, Any]) -> Any:
+def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
     """The rating in a reply, or the reason there is none, raised.
 
     The parser mends unclosed JSON, so a reply that ended early inside its
     reason would read as a rating with half a sentence: a reply counts only when
-    its text is whole JSON on its own, whatever its stop reason. Structured
-    output makes a finished reply whole, so this costs nothing. One that is not
-    whole raises ReplyCutOff when it stopped at the limit, and is unreadable
-    otherwise. A refusal, which may hold part of a reply or none, is raised
-    first, as it came. A reply that is whole but no rating raises the parser's
-    own error as it came; it quotes the reply, so it is never logged.
+    its text is whole JSON on its own, however it ended. Structured output makes
+    a finished reply whole, so this costs nothing. One that is not whole raises
+    ReplyCutOff when it stopped at the limit, and is unreadable otherwise. A
+    refusal, which may hold part of a reply or none, is raised first, as it
+    came. A reply that is whole but no rating raises the parser's own error as
+    it came; it quotes the reply, so it is never logged.
     """
     raw: AIMessage = answer["raw"]
     error: BaseException | None = answer["parsing_error"]
     if isinstance(error, ModelRefusalError):
         raise error
     if not _is_whole_json(raw.text):
-        if raw.response_metadata.get("stop_reason") == CUT_OFF:
+        if provider.ending(raw) == "cut-off":
             raise ReplyCutOff
         raise OutputParserException("the reply is not whole JSON")
     if error is not None:
@@ -313,55 +298,26 @@ def _one_rating(answer: dict[str, Any]) -> Any:
     return answer["parsed"]
 
 
-class ConnectsSoon(ChatAnthropic):
-    """LangChain's Claude, its requests connecting within ``CONNECT_SECONDS``.
-
-    LangChain takes the timeout as one number, which the client applies to
-    connecting as much as to reading. Each client here is LangChain's own,
-    copied with the two set apart, so it keeps LangChain's shared connections.
-    """
-
-    @property
-    def _request_timeout(self) -> anthropic.Timeout:
-        return anthropic.Timeout(self.default_request_timeout, connect=CONNECT_SECONDS)
-
-    @cached_property
-    def _client(self) -> anthropic.Client:
-        return super()._client.with_options(timeout=self._request_timeout)
-
-    @cached_property
-    def _async_client(self) -> anthropic.AsyncClient:
-        return super()._async_client.with_options(timeout=self._request_timeout)
-
-
-def anthropic_model(
-    key: str, *, base_url: str = ANTHROPIC_API, timeout: float = TIMEOUT_SECONDS
+def rating_model(
+    provider: Provider,
+    key: str,
+    *,
+    base_url: str | None = None,
+    timeout: float = TIMEOUT_SECONDS,
 ) -> RatingModel:
-    """Claude on the person's own key, answering a Rating through a JSON schema.
+    """The provider's model on the person's own key, answering a Rating through a JSON schema.
 
-    The schema goes as structured output rather than a forced tool call, which
-    the model does not support. No retries: the schedule is the retry, and a
-    retried call costs the person twice. ``base_url`` and ``timeout`` are for
-    the tests, which point it at a local server. The raw reply comes back
-    beside the parsed one only so its text can be checked whole and a reply
-    cut off at the limit told apart; what leaves this model is a Rating, or an
-    exception.
+    No retries: the schedule is the retry, and a retried call costs the person
+    twice. ``base_url`` and ``timeout`` are for the tests, which point it at a
+    local server. The raw reply comes back beside the parsed one only so its
+    text can be checked whole and a reply cut off at the limit told apart; what
+    leaves this model is a Rating, or an exception.
 
-    Each request closes its connection. LangChain keeps one set of connections
-    for the whole process, and a scoring function's process runs batch after
-    batch, each on an event loop of its own: a connection left open by one batch
-    would be handed to the next, which cannot use it.
+    Each request closes its connection: a scoring function's process runs batch
+    after batch, each on an event loop of its own.
     """
-    chat = ConnectsSoon(
-        model=SCORING_MODEL,
-        api_key=key,
-        base_url=base_url,
-        max_tokens=MAX_TOKENS,
-        effort=EFFORT,
-        thinking=THINKING,
-        max_retries=0,
-        timeout=timeout,
-        default_headers={"Connection": "close"},
+    limits = ChatLimits(
+        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=timeout, closes_connection=True
     )
-    structured = chat.with_structured_output(Rating, method="json_schema", include_raw=True)
-    return structured | RunnableLambda(_one_rating)
+    answering = provider.answering(provider.chat_model(key, limits, base_url), Rating)
+    return answering | RunnableLambda(partial(_one_rating, provider))

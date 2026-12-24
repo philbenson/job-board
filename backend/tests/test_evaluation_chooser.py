@@ -6,11 +6,12 @@ import secrets
 import anthropic
 import pytest
 from canned_anthropic import Reply, canned_anthropic, error, message
+from with_anthropic import anthropic_chooser
 
-from job_board.evaluation.chooser import NONE_FITS, anthropic_chooser
+from job_board.evaluation.chooser import NONE_FITS
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.player import NoChoice
-from job_board.model_key.check import CHECK_MODEL
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 ANSWERS = PEOPLE[0].answers
 

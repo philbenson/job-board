@@ -23,9 +23,9 @@ from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from usage_rows import KINDS, METADATA, REPORTED, counted_for, of_calls, reporting
 from waiting_sessions import another_connection, until_waiting
+from with_anthropic import anthropic_interviewer
 
 from job_board.database import make_engine, make_sessionmaker
-from job_board.interview.model import anthropic_interviewer
 from job_board.logging_setup import LOGGER_NAME
 from job_board.usage import counting
 from job_board.usage.counting import counted

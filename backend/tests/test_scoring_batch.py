@@ -40,11 +40,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from usage_rows import counted_for, of_calls, reporting
 from waiting_sessions import until_waiting
+from with_anthropic import anthropic_model
 
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.model_key.check import CHECK_MODEL
 from job_board.model_key.sealing import seal
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
+from job_board.providers.anthropic import MODEL as SCORING_MODEL
 from job_board.scoring.batch import (
     BATCH_SIZE,
     LOCK_CLASS,
@@ -55,13 +57,7 @@ from job_board.scoring.batch import (
     score_person,
 )
 from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
-from job_board.scoring.model import (
-    SCORING_MODEL,
-    ModelFactory,
-    Rating,
-    RatingModel,
-    anthropic_model,
-)
+from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
 
 REPOSITORY = Path(__file__).resolve().parents[2]

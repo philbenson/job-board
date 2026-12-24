@@ -1,0 +1,126 @@
+"""What this service needs of a model's provider, in no provider's own terms.
+
+Each provider is one module beside this one, which alone knows its client and
+gives one ``Provider``; ``named`` gives the provider for its code. The rest of
+the service holds a ``Provider`` and asks it. So a new provider is its module, a
+line in ``named``, its code below, and the check on ``model_keys.provider``,
+which needs a migration.
+
+Invariant: a person's key goes only to its own provider's address, set in the
+provider's module over anything the environment says, as the request's only
+credential, and never into a log line, a repr or an error's text.
+
+Invariant: a chat model never sends a request twice. A retried call costs the
+person twice, and each use has its own way to go on after a failure.
+
+The form the callers write in is one a provider turns into its own:
+
+- a tool is a dictionary of ``name``, ``description`` and ``input_schema``, the
+  JSON schema of its input with every reference written out;
+- a system prompt is one text, the same from request to request;
+- an answer in a set form is asked for by a pydantic model or by a JSON schema
+  with a ``title``;
+- a message's ``additional_kwargs`` hold this service's own marks, and are never
+  sent.
+"""
+
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import httpx2
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
+from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.runnables import Runnable
+from pydantic import BaseModel
+
+from job_board.model_key.failure import KeyFailure
+
+# As the seal binds it and the table and the routes name it: never change one.
+ProviderCode = Literal["anthropic"]
+# How a reply ended: at the token limit, by the model declining to go on, or neither.
+Ending = Literal["whole", "cut-off", "declined"]
+# What a refused key check says: the key does not sign in, it may not use the
+# model, or there is no such model for it to see.
+KeyRefusal = Literal["rejected", "not-permitted", "model-not-found"]
+# How hard the model is asked to think.
+Effort = Literal["low", "medium"]
+
+type Tool = dict[str, Any]
+type AnswerForm = type[BaseModel] | dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Page:
+    """A page of the provider's own, for a link."""
+
+    name: str
+    address: str
+
+
+@dataclass(frozen=True)
+class ChatLimits:
+    """What one use allows each of its requests."""
+
+    max_tokens: int  # what the model thinks and what it writes, together
+    effort: Effort
+    timeout_seconds: float  # the longest wait for the reply; connecting has a short one of its own
+    # For a process whose event loops come and go: LangChain keeps one set of
+    # connections for the whole process, and one left open by a loop that has
+    # ended would be handed to the next, which cannot use it.
+    closes_connection: bool = False
+
+
+@dataclass(frozen=True)
+class RefusedSetting:
+    """An environment variable of the provider's client that this service will not run under."""
+
+    name: str
+    why: str  # the end of the sentence logged, after the name
+    refused_when_empty: bool  # whether setting it to nothing is refused too
+
+
+@dataclass(frozen=True)
+class Provider:
+    """One provider: its words, its model, and everything its client does for this service."""
+
+    code: ProviderCode
+    name: str  # as a sentence names it
+    api_key_words: str  # a key of its own, with the article the name takes
+    console: str  # where a person manages their account, as a sentence names it
+    keys_page: Page
+    limits_page: Page
+    usage_page: Page
+
+    # The one model asked for everything, which a key is checked against.
+    model: str
+
+    # Asks for something only a key that may use the model is given, and that
+    # costs nothing. Returns when it is given, raises the client's error when it
+    # is not. The tests hand in the client's transport.
+    ask_whether_the_key_works: Callable[[str, httpx2.AsyncClient | None], Awaitable[None]]
+    # What an error raised there says of the key, or None when it says nothing of it.
+    key_refusal: Callable[[Exception], KeyRefusal | None]
+
+    # The model on a person's key. The last is the address of a test's server, or None.
+    chat_model: Callable[[str, ChatLimits, str | None], BaseChatModel]
+    # That model answering in a set form. A reply gives ``raw``, the message as it
+    # came, ``parsed``, and ``parsing_error`` where it could not be read, or was declined.
+    answering: Callable[[BaseChatModel, AnswerForm], Runnable[LanguageModelInput, dict[str, Any]]]
+    with_tools: Callable[[BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]]
+    # Shown the same tools and free to call none of them, so what was said with
+    # them still reads, and what is cached with them still holds.
+    with_tools_not_to_call: Callable[
+        [BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]
+    ]
+    # A system message that later requests opening with the same text read from the cache.
+    cached_system: Callable[[str], SystemMessage]
+    ending: Callable[[AIMessage], Ending]
+
+    # What the client raises for a request that failed, a lost connection included.
+    errors: tuple[type[Exception], ...]
+    # The reason such an error stops the work, and what it says of the key. The
+    # reason never quotes the error's message, which may quote the request.
+    failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]
+
+    refused_settings: tuple[RefusedSetting, ...]

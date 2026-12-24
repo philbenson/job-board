@@ -1,8 +1,8 @@
 """The graph that rates one posting: one node, compiled once.
 
-The model, built per batch on that person's key, reaches the node through the
-run's context rather than its state, so it is never part of what the graph
-reads, returns or could keep.
+The model, built per batch on that person's key, and the provider it is of reach
+the node through the run's context rather than its state, so neither is part of
+what the graph reads, returns or could keep.
 """
 
 import asyncio
@@ -14,6 +14,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
+from job_board.providers.provider import Provider
 from job_board.scoring.model import TIMEOUT_SECONDS, Rating, RatingModel, ReplyCutOff
 from job_board.scoring.prompt import prompt_messages
 
@@ -24,6 +25,7 @@ type NoRating = Literal["unreadable", "cut-off"]
 
 @dataclass(frozen=True)
 class Context:
+    provider: Provider
     model: RatingModel
 
 
@@ -40,10 +42,9 @@ async def _rate(state: State, runtime: Runtime[Context]) -> State:
     answer, and each try costs the person. The parser's exception quotes the
     reply, so it is dropped here, never logged. A failed request raises.
     """
+    messages = prompt_messages(runtime.context.provider, state["profile"], state["text"])
     try:
-        reply = await runtime.context.model.ainvoke(
-            prompt_messages(state["profile"], state["text"])
-        )
+        reply = await runtime.context.model.ainvoke(messages)
     except ReplyCutOff:
         return {"rating": "cut-off"}
     except OutputParserException, ModelRefusalError:
@@ -62,7 +63,9 @@ def _build() -> CompiledStateGraph[State, Context, State, State]:
 RATING_GRAPH = _build()
 
 
-async def rate(model: RatingModel, profile: str, text: str) -> Rating | NoRating:
+async def rate(
+    provider: Provider, model: RatingModel, profile: str, text: str
+) -> Rating | NoRating:
     """The model's rating of one posting's ``text`` against the rendered ``profile``, or why not.
 
     Raises ``TimeoutError`` once the whole request has taken TIMEOUT_SECONDS. The
@@ -71,7 +74,7 @@ async def rate(model: RatingModel, profile: str, text: str) -> Rating | NoRating
     """
     async with asyncio.timeout(TIMEOUT_SECONDS):
         result = await RATING_GRAPH.ainvoke(
-            {"profile": profile, "text": text}, context=Context(model=model)
+            {"profile": profile, "text": text}, context=Context(provider, model)
         )
     rating: Rating | NoRating = result["rating"]
     return rating

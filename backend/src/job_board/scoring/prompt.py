@@ -2,8 +2,8 @@
 
 Invariant: every posting in a batch is sent the same system block, byte for
 byte. It holds the instructions and the profile, rendered once for the batch,
-between ``<profile>`` tags, and is marked for caching: past the model's
-minimum length the first posting writes the cache and the rest read it, and
+between ``<profile>`` tags, and is marked for caching the provider's way: past the
+model's minimum length the first posting writes the cache and the rest read it, and
 below it nothing is cached and nothing more is charged. The user message is the
 posting alone, between ``<posting>`` tags.
 
@@ -15,9 +15,10 @@ character or written in fullwidth forms (see ``job_board.prompt_data``). Text
 holding no such tag is sent as it was, byte for byte.
 """
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 
 from job_board.prompt_data import tag_breaker
+from job_board.providers.provider import Provider
 from job_board.scoring.model import (
     MAX_FIT,
     MAX_LINE_LENGTH,
@@ -67,14 +68,12 @@ INSTRUCTIONS = (
 )
 
 _as_data = tag_breaker("posting", "profile")
-# Five minutes, renewed by each posting that reads it: the lifetime usage/prices.py prices.
-_CACHED = {"type": "ephemeral"}
 
 
-def prompt_messages(profile: str, text: str) -> list[BaseMessage]:
+def prompt_messages(provider: Provider, profile: str, text: str) -> list[BaseMessage]:
     """The messages for rating one posting, ``text``, against the rendered ``profile``."""
     system = f"{INSTRUCTIONS}\n\n<profile>\n{_as_data(profile)}\n</profile>"
     return [
-        SystemMessage([{"type": "text", "text": system, "cache_control": _CACHED}]),
+        provider.cached_system(system),
         HumanMessage(f"<posting>\n{_as_data(text)}\n</posting>"),
     ]

@@ -1,4 +1,4 @@
-"""What scoring records on a key Anthropic stopped accepting.
+"""What scoring records on a key its provider stopped accepting.
 
 ``rejected``: the key no longer signs in. ``not-permitted``: it can no longer
 use the model this app runs. ``no-credit``: its account has run out of credit.

@@ -54,20 +54,21 @@ import logging
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Literal
 
-import anthropic
 from sqlalchemy import exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
-from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
+from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import ModelKey, Person, Score
 from job_board.profile_sections import Pay
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
-from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
+from job_board.scoring.model import TIMEOUT_SECONDS, ModelFactory, Rating, rating_model
 from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
@@ -220,7 +221,7 @@ async def _record(
                 outcome="unreadable" if rating is None else "scored",
                 score=None if rating is None else rating.score,
                 reason=None if rating is None else rating.reason,
-                model=SCORING_MODEL,
+                model=ANTHROPIC.model,
                 **details,
             )
             .on_conflict_do_nothing(index_elements=["person_id", "posting_id"])
@@ -244,7 +245,7 @@ async def _key_still_saved(lock: AsyncConnection, person_id: int, sealed_key: by
     saved = select(
         exists().where(
             ModelKey.person_id == person_id,
-            ModelKey.provider == PROVIDER,
+            ModelKey.provider == ANTHROPIC.code,
             ModelKey.sealed_key == sealed_key,
             ModelKey.failure.is_(None),
         )
@@ -285,7 +286,7 @@ async def _rate_batch(
     tally: _Tally,
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
     time_left: Callable[[], float] | None,
 ) -> None:
     async with sessionmaker() as session, session.begin():
@@ -309,12 +310,12 @@ async def _rate_batch(
     if not selection.postings:
         return
     try:
-        key = open_sealed(found.sealed_key, person_id, PROVIDER, service_key=service_key)
+        key = open_sealed(found.sealed_key, person_id, ANTHROPIC.code, service_key=service_key)
     except SealedUnderAnotherKey:
         raise _Stopped(NOT_SEALED_HERE, end="skipped") from None
     except SealBroken:
         raise _Stopped("unopenable") from None
-    model = model_factory(key)
+    model = (model_factory or partial(rating_model, ANTHROPIC))(key)
     del key
 
     # Rendered once, from the profile read above, so every posting in the batch
@@ -327,10 +328,10 @@ async def _rate_batch(
             raise _Stopped("key-changed", end="skipped")
         text = text_to_rate(posting)
         try:
-            async with counted(sessionmaker, person_id, "scoring", SCORING_MODEL):
-                rating = await rate(model, profile, text)
-        except (anthropic.APIError, TimeoutError) as error:
-            reason, failure = failure_reason(error)
+            async with counted(sessionmaker, person_id, "scoring", ANTHROPIC.model):
+                rating = await rate(ANTHROPIC, model, profile, text)
+        except failed_requests(ANTHROPIC) as error:
+            reason, failure = failure_reason(ANTHROPIC, error)
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.sealed_key, failure)
             _pass_over(tally, person_id, posting.id, reason)
@@ -386,7 +387,7 @@ async def score_person(
     person_id: int,
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
     time_left: Callable[[], float] | None = None,
 ) -> BatchResult:
     """Rate up to BATCH_SIZE of this person's unscored open postings, and log how it went.
@@ -430,7 +431,7 @@ async def score_everyone(
     sessionmaker: async_sessionmaker[AsyncSession],
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
 ) -> list[BatchResult]:
     """One batch for each person to be scored, in order of id."""
     async with sessionmaker() as session:

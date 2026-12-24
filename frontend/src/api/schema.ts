@@ -2864,7 +2864,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description A malformed key, or one Anthropic refused */
+            /** @description A malformed key, or one the provider refused */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2882,7 +2882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ModelKeyRefused"];
                 };
             };
-            /** @description Anthropic did not confirm the key */
+            /** @description The provider did not confirm the key */
             503: {
                 headers: {
                     [name: string]: unknown;

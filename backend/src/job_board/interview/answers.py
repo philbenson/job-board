@@ -21,11 +21,11 @@ from job_board.interview.failures import InterviewFailure
 from job_board.interview.graph import InterviewGraph, thread_config
 from job_board.interview.prompt import is_notice
 from job_board.interview.tools import SectionName, saved_section
-from job_board.model_errors import PROVIDER
 from job_board.models import InterviewRow, ModelKey, ResumeRow
+from job_board.providers.anthropic import ANTHROPIC
 
 InterviewStatus = Literal["not-started", "running", "waiting", "failed", "finished", "stopped"]
-# What a start still needs: a key Anthropic has not refused, and the resume's
+# What a start still needs: a key its provider has not refused, and the resume's
 # text as the person checked it.
 Missing = Literal["working-key", "checked-resume-text"]
 
@@ -68,7 +68,7 @@ class Interview(BaseModel):
 class Readiness:
     """What a run needs from the person's other rows."""
 
-    sealed_key: bytes | None = field(repr=False)  # the person's key, unless Anthropic refused it
+    sealed_key: bytes | None = field(repr=False)  # the person's key, unless its provider refused it
     resume_text: str | None = field(repr=False)  # the resume's text, once the person checked it
 
     @property
@@ -85,7 +85,7 @@ async def readiness(session: AsyncSession, person_id: int) -> Readiness:
     sealed_key = await session.scalar(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == person_id,
-            ModelKey.provider == PROVIDER,
+            ModelKey.provider == ANTHROPIC.code,
             ModelKey.failure.is_(None),
         )
     )

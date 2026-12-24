@@ -2,7 +2,7 @@
 
 The graph is compiled once per application, with the saver, and each run
 reaches it with its own context: the person's id, the run's id, the chat model
-built on that person's key, and the session maker. The context is never part
+built on that person's key, the session maker, and the model's provider. The context is never part
 of the state, so none of it is saved with a step.
 
 Invariant: within one interview, every request is the previous one with
@@ -37,7 +37,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
 from job_board.interview.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
-from job_board.interview.model import CUT_OFF, DECLINED, INTERVIEW_MODEL
 from job_board.interview.prompt import (
     LIMIT_REACHED,
     SAY_IT_AGAIN,
@@ -50,6 +49,7 @@ from job_board.interview.tools import FINISH, TOOLS, finished, save
 from job_board.marks.passes import PassedOn
 from job_board.models import ProfileRow
 from job_board.profiles import Profile, stored_profile
+from job_board.providers.provider import Provider
 from job_board.usage.counting import counted
 
 # Model calls in one interview: ten sections, a question, a save and a
@@ -77,6 +77,7 @@ class Context:
     run_id: str
     model: BaseChatModel = field(repr=False)
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
+    provider: Provider = field(repr=False)  # the model's
 
 
 async def profile_json(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> str:
@@ -136,16 +137,19 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
         return {"messages": [notice(LIMIT_REACHED)], "ended": "stopped"}
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
         return {"messages": [notice(SAY_IT_AGAIN)]}
-    request = [system_message(state["resume_text"]), *state["messages"]]
-    async with counted(context.sessionmaker, context.person_id, "interview", INTERVIEW_MODEL):
-        reply = await context.model.bind_tools(TOOLS).ainvoke(request)
+    request = [system_message(context.provider, state["resume_text"]), *state["messages"]]
+    asked = context.provider.with_tools(context.model, TOOLS)
+    async with counted(
+        context.sessionmaker, context.person_id, "interview", context.provider.model
+    ):
+        reply = await asked.ainvoke(request)
     # Renewed again, so a run whose claim was taken while the model answered
     # keeps nothing of the reply and writes no step over the run that took it.
     await _renew_claim(context)
-    stop_reason = reply.response_metadata.get("stop_reason")
-    if stop_reason == CUT_OFF:
+    ending = context.provider.ending(reply)
+    if ending == "cut-off":
         raise ReplyCutOff
-    if stop_reason == DECLINED:
+    if ending == "declined":
         raise ModelDeclined
     if not reply.tool_calls and not reply.text.strip():
         if not _asked_with_the_tool_calls(state["messages"]):

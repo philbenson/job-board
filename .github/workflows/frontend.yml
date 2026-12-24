@@ -9,7 +9,7 @@ on:
       - 'backend/openapi.json'
       # A test reads the model, the two limits on postings, the limit on a reply
       # and the prices, which the page's cost estimate copies, from these five.
-      - 'backend/src/job_board/model_key/check.py'
+      - 'backend/src/job_board/providers/anthropic.py'
       - 'backend/src/job_board/scoring/daily_limit.py'
       - 'backend/src/job_board/scoring/batch.py'
       - 'backend/src/job_board/scoring/model.py'

@@ -78,7 +78,7 @@ const PRICED_MODEL_ID = PRICED_MODEL.toLowerCase().replace(/[ .]/g, '-')
 
 describe("the page's copies of what the backend sends", () => {
   it.each([
-    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL_ID}"`],
+    ['MODEL', 'providers/anthropic.py', `"${PRICED_MODEL_ID}"`],
     ['DAILY_LIMIT', 'scoring/daily_limit.py', String(SCORING.postingsADay)],
     ['BATCH_SIZE', 'scoring/batch.py', String(SCORING.postingsARun)],
     ['MAX_TOKENS', 'scoring/model.py', String(SCORING.longestReplyTokens)],

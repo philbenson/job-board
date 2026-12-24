@@ -19,17 +19,17 @@ from langchain_core.runnables import RunnableLambda
 from langsmith import Client, tracing_context
 from scripted_interviews import by_name, good_interview
 from scripted_model import scripted
+from with_anthropic import anthropic_model, prompt_messages
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.evaluation.command import EXIT_FINISHED, EXIT_REFUSED, EXIT_STOPPED, main
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import INVENTED, read_labeled_set
+from job_board.providers import anthropic
 from job_board.scoring import graph
-from job_board.scoring import model as scoring_model
 from job_board.scoring.batch import text_to_rate
-from job_board.scoring.model import Rating, RatingModel, anthropic_model
+from job_board.scoring.model import Rating, RatingModel
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.prompt import prompt_messages
 
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
 # The two postings of the invented set the service's own search leaves out.
@@ -267,7 +267,7 @@ def test_a_connection_that_never_completes_is_told_from_a_slow_reply(
     monkeypatch: pytest.MonkeyPatch,
     silent_port: int,
 ) -> None:
-    monkeypatch.setattr(scoring_model, "CONNECT_SECONDS", 0.5)
+    monkeypatch.setattr(anthropic, "CONNECT_SECONDS", 0.5)
     url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
     factory = partial(anthropic_model, base_url=url, timeout=1.0)
     assert main(["ratings", labels_file(tmp_path, 3)], rating_model_factory=factory) == EXIT_STOPPED

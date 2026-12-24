@@ -23,9 +23,9 @@ import asyncio
 import logging
 from collections.abc import Coroutine
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
-import anthropic
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -40,9 +40,10 @@ from job_board.interview.failures import (
     ReplyCutOff,
 )
 from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
-from job_board.interview.model import InterviewModelFactory
-from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
+from job_board.interview.model import InterviewModelFactory, interview_model
+from job_board.model_errors import failure_reason, mark_key_failure
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed
+from job_board.providers.anthropic import ANTHROPIC
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ class RunServices:
     saver: BaseCheckpointSaver[str] = field(repr=False)  # the graph's own, to prune its steps
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     service_key: bytes = field(repr=False)  # opens the person's sealed key
-    model_factory: InterviewModelFactory = field(repr=False)
+    model_factory: InterviewModelFactory | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -135,8 +136,8 @@ def _failure(error: Exception) -> tuple[InterviewFailure, str]:
             code = "unopenable"
         case ReplyCutOff() | ModelDeclined() | EmptyReply():
             code = error.code
-        case anthropic.APIError():
-            reason, _ = failure_reason(error)
+        case _ if isinstance(error, ANTHROPIC.errors):
+            reason, _ = failure_reason(ANTHROPIC, error)
             return _stored(reason), reason
         case _:
             return "unexpected", f"unexpected: {type(error).__name__}"
@@ -160,16 +161,18 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
 
 
 async def _converse(services: RunServices, turn: Turn) -> None:
-    key = open_sealed(turn.sealed_key, turn.person_id, PROVIDER, service_key=services.service_key)
-    model = services.model_factory(key)
+    key = open_sealed(
+        turn.sealed_key, turn.person_id, ANTHROPIC.code, service_key=services.service_key
+    )
+    model = (services.model_factory or partial(interview_model, ANTHROPIC))(key)
     del key
-    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker)
+    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, ANTHROPIC)
     try:
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context
         )
-    except anthropic.APIError as error:
-        _, key_failure = failure_reason(error)
+    except ANTHROPIC.errors as error:
+        _, key_failure = failure_reason(ANTHROPIC, error)
         if key_failure is not None:
             await mark_key_failure(
                 services.sessionmaker, turn.person_id, turn.sealed_key, key_failure
