@@ -156,9 +156,9 @@ export function LeadBrief({
           {of !== null &&
             (written === null ? (
               <p>
-                It says what the job is, where you fit and by which words of your resume or your
-                profile, where you do not and how to speak of it, what to ask, and what the posting
-                leaves out. {WHAT_IS_SENT} It looks nothing up on the web.
+                It says what the job is, where you fit and by which words of your resume or of the
+                skills in your profile, where you do not and how to speak of it, what to ask, and
+                what the posting leaves out. {WHAT_IS_SENT} It looks nothing up on the web.
               </p>
             ) : (
               <Written brief={written} partLevel={part} />

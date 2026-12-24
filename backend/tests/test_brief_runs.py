@@ -32,7 +32,7 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.briefs import runs
 from job_board.briefs.asking import AskedBrief, BriefOfJob, brief_of, take_brief
-from job_board.briefs.draft import Draft
+from job_board.briefs.draft import MAX_LINE_LENGTH, Draft
 from job_board.briefs.limits import RUN_SECONDS, STALE_AFTER
 from job_board.briefs.model import REPLY_SECONDS
 from job_board.briefs.runs import write_brief
@@ -147,19 +147,21 @@ async def test_a_brief_is_written_in_one_request_from_the_three_texts_and_counte
     assert counted_for(planted.database_url, reader.id) == {("briefs", MODEL): of_calls(1)}
 
 
-async def test_a_fit_whose_words_are_nowhere_in_the_persons_own_is_dropped_and_counted(
+async def test_a_fit_whose_words_are_not_found_or_that_lacks_a_part_is_dropped_and_counted(
     briefs: Writing, job: int
 ) -> None:
     posted = {"asked": "Platforms", "have": "You build them.", "words": "Build the platform."}
     lacked = {"asked": "Kubernetes", "have": "You know it.", "words": "Kubernetes"}
     invented = {"asked": "Rust", "have": "Ten years of it.", "words": "Ten years of Rust"}
+    too_long = {**DRAFT["fits"][0], "words": "x" * (MAX_LINE_LENGTH + 1)}
+    half = {"asked": "Terraform", "words": "Terraform"}
     real = DRAFT["fits"][0]
 
-    shown = await briefs.write(job, drafted(fits=[posted, lacked, real, invented]))
+    shown = await briefs.write(job, drafted(fits=[posted, lacked, too_long, real, invented, half]))
 
     assert shown.brief is not None
     assert [fit.asked for fit in shown.brief.fits] == [real["asked"]]
-    assert shown.brief.dropped == 3
+    assert shown.brief.dropped == 5
 
 
 # How a run fails

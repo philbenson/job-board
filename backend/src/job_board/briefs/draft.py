@@ -5,12 +5,16 @@ schema. The rules here hold the reply to them instead, as those of a rating do: 
 person has paid for the whole of it, so a line that breaks a rule leaves its list
 alone, and a reply is no brief only when it says nothing of the job.
 
+The fits that broke one are counted, because the page says how many it does not show. A
+fit given twice, or past the most asked for, is left out too and is not in that count:
+nothing was wrong with it.
+
 What a fit says was copied is not checked here (see ``job_board.briefs.brief``).
 """
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.messages import AIMessage
@@ -69,10 +73,12 @@ def _parts(form: type[BaseModel]) -> Callable[[object], dict[str, str] | None]:
     return read
 
 
+_fit = _parts(Fit)
+
 # How each list's lines are read, and the most it keeps.
 _LISTS: dict[str, tuple[Callable[[object], object | None], int]] = {
     "job": (_line, MAX_SENTENCES),
-    "fits": (_parts(Fit), MAX_FITS),
+    "fits": (_fit, MAX_FITS),
     "gaps": (_parts(Gap), MAX_GAPS),
     "questions": (_line, MAX_QUESTIONS),
     "not_said": (_line, MAX_NOT_SAID),
@@ -124,7 +130,18 @@ class Draft(BaseModel):
         return job
 
 
-def draft_in(provider: Provider, answer: dict[str, Any]) -> Draft:
+class ReadDraft(NamedTuple):
+    """What was read of a reply."""
+
+    draft: Draft
+    unusable_fits: int  # entries of its fits that were too long or lacked a part
+
+
+def _unusable_fits(sent: object) -> int:
+    return sum(_fit(item) is None for item in sent) if isinstance(sent, list) else 0
+
+
+def draft_in(provider: Provider, answer: dict[str, Any]) -> ReadDraft:
     """The draft in a reply, or the reason there is none, raised.
 
     Read from the reply's own text, whole: the client's parser mends JSON that ended
@@ -138,6 +155,8 @@ def draft_in(provider: Provider, answer: dict[str, Any]) -> Draft:
         raise ReplyCutOff
     try:
         # By Python's own reader: pydantic's refuses a whole reply for half a surrogate pair.
-        return Draft.model_validate(json.loads(reply.text))
+        sent = json.loads(reply.text)
+        draft = Draft.model_validate(sent)
     except ValueError:  # neither JSON nor, as pydantic says it, a brief
         raise EmptyReply from None
+    return ReadDraft(draft, _unusable_fits(sent.get("fits")))

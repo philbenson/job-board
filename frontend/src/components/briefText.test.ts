@@ -11,7 +11,7 @@ describe('a brief as text', () => {
     const brief = writtenBriefWith({
       fits: [
         { asked: 'Go in production.', have: 'You ran services in Go.', words: 'Eight years of Go', found_in: 'resume' },
-        { asked: 'Remote work', have: 'You want it.', words: 'Remote only', found_in: 'profile' },
+        { asked: 'Harbour cranes', have: 'You ran them.', words: 'Crane rigging', found_in: 'profile' },
       ],
     })
 
@@ -25,9 +25,9 @@ describe('a brief as text', () => {
         '- You would keep the harbour cranes running.',
         '',
         'Where you fit',
-        'Each line gives the words it rests on. That they are in your resume or your profile was checked. That they mean what the line says was not.',
+        'Each line gives the words it rests on. That they are in your resume or among the skills in your profile was checked. That they mean what the line says was not.',
         '- Go in production: You ran services in Go. (Your resume says: “Eight years of Go”)',
-        '- Remote work: You want it. (Your profile says: “Remote only”)',
+        '- Harbour cranes: You ran them. (Your profile says: “Crane rigging”)',
         '',
         'Gaps, and how to speak of them',
         '- Kubernetes: You have not run it, and would learn it here.',
@@ -46,15 +46,15 @@ describe('a brief as text', () => {
     const text = briefAsText(JOB, writtenBriefWith({ changed: true, dropped: 2 }))
 
     expect(text).toContain('it may be wrong. The posting has changed since then.')
-    expect(text).toContain('\n2 fits were left out: ')
+    expect(text).toContain('\n2 fits were left out, each because ')
   })
 
-  it('leaves out a part with nothing in it, but says that it found no fit or no gap', () => {
+  it('leaves out a part with nothing in it, but says that it names no fit or no gap', () => {
     const empty = { job: [], fits: [], gaps: [], questions: [], not_said: [] }
 
     expect(briefParts(writtenBriefWith(empty))).toEqual([
-      { heading: 'Where you fit', notes: ['It gave none.'], lines: [] },
-      { heading: 'Gaps, and how to speak of them', notes: ['It gave none.'], lines: [] },
+      { heading: 'Where you fit', notes: ['This brief names none.'], lines: [] },
+      { heading: 'Gaps, and how to speak of them', notes: ['This brief names none.'], lines: [] },
     ])
     expect(briefParts(writtenBriefWith({ ...empty, dropped: 1 }))[0]?.notes).toEqual([
       droppedText(1),
@@ -63,9 +63,15 @@ describe('a brief as text', () => {
 
   it.each([
     [0, null],
-    [1, '1 fit was left out: the words it quoted are in neither your resume nor your profile.'],
-    [3, '3 fits were left out: the words they quoted are in neither your resume nor your profile.'],
-  ])('says of %i fits left out what became of them', (dropped, said) => {
+    [
+      1,
+      '1 fit was left out, because the words it quoted were not found in your resume or among the skills in your profile, or because it was too long or lacked a part.',
+    ],
+    [
+      3,
+      '3 fits were left out, each because the words it quoted were not found in your resume or among the skills in your profile, or because it was too long or lacked a part.',
+    ],
+  ])('says of %i fits left out why, claiming no more than what was looked for', (dropped, said) => {
     expect(droppedText(dropped)).toBe(said)
   })
 })

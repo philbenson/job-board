@@ -860,7 +860,7 @@ export interface components {
             have: string;
             /**
              * Words
-             * @description The words of the resume or the profile it rests on, copied exactly.
+             * @description The words it rests on, of the resume or of the skills in the profile, copied exactly.
              */
             words: string;
             /**
@@ -1947,7 +1947,7 @@ export interface components {
             not_said: string[];
             /**
              * Dropped
-             * @description How many fits were left out, because the words each was said to rest on are in neither the resume nor the profile.
+             * @description How many fits were left out, each because the words it was said to rest on were not found in the resume or among the skills in the profile, or because it was too long or lacked a part.
              */
             dropped: number;
             /**

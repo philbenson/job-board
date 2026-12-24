@@ -4,11 +4,12 @@ import { dateText } from './dateText.ts'
 /** A part of a brief: what is said of it as a whole, then its lines. */
 export type BriefPart = { heading: string; notes: string[]; lines: string[] }
 
-// The service looks for the words, and cannot tell what they mean.
+// The service looks for the words, and cannot tell what they mean. Where it did
+// not find them it cannot say that they are not there, only that it did not.
 const WHAT_WAS_CHECKED =
-  'Each line gives the words it rests on. That they are in your resume or your profile was checked. That they mean what the line says was not.'
+  'Each line gives the words it rests on. That they are in your resume or among the skills in your profile was checked. That they mean what the line says was not.'
 
-const NONE_GIVEN = 'It gave none.'
+const NONE_GIVEN = 'This brief names none.'
 
 const SAID_IN: Record<WrittenBrief['fits'][number]['found_in'], string> = {
   resume: 'Your resume says',
@@ -21,15 +22,13 @@ export function writtenFrom({ posting_read_at, changed }: WrittenBrief): string 
   return changed ? `${from} The posting has changed since then.` : from
 }
 
-/** What became of the fits whose words the service did not find, or null for none. */
+/** How many fits the service left out and why, or null for none. */
 export function droppedText(dropped: number): string | null {
-  const nowhere = 'are in neither your resume nor your profile.'
   if (dropped === 0) {
     return null
   }
-  return dropped === 1
-    ? `1 fit was left out: the words it quoted ${nowhere}`
-    : `${dropped} fits were left out: the words they quoted ${nowhere}`
+  const leftOut = dropped === 1 ? '1 fit was left out,' : `${dropped} fits were left out, each`
+  return `${leftOut} because the words it quoted were not found in your resume or among the skills in your profile, or because it was too long or lacked a part.`
 }
 
 /**

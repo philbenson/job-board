@@ -37,7 +37,21 @@ def reply(text: str, *, stop_reason: str = "end_turn") -> dict[str, Any]:
 
 
 def read(**fields: Any) -> dict[str, Any]:
-    return draft_in(ANTHROPIC, reply(json.dumps({**WHOLE, **fields}))).model_dump()
+    return draft_in(ANTHROPIC, reply(json.dumps({**WHOLE, **fields}))).draft.model_dump()
+
+
+def broken(whole: dict[str, str]) -> list[dict[str, Any]]:
+    """The line of several parts `whole`, broken in each way it can be."""
+    return [
+        line
+        for part in whole
+        for line in (
+            {**whole, part: ""},
+            {**whole, part: 3},
+            {**whole, part: "x" * (MAX_LINE_LENGTH + 1)},
+            {key: value for key, value in whole.items() if key != part},
+        )
+    ]
 
 
 def test_a_reply_that_keeps_the_rules_is_read_whole() -> None:
@@ -61,20 +75,25 @@ def test_a_line_is_one_line_with_nothing_in_it_that_cannot_be_kept_or_shown() ->
 def test_a_line_of_several_parts_is_read_only_with_them_all(
     name: str, whole: dict[str, str]
 ) -> None:
-    broken = [
-        broken_line
-        for part in whole
-        for broken_line in (
-            {**whole, part: ""},
-            {**whole, part: 3},
-            {**whole, part: "x" * (MAX_LINE_LENGTH + 1)},
-            {key: value for key, value in whole.items() if key != part},
-        )
-    ]
+    sent = [*broken(whole), "a line", whole, whole, {**whole, "more": "x"}]
 
-    assert read(**{name: [*broken, "a line", whole, whole, {**whole, "more": "x"}]})[name] == [
-        whole
-    ]
+    assert read(**{name: sent})[name] == [whole]
+
+
+def test_the_fits_that_could_not_be_used_are_counted_and_no_others_that_were_left_out() -> None:
+    unusable = [*broken(FIT), "a line", None]
+    more_than_the_most = [{**FIT, "asked": f"Number {number}"} for number in range(MAX_FITS + 3)]
+    sent = [*unusable, *more_than_the_most, more_than_the_most[0]]
+
+    answer = draft_in(ANTHROPIC, reply(json.dumps({**WHOLE, "fits": sent, "gaps": broken(GAP)})))
+
+    assert len(answer.draft.fits) == MAX_FITS
+    assert answer.unusable_fits == len(unusable)
+
+
+@pytest.mark.parametrize("fits", [[FIT], [], None, "a line"])
+def test_no_fit_is_counted_where_each_could_be_used_or_none_was_given(fits: object) -> None:
+    assert draft_in(ANTHROPIC, reply(json.dumps({**WHOLE, "fits": fits}))).unusable_fits == 0
 
 
 @pytest.mark.parametrize(
@@ -103,7 +122,7 @@ def test_a_list_that_is_missing_or_is_no_list_reads_as_empty(missing: str) -> No
     without = {name: value for name, value in WHOLE.items() if name != missing}
 
     for text in (json.dumps(without), json.dumps({**without, missing: "a line"})):
-        assert draft_in(ANTHROPIC, reply(text)).model_dump() == {**WHOLE, missing: []}
+        assert draft_in(ANTHROPIC, reply(text)).draft.model_dump() == {**WHOLE, missing: []}
 
 
 @pytest.mark.parametrize(
