@@ -45,7 +45,7 @@ Sign-up is by invitation. The application itself sends no invitations: you send 
 
 The person gets an email from Clerk with a link of their own, which opens Clerk's sign-up page with their email address already verified. Once they have an account, they open the web app and sign in. Someone who tries to sign up without an invitation is told they need one.
 
-The first thing they need is an Anthropic API key of their own, which pays for their scoring and their interview. The model key panel opens with the steps for getting one, for a person who has never had one.
+The first thing they need is an Anthropic API key of their own, which pays for their scoring and their interview. The model key panel opens with the steps for getting one, for a person with none saved.
 
 The model key needs one more backend value, `MODEL_KEY_ENCRYPTION_KEY`, in `backend/.env`: 32 random bytes in URL-safe base64, which seals each person's key in the database. Make one with `python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'`. Keep it safe and keep it fixed: if it is lost or changed, no saved key can be opened, and the model key panel asks each person to enter theirs again.
 
