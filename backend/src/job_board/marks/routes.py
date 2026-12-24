@@ -101,7 +101,11 @@ class UndoRefused(BaseModel):
 
 
 def _would_lose(updates: int) -> str:
-    """Said beside a lead just marked too, where its updates are not shown, so it says where."""
+    """Said beside a lead just marked too, where its updates are not shown, so it says where.
+
+    The page says the same when this answer is lost: ``wouldLose`` in
+    ``frontend/src/components/useLeadChanges.ts``, to be reworded with this.
+    """
     return (
         f"This application has {updates} update{'' if updates == 1 else 's'}, which would go "
         "with it. To undo it all the same, use its Undo among the jobs you applied to."

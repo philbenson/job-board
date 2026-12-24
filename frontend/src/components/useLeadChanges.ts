@@ -149,7 +149,10 @@ function undoStands(
   return updates > told ? { refused: wouldLose(updates), updates } : null
 }
 
-/** What the service says when it refuses such an undo. */
+/**
+ * What the service says when it refuses such an undo: `_would_lose` in
+ * `backend/src/job_board/marks/routes.py`, to be reworded with this.
+ */
 function wouldLose(updates: number): string {
   return (
     `This application has ${updateCount(updates)}, which would go with it. ` +

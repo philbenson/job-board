@@ -9,12 +9,18 @@ same 404, as when they mark one. A mark and a star outlive the rating they were
 made on, so either is still answered once that is gone.
 
 Invariant: no mark or undo of theirs is under way when the answer is read. The
-read takes the person's turn, as those changes do, so one that reached the
-service first is in the answer, however it ended. Two changes can still land
-after it: a star, or a star taken away, which takes no turn, and a change that
-has not reached the service yet. So "not made" means "not made yet", which is
-what the page says when it offers the press again. Pressing again is safe
-whichever way it was, since each of these changes made twice is made once.
+read takes the person's turn, as those changes do, so one that took it first is
+in the answer, however it ended. The order is that in which they take the turn,
+not that in which they arrive, so two kinds of change can still land after the
+answer: a star, or a star taken away, which takes no turn, and a mark or an undo
+that has not taken its turn yet, whether it is still on its way or has arrived
+and is having its sign-in checked or waiting for a connection. So "not made"
+means "not made yet", which is what the page says when it offers the press again.
+
+Pressing again is safe whichever way it was: each of these changes made twice in
+a row is made once. That holds only with nothing between the two. A mark held up
+on its way, pressed again, saved and then undone is made again when the first
+press arrives at last.
 """
 
 from typing import Annotated
