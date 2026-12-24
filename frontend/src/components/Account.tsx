@@ -105,14 +105,14 @@ function SignedIn() {
  * interview reads itself again for each, so what it says is missing stays
  * current without a reload. It counts the interviewer's saves the same way, and
  * the profile reads itself again for each, so they show beside the
- * conversation; the interviewer's turns and the questions about the leads as
- * they end, for what they came to on the person's key to show; and the saves of
- * the weights, for the leads to show in their new order. It counts the marks
- * made among the leads apart from those undone in the lists of marked jobs, so
- * each has the other read again and not itself, and either has the jobs added
- * by link say how they are marked. It holds the job the person wants to ask
- * about, which a lead or a job applied to sets, and which stays until they take
- * it off or its question is asked.
+ * conversation; the interviewer's turns, the questions about the leads and the
+ * briefs about them as they end, for what they came to on the person's key to
+ * show; and the saves of the weights, for the leads to show in their new order.
+ * It counts the marks made among the leads apart from those undone in the lists
+ * of marked jobs, so each has the other read again and not itself, and either
+ * has the jobs added by link say how they are marked. It holds the job the
+ * person wants to ask about, which a lead or a job applied to sets, and which
+ * stays until they take it off or its question is asked.
  */
 function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const [changes, setChanges] = useState(0)
@@ -166,9 +166,20 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
         <ProfilePanel saves={saves} />
       </div>
       <LeadWeightsPanel onSaved={weightsSaved} />
-      <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} onAsk={askAbout} />
+      <LeadsPanel
+        changes={weightSaves + marksUndone}
+        onMarked={marked}
+        onAsk={askAbout}
+        onBriefEnded={runEnded}
+      />
       <QuestionPanel box={questionBox} about={about} onForget={forget} onEnded={runEnded} />
-      <MarksPanel kind="applied" changes={marksMade} onUndone={undone} onAsk={askAbout} />
+      <MarksPanel
+        kind="applied"
+        changes={marksMade}
+        onUndone={undone}
+        onAsk={askAbout}
+        onBriefEnded={runEnded}
+      />
       <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
       <LinksPanel changes={marksMade + marksUndone} />
       <FilteredOutPanel />

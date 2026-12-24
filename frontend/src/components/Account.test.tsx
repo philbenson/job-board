@@ -11,6 +11,7 @@ import type { ProfileBody } from '../api/profile.ts'
 import type { ResumeBody } from '../api/resume.ts'
 import type { ResumeTextBody } from '../api/resumeText.ts'
 import type { UsageBody } from '../api/usage.ts'
+import { briefAnswer, briefOfJobWith, writtenBriefWith } from '../test/briefAnswers.ts'
 import {
   callsTo,
   heldInterviewReply,
@@ -76,6 +77,10 @@ const ONE_QUESTION_USED: UsageBody = {
   ],
   estimated_cents: 6,
   counted_since: '2026-12-24',
+}
+const ONE_BRIEF_USED: UsageBody = {
+  ...ONE_QUESTION_USED,
+  lines: ONE_QUESTION_USED.lines.map((line) => ({ ...line, purpose: 'briefs', calls: 1 })),
 }
 const ONE_TURN_USED: UsageBody = {
   ...NOTHING_USED,
@@ -451,6 +456,44 @@ describe('Account', () => {
     expect(used.getByRole('listitem')).toHaveTextContent('Questions about your leads')
     expect(usageReads).toBe(2)
   })
+
+  it.each(['Your leads', 'Jobs you applied to'])(
+    'reads what the key was used for again once a brief asked for under "%s" has ended, and shows it',
+    async (list) => {
+      vi.useFakeTimers()
+      clerk.signedIn = true
+      clerk.getToken.mockResolvedValue('header.payload.signature')
+      let usageReads = 0
+      const running = briefOfJobWith({ running: true })
+      const ended = briefOfJobWith({ brief: writtenBriefWith() })
+      const reads = [briefOfJobWith(), ended]
+      stubPage('working-key', {
+        'GET /api/usage': () => {
+          usageReads += 1
+          return json(200, usageReads === 1 ? NOTHING_USED : ONE_BRIEF_USED)
+        },
+        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        'GET /api/marks?kind=applied&offset=0': () =>
+          marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
+        'GET /api/leads/7/brief': () => briefAnswer(200, reads.shift() ?? ended),
+        'POST /api/leads/7/brief': () => briefAnswer(202, running),
+      })
+      render(<Account />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(usageReads).toBe(1)
+
+      const jobs = within(screen.getByRole('region', { name: list }))
+      fireEvent.click(jobs.getByRole('button', { name: /^Write a brief about/ }))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      fireEvent.click(jobs.getByRole('button', { name: /^Write it now/ }))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+      const used = within(screen.getByRole('region', { name: 'What your key was used for' }))
+      expect(used.getByRole('listitem')).toHaveTextContent('Briefs about your leads')
+      expect(usageReads).toBe(2)
+    },
+  )
 
   it('moves to the box to ask about a lead, or a job applied to, and names the job there', async () => {
     clerk.signedIn = true

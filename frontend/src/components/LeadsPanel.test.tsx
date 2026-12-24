@@ -299,6 +299,7 @@ describe('LeadsPanel', () => {
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
       'Form unknown',
       'I applied Pass ☆ Star',
+      'Write a brief',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })
@@ -1313,8 +1314,8 @@ describe('starring a lead', () => {
 
     expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
     expect(star(STAR_STAFF)).toHaveAttribute('aria-pressed', 'true')
-    expect(first).toHaveTextContent(/I applied Pass ☆ Star$/)
-    expect(second).toHaveTextContent(/I applied Pass ★ Star$/)
+    expect(first).toHaveTextContent('I applied Pass ☆ Star')
+    expect(second).toHaveTextContent('I applied Pass ★ Star')
     expect(within(star(STAR_STAFF)).getByText('★')).toHaveAttribute('aria-hidden', 'true')
   })
 
