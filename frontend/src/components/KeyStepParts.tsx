@@ -55,7 +55,8 @@ export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: Rea
         </li>
         <li>
           About {costText(costs.interview)} for one interview. A long one costs more, since all
-          that was said is sent again with each question.
+          that was said is sent again with each question. This app does not limit how many you
+          start.
         </li>
         <li>
           About {costText(costs.question)} for most questions about your leads, and about{' '}
