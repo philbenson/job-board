@@ -132,10 +132,11 @@ export function whyNotWritten(
 /**
  * Those of one kind opened in one list of jobs, by the posting shown; `listed`
  * holds those the list shows now, and `provider` is whose key is saved. Kept by
- * the list and not by the job on it, so that one stays as it was when the list is read again, and one being written is
- * followed to its end when its job leaves the list or the person closes it. What
- * came of such a one is said by the job's name in `said` and `problem`, for the
- * list to show in its own lines until `forget`, or until it is opened.
+ * the list and not by the job on it, so that one stays as it was when the list
+ * is read again, and one being written is followed to its end when its job leaves
+ * the list or the person closes it. What came of such a one is said by the job's
+ * name in `said` and `problem`, for the list to show in its own lines until
+ * `forget`, or until it is opened.
  *
  * Nothing is asked of a job until one is opened on it, and then once, and again
  * as `usePoll` does while it is being written. `onEnded` hears once of each that

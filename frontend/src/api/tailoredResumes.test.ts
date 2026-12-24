@@ -39,7 +39,7 @@ describe('the routes of a tailored resume', () => {
     ['a line that names one that is not there', { sections: [{ heading: 'Experience', lines: [{ ...line, rests_on: [7] }] }] }],
     ['a line that names none', { sections: [{ heading: 'Experience', lines: [{ ...line, rests_on: [] }] }] }],
     ['a line of which it is not known whose words it is', { sections: [{ heading: 'Experience', lines: [{ text: 'Ran it.', rests_on: [1] }] }] }],
-    ['a contact line that is not there', { contact: [0] }],
+    ['a contact line that is not there', { contact: [7] }],
     ['a section with no heading', { sections: [{ lines: [line] }] }],
     ['a count that is none', { replaced: null }],
     ['a text of theirs that is none', { edited: 7 }],

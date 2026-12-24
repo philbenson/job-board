@@ -11,7 +11,7 @@ import {
   stubResumeService,
   writtenResumeWith,
 } from '../test/resumeAnswers.ts'
-import { type Reply, never } from '../test/writingService.ts'
+import { type Reply, never, thrownAway } from '../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 
@@ -187,6 +187,7 @@ describe('a tailored resume, below its lead', () => {
     mount()
     await show()
 
+    expect(job()).toHaveTextContent('Written by a model from the text of your resume as it was on')
     expect(job()).toHaveTextContent('Read each line against your own before you send it.')
     expect(job()).toHaveTextContent(
       'claim more than you did, join two true things into a false one, or leave out something that matters',
@@ -233,19 +234,25 @@ describe('a tailored resume, below its lead', () => {
     expect(screen.getByText(LINE)).toBeVisible()
   })
 
-  it('holds the box while a save is under way, and what would change it while another is written', async () => {
-    const { asked } = stubResumeService({
-      read: [stands({}, { running: true })],
-      save: [never],
-    })
+  it('holds what would change the text while another is written', async () => {
+    stubResumeService({ read: [stands({ edited: THEIRS, edits: 1 }, { running: true })] })
     mount()
     await show()
-    expect(button(/^Change the text/)).toHaveAttribute('aria-disabled', 'true')
-    await changeText()
-    noBox()
+    const change = button(/^Change the text/)
+    const goBack = button(/^Go back to what was written/)
+    expect(change).toHaveAttribute('aria-disabled', 'true')
+    expect(goBack).toHaveAttribute('aria-disabled', 'true')
 
-    cleanup()
-    stubResumeService({ read: [stands()], save: [never] })
+    await changeText()
+    await press(/^Go back to what was written/)
+
+    noBox()
+    expect(goBack).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Keep it/ })).not.toBeInTheDocument()
+  })
+
+  it('holds the box while a save is under way', async () => {
+    const { asked } = stubResumeService({ read: [stands()], save: [never] })
     mount()
     await show()
     await changeText()
@@ -255,7 +262,10 @@ describe('a tailored resume, below its lead', () => {
     expect(statusLine()).toHaveTextContent('Saving…')
     expect(box()).toHaveAttribute('readonly')
     expect(button(/^Stop without saving/)).toHaveAttribute('aria-disabled', 'true')
-    expect(asked).toEqual(['GET 7/resume'])
+    await press(/^Stop without saving/)
+    expect(button(/^Stop without saving/)).toBeVisible()
+    await press(/^Save/)
+    expect(asked).toEqual(['GET 7/resume', 'PUT 7/resume/text'])
   })
 
   it('keeps what they typed when a save is refused, shows what stands, and puts theirs in its place when they save again', async () => {
@@ -487,6 +497,7 @@ describe('a tailored resume, below its lead', () => {
 
     expect(box()).toHaveValue(THEIRS)
     expect(job()).toHaveTextContent('There is no tailored resume to save this to any more. Copy what you want to keep.')
+    expect(button(/^Save/)).toHaveAttribute('aria-disabled', 'true')
     await press(/^Save/)
     expect(sent).toHaveLength(1)
     await press(/^Stop without saving/)
@@ -551,6 +562,38 @@ describe('a tailored resume, below its lead', () => {
     expect(beside).toHaveTextContent('Could not save that. Try again.')
     expect(button(/^Go back to it/)).toHaveFocus()
     expect(sent).toHaveLength(1)
+  })
+
+  it('does not say that it went back when the answer was lost and another one stands', async () => {
+    stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 1 }), stands({ id: 22 })],
+      save: [lost],
+    })
+    mount()
+    await show()
+    await press(/^Go back to what was written/)
+
+    await press(/^Go back to it/)
+
+    expect(statusLine()).toBeEmptyDOMElement()
+    expect(job()).toHaveTextContent('Could not save that. Try again.')
+  })
+
+  it('takes one off the page once it is thrown away, and offers to write the first again', async () => {
+    const { asked } = stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 3 })],
+      remove: [thrownAway],
+    })
+    mount()
+    await show()
+
+    await press(/^Throw away/)
+    await press(/^Throw it away/)
+
+    expect(asked).toEqual(['GET 7/resume', 'DELETE 7/resume?resume=21&edits=3'])
+    expect(statusLine()).toHaveTextContent('Your tailored resume is thrown away.')
+    expect(job()).not.toHaveTextContent('Cranes, eight ports.')
+    expect(button(/^Write it now/)).toHaveFocus()
   })
 
   it('asks before another takes the place of what they changed, and names the one they see', async () => {

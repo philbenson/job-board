@@ -138,6 +138,15 @@ describe('the tailored resumes in the list of leads', () => {
     expect(onWritingEnded).toHaveBeenCalledOnce()
   })
 
+  it('offers none for a job that was marked with none opened, since the applications do', async () => {
+    await mount([HARBOUR])
+
+    await press(`I applied to ${OF_HARBOUR}`)
+
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Harbour Engineer')
+    expect(screen.queryByRole('button', { name: /resume/ })).not.toBeInTheDocument()
+  })
+
   it('says by its name why one was not written whose lead has left, until the person does something else', async () => {
     const { readAgain } = await mount([HARBOUR, TIDE], failed)
     await press(`Tailor my resume for ${OF_HARBOUR}`)

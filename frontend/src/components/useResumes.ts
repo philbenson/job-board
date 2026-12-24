@@ -79,7 +79,6 @@ export function useResumes(
         wasMade: ({ resume }) =>
           resume !== null &&
           resume.id === shown.id &&
-          resume.edits === shown.edits + 1 &&
           isSameText(resume.edited, text),
         mayBeMadeBefore: true,
         notMade: 'Could not save that. Try again.',

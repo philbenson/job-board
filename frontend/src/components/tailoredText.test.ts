@@ -21,6 +21,9 @@ describe('what the page says of a tailored resume', () => {
     expect(notKept(writtenResumeWith({ ...none, replaced: 1 }))).toEqual([
       '1 line did not pass the check, so your own words are shown instead, and are marked.',
     ])
+    expect(notKept(writtenResumeWith({ ...none, left_out: 1 }))).toEqual([
+      '1 thing was left out: it named no line of your resume, held nothing, or went past the most that is kept.',
+    ])
     expect(notKept(writtenResumeWith({ replaced: 3, left_out: 2, headings_replaced: 1 }))).toEqual([
       '3 lines did not pass the check, so your own words are shown instead, and are marked.',
       '2 things were left out: each named no line of your resume, held nothing, or went past the most that is kept.',
