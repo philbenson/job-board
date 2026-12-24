@@ -328,9 +328,9 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it.each([
-    ['being written', gives({ running: true, left: 9 }), WRITING, '', 0],
+    ['being written', gives({ running: true, last_asked: 12, left: 9 }), WRITING, '', 0],
     ['written by then', written(), WRITTEN, '', 1],
-    ['failed by then', gives({ failure: 'rate-limited', left: 9 }), '', 'Your brief was not written. Anthropic is limiting requests on your key. Wait a minute.', 1],
+    ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. Anthropic is limiting requests on your key. Wait a minute.', 1],
     ['never asked for', gives(), '', 'Could not ask for your brief. Try again.', 0],
     ['out of reach', lost, '', 'Could not tell whether your brief is being written. Close this and open it again to see before you ask again.', 0],
   ])('looks before it says anything of an ask whose answer was lost: %s', async (_how, then, status, alert, ended) => {
@@ -341,6 +341,47 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Write it now/)
 
     expect(asked).toEqual(['GET 7/brief', 'POST 7/brief', 'GET 7/brief'])
+    expect(screen.getByRole('status')).toHaveTextContent(status)
+    expect(screen.getByRole('alert')).toHaveTextContent(alert)
+    expect(onEnded).toHaveBeenCalledTimes(ended)
+  })
+
+  it.each([
+    [
+      'never asked for, though one about another job was',
+      written({ left: 9 }),
+      '',
+      'Could not ask for your brief. Try again.',
+      0,
+    ],
+    [
+      'never asked for, though the row of one that failed has gone',
+      written({ last_asked: 11 }),
+      '',
+      'Could not ask for your brief. Try again.',
+      0,
+    ],
+    [
+      'written, as an older one came back to the day',
+      written({ brief: writtenBriefWith({ id: 13 }), left: 10 }),
+      WRITTEN,
+      '',
+      1,
+    ],
+    [
+      'failed as the one before it did',
+      written({ failure: 'declined', last_asked: 13 }),
+      '',
+      'Your brief was not written. The model declined to reply. The one below is from before.',
+      1,
+    ],
+  ])('looks at this job alone after the answer to asking again was lost: %s', async (_how, then, status, alert, ended) => {
+    stubBriefService({ read: [written({ left: 10 }), then], write: [lost] })
+    const { onEnded } = mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+
+    await press(/^Write it again/)
+
     expect(screen.getByRole('status')).toHaveTextContent(status)
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(onEnded).toHaveBeenCalledTimes(ended)
@@ -444,7 +485,7 @@ describe('a brief about a job, below its lead', () => {
 
     await press(`Throw away the brief about ${OF_HARBOUR}`)
     await press(/^Throw it away/)
-    expect(asked).toEqual(['GET 7/brief', 'DELETE 7/brief'])
+    expect(asked).toEqual(['GET 7/brief', 'DELETE 7/brief?brief=12'])
     expect(screen.getByRole('status')).toHaveTextContent('Your brief is thrown away.')
     expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
     expect(button(/^Write it now/)).toHaveFocus()
@@ -467,6 +508,77 @@ describe('a brief about a job, below its lead', () => {
     )
     expect(button(/^Throw it away/)).toHaveFocus()
     expect(job('Harbour Engineer')).toHaveTextContent('You would keep the harbour cranes running.')
+  })
+
+  it('throws away none but the brief it shows, and shows the newer one that stands', async () => {
+    const newer = 'A newer brief about this job was written since, so nothing was thrown away'
+    const { asked } = stubBriefService({
+      read: [
+        written(),
+        written({ brief: writtenBriefWith({ id: 13, job: ['You would also paint them.'] }) }),
+      ],
+      remove: [() => briefAnswer(409, { detail: newer }), thrownAway],
+    })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+
+    await press(/^Throw it away/)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(newer)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(job('Harbour Engineer')).toHaveTextContent('You would also paint them.')
+    expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
+    expect(screen.queryByRole('button', { name: /^Keep it/ })).not.toBeInTheDocument()
+    expect(button(`Throw away the brief about ${OF_HARBOUR}`)).toHaveFocus()
+
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+    await press(/^Throw it away/)
+    expect(asked.filter((request) => request.startsWith('DELETE'))).toEqual([
+      'DELETE 7/brief?brief=12',
+      'DELETE 7/brief?brief=13',
+    ])
+    expect(screen.getByRole('status')).toHaveTextContent('Your brief is thrown away.')
+  })
+
+  it('says that a newer brief stands when that one cannot be read', async () => {
+    const newer = 'A newer brief about this job was written since, so nothing was thrown away'
+    stubBriefService({
+      read: [written(), lost],
+      remove: [() => briefAnswer(409, { detail: newer })],
+    })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+
+    await press(/^Throw it away/)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(newer)
+    expect(button(`Throw away the brief about ${OF_HARBOUR}`)).toHaveFocus()
+  })
+
+  it('does not say again why the next was not written while it asks whether to throw this one away', async () => {
+    const failed = 'Your brief was not written. The model declined to reply. The one below is from before.'
+    stubBriefService({
+      read: [written({ failure: 'declined', last_asked: 13 })],
+      remove: [lost, thrownAway],
+    })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    expect(screen.getByRole('alert')).toHaveTextContent(failed)
+
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    await press(/^Keep it/)
+    expect(screen.getByRole('alert')).toHaveTextContent(failed)
+
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+    await press(/^Throw it away/)
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent(
+      'Could not tell whether that was thrown away. Try again: it is safe to press twice.',
+    )
+    await press(/^Throw it away/)
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
   it('copies the brief as text, and says so when it cannot', async () => {

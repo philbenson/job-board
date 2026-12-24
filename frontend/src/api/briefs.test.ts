@@ -37,6 +37,8 @@ describe('the routes of a brief', () => {
     ['a fit found somewhere else', { brief: { ...writtenBriefWith(), fits: [{ asked: 'Go', have: 'Go', words: 'Go', found_in: 'web' }] } }],
     ['a gap with nothing to say', { brief: { ...writtenBriefWith(), gaps: [{ asked: 'Go' }] } }],
     ['a question that is no text', { brief: { ...writtenBriefWith(), questions: [7] } }],
+    ['a brief of no number', { brief: { ...writtenBriefWith(), id: null } }],
+    ['a last one that is no number', { last_asked: '12' }],
     ['a brief of no day', { brief: { ...writtenBriefWith(), posting_read_at: null } }],
   ])('reads %s as no answer', async (_what, fields) => {
     const body = { ...briefOfJobWith(), ...fields } as BriefOfJob
@@ -69,17 +71,24 @@ describe('the routes of a brief', () => {
     expect(await fetchBrief(TOKEN, 7)).toEqual({ kind: 'refused', message: NOT_RATED })
   })
 
-  it('throws the brief of the job away', async () => {
+  it('throws the brief that it names away', async () => {
     const service = stubBriefService({ remove: [thrownAway] })
 
-    expect(await throwBriefAway(TOKEN, 7)).toBe('thrown-away')
-    expect(service.asked).toEqual(['DELETE 7/brief'])
+    expect(await throwBriefAway(TOKEN, 7, 12)).toBe('thrown-away')
+    expect(service.asked).toEqual(['DELETE 7/brief?brief=12'])
+  })
+
+  it('says why one was not thrown away', async () => {
+    const detail = 'A newer brief about this job was written since, so nothing was thrown away'
+    stubBriefService({ remove: [() => briefAnswer(409, { detail })] })
+
+    expect(await throwBriefAway(TOKEN, 7, 12)).toEqual({ kind: 'refused', message: detail })
   })
 
   it.each([
     ['reading', fetchBrief],
     ['asking for', writeBrief],
-    ['throwing away', throwBriefAway],
+    ['throwing away', (token: string, postingId: number) => throwBriefAway(token, postingId, 12)],
   ])('takes any other answer to %s one, and a request that failed, as none', async (_what, ask) => {
     const bad = [
       () => briefAnswer(500, { detail: 'Internal Server Error' }),

@@ -1,11 +1,12 @@
 import { vi } from 'vitest'
 import type { BriefOfJob, WrittenBrief } from '../api/briefs.ts'
 
-/** No brief about the job yet, with any field replaced. */
+/** No brief about the job yet, with any field replaced. One it is given is the last asked for. */
 export function briefOfJobWith(fields: Partial<BriefOfJob> = {}): BriefOfJob {
   return {
     brief: null,
     running: false,
+    last_asked: fields.brief?.id ?? null,
     failure: null,
     left: 10,
     a_day: 10,
@@ -17,6 +18,7 @@ export function briefOfJobWith(fields: Partial<BriefOfJob> = {}): BriefOfJob {
 /** A brief with one line of each kind, with any field replaced. */
 export function writtenBriefWith(fields: Partial<WrittenBrief> = {}): WrittenBrief {
   return {
+    id: 12,
     job: ['You would keep the harbour cranes running.'],
     fits: [
       {
@@ -52,7 +54,7 @@ type Reply = () => Promise<Response>
 /** A request that never answers. */
 export const never: Reply = () => new Promise<Response>(() => {})
 
-const BRIEF_ROUTE = /^\/api\/leads\/\d+\/brief$/
+const BRIEF_ROUTE = /^\/api\/leads\/\d+\/brief(\?brief=\d+)?$/
 
 /**
  * Stands in for the three routes of a brief, whichever job it is of. Each

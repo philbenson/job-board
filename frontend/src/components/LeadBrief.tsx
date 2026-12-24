@@ -46,7 +46,8 @@ const WHAT_IS_SENT =
  * The status and alert lines stay while the brief is open, empty when there is
  * nothing to say, so a screen reader hears each change of their words. So does
  * the button that has one written, held while one is, and it is where focus goes
- * when the brief is thrown away. That is asked about first: it was paid for.
+ * when the brief is thrown away. That is asked about first: it was paid for. The
+ * question is of the brief shown, so when a newer one stands by then it closes.
  */
 export function LeadBrief({
   lead,
@@ -123,19 +124,21 @@ export function LeadBrief({
     throwButton.current?.focus()
   }
 
-  async function throwAway(): Promise<void> {
-    if (await briefs.throwAway(id)) {
+  async function throwAway(shown: WrittenBrief): Promise<void> {
+    if (await briefs.throwAway(id, shown)) {
       flushSync(() => {
         setThrowing(false)
       })
       if (focusHere(area.current)) {
-        writeButton.current?.focus()
+        // The first is on the page only while there is a brief to throw away.
+        const next = throwButton.current ?? writeButton.current
+        next?.focus()
       }
     }
   }
 
   const writes = written === null ? 'Write it now' : 'Write it again'
-  const problem = brief?.problem || (held ? '' : whyNotWritten(of))
+  const problem = brief?.problem || (held || throwing ? '' : whyNotWritten(of))
   const fromBefore =
     brief?.problem === '' && problem !== '' && written !== null
       ? ' The one below is from before.'
@@ -213,7 +216,7 @@ export function LeadBrief({
               held={held}
               problem={problem}
               onYes={() => {
-                void throwAway()
+                void throwAway(written)
               }}
               onKeep={keep}
             />

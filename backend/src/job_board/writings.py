@@ -8,13 +8,16 @@ have two until the next is finished: the later one is read.
 
 Invariant: the day's limit counts all that were asked for. So one thrown away keeps its
 row, empty, and an empty row goes only as another is asked for, once it is a day old.
+
+Invariant: only a document the person has been shown is thrown away. So it is named by its
+number, which rises from one asked for to the next, and a later one is left as it is.
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, delete, func, insert, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
@@ -44,6 +47,7 @@ class Writing(Kind):
 class Document:
     """What was written, and of what."""
 
+    id: int
     posting_id: int  # the posting it was written from, of all its job's
     asked_at: datetime
     content: dict[str, Any]
@@ -56,7 +60,7 @@ class Standing:
     document: Document | None
     running: bool  # whether another is being written
     failure: InterviewFailure | None  # why the last one asked for was not written
-    asked_for: bool  # whether any row says that one was ever asked for
+    last_asked: int | None  # the last one's number, or None when no row says one was asked for
 
 
 async def write_down(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> int:
@@ -109,6 +113,7 @@ async def standing(
     last = (
         await session.execute(
             select(
+                LeadWriting.id,
                 LeadWriting.finished_at.is_(None).label("unfinished"),
                 LeadWriting.failure,
                 kind.died().label("died"),
@@ -119,10 +124,12 @@ async def standing(
         )
     ).one_or_none()
     if last is None:
-        return Standing(None, running=False, failure=None, asked_for=False)
+        return Standing(None, running=False, failure=None, last_asked=None)
     written = (
         await session.execute(
-            select(LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document)
+            select(
+                LeadWriting.id, LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document
+            )
             .where(about, LeadWriting.document.is_not(None))
             .order_by(LeadWriting.id.desc())
             .limit(1)
@@ -132,17 +139,36 @@ async def standing(
         None if written is None else Document(*written),
         running=last.unfinished and not last.died,
         failure="interrupted" if last.died else last.failure,
-        asked_for=True,
+        last_asked=last.id,
     )
 
 
-async def throw_away(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> None:
-    """Empties what was written about the posting's job; nothing to do when there is none.
+async def throw_away(
+    session: AsyncSession, kind: Writing, person_id: int, posting_id: int, writing_id: int
+) -> bool:
+    """Empties the one named, and any before it; False, with nothing changed, if a later stands.
 
-    One being written goes on, and is kept when it is finished. Whoever calls commits.
+    True too when there was nothing to do: it is gone already, or the number is of none that
+    the person has about the posting's job. Only those are looked at, so the answer says
+    nothing of whose another number is.
+
+    Why the next was not written goes too, or it would be said again of nothing at the next
+    read. One being written goes on, and is kept when it is finished. Whoever calls commits.
     """
+    about = kind.about(person_id, posting_id)
+    written = LeadWriting.document.is_not(None)
+    stands = await session.scalar(select(func.max(LeadWriting.id)).where(about, written))
+    if stands is None or stands != writing_id:
+        return stands is None or stands < writing_id
+    # By number, so that one finished since the look above is left standing.
+    named = and_(written, LeadWriting.id <= writing_id)
     await session.execute(
         update(LeadWriting)
-        .where(kind.about(person_id, posting_id), LeadWriting.document.is_not(None))
-        .values(document=None)
+        .where(about, or_(named, LeadWriting.failure.is_not(None), kind.died()))
+        .values(
+            document=None,
+            failure=None,
+            finished_at=func.coalesce(LeadWriting.finished_at, func.now()),
+        )
     )
+    return True

@@ -130,7 +130,7 @@ async def test_a_brief_is_written_in_one_request_from_the_three_texts_and_counte
 
     assert shown.brief is not None
     assert (shown.running, shown.failure) == (False, None)
-    kept = shown.brief.model_dump(exclude={"posting_read_at", "changed"})
+    kept = shown.brief.model_dump(exclude={"id", "posting_read_at", "changed"})
     assert kept == {
         **DRAFT,
         "fits": [

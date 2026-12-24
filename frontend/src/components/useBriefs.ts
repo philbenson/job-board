@@ -4,6 +4,7 @@ import {
   BRIEF_TIMEOUT_MS,
   type BriefOfJob,
   type BriefRead,
+  type WrittenBrief,
   fetchBrief,
   throwBriefAway,
   writeBrief,
@@ -71,7 +72,8 @@ export function whyNotWritten(of: BriefOfJob | null): string {
  * ended while the list was on the page, however it ended.
  *
  * An ask whose answer was lost is followed by a read before anything is said of
- * it: asked twice, it is paid for twice.
+ * it: asked twice, it is paid for twice. So is one the service refused, since
+ * what is shown may be behind what another tab did.
  */
 export function useBriefs(listed: number[], onEnded: () => void) {
   const { getToken } = useAuth()
@@ -135,6 +137,18 @@ export function useBriefs(listed: number[], onEnded: () => void) {
       (token, requestSignal) => fetchBrief(token, id, requestSignal),
       'unavailable',
     )
+  }
+
+  /** Says why the service would not do as it was asked, by the brief as it stands. */
+  async function refused(id: number, message: string, signal: AbortSignal): Promise<void> {
+    const stands = await read(id, signal)
+    if (stands === 'aborted') {
+      return
+    }
+    if (stands !== 'unavailable' && stands.kind === 'brief') {
+      show(id, stands.of)
+    }
+    tell(id, null, message)
   }
 
   const beingWritten = (): number[] =>
@@ -202,7 +216,11 @@ export function useBriefs(listed: number[], onEnded: () => void) {
 
   /** Has a brief about the job written, in place of the one there is once it is done. */
   async function write(id: number): Promise<void> {
-    const before = newest.current.get(id)?.of ?? null
+    const before = newest.current.get(id)?.of
+    if (!before) {
+      // Not read yet: were the answer lost, nothing would tell whether it was asked for.
+      return
+    }
     const signal = newRequest(id)
     change(id, { doing: 'asking', said: null, problem: '' })
     const outcome = await withToken(
@@ -219,12 +237,7 @@ export function useBriefs(listed: number[], onEnded: () => void) {
     if (now === 'unavailable') {
       tell(id, null, NOT_KNOWN)
     } else if (now.kind === 'refused') {
-      tell(id, null, now.message)
-      // Another tab may have asked for one.
-      const stands = await read(id, signal)
-      if (typeof stands === 'object' && stands.kind === 'brief') {
-        show(id, stands.of)
-      }
+      await refused(id, now.message, signal)
     } else if (outcome === 'unavailable' && !wasAsked(now.of, before)) {
       show(id, now.of)
       tell(id, null, NOT_ASKED)
@@ -236,15 +249,19 @@ export function useBriefs(listed: number[], onEnded: () => void) {
     }
   }
 
-  /** Throws a job's brief away for good, and resolves to whether it is known to be gone. */
-  async function throwAway(id: number): Promise<boolean> {
+  /**
+   * Throws a job's brief away for good, and never one written since, which is
+   * shown in its place. Resolves to whether that settled it: one that may still
+   * be there is worth asking for again.
+   */
+  async function throwAway(id: number, brief: WrittenBrief): Promise<boolean> {
     const signal = newRequest(id)
     change(id, { doing: 'throwing', said: null, problem: '' })
     const outcome = await withToken(
       getToken,
       BRIEF_TIMEOUT_MS,
       signal,
-      (token, requestSignal) => throwBriefAway(token, id, requestSignal),
+      (token, requestSignal) => throwBriefAway(token, id, brief.id, requestSignal),
       'unavailable',
     )
     if (outcome === 'aborted') {
@@ -253,6 +270,10 @@ export function useBriefs(listed: number[], onEnded: () => void) {
     if (outcome === 'unavailable') {
       tell(id, null, NOT_THROWN)
       return false
+    }
+    if (outcome !== 'thrown-away') {
+      await refused(id, outcome.message, signal)
+      return true
     }
     const { of } = newest.current.get(id) ?? { of: null }
     change(id, { of: of && { ...of, brief: null, failure: null } })
@@ -293,7 +314,11 @@ export function joined(...said: (string | false)[]): string {
   return said.filter(Boolean).join(' ')
 }
 
-/** Whether one whose answer was lost was asked for all the same: it counts by then. */
-function wasAsked(now: BriefOfJob, before: BriefOfJob | null): boolean {
-  return now.running || before === null || now.left < before.left
+/**
+ * Whether one whose answer was lost was asked for all the same. Told by the last
+ * asked for about this job, whatever became of it: how many are left changes with
+ * another job's brief too, and as an old one comes back to the day.
+ */
+function wasAsked(now: BriefOfJob, before: BriefOfJob): boolean {
+  return (now.last_asked ?? 0) > (before.last_asked ?? 0)
 }

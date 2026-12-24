@@ -52,6 +52,7 @@ class AskedBrief(Taken):
 class WrittenBrief(Brief):
     """A brief as its person reads it."""
 
+    id: int = Field(description="Which brief it is, named to throw it away.")
     posting_read_at: datetime = Field(
         description="When the posting was read for it, which is all it says of the company."
     )
@@ -63,6 +64,10 @@ class BriefOfJob(BaseModel):
 
     brief: WrittenBrief | None = Field(description="The last one written, until the next is.")
     running: bool = Field(description="Whether another is being written.")
+    last_asked: int | None = Field(
+        description="The number of the last one asked for, whatever became of it. A higher one "
+        "than before says that another was asked for since."
+    )
     failure: InterviewFailure | None = Field(
         description="Why the last one asked for was not written; the one before it stays."
     )
@@ -114,6 +119,7 @@ async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
     return WrittenBrief.model_validate(
         {
             **document.content,
+            "id": document.id,
             "posting_read_at": document.asked_at,
             "changed": _digest(now) != document.content["posting_digest"],
         }
@@ -123,7 +129,7 @@ async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
 async def brief_of(session: AsyncSession, person_id: int, posting_id: int) -> BriefOfJob | None:
     """What the person has about the posting's job, or None when it is no lead of theirs."""
     found = await standing(session, BRIEFS, person_id, posting_id)
-    if not found.asked_for:
+    if found.last_asked is None:
         rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
         if await session.scalar(rated) is None:
             return None
@@ -131,6 +137,7 @@ async def brief_of(session: AsyncSession, person_id: int, posting_id: int) -> Br
     return BriefOfJob(
         brief=None if found.document is None else await _as_shown(session, found.document),
         running=found.running,
+        last_asked=found.last_asked,
         failure=found.failure,
         left=left.count,
         a_day=BRIEFS_A_DAY,

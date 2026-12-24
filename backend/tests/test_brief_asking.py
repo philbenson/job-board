@@ -64,6 +64,13 @@ async def of_job(sessions: Sessions, reader: Reader, posting: int) -> BriefOfJob
     return shown
 
 
+async def threw_away(sessions: Sessions, reader: Reader, posting: int, brief: int) -> bool:
+    async with sessions() as session:
+        done = await throw_away(session, BRIEFS, reader.id, posting, brief)
+        await session.commit()
+    return done
+
+
 async def write(sessions: Sessions, reader: Reader, posting: int, says: str) -> int:
     """Asks for a brief whose job reads ``says``, and ends it with that."""
     asked = await take(sessions, reader, posting)
@@ -266,10 +273,8 @@ async def test_the_days_limit_counts_what_failed_and_what_was_thrown_away(
     asked_for(planted, reader, job, seconds_ago=A_DAY - 3600)
     for number in range(BRIEFS_A_DAY - 2):
         asked_for(planted, reader, job, seconds_ago=600 - number, failure="declined")
-    await write(sessions, reader, job, "The last.")
-    async with sessions() as session:
-        await throw_away(session, BRIEFS, reader.id, job)
-        await session.commit()
+    last = await write(sessions, reader, job, "The last.")
+    assert await threw_away(sessions, reader, job, last)
 
     now = await of_job(sessions, reader, job)
     assert (now.brief, now.left) == (None, 0)
@@ -293,9 +298,7 @@ async def test_a_brief_thrown_away_is_gone_from_every_board_and_no_other_is(
     kept = asked_for(planted, reader, another, seconds_ago=60)
     theirs = asked_for(planted, neighbour, here, seconds_ago=60)
 
-    async with sessions() as session:
-        await throw_away(session, BRIEFS, reader.id, there)
-        await session.commit()
+    assert await threw_away(sessions, reader, there, mine)
 
     assert brief_rows(planted, reader) == [
         (mine, here, None, True, None),
@@ -304,6 +307,113 @@ async def test_a_brief_thrown_away_is_gone_from_every_board_and_no_other_is(
     assert brief_rows(planted, neighbour) == [(theirs, here, EARLIER, True, None)]
     shown = await of_job(sessions, reader, here)
     assert (shown.brief, shown.running, shown.failure) == (None, False, None)
+
+
+async def test_only_the_brief_named_is_thrown_away_and_never_a_later_one(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    job, another = (lead(planted, reader, title=title) for title in ("One", "Another"))
+    first = await write(sessions, reader, job, "The first.")
+    of_another = await write(sessions, reader, another, "Another's.")
+    second = await write(sessions, reader, job, "The second.")
+    stands = brief_rows(planted, reader)
+
+    assert not await threw_away(sessions, reader, job, first)
+    # A number that is of no brief of the job: said as of one that has gone, by the job's own alone.
+    assert not await threw_away(sessions, reader, job, of_another)
+    assert await threw_away(sessions, reader, another, second)
+    assert await threw_away(sessions, reader, job, second + 1)
+    assert brief_rows(planted, reader) == stands
+
+    for _ in range(2):  # the second finds nothing left to do, and says the same
+        assert await threw_away(sessions, reader, job, second)
+    assert brief_rows(planted, reader) == [
+        (first, job, None, True, None),
+        (of_another, another, "Another's.", True, None),
+        (second, job, None, True, None),
+    ]
+
+
+async def test_of_two_jobs_that_became_one_both_briefs_go_with_the_one_that_is_shown(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    one = lead(planted, reader, title="One", source="greenhouse")
+    two = lead(planted, reader, title="Two", source="lever", board="other")
+    await write(sessions, reader, one, "The first.")
+    second = await write(sessions, reader, two, "The second.")
+    planted.change(two, title="One")
+    shown = await of_job(sessions, reader, one)
+    assert shown.brief is not None
+    assert (shown.brief.id, shown.brief.job) == (second, ["The second."])
+
+    assert await threw_away(sessions, reader, one, second)
+
+    assert (await of_job(sessions, reader, one)).brief is None
+
+
+@pytest.mark.parametrize("died", [False, True])
+async def test_why_the_next_was_not_written_goes_with_the_brief_thrown_away_and_it_still_counts(
+    planted: Planted, sessions: Sessions, reader: Reader, died: bool
+) -> None:
+    job, another = (lead(planted, reader, title=title) for title in ("One", "Another"))
+    asked_for(planted, reader, another, seconds_ago=STALE + 90, failure="declined")
+    first = asked_for(planted, reader, job, seconds_ago=STALE + 60)
+    asked_for(
+        planted,
+        reader,
+        job,
+        seconds_ago=STALE,
+        failure=None if died else "declined",
+        finished=not died,
+    )
+    failure = "interrupted" if died else "declined"
+    assert (await of_job(sessions, reader, job)).failure == failure
+
+    assert await threw_away(sessions, reader, job, first)
+
+    now = await of_job(sessions, reader, job)
+    assert (now.brief, now.running, now.failure) == (None, False, None)
+    assert now.left == BRIEFS_A_DAY - 3
+    assert (await of_job(sessions, reader, another)).failure == "declined"
+
+
+async def test_a_brief_being_written_goes_on_as_the_one_before_it_is_thrown_away(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    job = lead(planted, reader)
+    first = await write(sessions, reader, job, "The first.")
+    second = await take(sessions, reader, job)
+
+    assert await threw_away(sessions, reader, job, first)
+
+    now = await of_job(sessions, reader, job)
+    assert (now.brief, now.running) == (None, True)
+    ended = Brief.model_validate({**DRAFT, "fits": [], "job": ["The second."], "dropped": 0})
+    assert await end_brief(sessions, second, ended)
+    assert (await of_job(sessions, reader, job)).brief is not None
+
+
+async def test_the_last_asked_for_is_told_by_its_number_whatever_became_of_it(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    job, another = (lead(planted, reader, title=title) for title in ("One", "Another"))
+    assert (await of_job(sessions, reader, job)).last_asked is None
+
+    first = await write(sessions, reader, job, "The first.")
+    await write(sessions, reader, another, "Another's.")
+    shown = await of_job(sessions, reader, job)
+    assert shown.brief is not None
+    assert (shown.brief.id, shown.last_asked) == (first, first)
+
+    second = await take(sessions, reader, job)
+    for _ in range(2):  # while it is being written, and once it has failed
+        shown = await of_job(sessions, reader, job)
+        assert shown.brief is not None
+        assert (shown.brief.id, shown.last_asked) == (first, second.id)
+        await end(sessions, BRIEFS, second.id, failure="cut-off")
+
+    await threw_away(sessions, reader, job, first)
+    assert (await of_job(sessions, reader, job)).last_asked == second.id
 
 
 @pytest.mark.parametrize(

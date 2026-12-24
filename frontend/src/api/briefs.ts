@@ -15,6 +15,9 @@ export type WrittenBrief = NonNullable<BriefOfJob['brief']>
 
 type Got = { kind: 'brief'; of: BriefOfJob }
 
+/** What throwing a brief away came to; refused, a newer one stands in its place. */
+export type ThrownAway = 'thrown-away' | Refused | Failure
+
 /** The service did not do as it was asked, with the sentence to show for it. */
 type Refused = { kind: 'refused'; message: string }
 
@@ -32,6 +35,7 @@ export const BRIEF_TIMEOUT_MS = 5_000
 const NOT_RATED = 'This job is no longer among those rated for you.'
 
 const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
+const isNumber = wholeFrom(1, Number.MAX_SAFE_INTEGER)
 
 const listOf =
   (check: Check): Check =>
@@ -51,6 +55,7 @@ const GAP_FIELDS: Record<keyof WrittenBrief['gaps'][number], Check> = {
 }
 
 const WRITTEN_FIELDS: Record<keyof WrittenBrief, Check> = {
+  id: isNumber,
   job: listOf(isText),
   fits: listOf((value) => passes(value, FIT_FIELDS)),
   gaps: listOf((value) => passes(value, GAP_FIELDS)),
@@ -64,6 +69,7 @@ const WRITTEN_FIELDS: Record<keyof WrittenBrief, Check> = {
 const BRIEF_FIELDS: Record<keyof BriefOfJob, Check> = {
   brief: orNull((value) => passes(value, WRITTEN_FIELDS)),
   running: isYesOrNo,
+  last_asked: orNull(isNumber),
   // One this page does not know means it is older than the service, and only a
   // reload brings the newer, so the whole body reads as no answer.
   failure: orNull(isFailureCode),
@@ -100,15 +106,23 @@ export function writeBrief(
   return ask(token, postingId, 'POST', signal)
 }
 
-/** Throws the brief about a job away, which is safe to ask for twice. Never rejects. */
+/**
+ * Throws away the brief about a job that `briefId` names, which is safe to ask
+ * for twice. Resolves to the sentence to show when a newer one stands, which is
+ * left as it is. Never rejects.
+ */
 export function throwBriefAway(
   token: string,
   postingId: number,
+  briefId: number,
   signal?: AbortSignal,
-): Promise<'thrown-away' | Failure> {
+): Promise<ThrownAway> {
   return askWithin(BRIEF_TIMEOUT_MS, signal, async (requestSignal) => {
-    const response = await request(token, postingId, 'DELETE', requestSignal)
-    return response.status === THROWN_AWAY ? 'thrown-away' : 'unavailable'
+    const response = await request(token, `${postingId}/brief?brief=${briefId}`, 'DELETE', requestSignal)
+    if (response.status === THROWN_AWAY) {
+      return 'thrown-away'
+    }
+    return refusalOr(response.status, await response.json())
   })
 }
 
@@ -125,25 +139,29 @@ function ask(
   signal: AbortSignal | undefined,
 ): Promise<BriefRead> {
   return askWithin(BRIEF_TIMEOUT_MS, signal, async (requestSignal): Promise<Got | Refused | 'unavailable'> => {
-    const response = await request(token, postingId, method, requestSignal)
+    const response = await request(token, `${postingId}/brief`, method, requestSignal)
     const body: unknown = await response.json()
     if (response.status === DONE[method]) {
       return passes(body, BRIEF_FIELDS) ? { kind: 'brief', of: body as BriefOfJob } : 'unavailable'
     }
-    const message = isNoSuchLead(response.status, body)
-      ? NOT_RATED
-      : refusedSentence(response.status, body)
-    return message === null ? 'unavailable' : { kind: 'refused', message }
+    return isNoSuchLead(response.status, body)
+      ? { kind: 'refused', message: NOT_RATED }
+      : refusalOr(response.status, body)
   })
+}
+
+function refusalOr(status: number, body: unknown): Refused | 'unavailable' {
+  const message = refusedSentence(status, body)
+  return message === null ? 'unavailable' : { kind: 'refused', message }
 }
 
 function request(
   token: string,
-  postingId: number,
+  path: string,
   method: string,
   signal: AbortSignal,
 ): Promise<Response> {
-  return fetch(`/api/leads/${postingId}/brief`, {
+  return fetch(`/api/leads/${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}` },
     signal,

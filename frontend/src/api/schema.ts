@@ -24,7 +24,7 @@ export interface paths {
         post: operations["ask_for_brief_leads__posting_id__brief_post"];
         /**
          * Throw Brief Away
-         * @description Throw away the brief about the job, for good; the same answer when there is none.
+         * @description Throw away the brief named, for good; the same answer when it is gone already.
          */
         delete: operations["throw_brief_away_leads__posting_id__brief_delete"];
         options?: never;
@@ -825,6 +825,11 @@ export interface components {
              * @description Whether another is being written.
              */
             running: boolean;
+            /**
+             * Last Asked
+             * @description The number of the last one asked for, whatever became of it. A higher one than before says that another was asked for since.
+             */
+            last_asked: number | null;
             /**
              * Failure
              * @description Why the last one asked for was not written; the one before it stays.
@@ -1951,6 +1956,11 @@ export interface components {
              */
             dropped: number;
             /**
+             * Id
+             * @description Which brief it is, named to throw it away.
+             */
+            id: number;
+            /**
              * Posting Read At
              * Format: date-time
              * @description When the posting was read for it, which is all it says of the company.
@@ -2089,7 +2099,10 @@ export interface operations {
     };
     throw_brief_away_leads__posting_id__brief_delete: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Which one, by its id. */
+                brief: number;
+            };
             header?: never;
             path: {
                 posting_id: number;
@@ -2107,6 +2120,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description A newer brief about the job stands */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

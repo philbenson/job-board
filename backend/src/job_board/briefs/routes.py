@@ -6,12 +6,14 @@ of theirs still being written, and with one left of the day's. Its run starts on
 is committed.
 
 A brief is of its job on every board, so whichever posting of it the path names, the
-answer is the same. Nothing here logs one, and a refusal quotes nothing of it.
+answer is the same. It is thrown away by its own number as well, since a page left open
+may show one that was written again since. Nothing here logs a brief, and a refusal
+quotes nothing of it.
 """
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.asking import (
@@ -25,7 +27,7 @@ from job_board.briefs.limits import BRIEFS_A_DAY
 from job_board.briefs.runs import write_brief
 from job_board.database import get_session
 from job_board.late_writes import DATA_DELETED
-from job_board.marks.routes import NO_SUCH_LEAD, PostingId
+from job_board.marks.routes import LARGEST_ID, NO_SUCH_LEAD, PostingId
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.on_request.refusals import Refusals, refused_as
@@ -44,6 +46,7 @@ REFUSALS = Refusals(
     none_left=f"You have asked for {BRIEFS_A_DAY} briefs in the last 24 hours, the most you "
     "can. You can ask for the next in",
 )
+LATER_STANDS = "A newer brief about this job was written since, so nothing was thrown away"
 NOT_A_LEAD: dict[int | str, dict[str, Any]] = {
     404: {"model": Refused, "description": "No such lead"}
 }
@@ -120,14 +123,19 @@ async def read_brief(
 @router.delete(
     "/leads/{posting_id}/brief",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=SIGN_IN_REQUIRED,
+    responses={
+        **SIGN_IN_REQUIRED,
+        409: {"model": Refused, "description": "A newer brief about the job stands"},
+    },
 )
 async def throw_brief_away(
     posting_id: PostingId,
+    brief: Annotated[int, Query(ge=1, le=LARGEST_ID, description="Which one, by its id.")],
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
-    """Throw away the brief about the job, for good; the same answer when there is none."""
-    await throw_away(session, BRIEFS, person.id, posting_id)
+    """Throw away the brief named, for good; the same answer when it is gone already."""
+    if not await throw_away(session, BRIEFS, person.id, posting_id, brief):
+        raise HTTPException(status.HTTP_409_CONFLICT, LATER_STANDS)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

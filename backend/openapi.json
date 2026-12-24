@@ -158,7 +158,7 @@
       },
       "delete": {
         "summary": "Throw Brief Away",
-        "description": "Throw away the brief about the job, for good; the same answer when there is none.",
+        "description": "Throw away the brief named, for good; the same answer when it is gone already.",
         "operationId": "throw_brief_away_leads__posting_id__brief_delete",
         "security": [
           {
@@ -176,6 +176,19 @@
               "minimum": 1,
               "title": "Posting Id"
             }
+          },
+          {
+            "name": "brief",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "description": "Which one, by its id.",
+              "title": "Brief"
+            },
+            "description": "Which one, by its id."
           }
         ],
         "responses": {
@@ -184,6 +197,16 @@
           },
           "401": {
             "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A newer brief about the job stands",
             "content": {
               "application/json": {
                 "schema": {
@@ -3143,6 +3166,18 @@
             "title": "Running",
             "description": "Whether another is being written."
           },
+          "last_asked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Asked",
+            "description": "The number of the last one asked for, whatever became of it. A higher one than before says that another was asked for since."
+          },
           "failure": {
             "anyOf": [
               {
@@ -3201,6 +3236,7 @@
         "required": [
           "brief",
           "running",
+          "last_asked",
           "failure",
           "left",
           "a_day",
@@ -5905,6 +5941,11 @@
             "title": "Dropped",
             "description": "How many fits were left out, each because the words it was said to rest on were not found in the resume or among the skills in the profile, or because it was too long or lacked a part."
           },
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Which brief it is, named to throw it away."
+          },
           "posting_read_at": {
             "type": "string",
             "format": "date-time",
@@ -5925,6 +5966,7 @@
           "questions",
           "not_said",
           "dropped",
+          "id",
           "posting_read_at",
           "changed"
         ],
