@@ -25,7 +25,12 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
     assert response.status_code == 200
     answer = response.json()
     a_day = {name: most for name, most in answer.items() if name != "providers"}
-    assert a_day == {"ratings_a_day": 100, "questions_a_day": 20, "briefs_a_day": 10}
+    assert a_day == {
+        "ratings_a_day": 100,
+        "questions_a_day": 20,
+        "briefs_a_day": 10,
+        "tailored_resumes_a_day": 10,
+    }
     assert [provider["code"] for provider in answer["providers"]] == [
         "anthropic",
         "openai",

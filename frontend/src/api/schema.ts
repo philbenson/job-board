@@ -1341,6 +1341,16 @@ export interface components {
              */
             longest_brief: number;
             /**
+             * Tailored Resume
+             * @description US cents, an estimate, as most tailored resumes are.
+             */
+            tailored_resume: number;
+            /**
+             * Longest Tailored Resume
+             * @description US cents, an estimate.
+             */
+            longest_tailored_resume: number;
+            /**
              * Longest Day
              * @description US cents, an estimate of a day's ratings with everything at its longest.
              */
@@ -1807,6 +1817,8 @@ export interface components {
             questions_a_day: number;
             /** Briefs A Day */
             briefs_a_day: number;
+            /** Tailored Resumes A Day */
+            tailored_resumes_a_day: number;
         };
         /** QuestionToAsk */
         QuestionToAsk: {

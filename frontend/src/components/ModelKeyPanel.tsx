@@ -425,7 +425,7 @@ function stoppedSentence(failure: KeyFailure, { name }: ModelProvider): string {
 // counts ratings: a request that got no answer is outside it and may be billed
 // too, so this promises neither a number of requests nor an amount of money.
 function dailyLimit(ratings: number, { name }: ModelProvider): string {
-  return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads and the briefs you ask for.`
+  return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`
 }
 
 function savedLine(saved: SavedModelKeyBody, { name }: ModelProvider): string {

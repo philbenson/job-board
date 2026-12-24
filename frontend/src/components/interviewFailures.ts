@@ -3,9 +3,9 @@ import type { ModelProvider } from '../api/modelProviders.ts'
 
 /**
  * What the alert line says when the interviewer's last turn failed, or the last
- * question about the leads or a brief about one, by the code the backend gives:
- * so none names the interviewer. Keyed by the generated union, so a code the
- * backend adds fails the type check until it has its sentence. The interview
+ * question about the leads, brief or tailored resume, by the code the backend
+ * gives: so none names the interviewer. Keyed by the generated union, so a code
+ * the backend adds fails the type check until it has its sentence. The interview
  * offers Try again for each: where the key is the problem, the retry's own
  * refusal says so.
  *

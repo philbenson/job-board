@@ -27,6 +27,8 @@ export const ANTHROPIC: ModelProvider = {
     longest_question: 100,
     brief: 10,
     longest_brief: 27,
+    tailored_resume: 13,
+    longest_tailored_resume: 28,
     longest_day: 2_122,
   },
 }
@@ -57,6 +59,8 @@ export const OPENAI: ModelProvider = {
     longest_question: 42,
     brief: 4,
     longest_brief: 12,
+    tailored_resume: 6,
+    longest_tailored_resume: 16,
     longest_day: 880,
   },
 }
@@ -81,6 +85,8 @@ export const GOOGLE: ModelProvider = {
     longest_question: 66,
     brief: 7,
     longest_brief: 18,
+    tailored_resume: 9,
+    longest_tailored_resume: 21,
     longest_day: 1_225,
   },
 }
@@ -91,6 +97,7 @@ export const OFFERED: ModelProvidersBody = {
   ratings_a_day: 100,
   questions_a_day: 20,
   briefs_a_day: 10,
+  tailored_resumes_a_day: 10,
 }
 
 /** The service's answer of what is offered, which a test of anything else leaves as it is. */

@@ -16,6 +16,8 @@ from job_board.questions.tools import TOOLS as QUESTION_TOOLS
 from job_board.scoring.model import Rating
 from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
+from job_board.tailoring.draft import Draft as ResumeDraft
+from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 from job_board.usage.estimates import estimates
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
@@ -117,6 +119,24 @@ def test_a_brief_is_one_request_with_the_posting_the_profile_and_the_resume(
 
 
 @EACH_PROVIDER
+def test_a_tailored_resume_is_one_request_with_the_posting_and_the_resume(
+    provider: Provider,
+) -> None:
+    def tailored(resume: int, reply_tokens: int) -> Decimal:
+        bill = Bill(provider)
+        opening = bill.tokens(TAILORING_INSTRUCTIONS, ResumeDraft.model_json_schema())
+        bill.opening(opening, sent_before=False)
+        for text in (resume, MAX_POSTING_TEXT_CHARACTERS):
+            bill.reads(bill.tokens(text))
+        bill.writes(reply_tokens)
+        return bill.cents
+
+    figures = estimates(provider)
+    assert figures.tailored_resume == pytest.approx(tailored(7_500, 5_000))
+    assert figures.longest_tailored_resume == pytest.approx(tailored(15_000, 12_000))
+
+
+@EACH_PROVIDER
 def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
     provider: Provider,
 ) -> None:
@@ -133,9 +153,9 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 @pytest.mark.parametrize(
     ("code", "cents"),
     [
-        ("anthropic", (330, 190, 8, 100, 10, 27, 2_120)),
-        ("openai", (143, 82, 3, 42, 5, 12, 880)),
-        ("google", (260, 140, 5, 66, 7, 18, 1_225)),
+        ("anthropic", (330, 190, 8, 100, 10, 27, 13, 28, 2_120)),
+        ("openai", (143, 82, 3, 42, 5, 12, 6, 13, 880)),
+        ("google", (260, 140, 5, 66, 7, 18, 9, 20, 1_225)),
     ],
 )
 def test_they_are_about_what_they_were_by_hand(code: str, cents: tuple[int, ...]) -> None:
@@ -148,5 +168,7 @@ def test_they_are_about_what_they_were_by_hand(code: str, cents: tuple[int, ...]
         figures.longest_question,
         figures.brief,
         figures.longest_brief,
+        figures.tailored_resume,
+        figures.longest_tailored_resume,
         figures.longest_day,
     ) == pytest.approx(cents, rel=0.1, abs=1)

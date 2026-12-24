@@ -15,6 +15,7 @@ from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import Provider, ProviderCode
 from job_board.questions.limits import QUESTIONS_A_DAY
 from job_board.scoring.daily_limit import DAILY_LIMIT
+from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.usage.estimates import Estimates, estimates
 
 Cents = Annotated[int, Field(ge=0, description="US cents, an estimate.")]
@@ -36,6 +37,10 @@ class LikelyCosts(BaseModel):
     longest_question: Cents
     brief: Cents = Field(description="US cents, an estimate, as most briefs are.")
     longest_brief: Cents
+    tailored_resume: Cents = Field(
+        description="US cents, an estimate, as most tailored resumes are."
+    )
+    longest_tailored_resume: Cents
     longest_day: Cents = Field(
         description="US cents, an estimate of a day's ratings with everything at its longest."
     )
@@ -61,6 +66,7 @@ class ProvidersToChoose(BaseModel):
     ratings_a_day: int
     questions_a_day: int
     briefs_a_day: int
+    tailored_resumes_a_day: int
 
 
 router = APIRouter()
@@ -76,6 +82,7 @@ async def read_model_providers(
         ratings_a_day=DAILY_LIMIT,
         questions_a_day=QUESTIONS_A_DAY,
         briefs_a_day=BRIEFS_A_DAY,
+        tailored_resumes_a_day=RESUMES_A_DAY,
     )
 
 
