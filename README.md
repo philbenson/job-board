@@ -35,6 +35,8 @@ Deleting a person's data takes it out of the database and the bucket as they sta
 - Old versions of the files, if the bucket is set to keep them. Leave that setting off: the service deletes only the current file.
 - The service's log, whose lines name a person by a number alone.
 
+The service makes a person's row at their next request. A page left open in another tab can bring a row back that way, holding only the name Clerk knows their sign-in by.
+
 ## Running it
 
 You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.astral.sh/uv/); uv installs Python 3.14 if you do not have it.

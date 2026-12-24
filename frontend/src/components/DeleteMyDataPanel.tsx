@@ -9,8 +9,8 @@ import { Confirm } from './Confirm.tsx'
 // so the question warns of it always.
 const QUESTION =
   'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
-const LOST =
-  'No answer came back, so your data may have been deleted or not. ' +
+const NOT_SAID =
+  'The service did not say that it was done, so your data may have been deleted or not. ' +
   'Pressing “Delete everything” again is safe, and finishes it.'
 
 /** Whether the question is asked, what became of the last try, and whether one is out. */
@@ -69,7 +69,7 @@ export function DeleteMyDataPanel({
       onDeleted()
       return
     }
-    const problem = deletion === 'unavailable' ? LOST : `${deletion.notDeleted}.`
+    const problem = deletion === 'unavailable' ? NOT_SAID : `${deletion.notDeleted}.`
     setShown({ kind: 'asking', problem })
   }
 

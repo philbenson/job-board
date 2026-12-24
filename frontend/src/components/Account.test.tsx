@@ -498,7 +498,9 @@ describe('Account', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
     service.mockClear()
     await service.answer(500)
-    expect(screen.getByRole('alert')).toHaveTextContent('may have been deleted')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The service did not say that it was done, so your data may have been deleted or not\./,
+    )
     await comesBackLater()
     expect(asked(service)).toEqual([])
 
