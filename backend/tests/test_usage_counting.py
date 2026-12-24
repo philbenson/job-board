@@ -8,6 +8,7 @@ import asyncio
 import logging
 import re
 import secrets
+import time
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from canned_anthropic import canned_anthropic, error, message
 from langchain_core.messages import AIMessage
 from resume_service import run
 from scripted_model import scripted
+from silent_database import database_that_can_fall_silent
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from usage_rows import KINDS, METADATA, REPORTED, counted_for, of_calls, reporting
@@ -69,6 +71,25 @@ async def ask(sessions: Sessions, person: int) -> str:
     async with counted(sessions, person, "scoring", MODEL):
         reply = await model.ainvoke("Rate this.")
     return reply.text
+
+
+def given_up(person: int) -> str:
+    return (
+        f"person {person}: what a request for scoring came to may be missing from the counts: "
+        "TimeoutError"
+    )
+
+
+async def what_was_left_ends() -> None:
+    """Returns once no other task runs, so a write that was given up has done all it will.
+
+    None may end in a failure of its own: a closing event loop logs each one it
+    finds, with its text.
+    """
+    async with asyncio.timeout(10):
+        while others := asyncio.all_tasks() - {asyncio.current_task()}:
+            ended, _ = await asyncio.wait(others)
+            assert not [one for one in ended if not one.cancelled() and one.exception()]
 
 
 @pytest.mark.parametrize(
@@ -178,7 +199,8 @@ async def test_a_count_that_cannot_be_written_is_one_warning_by_kind_and_the_wor
     [line] = [record for record in caplog.records if record.name.startswith(LOGGER_NAME)]
     assert line.levelno == logging.WARNING
     assert line.getMessage() == (
-        "person 7: could not count what a request for scoring came to: OperationalError"
+        "person 7: what a request for scoring came to may be missing from the counts: "
+        "OperationalError"
     )
     assert SAID not in caplog.text
 
@@ -196,10 +218,42 @@ async def test_a_count_the_database_holds_up_is_given_up_in_time(
         holder.execute(text("SELECT 1 FROM model_usage FOR UPDATE"))
         async with asyncio.timeout(5):
             assert await ask(sessions, person) == SAID
+    await what_was_left_ends()  # the lock is gone, so nothing would hold the write up now
 
-    assert caplog.messages == [
-        f"person {person}: could not count what a request for scoring came to: TimeoutError"
-    ]
+    assert caplog.messages == [given_up(person)]
+    assert counted_for(migrated_database_url, person) == {("scoring", MODEL): of_calls(1)}
+
+
+@pytest.mark.parametrize("cancelled", [False, True], ids=["left alone", "cancelled meanwhile"])
+async def test_a_silent_database_holds_the_caller_up_for_the_limit_and_no_longer(
+    migrated_database_url: str,
+    person: int,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    cancelled: bool,
+) -> None:
+    monkeypatch.setattr(counting, "WRITE_SECONDS", 1.0)
+    async with database_that_can_fall_silent(migrated_database_url) as database:
+        engine = make_engine(database.url)
+        sessions = make_sessionmaker(engine)
+        await ask(sessions, person)  # so the next count takes a connection that has answered
+        database.fall_silent()
+        started = time.monotonic()
+        asking = asyncio.create_task(ask(sessions, person))
+        if cancelled:
+            await asyncio.sleep(0.9)
+            asking.cancel()
+        [end] = await asyncio.gather(asking, return_exceptions=True)
+        waited = time.monotonic() - started
+    await what_was_left_ends()
+    await engine.dispose()
+
+    assert waited < 1.7  # a cancelled caller waits out what is left of the limit, not a new one
+    assert isinstance(end, asyncio.CancelledError) if cancelled else end == SAID
+    # The driver says for itself that it gave the connection up.
+    assert [
+        record.getMessage() for record in caplog.records if record.name.split(".")[0] != "psycopg"
+    ] == [given_up(person)]
     assert counted_for(migrated_database_url, person) == {("scoring", MODEL): of_calls(1)}
 
 
@@ -230,6 +284,7 @@ async def test_a_caller_cancelled_as_the_count_is_written_is_cancelled_once_it_i
         holder.rollback()
         with pytest.raises(asyncio.CancelledError):
             await asking
+    await what_was_left_ends()
 
     assert counted_for(migrated_database_url, person) == {("scoring", MODEL): of_calls(2)}
 
