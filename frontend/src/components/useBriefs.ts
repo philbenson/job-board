@@ -23,11 +23,10 @@ const NOT_THROWN =
   'Could not tell whether that was thrown away. Try again: it is safe to press twice.'
 
 /** What came of a brief last, and how the list says it of one that is out of sight. */
-type Said = 'written' | 'thrown-away' | 'copied'
+type Said = 'written' | 'thrown-away'
 const SAID_ELSEWHERE: Record<Said, string> = {
   written: 'its brief is written, and is kept with the job.',
   'thrown-away': 'its brief is thrown away.',
-  copied: '',
 }
 
 /** A job whose brief has been opened in the list, and what is known of it. */
@@ -118,6 +117,7 @@ export function useBriefs(listed: number[], onEnded: () => void) {
     setLeft(of)
   }
 
+  /** Says what came of a request about a job's brief, which is over with that. */
   function tell(id: number, said: Said | null, problem: string): void {
     const inSight = newest.current.get(id)?.open === true && onList.current.includes(id)
     change(id, { said, problem, doing: null, unseen: !inSight })
@@ -211,7 +211,13 @@ export function useBriefs(listed: number[], onEnded: () => void) {
 
   /** Puts a job's brief out of sight. One being written goes on. */
   function close(id: number): void {
-    change(id, { open: false, said: null, problem: '' })
+    unsay(id)
+    change(id, { open: false })
+  }
+
+  /** Takes back what was last said of a job's brief. What is under way with it goes on. */
+  function unsay(id: number): void {
+    change(id, { said: null, problem: '' })
   }
 
   /** Has a brief about the job written, in place of the one there is once it is done. */
@@ -304,7 +310,7 @@ export function useBriefs(listed: number[], onEnded: () => void) {
     close,
     write,
     throwAway,
-    tell,
+    unsay,
     forget,
   }
 }

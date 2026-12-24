@@ -81,6 +81,9 @@ const lost = () => briefAnswer(500, { detail: 'Internal Server Error' })
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const job = (title: string) => screen.getByRole('listitem', { name: title })
+/** What is under way with a brief, said above it, and what came of copying it, said below. */
+const statusLine = (title = 'Harbour Engineer') => within(job(title)).getAllByRole('status')[0]
+const copyLine = () => within(job('Harbour Engineer')).getAllByRole('status')[1]
 const listSays = () => screen.getByLabelText('What the list says')
 const listWarns = () => screen.getByLabelText('What the list warns of')
 
@@ -136,7 +139,7 @@ describe('a brief about a job, below its lead', () => {
     expect(said).toHaveTextContent(
       '10 of 10 briefs left. Each comes back 24 hours after you asked for it.',
     )
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(statusLine()).toBeEmptyDOMElement()
   })
 
   it('has a brief written, and shows it once it is, with focus left where it was', async () => {
@@ -149,16 +152,16 @@ describe('a brief about a job, below its lead', () => {
 
     await press(/^Write it now/)
     expect(asked).toEqual(['GET 7/brief', 'POST 7/brief'])
-    expect(screen.getByRole('status')).toHaveTextContent(WRITING)
+    expect(statusLine()).toHaveTextContent(WRITING)
     expect(button(/^Write it now/)).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(button(/^Write it now/))
     await later(2_000)
-    expect(screen.getByRole('status')).toHaveTextContent(WRITING)
+    expect(statusLine()).toHaveTextContent(WRITING)
     expect(onEnded).not.toHaveBeenCalled()
 
     await later(2_000)
     expect(asked.filter((one) => one.startsWith('POST'))).toHaveLength(1)
-    expect(screen.getByRole('status')).toHaveTextContent(WRITTEN)
+    expect(statusLine()).toHaveTextContent(WRITTEN)
     expect(onEnded).toHaveBeenCalledOnce()
     expect(button(/^Write it again/)).toHaveFocus()
     expect(listSays()).toBeEmptyDOMElement()
@@ -205,7 +208,7 @@ describe('a brief about a job, below its lead', () => {
     )
 
     await press(/^Write it again/)
-    expect(screen.getByRole('status')).toHaveTextContent(WRITING)
+    expect(statusLine()).toHaveTextContent(WRITING)
     expect(job('Harbour Engineer')).toHaveTextContent('You would keep the harbour cranes running.')
     await later(4_000)
 
@@ -291,7 +294,7 @@ describe('a brief about a job, below its lead', () => {
     await later(2_000)
 
     expect(screen.getByRole('alert')).toHaveTextContent(said)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(statusLine()).toBeEmptyDOMElement()
     expect(onEnded).toHaveBeenCalledOnce()
     expect(screen.queryAllByRole('heading', { level: 5 })).toHaveLength(before === null ? 0 : 5)
   })
@@ -308,7 +311,7 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Write it now/)
 
     expect(screen.getByRole('alert')).toHaveTextContent(refusal)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(statusLine()).toBeEmptyDOMElement()
     expect(button(/^Write it now/)).toHaveAttribute('aria-disabled', 'false')
     expect(asked).toEqual(['GET 7/brief', 'POST 7/brief', 'GET 7/brief'])
     expect(job('Harbour Engineer')).toHaveTextContent('9 of 10 briefs left.')
@@ -341,7 +344,7 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Write it now/)
 
     expect(asked).toEqual(['GET 7/brief', 'POST 7/brief', 'GET 7/brief'])
-    expect(screen.getByRole('status')).toHaveTextContent(status)
+    expect(statusLine()).toHaveTextContent(status)
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(onEnded).toHaveBeenCalledTimes(ended)
   })
@@ -382,7 +385,7 @@ describe('a brief about a job, below its lead', () => {
 
     await press(/^Write it again/)
 
-    expect(screen.getByRole('status')).toHaveTextContent(status)
+    expect(statusLine()).toHaveTextContent(status)
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(onEnded).toHaveBeenCalledTimes(ended)
   })
@@ -392,10 +395,10 @@ describe('a brief about a job, below its lead', () => {
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
     await later(2_000)
-    expect(screen.getByRole('status')).toHaveTextContent('Lost touch with the service; still trying')
+    expect(statusLine()).toHaveTextContent('Lost touch with the service; still trying')
 
     await later(2_000)
-    expect(screen.getByRole('status')).toHaveTextContent(WRITTEN)
+    expect(statusLine()).toHaveTextContent(WRITTEN)
   })
 
   it('says that it could not be read, and reads it again when opened again', async () => {
@@ -424,7 +427,7 @@ describe('a brief about a job, below its lead', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'This job is no longer among those rated for you.',
     )
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(statusLine()).toBeEmptyDOMElement()
     expect(asked).toHaveLength(2)
   })
 
@@ -449,12 +452,12 @@ describe('a brief about a job, below its lead', () => {
 
     answerFirst()
     await later(0)
-    expect(within(job('Harbour Engineer')).getByRole('status')).toHaveTextContent(WRITTEN)
-    expect(within(job('Tide Clerk')).getByRole('status')).toHaveTextContent(WRITING)
+    expect(statusLine()).toHaveTextContent(WRITTEN)
+    expect(statusLine('Tide Clerk')).toHaveTextContent(WRITING)
     expect(job('Harbour Engineer')).toHaveTextContent('8 of 10 briefs left.')
     await later(2_000)
 
-    expect(within(job('Tide Clerk')).getByRole('status')).toHaveTextContent(WRITTEN)
+    expect(statusLine('Tide Clerk')).toHaveTextContent(WRITTEN)
     expect(asked.at(-1)).toBe('GET 8/brief')
     expect(onEnded).toHaveBeenCalledTimes(2)
   })
@@ -486,7 +489,7 @@ describe('a brief about a job, below its lead', () => {
     await press(`Throw away the brief about ${OF_HARBOUR}`)
     await press(/^Throw it away/)
     expect(asked).toEqual(['GET 7/brief', 'DELETE 7/brief?brief=12'])
-    expect(screen.getByRole('status')).toHaveTextContent('Your brief is thrown away.')
+    expect(statusLine()).toHaveTextContent('Your brief is thrown away.')
     expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
     expect(button(/^Write it now/)).toHaveFocus()
     await close()
@@ -526,7 +529,7 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Throw it away/)
 
     expect(screen.getByRole('alert')).toHaveTextContent(newer)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(statusLine()).toBeEmptyDOMElement()
     expect(job('Harbour Engineer')).toHaveTextContent('You would also paint them.')
     expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
     expect(screen.queryByRole('button', { name: /^Keep it/ })).not.toBeInTheDocument()
@@ -538,7 +541,7 @@ describe('a brief about a job, below its lead', () => {
       'DELETE 7/brief?brief=12',
       'DELETE 7/brief?brief=13',
     ])
-    expect(screen.getByRole('status')).toHaveTextContent('Your brief is thrown away.')
+    expect(statusLine()).toHaveTextContent('Your brief is thrown away.')
   })
 
   it('says that a newer brief stands when that one cannot be read', async () => {
@@ -590,16 +593,103 @@ describe('a brief about a job, below its lead', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
+    expect(copyLine()).toBeEmptyDOMElement()
 
     await press(`Copy as text the brief about ${OF_HARBOUR}`)
     expect(writeText).toHaveBeenCalledWith(briefAsText(OF_HARBOUR, writtenBriefWith()))
-    expect(screen.getByRole('status')).toHaveTextContent('Copied.')
+    expect(copyLine()).toHaveTextContent('Copied.')
 
     await press(`Copy as text the brief about ${OF_HARBOUR}`)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(copyLine()).toBeEmptyDOMElement()
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent(
       'Could not copy it. Select the text of the brief and copy that.',
     )
+  })
+
+  it.each([
+    ['copied', () => Promise.resolve(), 'Copied.'],
+    ['not copied', () => Promise.reject(new Error('not allowed')), 'Could not copy it.'],
+  ])('empties the line before it says again that it was %s, so that it is heard again', async (_how, ends, says) => {
+    stubBriefService({ read: [written()] })
+    let answer = () => {}
+    const writeText = () =>
+      new Promise<void>((resolve) => {
+        answer = resolve
+      }).then(ends)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+
+    for (const _ of [1, 2]) {
+      await press(`Copy as text the brief about ${OF_HARBOUR}`)
+      expect(screen.queryByText(says, { exact: false })).not.toBeInTheDocument()
+      answer()
+      await later(0)
+      expect(screen.getByText(says, { exact: false })).toBeInTheDocument()
+    }
+  })
+
+  it('copies one while another is asked for and written, and changes nothing of that', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { asked } = stubBriefService({
+      read: [written(), written({ running: true, last_asked: 13 }), written({ brief: writtenBriefWith({ id: 13 }) })],
+      write: [
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      ],
+    })
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    await press(/^Write it again/)
+
+    await press(`Copy as text the brief about ${OF_HARBOUR}`)
+    expect(copyLine()).toHaveTextContent('Copied.')
+    expect(statusLine()).toHaveTextContent('Asking for your brief…')
+    await press(/^Write it again/)
+    expect(asked.filter((request) => request.startsWith('POST'))).toHaveLength(1)
+
+    answer(await taken({ brief: writtenBriefWith(), last_asked: 13 })())
+    await later(0)
+    await press(`Copy as text the brief about ${OF_HARBOUR}`)
+    expect(copyLine()).toHaveTextContent('Copied.')
+    expect(statusLine()).toHaveTextContent(WRITING)
+
+    // It says nothing of the next one, which was not copied.
+    await later(4_000)
+    expect(statusLine()).toHaveTextContent(WRITTEN)
+    expect(copyLine()).toBeEmptyDOMElement()
+  })
+
+  it('leaves what it said of an ask as it is when the brief is copied', async () => {
+    stubBriefService({ read: [written(), lost], write: [lost] })
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    await press(/^Write it again/)
+
+    await press(`Copy as text the brief about ${OF_HARBOUR}`)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not tell whether your brief is being written.')
+  })
+
+  it('goes on saying that it is being read as it is asked about, and forgets a copy once closed', async () => {
+    stubBriefService({ read: [written(), never] })
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } })
+    mount([{ ...HARBOUR, has_brief: true }])
+    await show()
+    await press(`Copy as text the brief about ${OF_HARBOUR}`)
+    await close()
+
+    await show()
+
+    expect(copyLine()).toBeEmptyDOMElement()
+    await press(`Throw away the brief about ${OF_HARBOUR}`)
+    expect(statusLine()).toHaveTextContent('Loading…')
+    await press(/^Keep it/)
+    expect(statusLine()).toHaveTextContent('Loading…')
   })
 
   it('shows an address or markup a posting had the model write as text, never a link, and asks nobody else', async () => {

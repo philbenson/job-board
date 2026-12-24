@@ -20,7 +20,6 @@ const DOING: Record<NonNullable<HeldBrief['doing']>, string> = {
 const SAID: Record<NonNullable<HeldBrief['said']>, string> = {
   written: 'Your brief is written, below.',
   'thrown-away': 'Your brief is thrown away.',
-  copied: 'Copied.',
 }
 
 // The headings of a brief and of its parts, by that of the job it is under.
@@ -48,6 +47,9 @@ const WHAT_IS_SENT =
  * the button that has one written, held while one is, and it is where focus goes
  * when the brief is thrown away. That is asked about first: it was paid for. The
  * question is of the brief shown, so when a newer one stands by then it closes.
+ *
+ * What came of copying has lines of its own, by its button, since another brief
+ * may be on its way: the first lines go on saying so, and it is left as it is.
  */
 export function LeadBrief({
   lead,
@@ -62,6 +64,8 @@ export function LeadBrief({
 }) {
   // Whether the person is asked to say again that the brief may go.
   const [throwing, setThrowing] = useState(false)
+  // What came of copying a brief last, and which: nothing is said of the next one.
+  const [copied, setCopied] = useState<{ brief: number; done: boolean } | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const writeButton = useRef<HTMLButtonElement>(null)
   const throwButton = useRef<HTMLButtonElement>(null)
@@ -84,6 +88,7 @@ export function LeadBrief({
   }
 
   function openOrClose(): void {
+    setCopied(null)
     if (isOpen) {
       briefs.close(id)
       setThrowing(false)
@@ -100,25 +105,28 @@ export function LeadBrief({
   }
 
   async function copy(from: WrittenBrief): Promise<void> {
+    // Taken back first: a line that says again what it says already is not heard.
+    setCopied(null)
+    let done = true
     try {
       await navigator.clipboard.writeText(briefAsText(name, from))
-      briefs.tell(id, 'copied', '')
     } catch {
       // A browser may refuse it, or offer no clipboard to a page with no certificate.
-      briefs.tell(id, null, NOT_COPIED)
+      done = false
     }
+    setCopied({ brief: from.id, done })
   }
 
   function askToThrowAway(): void {
     if (!held) {
-      briefs.tell(id, null, '')
+      briefs.unsay(id)
       setThrowing(true)
     }
   }
 
   function keep(): void {
     flushSync(() => {
-      briefs.tell(id, null, '')
+      briefs.unsay(id)
       setThrowing(false)
     })
     throwButton.current?.focus()
@@ -137,6 +145,7 @@ export function LeadBrief({
     }
   }
 
+  const copyEnded = copied !== null && copied.brief === written?.id ? copied.done : null
   const writes = written === null ? 'Write it now' : 'Write it again'
   const problem = brief?.problem || (held || throwing ? '' : whyNotWritten(of))
   const fromBefore =
@@ -208,6 +217,8 @@ export function LeadBrief({
               )}
             </p>
           )}
+          {written !== null && <p role="status">{copyEnded === true ? 'Copied.' : ''}</p>}
+          {copyEnded === false && <p role="alert">{NOT_COPIED}</p>}
           {written !== null && throwing && (
             <Confirm
               question="Throw this brief away? Another counts toward the day, and your key pays for it."
