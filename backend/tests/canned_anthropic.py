@@ -70,11 +70,28 @@ WORKSPACE_LIMIT = (
     "You have reached your specified workspace API usage limits. "
     "You will regain access on 2026-10-01 at 00:00 UTC."
 )
+# What it says, with a 429 of the type every rate limit has, of the most the account's usage tier
+# may spend in a month, and the code it documents for telling the two apart.
+TIER_CAP = (
+    "You have reached your API usage limits: your organization has crossed its monthly API usage "
+    "threshold, set based on your organization's API tier. "
+    "You will regain access on 2026-10-01 at 00:00 UTC."
+)
+TIER_CAP_CODE = "enforced_spend_limit_reached"
 
 
-def error(status: int, kind: str, said: object = "refused in a test") -> Reply:
-    """An error reply whose message is ``said``, or that holds no message when None."""
-    body = {"type": kind} if said is None else {"type": kind, "message": said}
+def error(
+    status: int, kind: str, said: object = "refused in a test", code: str | None = None
+) -> Reply:
+    """An error reply whose message is ``said``, or that holds no message when None.
+
+    ``code`` is the one its details give, and without it there are no details.
+    """
+    body: dict[str, object] = {"type": kind}
+    if said is not None:
+        body["message"] = said
+    if code is not None:
+        body["details"] = {"error_code": code}
     return Reply(status, {"type": "error", "error": body})
 
 

@@ -28,6 +28,9 @@ _OWN_LIMIT_REACHED = (
     "You have reached your specified API usage limits",
     "You have reached your specified workspace API usage limits",
 )
+# The code of the 429 an account gets for the rest of the month once it has spent the
+# most its usage tier allows. Its type is that of a rate limit, which passes in a minute.
+_TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
 def _never_connected(error: BaseException) -> bool:
@@ -70,7 +73,8 @@ def failure_reason(error: anthropic.APIError | TimeoutError) -> tuple[str, KeyFa
     if status == 408:
         return "timed-out", None
     if status == 429:
-        return "rate-limited", None
+        capped = error.error_code == _TIER_CAP_REACHED
+        return "spend-limit" if capped else "rate-limited", None
     if status >= 500:
         return "server-error", None
     if status == 400 and isinstance(error.api_message, str):  # as the body gave it, if it did
