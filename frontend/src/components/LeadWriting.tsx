@@ -76,8 +76,8 @@ const saidText = (said: Said, noun: string): string =>
  * that has one written, held while one is, and it is where focus goes when what
  * was written is thrown away. That is asked about first: it was paid for. So is
  * writing it again where `losesTheirs` says the person changed it, in the place
- * of that button. The question is of the one shown, so when a newer one stands by
- * then it closes.
+ * of that button, and both questions then say that the changes go too. Each is of
+ * the one shown, so when a newer one stands by then it closes.
  *
  * What came of copying has lines of its own, by its button, since another may be
  * on its way: the first lines go on saying so, and it is left as it is.
@@ -298,7 +298,11 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
               )}
               {asking === 'throwing' && (
                 <Confirm
-                  question={`Throw this ${noun} away? Another counts toward the day, and your key pays for it.`}
+                  question={[
+                    `Throw this ${noun} away?`,
+                    ...(losesTheirs(written) ? ['Your own changes go with it.'] : []),
+                    'Another counts toward the day, and your key pays for it.',
+                  ].join(' ')}
                   yes="Throw it away"
                   about={named}
                   held={held}

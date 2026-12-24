@@ -618,6 +618,19 @@ describe('a tailored resume, below its lead', () => {
     expect(button(/^Write it/)).toHaveFocus()
   })
 
+  it.each([
+    { edited: THEIRS, says: 'away? Your own changes go with it. Another counts' },
+    { edited: null, says: 'away? Another counts' },
+  ])('says what throwing one away loses: $says', async ({ edited, says }) => {
+    stubResumeService({ read: [stands({ edited })] })
+    mount()
+    await show()
+
+    await press(/^Throw away/)
+
+    expect(job()).toHaveTextContent(says)
+  })
+
   it('has one that they did not change written again at one press', async () => {
     const { asked } = stubResumeService({ read: [stands()], write: [taken] })
     mount()
