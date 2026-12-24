@@ -10,6 +10,7 @@ import type { SavedModelKeyBody } from '../api/modelKey.ts'
 import type { ProfileBody } from '../api/profile.ts'
 import type { ResumeBody } from '../api/resume.ts'
 import type { ResumeTextBody } from '../api/resumeText.ts'
+import type { UsageBody } from '../api/usage.ts'
 import {
   callsTo,
   heldInterviewReply,
@@ -55,7 +56,8 @@ function json(
     | ProfileBody
     | LeadWeightsBody
     | LeadsBody
-    | FilterWordsBody,
+    | FilterWordsBody
+    | UsageBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -172,6 +174,15 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
           return linksAnswer(200, { links: [openLink()] })
         case '/api/filters/words':
           return json(200, { words: ['sales'] })
+        case '/api/usage':
+          return json(200, {
+            days: 30,
+            lines: [],
+            estimated_cents: null,
+            some_costs_missing: false,
+            prices_read_on: '2026-12-24',
+            counted_since: null,
+          })
         default:
           return new Promise<Response>(() => {})
       }
@@ -210,7 +221,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
+  it('shows what the key was used for, then the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -218,7 +229,8 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-10)).toEqual([
+    expect(headings.slice(-11)).toEqual([
+      'What your key was used for',
       'Resume',
       'Interview',
       'Your profile',
