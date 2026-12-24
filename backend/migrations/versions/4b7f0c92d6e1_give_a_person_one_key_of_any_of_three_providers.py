@@ -11,7 +11,9 @@ revision removes it.
 Going back deletes the keys of the two new providers, which the version before
 could neither open nor show, and their owners enter one again. It reads a turn, a
 question or a brief that ended in one of the two new ways as refused, since the
-version before has no name for either.
+version before has no name for either. So run it before that version is put back,
+which knows a closed list of the ways a run can end and otherwise answers 500 to a
+person whose last interview turn, question or brief ended in a new one.
 
 Revision ID: 4b7f0c92d6e1
 Revises: 5e92c4d81f3a
