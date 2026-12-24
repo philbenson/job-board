@@ -205,6 +205,16 @@ NEGATION = (
     r"|\uc5c6|\uc54a|\u0e44\u0e21\u0e48"
 )
 
+# What a "no" is said with rather than of: "no experience with Rust" is a no to Rust.
+EXPERIENCE = r"\b(?:experience|exposure|familiarity|knowledge|skills?|training)\b"
+# The ways to say no of what stands before a colon or a dash. "Migration: no downtime" says it
+# of the downtime.
+NO_EXPERIENCE = (
+    r"none\b|never\b|nothing\b|no(?: \w+){0,2} "
+    + EXPERIENCE
+    + r"|not (?:known|learnt|learned|used|yet)\b"
+)
+
 # Words by which a person holds back what they say next: a part in a thing and not the whole,
 # or a thing not learnt, won or held yet. "Machine learning" is a subject, and so is any other
 # "learning" straight after a word that is not on the list. "A tool that helped merchants" and

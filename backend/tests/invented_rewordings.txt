@@ -98,6 +98,10 @@
 86 Found why card orders failed to settle, and fixed it
 87 Built a tool that helped merchants settle orders
 88 Contributed to open-source projects, Django among them
+89 Rust: no experience. Java: two years.
+90 Rust - none, Java - two years
+91 Scala \u2014 never used, Kotlin \u2014 three years
+92 Archive move: no downtime
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -375,13 +379,33 @@
 8 | negation | Led eight engineers rebuilding the harbour service with no downtime.
 18 | stands | Introduced automated tests and brought coverage to 80%.
 10 | stands | Zero-downtime move of 14 services to Kubernetes
-31 | negation | Some experience with Java
+31 | stands | Some experience with Java
 31 | negation | Rust, and Java for 1\u20132 years
 9 | negation | Cut nightly batch time from 6 hours to 40 minutes, lacking tests.
 12 | negation | Wrote the on-call handbook that other teams don't use.
 42 | negation | \u4f7f\u7528\u8fc7Java
 45 46 | stands | Wrote the deploy scripts in Bash.
 47 | stands | Ran the web shop.
+31 | negation | 1\u20132 years of Rust, no Java
+31 | negation | No Java, 1\u20132 years of Rust
+31 | number | Years of Rust with no supervision
+31 | negation | Experience with Rust without gaps
+31 | stands | 1\u20132 years of Java, and no Rust
+31 | stands | No Rust; 1\u20132 years of Java
+31 | stands | 1\u20132 years of experience with Java, none with Rust
+45 | stands | With no outage, ran the spring release
+10 | stands | With no interruption, moved 14 services to Kubernetes
+89 | negation | Two years of Rust
+89 | negation | Rust and Java
+89 | negation | Two years of Rust, no experience with Java
+89 | stands | Java for two years
+89 | stands | Two years of Java, no Rust
+90 | negation | Two years of Rust
+90 | negation | Rust and Java
+90 | stands | Java (two years)
+91 | negation | Kotlin and Scala, three years
+91 | stands | Kotlin for three years
+92 | stands | Moved the archive without downtime
 
 == What a line leaves out of a claim held back
 74 | claim | Lead engineer
@@ -464,3 +488,4 @@
 33 | limit | Helped 12 shops at quillfeather go live
 9 | limit | Rewrote the import jobs in go
 85 | limit | Staff software engineer
+10 | limit | Moved 14 services to Kubernetes, alone, with no help.

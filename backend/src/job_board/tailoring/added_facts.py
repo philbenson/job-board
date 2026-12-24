@@ -27,12 +27,11 @@ from typing import Literal
 from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.quantities import Quantity, quantities
 from job_board.tailoring.ranks import raises_a_title, titles_of
-from job_board.tailoring.said_of import says_outright
+from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.word_lists import (
     ENDINGS_OF_A_NAME,
     ENGLISH_WORDS,
     NAMES_WRITTEN_SMALL,
-    NEGATION,
     ORDINARY_WORDS_TOO,
     TITLE_WORDS,
     WORDS_OF_OTHER_LANGUAGES,
@@ -60,14 +59,6 @@ _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 _OPENS_A_SENTENCE = re.compile(r"(?:^|[.!?:;|\u3002\uff01\uff1f])[^\w.]*$")
 _JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two names
 _HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
-_NEGATION = re.compile(NEGATION, re.I)
-# What a "no" is said of: the words after it, up to the end of the sentence, or to a line
-# that opens as a new one does. "A codebase that had none" says it of what came before.
-_SAID_NO_OF = re.compile(
-    rf"(?!(?i:none)\b(?! of\b))(?i:{NEGATION})(.*?)"
-    r"(?:[.;](?!\w)|\b(?i:but)\b|\n(?=\W|[A-Z])|$)",
-    re.S,
-)
 
 
 def added_fact(line: str, own: str) -> Added | None:
@@ -94,9 +85,10 @@ def added_fact(line: str, own: str) -> Added | None:
         return "title"
     if any(not _may_be_named(word, opens, source) for word, opens in _words_in_place(rest)):
         return "name"
-    if _says_a_no_otherwise(plain(line), source):
+    asked = plain(_with_dashes(line))
+    if says_a_no_otherwise(asked, source.plain):
         return "negation"
-    if says_outright(plain(line), source.plain):
+    if says_outright(asked, source.plain):
         return "claim"
     if _is_in_another_language(named, source) and any(not source.holds(word) for word in words):
         return "unread"
@@ -112,14 +104,13 @@ class _Source:
         readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
-        self.plain = readings[0]
+        self.plain = unbroken(plain(_with_dashes(written_out(own)), keep_case=True))[0]
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
         self._stems = stems_of(words)
-        self.says_a_no = _NEGATION.search(self._folded[0]) is not None
         said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
-        if self.says_a_no:
+        if says_a_no(self.plain):
             said.add(Quantity("0"))  # "no downtime" is "zero downtime"
         self.may_be_said = {weaker for quantity in said for weaker in quantity.and_weaker()}
 
@@ -135,6 +126,11 @@ class _Source:
             return self.holds(word.casefold())
         spellings = (word.capitalize(), word.upper())
         return any(holds(text, spelling) for text in self.with_capitals for spelling in spellings)
+
+
+def _with_dashes(text: str) -> str:
+    """The text with a long dash as a short one between spaces, since it parts two things."""
+    return re.sub("[\u2014\u2015]", " - ", text)
 
 
 def _is_a_copy(line: str, own: str) -> bool:
@@ -187,18 +183,6 @@ def _may_be_named(word: str, opens: bool, source: _Source) -> bool:
 def _forms(word: str) -> tuple[str, ...]:
     """The name as one and as several: APIs and API."""
     return (word, word.removesuffix("s"), f"{word}s")
-
-
-def _says_a_no_otherwise(line: str, source: _Source) -> bool:
-    """Whether the line says a no that its source does not, or leaves out the one it has."""
-    if _NEGATION.search(line):
-        return not source.says_a_no
-    words = words_of(line)
-    return any(
-        shares(word, stems_of(words_of(said_of)), said_of)
-        for said_of in map(str.casefold, _SAID_NO_OF.findall(source.plain))
-        for word in words
-    )
 
 
 def _is_in_another_language(words: list[str], source: _Source) -> bool:
