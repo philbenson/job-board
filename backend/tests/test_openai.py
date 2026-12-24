@@ -3,6 +3,7 @@
 What every provider has to do the same is in ``test_every_provider.py``.
 """
 
+import json
 import logging
 import secrets
 
@@ -11,6 +12,7 @@ import openai
 import pytest
 from canned_openai import error, failed, filtered, said
 from canned_server import Reply, canned_server
+from langchain_core.messages import HumanMessage
 from langchain_core.messages.ai import UsageMetadata
 from test_model_key_check import FAILURES, Recorder
 
@@ -25,6 +27,7 @@ from job_board.scoring.graph import rate
 from job_board.scoring.model import rating_model
 
 ENTRY = {"id": MODEL, "object": "model", "created": 1798000000, "owned_by": "openai"}
+MARK = {"mode": "explicit"}
 REFUSED_COUNTRY = "Country, region, or territory not supported"
 # What OpenAI's client and LangChain's read, but for what this service will not run under.
 NAMED = {
@@ -212,6 +215,34 @@ async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> 
         ]
     assert "tool_choice" not in shown
     assert not_to_call["tool_choice"] == "none"
+
+
+async def test_a_rating_marks_its_opening_to_be_read_back_and_not_the_posting_after_it() -> None:
+    """Left to itself, OpenAI marks the end of the posting, which no later request opens with."""
+    with canned_server(said('{"score": 4, "reason": "A close match."}')) as server:
+        async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
+            await rate(OPENAI, model, "A profile.", "A posting.")
+
+    (sent,) = server.received
+    opening, posting = sent.body["input"]
+    assert [block["prompt_cache_breakpoint"] for block in opening["content"]] == [MARK]
+    assert "A posting." in json.dumps(posting) and "prompt_cache_breakpoint" not in posting
+    assert sent.body["prompt_cache_options"] == {"mode": "explicit"}
+
+
+async def test_a_conversation_marks_its_opening_and_leaves_the_rest_to_openai() -> None:
+    """Which then marks the end of each request too, and the next one opens with all of it."""
+    with canned_server(said("Go on.")) as server:
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            asked = [OPENAI.cached_system("The instructions."), HumanMessage("Begin.")]
+            await OPENAI.with_tools(chat, TOOLS).ainvoke(asked)
+
+    (sent,) = server.received
+    (block,) = sent.body["input"][0]["content"]
+    assert (block["text"], block["prompt_cache_breakpoint"]) == ("The instructions.", MARK)
+    # The only role whose marks OpenAI's page speaks of, beside a person's own words.
+    assert sent.body["input"][0]["role"] == "developer"
+    assert "prompt_cache_options" not in sent.body
 
 
 def test_the_tokens_another_of_openais_services_reports_are_told_apart_too() -> None:

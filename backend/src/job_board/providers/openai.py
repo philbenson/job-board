@@ -207,6 +207,12 @@ def _answering(
 
     The package's own way raises for a reply that was cut off or declined, and
     the reply is lost with what it cost.
+
+    What is asked this way is asked once: the next request opens with the same
+    system message and goes on with something else. So only the mark on that
+    message counts. The one OpenAI would add at the end would have the whole
+    request billed as written to the cache, at more than the full price, and
+    nothing would ever read it back.
     """
     function = convert_to_openai_function(form, strict=True)
     schema = {
@@ -216,7 +222,9 @@ def _answering(
         "schema": function["parameters"],
         "strict": True,
     }
-    return chat.bind(text={"format": schema}) | reading(form, _ending)
+    return chat.bind(text={"format": schema}, prompt_cache_options={"mode": "explicit"}) | reading(
+        form, _ending
+    )
 
 
 def _with_tools(
@@ -242,8 +250,14 @@ def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessag
 
 
 def _cached_system(text: str) -> SystemMessage:
-    """As it is: OpenAI keeps the opening of a long prompt without being asked to."""
-    return SystemMessage(text)
+    """Its end is marked, as the end of what later requests open with.
+
+    OpenAI marks the end of a request by itself, which serves a conversation. The
+    page, read on 2026-12-24, puts these marks in developer messages:
+    https://developers.openai.com/api/docs/guides/prompt-caching
+    """
+    block = {"type": "text", "text": text, "prompt_cache_breakpoint": {"mode": "explicit"}}
+    return SystemMessage([block], additional_kwargs={"__openai_role__": "developer"})
 
 
 def _ending(reply: AIMessage) -> Ending:
