@@ -1,8 +1,9 @@
 """The words by which a line is judged, each list with why it is as long as it is.
 
 Most of them make the check stricter: what is on them must be in the person's own text.
-The words that may open a line make it looser, so a word goes on that list only when it is
-the name of nothing: "Target" and "Scale" are not on it, though "Targeted" and "Scaled" are.
+The words that may open a line make it looser, so a verb that is known as the name of a tool
+or a company is not on that list as it stands: "Target", "Scale" and "Sketch" are not on it,
+though "Targeted", "Scaled" and "Sketched" are.
 """
 
 import re
@@ -27,10 +28,10 @@ CREDENTIALS = frozenset(
 # senior engineer".
 TITLE_WORDS = CREDENTIALS | frozenset(
     separate("""
-        apprentice assistant associate chair chairman chairwoman chief cofounder co-founder deputy
-        director entry-level executive expert fellow founder guru head interim intern junior lead
-        manager mid-level officer owner partner president principal senior specialist staff
-        supervisor trainee veteran vice
+        apprentice assistant associate chair chairman chairwoman chief cofounder co-founder
+        deputy director entry-level executive expert fellow founder guru head interim intern
+        junior lead manager mid-level officer owner partner president principal senior
+        specialist staff supervisor trainee veteran vice
         accountant administrator adviser advisor analyst architect artist auditor clerk coach
         consultant contractor coordinator designer developer economist editor engineer freelancer
         instructor journalist lawyer lecturer librarian maintainer marketer mathematician nurse
@@ -80,8 +81,8 @@ RANKS_WRITTEN_SHORT = {"sr": "senior", "jr": "junior", "vp": "vice president"}
 NAMES_WRITTEN_SMALL = frozenset(
     separate("""
         adyen airbnb airflow alibaba amazon android angular ansible antd apache apple arista
-        asana athena autocad azure babel baidu bash bazel bigquery bitbucket braintree cassandra
-        celery chatgpt circleci cisco citrix claude clickhouse clojure cloudflare cobol
+        asana athena autocad aws azure babel baidu bash bazel bigquery bitbucket braintree
+        cassandra celery chatgpt circleci cisco citrix claude clickhouse clojure cloudflare cobol
         cockroachdb conda confluence consul couchbase couchdb css cuda cypress dart databricks
         datadog dbt deno digitalocean django docker docusign dropbox duckdb dynamodb ecs eks
         elasticsearch elixir emacs erlang etcd facebook fastapi fastify figma firebase firestore
@@ -89,19 +90,19 @@ NAMES_WRITTEN_SMALL = frozenset(
         google gpt gradle grafana graphql greenplum grpc hadoop hana haskell hdfs helm heroku
         hibernate html hubspot huggingface ibm indesign influxdb informatica instagram intellij
         ios istio jaeger java javascript jenkins jest jira jquery julia junit jupyter kafka
-        keras kibana kinesis kotlin kubernetes kustomize langchain laravel latex ldap linkedin
-        linode linux llama logstash looker lua macos mariadb marketo matlab maven memcached
-        mercurial microsoft mixpanel mongodb mssql mysql neo4j nestjs netezza netflix netlify
-        newrelic nextjs nginx nifi nodejs npm numpy nuxt objective-c okta openai opencv opengl
-        openshift opentelemetry oracle pagerduty pandas paypal perforce perl photoshop php
+        keras kibana kinesis kotlin kubernetes kustomize lambda langchain laravel latex ldap
+        linkedin linode linux llama logstash looker lua macos mariadb marketo matlab maven
+        memcached mercurial microsoft mixpanel mongodb mssql mysql neo4j nestjs netezza netflix
+        netlify newrelic nextjs nginx nifi nodejs npm numpy nuxt objective-c okta openai opencv
+        opengl openshift opentelemetry oracle pagerduty pandas paypal perforce perl photoshop php
         playwright plsql pnpm postgres postgresql powerbi powershell presto prometheus protobuf
         pyspark pytest python pytorch rabbitmq rancher reactjs redis redshift redux ruby rust
         sagemaker salesforce sap sas scala scikit-learn scipy selenium sentry servicenow shopify
-        simulink sklearn snowflake solidworks splunk spotify spss sql sqlite ssis ssrs stata
-        stripe subversion supabase svelte svn tableau tailwind talend tensorflow teradata
-        terraform tiktok trino tsql twilio twitter typescript uber ubuntu unix vagrant vercel
-        vertica vim vite vmware vscode vue vuejs webpack wordpress xcode xgboost yarn youtube
-        zendesk zookeeper
+        simulink sklearn snowflake solidworks spark splunk spotify spss sql sqlite ssis ssrs
+        stata stripe subversion supabase svelte svn tableau tailwind talend tensorflow teradata
+        terraform tiktok trino tsql twilio twitter typescript uber ubuntu unix vagrant vault
+        vercel vertica vim vite vmware vscode vue vuejs webpack wordpress xcode xgboost yarn
+        youtube zendesk zookeeper
         monday tuesday wednesday thursday friday saturday sunday
         january february april june july august september october november december arabic
         chinese dutch english french german hindi italian japanese korean mandarin portuguese
@@ -113,9 +114,9 @@ NAMES_WRITTEN_SMALL = frozenset(
 # not the name, so a line that writes one with a capital needs it with a capital there.
 ORDINARY_WORDS_TOO = frozenset(
     separate("""
-        access assembly box c chef d excel express go hive less node notion oracle pages puppet r
-        rails react scheme script shell slack snowflake spark spring square stripe swift teams
-        unity vault visa windows word zoom
+        access assembly box c chef d excel express gap go hive less node notion oracle pages
+        puppet r rails react scheme script shell slack snowflake spark spring square stripe
+        swift target teams unity vault visa windows word zoom
     """)
 )
 
@@ -131,7 +132,7 @@ _VERBS = separate("""
     advance advise align allocate allow analyse analyze answer anticipate apply architect
     arrange assemble assess assign assist attain attend attract audit author automate balance
     begin benchmark boost brief bring broaden build calculate champion check clarify clean close
-    coach collaborate collect combine communicate compile complement complete compose conceive
+    coach collaborate collect combine communicate compile complement complete conceive
     condense conduct configure connect consolidate construct consult containerise containerize
     contribute control convert convince coordinate correct counsel cover create cultivate curate
     cut debug decommission decrease define deliver demo demonstrate deploy deprecate design
@@ -151,11 +152,11 @@ _VERBS = separate("""
     prioritise prioritize probe process procure produce profile program promote proofread
     propose protect prototype prove provide publish purchase quantify query raise rank reach
     realise realize rebuild receive recommend reconcile record recover recruit redesign redirect
-    reduce refactor refer refine reinforce release relocate remodel remove render renegotiate
+    reduce refactor refer refine reinforce release relocate remodel remove renegotiate
     renew reorganise reorganize repair replace reply report represent reproduce research resolve
     respond restore restructure retire retrain retrieve revamp review revise rework rewrite run
-    sample save scan schedule scope screen script secure seed segment select serve set shape
-    share shepherd shorten show shrink simplify simulate sketch slash solve sort source
+    sample save scan schedule scope screen script secure seed select serve set shape
+    share shepherd shorten show shrink simplify simulate slash solve sort source
     spearhead specialise specialize specify speed sponsor staff standardise standardize start
     steer store strategise strategize streamline strengthen structure study submit succeed
     suggest summarise summarize supervise supply support survey sustain synchronise synchronize
@@ -165,15 +166,17 @@ _VERBS = separate("""
 """)
 _FORMS_OF_VERBS = frozenset(
     separate("""
-    arisen became began begun brought built carried cast caught chose chosen crafted crafting
-    done drew driven drove earned forged forging found gained gave given grew grown held kept
-    laid leading learnt led made maintained met oversaw overseen ramped ramping ran rebuilt
-    rewritten rewrote rose routed routing said scaled scaling sent shipped shipping shown shrank
-    shrunk slashed sold spent spoke staged staging stood targeted targeting taught took
-    undertook upheld used went won written wrote
+    arisen became began begun brought built carried cast caught chose chosen composed
+    composing crafted crafting done drew driven drove earned forged forging found gained
+    gave given grew grown held kept laid leading learnt led made maintained met oversaw
+    overseen ramped ramping ran rebuilt rendered rendering rewritten rewrote rose routed
+    routing said scaled scaling segmented segmenting sent shipped shipping shown shrank
+    shrunk sketched sketches sketching slashed sold spent spoke staged staging stood
+    targeted targeting taught took undertook upheld used went won written wrote
 """)
 )
-_OTHER_OPENINGS = separate("""
+_OTHER_OPENINGS = frozenset(
+    separate("""
     a about across additional after all also although an and another any architecture are as at
     automation availability back backend background based because been before being between both
     but by cloud communication contributions courses coursework cross customer daily data
@@ -191,6 +194,7 @@ _OTHER_OPENINGS = separate("""
     through throughout to together tooling tools two under until up user via volunteering was we
     web well were when where whether which while who whose with within working works
 """)
+)
 
 # How a word that says a no is written, "zero" among them. Only the common ones of the
 # languages other than English: where one of theirs is missing, a no can be left out unseen.
@@ -268,12 +272,17 @@ def _root(word: str) -> str:
 
 
 _ROOTS_OF_VERBS = frozenset(map(_root, _VERBS))
-_OPENINGS = frozenset([*_VERBS, *_FORMS_OF_VERBS, *_OTHER_OPENINGS])
+_KNOWN_VERBS = frozenset(_VERBS)
 
 
 def may_open_a_line(word: str) -> bool:
     """Whether the word, in small letters, is known for one that is not a name."""
-    return word in _OPENINGS or is_a_form_of_a_verb(word) or _is_a_verb(word, endings=("s",))
+    return word in _KNOWN_VERBS or may_open_a_part(word) or _is_a_verb(word, endings=("s",))
+
+
+def may_open_a_part(word: str) -> bool:
+    """The same, for a word that opens a part of a line."""
+    return word in _OTHER_OPENINGS or is_a_form_of_a_verb(word)
 
 
 def is_a_form_of_a_verb(word: str) -> bool:

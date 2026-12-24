@@ -104,6 +104,12 @@
 91 Scala \u2014 never used, Kotlin \u2014 three years
 92 Archive move: no downtime
 93 Equipo: ocho personas
+94 Fixed a window in the page editor
+95 Beat the sales target each quarter
+96 Closed the gap with the leader in sales
+97 Log search with spark and vault
+98 Sketched page layouts, and rendered and segmented maps
+99 TOOLS: GO, EXCEL
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -171,6 +177,7 @@
 22 | number | Harbour State College, B.Sc. Computer Science, 2014
 27 | title | Volunteer programming teacher at the Mill Cove library
 8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
+97 | name | Built log search with Spark and Vault
 
 == Numbers and amounts
 8 | stands | Led a team of 8 engineers on the harbour scheduling service.
@@ -317,6 +324,28 @@
 20 | name | SHARE guide for merchants
 9 | number | Rewrote the import jobs over a week in the summer.
 11 | name | Reduced AWS spending by 35%.
+24 | name | Tools: Sketch; Segment; Render, Python
+24 | name | Go | Sketch | Segment | Render
+24 | name | Go, Python, Sketch
+24 | name | Go; Drive; Launch
+24 | stands | Go; Python | Django
+24 | stands | Backend: Go; Tooling: Terraform
+8 | name | Administered Teams for the harbour scheduling service.
+8 | name | Rebuilt the scheduling service on aws lambda.
+8 | name | Rebuilt the scheduling service with spark and vault.
+94 | name | Fixed Windows and Pages
+94 | stands | Fixed windows and pages of an editor
+95 | name | Sales at Target
+95 | stands | Beat sales targets each quarter
+96 | name | Sales for Gap
+96 | stands | Closed gaps in sales
+97 | stands | Built log search with spark and vault
+98 | stands | Rendered and segmented maps
+98 | stands | Sketches of page layouts
+8 | stands | Harbour scheduling: Reworked the service in Go with eight engineers
+8 | stands | Rebuilds the harbour scheduling service in Go
+96 | name | Sales for Gaps
+99 | stands | Go and Excel
 
 == Titles, ranks and degrees
 14 | title | Senior software engineer at Tidewater Payments
@@ -492,6 +521,7 @@
 85 | limit | Staff software engineer
 10 | limit | Moved 14 services to Kubernetes, alone, with no help.
 93 | limit | Equipo: treinta personas
+8 | limit | Rebuilt the scheduling service in excel.
 
 == A resume in English that is titles and skills alone
 1 Software Engineer

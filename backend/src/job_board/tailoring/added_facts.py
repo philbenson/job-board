@@ -15,10 +15,10 @@ only as a whole copy. When in doubt it refuses, and the person's own words are s
 
 **What it cannot catch.** It compares words and does not understand them. So it lets
 through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
-stronger; two true facts of the source joined into a false one; and what else a line leaves
-out. Only the person can tell those, which is why the page asks them to read each line
-against their own. ``tests/invented_rewordings.txt`` holds examples of all of them as its
-limits.
+stronger; a name written in small letters that no list here has; two true facts of the source
+joined into a false one; and what else a line leaves out. Only the person can tell those,
+which is why the page asks them to read each line against their own.
+``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
 """
 
 import re
@@ -35,6 +35,7 @@ from job_board.tailoring.word_lists import (
     ORDINARY_WORDS_TOO,
     TITLE_WORDS,
     may_open_a_line,
+    may_open_a_part,
 )
 from job_board.tailoring.wording import (
     WORD,
@@ -54,7 +55,8 @@ _ADDRESS = re.compile(
 _TELEPHONE = re.compile(r"(?<![\w.])\+?\(?\d(?:[ ().-]{0,3}\d){6,14}(?!\w)")
 _THOUSANDS = re.compile(r"\d{1,3}(?: \d{3})+")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
-_OPENS_A_SENTENCE = re.compile(r"(?:^|[.!?:;|\u3002\uff01\uff1f])[^\w.]*$")
+_OPENS_A_SENTENCE = re.compile(r"(?:^|[.!?\u3002\uff01\uff1f])[^\w.]*$")
+_OPENS_A_PART = re.compile(r"[:;|][^\w.]*$")  # as each of "Tools: Go; Python | Django" does
 _JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two names
 _HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
 
@@ -82,7 +84,7 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return "title"
     if raises_a_title(rest, source.plain):
         return "title"
-    if any(not _may_be_named(word, opens, source) for word, opens in _words_in_place(rest)):
+    if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
         return "name"
     asked = plain(_with_dashes(line))
     if says_a_no_otherwise(asked, source.plain):
@@ -121,10 +123,15 @@ class _Source:
         return any(shares(word, self._stems, reading) for reading in self._folded)
 
     def names(self, word: str) -> bool:
-        """Whether the text has the word as a name: with a capital, if it is a plain word too."""
-        if word.casefold() not in ORDINARY_WORDS_TOO:
-            return self.holds(word.casefold())
-        spellings = (word.capitalize(), word.upper())
+        """Whether the text has the word, as one or as several, for what the line says with it.
+
+        A word that is a plain one too is a name only with a capital, so a line that gives it one
+        needs it so in the text: neither "a window" nor "windows" is Windows.
+        """
+        forms = (word, word.removesuffix("s"), f"{word}s")
+        if word == word.casefold() or ORDINARY_WORDS_TOO.isdisjoint(map(str.casefold, forms)):
+            return any(self.holds(form.casefold()) for form in forms)
+        spellings = [spelling for form in forms for spelling in (form.capitalize(), form.upper())]
         return any(holds(text, spelling) for text in self.with_capitals for spelling in spellings)
 
 
@@ -150,39 +157,38 @@ def _holds_contact_details(text: str) -> bool:
     )
 
 
-def _words_in_place(text: str) -> list[tuple[str, bool]]:
-    """Each word of the text, and whether it opens the line or a sentence in it."""
-    return [
-        (without_possession(found[0]), bool(_OPENS_A_SENTENCE.search(text, 0, found.start())))
-        for found in WORD.finditer(text)
-    ]
+def _words_in_place(text: str) -> list[tuple[str, str]]:
+    """Each word of the text, and what stands before it in the text."""
+    return [(without_possession(found[0]), text[: found.start()]) for found in WORD.finditer(text)]
 
 
-def _may_be_named(word: str, opens: bool, source: _Source) -> bool:
+def _may_be_named(word: str, before: str, source: _Source) -> bool:
     """Whether the word is no name, or one the person's own text has."""
     small = word.casefold()
     has_a_capital = word != small
     if word == "I" or not (has_a_capital or small in NAMES_WRITTEN_SMALL or _HAS_A_SIGN.search(word)
                            or any(map(str.isdigit, word))):  # fmt: skip
         return True
-    if any(source.names(form) for form in _forms(word)):
+    if source.names(word):
         return True
     first, _, rest = word.partition("-")
-    if (
-        opens
-        and word[1:] == small[1:]
-        and (may_open_a_line(small) or may_open_a_line(first.casefold()))
-    ):
+    if word[1:] == small[1:] and any(_opens(part, before) for part in (small, first.casefold())):
         return True
     if rest in ENDINGS_OF_A_NAME:
-        return _may_be_named(first, opens, source)
+        return _may_be_named(first, before, source)
     joined = _JOINED_NAMES.split(word)
-    return len(joined) > 1 and all(_may_be_named(name, opens, source) for name in joined)
+    return len(joined) > 1 and all(_may_be_named(name, before, source) for name in joined)
 
 
-def _forms(word: str) -> tuple[str, ...]:
-    """The name as one and as several: APIs and API."""
-    return (word, word.removesuffix("s"), f"{word}s")
+def _opens(word: str, before: str) -> bool:
+    """Whether a capital is the word's for where it stands, and does not make it a name.
+
+    A verb as it stands may be the name of a tool, and between the marks of a list it is read
+    as one: "Go; Drive; Launch".
+    """
+    if _OPENS_A_SENTENCE.search(before):
+        return may_open_a_line(word)
+    return _OPENS_A_PART.search(before) is not None and may_open_a_part(word)
 
 
 def _is_in_another_language(words: list[str], source: _Source) -> bool:
