@@ -43,6 +43,9 @@ type Failure = NoResume | NotSetUp | StorageDown | 'unavailable' | 'aborted'
 export type TextRead = { kind: 'loaded'; resumeText: ResumeText } | Failure
 export type TextSave = { kind: 'saved'; resumeText: ResumeText } | TextRefused | Replaced | Failure
 
+// The backend holds the same cap, on a tailored resume too, and refuses past it.
+export const MAX_RESUME_TEXT_LENGTH = 15_000
+
 // Both routes read or write one row, as the profile's do.
 export const RESUME_TEXT_TIMEOUT_MS = 5_000
 

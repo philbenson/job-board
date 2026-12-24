@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import type { Standing } from '../api/writings.ts'
@@ -7,7 +7,14 @@ import { focusHere } from './focusHere.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
 import { LOST_TOUCH } from './usePoll.ts'
-import { type Held, type Left, type Said, type Writings, whyNotWritten } from './useWritings.ts'
+import {
+  type Held,
+  type Left,
+  type Said,
+  type Writings,
+  isHeld,
+  whyNotWritten,
+} from './useWritings.ts'
 
 // The headings of what was written and of its parts, by that of the job it is under.
 const LEVELS = {
@@ -65,14 +72,16 @@ const saidText = (said: Said, noun: string): string =>
  * to say, so a screen reader hears each change of their words. So does the button
  * that has one written, held while one is, and it is where focus goes when what
  * was written is thrown away. That is asked about first: it was paid for. So is
- * writing it again where `losesTheirs` says the person changed it. The question
- * is of the one shown, so when a newer one stands by then it closes.
+ * writing it again where `losesTheirs` says the person changed it, in the place
+ * of that button. The question is of the one shown, so when a newer one stands by
+ * then it closes.
  *
  * What came of copying has lines of its own, by its button, since another may be
  * on its way: the first lines go on saying so, and it is left as it is.
  *
  * `change` is the box in which the person changes it, while they do. It stands
- * where the buttons would, and says for itself what came of saving.
+ * where the buttons would, and says for itself what came of saving. `onward` is
+ * given the button that has one written, for focus to go to from there.
  */
 export function LeadWriting<Of extends Standing, Written extends { id: number }>({
   lead,
@@ -84,6 +93,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
   asText,
   losesTheirs = () => false,
   change = null,
+  onward,
 }: {
   lead: Lead
   listed: boolean
@@ -94,12 +104,14 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
   asText: (written: Written, job: string) => string
   losesTheirs?: (written: Written) => boolean
   change?: ReactNode
+  onward?: RefObject<HTMLButtonElement | null>
 }) {
   const [asking, setAsking] = useState<Asking>(null)
   // What came of copying one last, and which, as it read: nothing is said of another.
   const [copied, setCopied] = useState<{ id: number; text: string; done: boolean } | null>(null)
   const area = useRef<HTMLDivElement>(null)
-  const writeButton = useRef<HTMLButtonElement>(null)
+  const ownButton = useRef<HTMLButtonElement>(null)
+  const writeButton = onward ?? ownButton
   const throwButton = useRef<HTMLButtonElement>(null)
   const againId = useId()
   const { heading: Heading, part } = LEVELS[under]
@@ -111,8 +123,12 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
   const of = one?.of ?? null
   const written = of === null ? null : writings.kind.writtenIn(of)
   const running = of?.running === true
-  const held = running || isHeldBy(one?.doing ?? null)
+  const held = isHeld(one)
   const isOpen = one?.open === true
+  if (change !== null && asking !== null) {
+    // The person went on to change it, so the question is not one they left open.
+    setAsking(null)
+  }
 
   let offer = words.offer
   if (isOpen) {
@@ -223,16 +239,18 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
           {change}
           {of !== null && change === null && (
             <p>
-              <button
-                ref={writeButton}
-                type="button"
-                aria-disabled={held}
-                aria-label={`${writes}, ${named}`}
-                aria-describedby={written === null ? undefined : againId}
-                onClick={write}
-              >
-                {writes}
-              </button>
+              {asking !== 'replacing' && (
+                <button
+                  ref={writeButton}
+                  type="button"
+                  aria-disabled={held}
+                  aria-label={`${writes}, ${named}`}
+                  aria-describedby={written === null ? undefined : againId}
+                  onClick={write}
+                >
+                  {writes}
+                </button>
+              )}
               {written !== null && (
                 <>
                   {' '}
@@ -312,11 +330,6 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
       )}
     </div>
   )
-}
-
-/** Whether what is under way with one holds what would change it. A read of it does not. */
-function isHeldBy(doing: Held<Standing>['doing']): boolean {
-  return doing !== null && doing !== 'reading'
 }
 
 function statusOf({ of, doing, lostTouch, said }: Held<Standing>, noun: string): string {

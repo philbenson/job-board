@@ -79,6 +79,11 @@ export type Change<Of> = {
   ask: (token: string, signal: AbortSignal) => Promise<Read<Of>>
   /** Whether it was made, by how things stand after an answer that was lost. */
   wasMade: (now: Of) => boolean
+  /**
+   * Whether it may be refused for having been made already, by an earlier press
+   * whose answer was lost. `wasMade` then tells, before the refusal is said.
+   */
+  mayBeMadeBefore?: boolean
   notMade: string
   /** What to say while neither can be told. */
   notKnown: string
@@ -102,6 +107,12 @@ export type Writings<Of extends Standing, Written extends { id: number }> = {
   throwAway: (id: number, shown: Written) => Promise<boolean>
   unsay: (id: number) => void
   forget: () => void
+}
+
+/** Whether what is under way with one holds what would change it. A read of it does not. */
+export function isHeld(one: Held<Standing> | undefined): boolean {
+  const doing = one?.doing ?? null
+  return one?.of?.running === true || (doing !== null && doing !== 'reading')
 }
 
 /** Why the last one asked for was not written, or nothing when it was. */
@@ -197,16 +208,28 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     return send(signal, (token, requestSignal) => kind.read(token, id, requestSignal))
   }
 
-  /** Says why the service would not do as it was asked, by how things stand. */
-  async function refused(id: number, message: string, signal: AbortSignal): Promise<void> {
+  /**
+   * Says why the service would not do as it was asked, by how things stand: or
+   * resolves to that, with nothing said, when `isDone` finds it done already.
+   */
+  async function refused(
+    id: number,
+    message: string,
+    signal: AbortSignal,
+    isDone: (now: Of) => boolean = () => false,
+  ): Promise<Of | null> {
     const now = await read(id, signal)
     if (now === 'aborted') {
-      return
+      return null
     }
     if (now !== 'unavailable' && now.kind === 'stands') {
+      if (isDone(now.of)) {
+        return now.of
+      }
       show(id, now.of)
     }
     tell(id, null, message)
+    return null
   }
 
   const beingWritten = (): number[] =>
@@ -279,7 +302,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   /** Sends a change, and resolves to how things stand with it made, or to null once told why not. */
   async function sent(
     id: number,
-    { doing, ask, wasMade, notMade, notKnown }: Change<Of>,
+    { doing, ask, wasMade, mayBeMadeBefore = false, notMade, notKnown }: Change<Of>,
   ): Promise<Of | null> {
     const signal = newRequest(id)
     put(id, { doing, said: null, problem: '' })
@@ -291,7 +314,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     if (now === 'unavailable') {
       tell(id, null, notKnown)
     } else if (now.kind === 'refused') {
-      await refused(id, now.message, signal)
+      return refused(id, now.message, signal, mayBeMadeBefore ? wasMade : undefined)
     } else if (outcome === 'unavailable' && !wasMade(now.of)) {
       show(id, now.of)
       tell(id, null, notMade)

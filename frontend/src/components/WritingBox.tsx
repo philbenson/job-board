@@ -21,14 +21,16 @@ type Props = {
   held: boolean
   // The id of the words the box is about, when there are some.
   aboutId: string | null
-  // The word on the button that sends it.
+  // The word on the button that sends it, and its whole name where the page may
+  // have another such box.
   send: string
+  sendName?: string
   onSend: () => void
   ref?: Ref<HTMLTextAreaElement>
 }
 
 /**
- * A box to write to the model in, with the button that sends it. Enter adds a
+ * A box to write in, with the button that sends what was written. Enter adds a
  * line, as in the resume's text box; the button sends. The box describes itself
  * by what it is about and its count, which is in code points of the text as the
  * backend stores it. The button is held while the box shows nothing but spaces
@@ -46,6 +48,7 @@ export function WritingBox({
   held,
   aboutId,
   send,
+  sendName,
   onSend,
   ref,
 }: Props) {
@@ -76,6 +79,7 @@ export function WritingBox({
       <button
         type="button"
         aria-disabled={!sendable}
+        aria-label={sendName}
         onClick={() => {
           if (sendable) {
             onSend()
