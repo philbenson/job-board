@@ -74,19 +74,21 @@ export function ResumeEdit({
           </p>
         )}
       </div>
-      <WritingBox
-        ref={box}
-        label={`The text of ${name}`}
-        cap={MAX_RESUME_TEXT_LENGTH}
-        rows={20}
-        text={typed.text}
-        onText={onText}
-        held={held || shown === null}
-        aboutId={aboutId}
-        send="Save"
-        sendName={`Save the text of ${name}`}
-        onSend={onSave}
-      />
+      <div className="whole-text">
+        <WritingBox
+          ref={box}
+          label={`The text of ${name}`}
+          cap={MAX_RESUME_TEXT_LENGTH}
+          rows={20}
+          text={typed.text}
+          onText={onText}
+          held={held || shown === null}
+          aboutId={aboutId}
+          send="Save"
+          sendName={`Save the text of ${name}`}
+          onSend={onSave}
+        />
+      </div>
       <p role="alert">{problem}</p>
       {asking ? (
         <Confirm
