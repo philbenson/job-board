@@ -1888,7 +1888,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "scoring" | "interview" | "questions" | "briefs";
+            purpose: "scoring" | "interview" | "questions" | "briefs" | "resumes";
             /** Model */
             model: string;
             /**

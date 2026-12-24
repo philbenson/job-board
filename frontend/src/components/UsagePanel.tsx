@@ -22,6 +22,7 @@ const USED_FOR: Record<Purpose, string> = {
   interview: 'Your interview',
   questions: 'Questions about your leads',
   briefs: 'Briefs about your leads',
+  resumes: 'Resumes tailored for your jobs',
 }
 
 const LOADING = 'Loading what your key was used for…'

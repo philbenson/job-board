@@ -188,6 +188,38 @@ def test_going_back_drops_the_counts_of_briefs_and_keeps_the_others(
     assert kept == ["interview", "questions", "scoring"]
 
 
+def test_going_back_drops_the_tailored_resumes_and_their_counts_and_keeps_the_briefs(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "a4c81e5b907d")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_3') "
+                "RETURNING id), posting AS (INSERT INTO postings (source, board, external_id, "
+                "title, url, source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
+                "'quillfeather', 'going-back', 'Engineer', 'https://boards.example.com/1', now(), "
+                "now(), now()) RETURNING id), written AS (INSERT INTO lead_writings (person_id, "
+                "posting_id, kind, finished_at, document) SELECT person.id, posting.id, kind, "
+                "now(), '{}' FROM person, posting, unnest(ARRAY['brief', 'resume']) AS kind)"
+                " INSERT INTO model_usage (person_id, day, purpose, model, calls, input_tokens, "
+                "cache_read_tokens, cache_write_tokens, output_tokens) "
+                "SELECT id, '2026-12-01', purpose, 'a-model', 1, 2, 3, 4, 5 "
+                "FROM person, unnest(ARRAY['briefs', 'resumes']) AS purpose"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "5e92c4d81f3a")
+
+    theirs = "JOIN people ON people.id = person_id WHERE clerk_user_id = 'user_3'"
+    assert query(database_url, f"SELECT purpose FROM model_usage {theirs}") == ["briefs"]
+    assert query(database_url, f"SELECT kind FROM lead_writings {theirs}") == ["brief"]
+
+
 def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
