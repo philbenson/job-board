@@ -75,8 +75,9 @@ const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
  * key being typed in it, the steps and focus stay as they are.
  *
  * `onChange` hears of each key saved or removed, or found to have stopped
- * working, which can change what the interview is missing. `onProvider` hears whose key is saved, for the page to
- * name it, and null while none is or it is not known.
+ * working, which can change what the interview is missing. `onProvider` hears
+ * whose key is saved, for the page to name it, and null while none is or it is
+ * not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request

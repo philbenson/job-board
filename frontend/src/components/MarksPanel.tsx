@@ -83,15 +83,16 @@ function leadId({ lead }: Mark): number {
  * corrected and removed here, with `onAsk` a button to ask about it, and the
  * brief and the tailored resume written for it, if they are. `onWritingEnded` is
  * called after each of those asked for here is written or was not, with why,
- * `provider` is whose key is saved, which both name as the one they are asked of, and `typing`
- * holds what the person types over a tailored resume, here or among their leads.
- * Undoing one that has any asks first, with how many would go; the service is
- * told that number, and when there are more by then it undoes nothing and the
- * question is asked again with the number it gives. An undo whose answer was
- * lost is looked up first, by `useLeadChanges`, and then goes as if answered;
- * one that was not made, or of which that cannot be told, is said beside its job
- * for as long as the list shows that same mark on it. When the job is found to
- * have another mark by then, that is said, and the list is read again.
+ * `provider` is whose key is saved, which both name as the one they are asked
+ * of, and `typing` holds what the person types over a tailored resume, here or
+ * among their leads. Undoing one that has any asks first, with how many would
+ * go; the service is told that number, and when there are more by then it
+ * undoes nothing and the question is asked again with the number it gives. An
+ * undo whose answer was lost is looked up first, by `useLeadChanges`, and then
+ * goes as if answered; one that was not made, or of which that cannot be told,
+ * is said beside its job for as long as the list shows that same mark on it.
+ * When the job is found to have another mark by then, that is said, and the
+ * list is read again.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held

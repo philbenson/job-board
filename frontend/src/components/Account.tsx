@@ -121,15 +121,15 @@ function SignedIn() {
  * briefs and resumes written for them, as they end, for what they came to on the
  * person's key to show, and those of them that failed on the key, for the key's
  * panel to read it again and say that it stopped working; and the saves of the
- * weights, for the leads to show in their new order. It counts the marks made among the leads apart from those undone in the lists
- * of marked jobs, so each has the other read again and not itself, and either
- * has the jobs added by link say how they are marked. It holds the job the
- * person wants to ask about, which a lead or a job applied to sets, and which
- * stays until they take it off or its question is asked. It holds what they
- * type over a tailored resume, so that a lead they mark as applied to has it in
- * the list it goes to. `onProvider` hears from the key's panel whose key is
- * saved, which every panel that says what is sent, or why a run failed, is given
- * to name.
+ * weights, for the leads to show in their new order. It counts the marks made
+ * among the leads apart from those undone in the lists of marked jobs, so each
+ * has the other read again and not itself, and either has the jobs added by
+ * link say how they are marked. It holds the job the person wants to ask about,
+ * which a lead or a job applied to sets, and which stays until they take it off
+ * or its question is asked. It holds what they type over a tailored resume, so
+ * that a lead they mark as applied to has it in the list it goes to.
+ * `onProvider` hears from the key's panel whose key is saved, which every panel
+ * that says what is sent, or why a run failed, is given to name.
  */
 function Panels({
   statusLine,
