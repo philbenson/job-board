@@ -108,11 +108,6 @@ def _would_lose(updates: int) -> str:
     )
 
 
-async def _listed(session: AsyncSession, posting_id: int) -> bool:
-    closed_at = await session.scalar(select(Posting.closed_at).where(Posting.id == posting_id))
-    return closed_at is None
-
-
 def _answer(mark: LeadMark, updates: list[Update], *, listed: bool) -> Mark:
     return Mark.model_validate(
         {
@@ -125,6 +120,13 @@ def _answer(mark: LeadMark, updates: list[Update], *, listed: bool) -> Mark:
             "updates": updates,
         }
     )
+
+
+async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
+    """One mark with its updates and whether its posting is open, as ``read_marks`` lists it."""
+    updates = await updates_on(session, [mark])
+    closed_at = await session.scalar(select(Posting.closed_at).where(Posting.id == mark.posting_id))
+    return _answer(mark, updates[mark.id], listed=closed_at is None)
 
 
 @router.get("/marks", responses=SIGN_IN_REQUIRED)
@@ -176,8 +178,7 @@ async def mark(
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())
     if made is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
-    updates = await updates_on(session, [made])
-    return _answer(made, updates[made.id], listed=await _listed(session, made.posting_id))
+    return await as_marks_has_it(session, made)
 
 
 @router.delete(
