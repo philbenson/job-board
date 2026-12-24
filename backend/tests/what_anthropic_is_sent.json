@@ -249,7 +249,7 @@
         "anthropic-version": "2026-10-21",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "13179",
+        "content-length": "13384",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -701,10 +701,10 @@
             "description": "Save the person's pace of leads in their profile. The input replaces the whole section as stored, so it must hold everything the section should keep. The answer is the section as stored, or each problem with the input, when it is refused.",
             "input_schema": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -721,7 +721,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -777,7 +777,7 @@
         "anthropic-version": "2026-10-21",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "13386",
+        "content-length": "13591",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -1252,10 +1252,10 @@
             "description": "Save the person's pace of leads in their profile. The input replaces the whole section as stored, so it must hold everything the section should keep. The answer is the section as stored, or each problem with the input, when it is refused.",
             "input_schema": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -1272,7 +1272,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -1328,7 +1328,7 @@
         "anthropic-version": "2026-10-21",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "13749",
+        "content-length": "13954",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -1833,10 +1833,10 @@
             "description": "Save the person's pace of leads in their profile. The input replaces the whole section as stored, so it must hold everything the section should keep. The answer is the section as stored, or each problem with the input, when it is refused.",
             "input_schema": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -1853,7 +1853,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -1959,7 +1959,7 @@
         "anthropic-version": "2026-10-21",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "7095",
+        "content-length": "7194",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -2189,7 +2189,7 @@
           },
           {
             "name": "read_profile",
-            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies, pace and rules of their own that leads are rated against. Their resume is not in it.",
+            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies and rules of their own that leads are rated against, and the pace they would like, which is kept and not used yet: it changes no rating, and starts no brief. Their resume is not in it.",
             "input_schema": {
               "additionalProperties": false,
               "description": "What ``read_profile`` takes: nothing.",
@@ -2209,7 +2209,7 @@
         "anthropic-version": "2026-10-21",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "7987",
+        "content-length": "8086",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -2475,7 +2475,7 @@
           },
           {
             "name": "read_profile",
-            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies, pace and rules of their own that leads are rated against. Their resume is not in it.",
+            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies and rules of their own that leads are rated against, and the pace they would like, which is kept and not used yet: it changes no rating, and starts no brief. Their resume is not in it.",
             "input_schema": {
               "additionalProperties": false,
               "description": "What ``read_profile`` takes: nothing.",

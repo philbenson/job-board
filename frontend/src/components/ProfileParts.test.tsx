@@ -415,6 +415,18 @@ describe('the profile parts', () => {
     })
   })
 
+  it('says above the two fields of the pace that neither is used yet', async () => {
+    stubProfileService(profileWith([]))
+    render(<ProfilePanel />)
+    await loaded()
+
+    const said = part('Pace').getByText(
+      'Neither of these is used yet: every lead is listed, and a brief is written when you ask for one under a lead.',
+    )
+    const leads = part('Pace').getByRole('textbox', { name: 'Leads a day' })
+    expect(said.compareDocumentPosition(leads)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('holds a pace save whose leads a day is blank, not whole or out of range, saying what it can be', async () => {
     const fetchMock = stubProfileService(profileWith([]))
     render(<ProfilePanel />)

@@ -150,7 +150,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       {loading.kind === 'unavailable' && <p role="alert">Could not load your profile. Reload the page to try again.</p>}
       {loading.kind === 'loaded' && (
         <>
-          <p>Scoring reads every section except pace, which nothing reads yet.</p>
+          <p>Scoring reads every section except pace.</p>
           <TargetTitlesPart stored={loading.profile.target_titles} reads={reads} />
           <NearbyTitlesPart stored={loading.profile.title_range} reads={reads} />
           <PlacesPart stored={loading.profile.places} reads={reads} />

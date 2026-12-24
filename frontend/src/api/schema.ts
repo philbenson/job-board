@@ -1638,17 +1638,17 @@ export interface components {
         };
         /**
          * Pace
-         * @description How many postings a person wants a day, and which deserve a written brief.
+         * @description How many leads a person would like a day, and from what score a brief: kept, not used yet.
          */
         Pace: {
             /**
              * Leads Per Day
-             * @description Postings to show a day, from 1 to 50.
+             * @description How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.
              */
             leads_per_day: number;
             /**
              * Brief From Score
-             * @description The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.
+             * @description The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.
              */
             brief_from_score: number | null;
         };

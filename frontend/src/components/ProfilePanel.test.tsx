@@ -485,7 +485,7 @@ describe('ProfilePanel, as parts', () => {
       'Your own rules',
     ])
     expect(
-      screen.getByText('Scoring reads every section except pace, which nothing reads yet.'),
+      screen.getByText('Scoring reads every section except pace.'),
     ).toBeInTheDocument()
   })
 

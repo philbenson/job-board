@@ -18,7 +18,10 @@ function briefChoice(score: number | null): string {
   return score === null ? '' : String(score)
 }
 
-/** How many postings a day, and the lowest score that gets a brief. */
+/**
+ * How many postings a day the person would like, and the lowest score they would
+ * want a brief from: both saved, and neither acted on yet, which it says.
+ */
 export function PacePart({ stored, reads }: { stored: Pace | null; reads: ProfileReads }) {
   const [leads, setLeads] = useState(stored === null ? '' : String(stored.leads_per_day))
   const [brief, setBrief] = useState(briefChoice(stored?.brief_from_score ?? null))
@@ -52,6 +55,10 @@ export function PacePart({ stored, reads }: { stored: Pace | null; reads: Profil
 
   return (
     <ProfilePart heading={SECTION_HEADINGS.pace} part={part} onSave={sendAll}>
+      <p>
+        Neither of these is used yet: every lead is listed, and a brief is written when you ask
+        for one under a lead.
+      </p>
       <WholeNumberField
         label={LEADS}
         value={leads}

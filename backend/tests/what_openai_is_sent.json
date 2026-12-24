@@ -160,7 +160,7 @@
         "accept-encoding": "gzip, deflate, zstd",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "13619",
+        "content-length": "13824",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -633,10 +633,10 @@
             "name": "save_pace",
             "parameters": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -653,7 +653,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -714,7 +714,7 @@
         "accept-encoding": "gzip, deflate, zstd",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "13925",
+        "content-length": "14130",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -1214,10 +1214,10 @@
             "name": "save_pace",
             "parameters": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -1234,7 +1234,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -1295,7 +1295,7 @@
         "accept-encoding": "gzip, deflate, zstd",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "14308",
+        "content-length": "14513",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -1814,10 +1814,10 @@
             "name": "save_pace",
             "parameters": {
               "additionalProperties": false,
-              "description": "How many postings a person wants a day, and which deserve a written brief.",
+              "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet.",
               "properties": {
                 "leads_per_day": {
-                  "description": "Postings to show a day, from 1 to 50.",
+                  "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.",
                   "maximum": 50,
                   "minimum": 1,
                   "title": "Leads Per Day",
@@ -1834,7 +1834,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "The lowest score, from 1 to 5, at which a posting gets a written brief; null for no briefs.",
+                  "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.",
                   "title": "Brief From Score"
                 }
               },
@@ -1941,7 +1941,7 @@
         "accept-encoding": "gzip, deflate, zstd",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "7318",
+        "content-length": "7417",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -2190,7 +2190,7 @@
               "title": "ReadProfile",
               "type": "object"
             },
-            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies, pace and rules of their own that leads are rated against. Their resume is not in it.",
+            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies and rules of their own that leads are rated against, and the pace they would like, which is kept and not used yet: it changes no rating, and starts no brief. Their resume is not in it.",
             "strict": false
           }
         ]
@@ -2203,7 +2203,7 @@
         "accept-encoding": "gzip, deflate, zstd",
         "authorization": "Bearer an invented key",
         "connection": "keep-alive",
-        "content-length": "8239",
+        "content-length": "8338",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -2477,7 +2477,7 @@
               "title": "ReadProfile",
               "type": "object"
             },
-            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies, pace and rules of their own that leads are rated against. Their resume is not in it.",
+            "description": "Read the person's job-search profile: the titles, places, pay, skills, gaps, deal-breakers, companies and rules of their own that leads are rated against, and the pace they would like, which is kept and not used yet: it changes no rating, and starts no brief. Their resume is not in it.",
             "strict": false
           }
         ]
