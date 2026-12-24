@@ -1,8 +1,11 @@
 import type { ReactNode, Ref } from 'react'
 import {
+  EXAMPLE_LIMIT_DAYS,
+  EXAMPLE_LIMIT_USD,
   FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
+  PRICED_MODEL,
   PRICES_READ,
   PRICING_PAGE,
 } from './keyCosts.ts'
@@ -12,6 +15,7 @@ import {
 const STEPS_READ = 'December 24, 2026'
 
 const CONSOLE = 'https://platform.claude.com'
+const API_KEYS = `${CONSOLE}/keys/api-keys`
 const PLAN_CREDITS = `${CONSOLE}/docs/en/about-claude/api-credits-for-subscribers`
 
 /**
@@ -62,24 +66,26 @@ export function KeySetup({
           you, look for the answers that fit one person.
         </li>
         <li>
-          <strong>Buy a little credit.</strong> On the{' '}
+          <strong>Buy a little credit.</strong> If you claimed a plan’s credit, you can skip this
+          until it runs out. On the{' '}
           <Outside to={`${CONSOLE}/spending/billing`}>Billing page</Outside>, choose Buy credits.
           The least you can buy is $5. It cannot be refunded, and what is left of it expires
           after a year. When it runs out, requests stop until you add more. If automatic reload
-          is on, Anthropic buys more for you when the credit runs low: to stop that, choose
-          Manage auto-reload, then Turn off.
+          is on, Anthropic buys more for you when the credit you bought runs low, even while a
+          plan’s credit is left: to stop that, choose Manage auto-reload, then Turn off.
         </li>
         <li>
           <strong>Set a low monthly limit.</strong> Do this before the app uses your key. On the{' '}
           <Outside to={`${CONSOLE}/spending/spend-limits`}>Spend limits page</Outside>, find
           Monthly spend limit, the one for your whole organization, and choose Set limit or
-          Adjust limit. Start with an amount you would not mind losing, such as $10. The limit
-          stops requests, rather than only warning you: once a month’s requests have cost that
-          much, Anthropic refuses more of them for a time, unless you raise the limit.
+          Adjust limit. Start with an amount you would not mind losing, such as $
+          {EXAMPLE_LIMIT_USD}: the costs below say how soon that can be gone. The limit stops
+          requests, rather than only warning you: once a month’s requests have cost that much,
+          Anthropic refuses more of them for a time, unless you raise the limit.
         </li>
         <li>
           <strong>Make the key.</strong> On the{' '}
-          <Outside to={`${CONSOLE}/keys/api-keys`}>API keys page</Outside>, choose Create key. If
+          <Outside to={API_KEYS}>API keys page</Outside>, choose Create key. If
           you are first offered other ways to connect, choose Somewhere else. Then fill in:
           <ul>
             <li>a name you will know it by, such as “Job board”;</li>
@@ -106,25 +112,30 @@ export function KeySetup({
         own bill can be lower or higher.
       </p>
       <ul>
-        <li>About ${HUNDRED_RATINGS_USD} to rate 100 postings.</li>
+        <li>
+          About ${HUNDRED_RATINGS_USD} to rate 100 postings. While there are new postings to rate,
+          that can be every day, so a monthly limit of ${EXAMPLE_LIMIT_USD} can be gone in{' '}
+          {EXAMPLE_LIMIT_DAYS} days.
+        </li>
         <li>
           About ${INTERVIEW_USD} for one interview. A long one costs more, since all that was
           said is sent again with each question.
         </li>
         <li>
-          At most about ${FULL_LENGTH_DAY_USD} for a day of scoring, if your profile and every posting
-          were as long as this app allows.
+          About ${FULL_LENGTH_DAY_USD} for a day of scoring if your profile and every posting were
+          as long as this app allows. It can be more: this app does not stop at an amount of
+          money, only your monthly limit at Anthropic does (step 3).
         </li>
       </ul>
       <p>
         See Anthropic’s <Outside to={PRICING_PAGE}>current prices</Outside>. The model this app
-        uses is Claude Opus 5.5.
+        uses is {PRICED_MODEL}.
       </p>
       <p>If something goes wrong:</p>
       <ul>
         <li>
-          If a key is refused, or stopped working, make a new one: step 4. Check its Scope, and
-          that it has not expired.
+          If a key is refused, not confirmed, or stopped working, make a new one: step 4. Check
+          its Scope, and that it has not expired.
         </li>
         <li>
           If the account has run out of credit, buy more: step 2. If you kept no copy of the key,
@@ -133,6 +144,11 @@ export function KeySetup({
         <li>
           If scoring or the interview stops and nothing here says why, you may have reached your
           monthly limit: step 3.
+        </li>
+        <li>
+          If you no longer use a key, turn it off on Anthropic’s{' '}
+          <Outside to={API_KEYS}>API keys page</Outside>: removing or replacing it here does not,
+          and until then it can still spend your money.
         </li>
       </ul>
       <p>

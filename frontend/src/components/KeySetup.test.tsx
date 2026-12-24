@@ -1,10 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KeySetup } from './KeySetup.tsx'
 import {
+  EXAMPLE_LIMIT_DAYS,
+  EXAMPLE_LIMIT_USD,
   FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
+  PRICED_MODEL,
   PRICES_READ,
   PRICING_PAGE,
 } from './keyCosts.ts'
@@ -78,17 +81,55 @@ describe('KeySetup', () => {
     ).toBeInTheDocument()
     expect(item(/100 postings/)).toHaveTextContent(`About $${HUNDRED_RATINGS_USD} `)
     expect(item(/one interview/)).toHaveTextContent(`About $${INTERVIEW_USD} `)
-    expect(item(/a day of scoring/)).toHaveTextContent(`At most about $${FULL_LENGTH_DAY_USD} `)
+    expect(item(/a day of scoring/)).toHaveTextContent(`About $${FULL_LENGTH_DAY_USD} `)
+    expect(screen.getByText((text) => text.includes(PRICED_MODEL))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'current prices' })).toHaveAttribute(
       'href',
       PRICING_PAGE,
     )
   })
 
+  it('promises no ceiling, and says that only the limit at Anthropic is one', () => {
+    show()
+
+    expect(screen.getByRole('group')).not.toHaveTextContent(/at most/i)
+    expect(item(/a day of scoring/)).toHaveTextContent(
+      'only your monthly limit at Anthropic does (step 3)',
+    )
+  })
+
+  it('says beside the first cost that it can be every day, and how long the limit lasts', () => {
+    show()
+
+    expect(step(3)).toHaveTextContent(`such as $${EXAMPLE_LIMIT_USD}`)
+    expect(item(/100 postings/)).toHaveTextContent('that can be every day')
+    expect(item(/100 postings/)).toHaveTextContent(
+      `$${EXAMPLE_LIMIT_USD} can be gone in ${EXAMPLE_LIMIT_DAYS} days`,
+    )
+  })
+
+  it("lets a person with a plan's credit skip buying any, and warns of automatic reload", () => {
+    show()
+
+    expect(step(2)).toHaveTextContent('you can skip this until it runs out')
+    expect(step(2)).toHaveTextContent('even while a plan’s credit is left')
+  })
+
+  it('says a key goes on working at Anthropic after it is removed or replaced here', () => {
+    show()
+
+    const line = item(/no longer use/)
+    expect(line).toHaveTextContent('removing or replacing it here does not')
+    expect(within(line).getByRole('link', { name: 'API keys page' })).toHaveAttribute(
+      'href',
+      'https://platform.claude.com/keys/api-keys',
+    )
+  })
+
   it.each([
-    [/refused, or stopped/, 4],
+    [/refused, not confirmed, or stopped/, 4],
     [/run out of credit/, 2],
-    [/monthly limit/, 3],
+    [/reached your monthly limit/, 3],
   ])('sends %s to the step that fixes it', (trouble, number) => {
     show()
 
