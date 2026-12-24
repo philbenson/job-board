@@ -86,7 +86,12 @@ def get_check_limits(request: Request) -> CheckLimits:
 def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
     return {
         "malformed": (422, f"That does not look like {provider.api_key_words}."),
-        "rejected": (422, f"{provider.name} did not accept that key."),
+        # A provider refuses another's key as it does a bad one of its own, so this asks.
+        "rejected": (
+            422,
+            f"{provider.name} did not accept that key. Is {provider.name} the company that made "
+            "it? If not, choose the company that did, and save the key again.",
+        ),
         "not-permitted": (
             422,
             f"That key cannot use {provider.model}, the model this app runs.",

@@ -28,7 +28,6 @@ from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
-REJECTED = "Anthropic did not accept that key."
 NOT_PERMITTED = f"That key cannot use {CHECK_MODEL}, the model this app runs."
 UNAVAILABLE = (
     "Anthropic did not confirm the key, so nothing was saved. Try again later; "
@@ -40,6 +39,13 @@ TOO_MANY_CHECKS = (
     f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
     "Try again later."
 )
+
+
+def rejected_by(name: str) -> str:
+    return (
+        f"{name} did not accept that key. Is {name} the company that made it? "
+        "If not, choose the company that did, and save the key again."
+    )
 
 
 def fake_key() -> str:
@@ -373,7 +379,7 @@ async def test_touches_only_the_signed_in_persons_own_key(
 
 
 REFUSALS: dict[str, tuple[CheckOutcome, int, str]] = {
-    "rejected": ("rejected", 422, REJECTED),
+    "rejected": ("rejected", 422, rejected_by("Anthropic")),
     "not permitted": ("not-permitted", 422, NOT_PERMITTED),
     "unavailable": ("unavailable", 503, UNAVAILABLE),
 }
@@ -398,6 +404,20 @@ async def test_a_failed_check_saves_nothing_and_keeps_an_earlier_key(
     assert response.status_code == status
     assert response.json() == {"detail": detail, "reason": outcome}
     assert stored_rows(migrated_database_url, person) == [before]
+
+
+@pytest.mark.parametrize(("code", "name"), [("openai", "OpenAI"), ("google", "Google")])
+async def test_a_refused_key_is_asked_after_by_the_provider_it_was_sent_to(
+    code: str, name: str, service: Service
+) -> None:
+    """A key pasted with another provider still chosen looks like any other that is refused."""
+    service.checker.outcome = "rejected"
+
+    response = await service.client.put(
+        "/model-key", headers=new_person(), json=save(fake_key(), code)
+    )
+
+    assert response.json() == {"detail": rejected_by(name), "reason": "rejected"}
 
 
 MALFORMED_KEYS = {

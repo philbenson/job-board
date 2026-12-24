@@ -21,7 +21,8 @@ const SAVED = {
 } satisfies SavedModelKeyBody
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const REJECTED = {
-  detail: 'Anthropic did not accept that key.',
+  detail:
+    'Anthropic did not accept that key. Is Anthropic the company that made it? If not, choose the company that did, and save the key again.',
   reason: 'rejected',
 } satisfies ModelKeyRefusedBody
 const UNREACHABLE = {

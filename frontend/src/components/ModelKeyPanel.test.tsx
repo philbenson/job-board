@@ -49,6 +49,9 @@ const REMOVED = 'Key removed'
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
+// The service's own words, which the page shows as they came.
+const REJECTED =
+  'Anthropic did not accept that key. Is Anthropic the company that made it? If not, choose the company that did, and save the key again.'
 
 const SAVED = {
   provider: 'anthropic',
@@ -462,7 +465,7 @@ describe('ModelKeyPanel', () => {
 
   it.each([
     [422, 'malformed', 'That does not look like an Anthropic API key.'],
-    [422, 'rejected', 'Anthropic did not accept that key.'],
+    [422, 'rejected', REJECTED],
     [422, 'not-permitted', 'That key cannot use claude-opus-5-5, the model this app runs.'],
     [
       503,
@@ -630,7 +633,7 @@ describe('ModelKeyPanel', () => {
       put: () => {
         puts += 1
         return puts === 1
-          ? answer(422, { detail: 'Anthropic did not accept that key.', reason: 'rejected' })
+          ? answer(422, { detail: REJECTED, reason: 'rejected' })
           : puts === 2
             ? answerText(500, '{"detail": "down"}')
             : answer(200, NEWLY_SAVED)
@@ -641,7 +644,7 @@ describe('ModelKeyPanel', () => {
     await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
 
     await user.click(button('Save key'))
-    expect(await screen.findByText('Anthropic did not accept that key.')).toBeInTheDocument()
+    expect(await screen.findByText(REJECTED)).toBeInTheDocument()
     await user.click(button('Save key'))
     expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
