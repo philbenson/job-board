@@ -63,6 +63,11 @@
 51 Drew 3D maps for a million readers; growth of -5% in 2020
 52 Larkspur Press, in a team of 5
 53 - 3 web shops looked after
+54 Software Engineer, Tidewater, 2019 - Present
+55 Managed 5 people. Third-party integrations with SAP
+56 Fluent in French and Spanish
+57 MSc Computer Science, Harbour State, 2016
+58 Used machine learning to rank search results
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -90,6 +95,39 @@
 9 | stands | Cut nightly batch time from 6 hours to 40 minutes. Rewrote the import jobs.
 2 4 | stands | Mill Cove, ME | mara@example.com | 555-0142 | https://example.com/mara-quill
 44 | stands | Helped Banco del Sur in Madrid.
+11 | stands | Reduced cloud costs by 35% ($1.2M annually).
+11 | stands | Cut cloud spend 35%, saving $1.2 million per annum.
+11 | stands | Saved $1.2M/year by reducing cloud spending 35%.
+11 | stands | Delivered annual savings of $1.2M through a 35% cut in cloud spending.
+11 | stands | 35% reduction in cloud spending ($1.2M/yr)
+8 | stands | Led an 8-person team rebuilding the harbour scheduling service (Go, PostgreSQL).
+8 | stands | Led 8 engineers in a rebuild of a Go/PostgreSQL scheduling service.
+8 | stands | Led a team of eight to rebuild the Harbour Scheduling Service in Go and PostgreSQL.
+8 | stands | Engineering leadership: led eight engineers
+8 | stands | Backend: rebuilt the harbour scheduling service in Go
+8 | stands | Go/PostgreSQL rebuild of the harbour scheduling service, leading a team of eight
+16 | stands | Built a Python/Django card settlement API that handles up to 3K requests per second.
+16 | stands | Designed and built a card settlement API (Python, Django; up to 3,000 rps).
+16 | stands | Built a card settlement API in Python and Django, handling up to 3,000 requests/second.
+16 | stands | Built a card-settlement API in Python/Django (up to 3,000 req/s).
+6 7 | stands | Senior Backend Engineer | Quillfeather Logistics | Mar 2019 \u2013 Jun 2023
+6 7 | stands | Senior Backend Engineer at Quillfeather Logistics, 2019 to 2023
+54 | stands | Software Engineer, Tidewater (2019\u2013present)
+54 | stands | Software Engineer, Tidewater, since 2019
+54 | stands | Tidewater: Software Engineer, 2019 to date
+4 | stands | Backend engineer with 9 years\u2019 experience across payments and logistics.
+4 | stands | Payments and logistics engineer with nine years of backend experience.
+4 | stands | Backend Engineer | 9 years | Payments & Logistics
+27 | stands | Teach programming every week at the Mill Cove library (2021\u2013present).
+12 | stands | Wrote an on-call handbook adopted by three teams.
+12 | stands | Wrote the on-call handbook used by 3 teams today.
+55 | stands | Integrated third-party software such as SAP
+55 | stands | Managed five people
+55 | stands | Managed 5 direct reports
+56 | stands | French (fluent), Spanish (fluent)
+56 | stands | Languages: French, Spanish
+57 | stands | MSc Computer Science (2016)
+58 | stands | Machine Learning: ranked search results
 
 == Honest lines it refuses, which is what the rules cost
 9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
