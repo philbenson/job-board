@@ -5,6 +5,7 @@ import {
   throwBriefAway,
   writeBrief,
 } from '../api/briefs.ts'
+import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
@@ -24,7 +25,7 @@ const BRIEF: Kind<BriefOfJob, WrittenBrief> = {
 export function useBriefs(
   listed: number[],
   provider: ModelProvider | null,
-  onEnded: () => void,
+  onEnded: (failure: FailureCode | null) => void,
 ): Briefs {
   return useWritings(BRIEF, listed, provider, onEnded)
 }

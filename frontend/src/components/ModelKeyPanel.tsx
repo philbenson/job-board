@@ -69,8 +69,13 @@ const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
- * `onChange` hears of each key saved or removed, which can change what the
- * interview is missing. `onProvider` hears whose key is saved, for the page to
+ * `failures` counts the runs on the page that ended in a failure the service can
+ * keep on the key. Each new count reads the key again, with nothing said while it
+ * is read or if that fails, and changes only what is said of the key: the form, a
+ * key being typed in it, the steps and focus stay as they are.
+ *
+ * `onChange` hears of each key saved or removed, or found to have stopped
+ * working, which can change what the interview is missing. `onProvider` hears whose key is saved, for the page to
  * name it, and null while none is or it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
@@ -79,9 +84,11 @@ const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
  * would drop keyboard focus to the page, and their handlers do nothing.
  */
 export function ModelKeyPanel({
+  failures = 0,
   onChange,
   onProvider,
 }: {
+  failures?: number
   onChange?: () => void
   onProvider?: (provider: ModelProvider | null) => void
 }) {
@@ -103,6 +110,8 @@ export function ModelKeyPanel({
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
+  // The count of failures that what is shown was read after.
+  const failuresRead = useRef(failures)
 
   useEffect(() => {
     const target = focusNext.current
@@ -154,6 +163,36 @@ export function ModelKeyPanel({
       controller.abort()
     }
   }, [getToken, showRead])
+
+  // A key the service can no longer open is as good as none: ask for it again.
+  const usable = typeof saved === 'object' && saved.usable
+
+  // It waits for a save or a removal that is out, and one begun meanwhile gives
+  // it up, so that it never shows a key as it stood before either.
+  useEffect(() => {
+    if (!usable || busy !== null || failures === failuresRead.current) {
+      return
+    }
+    const controller = new AbortController()
+    void withToken(getToken, READ_TIMEOUT_MS, controller.signal, readModelKey, NO_ANSWER).then(
+      (read) => {
+        if (typeof read === 'string') {
+          return
+        }
+        failuresRead.current = failures
+        setSaved(read.saved)
+        if (!replacing) {
+          setChosen(read.saved.provider)
+        }
+        if (read.saved.failure !== null) {
+          onChange?.()
+        }
+      },
+    )
+    return () => {
+      controller.abort()
+    }
+  }, [usable, busy, failures, replacing, getToken, onChange])
 
   // Try again stays on the page, held, while the read runs, so focus stays on
   // it; once the read succeeds it goes, and focus goes to what replaced it.
@@ -273,8 +312,6 @@ export function ModelKeyPanel({
     focusNext.current = 'replace'
   }
 
-  // A key the service can no longer open is as good as none: ask for it again.
-  const usable = typeof saved === 'object' && saved.usable
   const formOpen = saved === 'none' || (typeof saved === 'object' && (replacing || !usable))
   const held = busy !== null
   const choice = offered === null ? null : providerOf(offered, chosen)

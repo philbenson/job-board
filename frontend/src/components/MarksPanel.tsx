@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
+import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
@@ -81,8 +82,8 @@ function leadId({ lead }: Mark): number {
  * read again. A job they applied to also has its updates, which are added,
  * corrected and removed here, with `onAsk` a button to ask about it, and the
  * brief and the tailored resume written for it, if they are. `onWritingEnded` is
- * called after each of those asked for here is written or was not, `provider` is
- * whose key is saved, which both name as the one they are asked of, and `typing`
+ * called after each of those asked for here is written or was not, with why,
+ * `provider` is whose key is saved, which both name as the one they are asked of, and `typing`
  * holds what the person types over a tailored resume, here or among their leads.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
@@ -113,7 +114,7 @@ export function MarksPanel({
   provider?: ModelProvider | null
   onUndone?: () => void
   onAsk?: (lead: Lead) => void
-  onWritingEnded?: () => void
+  onWritingEnded?: (failure: FailureCode | null) => void
   typing?: Typing
 }) {
   const words = WORDS[kind]

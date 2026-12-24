@@ -7,6 +7,7 @@ import {
   throwResumeAway,
   writeResume,
 } from '../api/tailoredResumes.ts'
+import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { composed } from './profileText.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
@@ -84,7 +85,7 @@ export function useTyping(): Typing {
 export function useResumes(
   listed: number[],
   provider: ModelProvider | null,
-  onEnded: () => void,
+  onEnded: (failure: FailureCode | null) => void,
   typing?: Typing,
 ): Resumes {
   const resumes = useWritings(RESUME, listed, provider, onEnded)

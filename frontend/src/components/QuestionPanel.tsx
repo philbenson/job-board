@@ -1,6 +1,7 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import {
@@ -50,7 +51,7 @@ const NOT_KNOWN =
  *
  * It reads the last question on mount, and again as `usePoll` does while one is
  * being answered; `onEnded` hears once of each that ended while it was on the
- * page, however it ended. A question refused reads it again, since another tab
+ * page, however it ended, with the failure it ended in, or null. A question refused reads it again, since another tab
  * can have asked one. So does one whose reply was lost, before anything is said
  * of it: asked twice, it is paid for twice.
  *
@@ -70,7 +71,7 @@ export function QuestionPanel({
   provider?: ModelProvider | null
   about: Lead | null
   onForget: (lead: Lead) => void
-  onEnded: () => void
+  onEnded: (failure: FailureCode | null) => void
 }) {
   const { getToken } = useAuth()
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
@@ -121,7 +122,7 @@ export function QuestionPanel({
     }
     // It may say that a question is still being answered.
     setProblem('')
-    onEnded()
+    onEnded(ended?.failure ?? null)
   }
 
   const readAgain = (): void => {

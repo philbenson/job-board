@@ -1,3 +1,4 @@
+import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { type Briefs, useBriefs } from './useBriefs.ts'
 import { type Resumes, type Typing, useResumes } from './useResumes.ts'
@@ -17,12 +18,12 @@ export type AllWritings = {
 /**
  * Everything written about the jobs of one list, each kind held apart, so that
  * one of each can be under way for the same job. `onEnded` is called after each
- * of either kind that is written or was not.
+ * of either kind that is written or was not, with why it was not, or null.
  */
 export function useLeadWritings(
   listed: number[],
   provider: ModelProvider | null,
-  onEnded: () => void,
+  onEnded: (failure: FailureCode | null) => void,
   typing?: Typing,
 ): AllWritings {
   const briefs = useBriefs(listed, provider, onEnded)

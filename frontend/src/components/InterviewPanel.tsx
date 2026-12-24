@@ -7,6 +7,7 @@ import {
   INTERVIEW_TIMEOUT_MS,
   retryInterview,
   startInterview,
+  type FailureCode,
   type InterviewAnswer,
   type InterviewBody,
   type InterviewRead,
@@ -87,7 +88,7 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * of its own. `onSaved` hears when a read holds more saved entries than the
  * one before it; the first read does not count, since the profile's own load
  * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended. `provider` is whose key is saved, or null where none is
+ * however it ended, with the failure it ended in, or null. `provider` is whose key is saved, or null where none is
  * known: the introduction names it, and a failed turn's sentence never does.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
@@ -105,7 +106,7 @@ export function InterviewPanel({
   changes?: number
   provider?: ModelProvider | null
   onSaved?: () => void
-  onTurnEnded?: () => void
+  onTurnEnded?: (failure: FailureCode | null) => void
 }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
@@ -185,7 +186,7 @@ export function InterviewPanel({
     savedCount.current = saved
     // The poll reads only while a turn runs, so this is the read that saw it end.
     if (polled && !running) {
-      tellTurnEnded.current?.()
+      tellTurnEnded.current?.(interview.failure)
     }
     setShown({ kind: 'interview', interview })
     setLostTouch(false)

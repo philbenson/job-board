@@ -43,6 +43,11 @@ const KEY_FAILURES: ReadonlySet<string> = new Set<NonNullable<SavedModelKeyBody[
   'no-credit',
 ])
 
+/** Whether a run that ended in this failure can have had the service stop using the key. */
+export function isKeyFailure(failure: string | null): boolean {
+  return failure !== null && KEY_FAILURES.has(failure)
+}
+
 /**
  * The signed-in person's saved key: "none" for the backend's 404, and
  * "unavailable" for any other answer, a body outside the contract, or a
@@ -138,7 +143,7 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
     !Number.isNaN(Date.parse(fields.checked_at)) &&
     typeof fields.usable === 'boolean' &&
     (fields.failure === null ||
-      (typeof fields.failure === 'string' && KEY_FAILURES.has(fields.failure))) &&
+      (typeof fields.failure === 'string' && isKeyFailure(fields.failure))) &&
     (fields.failed_at === null ||
       (typeof fields.failed_at === 'string' && !Number.isNaN(Date.parse(fields.failed_at))))
   )
