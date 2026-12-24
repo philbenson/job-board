@@ -91,7 +91,7 @@ export function DeleteMyDataPanel({
       <ul>
         <li>your profile, and the interview that filled it</li>
         <li>your resume, and the text read from it</li>
-        <li>the service’s copy of your Anthropic key</li>
+        <li>the service’s copy of your Anthropic key, and the counts of what it was used for</li>
         <li>
           the scores and stars of your leads, and the jobs you applied to or passed on, with
           their updates

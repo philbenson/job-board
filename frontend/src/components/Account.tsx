@@ -19,6 +19,7 @@ import { MarksPanel } from './MarksPanel.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
+import { UsagePanel } from './UsagePanel.tsx'
 
 /**
  * Clerk's sign-in button when signed out, and the signed-in page when signed
@@ -93,9 +94,10 @@ function SignedIn() {
 
 /**
  * What the backend made of the sign-in, in a line `statusLine` points at, then
- * the person's model key, their resume, the interview beside their profile, the
- * weights their leads are ranked by, the leads, the jobs they applied to and
- * passed on, the jobs they added by link, and what their filters dropped.
+ * the person's model key, what it was used for, their resume, the interview
+ * beside their profile, the weights their leads are ranked by, the leads, the
+ * jobs they applied to and passed on, the jobs they added by link, and what
+ * their filters dropped.
  *
  * The page counts the changes the key and resume panels report, and the
  * interview reads itself again for each, so what it says is missing stays
@@ -133,6 +135,7 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
     <>
       <AccountPanel ref={statusLine} />
       <ModelKeyPanel onChange={changed} />
+      <UsagePanel />
       <ResumePanel onChange={changed} />
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
