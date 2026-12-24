@@ -128,6 +128,14 @@ describe('KeySetup', () => {
       expect(line).toHaveTextContent(`the one ${name} sets for your account’s usage tier`)
     })
 
+    it('names each thing that runs on the key as one a limit may have stopped', () => {
+      show(provider.code)
+
+      expect(trouble(/nothing here says why/)).toHaveTextContent(
+        'If scoring, the interview, a question about your leads or a brief about one stops',
+      )
+    })
+
     it('says when its pages were read, and that they may have changed since', () => {
       show(provider.code)
 

@@ -81,9 +81,10 @@ export function GoogleSteps({ offered, provider }: StepsProps) {
           no copy of the key, make a new one to save: step 4.
         </li>
         <li>
-          If scoring, the interview or a question about your leads stops and nothing here says why,
-          you may have reached your own cap (step 3), or the one Google sets for your account’s
-          usage tier, which you cannot raise in step 3 and which lifts on the first of the month.
+          If scoring, the interview, a question about your leads or a brief about one stops and
+          nothing here says why, you may have reached your own cap (step 3), or the one Google sets
+          for your account’s usage tier, which you cannot raise in step 3 and which lifts on the
+          first of the month.
         </li>
         <NoLongerUsed provider={provider} />
       </ul>
