@@ -1,5 +1,5 @@
 import { isUpdate } from './applicationUpdates.ts'
-import { type Check, fieldsOf, isDate, isText, orNull } from './checks.ts'
+import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
 import { isNoSuchLead, NO_LONGER_A_LEAD, SIGN_IN_AGAIN } from './leadRefused.ts'
 import { isLead } from './leads.ts'
 import { refusedSentence } from './refusedSentence.ts'
@@ -54,7 +54,8 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   kind: (value) => typeof value === 'string' && Object.hasOwn(KINDS, value),
   reason: orNull(isText),
   marked_at: isDate,
-  listed: (value) => typeof value === 'boolean',
+  listed: isYesOrNo,
+  has_brief: isYesOrNo,
   lead: isLead,
   updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }

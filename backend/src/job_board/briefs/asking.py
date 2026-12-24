@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.briefs.brief import Brief
 from job_board.briefs.copied_words import own_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
+from job_board.briefs.listed import BRIEF
 from job_board.duplicates import rating_read
 from job_board.interview.answers import readiness
 from job_board.interview.failures import InterviewFailure
@@ -29,7 +30,7 @@ from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, whole_postings
 from job_board.writings import Document, Writing, finish, standing, write_down
 
-BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code="brief")
+BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
 
 
 class NoCheckedResume(Exception):

@@ -4,6 +4,34 @@
  */
 
 export interface paths {
+    "/leads/{posting_id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Brief
+         * @description The person's brief about the job as it stands, and how many more they may ask for.
+         */
+        get: operations["read_brief_leads__posting_id__brief_get"];
+        put?: never;
+        /**
+         * Ask For Brief
+         * @description Has a brief about the job written, in place of the last one once it is; read it to see.
+         */
+        post: operations["ask_for_brief_leads__posting_id__brief_post"];
+        /**
+         * Throw Brief Away
+         * @description Throw away the brief about the job, for good; the same answer when there is none.
+         */
+        delete: operations["throw_brief_away_leads__posting_id__brief_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -786,6 +814,62 @@ export interface components {
             kind: "applied";
         };
         /**
+         * BriefOfJob
+         * @description What the person has of a brief about one job, and how many more they may ask for.
+         */
+        BriefOfJob: {
+            /** @description The last one written, until the next is. */
+            brief: components["schemas"]["WrittenBrief"] | null;
+            /**
+             * Running
+             * @description Whether another is being written.
+             */
+            running: boolean;
+            /**
+             * Failure
+             * @description Why the last one asked for was not written; the one before it stays.
+             */
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            /**
+             * Left
+             * @description How many may still be asked for, of those in any 24 hours.
+             */
+            left: number;
+            /** A Day */
+            a_day: number;
+            /**
+             * Next At
+             * @description When the next may be asked for, while none is left.
+             */
+            next_at: string | null;
+        };
+        /**
+         * CheckedFit
+         * @description A fit whose words were found.
+         */
+        CheckedFit: {
+            /**
+             * Asked
+             * @description What the posting asks for.
+             */
+            asked: string;
+            /**
+             * Have
+             * @description What the person has that meets it.
+             */
+            have: string;
+            /**
+             * Words
+             * @description The words of the resume or the profile it rests on, copied exactly.
+             */
+            words: string;
+            /**
+             * Found In
+             * @enum {string}
+             */
+            found_in: "resume" | "profile";
+        };
+        /**
          * CheckedText
          * @description The text the person checked, and the upload time of the file it was read from.
          */
@@ -890,6 +974,22 @@ export interface components {
             postings: components["schemas"]["FilteredPosting"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Gap
+         * @description Something the posting asks for that neither the resume nor the profile shows.
+         */
+        Gap: {
+            /**
+             * Asked
+             * @description What the posting asks for.
+             */
+            asked: string;
+            /**
+             * Say
+             * @description One honest sentence on how the person can speak of it.
+             */
+            say: string;
         };
         /**
          * Gaps
@@ -1249,6 +1349,11 @@ export interface components {
              * @description Whether the application form on this posting's job board asks for at most one written answer, and no long one. Null when the form is unknown: not read yet, not published by the board, or not readable. The employer's own site may ask for more.
              */
             quick_apply: boolean | null;
+            /**
+             * Has Brief
+             * @description Whether the person has a brief about this job, or one is being written.
+             */
+            has_brief: boolean;
         };
         /**
          * Mark
@@ -1274,6 +1379,11 @@ export interface components {
              * @description Whether the posting is still open on its board today.
              */
             listed: boolean;
+            /**
+             * Has Brief
+             * @description Whether the person has a brief about this job, or one is being written.
+             */
+            has_brief: boolean;
             lead: components["schemas"]["Lead"];
             /**
              * Updates
@@ -1820,6 +1930,38 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * WrittenBrief
+         * @description A brief as its person reads it.
+         */
+        WrittenBrief: {
+            /** Job */
+            job: string[];
+            /** Fits */
+            fits: components["schemas"]["CheckedFit"][];
+            /** Gaps */
+            gaps: components["schemas"]["Gap"][];
+            /** Questions */
+            questions: string[];
+            /** Not Said */
+            not_said: string[];
+            /**
+             * Dropped
+             * @description How many fits were left out, because the words each was said to rest on are in neither the resume nor the profile.
+             */
+            dropped: number;
+            /**
+             * Posting Read At
+             * Format: date-time
+             * @description When the posting was read for it, which is all it says of the company.
+             */
+            posting_read_at: string;
+            /**
+             * Changed
+             * @description Whether the posting has changed since it was read.
+             */
+            changed: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -1829,6 +1971,160 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_brief_leads__posting_id__brief_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefOfJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_brief_leads__posting_id__brief_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefOfJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way, or a brief needs a working key and a resume whose text the person checked, or their last brief is still being written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description As many briefs as one person can have in a day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    throw_brief_away_leads__posting_id__brief_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_me_get: {
         parameters: {
             query?: never;
