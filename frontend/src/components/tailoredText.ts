@@ -5,12 +5,22 @@ import { dateText } from './dateText.ts'
 export const WHAT_WAS_CHECKED =
   'Read each line against your own before you send it. Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from. The check compares words and not meanings, so a line can still claim more than you did, join two true things into a false one, or leave out something that matters.'
 
-/** What a tailored resume was written from and when, and that this is another text by now if it is. */
-export function writtenFromResume({ resume_read_at, changed }: WrittenResume): string {
-  const from = `Written by a model from the text of your resume as it was on ${dateText(resume_read_at)}, and it may be wrong.`
+/**
+ * Whose text a tailored resume is, before anything else is said of it, and what
+ * it was made from and when; and that this is another text by now, if it is.
+ */
+export function writtenFromResume({ resume_read_at, changed, edited }: WrittenResume): string {
+  const from = `the text of your resume as it was on ${dateText(resume_read_at)}`
+  if (edited !== null) {
+    const theirs = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from ${from}.`
+    return changed
+      ? `${theirs} The text of your resume has been changed or removed since then.`
+      : theirs
+  }
+  const written = `Written by a model from ${from}, and it may be wrong.`
   return changed
-    ? `${from} That text has been changed or removed since then, and this was not written again.`
-    : from
+    ? `${written} That text has been changed or removed since then, and this was not written again.`
+    : written
 }
 
 /** What the service did not keep as the model wrote it: each by what was done, and none left out. */

@@ -14,6 +14,16 @@ describe('what the page says of a tailored resume', () => {
     )
   })
 
+  it('says first of a text of their own that it is theirs, and then what they began from', () => {
+    const on = dateText(writtenResumeWith().resume_read_at)
+    const from = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from the text of your resume as it was on ${on}.`
+
+    expect(writtenFromResume(writtenResumeWith({ edited: 'Mine' }))).toBe(from)
+    expect(writtenFromResume(writtenResumeWith({ edited: 'Mine', changed: true }))).toBe(
+      `${from} The text of your resume has been changed or removed since then.`,
+    )
+  })
+
   it('counts what was not kept as it was written, each by what was done, and says nothing of none', () => {
     const none = { replaced: 0, left_out: 0, headings_replaced: 0 }
 

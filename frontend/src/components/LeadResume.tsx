@@ -150,7 +150,6 @@ export function LeadResume({
           <TailoredLines resume={resume} level={level} />
         ) : (
           <>
-            <p>This is your own text. Nothing checks it against your resume.</p>
             <p className="said">{resume.edited}</p>
             <details>
               <summary>What was written, line by line</summary>
