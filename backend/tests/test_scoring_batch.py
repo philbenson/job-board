@@ -479,12 +479,11 @@ async def test_another_persons_scores_do_not_count_as_this_persons(engine: Async
 # The daily limit
 
 
-def test_the_model_key_page_names_the_daily_limit_the_service_keeps() -> None:
+def test_the_model_key_page_names_the_hours_the_daily_limit_counts_over() -> None:
+    """The limit itself the page is told, by ``GET /model-providers``."""
     panel = REPOSITORY / "frontend" / "src" / "components" / "ModelKeyPanel.tsx"
-    said = re.findall(
-        r"rates up to (\d+) new postings for you in any (\d+) hours", panel.read_text()
-    )
-    assert said == [(str(DAILY_LIMIT), str(WINDOW // timedelta(hours=1)))]
+    said = re.findall(r"rates up to .+ new postings for you in any (\d+) hours", panel.read_text())
+    assert said == [str(WINDOW // timedelta(hours=1))]
 
 
 async def test_batches_back_to_back_stop_at_the_daily_limit(engine: AsyncEngine) -> None:
