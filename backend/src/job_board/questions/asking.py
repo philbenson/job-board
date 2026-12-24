@@ -1,14 +1,7 @@
-"""Taking a person's question, ending it, and reading it back: every statement on its table.
+"""Taking a person's question, ending it, and reading it back.
 
-Invariant: one question at a time per person, however many arrive at once and in
-however many processes. A question is taken in one transaction that holds the
-person's own row, so two of theirs run one after the other, and the second finds
-the first unfinished.
-
-Invariant: an unfinished question is ended by its run, once. Whatever ends it
-first stays, and a run that finds it ended, or gone with its person, has nothing
-left to do. One older than any run can be is one whose process died: it reads as
-interrupted, blocks nothing, and is written so as the next is taken.
+``job_board.on_request.taking`` holds a question to one at a time and to its day's
+limit, and says when one that nobody ended was left by a dead process.
 
 Invariant: the words of a question, its answer and the job it was about are kept
 only until the next one is taken. What is left of it after that is when it was
@@ -22,40 +15,24 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.duplicates import rating_read
-from job_board.interview.answers import working_key
 from job_board.interview.failures import InterviewFailure
 from job_board.leads import lead_now
-from job_board.marks.saving import take_turn
-from job_board.model_key.saved_key import SavedKey
-from job_board.models import LeadQuestion, Posting
-from job_board.on_request.taking import (
-    A_DAY,
-    NoneLeft,
-    NoSuchLead,
-    NoWorkingKey,
-    left_today,
-    unfinished_by_a_dead_run,
-)
+from job_board.models import LeadQuestion
+from job_board.on_request.runs import Taken
+from job_board.on_request.taking import A_DAY, Kind, end, left_today, turn_to_ask
 from job_board.questions.answer import AnswerPart, NamedLead, named_lead
-from job_board.questions.limits import QUESTIONS_A_DAY
+from job_board.questions.limits import QUESTIONS_A_DAY, STALE_AFTER
 
+QUESTIONS = Kind(LeadQuestion, "a question", a_day=QUESTIONS_A_DAY, stale_after=STALE_AFTER)
 _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])
 
 
-class StillAnswering(Exception):
-    """The person's last question has a run still going."""
-
-
 @dataclass(frozen=True)
-class Asked:
+class Asked(Taken):
     """A question taken, with all that its run needs."""
 
-    id: int
-    person_id: int
     question: str = field(repr=False)
     about: int | None  # a posting rated for the person
-    key: SavedKey
 
 
 class LastQuestion(BaseModel):
@@ -82,28 +59,8 @@ async def take_question(
     session: AsyncSession, person_id: int, question: str, about: int | None
 ) -> Asked:
     """Takes the question, or raises why it may not be asked, having written nothing. Commits."""
-    await take_turn(session, person_id)
-    key = await working_key(session, person_id)
-    if key is None:
-        raise NoWorkingKey
-    if about is not None:
-        rated = select(rating_read(Posting, person_id)).where(Posting.id == about)
-        if await session.scalar(rated) is None:
-            raise NoSuchLead
-
-    theirs = LeadQuestion.person_id == person_id
-    await session.execute(
-        update(LeadQuestion)
-        .where(theirs, unfinished_by_a_dead_run())
-        .values(finished_at=func.now(), failure="interrupted")
-    )
-    running = select(LeadQuestion.id).where(theirs, LeadQuestion.finished_at.is_(None)).limit(1)
-    if await session.scalar(running) is not None:
-        raise StillAnswering
-    left = await left_today(session, person_id)
-    if left.next_at is not None:
-        raise NoneLeft(left.next_at)
-
+    key = await turn_to_ask(session, QUESTIONS, person_id, about)
+    theirs = QUESTIONS.of(person_id)
     await session.execute(
         delete(LeadQuestion).where(theirs, LeadQuestion.asked_at <= func.now() - A_DAY)
     )
@@ -118,7 +75,7 @@ async def take_question(
         )
     ).scalar_one()
     await session.commit()
-    return Asked(question_id, person_id, question, about, key)
+    return Asked(question_id, person_id, key, question, about)
 
 
 async def end_question(
@@ -130,29 +87,22 @@ async def end_question(
 ) -> bool:
     """Ends the question with its answer or its failure; False when there was nothing to end."""
     kept = None if answer is None else _ANSWER.dump_python(answer, mode="json")
-    async with sessionmaker() as session, session.begin():
-        ended = await session.scalar(
-            update(LeadQuestion)
-            .where(LeadQuestion.id == question_id, LeadQuestion.finished_at.is_(None))
-            .values(finished_at=func.now(), answer=kept, failure=failure)
-            .returning(LeadQuestion.id)
-        )
-    return ended is not None
+    return await end(sessionmaker, QUESTIONS, question_id, answer=kept, failure=failure)
 
 
 async def questions_of(session: AsyncSession, person_id: int) -> Questions:
     """What the page shows: the person's last question as it stands, and how many are left."""
-    left = await left_today(session, person_id)
+    left = await left_today(session, QUESTIONS, person_id)
     row = (
         await session.execute(
-            select(LeadQuestion, unfinished_by_a_dead_run().label("died"))
-            .where(LeadQuestion.person_id == person_id)
+            select(LeadQuestion, QUESTIONS.died().label("died"))
+            .where(QUESTIONS.of(person_id))
             .order_by(LeadQuestion.id.desc())
             .limit(1)
         )
     ).one_or_none()
     last = None if row is None else await _as_shown(session, row[0], died=row.died)
-    return Questions(last=last, left=left.questions, a_day=QUESTIONS_A_DAY, next_at=left.next_at)
+    return Questions(last=last, left=left.count, a_day=QUESTIONS_A_DAY, next_at=left.next_at)
 
 
 async def _as_shown(session: AsyncSession, row: LeadQuestion, *, died: bool) -> LastQuestion:

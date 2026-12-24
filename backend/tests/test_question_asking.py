@@ -11,13 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
-from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey
+from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.questions.answer import TextPart
 from job_board.questions.asking import (
     Asked,
     Questions,
-    StillAnswering,
     end_question,
     questions_of,
     take_question,
@@ -136,7 +135,7 @@ async def test_two_questions_at_once_make_one_run_and_one_refusal(
     results = await asyncio.gather(
         *(take(sessions, reader) for _ in range(2)), return_exceptions=True
     )
-    assert sorted(type(result).__name__ for result in results) == ["Asked", "StillAnswering"]
+    assert sorted(type(result).__name__ for result in results) == ["Asked", "StillRunning"]
     assert len(question_rows(planted, reader)) == 1
 
 
@@ -168,7 +167,7 @@ async def test_a_run_older_than_any_can_be_reads_as_interrupted_and_blocks_no_mo
     alive = planted.person()
     save_key(planted, alive)
     asked_before(planted, alive, seconds_ago=STALE - 60, finished=False)
-    with pytest.raises(StillAnswering):
+    with pytest.raises(StillRunning):
         await take(sessions, alive)
 
     died = asked_before(planted, reader, seconds_ago=STALE, finished=False)
