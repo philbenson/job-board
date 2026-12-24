@@ -1,9 +1,10 @@
-"""Deleting a person reaches every table that holds something of theirs.
+"""Deleting a person reaches everything the database holds of theirs.
 
-The tables and their foreign keys are read from the migrated database's own
-catalog, so a table that a migration adds is judged here with no model or list
+The tables, their columns and their foreign keys are read from the migrated
+database's own catalog, so what a migration adds is judged here with no model
 naming it. A new table fails until it is either named as shared, or tied to its
-person and planted with a row, and the failure says which is owed.
+person and planted with a row. A new column of a shared table fails until it is
+named there. Each failure says which is owed.
 """
 
 import secrets
@@ -14,21 +15,70 @@ from local_s3 import LocalBucket
 from resume_service import Someone, run, service_for, storage_settings
 from sqlalchemy import create_engine, text
 
-# What the service keeps that is nobody's, each with why. A table that says
-# anything of one person, even by an id alone, never belongs here.
+# What the service keeps that is nobody's, with every column of it. A table or a
+# column that says anything of one person, even by an id alone, never belongs here.
 SHARED = {
-    "alembic_version": "which migrations have run",
-    "checkpoint_migrations": "which of the interview saver's migrations have run",
-    "fetch_runs": "each reading of a job board",
-    "left_boards": "boards that links named whose person has gone, without the person",
-    "posting_forms": "what a posting's application form asks for",
-    "postings": "the jobs themselves",
+    # Which migrations have run: the service's own, and the interview saver's.
+    "alembic_version": {"version_num"},
+    "checkpoint_migrations": {"v"},
+    # Each reading of a job board.
+    "fetch_runs": {
+        "id",
+        "source",
+        "board",
+        "started_at",
+        "finished_at",
+        "outcome",
+        "postings_seen",
+        "postings_new",
+        "postings_closed",
+        "failure",
+    },
+    # Boards named by the links of people who have gone, and the day of it.
+    "left_boards": {"source", "board", "left_at"},
+    # What a posting's application form asks for.
+    "posting_forms": {
+        "posting_id",
+        "asked_at",
+        "read_for",
+        "written_answers",
+        "long_answers",
+    },
+    # The jobs themselves.
+    "postings": {
+        "id",
+        "source",
+        "board",
+        "external_id",
+        "title",
+        "company_name",
+        "location",
+        "url",
+        "content_html",
+        "first_published_at",
+        "source_updated_at",
+        "first_seen_at",
+        "last_seen_at",
+        "closed_at",
+        "pay_summary",
+        "workplace",
+        "source_level",
+        "expires_at",
+        "job_key",
+    },
 }
 A_NEW_TABLE = (
     "A table that holds anything of a person must be deleted with them: give it a foreign key "
     "ON DELETE CASCADE to people, or to a table that has one, in columns that are never null, "
-    "and plant a row in PLANTS. One that says nothing of any person is named in SHARED."
+    "and plant a row in PLANTS. One that says nothing of any person is named in SHARED. A "
+    "materialized view can have no such key, so it may say nothing of any person."
 )
+A_NEW_COLUMN = (
+    "Every column of a table in SHARED is named there, once it is sure that it says nothing of "
+    "any person. One that does belongs in a table that is deleted with them."
+)
+# PostgreSQL's own schemas, those of temporary tables among them.
+NOT_ITS_OWN_SCHEMA = "nspname <> 'information_schema' AND nspname !~ '^pg_'"
 
 
 @dataclass(frozen=True)
@@ -40,26 +90,30 @@ class ForeignKey:
     always_set: bool  # every column of it is declared never null
 
 
-def tables_of(database_url: str) -> set[str]:
+def columns_of(database_url: str) -> dict[str, set[str]]:
+    """Every table and materialized view, whatever its schema, with its columns.
+
+    A name is written as a statement would write it: quoted where it must be, and
+    after its schema's where that is not ``public``.
+    """
     rows = run(
         database_url,
-        "SELECT relname FROM pg_class WHERE relkind IN ('r', 'p') "
-        "AND relnamespace = 'public'::regnamespace",
+        "SELECT pg_class.oid::regclass::text AS name, ARRAY(SELECT attname::text FROM pg_attribute"
+        " WHERE attrelid = pg_class.oid AND attnum > 0 AND NOT attisdropped) AS columns "
+        "FROM pg_class JOIN pg_namespace ON pg_namespace.oid = relnamespace "
+        f"WHERE relkind IN ('r', 'p', 'm') AND {NOT_ITS_OWN_SCHEMA}",
     )
-    return {row.relname for row in rows}
+    return {row.name: set(row.columns) for row in rows}
 
 
 def foreign_keys_of(database_url: str) -> list[ForeignKey]:
     rows = run(
         database_url,
-        "SELECT conname, own.relname AS own, referred.relname AS referred, "
+        "SELECT conname, conrelid::regclass::text, confrelid::regclass::text, "
         "confdeltype = 'c' AS cascades, "
         "(SELECT bool_and(attnotnull) FROM pg_attribute "
         " WHERE attrelid = conrelid AND attnum = ANY(conkey)) AS always_set "
-        "FROM pg_constraint "
-        "JOIN pg_class AS own ON own.oid = conrelid "
-        "JOIN pg_class AS referred ON referred.oid = confrelid "
-        "WHERE contype = 'f' AND own.relnamespace = 'public'::regnamespace",
+        "FROM pg_constraint WHERE contype = 'f'",
     )
     return [ForeignKey(*row) for row in rows]
 
@@ -73,15 +127,18 @@ def gone_with_a_person(keys: list[ForeignKey]) -> set[str]:
     return gone
 
 
-def test_every_table_is_shared_or_goes_with_its_person(module_database_url: str) -> None:
-    tables = tables_of(module_database_url)
+def test_everything_kept_is_shared_or_goes_with_its_person(module_database_url: str) -> None:
+    columns = columns_of(module_database_url)
     keys = foreign_keys_of(module_database_url)
     gone = gone_with_a_person(keys)
 
-    assert set(SHARED) <= tables, "SHARED names a table that is no longer there"
-    assert tables - set(SHARED) - gone == set(), A_NEW_TABLE
-    # A shared table tied to a person would lose rows that are not theirs alone.
-    assert gone & set(SHARED) == set(), "A table in SHARED is deleted with a person: " + A_NEW_TABLE
+    assert set(SHARED) <= set(columns), "SHARED names a table that is no longer there"
+    assert set(columns) - set(SHARED) - gone == set(), A_NEW_TABLE
+    # Such a key would refuse the deletion, or take rows that are not the person's alone.
+    assert [key.name for key in keys if key.table in SHARED and key.refers_to in gone] == [], (
+        "A table in SHARED refers to one that is deleted with a person. " + A_NEW_COLUMN
+    )
+    assert {table: columns[table] for table in SHARED} == SHARED, A_NEW_COLUMN
     # Any other kind of key between a person's tables would refuse the deletion, or leave a row.
     assert [
         key.name for key in keys if key.table in gone and key.refers_to in gone and not key.cascades
@@ -152,10 +209,8 @@ def every_row(database_url: str) -> Rows:
     engine = create_engine(database_url)
     with engine.connect() as connection:
         rows = {
-            table: set(
-                connection.scalars(text(f'SELECT to_jsonb(row)::text FROM "{table}" AS row'))
-            )
-            for table in tables_of(database_url)
+            table: set(connection.scalars(text(f"SELECT to_jsonb(row)::text FROM {table} AS row")))
+            for table in columns_of(database_url)
         }
     engine.dispose()
     return rows
@@ -189,7 +244,7 @@ async def test_nothing_of_the_person_is_left_and_everyone_elses_is(
     tag = secrets.token_hex(12)
     theirs = plant(module_database_url, leaving, posting.id, tag)
     others = plant(module_database_url, staying, posting.id, secrets.token_hex(12))
-    owned = tables_of(module_database_url) - set(SHARED)
+    owned = set(columns_of(module_database_url)) - set(SHARED)
     assert set(theirs) == set(others) == owned, "PLANTS misses a table. " + A_NEW_TABLE
     s3_bucket.put(leaving.key(), b"%PDF-1")
     s3_bucket.put(staying.key(), b"%PDF-2")
