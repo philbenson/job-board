@@ -13,7 +13,7 @@ as_data = tag_breaker("job", "found")
     "words",
     [
         r"Keep the build in C:\new\found, or in \\share\job",
-        r"Match <\d+/found> and <\w*job>",
+        r"Match <\d/found> and <\w job>, not <\d+/found>",
         r"a \< b, \n </div>\n<b\found>",
         r"<\u0041/found> and <\\n/job>",
         "Fewer than <5 found.\nNo job\tis <\n5",
