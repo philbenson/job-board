@@ -1,7 +1,8 @@
 """Only ``job_board/providers/`` knows a model provider's client, and loads it when it is used.
 
-The first is read from the source, so a module that reaches past the seam fails
-here before anybody meets a second provider it was not written for.
+The first is read from the source, so a module that reaches past the seam, or
+takes one provider's own module, fails here before anybody meets a second
+provider it was not written for.
 """
 
 import ast
@@ -15,11 +16,16 @@ import job_board
 SOURCE = Path(job_board.__file__).parent
 SEAM = "providers/"
 CLIENTS = frozenset({"anthropic", "langchain_anthropic"})
+# The other packages a provider's module may import, which every provider shares.
+SHARED = frozenset({"httpx2", "langchain_core", "pydantic"})
+# What another module may import of the package. A provider's own module would tie it
+# to that provider, whichever one the person's key is of.
+OPEN = frozenset({"job_board.providers.named", "job_board.providers.provider"})
+# The evaluation measures one provider's model, on the operator's key and no person's.
+ALLOWED = {"evaluation/settings.py": ["job_board.providers.anthropic"]}
 # LangChain's way to build a model from a provider's name, and Python's to import a module from
 # its own: either would reach a client where no import shows it.
 BY_NAME = frozenset({"init_chat_model", "importlib", "__import__"})
-
-
 # Each prints itself and the clients loaded once it is.
 LOADED = """\
 import importlib, sys
@@ -30,13 +36,23 @@ for name in sys.argv[2:]:
 """
 
 
-def _packages(tree: ast.AST) -> Iterator[str]:
-    """The package each import reaches into, wherever in the module it stands."""
+def _imports(tree: ast.AST) -> Iterator[str]:
+    """The full name of all that is imported, wherever in the module it stands."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            yield from (alias.name.split(".")[0] for alias in node.names)
+            yield from (alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            yield node.module.split(".")[0]
+            yield from (f"{node.module}.{alias.name}" for alias in node.names)
+
+
+def _packages(tree: ast.AST) -> set[str]:
+    return {name.split(".")[0] for name in _imports(tree)}
+
+
+def _of_the_seam(tree: ast.AST) -> set[str]:
+    """The modules of ``job_board.providers`` that are reached, or the package where it is whole."""
+    names = (name.split(".")[:3] for name in _imports(tree))
+    return {".".join(name) for name in names if name[:2] == ["job_board", "providers"]}
 
 
 def _names(tree: ast.AST) -> Iterator[str]:
@@ -53,8 +69,9 @@ def _names(tree: ast.AST) -> Iterator[str]:
 
 def reaches_past_the_seam(source: str) -> list[str]:
     tree = ast.parse(source)
-    packages = set(_packages(tree))
-    return sorted(CLIENTS & packages | BY_NAME & (packages | set(_names(tree))))
+    packages = _packages(tree)
+    by_name = BY_NAME & (packages | set(_names(tree)))
+    return sorted(CLIENTS & packages | by_name | _of_the_seam(tree) - OPEN)
 
 
 def test_the_check_reads_every_way_to_reach_a_client() -> None:
@@ -68,8 +85,12 @@ def test_the_check_reads_every_way_to_reach_a_client() -> None:
         "from importlib import import_module": ["importlib"],
         "import importlib": ["importlib"],
         "__import__('anthropic')": ["__import__"],
-        "from job_board.providers.anthropic import ANTHROPIC": [],
-        "from job_board.providers import anthropic": [],
+        "from job_board.providers.anthropic import ANTHROPIC": ["job_board.providers.anthropic"],
+        "from job_board.providers import anthropic": ["job_board.providers.anthropic"],
+        "import job_board.providers.anthropic as anthropic": ["job_board.providers.anthropic"],
+        "from job_board import providers": ["job_board.providers"],
+        "from job_board.providers.named import PROVIDERS": [],
+        "from job_board.providers.provider import Provider": [],
         "from langchain_core.messages import AIMessage  # anthropic": [],
     }.items():
         assert reaches_past_the_seam(source) == found, source
@@ -82,7 +103,17 @@ def test_nothing_outside_the_providers_knows_a_providers_client() -> None:
         if not path.relative_to(SOURCE).as_posix().startswith(SEAM)
         and (names := reaches_past_the_seam(path.read_text(encoding="utf-8")))
     }
-    assert found == {}, "What a provider's client does goes in job_board/providers/"
+    assert found == ALLOWED, "What a provider's client does goes in job_board/providers/"
+
+
+def test_the_check_knows_every_client_the_providers_import() -> None:
+    """One missing from ``CLIENTS`` could be imported anywhere, and nothing above would say so."""
+    imported = {
+        package
+        for path in (SOURCE / SEAM).rglob("*.py")
+        for package in _packages(ast.parse(path.read_text(encoding="utf-8")))
+    }
+    assert imported - sys.stdlib_module_names - SHARED - {"job_board"} == CLIENTS
 
 
 def test_no_providers_client_is_loaded_before_it_is_used() -> None:
