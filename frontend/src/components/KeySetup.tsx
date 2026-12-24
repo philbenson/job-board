@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from 'react'
 import {
+  FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
-  MOST_A_DAY_USD,
   PRICES_READ,
   PRICING_PAGE,
 } from './keyCosts.ts'
@@ -112,7 +112,7 @@ export function KeySetup({
           said is sent again with each question.
         </li>
         <li>
-          At most about ${MOST_A_DAY_USD} for a day of scoring, if your profile and every posting
+          At most about ${FULL_LENGTH_DAY_USD} for a day of scoring, if your profile and every posting
           were as long as this app allows.
         </li>
       </ul>

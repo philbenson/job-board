@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   CHARACTERS_A_TOKEN,
+  EXAMPLE_LIMIT_DAYS,
+  EXAMPLE_LIMIT_USD,
+  FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW,
   INTERVIEW_USD,
-  MOST_A_DAY_USD,
   PRICED_MODEL,
   PRICES,
   SCORING,
@@ -18,8 +20,8 @@ const dollars = (count: number, price: number): number => (count * price) / 1_00
 // Each figure is worked out here a second time, one line of a bill at a time.
 describe('what a key is billed, as the page shows it', () => {
   it('gives 100 ratings to the nearest dollar, the instructions kept through each run', () => {
-    const kept =
-      TOOL_TOKENS + tokens(SCORING.instructionCharacters + SCORING.profileCharacters)
+    // A rating is asked for with no tools, so nothing is added for them.
+    const kept = tokens(SCORING.instructionCharacters + SCORING.profileCharacters)
     const runs = 100 / SCORING.postingsARun
     const bill =
       dollars(kept * runs, PRICES.cacheWrite) +
@@ -28,14 +30,17 @@ describe('what a key is billed, as the page shows it', () => {
       dollars(SCORING.replyTokens * 100, PRICES.output)
 
     expect(HUNDRED_RATINGS_USD).toBe(Math.round(bill))
+    expect(EXAMPLE_LIMIT_DAYS).toBe(Math.floor(EXAMPLE_LIMIT_USD / bill))
   })
 
   it('gives one interview to the nearest dollar, everything said so far sent each time', () => {
-    const kept = TOOL_TOKENS + tokens(INTERVIEW.instructionCharacters)
+    // The resume is kept with the instructions.
+    const kept =
+      TOOL_TOKENS + tokens(INTERVIEW.instructionCharacters + INTERVIEW.resumeCharacters)
     let bill = 0
     for (let call = 0; call < INTERVIEW.modelCalls; call += 1) {
       const saidSoFar =
-        tokens(INTERVIEW.openingCharacters) +
+        tokens(INTERVIEW.profileCharacters) +
         call * INTERVIEW.replyTokens +
         (call / INTERVIEW.modelCalls) * tokens(INTERVIEW.answerCharacters)
       // Someone who takes over five minutes to answer finds nothing kept.
@@ -48,18 +53,15 @@ describe('what a key is billed, as the page shows it', () => {
     expect(INTERVIEW_USD).toBe(Math.round(bill))
   })
 
-  it('gives the most for a day with nothing read back and everything at its longest', () => {
-    const kept =
-      TOOL_TOKENS + tokens(SCORING.instructionCharacters + SCORING.longestProfileCharacters)
+  it('gives a day up to the next five dollars, nothing read back and everything at its longest', () => {
+    const kept = tokens(SCORING.instructionCharacters + SCORING.longestProfileCharacters)
     const bill =
       SCORING.postingsADay *
       (dollars(kept, PRICES.cacheWrite) +
         dollars(tokens(SCORING.postingCharacters), PRICES.input) +
         dollars(SCORING.longestReplyTokens, PRICES.output))
 
-    expect(MOST_A_DAY_USD).toBeGreaterThanOrEqual(bill)
-    expect(MOST_A_DAY_USD - bill).toBeLessThan(5)
-    expect(MOST_A_DAY_USD % 5).toBe(0)
+    expect(FULL_LENGTH_DAY_USD).toBe(Math.ceil(bill / 5) * 5)
   })
 })
 
@@ -71,7 +73,8 @@ function backend(file: string): string {
 
 describe("the page's copies of what the backend sends", () => {
   it.each([
-    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL}"`],
+    // The page names the model as a person reads it, the backend by its id.
+    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL.toLowerCase().replace(/[ .]/g, '-')}"`],
     ['DAILY_LIMIT', 'scoring/daily_limit.py', String(SCORING.postingsADay)],
     ['BATCH_SIZE', 'scoring/batch.py', String(SCORING.postingsARun)],
     ['MAX_TOKENS', 'scoring/model.py', String(SCORING.longestReplyTokens)],

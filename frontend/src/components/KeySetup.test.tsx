@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KeySetup } from './KeySetup.tsx'
 import {
+  FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
-  MOST_A_DAY_USD,
   PRICES_READ,
   PRICING_PAGE,
 } from './keyCosts.ts'
@@ -78,7 +78,7 @@ describe('KeySetup', () => {
     ).toBeInTheDocument()
     expect(item(/100 postings/)).toHaveTextContent(`About $${HUNDRED_RATINGS_USD} `)
     expect(item(/one interview/)).toHaveTextContent(`About $${INTERVIEW_USD} `)
-    expect(item(/a day of scoring/)).toHaveTextContent(`At most about $${MOST_A_DAY_USD} `)
+    expect(item(/a day of scoring/)).toHaveTextContent(`At most about $${FULL_LENGTH_DAY_USD} `)
     expect(screen.getByRole('link', { name: 'current prices' })).toHaveAttribute(
       'href',
       PRICING_PAGE,
