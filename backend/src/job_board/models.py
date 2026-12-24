@@ -349,8 +349,8 @@ class ResumeRow(Base):
     it. Each upload reads its own file and clears the check. A row from before
     the text was read has none of the three.
 
-    Removing a person removes this row but not the file in the store.
-    TODO: removing a person's data must also delete their resume from the store.
+    Removing a person's row removes this one but not the file in the store, so
+    a person is removed only through ``deletion.py``, which takes the file first.
     """
 
     __tablename__ = "resumes"

@@ -5,6 +5,74 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete My Data",
+        "description": "Deletes everything kept of the signed-in person, their resume's file included.\n\nA person with nothing kept is answered alike, so asking twice is safe. Their\nsign-in is not touched, and their next request starts again from nothing.",
+        "operationId": "delete_my_data_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not deleted yet: resume storage did not answer or is not set up, or the resume kept changing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/filters/words": {
       "get": {
         "summary": "Read Filter Words",
@@ -1279,39 +1347,6 @@
         }
       }
     },
-    "/me": {
-      "get": {
-        "summary": "Me",
-        "operationId": "me_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Me"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/model-key": {
       "get": {
         "summary": "Read Model Key",
@@ -2104,6 +2139,16 @@
           },
           "400": {
             "description": "The file ended before its declared length",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Their data was deleted while the file was on its way",
             "content": {
               "application/json": {
                 "schema": {
