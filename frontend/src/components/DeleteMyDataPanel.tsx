@@ -108,8 +108,8 @@ export function DeleteMyDataPanel({
           already sent to Anthropic cannot be called back.
         </li>
         <li>
-          The job postings, and the job boards your links named, with nothing that says you
-          added them.
+          The job postings, and the job boards your links named, each with the day it was last
+          linked and nothing that says you added it.
         </li>
         <li>Backup copies, which the service’s host may keep for some days.</li>
       </ul>

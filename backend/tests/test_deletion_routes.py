@@ -9,6 +9,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 import httpx
@@ -396,7 +397,22 @@ def paste(person: Someone, board: str, removed: str | None = None) -> None:
     )
 
 
-async def test_keeps_the_boards_the_links_named_and_when_each_was_last_linked(
+def end_of_the_day(moment: datetime) -> datetime:
+    """The midnight, in UTC, that ends the day the moment is in."""
+    return datetime.combine(moment.astimezone(UTC).date() + timedelta(days=1), time.min, UTC)
+
+
+async def leave(service: Service, *people: Someone) -> set[datetime]:
+    """Delete each one's data. Gives the end of that day, or of both when midnight passes."""
+    database_url = people[0].database_url
+    (before,) = run(database_url, "SELECT now() AS moment")
+    for person in people:
+        assert (await delete_my_data(service, person)).status_code == 204
+    (after,) = run(database_url, "SELECT now() AS moment")
+    return {end_of_the_day(before.moment), end_of_the_day(after.moment)}
+
+
+async def test_keeps_the_boards_the_links_named_and_the_day_each_was_last_linked(
     service: Service, someone: Someone, left_boards: Callable[[], dict[tuple[str, str], Any]]
 ) -> None:
     await service.client.get("/me", headers=someone.headers)
@@ -413,14 +429,36 @@ async def test_keeps_the_boards_the_links_named_and_when_each_was_last_linked(
         "INSERT INTO left_boards VALUES ('greenhouse', 'left-before', '2025-12-02 00:00+00'), "
         "('greenhouse', 'left-later', '2026-02-02 00:00+00')",
     )
-    (before,) = run(someone.database_url, "SELECT now() AS now")
 
-    assert (await delete_my_data(service, someone)).status_code == 204
+    today = await leave(service, someone)
 
     kept = left_boards()
-    assert before.now <= kept.pop(("greenhouse", "live"))
-    assert {board: at.date().isoformat() for (_, board), at in kept.items()} == {
-        "removed": "2026-03-02",
-        "left-before": "2026-01-02",
-        "left-later": "2026-02-02",
+    assert kept.pop(("greenhouse", "live")) in today
+    assert {board: at for (_, board), at in kept.items()} == {
+        "removed": datetime(2026, 3, 3, tzinfo=UTC),
+        "left-before": datetime(2026, 1, 3, tzinfo=UTC),
+        "left-later": datetime(2026, 2, 2, tzinfo=UTC),
     }
+
+
+async def test_the_boards_of_one_person_are_not_told_from_anothers_of_that_day(
+    service: Service, someone: Someone, left_boards: Callable[[], dict[tuple[str, str], Any]]
+) -> None:
+    another = Someone(someone.database_url)
+    for person in (someone, another):
+        await service.client.get("/me", headers=person.headers)
+    for board in ("larkspur", "ottermere", "quillfeather"):
+        paste(someone, board)
+    paste(another, "thistledown")
+    paste(someone, "removed-in-the-morning", removed="2026-03-02 09:15:31.274+00")
+    paste(another, "removed-at-night", removed="2026-03-02 23:59:59.9+00")
+
+    today = await leave(service, someone, another)
+
+    kept = left_boards()
+    removed = {
+        kept.pop(("greenhouse", f"removed-{when}")) for when in ("in-the-morning", "at-night")
+    }
+    assert removed == {datetime(2026, 3, 3, tzinfo=UTC)}
+    assert len(kept) == 4
+    assert set(kept.values()) <= today

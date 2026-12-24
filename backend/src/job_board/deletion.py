@@ -27,7 +27,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -134,16 +134,25 @@ async def _keep_the_boards(session: AsyncSession, person_id: int) -> None:
     """Write down each board the person's links name, so that the fetcher can still close it.
 
     Each stands for their links to it as if the live ones were removed now, and
-    keeps the time the last of the others was: a reading since then is what shows
-    that the settings name the board too. A board that someone else's live link
-    names is written as well. That link keeps it open for as long as it lives,
-    and two people who delete at once each see the other's.
+    keeps when the last of them went: a reading since then is what shows that the
+    settings name the board too. A board that someone else's live link names is
+    written as well. That link keeps it open for as long as it lives, and two
+    people who delete at once each see the other's.
+
+    Only the day is kept, as the midnight in UTC that ends it. The moment itself
+    would be the same for all of a person's boards and for nobody else's, and so
+    would tell which boards were one person's. The day's start would be too
+    early: a reading under way as they leave late in the evening can start more
+    than a day after it, which is how the fetcher knows a board of the settings.
     """
+    last_went = func.max(func.coalesce(PastedLink.removed_at, func.now()))
     named = (
         select(
             PastedLink.source,
             PastedLink.board,
-            func.max(func.coalesce(PastedLink.removed_at, func.now())),
+            # A day, not 24 hours, would be an hour off where the database's
+            # own time zone changes its clocks.
+            func.date_trunc("day", last_went, "UTC") + literal_column("interval '24 hours'"),
         )
         .where(PastedLink.person_id == person_id)
         .group_by(PastedLink.source, PastedLink.board)

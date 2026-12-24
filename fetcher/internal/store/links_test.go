@@ -50,7 +50,11 @@ func (l links) paste(t *testing.T, source, board, externalID string, hour int, r
 // counts from.
 func (l links) attempt(t *testing.T, source, board string, hour int, outcome Outcome) {
 	t.Helper()
-	at := time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC)
+	l.attemptAt(t, source, board, time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC), outcome)
+}
+
+func (l links) attemptAt(t *testing.T, source, board string, at time.Time, outcome Outcome) {
+	t.Helper()
 	run := Run{Source: source, Board: board, StartedAt: at, FinishedAt: at, Outcome: outcome}
 	if outcome == Failed {
 		run.Failure = "status"
@@ -64,10 +68,16 @@ func (l links) attempt(t *testing.T, source, board string, hour int, outcome Out
 // this many hours after the moment paste counts from.
 func (l links) leave(t *testing.T, source, board string, hour int) {
 	t.Helper()
+	l.leaveAt(t, source, board, time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC))
+}
+
+// leaveAt keeps of the moment what the backend does, the midnight that ends its day.
+func (l links) leaveAt(t *testing.T, source, board string, at time.Time) {
+	t.Helper()
 	ctx := context.Background()
-	at := time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC)
+	kept := time.Date(at.Year(), at.Month(), at.Day()+1, 0, 0, 0, 0, time.UTC)
 	if _, err := l.s.conn.Exec(ctx,
-		"INSERT INTO left_boards (source, board, left_at) VALUES ($1, $2, $3)", source, board, at); err != nil {
+		"INSERT INTO left_boards (source, board, left_at) VALUES ($1, $2, $3)", source, board, kept); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -177,20 +187,20 @@ func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *test
 		write(t, s, board, sample("1", "Data Engineer"))
 	}
 	l.leave(t, "greenhouse", "theirs-alone", 10)
-	l.attempt(t, "greenhouse", "theirs-alone", 34, Succeeded) // within the day
+	l.attempt(t, "greenhouse", "theirs-alone", 48, Succeeded) // a day after the midnight that is kept
 	l.leave(t, "greenhouse", "still-linked", 10)
 	l.paste(t, "greenhouse", "still-linked", "1", 1, false)
 	l.leave(t, "greenhouse", "read-since", 10)
-	l.attempt(t, "greenhouse", "read-since", 35, Succeeded)
+	l.attempt(t, "greenhouse", "read-since", 49, Succeeded)
 	l.leave(t, "greenhouse", "link-went-later", 10)
 	l.paste(t, "greenhouse", "link-went-later", "1", 40, true)
-	l.attempt(t, "greenhouse", "link-went-later", 39, Succeeded)
+	l.attempt(t, "greenhouse", "link-went-later", 63, Succeeded)
 	l.paste(t, "greenhouse", "person-went-later", "1", 10, true)
 	l.leave(t, "greenhouse", "person-went-later", 40)
 	l.attempt(t, "greenhouse", "person-went-later", 39, Succeeded)
 	l.paste(t, "greenhouse", "read-since-both", "1", 10, true)
 	l.leave(t, "greenhouse", "read-since-both", 12)
-	l.attempt(t, "greenhouse", "read-since-both", 37, Succeeded)
+	l.attempt(t, "greenhouse", "read-since-both", 49, Succeeded)
 	l.leave(t, "lever", "never-linked", 10) // another source's board of that name
 
 	left, err := s.LeftBoards(context.Background())
@@ -208,6 +218,21 @@ func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *test
 		if closed := closeLeft(t, s, board); closed != open {
 			t.Errorf("%s: closed %d, want %d", board, closed, open)
 		}
+	}
+}
+
+// A run lists the linked boards when it starts and may reach one minutes after
+// the person whose link named it has gone, and after midnight.
+func TestAReadingUnderWayAsAPersonLeavesLateInTheEveningDoesNotKeepTheirBoardOpen(t *testing.T) {
+	s := open(t)
+	l := newLinks(t, s)
+	write(t, s, "left-late", sample("1", "Data Engineer"))
+	left := time.Date(2026, 10, 1, 23, 59, 0, 0, time.UTC)
+	l.leaveAt(t, "greenhouse", "left-late", left)
+	l.attemptAt(t, "greenhouse", "left-late", left.Add(3*time.Minute), Succeeded)
+
+	if closed := closeLeft(t, s, "left-late"); closed != 1 {
+		t.Errorf("closed %d, want 1", closed)
 	}
 }
 

@@ -60,7 +60,12 @@ describe('DeleteMyDataPanel', () => {
     for (const goes of [/profile/, /resume/, /Anthropic key/, /interview/, /stars/, /links/, /weights/]) {
       expect(lists[0]).toHaveTextContent(goes)
     }
-    for (const stays of [/sign-in account/, /at Anthropic/, /job postings/, /backup copies/i]) {
+    for (const stays of [
+      /sign-in account/,
+      /at Anthropic/,
+      /job postings.*job boards.*each with the day it was last linked/,
+      /backup copies/i,
+    ]) {
       expect(lists[1]).toHaveTextContent(stays)
     }
   })

@@ -303,12 +303,16 @@ Index(
 
 
 class LeftBoard(Base):
-    """A board that links of someone who deleted their data named, and when those links went.
+    """A board that links of someone who deleted their data named, and the day the last went.
 
     The fetcher reads a row as one more removed link to the board, so a board
     only that person named is still closed once they have gone, and one that a
     live link names stays open. It names no person and no job, so it says a
     board was linked and never by whom.
+
+    ``left_at`` is the midnight, in UTC, that ends the day the last of those
+    links went, never the moment: that would be one person's alone, and tie the
+    boards they had linked together.
 
     A row is never deleted. If the settings name the board later, the readings
     from then on tell the fetcher so, as they do for a removed link.

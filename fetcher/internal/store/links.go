@@ -35,7 +35,10 @@ func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
 //
 // A link goes in one of two ways. The person removes it, and its row stays and
 // says when. Or they delete their data, and all their links' rows go with them:
-// left_boards then holds the boards those named and when they went.
+// left_boards then holds the boards those named and the midnight, in UTC, that
+// ends the day the last of them went. The moment itself is not kept, since it
+// would tell which boards were one person's. So the day after a link that went
+// in this way is between one day and two.
 const leftByLinks = `
 	(EXISTS (SELECT FROM pasted_links AS link
 	         WHERE link.source = postings.source AND link.board = postings.board)

@@ -1,7 +1,7 @@
 """add the left boards table
 
-The boards that links of people who deleted their data named, and when those
-links went. No row says whose they were.
+The boards that links of people who deleted their data named, and the day the
+last of those links went. No row says whose they were.
 
 Revision ID: 305fb66eb966
 Revises: 7ad665a61376
