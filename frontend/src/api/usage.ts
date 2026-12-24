@@ -17,7 +17,11 @@ export type UsageRead = { kind: 'loaded'; usage: UsageBody } | 'unavailable' | '
 export const USAGE_TIMEOUT_MS = 5_000
 
 // Keyed by purpose, so one the backend adds fails the type check here.
-const PURPOSES: Record<Purpose, true> = { scoring: true, interview: true }
+const PURPOSES: Record<Purpose, true> = {
+  scoring: true,
+  interview: true,
+  questions: true,
+}
 
 const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
 

@@ -5060,7 +5060,8 @@
             "type": "string",
             "enum": [
               "scoring",
-              "interview"
+              "interview",
+              "questions"
             ],
             "title": "Purpose"
           },

@@ -629,6 +629,45 @@ class ModelUsage(Base):
     output_tokens: Mapped[int] = mapped_column(BigInteger)
 
 
+class LeadQuestion(Base):
+    """One question a person asked about their own leads, and how it ended.
+
+    Invariant: the words of a question and its answer are kept only while it is
+    the person's last one. Asking the next empties both, and deletes the rows
+    more than a day old, so what is left of an earlier question is when it was
+    asked, which the day's limit counts, and how it ended.
+
+    An unfinished row is a run still going, or one whose process died: its age
+    says which (see ``job_board.questions.asking``).
+    """
+
+    __tablename__ = "lead_questions"
+    __table_args__ = (
+        CheckConstraint(failure_is_known("failure"), name="failure_is_known"),
+        CheckConstraint(
+            "num_nonnulls(answer, failure) = 0 "
+            "OR (finished_at IS NOT NULL AND num_nonnulls(answer, failure) = 1)",
+            name="ends_once",
+        ),
+        Index("ix_lead_questions_person_id_asked_at", "person_id", "asked_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    question: Mapped[str | None] = mapped_column(Text)
+    # The parts of the answer in order, each words or a lead as it stood when the
+    # question was answered, so it reads the same once the posting has closed.
+    answer: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    # The job the question was asked about, if one. A posting's row is not deleted
+    # when it closes; were one ever deleted, the question would outlive it.
+    about_posting_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+
+
 class InterviewRow(Base):
     """A person's onboarding interview: its thread in the saver's tables, and the run holding it.
 

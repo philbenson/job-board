@@ -20,6 +20,7 @@ HEAD_TABLES = [
     "filter_words",
     "interviews",
     "lead_marks",
+    "lead_questions",
     "lead_stars",
     "lead_weights",
     "left_boards",
@@ -129,3 +130,28 @@ def test_the_models_match_the_migrations_at_head(
     # Raises when autogenerate would write anything: a model changed without
     # its migration, or a migration without its model.
     command.check(config)
+
+
+def test_going_back_drops_the_counts_of_questions_and_keeps_the_others(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "e40dcd8bcb97")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_1') RETURNING id)"
+                " INSERT INTO model_usage (person_id, day, purpose, model, calls, input_tokens, "
+                "cache_read_tokens, cache_write_tokens, output_tokens) "
+                "SELECT id, '2026-12-01', purpose, 'a-model', 1, 2, 3, 4, 5 "
+                "FROM person, unnest(ARRAY['scoring', 'interview', 'questions']) AS purpose"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "40d0384a9d82")
+
+    kept = query(database_url, "SELECT purpose FROM model_usage ORDER BY 1")
+    assert kept == ["interview", "scoring"]
