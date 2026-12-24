@@ -863,7 +863,8 @@ describe('marking a lead', () => {
     expect(asked[1]).toEqual({ method: 'GET', url: '/api/leads/7/standing', body: null })
     expect(screen.getByRole('textbox', WHY)).toHaveValue('Too junior.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(onMarked).not.toHaveBeenCalled()
+    // It may be made yet, and the page then has it among the marks.
+    expect(onMarked).toHaveBeenCalledTimes(1)
 
     await user.click(button(`Pass on ${ON_PLATFORM}`))
     await settle()

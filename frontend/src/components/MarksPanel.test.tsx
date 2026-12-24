@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../api/marks.ts'
-import { leadWith, markWith } from '../test/markAnswers.ts'
+import { leadWith, markWith, updateWith } from '../test/markAnswers.ts'
 import { comeBack, marksService as service, settle } from '../test/marksService.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
@@ -214,7 +214,8 @@ describe('MarksPanel', () => {
     expect(api.asked.slice(1)).toEqual(['DELETE /2', 'GET /api/leads/2/standing'])
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(titles()).toEqual(['Job 1', 'Job 2'])
-    expect(onUndone).not.toHaveBeenCalled()
+    // It may be made yet.
+    expect(onUndone).toHaveBeenCalledTimes(1)
 
     await user.click(undoOf('Job 2'))
     await settle()
@@ -255,13 +256,74 @@ describe('MarksPanel', () => {
       'We could not tell whether that was undone. Try again: it is safe to press twice.',
     )
     expect(undoOf('Job 1')).toHaveFocus()
-    expect(onUndone).not.toHaveBeenCalled()
+    // It may be a lead again.
+    expect(onUndone).toHaveBeenCalledTimes(1)
 
     // One marked in another tab hides from the total that the other has gone.
     api.add(job(9))
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
     expect(titles()).toEqual(['Job 9', 'Job 2', 'Job 3', 'Job 4'])
+  })
+
+  it.each([
+    ['after a list without it', true],
+    ['with no list loaded between', false],
+  ])('says nothing of an undo of before beside a job marked again, %s', async (_, loaded) => {
+    const user = userEvent.setup()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    api.lose()
+    api.loseStanding()
+    await user.click(undoOf('Job 1'))
+    await settle()
+    expect(screen.getByText(/We could not tell/)).toBeInTheDocument()
+    if (loaded) {
+      comeBack()
+      await settle()
+      expect(titles()).toEqual(['Job 2'])
+    }
+
+    api.add({ ...job(1), marked_at: '2026-12-20T12:00:00Z' })
+    comeBack()
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(screen.queryByText(/We could not tell/)).not.toBeInTheDocument()
+  })
+
+  it('still says an undo is not known to be made while the job keeps that mark', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    api.fail()
+    api.loseStanding()
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    comeBack()
+    await settle()
+
+    expect(undoOf('Job 1').closest('li')).toHaveTextContent('We could not tell')
+  })
+
+  it('no longer asks about the updates that would go once the job was marked anew', async () => {
+    const user = userEvent.setup()
+    const applied = { ...job(1), updates: [updateWith()] }
+    const api = service([applied, job(2)])
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    await user.click(undoOf('Job 1'))
+    expect(screen.queryByRole('button', { name: /Undo the mark on Job 1/ })).not.toBeInTheDocument()
+
+    api.remove(1)
+    api.add({ ...applied, marked_at: '2026-12-20T12:00:00Z' })
+    comeBack()
+    await settle()
+
+    expect(undoOf('Job 1')).toBeInTheDocument()
   })
 
   it('never shows a list asked for before an undo, which still holds the job', async () => {

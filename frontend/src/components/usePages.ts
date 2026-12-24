@@ -53,7 +53,7 @@ const EXCHANGE_TIMEOUT_MS = 5_000
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
- * of the one before, and told how many it holds and whether a search found it.
+ * of the one before, and told whether a search found it.
  */
 export function usePages<Item, Query>(
   readPage: ReadPage<Item, Query>,
@@ -61,7 +61,7 @@ export function usePages<Item, Query>(
   changes: number,
   { heading, countLine, moreButton }: PageRefs,
   firstQuery: Query,
-  onList?: (total: number, searched: boolean) => void,
+  onList?: (list: Page<Item>, searched: boolean) => void,
 ) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
@@ -121,7 +121,7 @@ export function usePages<Item, Query>(
           setReading(null)
           setFailed(null)
           setShown({ ...found, query })
-          onList?.(found.total, asked === 'search')
+          onList?.(found, asked === 'search')
         })
       })
     },

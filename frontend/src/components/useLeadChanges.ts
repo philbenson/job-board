@@ -5,10 +5,12 @@ import { updateCount } from './updateText.ts'
 import { type Looked, useMarking } from './useMarking.ts'
 
 /**
- * The change was not made, as far as is known, with what to say of it. It may
- * still be made after this, so a list on show can no longer be read on from.
+ * The change was not made, as far as is known, with what to say of it: `notMade`
+ * beside the lead, whose button can be pressed again, and `gone` once the list
+ * no longer holds the lead, when there is nothing to press. It may still be made
+ * after this, so a list on show can no longer be read on from.
  */
-export type NotMade = { notMade: string }
+export type NotMade = { notMade: string; gone: string }
 
 /** The job holds a mark of the other kind, made elsewhere, so this one was not saved. */
 export type OtherMark = { refused: string; marked: Mark }
@@ -18,6 +20,12 @@ export type OtherMark = { refused: string; marked: Mark }
 const OTHER_KIND: Record<MarkKind, string> = {
   applied: 'That was not saved: you already marked this job as applied.',
   passed: 'That was not saved: you already passed on this job.',
+}
+
+// Where a job is if the mark on it stands, and is not if it does not.
+const LOOK_AMONG: Record<MarkKind, string> = {
+  applied: ' Look among the jobs you applied to.',
+  passed: ' Look among the jobs you passed on.',
 }
 
 /**
@@ -35,7 +43,9 @@ export function useLeadChanges() {
     const made = await askOrLook(postingId, (token, signal) =>
       markLead(token, postingId, toMake, signal),
     )
-    return settled(made, 'saved', (standing) => markStands(standing, toMake))
+    return settled(made, 'saved', LOOK_AMONG[toMake.kind], (standing) =>
+      markStands(standing, toMake),
+    )
   }
 
   /** `told` is how many updates the person was told would go with the mark. */
@@ -43,23 +53,31 @@ export function useLeadChanges() {
     const undone = await askOrLook(made.posting_id, (token, signal) =>
       undoMark(token, made.posting_id, signal, told),
     )
-    return settled(undone, 'undone', (standing) => undoStands(standing, made, told))
+    return settled(undone, 'undone', LOOK_AMONG[made.kind], (standing) =>
+      undoStands(standing, made, told),
+    )
   }
 
   async function star(postingId: number, starred: boolean) {
     const saved = await askOrLook(postingId, (token, signal) =>
       starLead(token, postingId, starred, signal),
     )
-    return settled(saved, 'saved', (standing) => (standing.starred === starred ? 'saved' : null))
+    return settled(saved, 'saved', '', (standing) =>
+      standing.starred === starred ? 'saved' : null,
+    )
   }
 
   return { held, ask, mark, undo, star }
 }
 
-/** `judge` gives what the change came to by how the lead stands, or null if it was not made. */
+/**
+ * `judge` gives what the change came to by how the lead stands, or null if it
+ * was not made; `look` says where to look for the job once its lead has gone.
+ */
 function settled<T, Judged>(
   outcome: T | Looked | null,
   done: 'saved' | 'undone',
+  look: string,
   judge: (standing: Standing) => Judged | null,
 ): T | Judged | NotMade | null {
   if (!wasLookedUp(outcome)) {
@@ -67,12 +85,19 @@ function settled<T, Judged>(
   }
   const { stands } = outcome
   if (stands === 'unknown') {
+    const unsure = `We could not tell whether that was ${done}.`
     return {
-      notMade: `We could not tell whether that was ${done}. Try again: it is safe to press twice.`,
+      notMade: `${unsure} Try again: it is safe to press twice.`,
+      gone: unsure + look,
     }
   }
   const judged = stands === 'unsent' ? null : judge(stands)
-  return judged ?? { notMade: `That is not ${done} yet. Try again.` }
+  return (
+    judged ?? {
+      notMade: `That is not ${done} yet. Try again.`,
+      gone: `That had not been ${done} yet.${look}`,
+    }
+  )
 }
 
 function wasLookedUp<T>(outcome: T | Looked | null): outcome is Looked {
@@ -92,13 +117,18 @@ function markStands({ mark }: Standing, toMake: MarkToMake): { mark: Mark } | Ot
   return !reason || mark.reason === reason ? { mark } : null
 }
 
+/** Whether two reads of a job's mark are of one mark, and not of one made after its undo. */
+export function isSameMark(one: Mark, other: Mark): boolean {
+  return one.posting_id === other.posting_id && one.marked_at === other.marked_at
+}
+
 function undoStands(
   { mark }: Standing,
   undone: Mark,
   told: number,
 ): 'undone' | { refused: string; updates: number } | null {
   // One made since is another mark, which this undo did not ask about.
-  if (mark?.posting_id !== undone.posting_id || mark.marked_at !== undone.marked_at) {
+  if (mark === null || !isSameMark(mark, undone)) {
     return 'undone'
   }
   const updates = mark.updates.length
