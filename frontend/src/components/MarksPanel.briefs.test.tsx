@@ -50,10 +50,10 @@ async function mount(
       return marksAnswer(200, { marks: kept, total: kept.length })
     },
   })
-  const onBriefEnded = vi.fn<() => void>()
-  render(<MarksPanel kind={kind} onBriefEnded={onBriefEnded} />)
+  const onWritingEnded = vi.fn<() => void>()
+  render(<MarksPanel kind={kind} onWritingEnded={onWritingEnded} />)
   await later(0)
-  return { ...service, onBriefEnded }
+  return { ...service, onWritingEnded }
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -77,7 +77,7 @@ describe('the briefs in the lists of marked jobs', () => {
   })
 
   it('has one written about a job applied to, and shows it below, under its heading', async () => {
-    const { asked, onBriefEnded } = await mount('applied')
+    const { asked, onWritingEnded } = await mount('applied')
     expect(button(`Show the brief about ${OF_TIDE}`)).toBeVisible()
     await press(`Write a brief about ${OF_HARBOUR}`)
     await press(/^Write it now/)
@@ -87,7 +87,7 @@ describe('the briefs in the lists of marked jobs', () => {
     expect(within(job!).getByRole('heading', { level: 4 })).toHaveTextContent('Brief about this job')
     expect(job).toHaveTextContent('You would keep the harbour cranes running.')
     expect(asked).toEqual(['GET 7/brief', 'POST 7/brief', 'GET 7/brief'])
-    expect(onBriefEnded).toHaveBeenCalledOnce()
+    expect(onWritingEnded).toHaveBeenCalledOnce()
   })
 
   it('offers none about a job passed on', async () => {

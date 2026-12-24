@@ -30,6 +30,7 @@ import {
   runningQuestion,
 } from '../test/questionAnswers.ts'
 import { GOOGLE, MODEL_PROVIDERS_URL, providersAnswer } from '../test/providerAnswers.ts'
+import { resumeAnswer, resumeOfJobWith, writtenResumeWith } from '../test/resumeAnswers.ts'
 import { Account } from './Account.tsx'
 
 // Clerk replaced by a stand-in whose sign-in state each test sets, so no test
@@ -81,6 +82,10 @@ const ONE_QUESTION_USED: UsageBody = {
 const ONE_BRIEF_USED: UsageBody = {
   ...ONE_QUESTION_USED,
   lines: ONE_QUESTION_USED.lines.map((line) => ({ ...line, purpose: 'briefs', calls: 1 })),
+}
+const ONE_RESUME_USED: UsageBody = {
+  ...ONE_QUESTION_USED,
+  lines: ONE_QUESTION_USED.lines.map((line) => ({ ...line, purpose: 'resumes', calls: 1 })),
 }
 const ONE_TURN_USED: UsageBody = {
   ...NOTHING_USED,
@@ -232,6 +237,9 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
         case '/api/leads/1/brief':
         case '/api/leads/3/brief':
           return briefAnswer(200, briefOfJobWith())
+        case '/api/leads/1/resume':
+        case '/api/leads/3/resume':
+          return resumeAnswer(200, resumeOfJobWith())
         case '/api/links':
           return linksAnswer(200, { links: [openLink()] })
         case '/api/filters/words':
@@ -321,13 +329,15 @@ describe('Account', () => {
     expect(screen.getByRole('region', { name: 'Delete my data' })).toHaveTextContent(
       'The key itself, at Google.',
     )
-    for (const [list, job] of [
-      ['Your leads', /^Write a brief about Platform Lead/],
-      ['Jobs you applied to', /^Write a brief about/],
+    for (const [list, job, sent] of [
+      ['Your leads', /^Write a brief about Platform Lead/, /Google is sent the posting, your profile/],
+      ['Your leads', /^Tailor my resume for Platform Lead/, /Google is sent the posting and the text/],
+      ['Jobs you applied to', /^Write a brief about/, /Google is sent the posting, your profile/],
+      ['Jobs you applied to', /^Tailor my resume for/, /Google is sent the posting and the text/],
     ] as const) {
       const jobs = screen.getByRole('region', { name: list })
       fireEvent.click(within(jobs).getByRole('button', { name: job }))
-      expect(await within(jobs).findByText(/Google is sent the posting/)).toBeVisible()
+      expect(await within(jobs).findByText(sent)).toBeVisible()
     }
   })
 
@@ -564,6 +574,72 @@ describe('Account', () => {
       expect(usageReads).toBe(2)
     },
   )
+
+  it.each(['Your leads', 'Jobs you applied to'])(
+    'reads what the key was used for again once a resume tailored under "%s" has ended, and shows it',
+    async (list) => {
+      vi.useFakeTimers()
+      clerk.signedIn = true
+      clerk.getToken.mockResolvedValue('header.payload.signature')
+      let usageReads = 0
+      const ended = resumeOfJobWith({ resume: writtenResumeWith() })
+      const reads = [resumeOfJobWith(), ended]
+      stubPage('working-key', {
+        'GET /api/usage': () => {
+          usageReads += 1
+          return json(200, usageReads === 1 ? NOTHING_USED : ONE_RESUME_USED)
+        },
+        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        'GET /api/marks?kind=applied&offset=0': () =>
+          marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
+        'GET /api/leads/7/resume': () => resumeAnswer(200, reads.shift() ?? ended),
+        'POST /api/leads/7/resume': () => resumeAnswer(202, resumeOfJobWith({ running: true })),
+      })
+      render(<Account />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+
+      const jobs = within(screen.getByRole('region', { name: list }))
+      fireEvent.click(jobs.getByRole('button', { name: /^Tailor my resume for/ }))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      fireEvent.click(jobs.getByRole('button', { name: /^Write it now/ }))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+      const used = within(screen.getByRole('region', { name: 'What your key was used for' }))
+      expect(used.getByRole('listitem')).toHaveTextContent('Resumes tailored for your jobs')
+      expect(usageReads).toBe(2)
+    },
+  )
+
+  it('keeps what is typed over a tailored resume when its job is shown in the other list', async () => {
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    stubPage('working-key', {
+      'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+      'GET /api/marks?kind=applied&offset=0': () =>
+        marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
+      'GET /api/leads/7/resume': () =>
+        resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith() })),
+    })
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const open = async (list: string) => {
+      const jobs = within(screen.getByRole('region', { name: list }))
+      fireEvent.click(jobs.getByRole('button', { name: /^Tailor my resume for/ }))
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      return jobs
+    }
+
+    const leads = await open('Your leads')
+    fireEvent.click(leads.getByRole('button', { name: /^Change the text/ }))
+    fireEvent.change(leads.getByRole('textbox', { name: /tailored/i }), {
+      target: { value: 'Typed among the leads' },
+    })
+    const applied = await open('Jobs you applied to')
+
+    expect(applied.getByRole('textbox', { name: /tailored/i })).toHaveValue('Typed among the leads')
+  })
 
   it('moves to the box to ask about a lead, or a job applied to, and names the job there', async () => {
     clerk.signedIn = true

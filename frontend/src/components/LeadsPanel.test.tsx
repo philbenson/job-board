@@ -302,6 +302,7 @@ describe('LeadsPanel', () => {
       'Form unknown',
       'I applied Pass ☆ Star',
       'Write a brief',
+      'Tailor my resume',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })

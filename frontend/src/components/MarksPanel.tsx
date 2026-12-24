@@ -10,14 +10,15 @@ import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
-import { LeadBrief } from './LeadBrief.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
+import { LeadWritings } from './LeadWritings.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
-import { type Briefs, useBriefs } from './useBriefs.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
+import { type AllWritings, useLeadWritings } from './useLeadWritings.ts'
 import { type Page, type PageRefs, usePages } from './usePages.ts'
+import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
 type Words = { heading: string; jobs: string; none: string }
@@ -79,9 +80,10 @@ function leadId({ lead }: Mark): number {
  * each mark taken back, or that may have been, for the page to have the leads
  * read again. A job they applied to also has its updates, which are added,
  * corrected and removed here, with `onAsk` a button to ask about it, and the
- * brief written about it, if one is; `onBriefEnded` is called after each brief
- * asked for here is written or was not, and `provider` is whose key is saved,
- * which a brief names as the one it is asked of.
+ * brief and the tailored resume written for it, if they are. `onWritingEnded` is
+ * called after each of those asked for here is written or was not, `provider` is
+ * whose key is saved, which both name as the one they are asked of, and `typing`
+ * holds what the person types over a tailored resume, here or among their leads.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
  * question is asked again with the number it gives. An undo whose answer was
@@ -103,14 +105,16 @@ export function MarksPanel({
   provider = null,
   onUndone = () => {},
   onAsk,
-  onBriefEnded = () => {},
+  onWritingEnded = () => {},
+  typing,
 }: {
   kind: MarkKind
   changes?: number
   provider?: ModelProvider | null
   onUndone?: () => void
   onAsk?: (lead: Lead) => void
-  onBriefEnded?: () => void
+  onWritingEnded?: () => void
+  typing?: Typing
 }) {
   const words = WORDS[kind]
   const heading = useRef<HTMLHeadingElement>(null)
@@ -143,7 +147,12 @@ export function MarksPanel({
     listShown,
   )
   const changing = useLeadChanges()
-  const briefs = useBriefs(shown?.items.map(leadId) ?? [], provider, onBriefEnded)
+  const writings = useLeadWritings(
+    shown?.items.map(leadId) ?? [],
+    provider,
+    onWritingEnded,
+    typing,
+  )
   const [status, setStatus] = useState('')
   const headingId = useId()
 
@@ -152,7 +161,7 @@ export function MarksPanel({
       return
     }
     setNotUndone(null)
-    briefs.forget()
+    writings.forget()
     const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
     if (told === 0) {
       // A question open on another job goes: there is one at a time.
@@ -218,7 +227,7 @@ export function MarksPanel({
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
-    briefs.forget()
+    writings.forget()
     const outcome = await changing.ask((token, signal) =>
       changeUpdates(token, id, wanted, signal),
     )
@@ -266,9 +275,9 @@ export function MarksPanel({
         {words.heading}
       </h2>
       <p role="status">
-        {reading === null ? joined(status, briefs.said) : `Loading ${words.jobs}…`}
+        {reading === null ? joined(status, writings.said) : `Loading ${words.jobs}…`}
       </p>
-      <p role="alert">{joined(problem, briefs.problem)}</p>
+      <p role="alert">{joined(problem, writings.problem)}</p>
       {(failed === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={retry}>
           Retry <span className="visually-hidden">{words.jobs}</span>
@@ -298,7 +307,7 @@ export function MarksPanel({
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
                   onAsk={onAsk}
-                  briefs={briefs}
+                  writings={writings}
                 />
               ))}
             </ul>
@@ -335,7 +344,7 @@ function MarkItem({
   onKeep,
   onChangeUpdate,
   onAsk,
-  briefs,
+  writings,
 }: {
   mark: Mark
   held: boolean
@@ -345,7 +354,7 @@ function MarkItem({
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
   onAsk: ((lead: Lead) => void) | undefined
-  briefs: Briefs
+  writings: AllWritings
 }) {
   const { lead } = mark
   const latest = mark.updates.at(0)
@@ -423,7 +432,7 @@ function MarkItem({
         </p>
       )}
       {mark.kind === 'applied' && (
-        <LeadBrief lead={lead} listed={mark.has_brief} under="h3" briefs={briefs} />
+        <LeadWritings lead={lead} listed={mark} under="h3" writings={writings} />
       )}
     </li>
   )
