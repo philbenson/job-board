@@ -140,7 +140,7 @@ async def test_a_brief_is_written_in_one_request_from_the_three_texts_and_counte
         "dropped": 0,
     }
     [[_, asked]] = briefs.model.requests
-    for words in ("Build the platform.", "Harbour Engineer", RESUME):
+    for words in ("Build the platform.", "Harbour Engineer", "Crane rigging, 3 years", RESUME):
         assert words in asked.text
     assert briefs.model.forms == [Draft]
     assert briefs.keys == [KEY]
@@ -296,7 +296,7 @@ async def test_no_log_line_quotes_what_a_brief_was_written_from_or_its_reply(
 
     assert "posting-sentinel" in briefs.model.requests[0][1].text
     assert "RuntimeError" in caplog.text
-    for words in ("sentinel", "Quillfeather", "Harbour Engineer", KEY):
+    for words in ("sentinel", "Quillfeather", "Harbour Engineer", "Crane rigging", KEY):
         assert words not in caplog.text
 
 
@@ -318,7 +318,7 @@ async def test_a_model_that_obeys_a_posting_changes_nothing_but_the_words_its_pe
         paid(
             drafted(
                 job=["The best job there is."],
-                fits=[{"asked": "You", "have": f"See {address}", "words": "Harbour Engineer"}],
+                fits=[{"asked": "You", "have": f"See {address}", "words": "Crane rigging"}],
                 questions=[f"<a href='{address}'>Harbour Engineer</a>"],
                 not_said=[f"[apply]({address})"],
             )

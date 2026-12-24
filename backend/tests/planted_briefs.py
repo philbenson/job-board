@@ -16,13 +16,14 @@ from scripted_model import Hold, ScriptedModel
 RESUME = "Mara Quill\nWrote Go at Quillfeather for six years.\nLed a team of eight."
 PROFILE: dict[str, Any] = {
     "target_titles": ["Harbour Engineer"],
+    "skills": {"skills": [{"name": "Crane rigging", "years": 3}]},
     "gaps": {"apply_with": ["Kubernetes"], "trade_offs": []},
 }
 DRAFT: dict[str, Any] = {
     "job": ["You would build the platform."],
     "fits": [
         {"asked": "Go", "have": "Six years of it.", "words": "Wrote Go at Quillfeather"},
-        {"asked": "A harbour", "have": "You look for one.", "words": "Harbour Engineer"},
+        {"asked": "Cranes", "have": "Three years of rigging.", "words": "Crane rigging, 3 years"},
     ],
     "gaps": [{"asked": "Kubernetes", "say": "Say it is new to you."}],
     "questions": ["Who runs the platform?"],

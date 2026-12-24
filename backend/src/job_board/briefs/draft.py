@@ -36,7 +36,8 @@ class Fit(BaseModel):
     asked: str = Field(description="What the posting asks for.")
     have: str = Field(description="What the person has that meets it.")
     words: str = Field(
-        description="The words of the resume or the profile it rests on, copied exactly."
+        description="The words it rests on, of the resume or of the skills in the profile, "
+        "copied exactly."
     )
 
 

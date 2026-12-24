@@ -29,7 +29,7 @@ async def _brief(services: RunServices, asked: AskedBrief, _ends: float) -> Brie
     async with counted(services.sessionmaker, asked.person_id, "briefs", provider):
         answer = await model.ainvoke(messages)
     draft = draft_in(provider, answer)
-    return checked(draft, resume=asked.resume, own_lines=asked.own_lines)
+    return checked(draft, resume=asked.resume, skills=asked.skills)
 
 
 async def write_brief(services: RunServices, asked: AskedBrief) -> None:

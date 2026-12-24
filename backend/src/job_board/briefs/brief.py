@@ -1,13 +1,13 @@
 """A brief as it is kept and shown: a model's draft, once each fit was held to its own words.
 
-Invariant: no fit is kept but one whose words are in the resume or in the lines of the
-profile a fit may rest on (``job_board.briefs.copied_words``), and those left out are
-counted, so that the page can say so.
+Invariant: no fit is kept but one whose words are in the resume or among the skills in
+the profile (``job_board.briefs.copied_words``), and those left out are counted, so that
+the page can say so.
 """
 
 from pydantic import BaseModel, Field
 
-from job_board.briefs.copied_words import Source, copied_from
+from job_board.briefs.copied_words import OwnWords, Source
 from job_board.briefs.draft import Draft, Fit, Gap
 
 
@@ -31,12 +31,13 @@ class Brief(BaseModel):
     )
 
 
-def checked(draft: Draft, *, resume: str, own_lines: str) -> Brief:
-    """The brief a draft makes, against the resume and the profile's lines it was written from."""
+def checked(draft: Draft, *, resume: str, skills: str) -> Brief:
+    """The brief a draft makes, held to the resume and the skills it was written from."""
+    own = OwnWords(resume=resume, skills=skills)
     fits = [
         CheckedFit(**fit.model_dump(), found_in=found_in)
         for fit in draft.fits
-        if (found_in := copied_from(fit.words, resume, own_lines)) is not None
+        if (found_in := own.source_of(fit.words)) is not None
     ]
     return Brief(
         job=draft.job,

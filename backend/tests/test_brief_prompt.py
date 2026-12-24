@@ -6,9 +6,14 @@ import re
 import pytest
 from hidden_tags import ESCAPED_IN_JSON, as_a_model_might_read, hidden_tags
 
+from job_board.briefs.copied_words import skill_lines
+from job_board.briefs.draft import Draft
 from job_board.briefs.prompt import INSTRUCTIONS, prompt_messages
+from job_board.profile_sections import Skill, Skills
+from job_board.profiles import Profile
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.scoring.posting_text import posting_text
+from job_board.scoring.profile_text import profile_text
 
 BLOCKS = ("posting", "profile", "resume")
 
@@ -29,6 +34,15 @@ def test_each_text_goes_between_its_own_tags_as_it_was() -> None:
         "<profile>\nA search\n</profile>\n\n<resume>\nA life\n</resume>\n\n"
         "<posting>\n1 < 2 & <b>\n</posting>"
     )
+
+
+def test_the_model_is_told_what_its_fits_are_held_to() -> None:
+    profile = Profile(skills=Skills(skills=[Skill(name="Go", years=6)]))
+    heading, allowed = profile_text(profile).split("\n", 1)
+    assert allowed == skill_lines(profile)
+
+    assert f'the lines under "{heading}"' in INSTRUCTIONS
+    assert "the skills in the profile" in json.dumps(Draft.model_json_schema())
 
 
 @pytest.mark.parametrize("tag", list(hidden_tags(*BLOCKS)))

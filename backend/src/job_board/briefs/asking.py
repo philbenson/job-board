@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.briefs.brief import Brief
-from job_board.briefs.copied_words import own_lines
+from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.briefs.listed import BRIEF
 from job_board.duplicates import rating_read
@@ -44,7 +44,7 @@ class AskedBrief(Taken):
     posting_id: int
     posting: str = field(repr=False)
     profile: str = field(repr=False)
-    own_lines: str = field(repr=False)  # those of the profile's that a fit may rest on
+    skills: str = field(repr=False)  # the lines of the profile that a fit may rest on
     resume: str = field(repr=False)
     posting_digest: str
 
@@ -95,7 +95,7 @@ async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> 
         posting_id=posting_id,
         posting=text_to_rate(posting),
         profile=profile_text(profile),
-        own_lines=own_lines(profile),
+        skills=skill_lines(profile),
         resume=resume,
         posting_digest=_digest(posting),
     )

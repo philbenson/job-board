@@ -98,10 +98,10 @@ async def test_a_brief_is_written_from_what_stood_as_it_was_asked_for(
     assert "Staff Engineer" in asked.posting
     assert "We ask for Go." in asked.posting
     assert asked.resume == RESUME
-    assert "Kubernetes" in asked.profile
-    assert "Harbour Engineer" in asked.own_lines
-    assert "Kubernetes" not in asked.own_lines  # they say they lack it
-    for words in ("We ask for Go.", "Quillfeather", "Harbour"):
+    for words in ("Harbour Engineer", "Crane rigging, 3 years", "Kubernetes"):
+        assert words in asked.profile
+    assert asked.skills == "- Crane rigging, 3 years"
+    for words in ("We ask for Go.", "Quillfeather", "Harbour", "Crane"):
         assert words not in repr(asked)
 
 

@@ -46,9 +46,12 @@ no email address and no praise.
 and with whom, from the posting.
 - fits: up to {MAX_FITS}, the most important first. In "asked", what the posting asks \
 for. In "have", what the person has that meets it, claiming no more than their own words \
-do. In "words", the words of the resume or the profile it rests on, copied exactly from \
-one place, with nothing changed, joined or left out. A fit whose words are not found \
-there is thrown away, so leave out one you have no words for.
+do. In "words", the words it rests on, copied exactly from one place, with nothing \
+changed, joined or left out. They come from the resume, or from the skills in the \
+profile, which are the lines under "Skills they bring, with whole years of using each:". \
+The rest of the profile is what the person looks for, lacks or refuses, and no fit rests \
+on that. A fit whose words are not found there is thrown away, so leave out one you have \
+no words for.
 - gaps: up to {MAX_GAPS}, the most important first. In "asked", what the posting asks for \
 that neither the resume nor the profile shows. In "say", one honest sentence on how to \
 speak of it: what they have that is near it, or that they have not done it and how they \
