@@ -20,22 +20,27 @@ depends_on: str | Sequence[str] | None = None
 
 
 FAILURE_IS_KNOWN = "ck_interviews_failure_is_known"
-KNOWN_BEFORE = (
+# In the order the models name them, on either side of the new one.
+BEFORE_IT = (
     "'timed-out', 'connection-error', 'rejected', 'not-permitted', "
     "'model-not-found', 'no-credit', 'rate-limited', 'server-error', 'refused', "
-    "'cut-off', 'declined', 'empty-reply', 'not-sealed-here', 'unopenable', "
-    "'interrupted', 'unexpected'"
+    "'cut-off', 'declined', 'empty-reply', 'not-sealed-here', 'unopenable'"
 )
+AFTER_IT = "'interrupted', 'unexpected'"
 
 
 def upgrade() -> None:
     op.drop_constraint(op.f(FAILURE_IS_KNOWN), "interviews")
     op.create_check_constraint(
-        op.f(FAILURE_IS_KNOWN), "interviews", f"failure IN ({KNOWN_BEFORE}, 'key-gone')"
+        op.f(FAILURE_IS_KNOWN),
+        "interviews",
+        f"failure IN ({BEFORE_IT}, 'key-gone', {AFTER_IT})",
     )
 
 
 def downgrade() -> None:
     op.execute("UPDATE interviews SET failure = 'interrupted' WHERE failure = 'key-gone'")
     op.drop_constraint(op.f(FAILURE_IS_KNOWN), "interviews")
-    op.create_check_constraint(op.f(FAILURE_IS_KNOWN), "interviews", f"failure IN ({KNOWN_BEFORE})")
+    op.create_check_constraint(
+        op.f(FAILURE_IS_KNOWN), "interviews", f"failure IN ({BEFORE_IT}, {AFTER_IT})"
+    )
