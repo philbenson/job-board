@@ -1,0 +1,187 @@
+"""A tailored resume as it is kept and shown: a model's draft, once each line was checked.
+
+Invariant: a line that is not marked as the person's own words passed the check
+(``job_board.tailoring.added_facts``) against the lines of their resume that it names, one
+to three of them, all of which are there. A heading is one of their own or a plain one,
+and what tells how to reach them is copied whole, by its number.
+
+A line that was refused is never dropped in silence, nor sent back to the model to be
+written again, which the person would pay for. The lines it names stand in its place, word
+for word and marked, each once however many refused lines name it. A line that names none
+of theirs has nothing to stand for it, and is left out. Both are counted, so that the page
+can say so.
+
+What the check cannot catch in a line it cannot catch between two either: a line that is
+true of one job may stand under the heading of another.
+
+The numbered lines are kept beside the result, so that what is shown as the person's own
+is what the line was held to, whatever becomes of their resume.
+"""
+
+from collections.abc import Sequence
+
+from pydantic import BaseModel, Field
+
+from job_board.interview.failures import EmptyReply
+from job_board.on_request.replies import line_in
+from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
+from job_board.tailoring.added_facts import added_fact
+from job_board.tailoring.draft import MOST_SOURCES
+from job_board.tailoring.headings import INSTEAD, heading_in
+from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of
+
+LONGEST_TAILORED_LINE = LONGEST_SENTENCE  # as long as the longest of their own may be
+MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of the model's words: it cuts a resume, or orders it
+MAX_LINES = 200  # some four pages, past which nobody would check one line by line
+MAX_SECTIONS = 30  # a heading for each job of a long life, and the rest of the headings
+MAX_CONTACT_LINES = 10
+
+
+class TailoredLine(BaseModel):
+    """One line, and what of the person's own it came from."""
+
+    text: str = Field(
+        description="The line. Their own words may be several, one under another, as in the resume."
+    )
+    rests_on: list[int] = Field(description="The numbers of their lines, from 1, in order.")
+    own_words: bool = Field(
+        description="Whether it is their own, word for word, in the place of one that did not "
+        "pass the check."
+    )
+
+
+class TailoredSection(BaseModel):
+    """Lines under one heading, which is one of the person's own or a plain one."""
+
+    heading: str
+    lines: list[TailoredLine]
+
+
+class Tailored(BaseModel):
+    """A person's resume, cut, ordered and reworded for one job."""
+
+    source: list[str] = Field(description="The lines of the resume it was written from.")
+    contact: list[int] = Field(
+        description="The numbers of the lines that stand first, copied whole: their name, and "
+        "how to reach them."
+    )
+    sections: list[TailoredSection]
+    replaced: int = Field(
+        description="How many lines did not pass the check, so that their own words stand there."
+    )
+    left_out: int = Field(
+        description="How many things written were left out: they named no line of the resume, "
+        "held nothing, or came after the most that is kept."
+    )
+    headings_replaced: int = Field(
+        description=f'How many headings were neither theirs nor plain ones, and read "{INSTEAD}".'
+    )
+
+
+def _listed(sent: object, name: str) -> list[object]:
+    listed = sent.get(name) if isinstance(sent, dict) else None
+    return listed if isinstance(listed, list) else []
+
+
+class _Reading:
+    """One draft on its way to be kept, with what was counted of it so far."""
+
+    def __init__(self, own: Sequence[str]) -> None:
+        self.own = own
+        self.replaced = self.left_out = self.headings_replaced = 0
+        self._lines = self._characters = 0
+        self._own_words_shown: set[int] = set()
+
+    def _numbers(self, sent: list[object]) -> list[int]:
+        """Those that are the number of a line. JSON's ``true`` is none, though Python's is 1."""
+        return [
+            number
+            for number in sent
+            if isinstance(number, int)
+            and not isinstance(number, bool)
+            and 1 <= number <= len(self.own)
+        ]
+
+    def contact(self, sent: list[object]) -> list[int]:
+        numbers = self._numbers(sent)
+        different = list(dict.fromkeys(numbers))
+        kept = different[:MAX_CONTACT_LINES]
+        self.left_out += len(sent) - len(numbers) + len(different) - len(kept)
+        return kept
+
+    def sections(self, sent: list[object]) -> list[TailoredSection]:
+        kept: list[TailoredSection] = []
+        for section in sent:
+            lines = _listed(section, "lines")
+            if not lines or len(kept) == MAX_SECTIONS:
+                self.left_out += len(lines) or 1
+                continue
+            read = [line for item in lines if (line := self._line(item)) is not None]
+            if read:
+                kept.append(TailoredSection(heading=self._heading(section), lines=read))
+        return kept
+
+    def _heading(self, section: object) -> str:
+        sent = section.get("heading") if isinstance(section, dict) else None
+        heading = heading_in(sent, self.own)
+        if heading is None:
+            self.headings_replaced += 1
+        return heading or INSTEAD
+
+    def _line(self, sent: object) -> TailoredLine | None:
+        named = _listed(sent, "rests_on")
+        numbers = self._numbers(named)
+        text = sent.get("text") if isinstance(sent, dict) else None
+        line = line_in(text, longest=LONGEST_TAILORED_LINE)
+        characters = self._characters + len(line or "")
+        if not numbers or self._lines == MAX_LINES or characters > MAX_CHARACTERS:
+            self.left_out += 1
+            return None
+        rests_on = sorted(set(numbers))
+        may_stand = (
+            line is not None
+            and len(numbers) == len(named)
+            and len(rests_on) <= MOST_SOURCES
+            and added_fact(line, text_of(self.own, rests_on)) is None
+        )
+        if line is None or not may_stand:
+            return self._in_their_own_words(rests_on)
+        self._lines += 1
+        self._characters = characters
+        return TailoredLine(text=line, rests_on=rests_on, own_words=False)
+
+    def _in_their_own_words(self, rests_on: list[int]) -> TailoredLine | None:
+        self.replaced += 1
+        not_yet = [number for number in rests_on if number not in self._own_words_shown]
+        if not not_yet:
+            return None
+        self._own_words_shown.update(not_yet)
+        self._lines += 1
+        words = "\n".join(self.own[number - 1] for number in not_yet)
+        return TailoredLine(text=words, rests_on=not_yet, own_words=True)
+
+
+def tailored(sent: object, own: Sequence[str]) -> Tailored:
+    """What is kept of a reply, held to the lines of the resume; raises if that is no line."""
+    reading = _Reading(own)
+    contact = reading.contact(_listed(sent, "contact"))
+    sections = reading.sections(_listed(sent, "sections"))
+    if not sections:
+        raise EmptyReply
+    return Tailored(
+        source=list(own),
+        contact=contact,
+        sections=sections,
+        replaced=reading.replaced,
+        left_out=reading.left_out,
+        headings_replaced=reading.headings_replaced,
+    )
+
+
+def as_text(written: Tailored) -> str:
+    """The whole of it as plain text, in the order it is shown."""
+    contact = [written.source[number - 1] for number in written.contact]
+    blocks = [contact] if contact else []
+    for section in written.sections:
+        blocks.append([section.heading, *(line.text for line in section.lines)])
+    return "\n\n".join("\n".join(block) for block in blocks)
