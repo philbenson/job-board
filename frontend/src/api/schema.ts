@@ -1427,6 +1427,11 @@ export interface components {
              * @description Whether the person has a brief about this job, or one is being written.
              */
             has_brief: boolean;
+            /**
+             * Has Resume
+             * @description Whether the person has a resume tailored for it, or one is being written.
+             */
+            has_resume: boolean;
         };
         /**
          * Mark
@@ -1457,6 +1462,11 @@ export interface components {
              * @description Whether the person has a brief about this job, or one is being written.
              */
             has_brief: boolean;
+            /**
+             * Has Resume
+             * @description Whether the person has a resume tailored for it, or one is being written.
+             */
+            has_resume: boolean;
             lead: components["schemas"]["Lead"];
             /**
              * Updates

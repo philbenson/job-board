@@ -4878,6 +4878,11 @@
             "type": "boolean",
             "title": "Has Brief",
             "description": "Whether the person has a brief about this job, or one is being written."
+          },
+          "has_resume": {
+            "type": "boolean",
+            "title": "Has Resume",
+            "description": "Whether the person has a resume tailored for it, or one is being written."
           }
         },
         "type": "object",
@@ -4902,7 +4907,8 @@
           "rank",
           "starred",
           "quick_apply",
-          "has_brief"
+          "has_brief",
+          "has_resume"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
@@ -4947,6 +4953,11 @@
             "title": "Has Brief",
             "description": "Whether the person has a brief about this job, or one is being written."
           },
+          "has_resume": {
+            "type": "boolean",
+            "title": "Has Resume",
+            "description": "Whether the person has a resume tailored for it, or one is being written."
+          },
           "lead": {
             "$ref": "#/components/schemas/Lead"
           },
@@ -4967,6 +4978,7 @@
           "marked_at",
           "listed",
           "has_brief",
+          "has_resume",
           "lead",
           "updates"
         ],

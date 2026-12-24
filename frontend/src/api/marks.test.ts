@@ -70,6 +70,7 @@ describe('readMarks', () => {
     ['a time that is none', listing({ marked_at: 'today' })],
     ['a mark that does not say whether it is listed', listing({ listed: undefined })],
     ['a mark that does not say whether it has a brief', listing({ has_brief: undefined })],
+    ['a mark that does not say whether it has a resume', listing({ has_resume: null })],
     ['a lead outside the contract', listing({ lead: { ...leadWith(), title: null } })],
     ['a mark without its updates', listing({ updates: undefined })],
     ['an update at no stage there is', listingUpdate({ stage: 'saved' })],

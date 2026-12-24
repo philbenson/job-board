@@ -13,6 +13,8 @@ from profile_requests import run
 from pydantic import Field
 from scripted_model import Hold, ScriptedModel
 
+from job_board.writing_kinds import WritingKind
+
 RESUME = "Mara Quill\nWrote Go at Quillfeather for six years.\nLed a team of eight."
 PROFILE: dict[str, Any] = {
     "target_titles": ["Harbour Engineer"],
@@ -95,8 +97,9 @@ def asked_for(
     seconds_ago: float,
     failure: str | None = None,
     finished: bool = True,
+    kind: WritingKind = "brief",
 ) -> int:
-    """An earlier brief's row: written, unless it failed or is not finished."""
+    """An earlier one's row, a brief's or another kind's: written, unless failed or unfinished."""
     document = {
         **DRAFT,
         "fits": [],
@@ -107,11 +110,12 @@ def asked_for(
     (row,) = run(
         planted.database_url,
         "INSERT INTO lead_writings (person_id, posting_id, kind, asked_at, finished_at, failure, "
-        "document) VALUES (:person, :posting, 'brief', now() - make_interval(secs => :ago), "
+        "document) VALUES (:person, :posting, :kind, now() - make_interval(secs => :ago), "
         "CASE WHEN :finished THEN now() END, CAST(:failure AS text), "
         "CASE WHEN :written THEN CAST(:document AS jsonb) END) RETURNING id",
         person=reader.id,
         posting=posting,
+        kind=kind,
         ago=seconds_ago,
         finished=finished,
         failure=failure,
