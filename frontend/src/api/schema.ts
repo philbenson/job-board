@@ -1773,7 +1773,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "scoring" | "interview" | "questions";
+            purpose: "scoring" | "interview" | "questions" | "briefs";
             /** Model */
             model: string;
             /**

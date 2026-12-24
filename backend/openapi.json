@@ -5402,7 +5402,8 @@
             "enum": [
               "scoring",
               "interview",
-              "questions"
+              "questions",
+              "briefs"
             ],
             "title": "Purpose"
           },

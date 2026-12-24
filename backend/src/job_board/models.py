@@ -35,6 +35,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 from job_board import company_names
 from job_board.interview.failures import failure_is_known
 from job_board.usage.purposes import purpose_is_known
+from job_board.writing_kinds import writing_kind_is_known
 
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
@@ -667,6 +668,42 @@ class LeadQuestion(Base):
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+
+
+class LeadWriting(Base):
+    """One thing a person asked a model to write about one of their leads, and how it ended.
+
+    Invariant: at most one document of a kind for a person and job, the last one
+    written, on whichever board it was asked for. Finishing the next empties it, and
+    one that fails leaves it. Every other row holds only when it was asked for, which
+    the day's limit counts, and how it ended, and goes once it is a day old.
+
+    An unfinished row is a run still going, or one whose process died: its age
+    says which (see ``job_board.on_request.taking``). As with a mark, deleting a
+    posting someone has a document about is an error.
+    """
+
+    __tablename__ = "lead_writings"
+    __table_args__ = (
+        CheckConstraint(writing_kind_is_known("kind"), name="kind_is_known"),
+        CheckConstraint(failure_is_known("failure"), name="failure_is_known"),
+        CheckConstraint(
+            "num_nonnulls(document, failure) = 0 "
+            "OR (finished_at IS NOT NULL AND num_nonnulls(document, failure) = 1)",
+            name="ends_once",
+        ),
+        Index("ix_lead_writings_person_id_kind_asked_at", "person_id", "kind", "asked_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"))
+    kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+    # What was written, in the shape its kind has, once it is finished.
+    document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class InterviewRow(Base):
