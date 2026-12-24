@@ -16,8 +16,18 @@ NONE_COUNTED = {
     "lines": [],
     "estimated_cents": None,
     "some_costs_missing": False,
-    "prices_read_on": "2026-12-24",
+    "priced_by": [],
     "counted_since": None,
+}
+BY_ANTHROPIC = {
+    "name": "Anthropic",
+    "prices_read_on": "2026-12-24",
+    "usage_page": "https://platform.claude.com/spending/api-usage",
+}
+BY_GOOGLE = {
+    "name": "Google",
+    "prices_read_on": "2026-12-24",
+    "usage_page": "https://aistudio.google.com/usage",
 }
 
 
@@ -113,6 +123,7 @@ async def test_adds_up_the_days_of_each_purpose_and_gives_each_kind_of_token_its
             },
         ],
         "estimated_cents": 1_200,
+        "priced_by": [BY_ANTHROPIC],
         "counted_since": first.isoformat(),
     }
 
@@ -146,6 +157,21 @@ async def test_a_model_with_no_price_is_counted_last_and_left_out_of_the_total(
         200,
         True,
     )
+
+
+async def test_names_each_provider_whose_prices_a_cost_came_from_and_no_other(
+    someone: Someone,
+) -> None:
+    await usage_of(someone)
+    count(someone, "questions", 1, 1, 1, 1, model="a-model-before")
+    of_none = await usage_of(someone)
+    count(someone, "scoring", 1_000_000, 0, 0, 0, model="gemini-4-neon")
+    count(someone, "scoring", 1_000_000, 0, 0, 0)
+    of_two = await usage_of(someone)
+
+    assert of_none["priced_by"] == []
+    assert of_two["priced_by"] == [BY_ANTHROPIC, BY_GOOGLE]
+    assert of_two["estimated_cents"] == 400 + 300
 
 
 async def test_rounds_to_whole_cents_once_and_says_none_for_less_than_one(someone: Someone) -> None:

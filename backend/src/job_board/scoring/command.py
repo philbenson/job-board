@@ -6,9 +6,8 @@ key was sealed under another service key); 1 when any batch stopped on a
 failure, or when no person's key was sealed under this service key, which is the
 operator's mistake rather than theirs; 2 when it refused to start. It needs only
 DATABASE_URL and MODEL_KEY_ENCRYPTION_KEY, read from the environment or a .env
-file in the working directory, and refuses to start while LangSmith tracing is
-on, ANTHROPIC_CUSTOM_HEADERS is set or ANTHROPIC_LOG is set to anything but
-empty.
+file in the working directory, and refuses to start under any setting that
+``environment_refusal`` names.
 """
 
 import asyncio

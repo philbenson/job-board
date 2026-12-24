@@ -84,7 +84,7 @@ class Readiness:
 async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
     """The person's key, or None when they have none or its provider refused it."""
     keys = await session.execute(
-        select(ModelKey.provider, ModelKey.sealed_key).where(
+        select(ModelKey.provider, ModelKey.sealed_key, ModelKey.checked_at).where(
             ModelKey.person_id == person_id,
             of_a_provider_known_here(),
             ModelKey.failure.is_(None),

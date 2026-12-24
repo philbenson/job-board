@@ -9,6 +9,7 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Iterator, Sequence
+from contextlib import AbstractAsyncContextManager
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -20,7 +21,7 @@ from canned_tool_use import tool_use
 from langsmith import Client
 from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
-from scripted_model import ScriptedModel, scripted
+from scripted_model import Openings, ScriptedModel, scripted
 from sqlalchemy import create_engine, text
 from with_anthropic import anthropic_chooser, anthropic_interviewer
 
@@ -85,17 +86,19 @@ def run(
     """The command's exit code, every interview answered in turn from one script."""
     model = scripted()
     model.script.extend(replies)
+    openings = Openings()
 
-    def interviewer(key: str) -> ScriptedModel:
+    def interviewer(key: str) -> AbstractAsyncContextManager[ScriptedModel]:
         model.key = key
-        return model
+        return openings.of(model)
 
-    def chooser(key: str) -> Chooser:
+    def chooser(key: str) -> AbstractAsyncContextManager[Chooser]:
         assert key == ANTHROPIC_KEY
-        return choose
+        return openings.of(choose)
 
     code = main(list(arguments), interviewer_factory=interviewer, chooser_factory=chooser)
     assert model.key == ANTHROPIC_KEY
+    assert openings.still_open == 0
     return code, model
 
 

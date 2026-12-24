@@ -121,22 +121,51 @@ async def test_each_token_of_a_real_reply_is_counted_once_as_its_own_kind(
     kinds: tuple[int, ...],
 ) -> None:
     with canned_anthropic(reporting(message("Hello."), usage)) as server:
-        model = anthropic_interviewer(new_key(), base_url=server.url)
-        async with counted(sessions, person, "interview", PROVIDER):
+        async with (
+            anthropic_interviewer(new_key(), base_url=server.url) as model,
+            counted(sessions, person, "interview", PROVIDER),
+        ):
             await model.ainvoke("Hello?")
 
     # By the name the code asked for, whatever model the reply says it is.
     assert counted_for(migrated_database_url, person) == {("interview", MODEL): (1, *kinds)}
 
 
+@pytest.mark.parametrize(
+    ("named", "told"),
+    [
+        (None, None),
+        (MODEL, None),
+        (f"{MODEL}-2026-11-18", None),
+        (f"{MODEL}-002", None),
+        (f"{MODEL}-lite", f"{MODEL}-lite"),
+        ("another-model", "another-model"),
+        (SAID + " and more", "something that is no name"),
+        ([SAID], "something that is no name"),
+    ],
+)
+async def test_a_reply_of_another_model_than_the_one_asked_for_is_told_of_by_the_names_alone(
+    sessions: Sessions,
+    person: int,
+    caplog: pytest.LogCaptureFixture,
+    named: object,
+    told: str | None,
+) -> None:
+    model = scripted(AIMessage(SAID, response_metadata={"model_name": named}))
+    async with counted(sessions, person, "scoring", PROVIDER):
+        await model.ainvoke("Rate this.")
+    lines = [] if told is None else [f"Anthropic answered for {MODEL} with {told}"]
+    assert caplog.messages == lines
+
+
 async def test_a_request_that_failed_and_a_reply_that_reports_nothing_write_nothing(
     migrated_database_url: str, sessions: Sessions, person: int
 ) -> None:
     with canned_anthropic(error(529, "overloaded_error")) as server:
-        model = anthropic_interviewer(new_key(), base_url=server.url)
-        with pytest.raises(anthropic.APIStatusError):
-            async with counted(sessions, person, "interview", PROVIDER):
-                await model.ainvoke("Hello?")
+        async with anthropic_interviewer(new_key(), base_url=server.url) as model:
+            with pytest.raises(anthropic.APIStatusError):
+                async with counted(sessions, person, "interview", PROVIDER):
+                    await model.ainvoke("Hello?")
     async with counted(sessions, person, "interview", PROVIDER):
         await scripted(AIMessage("Hello.")).ainvoke("Hello?")
 

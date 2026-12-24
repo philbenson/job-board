@@ -70,10 +70,10 @@ def save_resume(
     )
 
 
-def person_ready(planted: Planted) -> Reader:
+def person_ready(planted: Planted, *, provider: str = "anthropic") -> Reader:
     """A person with a working key, a checked resume and a profile."""
     reader = planted.person(PROFILE)
-    save_key(planted, reader)
+    save_key(planted, reader, provider=provider)
     save_resume(planted, reader)
     return reader
 

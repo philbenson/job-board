@@ -7,6 +7,10 @@ that what was paid for ends in an answer.
 
 Invariant: before each request the question and the key are looked for again, and every
 way a run can end is written to the question, once (see ``job_board.on_request.runs``).
+
+Invariant: no reply goes back to the model holding a tool call that got no result, which
+OpenAI refuses (see ``job_board.providers.history``).
+
 No log line or stored failure quotes the question, what the tools read, or a reply.
 """
 
@@ -18,9 +22,10 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
+from job_board.providers.history import noted
 from job_board.questions.answer import AnswerPart, answer_parts
 from job_board.questions.asking import QUESTIONS, Asked, end_question
-from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS
+from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, call_seconds
 from job_board.questions.model import question_model
 from job_board.questions.prompt import answer_now, opening_message, system_message
 from job_board.questions.tools import TOOLS, Reading
@@ -43,7 +48,8 @@ async def _reply(
     await check_still_asked(services, QUESTIONS, asked)
     provider = asked.key.provider
     with_tools = provider.with_tools_not_to_call if last else provider.with_tools
-    request = [*messages, answer_now()] if last else messages
+    so_far = provider.history(messages, asked.key.mark)
+    request = [*so_far, answer_now()] if last else so_far
     async with counted(services.sessionmaker, asked.person_id, "questions", provider):
         reply = await with_tools(model, TOOLS).ainvoke(request)
     ending = provider.ending(reply)
@@ -56,8 +62,15 @@ async def _reply(
 
 async def _answer(services: RunServices, asked: Asked, ends: float) -> list[AnswerPart]:
     """The answer's parts, from a run that must be over at ``ends`` by the loop's clock."""
+    async with model_for(services, asked, question_model) as model:
+        return await _worked_out(services, asked, model, ends)
+
+
+async def _worked_out(
+    services: RunServices, asked: Asked, model: BaseChatModel, ends: float
+) -> list[AnswerPart]:
+    """What the model answers once it has read what it asked for."""
     provider = asked.key.provider
-    model = model_for(services, asked, question_model)
     read = Reading(services.sessionmaker, asked.person_id)
     job = None
     if asked.about is not None:
@@ -69,14 +82,14 @@ async def _answer(services: RunServices, asked: Asked, ends: float) -> list[Answ
     while True:
         calls += 1
         time_left = ends - asyncio.get_running_loop().time()
-        last = calls == MODEL_CALLS or time_left < 2 * CALL_SECONDS
+        last = calls == MODEL_CALLS or time_left < 2 * call_seconds(provider)
         reply = await _reply(services, asked, model, messages, last=last)
         if last or not reply.tool_calls:
             parts = answer_parts(reply.text, read.given)
             if not parts:
                 raise EmptyReply
             return parts
-        messages.append(reply)
+        messages.append(noted(reply, asked.key.mark))
         messages += [await read.answer(call) for call in reply.tool_calls]
 
 

@@ -5,6 +5,7 @@ import json
 import logging
 import secrets
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 import anthropic
@@ -46,8 +47,9 @@ from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.providers import anthropic_chat
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.scoring import batch, graph
-from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
+from job_board.scoring.batch import LOCK_CLASS, time_for_one_rating
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating
 
@@ -129,7 +131,9 @@ async def test_one_message_after_another_in_one_process_reaches_anthropic(
     with canned_anthropic(rating(4, "Fits."), keeps_open=True) as server:
         for done in (1, 2, 3):
             await add_posting(engine)
-            await run(person, lambda key: anthropic_model(key, base_url=server.url, timeout=5.0))
+            await run(
+                person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
+            )
             assert len(await scores_of(engine, person)) == len(server.received) == done
 
 
@@ -139,13 +143,13 @@ async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_
     monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
     # As in the service, the whole request may take no longer than the reply may: were
     # connecting given that long too, this would run out first, as if Anthropic were slow.
-    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(graph, "reply_seconds", lambda provider: 1.0)
     person = await add_person(engine)
     await add_posting(engine)
 
     def reaching(scheme: str) -> ModelFactory:
         url = f"{scheme}://127.0.0.1:{silent_port}"
-        return lambda key: anthropic_model(key, base_url=url, timeout=1.0)
+        return lambda key: anthropic_model(key, base_url=url, timeout_seconds=1.0)
 
     with pytest.raises(RunFailed, match=f"^person {person}: connection-error$"):
         await run(person, reaching("https"))  # accepted, its encryption never agreed
@@ -155,7 +159,7 @@ async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_
 async def test_a_rating_longer_than_the_time_kept_for_one_is_given_up_and_ends_the_run_well(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(graph, "reply_seconds", lambda provider: 0.2)
     person = await add_person(engine)
     await add_posting(engine)
 
@@ -163,7 +167,7 @@ async def test_a_rating_longer_than_the_time_kept_for_one_is_given_up_and_ends_t
         await asyncio.sleep(1)
         return GOOD
 
-    await run(person, lambda key: RunnableLambda(slowly))
+    await run(person, lambda key: nullcontext(RunnableLambda(slowly)))
     assert await scores_of(engine, person) == []
     assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, stopped: timed-out"
 
@@ -175,7 +179,8 @@ async def test_stops_between_ratings_on_lambdas_own_clock_and_the_next_message_g
     for _ in range(2):
         await add_posting(engine)
     fake = Fake(GOOD)
-    await run(person, fake, TIME_FOR_ONE_RATING + 1, TIME_FOR_ONE_RATING - 1)
+    enough = time_for_one_rating(ANTHROPIC)
+    await run(person, fake, enough + 1, enough - 1)
     assert (fake.calls, len(await scores_of(engine, person))) == (1, 1)
     assert f"person {person}: 1 rated, 0 unreadable, out of time" in caplog.messages
     await run(person, fake)
@@ -279,7 +284,9 @@ async def test_an_empty_balance_and_a_spending_limit_end_the_run_well(
     person = await add_person(engine)
     await add_posting(engine)
     with canned_anthropic(refusal) as server:
-        await run(person, lambda key: anthropic_model(key, base_url=server.url, timeout=5.0))
+        await run(
+            person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
+        )
     assert f"person {person}: 0 rated, 0 unreadable, stopped: {reason}" in caplog.messages
 
 

@@ -15,7 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
 from job_board.providers.provider import Provider
-from job_board.scoring.model import TIMEOUT_SECONDS, Rating, RatingModel, ReplyCutOff
+from job_board.scoring.model import Rating, RatingModel, ReplyCutOff, reply_seconds
 from job_board.scoring.prompt import prompt_messages
 
 # Why a reply gave no rating: it could not be read as one, or it was cut off at
@@ -68,11 +68,11 @@ async def rate(
 ) -> Rating | NoRating:
     """The model's rating of one posting's ``text`` against the rendered ``profile``, or why not.
 
-    Raises ``TimeoutError`` once the whole request has taken TIMEOUT_SECONDS. The
+    Raises ``TimeoutError`` once the whole request has taken ``reply_seconds``. The
     client's own limit holds for each wait, so many short ones could pass it, and
     a batch that starts a rating counts on its ending in that time.
     """
-    async with asyncio.timeout(TIMEOUT_SECONDS):
+    async with asyncio.timeout(reply_seconds(provider)):
         result = await RATING_GRAPH.ainvoke(
             {"profile": profile, "text": text}, context=Context(provider, model)
         )

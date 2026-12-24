@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BriefOfJob } from '../api/briefs.ts'
 import type { ListedLead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import {
   briefAnswer,
   briefOfJobWith,
@@ -11,6 +12,7 @@ import {
   writtenBriefWith,
 } from '../test/briefAnswers.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
+import { ANTHROPIC, GOOGLE, OPENAI } from '../test/providerAnswers.ts'
 import { briefAsText } from './briefText.ts'
 import { dateText } from './dateText.ts'
 import { LeadBrief } from './LeadBrief.tsx'
@@ -37,8 +39,16 @@ const WRITTEN = 'Your brief is written, below.'
 const WRITTEN_ELSEWHERE = `${OF_HARBOUR}: its brief is written, and is kept with the job.`
 
 /** Leads with their briefs, and what a list says in its own lines of those out of sight. */
-function List({ leads, onEnded }: { leads: ListedLead[]; onEnded: () => void }) {
-  const briefs = useBriefs(leads.map((lead) => lead.posting_id), onEnded)
+function List({
+  leads,
+  provider,
+  onEnded,
+}: {
+  leads: ListedLead[]
+  provider: ModelProvider | null
+  onEnded: () => void
+}) {
+  const briefs = useBriefs(leads.map((lead) => lead.posting_id), provider, onEnded)
   return (
     <>
       <p aria-label="What the list says">{briefs.said}</p>
@@ -57,15 +67,15 @@ function List({ leads, onEnded }: { leads: ListedLead[]; onEnded: () => void }) 
   )
 }
 
-function mount(leads: ListedLead[] = [HARBOUR]) {
+function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null = ANTHROPIC) {
   const onEnded = vi.fn<() => void>()
-  const { rerender, unmount } = render(<List leads={leads} onEnded={onEnded} />)
+  const { rerender, unmount } = render(<List leads={leads} provider={provider} onEnded={onEnded} />)
   return {
     onEnded,
     unmount,
     /** The list read again, with these leads on it. */
     list: (now: ListedLead[]) => {
-      rerender(<List leads={now} onEnded={onEnded} />)
+      rerender(<List leads={now} provider={provider} onEnded={onEnded} />)
     },
   }
 }
@@ -131,15 +141,32 @@ describe('a brief about a job, below its lead', () => {
       'Brief about this job',
     )
     const said = job('Harbour Engineer')
-    expect(said).toHaveTextContent('It runs on your own Anthropic key, which pays for it.')
     expect(said).toHaveTextContent(
-      'Anthropic is sent the posting, your profile, and the text of your resume as you checked it.',
+      'It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting, your profile, and the text of your resume as you checked it.',
     )
     expect(said).toHaveTextContent('It looks nothing up on the web.')
     expect(said).toHaveTextContent(
       '10 of 10 briefs left. Each comes back 24 hours after you asked for it.',
     )
     expect(statusLine()).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    ['OpenAI', OPENAI, 'It runs on your own OpenAI key, which pays for it. OpenAI is sent the posting,'],
+    ['Google', GOOGLE, 'It runs on your own Google key, which pays for it. Google is sent the posting,'],
+    ['nobody by name while it is not known whose key is saved', null, 'It runs on your own key, which pays for it. The model’s provider is sent the posting,'],
+  ])('names whom a brief is asked of, and not in why it was not written: %s', async (_whom, provider, sent) => {
+    stubBriefService({ read: [gives(), gives({ failure: 'timed-out', left: 9 })], write: [taken()] })
+    mount([HARBOUR], provider)
+
+    await open()
+    expect(job('Harbour Engineer')).toHaveTextContent(sent)
+    await press(/^Write it now/)
+    await later(2_000)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^Your brief was not written\. The model’s provider took too long to answer\.$/,
+    )
   })
 
   it('has a brief written, and shows it once it is, with focus left where it was', async () => {
@@ -262,7 +289,7 @@ describe('a brief about a job, below its lead', () => {
     await later(2_000)
 
     expect(listWarns()).toHaveTextContent(
-      `${OF_HARBOUR}: Your brief was not written. Anthropic took too long to answer.`,
+      `${OF_HARBOUR}: Your brief was not written. The model’s provider took too long to answer.`,
     )
     expect(listSays()).toBeEmptyDOMElement()
   })
@@ -333,7 +360,7 @@ describe('a brief about a job, below its lead', () => {
   it.each([
     ['being written', gives({ running: true, last_asked: 12, left: 9 }), WRITING, '', 0],
     ['written by then', written(), WRITTEN, '', 1],
-    ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. Anthropic is limiting requests on your key. Wait a minute.', 1],
+    ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. The model’s provider is limiting requests on the key this ran on. Wait a minute.', 1],
     ['never asked for', gives(), '', 'Could not ask for your brief. Try again.', 0],
     ['out of reach', lost, '', 'Could not tell whether your brief is being written. Close this and open it again to see before you ask again.', 0],
   ])('looks before it says anything of an ask whose answer was lost: %s', async (_how, then, status, alert, ended) => {

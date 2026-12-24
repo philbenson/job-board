@@ -19,6 +19,7 @@ unexpected, since an error's text may quote the request.
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 
 from langchain_core.language_models import BaseChatModel
@@ -33,9 +34,9 @@ from job_board.run_failures import marking_a_failed_key, run_failure
 
 logger = logging.getLogger(__name__)
 
-# Builds the chat model for one run from the person's key. Only the tests give one: None
+# Opens the chat model for one run on the person's key. Only the tests give one: None
 # in its place asks for the real model of the provider the key is of.
-type ChatModelFactory = Callable[[str], BaseChatModel]
+type ChatModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
 @dataclass(frozen=True)
@@ -61,9 +62,15 @@ class NoLongerAsked(Exception):
 
 
 def model_for(
-    services: RunServices, taken: Taken, real: Callable[[Provider, str], BaseChatModel]
-) -> BaseChatModel:
-    """The model on the person's own key, opened here and kept nowhere else."""
+    services: RunServices,
+    taken: Taken,
+    real: Callable[[Provider, str], AbstractAsyncContextManager[BaseChatModel]],
+) -> AbstractAsyncContextManager[BaseChatModel]:
+    """Opens the model on the person's own key, and closes it when what it is for is made.
+
+    The key is unsealed here and kept nowhere but in the model. ``real`` is the kind's
+    own, on ``Provider.opened``.
+    """
     provider = taken.key.provider
     key = open_sealed(
         taken.key.sealed, taken.person_id, provider.code, service_key=services.service_key

@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotDeletedBody } from '../api/myData.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { RESUME_REMOVE_TIMEOUT_MS } from '../api/resume.ts'
+import { GOOGLE } from '../test/providerAnswers.ts'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
-import { API_KEYS } from './KeySetup.tsx'
 
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
@@ -31,9 +32,9 @@ const storeDown = () =>
     new Response(JSON.stringify({ detail: NOT_YET } satisfies NotDeletedBody), { status: 503 }),
   )
 
-function show() {
+function show(provider: ModelProvider | null = null) {
   const heard = { onBegin: vi.fn(), onKeep: vi.fn(), onDeleted: vi.fn() }
-  render(<DeleteMyDataPanel {...heard} />)
+  render(<DeleteMyDataPanel provider={provider} {...heard} />)
   return heard
 }
 
@@ -58,18 +59,33 @@ describe('DeleteMyDataPanel', () => {
 
     const lists = screen.getAllByRole('list')
     expect(lists).toHaveLength(2)
-    for (const goes of [/profile/, /resume/, /Anthropic key/, /used for/, /interview/, /stars/, /last question/, /briefs/, /links/, /weights/]) {
+    for (const goes of [/profile/, /resume/, /your model key/, /used for/, /interview/, /stars/, /last question/, /briefs/, /links/, /weights/]) {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [
       /sign-in account.*Delete your data here first: without the account you cannot sign in to do it\./,
-      /goes on working until you turn it off/,
+      /goes on working until you turn it off there.*the model’s provider cannot be called back/,
       /job postings.*job boards.*each with the day it was last linked/,
       /backup copies/i,
     ]) {
       expect(lists[1]).toHaveTextContent(stays)
     }
-    expect(screen.getByRole('link', { name: 'API keys page' })).toHaveAttribute('href', API_KEYS)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('names the provider of the saved key, and links the page that turns the key off', () => {
+    stubService()
+    show(GOOGLE)
+
+    const [goes, stays] = screen.getAllByRole('list')
+    expect(goes).toHaveTextContent('the service’s copy of your Google key')
+    expect(stays).toHaveTextContent(
+      'The key itself, at Google. It goes on working until you turn it off on Google’s credentials page. What was already sent to Google, or to the provider of a key you used before this one, cannot be called back.',
+    )
+    expect(screen.getByRole('link', { name: 'credentials page' })).toHaveAttribute(
+      'href',
+      GOOGLE.turn_off_page.address,
+    )
   })
 
   it('asks first, says that what is typed goes too, and sends nothing when it is kept', async () => {

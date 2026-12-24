@@ -42,13 +42,24 @@ const INTERVIEW: UsageLine = {
   estimated_cents: 0,
 }
 
+const BY_ANTHROPIC: UsageBody['priced_by'][number] = {
+  name: 'Anthropic',
+  prices_read_on: '2026-12-24',
+  usage_page: 'https://platform.claude.com/spending/api-usage',
+}
+const BY_GOOGLE: UsageBody['priced_by'][number] = {
+  name: 'Google',
+  prices_read_on: '2026-12-20',
+  usage_page: 'https://aistudio.google.com/usage',
+}
+
 function usage(lines: UsageLine[], others: Partial<UsageBody> = {}): Promise<Response> {
   const body: UsageBody = {
     days: 30,
     lines,
     estimated_cents: 123,
     some_costs_missing: false,
-    prices_read_on: '2026-12-24',
+    priced_by: [BY_ANTHROPIC],
     counted_since: '2026-11-26',
     ...others,
   }
@@ -228,22 +239,55 @@ describe('what the key was used for', () => {
     expect(panel()).not.toHaveTextContent(dayText('2026-12-25'))
   })
 
-  it("says what a token is, what is not in the estimate, and that Anthropic's own count is what is paid", async () => {
+  it("says what a token is, what is not in the estimate, and that the provider's own count is what is paid", async () => {
     service(() => usage([RATING]))
 
     await opened()
 
-    expect(panel()).toHaveTextContent(/A token is a piece of a word, about half of one in English/)
+    expect(panel()).toHaveTextContent(/A token is a piece of a word, in English between half and three quarters of one/)
     expect(panel()).toHaveTextContent(
       /an estimate, from Anthropic’s prices on .*24.*2026.* counts only what this app asked for, since .*26.*2026/,
     )
     expect(panel()).toHaveTextContent(
-      'A request that got no answer is not in it, though Anthropic may charge for it.',
+      'A request that got no answer is not in it, though it may be charged for. What you pay goes by the provider’s own count, on Anthropic’s Usage page.',
     )
-    expect(within(panel()).getByRole('link', { name: 'Usage page' })).toHaveAttribute(
+    expect(within(panel()).getByRole('link', { name: 'Anthropic’s Usage page' })).toHaveAttribute(
       'href',
-      'https://platform.claude.com/spending/api-usage',
+      BY_ANTHROPIC.usage_page,
     )
+  })
+
+  it('names each provider whose prices it used, with their day and their own page', async () => {
+    service(() => usage([RATING], { priced_by: [BY_ANTHROPIC, BY_GOOGLE] }))
+
+    await opened()
+
+    expect(panel()).toHaveTextContent(
+      `an estimate, from Anthropic’s prices on ${dayText('2026-12-24')} and Google’s on ${dayText('2026-12-20')}. It counts`,
+    )
+    expect(panel()).toHaveTextContent('on Anthropic’s Usage page and Google’s Usage page.')
+    const pages = within(panel()).getAllByRole('link')
+    expect(pages.map((page) => page.getAttribute('href'))).toEqual([
+      BY_ANTHROPIC.usage_page,
+      BY_GOOGLE.usage_page,
+    ])
+  })
+
+  it('says nothing of prices when none is known, and still what is not counted', async () => {
+    service(() =>
+      usage([{ ...RATING, estimated_cents: null }], {
+        estimated_cents: null,
+        some_costs_missing: true,
+        priced_by: [],
+      }),
+    )
+
+    await opened()
+
+    expect(panel()).not.toHaveTextContent(/estimate|prices on/)
+    expect(panel()).toHaveTextContent('This counts only what this app asked for, since')
+    expect(panel()).toHaveTextContent('What you pay goes by the provider’s own count.')
+    expect(within(panel()).queryByRole('link')).toBeNull()
   })
 
   it.each([

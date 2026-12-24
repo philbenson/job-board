@@ -21,8 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.models import ModelUsage, Person
 from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import TODAY
-from job_board.usage.prices import PRICES_READ_ON, cost_in_cents
+from job_board.usage.prices import cost_in_cents
 from job_board.usage.purposes import Purpose
 
 DAYS = 30  # about as long as the month a key's spending limit is set for
@@ -48,6 +49,14 @@ class UsageLine(BaseModel):
     )
 
 
+class PricedBy(BaseModel):
+    """A provider whose published prices some of the costs were worked out from."""
+
+    name: str
+    prices_read_on: date
+    usage_page: str = Field(description="Where it shows a person what it counted itself.")
+
+
 class UsageAnswer(BaseModel):
     """What the person's key was used for in the last days, the most costly first."""
 
@@ -57,7 +66,7 @@ class UsageAnswer(BaseModel):
         description="The costs that are known, added up. Null when none is."
     )
     some_costs_missing: bool = Field(description="Whether a line has no estimated cost.")
-    prices_read_on: date
+    priced_by: list[PricedBy]
     counted_since: date | None = Field(
         description="The first day anything was counted for the person, in UTC, or null."
     )
@@ -75,6 +84,7 @@ async def read_usage(person: SignedIn, session: Database) -> UsageAnswer:
     counted = [(row, _exact_cents(row)) for row in await session.execute(_late_counts(person.id))]
     counted.sort(key=lambda line: (line[1] is None, -(line[1] or 0)))
     known = [cents for _, cents in counted if cents is not None]
+    models = {row.model for row, _ in counted}
     return UsageAnswer(
         days=DAYS,
         lines=[
@@ -85,7 +95,15 @@ async def read_usage(person: SignedIn, session: Database) -> UsageAnswer:
         ],
         estimated_cents=_whole_cents(sum(known, Decimal(0))) if known else None,
         some_costs_missing=len(known) < len(counted),
-        prices_read_on=PRICES_READ_ON,
+        priced_by=[
+            PricedBy(
+                name=provider.name,
+                prices_read_on=provider.prices_read_on,
+                usage_page=provider.usage_page.address,
+            )
+            for provider in PROVIDERS.values()
+            if models & provider.prices.keys()
+        ],
         counted_since=await session.scalar(
             select(func.min(ModelUsage.day)).where(ModelUsage.person_id == person.id)
         ),

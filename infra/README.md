@@ -22,7 +22,7 @@ Nothing here is needed to run job-board on your own machine. The web service, th
                   (the same container image)
                           |
                           v
-                   Anthropic, on that person's own key
+      Anthropic, OpenAI or Google, on that person's own key
 
  Any failure, any message in the dead-letter queue, any message that has waited
  six hours, or silence ---> an email to you
@@ -51,7 +51,7 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 ## What it costs
 
-**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own Anthropic key.
+**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own key.
 
 The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: four minutes for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
 
@@ -263,7 +263,7 @@ Replacing the secrets is not enough. Whoever ran that deployment could also have
    The roles should be `job-board-fetcher`, `job-board-dispatch`, `job-board-scoring`, `job-board-fetcher-schedule` and `job-board-dispatch-schedule`, and the functions the first three of those names. Delete any other role, and any other function that uses a role of this project, in the AWS console.
 3. Deploy the new commit. Terraform puts back what it manages, such as who may take each role.
 4. Only now replace both secrets, as above. Change the database's password itself, and not only the copy of it here.
-5. Tell each person to replace their model key at Anthropic, then to enter the new one. Such a deployment could have read every key saved here, and a key that was read works until it is withdrawn there.
+5. Tell each person to replace their model key with the company it is from, then to enter the new one. Such a deployment could have read every key saved here, and a key that was read works until it is withdrawn there.
 
 Terraform does not see what was added beside its own work, such as a second policy on one of its roles. If you cannot tell what was changed, remove everything in `app/` with the first step of *Taking it all down*, delete whatever of this project the two lists still show, and deploy again before replacing the secrets.
 

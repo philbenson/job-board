@@ -11,7 +11,6 @@ Its client and LangChain's for it are imported by the functions that need them,
 as ``provider`` asks.
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -19,11 +18,13 @@ from typing import Any, cast
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
+from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     AnswerForm,
     ChatLimits,
@@ -55,11 +56,9 @@ CACHED = {"type": "ephemeral"}  # five minutes, renewed by each request that rea
 CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 DECLINED = "refusal"  # the stop reason of a reply the model declined to go on with
 
-# https://platform.claude.com/docs/en/about-claude/pricing, read on the day below.
-# ``frontend/src/components/keyCosts.ts`` has the same prices for what a key is
-# likely to cost, and its test, which reads this file, fails while the two differ.
-# Not in them: the tenth more that Anthropic asks for every token of a workspace
-# that keeps its requests in the United States.
+# Read on the day below, on ``PRICES_PAGE``. Not in them: the tenth more that Anthropic
+# asks for every token of a workspace that keeps its requests in the United States.
+PRICES_PAGE = Page("current prices", f"{CONSOLE_ADDRESS}/docs/en/about-claude/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     "claude-opus-5-5": Price(
@@ -74,8 +73,6 @@ PRICES: Mapping[str, Price] = {
 # and gives the others; one that does not gives the first alone.
 _CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
 
-# An error body's type or code is named only when it looks like one; its message never.
-_CODE = re.compile(r"[a-z0-9_]{1,64}")
 # How the message of a 400 opens when the account's prepaid balance is empty, and
 # when a spending limit its owner set is reached, on the whole account or on the
 # key's workspace. Anthropic documents no code for any, so if the wording changes
@@ -164,6 +161,10 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
     )
 
 
+async def _close(chat: BaseChatModel) -> None:
+    """Nothing of its own to end: LangChain keeps one set of connections for every model."""
+
+
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
@@ -184,6 +185,11 @@ def _with_tools_not_to_call(
 ) -> Runnable[LanguageModelInput, AIMessage]:
     # A dictionary, since LangChain takes the word alone for the name of a tool to force.
     return chat.bind_tools(tools, tool_choice=cast(Any, {"type": "none"}))
+
+
+def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
+    """Its own replies whole, whichever of its keys they were made for."""
+    return prepared(messages, lambda reply: written_by(reply, "anthropic"))
 
 
 def _cached_system(text: str) -> SystemMessage:
@@ -214,23 +220,11 @@ def _token_counts(usage: UsageMetadata) -> TokenCounts:
     )
 
 
-def _never_connected(error: BaseException) -> bool:
-    """Whether the request ran out of time before it had a connection to go out on.
-
-    The client reports that and a slow reply as one kind of error, and LangChain
-    wraps it in its own: only the error at the bottom tells the two apart.
-    """
-    cause: BaseException | None = error
-    while cause is not None and not isinstance(cause, httpx2.ConnectTimeout):
-        cause = cause.__cause__
-    return cause is not None
-
-
 def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     import anthropic
 
     if isinstance(error, anthropic.APITimeoutError):  # a kind of connection error
-        return "connection-error" if _never_connected(error) else "timed-out", None
+        return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
         return "connection-error", None
     if not isinstance(error, anthropic.APIStatusError):
@@ -258,8 +252,7 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
             return "no-credit", "no-credit"
         if error.api_message.startswith(_OWN_LIMIT_REACHED):
             return "spend-limit", None  # it lifts by itself, so the key is still a working one
-    codes = [code for code in (error.type, error.error_code) if code and _CODE.fullmatch(code)]
-    return f"refused-{status}" + (f" ({', '.join(codes)})" if codes else ""), None
+    return refused(status, error.type, error.error_code), None
 
 
 ANTHROPIC = Provider(
@@ -268,21 +261,32 @@ ANTHROPIC = Provider(
     api_key_words="an Anthropic API key",
     console="the Claude Console",
     keys_page=Page("API keys page", f"{CONSOLE_ADDRESS}/keys/api-keys"),
+    turn_off_page=Page("API keys page", f"{CONSOLE_ADDRESS}/keys/api-keys"),
     limits_page=Page("Spend limits page", f"{CONSOLE_ADDRESS}/spending/spend-limits"),
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,
+    model_name="Claude Opus 5.5",
+    slowest_tokens_per_second=25,  # assumed: Anthropic publishes no speed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
     chat_model=_chat_model,
+    close=_close,
     answering=_answering,
     with_tools=_with_tools,
     with_tools_not_to_call=_with_tools_not_to_call,
+    history=_history,
     cached_system=_cached_system,
     ending=_ending,
     token_counts=_token_counts,
     prices=PRICES,
+    prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
+    # From https://platform.claude.com/docs/en/about-claude/glossary: about 3.5 on models
+    # before 4.7, and about 30 percent more tokens for the same text since.
+    characters_a_token=Decimal("2.7"),
+    tool_tokens=286,  # from the same page as the prices
+    reads_an_opening_back=True,
     errors=_errors,
     failure_reason=_failure_reason,
     # The client's own OpenTelemetry spans do nothing while only opentelemetry-api is

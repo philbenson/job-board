@@ -15,12 +15,27 @@ import job_board
 
 SOURCE = Path(job_board.__file__).parent
 SEAM = "providers/"
-CLIENTS = frozenset({"anthropic", "langchain_anthropic"})
+CLIENTS = frozenset(
+    {
+        "anthropic",
+        "google",
+        "langchain_anthropic",
+        "langchain_google_genai",
+        "langchain_openai",
+        "openai",
+    }
+)
 # The other packages a provider's module may import, which every provider shares.
 SHARED = frozenset({"httpx2", "langchain_core", "pydantic"})
 # What another module may import of the package. A provider's own module would tie it
 # to that provider, whichever one the person's key is of.
-OPEN = frozenset({"job_board.providers.named", "job_board.providers.provider"})
+OPEN = frozenset(
+    {
+        "job_board.providers.history",
+        "job_board.providers.named",
+        "job_board.providers.provider",
+    }
+)
 # The evaluation measures one provider's model, on the operator's key and no person's.
 ALLOWED = {"evaluation/settings.py": ["job_board.providers.anthropic"]}
 # LangChain's way to build a model from a provider's name, and Python's to import a module from
@@ -85,6 +100,9 @@ def test_the_check_reads_every_way_to_reach_a_client() -> None:
         "from importlib import import_module": ["importlib"],
         "import importlib": ["importlib"],
         "__import__('anthropic')": ["__import__"],
+        "import openai": ["openai"],
+        "from google import genai": ["google"],
+        "from langchain_openai import ChatOpenAI": ["langchain_openai"],
         "from job_board.providers.anthropic import ANTHROPIC": ["job_board.providers.anthropic"],
         "from job_board.providers import anthropic": ["job_board.providers.anthropic"],
         "import job_board.providers.anthropic as anthropic": ["job_board.providers.anthropic"],
@@ -120,6 +138,8 @@ def test_no_providers_client_is_loaded_before_it_is_used() -> None:
     """One process loads them in turn, so the first line with a client names who brought it in."""
     modules = [
         "job_board.providers.named",
+        "job_board.providers.openai",
+        "job_board.providers.google",
         "job_board.environment_refusal",
         "job_board.functions.dispatch",
         "job_board.app",

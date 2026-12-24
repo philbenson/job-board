@@ -2,9 +2,9 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { DELETE_TIMEOUT_MS, deleteMyData } from '../api/myData.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
 import { Confirm } from './Confirm.tsx'
-import { API_KEYS } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 
 // What is typed into another panel and not saved is known to that panel alone,
@@ -21,7 +21,8 @@ type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 
 
 /**
  * Deletes everything the service keeps of the signed-in person, once they have
- * read what goes and what stays and have said yes to it.
+ * read what goes and what stays and have said yes to it. `provider` is whose key
+ * is saved, or null where none is known, and then no page is linked for it.
  *
  * `onBegin` is called before anything is sent, for the rest of the page to stop
  * asking the service: a request that landed after the deletion would make the
@@ -30,10 +31,12 @@ type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 
  * one that failed.
  */
 export function DeleteMyDataPanel({
+  provider,
   onBegin,
   onKeep,
   onDeleted,
 }: {
+  provider: ModelProvider | null
   onBegin: () => void
   onKeep: () => void
   onDeleted: () => void
@@ -91,7 +94,10 @@ export function DeleteMyDataPanel({
       <ul>
         <li>your profile, and the interview that filled it</li>
         <li>your resume, and the text read from it</li>
-        <li>the service’s copy of your Anthropic key, and the counts of what it was used for</li>
+        <li>
+          the service’s copy of your {provider?.name ?? 'model'} key, and the counts of what it was
+          used for
+        </li>
         <li>
           the scores and stars of your leads, and the jobs you applied to or passed on, with
           their updates
@@ -109,11 +115,20 @@ export function DeleteMyDataPanel({
           from the account menu at the top of this page. Delete your data here first: without the
           account you cannot sign in to do it.
         </li>
-        <li>
-          The key itself, at Anthropic. It goes on working until you turn it off on Anthropic’s{' '}
-          <Outside to={API_KEYS}>API keys page</Outside>. What was already sent to Anthropic
-          cannot be called back.
-        </li>
+        {provider === null ? (
+          <li>
+            Any key you saved, at the company that made it. It goes on working until you turn it
+            off there. What was already sent to the model’s provider cannot be called back.
+          </li>
+        ) : (
+          <li>
+            The key itself, at {provider.name}. It goes on working until you turn it off on{' '}
+            {provider.name}’s{' '}
+            <Outside to={provider.turn_off_page.address}>{provider.turn_off_page.name}</Outside>.
+            What was already sent to {provider.name}, or to the provider of a key you used before
+            this one, cannot be called back.
+          </li>
+        )}
         <li>
           The job postings, and the job boards your links named, each with the day it was last
           linked and nothing that says you added it.

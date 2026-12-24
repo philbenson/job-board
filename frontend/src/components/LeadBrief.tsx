@@ -5,6 +5,7 @@ import type { Lead } from '../api/leads.ts'
 import { type BriefPart, briefAsText, briefParts, writtenFrom } from './briefText.ts'
 import { Confirm } from './Confirm.tsx'
 import { focusHere } from './focusHere.ts'
+import { isSentOnYourKey } from './providerWords.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
 import { type Briefs, type BriefsLeft, type HeldBrief, whyNotWritten } from './useBriefs.ts'
@@ -27,10 +28,6 @@ const LEVELS = {
   h3: { heading: 'h4', part: 'h5' },
   h4: { heading: 'h5', part: 'h6' },
 } as const
-
-/** Who is sent what for a brief, and who pays: said before the first about a job. */
-const WHAT_IS_SENT =
-  'It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting, your profile, and the text of your resume as you checked it.'
 
 /**
  * A button that shows the brief about a job, below the lead or the application,
@@ -147,7 +144,7 @@ export function LeadBrief({
 
   const copyEnded = copied !== null && copied.brief === written?.id ? copied.done : null
   const writes = written === null ? 'Write it now' : 'Write it again'
-  const problem = brief?.problem || (held || throwing ? '' : whyNotWritten(of))
+  const problem = brief?.problem || (held || throwing ? '' : whyNotWritten(of, briefs.provider))
   const fromBefore =
     brief?.problem === '' && problem !== '' && written !== null
       ? ' The one below is from before.'
@@ -170,7 +167,9 @@ export function LeadBrief({
               <p>
                 It says what the job is, where you fit and by which words of your resume or of the
                 skills in your profile, where you do not and how to speak of it, what to ask, and
-                what the posting leaves out. {WHAT_IS_SENT} It looks nothing up on the web.
+                what the posting leaves out. {isSentOnYourKey(briefs.provider)} the posting, your
+                profile, and the text of your resume as you checked it. It looks nothing up on the
+                web.
               </p>
             ) : (
               <Written brief={written} partLevel={part} />

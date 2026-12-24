@@ -124,7 +124,10 @@ class ResumeTextReader:
     command: Sequence[str] = (sys.executable, "-I", "-m", "job_board.resumes.text_child")
     wall_seconds: float = 15  # a long resume reads in under a second
     cpu_seconds: int = 10
-    address_space_bytes: int = 256 * 1024 * 1024  # pypdf reading a 5 MB file needs far less
+    # The service holds each provider's client beside this, in one allowance of memory:
+    # render.yaml has the sum, as it was measured. What it refuses is a page of more than
+    # some 200,000 drawn curves, a file of nearly 4 MB, which is not expected of a resume.
+    address_space_bytes: int = 208 * 1024 * 1024
     waiting_readings: int = WAITING_READINGS
     turn_wait_seconds: float = TURN_WAIT_SECONDS
     one_at_a_time: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(1))

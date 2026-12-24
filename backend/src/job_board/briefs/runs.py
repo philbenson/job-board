@@ -21,13 +21,14 @@ from job_board.usage.counting import counted
 
 async def _brief(services: RunServices, asked: AskedBrief, _ends: float) -> Brief:
     provider = asked.key.provider
-    model = provider.answering(model_for(services, asked, brief_model), Draft)
     messages = prompt_messages(
         provider, posting=asked.posting, profile=asked.profile, resume=asked.resume
     )
-    await check_still_asked(services, BRIEFS, asked)
-    async with counted(services.sessionmaker, asked.person_id, "briefs", provider):
-        answer = await model.ainvoke(messages)
+    async with model_for(services, asked, brief_model) as chat:
+        model = provider.answering(chat, Draft)
+        await check_still_asked(services, BRIEFS, asked)
+        async with counted(services.sessionmaker, asked.person_id, "briefs", provider):
+            answer = await model.ainvoke(messages)
     return checked(draft_in(provider, answer), resume=asked.resume, skills=asked.skills)
 
 

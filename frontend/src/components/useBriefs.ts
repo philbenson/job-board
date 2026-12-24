@@ -10,8 +10,9 @@ import {
   writeBrief,
 } from '../api/briefs.ts'
 import type { Lead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
-import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { usePoll } from './usePoll.ts'
 
@@ -52,15 +53,16 @@ export type Briefs = ReturnType<typeof useBriefs>
 const NONE: ReadonlyMap<number, HeldBrief> = new Map()
 
 /** Why the last brief asked for was not written, or nothing when it was. */
-export function whyNotWritten(of: BriefOfJob | null): string {
+export function whyNotWritten(of: BriefOfJob | null, provider: ModelProvider | null): string {
   return of === null || of.failure === null
     ? ''
-    : `Your brief was not written. ${FAILURE_SENTENCES[of.failure]}`
+    : `Your brief was not written. ${failureSentence(of.failure, provider)}`
 }
 
 /**
  * The briefs opened in one list of jobs, by the posting shown; `listed` holds
- * those the list shows now. Kept by the list and not by the job on it, so that a
+ * those the list shows now, and `provider` is whose key is saved, for each brief
+ * to name as the one it is asked of. Kept by the list and not by the job on it, so that a
  * brief stays as it was when the list is read again, and one being written is
  * followed to its end when its job leaves the list or the person closes it. What
  * came of such a one is said by the job's name in `said` and `problem`, for the
@@ -74,7 +76,11 @@ export function whyNotWritten(of: BriefOfJob | null): string {
  * it: asked twice, it is paid for twice. So is one the service refused, since
  * what is shown may be behind what another tab did.
  */
-export function useBriefs(listed: number[], onEnded: () => void) {
+export function useBriefs(
+  listed: number[],
+  provider: ModelProvider | null,
+  onEnded: () => void,
+) {
   const { getToken } = useAuth()
   const [held, setHeld] = useState(NONE)
   const [left, setLeft] = useState<BriefsLeft | null>(null)
@@ -302,8 +308,9 @@ export function useBriefs(listed: number[], onEnded: () => void) {
   return {
     held,
     left,
+    provider,
     said: byName(({ said }) => (said === null ? '' : SAID_ELSEWHERE[said])),
-    problem: byName(({ of, problem }) => problem || whyNotWritten(of)),
+    problem: byName(({ of, problem }) => problem || whyNotWritten(of, provider)),
     open,
     close,
     write,

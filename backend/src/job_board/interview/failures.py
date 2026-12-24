@@ -12,6 +12,10 @@ InterviewFailure = Literal[
     "rejected",
     "not-permitted",
     "model-not-found",
+    # The provider does not serve the country this service asks from, or it could be that
+    # and could be that the key's account has no billing.
+    "country-refused",
+    "billing-or-country",
     "no-credit",  # or at a spending limit, their own or their tier's: see ``run_failures``
     "rate-limited",
     "server-error",

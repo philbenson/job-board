@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 from pathlib import Path
 
 import anthropic
@@ -31,16 +32,16 @@ BACKEND = Path(__file__).resolve().parents[1]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
 
-def answering(reply: object) -> RatingModel:
+def answering(reply: object) -> nullcontext[RatingModel]:
     async def answer(messages: LanguageModelInput) -> object:
         if isinstance(reply, BaseException):
             raise reply
         return reply
 
-    return RunnableLambda(answer)
+    return nullcontext(RunnableLambda(answer))
 
 
-def never_built(key: str) -> RatingModel:
+def never_built(key: str) -> nullcontext[RatingModel]:
     raise AssertionError("no model should be built")
 
 

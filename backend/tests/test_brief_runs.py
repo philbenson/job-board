@@ -6,6 +6,7 @@ import logging
 import secrets
 import time
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -24,7 +25,7 @@ from planted_briefs import (
 from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY
 from profile_requests import run
-from scripted_model import Hold
+from scripted_model import Hold, Openings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
@@ -34,12 +35,13 @@ from job_board.briefs import runs
 from job_board.briefs.asking import AskedBrief, BriefOfJob, brief_of, take_brief
 from job_board.briefs.draft import MAX_LINE_LENGTH, Draft
 from job_board.briefs.limits import RUN_SECONDS, STALE_AFTER
-from job_board.briefs.model import REPLY_SECONDS
+from job_board.briefs.model import reply_seconds
 from job_board.briefs.runs import write_brief
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.on_request.runs import RunServices
 from job_board.providers.anthropic import MODEL
+from job_board.providers.named import PROVIDERS
 
 
 @pytest.fixture
@@ -68,11 +70,12 @@ class Writing:
     sessions: async_sessionmaker[AsyncSession]
     model: BriefModel = field(default_factory=writing)
     keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    openings: Openings = field(default_factory=Openings)
 
     def services(self) -> RunServices:
-        def built_on(key: str) -> BriefModel:
+        def built_on(key: str) -> AbstractAsyncContextManager[BriefModel]:
             self.keys.append(key)
-            return self.model
+            return self.openings.of(self.model)
 
         return RunServices(self.sessions, SERVICE_KEY, built_on)
 
@@ -104,8 +107,10 @@ class Writing:
 @pytest.fixture
 async def briefs(planted: Planted, reader: Reader) -> AsyncIterator[Writing]:
     engine = make_engine(planted.database_url)
-    yield Writing(planted, reader, make_sessionmaker(engine))
+    briefs = Writing(planted, reader, make_sessionmaker(engine))
+    yield briefs
     await engine.dispose()
+    assert briefs.openings.still_open == 0
 
 
 def paid[Reply: AIMessage | BaseException](reply: Reply) -> Reply:
@@ -243,7 +248,8 @@ async def test_loading_the_providers_client_takes_none_of_a_briefs_time(
 
 
 def test_a_dead_run_lets_go_of_its_person_in_seven_minutes() -> None:
-    assert REPLY_SECONDS < RUN_SECONDS  # the client's own limit ends it first, and says so
+    # The client's own limit ends a slow reply first, and says so, whoever is asked.
+    assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
     assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 7 * 60
 
 

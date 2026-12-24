@@ -6,6 +6,7 @@ import logging
 import secrets
 import time
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -14,7 +15,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_key
 from profile_requests import run
-from scripted_model import Hold, ScriptedModel, calling, scripted
+from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
@@ -23,10 +24,11 @@ from usage_rows import METADATA, counted_for, of_calls
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.on_request.runs import RunServices
-from job_board.providers.anthropic import MODEL
+from job_board.providers.anthropic import ANTHROPIC, MODEL
+from job_board.providers.named import PROVIDERS
 from job_board.questions import runs
 from job_board.questions.asking import Asked, LastQuestion, questions_of, take_question
-from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS, STALE_AFTER
+from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, STALE_AFTER, call_seconds
 from job_board.questions.prompt import ANSWER_NOW
 from job_board.questions.runs import answer_question
 from job_board.questions.tools import NO_SUCH_LEAD
@@ -59,12 +61,13 @@ class Asking:
     reader: Reader
     sessions: async_sessionmaker[AsyncSession]
     model: ScriptedModel = field(default_factory=scripted)
-    keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    keys: list[str] = field(default_factory=list)  # the key each run opened its model on
+    openings: Openings = field(default_factory=Openings)
 
     def services(self) -> RunServices:
-        def built_on(key: str) -> ScriptedModel:
+        def built_on(key: str) -> AbstractAsyncContextManager[ScriptedModel]:
             self.keys.append(key)
-            return self.model
+            return self.openings.of(self.model)
 
         return RunServices(self.sessions, SERVICE_KEY, built_on)
 
@@ -96,8 +99,11 @@ class Asking:
 @pytest.fixture
 async def asking(planted: Planted, reader: Reader) -> AsyncIterator[Asking]:
     engine = make_engine(planted.database_url)
-    yield Asking(planted, reader, make_sessionmaker(engine))
+    asking = Asking(planted, reader, make_sessionmaker(engine))
+    yield asking
     await engine.dispose()
+    # However a run ended, or the process would keep its connection for as long as it lives.
+    assert asking.openings.still_open == 0
 
 
 def lead(planted: Planted, reader: Reader, *, says: str | None = None, **values: Any) -> int:
@@ -193,9 +199,11 @@ async def test_the_last_request_can_call_no_tool_and_asks_for_the_answer(asking:
     assert (final[-1].text, isinstance(final[-1], HumanMessage)) == (ANSWER_NOW, True)
 
 
-async def test_with_every_reply_at_its_slowest_the_third_is_the_last_and_answers(
-    asking: Asking, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("tokens_a_second", "requests"), [(25, 3), (15, 2)])
+async def test_with_every_reply_at_its_providers_slowest_the_last_that_fits_answers(
+    asking: Asking, monkeypatch: pytest.MonkeyPatch, tokens_a_second: int, requests: int
 ) -> None:
+    slow = replace(ANTHROPIC, slowest_tokens_per_second=tokens_a_second)
     loop = asyncio.get_running_loop()
     clock, ahead = loop.time, 0.0
     monkeypatch.setattr(loop, "time", lambda: clock() + ahead)
@@ -203,23 +211,28 @@ async def test_with_every_reply_at_its_slowest_the_third_is_the_last_and_answers
     async def slowest(*arguments: Any, **options: Any) -> AIMessage:
         nonlocal ahead
         reply = await replied(*arguments, **options)
-        ahead += CALL_SECONDS
+        ahead += call_seconds(slow)
         return reply
 
     replied = runs._reply
     monkeypatch.setattr(runs, "_reply", slowest)
-    looks = [calling(("find_leads", {"offset": n})) for n in range(2)]
+    looks = [calling(("find_leads", {"offset": n})) for n in range(requests - 1)]
+    asking.model.script += [*looks, AIMessage("None of them say.")]
+    asked = await asking.take()
 
-    last = await asking.ask(*looks, AIMessage("None of them say."))
+    await answer_question(asking.services(), replace(asked, key=replace(asked.key, provider=slow)))
 
-    assert asking.model.tool_choices == [None, None, NO_TOOL]
+    last = await asking.last()
+    assert asking.model.tool_choices == [None] * (requests - 1) + [NO_TOOL]
     assert [part.model_dump() for part in last.answer or []] == [{"text": "None of them say."}]
 
 
 def test_three_replies_at_their_slowest_fit_in_a_run_and_a_dead_one_lets_go_in_nine_minutes() -> (
     None
 ):
-    assert 3 * CALL_SECONDS + 20 < RUN_SECONDS  # and some for what the tools read
+    for provider in PROVIDERS.values():
+        # And some for what the tools read.
+        assert 3 * call_seconds(provider) + 20 < RUN_SECONDS
     assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 9 * 60
 
 

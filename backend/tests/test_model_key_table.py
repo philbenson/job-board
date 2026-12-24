@@ -1,10 +1,12 @@
 import secrets
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
+
+from job_board.providers.provider import ProviderCode
 
 
 @pytest.fixture
@@ -53,12 +55,16 @@ def test_keeps_a_sealed_key_and_stamps_it(connection: Connection) -> None:
     assert keys_of(connection, person) == ["anthropic"]
 
 
-def test_holds_one_key_per_person_and_provider(connection: Connection) -> None:
+@pytest.mark.parametrize("provider", get_args(ProviderCode))
+def test_holds_one_key_per_person_whichever_provider_it_is_of(
+    connection: Connection, provider: str
+) -> None:
     person = new_person(connection)
-    add_key(connection, person)
-    add_key(connection, new_person(connection))  # another person's is their own
-    with pytest.raises(IntegrityError, match="uq_model_keys_person_id_provider"):
-        add_key(connection, person)
+    add_key(connection, person, provider)
+    add_key(connection, new_person(connection), provider)  # another person's is their own
+    another = "openai" if provider != "openai" else "google"
+    with pytest.raises(IntegrityError, match='"uq_model_keys_person_id"'):
+        add_key(connection, person, another)
 
 
 def test_takes_only_a_known_provider(connection: Connection) -> None:

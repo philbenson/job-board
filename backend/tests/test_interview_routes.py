@@ -15,7 +15,7 @@ import re
 import secrets
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -32,7 +32,7 @@ from planted_questions import KEY_GOES
 from profile_requests import Someone, run
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
-from scripted_model import Hold, ScriptedModel, calling, scripted
+from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 
 from job_board.app import create_app
@@ -40,7 +40,7 @@ from job_board.interview import answers, graph, runs
 from job_board.interview.claims import STALE_AFTER, release_claim, renew_claim
 from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import TIMEOUT_SECONDS
+from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import LIMIT_REACHED
 from job_board.interview.routes import (
     ALREADY_STARTED,
@@ -58,6 +58,7 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
 from job_board.model_runs import SHUTDOWN_GRACE_SECONDS, ModelRuns
+from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import WRITE_SECONDS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -82,7 +83,7 @@ class Service:
     app: FastAPI
     client: httpx.AsyncClient
     model: ScriptedModel
-    keys: list[str]  # the key each run built its model on
+    keys: list[str]  # the key each run opened its model on
 
     def script(self, *replies: AIMessage | BaseException | Hold) -> None:
         self.model.script.extend(replies)
@@ -99,10 +100,11 @@ async def interview_service(
     app = create_app(make_settings(database_url=database_url))
     model = scripted()
     keys: list[str] = []
+    openings = Openings()
 
-    def built_on(key: str) -> ScriptedModel:
+    def built_on(key: str) -> AbstractAsyncContextManager[ScriptedModel]:
         keys.append(key)
-        return model
+        return openings.of(model)
 
     app.dependency_overrides[interview_model_factory] = lambda: built_on
     if grace_seconds is not None:
@@ -111,6 +113,8 @@ async def interview_service(
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield Service(app, client, model, keys)
+    # However a run ended, or the process would keep its connection for as long as it lives.
+    assert openings.still_open == 0
 
 
 @pytest.fixture
@@ -136,15 +140,22 @@ def someone_else(migrated_database_url: str) -> Iterator[Someone]:
     yield from signed_up(migrated_database_url)
 
 
-def save_key(who: Someone, *, failure: str | None = None, sealed: bytes | None = None) -> None:
+def save_key(
+    who: Someone,
+    *,
+    failure: str | None = None,
+    sealed: bytes | None = None,
+    provider: str = "anthropic",
+) -> None:
     person = who.person_id()
     run(
         who.database_url,
         "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at, failure, "
-        "failed_at) VALUES (:person, 'anthropic', :sealed, :last_four, now(), "
+        "failed_at) VALUES (:person, :provider, :sealed, :last_four, now(), "
         "CAST(:failure AS text), CASE WHEN CAST(:failure AS text) IS NOT NULL THEN now() END)",
         person=person,
-        sealed=sealed or seal(KEY, person, "anthropic", service_key=SERVICE_KEY),
+        provider=provider,
+        sealed=sealed or seal(KEY, person, provider, service_key=SERVICE_KEY),
         last_four=KEY[-4:],
         failure=failure,
     )
@@ -1231,7 +1242,8 @@ async def test_shutdown_during_a_prune_still_releases_the_claim_and_keeps_the_ou
 def test_a_claim_goes_stale_only_after_the_longest_model_call_and_a_tool_step() -> None:
     # A run renews its claim around each model call; a tool step's few short
     # statements are given a minute more.
-    assert timedelta(seconds=TIMEOUT_SECONDS) + timedelta(minutes=1) < STALE_AFTER
+    longest = max(reply_seconds(provider) for provider in PROVIDERS.values())
+    assert timedelta(seconds=longest) + timedelta(minutes=1) < STALE_AFTER
 
 
 def number_in(name: str, setting: str) -> int:

@@ -27,6 +27,10 @@ Invariant: each token is in one kind alone. What a reply reports as its input or
 its output holds other kinds for some providers and not for others, so the
 provider's module reads the report, and nothing here does.
 
+A reply that names another model than the one asked for is a warning too, since
+a provider can answer for a model it has retired with another, at another price,
+and say so nowhere else.
+
 Between a reply and its count a stopping service cancels the caller. The count is
 finished first, and the caller is cancelled then. What is lost is a request whose
 reply never came, though it may have been paid for, and the count of a process
@@ -35,6 +39,7 @@ killed outright in that moment.
 
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -58,12 +63,15 @@ logger = logging.getLogger(__name__)
 
 # The longest a count holds its caller up. Its one short statement takes
 # milliseconds; this is for a database that hangs. A rating waits it out inside the
-# margin of TIME_FOR_ONE_RATING in scoring/batch.py, and an interview's turn or a
+# margin of time_for_one_rating in scoring/batch.py, and an interview's turn or a
 # question's run that shutdown cuts off waits it out too, as the sum in render.yaml says.
 WRITE_SECONDS = 3.0
 # The day a request is counted on, by the database's clock: one clock for the web
 # service and the scheduled functions, and one day for people in every place.
 TODAY = cast(func.timezone("UTC", func.now()), Date)
+# What a provider adds to a model's name to say which making of it answered: a day, a number.
+_MAKING = re.compile(r"-[0-9][0-9-]*")
+_LOOKS_LIKE_A_NAME = re.compile(r"[A-Za-z0-9._:/-]{1,80}")
 # The writes given up and not yet ended, held here so none is collected before it ends.
 _given_up: set[asyncio.Task[Exception | None]] = set()
 
@@ -78,7 +86,7 @@ class _Gathered(BaseCallbackHandler):
     run_inline = True  # on the event loop, so a reply is here before its caller has it
 
     def __init__(self, provider: Provider) -> None:
-        self._token_counts = provider.token_counts
+        self._provider = provider
         self.calls = 0
         self.input_tokens = 0
         self.cache_read_tokens = 0
@@ -92,9 +100,20 @@ class _Gathered(BaseCallbackHandler):
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         for generation in (one for several in response.generations for one in several):
             if isinstance(generation, ChatGeneration) and isinstance(generation.message, AIMessage):
+                self._tell_of_another_model(generation.message)
                 usage = generation.message.usage_metadata
                 if usage is not None:
-                    self._add(self._token_counts(usage))
+                    self._add(self._provider.token_counts(usage))
+
+    def _tell_of_another_model(self, reply: AIMessage) -> None:
+        asked, named = self._provider.model, reply.response_metadata.get("model_name")
+        if named is None or named == asked:
+            return
+        if not isinstance(named, str) or not _LOOKS_LIKE_A_NAME.fullmatch(named):
+            named = "something that is no name"
+        elif named.startswith(asked) and _MAKING.fullmatch(named.removeprefix(asked)):
+            return
+        logger.warning("%s answered for %s with %s", self._provider.name, asked, named)
 
     def _add(self, tokens: TokenCounts) -> None:
         self.calls += 1

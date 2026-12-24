@@ -34,6 +34,8 @@ from job_board.resumes.upload import MAX_RESUME_BYTES
 
 FAILED = Reading("failed", None)
 OURS = "job_board.resumes.text_reading"
+# As the reading process is told it.
+MEMORY_LIMIT = str(ResumeTextReader.address_space_bytes)
 # The modules the reading's process must never load: what it holds is the
 # file and the limits, and nothing that can reach the database or the secrets.
 NEVER_IMPORTED = ("fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings")
@@ -550,7 +552,7 @@ def test_the_reading_loads_nothing_of_the_web_framework_the_database_or_the_sett
         "sys.stderr.write(repr((before, code, sorted(sys.modules))))\n"
     )
     finished = subprocess.run(
-        [sys.executable, "-I", "-c", program, "10", str(256 * 1024 * 1024), str(MAX_RESUME_BYTES)],
+        [sys.executable, "-I", "-c", program, "10", MEMORY_LIMIT, str(MAX_RESUME_BYTES)],
         input=pdf(resume_lines()),
         capture_output=True,
         check=True,
@@ -586,7 +588,7 @@ def test_the_reading_refuses_a_file_longer_than_the_largest_it_is_given() -> Non
     file = pdf(resume_lines())
 
     finished = subprocess.run(
-        [*ResumeTextReader().command, "10", str(256 * 1024 * 1024), str(len(file) - 1)],
+        [*ResumeTextReader().command, "10", MEMORY_LIMIT, str(len(file) - 1)],
         input=file,
         capture_output=True,
         env={},

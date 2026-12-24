@@ -1,5 +1,5 @@
 import { askWithin } from './askWithin.ts'
-import { type Check, isDay, isText, orNull, passes, wholeFrom } from './checks.ts'
+import { type Check, isDay, isPageAddress, isText, orNull, passes, wholeFrom } from './checks.ts'
 import type { paths } from './schema.ts'
 
 /** What the person's key was used for lately, as the backend answers it. */
@@ -7,6 +7,9 @@ export type UsageBody = paths['/usage']['get']['responses'][200]['content']['app
 
 /** What the requests for one purpose to one model came to. */
 export type UsageLine = UsageBody['lines'][number]
+
+/** A provider whose published prices some of the costs were worked out from. */
+export type PricedBy = UsageBody['priced_by'][number]
 
 /** What the person's key is used for. */
 export type Purpose = UsageLine['purpose']
@@ -38,12 +41,19 @@ const LINE_FIELDS: Record<keyof UsageLine, Check> = {
   estimated_cents: orNull(isCount),
 }
 
+const PRICED_BY_FIELDS: Record<keyof PricedBy, Check> = {
+  name: isText,
+  prices_read_on: isDay,
+  usage_page: isPageAddress,
+}
+
 const USAGE_FIELDS: Record<keyof UsageBody, Check> = {
   days: isCount,
   lines: (value) => Array.isArray(value) && value.every((line) => passes(line, LINE_FIELDS)),
   estimated_cents: orNull(isCount),
   some_costs_missing: (value) => typeof value === 'boolean',
-  prices_read_on: isDay,
+  priced_by: (value) =>
+    Array.isArray(value) && value.every((provider) => passes(provider, PRICED_BY_FIELDS)),
   counted_since: orNull(isDay),
 }
 

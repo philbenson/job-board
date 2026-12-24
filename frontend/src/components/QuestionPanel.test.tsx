@@ -13,7 +13,7 @@ import {
   runningQuestion,
   stubQuestionService,
 } from '../test/questionAnswers.ts'
-import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 import { timeOf } from './timeOf.ts'
 
@@ -106,9 +106,9 @@ describe('the panel to ask about the leads', () => {
     await mount()
 
     const said = screen.getByRole('region', { name: 'Ask about your leads' })
-    expect(said).toHaveTextContent('It runs on your own Anthropic key, which pays for it.')
+    expect(said).toHaveTextContent('It runs on your own key, which pays for it.')
     expect(said).toHaveTextContent(
-      'Anthropic is sent your question and what is read to answer it: your leads and their postings, your profile, and the jobs you marked, with your reasons and updates. Your resume is not sent.',
+      'The model’s provider is sent your question and what is read to answer it: your leads and their postings, your profile, and the jobs you marked, with your reasons and updates. Your resume is not sent.',
     )
     expect(said).toHaveTextContent('Each question starts afresh: it is told nothing of the one before.')
     expect(said).toHaveTextContent('A model wrote this answer, and it may be wrong')
@@ -180,8 +180,8 @@ describe('the panel to ask about the leads', () => {
   })
 
   it.each([
-    ['timed-out', FAILURE_SENTENCES['timed-out']],
-    [null, FAILURE_SENTENCES.unexpected],
+    ['timed-out', failureSentence('timed-out', null)],
+    [null, failureSentence('unexpected', null)],
   ] as const)('says why a question came to no answer: %s', async (failure, sentence) => {
     stubQuestionService({
       read: [gives(runningQuestion()), gives(lastQuestionWith({ answer: null, failure }))],
@@ -247,7 +247,7 @@ describe('the panel to ask about the leads', () => {
     await ask('What does it pay?')
     await later(2_000)
 
-    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_SENTENCES['rate-limited'])
+    expect(screen.getByRole('alert')).toHaveTextContent(failureSentence('rate-limited', null))
     expect(box()).toHaveValue('What does it pay?')
     expect(button('Take this job off')).toBeVisible()
 
@@ -264,7 +264,7 @@ describe('the panel to ask about the leads', () => {
     const failed = lastQuestionWith({ answer: null, failure: 'timed-out' })
     stubQuestionService({ read: [gives(failed)], ask: [never] })
     await mount()
-    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_SENTENCES['timed-out'])
+    expect(screen.getByRole('alert')).toHaveTextContent(failureSentence('timed-out', null))
 
     await ask('Which first?')
 

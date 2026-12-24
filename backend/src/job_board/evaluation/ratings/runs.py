@@ -13,6 +13,7 @@ postings and labels may be a real person's, and LangSmith is never sent them.
 import logging
 from collections import Counter
 from collections.abc import Mapping
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -154,13 +155,16 @@ async def _rate_each(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None
                 outcomes.no_rating[rating] += 1
 
 
-async def rate_labeled(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None:
+async def rate_labeled(
+    plan: Plan, opening: AbstractAsyncContextManager[RatingModel], outcomes: Outcomes
+) -> None:
     """Makes the calls of ``plan``, one at a time, adding to ``outcomes`` as each is answered.
 
     Whatever ends it, ``outcomes`` then holds what was paid for.
     """
     with tracing_context(enabled=False), get_usage_metadata_callback() as usage:
         try:
-            await _rate_each(plan, model, outcomes)
+            async with opening as model:
+                await _rate_each(plan, model, outcomes)
         finally:
             outcomes.tokens = _tokens(usage)

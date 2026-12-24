@@ -28,7 +28,6 @@ from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
-REJECTED = "Anthropic did not accept that key."
 NOT_PERMITTED = f"That key cannot use {CHECK_MODEL}, the model this app runs."
 UNAVAILABLE = (
     "Anthropic did not confirm the key, so nothing was saved. Try again later; "
@@ -40,6 +39,13 @@ TOO_MANY_CHECKS = (
     f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
     "Try again later."
 )
+
+
+def rejected_by(name: str) -> str:
+    return (
+        f"{name} did not accept that key. Is {name} the company that made it? "
+        "If not, choose the company that did, and save the key again."
+    )
 
 
 def fake_key() -> str:
@@ -259,6 +265,91 @@ async def test_replaces_a_saved_key(service: Service, migrated_database_url: str
     assert after.checked_at > before.checked_at
 
 
+async def test_a_key_of_any_provider_replaces_the_one_saved_whichever_it_was_of(
+    service: Service, migrated_database_url: str
+) -> None:
+    person = new_person()
+    for provider in ("openai", "google", "anthropic", "google", "openai"):
+        key = fake_key()
+        saved = await service.client.put("/model-key", headers=person, json=save(key, provider))
+
+        assert saved.status_code == 200
+        assert (saved.json()["provider"], saved.json()["last_four"]) == (provider, key[-4:])
+        (row,) = stored_rows(migrated_database_url, person)
+        assert row.provider == provider
+        assert open_sealed(row.sealed_key, row.person_id, provider, service_key=SERVICE_KEY) == key
+
+
+@asynccontextmanager
+async def a_save_held_at_its_write(
+    service: Service, database_url: str, person: dict[str, str], body: dict[str, Any]
+) -> AsyncIterator[asyncio.Task[httpx.Response]]:
+    """A save whose key is accepted, waiting for another of the same person's to be written."""
+    assert (await service.client.get("/model-key", headers=person)).status_code == 404
+    token = person["Authorization"].removeprefix("Bearer ")
+    user = jwt.decode(token, options={"verify_signature": False})["sub"]
+    engine = create_engine(database_url)
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+        "AND wait_event_type = 'Lock' AND query LIKE '%model_keys%'"
+    )
+    with engine.connect() as other, engine.connect() as watching:
+        other.execute(
+            text(
+                "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
+                "SELECT id, 'anthropic', 'sealed', 'abcd', now() FROM people "
+                "WHERE clerk_user_id = :user"
+            ),
+            {"user": user},
+        )
+        saving = asyncio.create_task(service.client.put("/model-key", headers=person, json=body))
+        async with asyncio.timeout(10):
+            while not watching.execute(waiting).scalar_one():
+                watching.rollback()  # or it reads the same list of activity again
+                await asyncio.sleep(0.01)
+        yield saving
+        other.commit()
+    engine.dispose()
+
+
+async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
+    service: Service, migrated_database_url: str
+) -> None:
+    """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
+    person = new_person()
+    key = fake_key()
+    async with a_save_held_at_its_write(
+        service, migrated_database_url, person, save(key, "openai")
+    ) as saving:
+        pass
+
+    assert (await saving).status_code == 200
+    (row,) = stored_rows(migrated_database_url, person)
+    assert (row.provider, row.last_four) == ("openai", key[-4:])
+
+
+async def test_refuses_a_second_save_until_the_first_is_written(
+    service: Service, migrated_database_url: str
+) -> None:
+    """Two that write at one instant can meet a constraint the write does not answer for."""
+    person = new_person()
+    async with a_save_held_at_its_write(
+        service, migrated_database_url, person, save(fake_key())
+    ) as first:
+        second_sent = asyncio.create_task(
+            service.client.put("/model-key", headers=person, json=save(fake_key()))
+        )
+        answered, _ = await asyncio.wait({second_sent}, timeout=2)
+
+    second = await second_sent
+    assert answered == {second_sent}  # while the first still waited to be written
+    assert second.json() == {"detail": CHECK_RUNNING, "reason": "check-running"}
+    assert (await first).status_code == 200
+    assert len(service.checker.asked) == 1
+    after = await service.client.put("/model-key", headers=person, json=save(fake_key()))
+    assert after.status_code == 200
+
+
 async def test_removes_a_saved_key_and_answers_alike_when_there_is_none(
     service: Service, migrated_database_url: str
 ) -> None:
@@ -288,7 +379,7 @@ async def test_touches_only_the_signed_in_persons_own_key(
 
 
 REFUSALS: dict[str, tuple[CheckOutcome, int, str]] = {
-    "rejected": ("rejected", 422, REJECTED),
+    "rejected": ("rejected", 422, rejected_by("Anthropic")),
     "not permitted": ("not-permitted", 422, NOT_PERMITTED),
     "unavailable": ("unavailable", 503, UNAVAILABLE),
 }
@@ -313,6 +404,20 @@ async def test_a_failed_check_saves_nothing_and_keeps_an_earlier_key(
     assert response.status_code == status
     assert response.json() == {"detail": detail, "reason": outcome}
     assert stored_rows(migrated_database_url, person) == [before]
+
+
+@pytest.mark.parametrize(("code", "name"), [("openai", "OpenAI"), ("google", "Google")])
+async def test_a_refused_key_is_asked_after_by_the_provider_it_was_sent_to(
+    code: str, name: str, service: Service
+) -> None:
+    """A key pasted with another provider still chosen looks like any other that is refused."""
+    service.checker.outcome = "rejected"
+
+    response = await service.client.put(
+        "/model-key", headers=new_person(), json=save(fake_key(), code)
+    )
+
+    assert response.json() == {"detail": rejected_by(name), "reason": "rejected"}
 
 
 MALFORMED_KEYS = {
@@ -463,7 +568,7 @@ def broken_bodies(key: str) -> list[Any]:
     """Bodies FastAPI itself refuses before the route runs, each carrying the key."""
     return [
         {"key": key},
-        {"provider": "openai", "key": key},
+        {"provider": "another", "key": key},
         [key],
         key,
     ]
