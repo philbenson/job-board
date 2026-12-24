@@ -6,6 +6,12 @@ the service holds a ``Provider`` and asks it. So a new provider is its module, a
 line in ``named``, its code below, and the check on ``model_keys.provider``,
 which needs a migration.
 
+Invariant: importing these modules loads no provider's client. Every process
+that names the providers imports them all, and most use one or none, while each
+client takes memory and time to load. So a module imports its client inside the
+functions that need it, and what cannot be written without it, such as a class
+made from one of its own, goes in a second module that they import.
+
 Invariant: a person's key goes only to its own provider's address, set in the
 provider's module over anything the environment says, as the request's only
 credential, and never into a log line, a repr or an error's text.
@@ -118,6 +124,11 @@ class Provider:
     # The one model asked for everything, which a key is checked against.
     model: str
 
+    # Loads the client, once in a process. Whatever here needs it loads it as well,
+    # so this is for a caller who would rather wait for that at a time of its own:
+    # before a limit starts, or beside an event loop that others are waiting on.
+    load_client: Callable[[], None]
+
     # Asks for something only a key that may use the model is given, and that
     # costs nothing. Returns when it is given, raises the client's error when it
     # is not. The tests hand in the client's transport.
@@ -149,7 +160,8 @@ class Provider:
     prices_read_on: date
 
     # What the client raises for a request that failed, a lost connection included.
-    errors: tuple[type[Exception], ...]
+    # Asked for, not held, since the classes come with the client.
+    errors: Callable[[], tuple[type[Exception], ...]]
     # The reason such an error stops the work, and what it says of the key. The
     # reason never quotes the error's message, which may quote the request.
     failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]

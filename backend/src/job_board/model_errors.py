@@ -17,7 +17,7 @@ from job_board.providers.provider import Provider
 
 def failed_requests(provider: Provider) -> tuple[type[Exception], ...]:
     """What a request timed by its caller can fail with, for an ``except`` before the reason."""
-    return (*provider.errors, TimeoutError)
+    return (*provider.errors(), TimeoutError)
 
 
 def failure_reason(provider: Provider, error: Exception) -> tuple[str, KeyFailure | None]:

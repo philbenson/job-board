@@ -130,7 +130,7 @@ class Interviews:
                         answer = await player.answer(snapshot.interrupts[0].value)
                     await take_turn(Command(resume=answer))
                 ended = FINISHED if snapshot.values["ended"] == "finished" else AT_THE_LIMIT
-            except MEASURED.errors as error:
+            except MEASURED.errors() as error:
                 ended = FAILED + failure_reason(MEASURED, error)[0]
             except (ReplyCutOff, ModelDeclined, EmptyReply) as error:
                 ended = FAILED + error.code

@@ -1,4 +1,4 @@
-"""Anthropic: the one module that knows its client and LangChain's for it.
+"""Anthropic: all that is its own but the class of its chat model, in ``anthropic_chat``.
 
 Invariant: the key goes only to Anthropic's API, as the request's only
 credential. The address is set here over anything the environment says. A chat
@@ -6,18 +6,18 @@ model is given the key only as ``api_key``, which LangChain keeps as a secret:
 out of the model's repr and its serialized form, which every callback is
 handed. The client would add headers from ``ANTHROPIC_CUSTOM_HEADERS`` over its
 own, so nothing that calls a chat model starts while that variable is set.
+
+Its client and LangChain's for it are imported by the functions that need them,
+as ``provider`` asks.
 """
 
 import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from functools import cached_property
 from typing import Any, cast
 
-import anthropic
 import httpx2
-from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.messages import AIMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
@@ -44,9 +44,6 @@ CONSOLE_ADDRESS = "https://platform.claude.com"
 
 CHECK_TIMEOUT_SECONDS = 10.0  # one request; the metadata read answers in well under this
 CHECK_RETRIES = 1  # one more try for a rate limit, an overload or a dropped connection
-# A host that cannot be reached fails the run in seconds rather than after the
-# whole reply's timeout; one that can connects in well under a second.
-CONNECT_SECONDS = 5.0
 
 # Thinking is always on, and counts toward the token limit; once an effort is set
 # the library would ask for its summaries, which nothing reads and which would
@@ -93,6 +90,17 @@ _OWN_LIMIT_REACHED = (
 _TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
+def _load_client() -> None:
+    """Both, though a check needs Anthropic's alone: LangChain's adds little to it."""
+    import job_board.providers.anthropic_chat  # noqa: F401
+
+
+def _errors() -> tuple[type[Exception], ...]:
+    import anthropic
+
+    return (anthropic.APIError,)
+
+
 def _only_this_key(key: str) -> Mapping[str, str]:
     """Headers that carry the person's key and no other credential.
 
@@ -101,6 +109,8 @@ def _only_this_key(key: str) -> Mapping[str, str]:
     They are set on the client rather than on the request: the client logs a
     request's own headers at debug level, and the key must never reach a log.
     """
+    import anthropic
+
     # The client accepts an Omit value here, which removes the header, though
     # its signature names only strings.
     return cast(
@@ -113,6 +123,8 @@ async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient
 
     It generates nothing, so it costs the key's owner nothing.
     """
+    import anthropic
+
     async with anthropic.AsyncAnthropic(
         api_key=key,
         base_url=ANTHROPIC_API,
@@ -125,6 +137,8 @@ async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient
 
 
 def _key_refusal(error: Exception) -> KeyRefusal | None:
+    import anthropic
+
     if isinstance(error, anthropic.AuthenticationError):
         return "rejected"
     if isinstance(error, anthropic.PermissionDeniedError):
@@ -134,28 +148,9 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
     return None
 
 
-class ConnectsSoon(ChatAnthropic):
-    """LangChain's Claude, its requests connecting within ``CONNECT_SECONDS``.
-
-    LangChain takes the timeout as one number, which the client applies to
-    connecting as much as to reading. Each client here is LangChain's own,
-    copied with the two set apart, so it keeps LangChain's shared connections.
-    """
-
-    @property
-    def _request_timeout(self) -> anthropic.Timeout:
-        return anthropic.Timeout(self.default_request_timeout, connect=CONNECT_SECONDS)
-
-    @cached_property
-    def _client(self) -> anthropic.Client:
-        return super()._client.with_options(timeout=self._request_timeout)
-
-    @cached_property
-    def _async_client(self) -> anthropic.AsyncClient:
-        return super()._async_client.with_options(timeout=self._request_timeout)
-
-
 def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
+    from job_board.providers.anthropic_chat import ConnectsSoon
+
     return ConnectsSoon(
         model=MODEL,
         api_key=key,
@@ -232,6 +227,8 @@ def _never_connected(error: BaseException) -> bool:
 
 
 def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
+    import anthropic
+
     if isinstance(error, anthropic.APITimeoutError):  # a kind of connection error
         return "connection-error" if _never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
@@ -274,6 +271,7 @@ ANTHROPIC = Provider(
     limits_page=Page("Spend limits page", f"{CONSOLE_ADDRESS}/spending/spend-limits"),
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,
+    load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
     chat_model=_chat_model,
@@ -285,7 +283,7 @@ ANTHROPIC = Provider(
     token_counts=_token_counts,
     prices=PRICES,
     prices_read_on=PRICES_READ_ON,
-    errors=(anthropic.APIError,),
+    errors=_errors,
     failure_reason=_failure_reason,
     # The client's own OpenTelemetry spans do nothing while only opentelemetry-api is
     # installed; with an OpenTelemetry SDK added and their content mode set to "content",

@@ -25,7 +25,7 @@ from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.evaluation.command import EXIT_FINISHED, EXIT_REFUSED, EXIT_STOPPED, main
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import INVENTED, read_labeled_set
-from job_board.providers import anthropic
+from job_board.providers import anthropic_chat
 from job_board.scoring import graph
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.model import Rating, RatingModel
@@ -267,7 +267,7 @@ def test_a_connection_that_never_completes_is_told_from_a_slow_reply(
     monkeypatch: pytest.MonkeyPatch,
     silent_port: int,
 ) -> None:
-    monkeypatch.setattr(anthropic, "CONNECT_SECONDS", 0.5)
+    monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
     url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
     factory = partial(anthropic_model, base_url=url, timeout=1.0)
     assert main(["ratings", labels_file(tmp_path, 3)], rating_model_factory=factory) == EXIT_STOPPED

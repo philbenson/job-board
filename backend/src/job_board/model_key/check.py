@@ -34,6 +34,9 @@ async def check_key(
 
     ``http_client`` is for the tests, which hand in a fake transport.
     """
+    # Before the limit, which is for the provider's answer and which a slow load could
+    # use up, and in a thread: the event loop has everybody else's requests to answer.
+    await asyncio.to_thread(provider.load_client)
     try:
         async with asyncio.timeout(CHECK_CEILING_SECONDS):
             await provider.ask_whether_the_key_works(key, http_client)

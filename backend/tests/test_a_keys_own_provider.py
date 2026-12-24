@@ -9,6 +9,7 @@ model is a scripted one.
 import base64
 import json
 import secrets
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -62,6 +63,10 @@ class Other:
 
     keys: list[str] = field(default_factory=list)
     replies: list[AIMessage | BaseException] = field(default_factory=list)
+    loaded_in: list[threading.Thread] = field(default_factory=list)
+
+    def load_client(self) -> None:
+        self.loaded_in.append(threading.current_thread())
 
     def chat_model(self, key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
         self.keys.append(key)
@@ -80,10 +85,11 @@ def other(monkeypatch: pytest.MonkeyPatch, closed_port: int) -> Other:
         code=cast(ProviderCode, CODE),
         name="The other provider",
         model=MODEL,
+        load_client=made.load_client,
         chat_model=made.chat_model,
         answering=lambda chat, form: chat | RunnableLambda(as_rated),
         token_counts=lambda _: AS_COUNTED,
-        errors=(OtherRefused,),
+        errors=lambda: (OtherRefused,),
         failure_reason=refused,
     )
     monkeypatch.setitem(PROVIDERS, CODE, provider)
@@ -232,6 +238,9 @@ async def test_an_interview_is_held_with_the_keys_own_provider(
     interview = await interviewed(someone)
 
     assert (interview["status"], other.keys) == ("waiting", [KEY])
+    # The event loop answers everybody else's requests while a client loads.
+    assert len(other.loaded_in) == 1
+    assert other.loaded_in[0] is not threading.current_thread()
     assert counted_for(someone.database_url, someone.person_id()) == {
         ("interview", MODEL): ONE_CALL
     }

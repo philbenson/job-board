@@ -139,7 +139,7 @@ def _failure(provider: Provider, error: Exception) -> tuple[InterviewFailure, st
             code = "unopenable"
         case ReplyCutOff() | ModelDeclined() | EmptyReply():
             code = error.code
-        case _ if isinstance(error, provider.errors):
+        case _ if isinstance(error, provider.errors()):
             reason, _ = failure_reason(provider, error)
             return _stored(reason), reason
         case _:
@@ -165,6 +165,9 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
 
 async def _converse(services: RunServices, turn: Turn) -> None:
     provider = turn.key.provider
+    # In a thread: the first turn with a provider waits for its client to load, and
+    # the event loop has everybody else's requests to answer meanwhile.
+    await asyncio.to_thread(provider.load_client)
     key = open_sealed(
         turn.key.sealed, turn.person_id, provider.code, service_key=services.service_key
     )
@@ -175,7 +178,7 @@ async def _converse(services: RunServices, turn: Turn) -> None:
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context
         )
-    except provider.errors as error:
+    except provider.errors() as error:
         _, key_failure = failure_reason(provider, error)
         if key_failure is not None:
             await mark_key_failure(services.sessionmaker, turn.person_id, turn.key, key_failure)

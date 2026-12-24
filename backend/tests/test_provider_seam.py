@@ -1,10 +1,12 @@
-"""Only ``job_board/providers/`` knows a model provider's client.
+"""Only ``job_board/providers/`` knows a model provider's client, and loads it when it is used.
 
-Read from the source, so a module that reaches past the seam fails here before
-anybody meets a second provider it was not written for.
+The first is read from the source, so a module that reaches past the seam fails
+here before anybody meets a second provider it was not written for.
 """
 
 import ast
+import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,6 +18,16 @@ CLIENTS = frozenset({"anthropic", "langchain_anthropic"})
 # LangChain's way to build a model from a provider's name, and Python's to import a module from
 # its own: either would reach a client where no import shows it.
 BY_NAME = frozenset({"init_chat_model", "importlib", "__import__"})
+
+
+# Each prints itself and the clients loaded once it is.
+LOADED = """\
+import importlib, sys
+clients = sys.argv[1].split(",")
+for name in sys.argv[2:]:
+    importlib.import_module(name)
+    print(name, *(client for client in clients if client in sys.modules))
+"""
 
 
 def _packages(tree: ast.AST) -> Iterator[str]:
@@ -71,3 +83,20 @@ def test_nothing_outside_the_providers_knows_a_providers_client() -> None:
         and (names := reaches_past_the_seam(path.read_text(encoding="utf-8")))
     }
     assert found == {}, "What a provider's client does goes in job_board/providers/"
+
+
+def test_no_providers_client_is_loaded_before_it_is_used() -> None:
+    """One process loads them in turn, so the first line with a client names who brought it in."""
+    modules = [
+        "job_board.providers.named",
+        "job_board.environment_refusal",
+        "job_board.functions.dispatch",
+        "job_board.app",
+    ]
+    loaded = subprocess.run(
+        [sys.executable, "-c", LOADED, ",".join(sorted(CLIENTS)), *modules],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert loaded.stdout.splitlines() == modules

@@ -317,6 +317,8 @@ async def _rate_batch(
         raise _Stopped(NOT_SEALED_HERE, end="skipped") from None
     except SealBroken:
         raise _Stopped("unopenable") from None
+    # Before the time left is first read: a process's first model of a provider waits
+    # here for its client to load, which takes nothing from the time a rating is given.
     model = (model_factory or partial(rating_model, provider))(key)
     del key
 
