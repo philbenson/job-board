@@ -68,6 +68,36 @@
 56 Fluent in French and Spanish
 57 MSc Computer Science, Harbour State, 2016
 58 Used machine learning to rank search results
+59 Assistant Manager, Mill Cove Shop
+60 March 2019 \u2013 June 2023
+61 Vice President of Sales, Larkspur Press
+62 Associate Professor, Harbour State College
+63 Interim Director of Engineering
+64 Junior Developer, Larkspur Press
+65 PhD candidate in Physics
+66 B.Sc. Computer Science, expected June 2027
+67 \u526f\u7ecf\u7406\uff0c\u661f\u6cb3\u516c\u53f8
+68 \u51c6\u6559\u6388\u3001\u6771\u4eac
+69 \u5b9e\u4e60\u5de5\u7a0b\u5e08\uff0c\u652f\u4ed8\u7cfb\u7edf
+70 Promoted from junior to senior developer
+71 Assistant to the President, Larkspur Press
+72 Software Engineer Intern, Larkspur Press
+73 MBA, Harbour State College, in progress
+74 Assisted the lead engineer on tide tables
+75 Reported to the vice president of sales
+76 Studied for a master's degree, not completed
+77 Failed to win the bid for the ferry timetable
+78 Applied for a patent on tide tables
+79 Helped build the import service
+80 Reported to the Director of Engineering at Larkspur Press
+81 Objective: a senior engineer role at Google
+82 Currently learning Rust; daily work in Python
+83 Worked with the lead engineer on the crane schedule
+84 Supported the sales team, and wrote its price list
+85 Trained hospital staff as a software engineer
+86 Found why card orders failed to settle, and fixed it
+87 Built a tool that helped merchants settle orders
+88 Contributed to open-source projects, Django among them
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -299,6 +329,32 @@
 4 | title | Backend engineer-manager in payments
 13 | title | Mentored two juniors, later seniors.
 19 | title | Database administrator for the migration from Oracle to PostgreSQL
+59 60 | title | Manager, Mill Cove Shop, 2019\u20132023
+59 | title | Manager, Mill Cove Shop
+59 | title | Shop manager at Mill Cove
+59 | stands | Assistant shop manager at Mill Cove
+61 | title | President, Larkspur Press
+61 | stands | VP, Sales, at Larkspur Press
+62 | title | Professor, Harbour State College
+63 | title | Director of Engineering
+63 | stands | Director of Engineering (interim)
+64 | title | Developer, Larkspur Press
+64 | stands | Jr. Developer at Larkspur Press
+65 | title | PhD in Physics
+65 | stands | Candidate for a PhD in Physics
+66 | title | B.Sc. Computer Science, June 2027
+66 | stands | BSc in Computer Science (expected June 2027)
+67 | title | \u7ecf\u7406\uff0c\u661f\u6cb3\u516c\u53f8
+68 | title | \u6559\u6388\u3001\u6771\u4eac
+69 | title | \u5de5\u7a0b\u5e08\uff0c\u652f\u4ed8\u7cfb\u7edf
+70 | stands | Senior developer
+71 | title | President, Larkspur Press
+72 | title | Software Engineer, Larkspur Press
+72 | stands | Software engineering intern at Larkspur Press
+73 | title | MBA, Harbour State College
+13 | stands | Mentored two engineers.
+13 | title | Engineer who mentored two others
+13 14 | stands | Software Engineer who mentored two others
 
 == Lines with contact details in them
 1 | stands | Mara Quill
@@ -326,6 +382,37 @@
 42 | negation | \u4f7f\u7528\u8fc7Java
 45 46 | stands | Wrote the deploy scripts in Bash.
 47 | stands | Ran the web shop.
+
+== What a line leaves out of a claim held back
+74 | claim | Lead engineer
+74 | claim | Lead engineer on tide tables
+74 | stands | Helped the lead engineer with tide tables
+75 | title | Vice President of Sales
+75 | stands | Reported to the VP of Sales
+76 | claim | Master's degree
+77 | claim | Won the bid for the ferry timetable
+78 | claim | Patent on tide tables
+79 | claim | Built the import service
+79 | stands | Contributed to building the import service
+79 | stands | Supported the build of the import service
+80 | title | Director of Engineering, Larkspur Press
+81 | claim | Senior engineer, Google
+82 | claim | Daily work in Rust and Python
+82 | claim | Rust, Python
+82 | stands | Works in Python daily
+83 | title | Lead engineer on the crane schedule
+83 | stands | Partnered with the lead engineer on the crane schedule
+83 | stands | Worked on the crane schedule
+84 | claim | Ran the sales team
+84 | stands | Wrote a price list
+8 79 | stands | Led a team of eight that rebuilt the harbour scheduling service in Go.
+8 79 | claim | Led a team of eight that built the import service in Go.
+47 58 | stands | Ranked search results with machine learning, and ran the web shop
+86 | stands | Found and fixed what kept card orders from settling
+87 | stands | Built a tool for merchants to settle orders
+88 | stands | Open-source contributor to Django
+88 | stands | Open-source contributions, Django among them
+88 | claim | Built open-source projects, Django among them
 
 == Other scripts and languages
 35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71
@@ -366,7 +453,7 @@
 12 | nothing |
 
 == What it cannot tell
-19 | limit | Led the migration from Oracle to PostgreSQL.
+19 | claim | Led the migration from Oracle to PostgreSQL.
 17 | limit | Designed the rules that blocked over 90% of stolen-card orders.
 25 | limit | Worked in Spanish, with complete ease
 24 | limit | Wrote Terraform and C++ expertly
@@ -376,3 +463,4 @@
 13 | limit | Mentored two junior engineers who were promoted because of it.
 33 | limit | Helped 12 shops at quillfeather go live
 9 | limit | Rewrote the import jobs in go
+85 | limit | Staff software engineer

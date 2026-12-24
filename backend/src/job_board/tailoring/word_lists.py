@@ -13,9 +13,19 @@ def separate(words: str) -> list[str]:
     return words.split()
 
 
-# Words of a job's title, rank or occupation, and of a degree or a certificate, in any case.
-# They need no capital to raise what a person is: "worked as a senior engineer".
-TITLE_WORDS = frozenset(
+# Words of a degree, a certificate, or another thing that is given to a person to hold.
+CREDENTIALS = frozenset(
+    separate("""
+        accredited bachelor certificate certification certified chartered degree diploma
+        distinction doctor doctoral doctorate gpa graduate graduated honor honour laude licence
+        license licensed master mba phd postdoctoral postgraduate qualified undergraduate
+    """)
+)
+
+# Words of a job's title, rank or occupation, those of a credential, and how well a language or
+# a trade is known, in any case. They need no capital to raise what a person is: "worked as a
+# senior engineer".
+TITLE_WORDS = CREDENTIALS | frozenset(
     separate("""
         apprentice assistant associate chair chairman chairwoman chief cofounder co-founder deputy
         director entry-level executive expert fellow founder guru head interim intern junior lead
@@ -27,12 +37,38 @@ TITLE_WORDS = frozenset(
         operator physician producer professor programmer recruiter representative researcher
         salesperson scientist secretary statistician strategist teacher technician technologist
         tester therapist trainer translator tutor volunteer writer
-        accredited bachelor certificate certification certified chartered degree diploma
-        distinction doctor doctoral doctorate gpa graduate graduated honor honour laude licence
-        license licensed master mba phd postdoctoral postgraduate qualified undergraduate
         advanced beginner bilingual competent conversational fluency fluent intermediate
         multilingual native proficiency proficient trilingual
     """)
+)
+
+# How a degree is written short. A line needs each as a name, by its capitals, and these are
+# here for what may be said beside one: "BSc, expected 2027".
+DEGREES_WRITTEN_SHORT = frozenset(
+    separate("ba bs bsc bba bcom beng bfa ma ms msc mcom meng mfa mphil llb llm md jd edd dphil")
+)
+
+# Words that lower the title beside them, so that a line which leaves one out raises the person:
+# "assistant manager", "assistant to the president", "engineer intern", "PhD candidate".
+LOWERS_A_TITLE = frozenset(
+    separate("""
+        acting apprentice assistant associate candidate deputy interim intern junior trainee vice
+    """)
+)
+# What says of a credential, on either side of it, that it is not held yet.
+NOT_HELD_YET = r"\b(?:expected|in progress|pending)\b"
+# After these a title is somebody else's, up to a small word such as "on".
+OF_SOMEBODY_ELSE = (
+    r"\b(?:report(?:s|ed|ing)? (?:directly )?to|alongside|(?:work|train)(?:s|ed|ing)? under"
+    r"|(?:collaborat|pair|partner|work)(?:e|s|es|ed|ing)? (?:closely |directly )?with)\b"
+)
+# The same in Chinese and Japanese, where a title is known by its end: "vice" or "deputy",
+# "associate" but not within "standard", "prepare" or "exact", and "intern"; then the ends of
+# "manager", "professor", "director", "president", "engineer", "researcher" and "head of".
+LOWERED_IN_CHINESE = (
+    r"(?:(\u526f|(?<![\u6807\u6a19])\u51c6(?![\u5907\u5099\u786e\u78ba])|\u5b9e\u4e60|\u5be6\u7fd2)\w{0,6}?)?"
+    r"([\u7ecf\u7d93]\u7406|\u6559\u6388|\u4e3b\u4efb|[\u603b\u7e3d][\u76d1\u76e3\u88c1]|[\u5e08\u5e2b\u5458\u54e1]"
+    r"|[\u90e8\u9662\u6821\u793e\u5e97\u4f1a\u6703\u8bfe\u8ab2\u6240\u5904\u8655][\u957f\u9577])"
 )
 
 # How a rank is written short, as whole words of plain text.
@@ -167,6 +203,23 @@ NEGATION = (
     r"|\u0644\u0627|\u0628\u062f\u0648\u0646|\u0644\u0645)\b"
     r"|[\u4e0d\u7121\u65e0\u6c92\u6ca1\u672a\u975e]|\u306a\u3044|\u306a\u3057|\u307e\u305b\u3093"
     r"|\uc5c6|\uc54a|\u0e44\u0e21\u0e48"
+)
+
+# Words by which a person holds back what they say next: a part in a thing and not the whole,
+# or a thing not learnt, won or held yet. "Machine learning" is a subject, and so is any other
+# "learning" straight after a word that is not on the list. "A tool that helped merchants" and
+# "orders that failed to settle" say nothing of the person, and "support" and "help" are names
+# of work too, so those are read only where a person is likely to be meant.
+HOLDS_BACK = (
+    r"(?<!that )(?<!which )\b(?:helped|assisted|supported)\b"
+    r"|\b(?:contribut(?:ed|ing) to|contribut(?:or|ions?)|t(?:ook|aking) part in"
+    r"|participat(?:ed|ing) in|shadow(?:ed|ing)|stud(?:ied|ying) (?:for|towards?)|studying"
+    r"|appl(?:ied|ying) for|seeking|in progress|pending"
+    r"|(?:am|began|currently|now|started|still) learning)\b"
+    r"|(?<![a-z][\s-])\blearning\b"
+    r"|(?:^|[,:(]|\band\b)\W*(?:tr(?:ied|ying) to|attempt(?:ed|ing)|fail(?:ed|ing) to)\b"
+    r"|^\W*(?:objective\b(?!-)|(?:help(?:ing)?|assist(?:ing)?|support(?:ing)?|contribute to"
+    r"|participate in|shadow)(?= (?:the|an?|our|its|their|with|in|to|build|run)\b))"
 )
 
 # The small words of a language that say what a line is written in. English has the first

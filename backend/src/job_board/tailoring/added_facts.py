@@ -7,16 +7,18 @@ line and the lines of their resume it says it rests on, and nothing else: not th
 not their profile, not the rest of the resume.
 
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
-word of a title, a rank or a degree; or a no. What it cannot read it does not trust: in
-another language than English a line may use only the words of its source, and a line with
-a link, an address or a telephone number stands only as a whole copy. When in doubt it
-refuses, and the person's own words are shown instead.
+word of a title, a rank or a degree; or a no. It refuses one that leaves out what its source
+says less with: the "assistant" of a title, or the "helped" and "learning" before a claim.
+What it cannot read it does not trust: in another language than English a line may use only
+the words of its source, and a line with a link, an address or a telephone number stands
+only as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets
-through a claim made in ordinary words, such as "led" for "helped with"; a meaning made
-stronger; two true facts of the source joined into a false one; and what a line leaves out.
-Only the person can tell those, which is why the page asks them to read each line against
-their own. ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
+through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
+stronger; two true facts of the source joined into a false one; and what else a line leaves
+out. Only the person can tell those, which is why the page asks them to read each line
+against their own. ``tests/invented_rewordings.txt`` holds examples of all of them as its
+limits.
 """
 
 import re
@@ -24,6 +26,8 @@ from typing import Literal
 
 from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.quantities import Quantity, quantities
+from job_board.tailoring.ranks import raises_a_title, titles_of
+from job_board.tailoring.said_of import says_outright
 from job_board.tailoring.word_lists import (
     ENDINGS_OF_A_NAME,
     ENGLISH_WORDS,
@@ -45,7 +49,7 @@ from job_board.tailoring.wording import (
     written_out,
 )
 
-type Added = Literal["contact", "number", "unread", "title", "name", "negation", "nothing"]
+type Added = Literal["contact", "number", "unread", "title", "name", "negation", "claim", "nothing"]
 
 _ADDRESS = re.compile(
     r"\S@\S|https?:|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|me|co|edu|gov|app|ai|info|uk|ca|de|fr)/\S"
@@ -84,12 +88,16 @@ def added_fact(line: str, own: str) -> Added | None:
     words = [word.casefold() for word in named]
     if any(not is_latin(word) and not source.holds(word) for word in words):
         return "unread"
-    if any(word in TITLE_WORDS and word not in source.titles for word in _titles(words)):
+    if any(word in TITLE_WORDS and word not in source.titles for word in titles_of(words)):
+        return "title"
+    if raises_a_title(rest, source.plain):
         return "title"
     if any(not _may_be_named(word, opens, source) for word, opens in _words_in_place(rest)):
         return "name"
     if _says_a_no_otherwise(plain(line), source):
         return "negation"
+    if says_outright(plain(line), source.plain):
+        return "claim"
     if _is_in_another_language(named, source) and any(not source.holds(word) for word in words):
         return "unread"
     if not said and not any(source.shares(word) for word in words):
@@ -107,7 +115,7 @@ class _Source:
         self.plain = readings[0]
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
-        self.titles = set(_titles(words))
+        self.titles = set(titles_of(words))
         self._stems = stems_of(words)
         self.says_a_no = _NEGATION.search(self._folded[0]) is not None
         said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
@@ -152,12 +160,6 @@ def _words_in_place(text: str) -> list[tuple[str, bool]]:
         (without_possession(found[0]), bool(_OPENS_A_SENTENCE.search(text, 0, found.start())))
         for found in WORD.finditer(text)
     ]
-
-
-def _titles(words: list[str]) -> list[str]:
-    """The words and the parts of those with a hyphen, each as one and not as several."""
-    parts = [part for word in words for part in {word, *word.split("-")}]
-    return [*parts, *(part.removesuffix("s") for part in parts)]
 
 
 def _may_be_named(word: str, opens: bool, source: _Source) -> bool:

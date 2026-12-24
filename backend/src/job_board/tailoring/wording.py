@@ -12,6 +12,10 @@ _SHORT_RANK = re.compile(rf"\b({'|'.join(RANKS_WRITTEN_SHORT)})\b\.?", re.I)
 # A word with the signs that are part of it, as in C++, .NET, Node.js, R&D and React-Native.
 WORD = re.compile(r"(?:(?<!\w)\.(?=[^\W\d_]))?\w(?:[\w'&+#.@-]*[\w+#])?")
 
+# Where what is said of one thing ends: at a stop, at "but", and at a line that opens as a new
+# one does.
+_ENDS = re.compile(r"[.;](?!\w)|\b(?i:but)\b|\n(?=\W|[A-Z])")
+
 
 def written_out(text: str) -> str:
     """The text with "B.Sc." as "BSc" and "Sr." as "Senior"."""
@@ -21,6 +25,11 @@ def written_out(text: str) -> str:
 
 def words_of(text: str) -> list[str]:
     return [without_possession(word) for word in WORD.findall(text)]
+
+
+def stretches(text: str) -> list[str]:
+    """The text in parts, each of which says what it says of itself alone."""
+    return _ENDS.split(text)
 
 
 def without_possession(word: str) -> str:
