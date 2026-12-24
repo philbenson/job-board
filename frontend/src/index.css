@@ -59,9 +59,10 @@ h6 {
   white-space: pre-wrap;
 }
 
-/* A box over a whole resume, as wide as the page's text and below its label. Left
-   to itself it is twenty letters wide and starts where the label's last line ends. */
-.whole-text textarea {
+/* A box to write in is as wide as the page's text and starts on a line of its own.
+   Left to itself it is twenty letters wide and starts where its label's last line
+   ends. */
+textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
