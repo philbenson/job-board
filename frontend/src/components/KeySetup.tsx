@@ -5,9 +5,12 @@ import {
   FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
+  LONGEST_QUESTION_USD,
   PRICED_MODEL,
   PRICES_READ,
   PRICING_PAGE,
+  QUESTION_CENTS,
+  QUESTIONS,
 } from './keyCosts.ts'
 import { Outside } from './Outside.tsx'
 
@@ -124,6 +127,10 @@ export function KeySetup({
           said is sent again with each question.
         </li>
         <li>
+          About {QUESTION_CENTS} cents for most questions about your leads, and about{' '}
+          ${LONGEST_QUESTION_USD} for the longest. You can ask {QUESTIONS.aDay} in any 24 hours.
+        </li>
+        <li>
           About ${FULL_LENGTH_DAY_USD} for a day of scoring if your profile and every posting were
           as long as this app allows. It can be more: this app does not stop at an amount of
           money, only your monthly limit at Anthropic does (step 3).
@@ -144,9 +151,10 @@ export function KeySetup({
           make a new one to save: step 4.
         </li>
         <li>
-          If scoring or the interview stops and nothing here says why, you may have reached your
-          own monthly limit (step 3), or the one Anthropic sets for your account’s usage tier,
-          which you cannot raise in step 3 and which lifts on the first of the month.
+          If scoring, the interview or a question about your leads stops and nothing here says
+          why, you may have reached your own monthly limit (step 3), or the one Anthropic sets
+          for your account’s usage tier, which you cannot raise in step 3 and which lifts on the
+          first of the month.
         </li>
         <li>
           If you no longer use a key, turn it off on Anthropic’s{' '}

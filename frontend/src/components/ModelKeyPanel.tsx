@@ -37,7 +37,7 @@ const REMOVED = 'Key removed'
 // request that got no answer is outside it and may be billed too, so this
 // promises neither a number of requests nor an amount of money.
 const DAILY_LIMIT =
-  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview.'
+  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview and the questions you ask about your leads.'
 
 type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 
