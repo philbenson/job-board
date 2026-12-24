@@ -119,8 +119,8 @@ function SignedIn() {
  * the profile reads itself again for each, so they show beside the
  * conversation; the interviewer's turns, the questions about the leads, and the
  * briefs and resumes written for them, as they end, for what they came to on the
- * person's key to show, and those of them that failed on the key, for the key's
- * panel to read it again and say that it stopped working; and the saves of the
+ * person's key to show, and those of them that ended because of the key, for the
+ * key's panel to read it again and say how it stands; and the saves of the
  * weights, for the leads to show in their new order. It counts the marks made
  * among the leads apart from those undone in the lists of marked jobs, so each
  * has the other read again and not itself, and either has the jobs added by
@@ -152,7 +152,9 @@ function Panels({
   const [keyFailures, setKeyFailures] = useState(0)
   const runEnded = useCallback((failure: FailureCode | null) => {
     setRuns((count) => count + 1)
-    if (isKeyFailure(failure)) {
+    // `key-gone` never stands on a key: the one the run was started on was
+    // refused, replaced or removed meanwhile, so what is shown of it is old.
+    if (isKeyFailure(failure) || failure === 'key-gone') {
       setKeyFailures((count) => count + 1)
     }
   }, [])

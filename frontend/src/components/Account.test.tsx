@@ -615,12 +615,30 @@ describe('Account', () => {
   describe('when a run ends', () => {
     const CHECKED = 'Anthropic key ending in wxyz, checked Nov 7, 2026'
     const STOPPED = 'Anthropic key ending in wxyz, stopped working Dec 24, 2026'
+    const KEY = {
+      provider: 'anthropic',
+      last_four: 'wxyz',
+      checked_at: '2026-11-07T12:00:00Z',
+      usable: true,
+      failure: null,
+      failed_at: null,
+    } satisfies SavedModelKeyBody
+    const NO_KEY = new Response(JSON.stringify({ detail: 'no model key saved' }), { status: 404 })
+
+    function keyMarked(failure: NonNullable<SavedModelKeyBody['failure']>): SavedModelKeyBody {
+      return { ...KEY, failure, failed_at: '2026-12-24T15:00:00Z' }
+    }
 
     /**
-     * The page while one run goes on, which ends in `failure`. The service marks
-     * the key before the run ends, where the failure is one it keeps on the key.
+     * The page while one run goes on, which ends in `failure`. By then the service
+     * holds `held`: the key as it was, marked where the failure is one it keeps on
+     * the key, another, or none.
      */
-    async function pageWithRun(run: Run, failure: FailureCode | null, marked: KeyFailure | null) {
+    async function pageWithRun(
+      run: Run,
+      failure: FailureCode | null,
+      held: SavedModelKeyBody | null,
+    ) {
       let keyReads = 0
       let interviewReads = 0
       let over = false
@@ -630,14 +648,8 @@ describe('Account', () => {
       const others: Record<string, () => Promise<Response>> = {
         'GET /api/model-key': () => {
           keyReads += 1
-          return json(200, {
-            provider: 'anthropic',
-            last_four: 'wxyz',
-            checked_at: '2026-11-07T12:00:00Z',
-            usable: true,
-            failure: over ? marked : null,
-            failed_at: over && marked !== null ? '2026-12-24T15:00:00Z' : null,
-          })
+          const now = over ? held : KEY
+          return now === null ? Promise.resolve(NO_KEY.clone()) : json(200, now)
         },
         'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
         ...run.routes(failure, ends),
@@ -686,7 +698,6 @@ describe('Account', () => {
       return { key, keyReads: () => keyReads, interviewReads: () => interviewReads }
     }
 
-    type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
     type Run = {
       name: string
       /** The button that opens what is written about the lead, where it is one. */
@@ -759,7 +770,7 @@ describe('Account', () => {
     ]
 
     it.each(RUNS)('says that the key stopped working once $name failed on it', async (run) => {
-      const { key, keyReads } = await pageWithRun(run, 'rejected', 'rejected')
+      const { key, keyReads } = await pageWithRun(run, 'rejected', keyMarked('rejected'))
 
       expect(
         key.getByText('Anthropic stopped accepting this key. Save a new one to keep scoring.'),
@@ -770,20 +781,51 @@ describe('Account', () => {
     })
 
     it.each(RUNS)('has the interview read again what it is missing once $name failed on the key', async (run) => {
-      const { interviewReads } = await pageWithRun(run, 'no-credit', 'no-credit')
+      const { interviewReads } = await pageWithRun(run, 'no-credit', keyMarked('no-credit'))
 
       expect(interviewReads()).toBe(run.name === 'a turn of the interview' ? 3 : 2)
     })
 
+    // The service ends a run so when it finds, before a request, that the key the
+    // run was started on is refused, replaced or removed.
+    it.each(RUNS)('says that the key stopped working once $name ended on one refused elsewhere', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'key-gone', keyMarked('rejected'))
+
+      expect(key.getByText(STOPPED)).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+    })
+
+    it.each(RUNS)('names the key that took the place of the one $name was asked on', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'key-gone', {
+        ...KEY,
+        provider: 'google',
+        last_four: 'efgh',
+      })
+
+      expect(key.getByText('Google key ending in efgh, checked Nov 7, 2026')).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+    })
+
+    it.each(RUNS)('says that no key is saved once $name ended on one removed elsewhere', async (run) => {
+      const { key, keyReads, interviewReads } = await pageWithRun(run, 'key-gone', null)
+
+      expect(key.getByText('No key saved')).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+      expect(interviewReads()).toBe(run.name === 'a turn of the interview' ? 3 : 2)
+    })
+
     it.each(RUNS)('leaves the key as it was read when $name ended for another reason', async (run) => {
-      const { key, keyReads } = await pageWithRun(run, 'rate-limited', null)
+      const { key, keyReads } = await pageWithRun(run, 'rate-limited', KEY)
 
       expect(key.getByText(CHECKED)).toBeVisible()
       expect(keyReads()).toBe(1)
     })
 
     it.each(RUNS)('leaves the key as it was read when $name ended well', async (run) => {
-      const { key, keyReads } = await pageWithRun(run, null, null)
+      const { key, keyReads } = await pageWithRun(run, null, KEY)
 
       expect(key.getByText(CHECKED)).toBeVisible()
       expect(keyReads()).toBe(1)
@@ -791,7 +833,7 @@ describe('Account', () => {
 
     it('says that the key is fine, and tells the interview nothing, when the service left it so', async () => {
       const [question] = RUNS
-      const { key, keyReads, interviewReads } = await pageWithRun(question!, 'no-credit', null)
+      const { key, keyReads, interviewReads } = await pageWithRun(question!, 'no-credit', KEY)
 
       expect(key.getByText(CHECKED)).toBeVisible()
       expect(keyReads()).toBe(2)

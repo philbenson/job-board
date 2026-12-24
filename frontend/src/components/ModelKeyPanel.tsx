@@ -69,15 +69,17 @@ const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
- * `failures` counts the runs on the page that ended in a failure the service can
- * keep on the key. Each new count reads the key again, with nothing said while it
- * is read or if that fails, and changes only what is said of the key: the form, a
- * key being typed in it, the steps and focus stay as they are.
+ * `failures` counts the runs on the page that ended because of the key: in a
+ * failure the service can keep on it, or with the key refused, replaced or
+ * removed elsewhere meanwhile. Each new count reads the key again, with nothing
+ * said while it is read or if that fails, and changes only what is said of the
+ * key: a form that is open, a key being typed in it, the steps and focus stay as
+ * they are.
  *
- * `onChange` hears of each key saved or removed, or found to have stopped
- * working, which can change what the interview is missing. `onProvider` hears
- * whose key is saved, for the page to name it, and null while none is or it is
- * not known.
+ * `onChange` hears of each key saved or removed, or found to be gone or to have
+ * stopped working, which can change what the interview is missing. `onProvider`
+ * hears whose key is saved, for the page to name it, and null while none is or
+ * it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -169,7 +171,9 @@ export function ModelKeyPanel({
   const usable = typeof saved === 'object' && saved.usable
 
   // It waits for a save or a removal that is out, and one begun meanwhile gives
-  // it up, so that it never shows a key as it stood before either.
+  // it up, so that it never shows a key as it stood before either. Finding no
+  // key would take Cancel, and focus if it is there, out of a form the person is
+  // typing in, so that is left while the form is open and read again after it.
   useEffect(() => {
     if (!usable || busy !== null || failures === failuresRead.current) {
       return
@@ -177,10 +181,15 @@ export function ModelKeyPanel({
     const controller = new AbortController()
     void withToken(getToken, READ_TIMEOUT_MS, controller.signal, readModelKey, NO_ANSWER).then(
       (read) => {
-        if (typeof read === 'string') {
+        if (read === 'aborted' || read === 'unavailable' || (read === 'none' && replacing)) {
           return
         }
         failuresRead.current = failures
+        if (read === 'none') {
+          setSaved('none')
+          onChange?.()
+          return
+        }
         setSaved(read.saved)
         if (!replacing) {
           setChosen(read.saved.provider)
