@@ -11,8 +11,10 @@ services:
     runtime: docker  # the Dockerfile beside this file; its CMD starts the service
     # Half a processor and 512 MB, the smallest plan that is always on: the free one
     # sleeps after fifteen quiet minutes. Run under these limits the service held
-    # 190 MB at rest and 430 MB at the worst moment of reading a resume, a file made
-    # to be as costly as one can be. One resume is read at a time.
+    # 160 MB at rest, 205 MB once a key had it load Anthropic's client, and 250 MB
+    # with OpenAI's and Google's loaded too, which it then keeps. Reading a resume, a
+    # file made to be as costly as one can be, took it from there to 475 MB, or to 520
+    # with what its two processes share counted in each. One resume is read at a time.
     plan: 0.5c-512mb
     # In Virginia, as the database must be for the two to talk privately, and
     # near Amazon's us-east-1. Neither can be moved once it is made.
