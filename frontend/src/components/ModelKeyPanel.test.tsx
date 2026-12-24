@@ -693,7 +693,25 @@ describe('ModelKeyPanel', () => {
     expect(document.body).toHaveFocus()
   })
 
-  it('keeps the steps folded with a key saved, and opens and folds them when asked', async () => {
+  it.each([
+    ['this service can no longer open', { usable: false }],
+    ['Anthropic rejected', { failure: 'rejected', failed_at: '2026-11-09T12:00:00Z' }],
+    ['is not permitted', { failure: 'not-permitted', failed_at: '2026-11-09T12:00:00Z' }],
+    ['has no credit left', { failure: 'no-credit', failed_at: '2026-11-09T12:00:00Z' }],
+  ] as const)(
+    'opens the steps when the saved key is one that %s, since scoring waits for a key',
+    async (_why, stopped) => {
+      service({ get: () => answer(200, { ...SAVED, ...stopped }) })
+
+      render(<ModelKeyPanel />)
+
+      expect(await screen.findByText(/key ending in abcd/)).toBeInTheDocument()
+      expect(guide()).toHaveAttribute('open')
+      expect(document.body).toHaveFocus()
+    },
+  )
+
+  it('keeps the steps folded with a working key saved, and opens and folds them when asked', async () => {
     service({ get: () => answer(200, SAVED) })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)

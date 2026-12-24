@@ -62,8 +62,9 @@ const FAILURE_SENTENCES: Record<NonNullable<SavedModelKeyBody['failure']>, strin
  * read from the input only when it is sent and is never kept in the browser:
  * not in state and not in storage. After a save the form leaves the page,
  * taking the key with it; removing the saved key empties a form that stays.
- * The steps to a key open when none is saved and fold once one is, unless focus
- * is in them: whoever is reading them keeps both.
+ * The steps to a key open when scoring waits for the person to save one: none
+ * is saved, or the saved one cannot be used or stopped working. They fold once
+ * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
  * `onChange` hears of each key saved or removed, which can change what the
  * interview is missing.
@@ -111,8 +112,8 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
       setProblem(READ_FAILED)
     } else {
       setSaved(read === 'none' ? 'none' : read.saved)
-      // Finding a key leaves the steps as they are, open if they are being read.
-      if (read === 'none') {
+      // A working key leaves the steps as they are, open if they are being read.
+      if (read === 'none' || !read.saved.usable || read.saved.failure !== null) {
         setGuideOpen(true)
       }
     }
