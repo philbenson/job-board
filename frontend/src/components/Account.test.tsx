@@ -463,6 +463,10 @@ describe('Account', () => {
     render(<Account />)
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(screen.getByLabelText("Your resume's text")).toBeInTheDocument()
+    // A change whose answer never comes has the page ask how the lead stands.
+    fireEvent.click(screen.getByRole('button', { name: /^Star Platform Lead/ }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(asked(service)).toContain('PUT /api/stars/1')
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete my data' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything: your data' }))
