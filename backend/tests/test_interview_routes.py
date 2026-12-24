@@ -1082,7 +1082,9 @@ async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_
         for table in ("interviews", "profiles", *SAVER_TABLES)
     }
     assert set(left.values()) == {0}, left
-    assert [record.getMessage() for record in caplog.records if record.levelname != "INFO"] == [
+    # psycopg now and then adds a warning of its own, closing a pipeline the refusal has ended.
+    ours = [record for record in caplog.records if record.name.startswith(LOGGER_NAME)]
+    assert [record.getMessage() for record in ours if record.levelname != "INFO"] == [
         f"person {person}: the interview's run lost its claim and stopped: "
         "another run took it over, or the interview was deleted"
     ]
