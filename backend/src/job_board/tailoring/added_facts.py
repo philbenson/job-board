@@ -7,8 +7,9 @@ line, the lines of their resume it says it rests on and whether that resume is i
 and nothing else: not the posting, not their profile, not the rest of the resume.
 
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
-word of a title, a rank or a degree; or a no. It refuses one that leaves out what its source
-says less with: the "assistant" of a title, or the "helped" and "learning" before a claim.
+word of a title, a rank or a degree; or a no. It refuses one in which two things the source
+counts change numbers, and one that leaves out what its source says less with: the
+"assistant" of a title, or the "helped" and "learning" before a claim.
 What it cannot read it does not trust: in another language than English a line may use only
 the words of its source, and a line with a link, an address or a telephone number stands
 only as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
@@ -16,8 +17,9 @@ only as a whole copy. When in doubt it refuses, and the person's own words are s
 **What it cannot catch.** It compares words and does not understand them. So it lets
 through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
 stronger; a name written in small letters that no list here has; two true facts of the source
-joined into a false one; and what else a line leaves out. Only the person can tell those,
-which is why the page asks them to read each line against their own.
+joined into a false one, or its number given to something it does not count; and what else a
+line leaves out. Only the person can tell those, which is why the page asks them to read each
+line against their own.
 ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
 """
 
@@ -26,7 +28,7 @@ from typing import Literal
 
 from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.languages import english_over_others
-from job_board.tailoring.quantities import Quantity, quantities
+from job_board.tailoring.quantities import Quantity, counted, quantities
 from job_board.tailoring.ranks import raises_a_title, titles_of
 from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.word_lists import (
@@ -73,7 +75,7 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return "contact"
     source = _Source(own)
     said, rest = quantities(line)
-    if not said <= source.may_be_said:
+    if not said <= source.may_be_said or source.counts_otherwise(line):
         return "number"
     rest = written_out(rest)
     named = words_of(rest)
@@ -111,10 +113,18 @@ class _Source:
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
         self._stems = stems_of(words)
+        self._counted = counted("\n\n".join(unbroken(own)))
         said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
         if says_a_no(self.plain):
             said.add(Quantity("0"))  # "no downtime" is "zero downtime"
         self.may_be_said = {weaker for quantity in said for weaker in quantity.and_weaker()}
+
+    def counts_otherwise(self, line: str) -> bool:
+        """Whether the line gives a thing the number that the text gives to another."""
+        return any(
+            word in self._counted and not numbers <= self._counted[word]
+            for word, numbers in counted(line).items()
+        )
 
     def holds(self, word: str) -> bool:
         return any(holds(reading, word) for reading in self._folded)

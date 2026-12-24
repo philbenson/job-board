@@ -112,6 +112,15 @@
 99 TOOLS: GO, EXCEL
 100 2 m\u0131ll\u0131on users, da\u0131ly, on s\u0131x of mult\u0131ple teams
 101 Assisted the VP with a trade fair
+102 Led a team of 8 engineers and 3 designers
+103 Six years of Java and two years of Kotlin
+104 Hired 4 senior analysts and 2 product managers
+105 Doubled sales and tripled signups
+106 Size of the team: 8
+107 Engineers mentored: 3
+108 Senior Engineer 2019\u20132021 Lead Engineer 2021\u20132023
+109 Swift: 6 years, Dart: 2 years
+110 Five years in payments and two years in logistics, with four junior backend engineers and six clerks
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -255,6 +264,29 @@
 100 | stands | Two million users on multiple teams
 100 | number | 3 million users on six teams
 100 | stands | Users of six teams
+102 | number | Led a team of 3 engineers and 8 designers
+102 | number | Led three engineers
+102 | number | Led an 8-designer team
+102 | stands | Led 8 engineers and 3 designers
+102 | stands | Led three designers and eight engineers
+102 | stands | Led an 8-engineer team, and 3 designers
+103 | number | Two years of Java and six years of Kotlin
+103 | number | Two years' experience with Java
+103 | stands | Six years of Java, two years of Kotlin
+104 | number | Hired 2 senior analysts
+104 | number | Hired 2 analysts and 4 managers
+104 | stands | Hired 4 analysts and 2 managers
+105 | number | Doubled signups
+105 | stands | Tripled signups and doubled sales
+8 13 | stands | Led eight engineers, and mentored two engineers
+106 107 | stands | Mentored 3 engineers
+108 | stands | 2021\u20132023 Lead Engineer
+102 | number | Led 8 engineers, then 3 engineers
+102 | number | 3 Engineers
+110 | number | Two years in payments
+110 | number | Six backend engineers
+110 | number | Six engineers
+110 | stands | Four engineers, and five years in payments
 
 == Dates
 7 | stands | Mill Cove, 03/2019 to 06/2023
@@ -529,6 +561,9 @@
 10 | limit | Moved 14 services to Kubernetes, alone, with no help.
 93 | limit | Equipo: treinta personas
 8 | limit | Rebuilt the scheduling service in excel.
+10 | limit | Moved 14 regions to Kubernetes with no downtime.
+8 | limit | Led eight teams of engineers that rebuilt the harbour scheduling service in Go.
+109 | limit | Swift: 2 years, Dart: 6 years
 
 == A resume in English that is titles and skills alone
 1 Software Engineer

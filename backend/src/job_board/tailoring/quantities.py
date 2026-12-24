@@ -14,7 +14,8 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from job_board.plain_words import plain
-from job_board.tailoring.word_lists import separate
+from job_board.tailoring.word_lists import SAID_ANYWHERE, separate
+from job_board.tailoring.wording import stem, stretches
 
 NOW = "now"
 
@@ -186,6 +187,7 @@ _BOUNDS = {
 
 _DATE = re.compile(r"\d{4}m\d\d(?:d\d\d)?")  # how a month of a year, or a day of one, is kept
 _YEAR = r"(?:19|20)\d\d"
+_A_YEAR = re.compile(rf"{_DATE.pattern}|{_YEAR}")
 _MONEY = "$\u00a2-\u00a5\u20a0-\u20bf"
 
 
@@ -259,6 +261,11 @@ _WORD_FOR_TIME = re.compile(
     re.I,
 )
 
+# What stands between a length of time and what filled it: "two years' experience with Java".
+_OF_THAT_TIME = re.compile(r"'?(?: (?:experience|in|of|with)\b)*")
+_NEXT_WORD = re.compile(r"[ -]([A-Za-z][\w']*)")
+_WORDS_COUNTED = 3  # "two junior backend engineers": further on, a word is of something else
+
 
 def quantities(text: str) -> tuple[set[Quantity], str]:
     """What the text says in numbers, and the rest of it, as plain text with its capitals."""
@@ -289,6 +296,30 @@ def quantities(text: str) -> tuple[set[Quantity], str]:
         for word in (_SAID_WITHOUT_A_NUMBER[spelling.casefold()],)
     )
     return said, rest
+
+
+def counted(text: str) -> dict[str, set[str]]:
+    """Each thing the text counts, by the stem of its word, and every number it is given.
+
+    In "8 senior engineers and 3 designers" the words straight after a number are counted by
+    it, up to a small word or a mark. A year counts nothing, whatever stands after it.
+    """
+    numbers: dict[str, set[str]] = {}
+    for stretch in stretches(text):
+        stretch = _in_digits(stretch)
+        for one in _ONE.finditer(stretch):
+            if _A_YEAR.fullmatch(one["value"]):
+                continue
+            at = one.end()
+            if one["unit"] and (of_that_time := _OF_THAT_TIME.match(stretch, at)):
+                at = of_that_time.end()
+            for _ in range(_WORDS_COUNTED):
+                word = _NEXT_WORD.match(stretch, at)
+                if word is None or word[1].casefold() in SAID_ANYWHERE:
+                    break
+                numbers.setdefault(stem(word[1].casefold()), set()).add(_value(one))
+                at = word.end()
+    return numbers
 
 
 def _joined(before: str, between: str) -> bool:
