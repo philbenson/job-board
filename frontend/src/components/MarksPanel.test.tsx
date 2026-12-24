@@ -293,6 +293,32 @@ describe('MarksPanel', () => {
     expect(screen.queryByText(/We could not tell/)).not.toBeInTheDocument()
   })
 
+  it('says how a job is marked now, and never that it was undone, when it has another mark', async () => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const applied = { ...job(1), updates: [updateWith()] }
+    const api = service([applied, job(2)])
+    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    await screen.findByText('Showing 2 of 2.')
+    await user.click(undoOf('Job 1'))
+    // Undone and marked again in another tab.
+    api.remove(1)
+    api.add({ ...job(1), marked_at: '2026-12-20T12:00:00Z', reason: 'New.' })
+    api.fail()
+
+    await user.click(screen.getByRole('button', { name: /^Undo it/ }))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Job 1, Ottermere Example, Remote: This job has another mark now: you applied to it\.$/,
+    )
+    // As it is marked now, with nothing asked about the updates that went.
+    expect(screen.getByText('Your reason: New.')).toBeInTheDocument()
+    expect(undoOf('Job 1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+    expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
   it('still says an undo is not known to be made while the job keeps that mark', async () => {
     const user = userEvent.setup()
     const api = service(numbered(2))

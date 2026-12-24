@@ -670,7 +670,9 @@ describe('LeadsPanel', () => {
 })
 
 describe('marking a lead', () => {
-  const WHY = { name: 'Why pass? (optional)' }
+  const REASON_NOT_SAVED =
+  'You already passed on this job, and the reason you just typed was not saved.'
+const WHY = { name: 'Why pass? (optional)' }
   const ON_PLATFORM = 'Platform Lead, Example Co, Remote'
   const APPLIED = 'You applied to this job. It leaves this list when the list next loads.'
   const PASSED = 'You passed on this job. It leaves this list when the list next loads.'
@@ -940,15 +942,12 @@ describe('marking a lead', () => {
     expect(onMarked).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    ['as the service keeps it', 'Zoë’s old team.', true],
-    ['with none', null, false],
-    ['with another', 'Too junior.', false],
-  ])('takes a pass that stands %s for the one it sent only if it holds the reason', async (_, kept, saved) => {
+  it('takes a pass that stands for the one it sent when it holds the reason as the service keeps it', async () => {
     const user = userEvent.setup()
+    const reason = 'Zoë’s old team.'
     marksService(
       () => marksAnswer(500, { detail: 'down' }),
-      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind: 'passed', reason: kept }) }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind: 'passed', reason }) }),
     )
     render(<LeadsPanel />)
     await shownLeads()
@@ -959,8 +958,87 @@ describe('marking a lead', () => {
     await user.click(button(`Pass on ${ON_PLATFORM}`))
     await settle()
 
+    expect((await shownLeads())[0]).toHaveTextContent(PASSED)
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    expect(screen.queryByText(REASON_NOT_SAVED)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a pass with no reason', 'passed', null, 'Too far', PASSED, REASON_NOT_SAVED],
+    ['a pass with another reason', 'passed', 'Too junior.', 'Too far', PASSED, REASON_NOT_SAVED],
+    ['a pass without what cannot be seen', 'passed', 'Too far', 'Too far\u200b', PASSED, REASON_NOT_SAVED],
+    [
+      'an application',
+      'applied',
+      null,
+      'Too far',
+      APPLIED,
+      'That was not saved: you already marked this job as applied.',
+    ],
+  ] as const)('shows %s that stands in place of the pass sent, and keeps the reason typed', async (_, kind, reason, typed, marked, said) => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind, reason }) }),
+      undoneAnswer,
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await user.type(screen.getByRole('textbox', WHY), typed)
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await settle()
+
     const [first] = await shownLeads()
-    expect(first).toHaveTextContent(saved ? PASSED : 'That is not saved yet. Try again.')
+    expect(first).toHaveTextContent(marked)
+    expect(first).toHaveTextContent(said)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.queryByRole('textbox', WHY)).not.toBeInTheDocument()
+    const undo = screen.getByRole('button', { name: /^Undo/ })
+    expect(undo).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+
+    await user.click(undo)
+    await settle()
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    expect(screen.getByRole('textbox', WHY)).toHaveValue(typed)
+  })
+
+  it.each([
+    ['made again as the other kind', { kind: 'passed', marked_at: '2026-12-20T12:00:00Z' }, PASSED, 'passed on it'],
+    ["made on another board's posting", { kind: 'applied', posting_id: 31 }, APPLIED, 'applied to it'],
+  ] as const)('shows the mark a job has that is not the one undone, %s, and never calls it undone', async (_, other, shown, how) => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const mark = markWith({ lead: PLATFORM_LEAD, ...other })
+    const { asked } = marksService(
+      () => marked(),
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standingAnswer({ mark }),
+      undoneAnswer,
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(shown)
+    expect(first).toHaveTextContent(`This job has another mark now: you ${how}.`)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    const undo = screen.getByRole('button', { name: /^Undo/ })
+    expect(undo).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
+
+    await user.click(undo)
+    await settle()
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: `/api/marks/${mark.posting_id}` })
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
   })
 
   it('gives the change five seconds to answer, and then how the lead stands as long again', async () => {

@@ -74,7 +74,8 @@ function postingId(mark: Mark): number {
  * question is asked again with the number it gives. An undo whose answer was
  * lost is looked up first, by `useLeadChanges`, and then goes as if answered;
  * one that was not made, or of which that cannot be told, is said beside its job
- * for as long as the list shows that same mark on it.
+ * for as long as the list shows that same mark on it. When the job is found to
+ * have another mark by then, that is said, and the list is read again.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -150,6 +151,14 @@ export function MarksPanel({
       setNotUndone({ mark, text: outcome.notMade })
       // It may have gone all the same, or go yet: Show more would then miss one.
       changed()
+      onUndone()
+      return
+    }
+    if (outcome !== 'undone' && 'marked' in outcome) {
+      // Said in the line that stays: a job marked as the other kind leaves this list.
+      // A question about the mark that went goes with the list that showed it.
+      setStatus(`${spokenPosting(mark.lead)}: ${outcome.refused}`)
+      refresh()
       onUndone()
       return
     }

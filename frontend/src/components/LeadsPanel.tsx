@@ -8,7 +8,7 @@ import {
   readLeads,
 } from '../api/leads.ts'
 import type { Mark, MarkToMake } from '../api/marks.ts'
-import { LeadActions } from './LeadActions.tsx'
+import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
@@ -96,8 +96,9 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * change whose answer
  * was lost is looked up first, by `useLeadChanges`, and then shown as any other
  * if it was made; if it was not, or that cannot be told, the list on show is
- * not read on from, since the change may still be made. A mark of the other
- * kind found so is shown as the lead's, with a sentence that says it.
+ * not read on from, since the change may still be made. A mark found so that is
+ * not as asked, or not the one undone, is shown as the lead's, with a sentence
+ * that says it.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -224,32 +225,32 @@ export function LeadsPanel({
     }
   }
 
-  async function mark(lead: ListedLead, toMake: MarkToMake): Promise<boolean> {
+  async function mark(lead: ListedLead, toMake: MarkToMake): Promise<MarkShown> {
     const id = lead.posting_id
     startChange()
     const made = await changing.mark(id, toMake)
     if (made === null) {
-      return false
+      return 'unmarked'
     }
     if ('notMade' in made) {
       notKnownMade(lead, 'marked', made)
-      return false
+      return 'unmarked'
     }
     if ('marked' in made) {
       showChange(id, made.marked, () => {
         notChanged(lead, 'marked', made.refused)
       })
-      return true
+      return 'otherwise'
     }
     if ('refused' in made) {
       notChanged(lead, 'marked', made.refused)
       onMarked()
-      return false
+      return 'unmarked'
     }
     showChange(id, made.mark, () => {
       setStatus(MARKED)
     })
-    return true
+    return 'as-asked'
   }
 
   // The mark may name another board's posting of the job than the one shown.
@@ -262,6 +263,10 @@ export function LeadsPanel({
       })
     } else if (undone !== null && 'notMade' in undone) {
       notKnownMade(lead, 'unmarked', undone)
+    } else if (undone !== null && 'marked' in undone) {
+      showChange(lead.posting_id, undone.marked, () => {
+        notChanged(lead, 'unmarked', undone.refused)
+      })
     } else if (undone !== null) {
       // It has updates this list does not show: the marks below do, once read.
       notChanged(lead, 'unmarked', undone.refused)

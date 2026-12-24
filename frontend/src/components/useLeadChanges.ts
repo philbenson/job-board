@@ -12,7 +12,7 @@ import { type Looked, useMarking } from './useMarking.ts'
  */
 export type NotMade = { notMade: string; gone: string }
 
-/** The job holds a mark of the other kind, made elsewhere, so this one was not saved. */
+/** The job holds a mark that is not as asked, with what to say of it. */
 export type OtherMark = { refused: string; marked: Mark }
 
 // The service's own refusal says to undo that mark first; here the lead shows
@@ -20,6 +20,14 @@ export type OtherMark = { refused: string; marked: Mark }
 const OTHER_KIND: Record<MarkKind, string> = {
   applied: 'That was not saved: you already marked this job as applied.',
   passed: 'That was not saved: you already passed on this job.',
+}
+
+const REASON_NOT_SAVED =
+  'You already passed on this job, and the reason you just typed was not saved.'
+
+const ANOTHER_MARK: Record<MarkKind, string> = {
+  applied: 'This job has another mark now: you applied to it.',
+  passed: 'This job has another mark now: you passed on it.',
 }
 
 // Where a job is if the mark on it stands, and is not if it does not.
@@ -32,8 +40,10 @@ const LOOK_AMONG: Record<MarkKind, string> = {
  * The changes of a lead that can be sent again with no harm: a mark, its undo
  * and a star, one at a time, for every panel that offers them. Each resolves
  * to what the service answered or, when its answer was lost, to what that
- * answer would have been, by how the lead then stands; to `notMade` when it was
- * not made or that cannot be told; and to null when there is nothing to say.
+ * answer would have been, by how the lead then stands; to `marked` when the job
+ * holds another mark than the one asked for, or than the one undone; to `notMade`
+ * when it was not made or that cannot be told; and to null when there is nothing
+ * to say.
  * `held` and `ask` are those of `useMarking`.
  */
 export function useLeadChanges() {
@@ -112,9 +122,11 @@ function markStands({ mark }: Standing, toMake: MarkToMake): { mark: Mark } | Ot
     return { refused: OTHER_KIND[mark.kind], marked: mark }
   }
   // A pass there already, as from another tab, took the reason given now only
-  // if it holds it. The service keeps one trimmed and in this form of Unicode.
+  // if it holds it. The service keeps one trimmed and in this form of Unicode,
+  // and drops more that cannot be seen than this does: then the reason is called
+  // not saved though it was, and the pass is shown with the one it has.
   const reason = 'reason' in toMake ? toMake.reason?.trim().normalize('NFC') : undefined
-  return !reason || mark.reason === reason ? { mark } : null
+  return !reason || mark.reason === reason ? { mark } : { refused: REASON_NOT_SAVED, marked: mark }
 }
 
 /** Whether two reads of a job's mark are of one mark, and not of one made after its undo. */
@@ -126,10 +138,12 @@ function undoStands(
   { mark }: Standing,
   undone: Mark,
   told: number,
-): 'undone' | { refused: string; updates: number } | null {
-  // One made since is another mark, which this undo did not ask about.
-  if (mark === null || !isSameMark(mark, undone)) {
+): 'undone' | OtherMark | { refused: string; updates: number } | null {
+  if (mark === null) {
     return 'undone'
+  }
+  if (!isSameMark(mark, undone)) {
+    return { refused: ANOTHER_MARK[mark.kind], marked: mark }
   }
   const updates = mark.updates.length
   return updates > told ? { refused: wouldLose(updates), updates } : null
