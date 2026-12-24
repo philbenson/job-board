@@ -1,9 +1,9 @@
 """The interview's runs: each a task of the service's own, holding the interview's claim.
 
 Invariant: every run ends with its claim released, recording why it failed
-when it did, or abandoned to staleness when the process dies. A run whose
-claim another run took over releases nothing, so it never writes over that
-run's claim.
+when it did, or abandoned to staleness when the process dies. A run that lost
+its claim, to another run or with an interview that was deleted, releases
+nothing: it never writes over the other run's claim, and it has not failed.
 
 Invariant: a run that finished or failed leaves its thread one saved step,
 the last, pruned while it still holds the claim, so each later request reads
@@ -129,6 +129,22 @@ def _failed(turn: Turn, code: InterviewFailure, reason: str | None = None) -> In
     return code
 
 
+def _lost_its_claim(turn: Turn) -> None:
+    logger.warning(
+        "person %d: the interview's run lost its claim and stopped: "
+        "another run took it over, or the interview was deleted",
+        turn.person_id,
+    )
+
+
+async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
+    """Whether the claim is known to be gone; False when the database will not say."""
+    try:
+        return not await renew_claim(services.sessionmaker, turn.person_id, turn.run_id)
+    except Exception:
+        return False  # the failure that led here is the one to record
+
+
 async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
     try:
         key = open_sealed(
@@ -182,22 +198,24 @@ async def run_interview(services: RunServices, turn: Turn) -> None:
     It raises only when cancelled, after recording the run as interrupted.
     """
     failure: InterviewFailure | None = None
-    ended = False  # finished or failed, rather than cut off or taken over
+    ended = False  # finished or failed, rather than cut off or stopped by a lost claim
     try:
         failure = await _run(services, turn)
         ended = True
     except LostClaim:
-        logger.warning(
-            "person %d: the interview's run lost its claim to another run and stopped",
-            turn.person_id,
-        )
+        _lost_its_claim(turn)
     except asyncio.CancelledError:
         failure = "interrupted"
         logger.warning("person %d: the interview's run was cut off by shutdown", turn.person_id)
         raise
     except Exception as error:
-        failure = _failed(turn, "unexpected", f"unexpected: {type(error).__name__}")
-        ended = True
+        # Between two renewals a deletion shows as a write the database refuses,
+        # since every row of an interview goes with it and with its person.
+        if await _has_lost_its_claim(services, turn):
+            _lost_its_claim(turn)
+        else:
+            failure = _failed(turn, "unexpected", f"unexpected: {type(error).__name__}")
+            ended = True
     finally:
         try:
             if ended:

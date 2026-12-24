@@ -5,6 +5,7 @@ test starts from empty tables in this module's own database, since a batch
 reads every open posting.
 """
 
+import asyncio
 import base64
 import json
 import logging
@@ -30,9 +31,11 @@ from canned_anthropic import (
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
+from resume_service import run as sql
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from waiting_sessions import until_waiting
 
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
@@ -255,10 +258,14 @@ async def failure_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool
 
 
 class Fake:
-    """A model factory whose models answer from ``replies`` in turn, the last one again."""
+    """A model factory whose models answer from ``replies`` in turn, the last one again.
 
-    def __init__(self, *replies: object) -> None:
+    ``meanwhile`` happens each time with a request out, before its reply comes.
+    """
+
+    def __init__(self, *replies: object, meanwhile: Callable[[], None] = lambda: None) -> None:
         self.replies = list(replies)
+        self.meanwhile = meanwhile
         self.keys: list[str] = []
         self.calls = 0
 
@@ -267,6 +274,7 @@ class Fake:
 
         async def answer(messages: LanguageModelInput) -> object:
             self.calls += 1
+            self.meanwhile()
             reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
             if isinstance(reply, BaseException):
                 raise reply
@@ -291,6 +299,15 @@ def status_error(status: int) -> anthropic.APIStatusError:
 
 def connection_error(kind: type[anthropic.APIConnectionError]) -> anthropic.APIConnectionError:
     return kind(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+
+
+def deletes(database_url: str, person: int) -> Callable[[], None]:
+    """Everything kept of the person goes, as when they delete it from the page."""
+
+    def delete() -> None:
+        sql(database_url, "DELETE FROM people WHERE id = :person", person=person)
+
+    return delete
 
 
 async def run(engine: AsyncEngine, person: int, factory: ModelFactory) -> BatchResult:
@@ -1252,6 +1269,74 @@ async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: As
     result = await run(engine, person, removed_while_asked)
     assert result == BatchResult(person, 0, 0, "stopped", "timed-out")
     assert len(asked) == 1
+
+
+# A person deleted while their batch runs
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        GOOD,
+        UNREADABLE,
+        status_error(400),
+        status_error(401),
+        connection_error(anthropic.APITimeoutError),
+        connection_error(anthropic.APIConnectionError),
+    ],
+    ids=["rated", "unreadable", "posting-refused", "key-refused", "no-answer", "connection-lost"],
+)
+async def test_a_person_deleted_while_the_model_answers_ends_their_batch_and_fails_nothing(
+    engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture, reply: object
+) -> None:
+    person = await add_person(engine)
+    other = await add_person(engine)
+    await add_postings(engine, 3)
+    fake = Fake(reply, meanwhile=deletes(module_database_url, person))
+
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    result = await run(engine, person, fake)
+
+    assert (result.end, result.reason, result.failed) == ("person gone", None, False)
+    assert (result.rated, result.unreadable) == (0, 0)
+    assert fake.calls == 1  # nothing more is sent of a person who is gone
+    assert await scores_of(engine, person) == []
+    assert await failure_of(engine, other) == (None, False)
+    last = caplog.records[-1]
+    assert last.levelno == logging.INFO
+    assert last.getMessage().endswith("person gone")
+
+
+async def test_a_batch_that_meets_a_deletion_waits_for_it_and_blocks_nothing(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    # Picking a batch deletes the drops that no longer hold and adds the new
+    # ones. Were it to delete the first before it waits for the person's row,
+    # each would hold what the other waits for, and the database would end one.
+    person = await add_person(engine)
+    no_longer_dropped = await add_posting(engine)
+    await add_posting(engine, title="Software Engineer Intern")
+    sql(
+        module_database_url,
+        "INSERT INTO dropped_postings (person_id, posting_id, kind, word) "
+        "VALUES (:person, :posting, 'level', 'intern')",
+        person=person,
+        posting=no_longer_dropped,
+    )
+    fake = Fake(GOOD)
+    async with engine.connect() as deletion:
+        # Shorter than the second after which the database would end one of the two.
+        await deletion.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        await deletion.execute(
+            text("SELECT id FROM people WHERE id = :person FOR UPDATE"), {"person": person}
+        )
+        batch = asyncio.create_task(run(engine, person, fake))
+        await until_waiting(module_database_url, 1)
+        await deletion.execute(text("DELETE FROM people WHERE id = :person"), {"person": person})
+        await deletion.commit()
+
+    assert (await batch).end == "person gone"
+    assert fake.calls == 0
 
 
 # Each outcome, through the real model and a canned server

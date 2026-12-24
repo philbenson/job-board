@@ -61,7 +61,8 @@ class EmptyReply(Exception):
 
 
 class LostClaim(Exception):
-    """Another run took over this run's claim when it went stale, so this run must stop.
+    """This run no longer holds the interview, so it must stop.
 
-    It records no failure: the interview belongs to the run that took it over.
+    Another run took the claim over when it went stale, or the interview was
+    deleted. It records no failure: the interview is the other run's, or gone.
     """

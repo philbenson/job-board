@@ -17,6 +17,7 @@ from langchain_core.runnables import RunnableLambda
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from test_scoring_batch import GOOD, Fake, deletes
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.logging_setup import LOGGER_NAME
@@ -255,6 +256,14 @@ async def test_exits_zero_when_a_person_is_at_their_daily_limit(
     assert await _main_off_the_loop(never_built) == 0
     said = f"person {one_person_one_posting}: 0 rated, 0 unreadable, daily limit reached"
     assert said in caplog.messages
+
+
+async def test_exits_zero_when_a_person_is_deleted_while_their_batch_runs(
+    scoring_environment: pytest.MonkeyPatch, module_database_url: str, one_person_one_posting: int
+) -> None:
+    fake = Fake(GOOD, meanwhile=deletes(module_database_url, one_person_one_posting))
+    assert await _main_off_the_loop(fake) == 0
+    assert fake.calls == 1
 
 
 async def add_sealed_elsewhere(module_database_url: str, count: int) -> None:

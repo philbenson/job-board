@@ -7,6 +7,8 @@ ends well: above all a limit the person's key has just reached. A lost
 connection to Anthropic is both. Midway through a batch it is a passing fault
 and ends well; before Anthropic has answered about any posting it may be that
 no run can reach it, which nothing else would tell the operator, so it fails.
+A person whose data was deleted, before their message came or while it was
+worked on, ends the run well whatever else went wrong.
 
 A person may have several messages at once, since dispatch does not know what is
 already queued. No posting is recorded twice for it: a message that finds the

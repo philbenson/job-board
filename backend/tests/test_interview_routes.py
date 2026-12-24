@@ -35,7 +35,7 @@ from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 
 from job_board.app import create_app
 from job_board.interview import answers, graph, runs
-from job_board.interview.claims import STALE_AFTER, release_claim
+from job_board.interview.claims import STALE_AFTER, release_claim, renew_claim
 from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
 from job_board.interview.model import TIMEOUT_SECONDS
@@ -1037,6 +1037,55 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
     assert (interview["status"], interview["failure"]) == ("waiting", None)
     assert interview["entries"] == [said("interviewer", FIRST_QUESTION)]
     assert "lost its claim" in caplog.text
+
+
+# The run renews its claim five times in the turn below: around each of its two
+# model calls, and before the tool's save. Nought is before the run does anything.
+@pytest.mark.parametrize("renewals", range(6))
+async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_no_fault(
+    service: Service,
+    ready: Someone,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    renewals: int,
+) -> None:
+    person = ready.person_id()
+    counted = itertools.count(1)
+
+    async def delete_the_person() -> None:
+        # On a thread: it waits for the step the saver may be writing meanwhile on this loop.
+        await asyncio.to_thread(
+            run, ready.database_url, "DELETE FROM people WHERE id = :person", person=person
+        )
+
+    async def renewed_and_then_gone(*arguments: Any) -> bool:
+        held = await renew_claim(*arguments)
+        if next(counted) == renewals:
+            assert held
+            await delete_the_person()
+        return held
+
+    async def gone_first(*arguments: Any) -> Any:
+        await delete_the_person()
+        return await ran(*arguments)
+
+    ran = runs._run
+    monkeypatch.setattr(graph, "renew_claim", renewed_and_then_gone)
+    if renewals == 0:
+        monkeypatch.setattr(runs, "_run", gone_first)
+    service.script(calling(("save_pace", PACE), text="Saved."), AIMessage(NEXT_QUESTION))
+    await start(service, ready)
+    await service.settled()
+
+    left = {
+        table: run(ready.database_url, f"SELECT count(*) FROM {table}")[0][0]
+        for table in ("interviews", "profiles", *SAVER_TABLES)
+    }
+    assert set(left.values()) == {0}, left
+    assert [record.getMessage() for record in caplog.records if record.levelname != "INFO"] == [
+        f"person {person}: the interview's run lost its claim and stopped: "
+        "another run took it over, or the interview was deleted"
+    ]
 
 
 async def test_shutdown_with_a_run_in_flight_releases_its_claim_and_records_it_interrupted(
