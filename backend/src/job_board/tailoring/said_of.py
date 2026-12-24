@@ -1,0 +1,105 @@
+"""What the person's own text denies or holds back, and whether a line says it outright.
+
+"No experience with Rust" does not say that they know it, nor does "learning Rust", and
+"helped build the import service" does not say that they built it. What follows such a word,
+up to the end of its sentence, may be said again only with one of its kind before it, or not
+at all.
+"""
+
+import re
+from collections.abc import Iterator
+
+from job_board.tailoring.word_lists import (
+    EXPERIENCE,
+    HOLDS_BACK,
+    NEGATION,
+    NO_EXPERIENCE,
+    is_a_form_of_a_verb,
+)
+from job_board.tailoring.wording import shares, stems_of, stretches, words_of
+
+_NEGATION = re.compile(NEGATION, re.I)
+# "A codebase that had none" says it of what came before, and "none with Rust" of what follows.
+_NO = re.compile(rf"(?!none\b(?! (?:for|in|of|with)\b))(?:{NEGATION})", re.I)
+# "Rust: no experience", "Rust - none": said of what stands before the mark, up to the next.
+_NO_AFTER_A_LABEL = re.compile(rf"([^,;:|\n]+)(?::| -) *(?:{NO_EXPERIENCE})[^,;|\n]*", re.I)
+_EXPERIENCE = re.compile(EXPERIENCE, re.I)
+_HOLDS_BACK = re.compile(HOLDS_BACK, re.I)
+_AND = re.compile(r"\b(?:and|then) (?=(\w+))")
+
+
+def says_a_no(text: str) -> bool:
+    return _NEGATION.search(text) is not None
+
+
+def says_a_no_otherwise(line: str, own: str) -> bool:
+    """Whether the line says a no that its source does not, or says outright what that denies.
+
+    So a no may be left out with what it is said of, and never moved to another thing.
+    """
+    if says_a_no(line) and not says_a_no(own):
+        return True
+    denied = " ".join(_denied(own)).casefold()
+    stems = stems_of(words_of(denied))
+    outright = " ".join(_said_outright(line.casefold(), stems))
+    return any(shares(word, stems, denied) for word in words_of(outright))
+
+
+def _denied(own: str) -> Iterator[str]:
+    """What the text says no of: Rust in "no experience with Rust", and what is labelled so."""
+    for stretch in stretches(own):
+        yield from _NO_AFTER_A_LABEL.findall(stretch)
+        after = _NO.split(_NO_AFTER_A_LABEL.sub("", stretch), maxsplit=1)[1:]
+        for of in after:
+            rest = _EXPERIENCE.sub("", of)
+            yield rest if words_of(rest) else of
+
+
+def _said_outright(line: str, denied: set[str]) -> Iterator[str]:
+    """What the line says outside of its own no, which ends at a comma where it is another no."""
+    for stretch in stretches(line):
+        stretch = _NO_AFTER_A_LABEL.sub("", stretch)
+        found = _NO.search(stretch)
+        if found is None:
+            yield stretch
+            continue
+        yield stretch[: found.start()]
+        first, _, rest = stretch[found.end() :].partition(",")
+        if stems_of(words_of(first)).isdisjoint(denied):
+            yield rest
+
+
+def says_outright(line: str, own: str) -> bool:
+    """Whether the line says what its source holds back, with no word that holds it back.
+
+    Any of them stands for another: "Supported" for "Helped". What the source says outright in
+    another place as well is not held back.
+    """
+    if _HOLDS_BACK.search(line):
+        return False
+    said, held_back = "", ""
+    for before, after in _parted(own):
+        said += f" {before}"
+        held_back += f" {after}"
+    held = stems_of(words_of(held_back.casefold())) - stems_of(words_of(said.casefold()))
+    return not held.isdisjoint(stems_of(words_of(line.casefold())))
+
+
+def _parted(text: str) -> Iterator[tuple[str, str]]:
+    """What the text says outright, and what it holds back, sentence by sentence."""
+    for stretch in stretches(text):
+        found = _HOLDS_BACK.search(stretch)
+        if found is None:
+            yield stretch, ""
+            continue
+        end = _next_claim(stretch, found.end())
+        yield stretch[: found.start()] + " " + stretch[end:], stretch[found.end() : end]
+
+
+def _next_claim(stretch: str, start: int) -> int:
+    """Where the sentence goes on to another thing done: "helped the team and wrote its guide"."""
+    for found in _AND.finditer(stretch, start):
+        verb = found[1].casefold()
+        if is_a_form_of_a_verb(verb) and not verb.endswith("ing"):
+            return found.start()
+    return len(stretch)

@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResumeText,
+  MAX_RESUME_TEXT_LENGTH,
   RESUME_TEXT_TIMEOUT_MS,
   saveResumeText,
   type ReadState,
@@ -11,9 +12,6 @@ import {
 } from '../api/resumeText.ts'
 import { withToken } from '../api/withToken.ts'
 import { timeOf } from './timeOf.ts'
-
-// The backend holds the same cap and refuses past it.
-const MAX_RESUME_TEXT_LENGTH = 15_000
 
 const NOT_SET_UP = 'Resume storage is not set up on this service yet'
 const STORAGE_DOWN = 'Could not reach resume storage; try again later'

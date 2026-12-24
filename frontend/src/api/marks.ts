@@ -56,6 +56,7 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   marked_at: isDate,
   listed: isYesOrNo,
   has_brief: isYesOrNo,
+  has_resume: isYesOrNo,
   lead: isLead,
   updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }

@@ -198,7 +198,8 @@ PLANTS = {
     ),
     "lead_writings": (
         "INSERT INTO lead_writings (person_id, posting_id, kind, document, finished_at) "
-        "VALUES (:person, :posting, 'brief', jsonb_build_object('job', CAST(:tag AS text)), now())"
+        "VALUES (:person, :posting, 'resume', jsonb_build_object('edited', "
+        "CAST(:tag AS text)), now())"
     ),
     "interviews": "INSERT INTO interviews (person_id, thread_id) VALUES (:person, :tag)",
     "checkpoints": (

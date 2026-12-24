@@ -51,14 +51,14 @@ async function mount(leads: ListedLead[], end = written) {
       return Promise.resolve(Response.json({ leads: kept, total: kept.length }))
     },
   })
-  const onBriefEnded = vi.fn<() => void>()
-  const { rerender } = render(<LeadsPanel changes={0} onBriefEnded={onBriefEnded} />)
+  const onWritingEnded = vi.fn<() => void>()
+  const { rerender } = render(<LeadsPanel changes={0} onWritingEnded={onWritingEnded} />)
   await later(0)
   return {
     ...service,
-    onBriefEnded,
+    onWritingEnded,
     readAgain: async () => {
-      rerender(<LeadsPanel changes={1} onBriefEnded={onBriefEnded} />)
+      rerender(<LeadsPanel changes={1} onWritingEnded={onWritingEnded} />)
       await later(0)
     },
   }
@@ -110,7 +110,7 @@ describe('the briefs in the list of leads', () => {
   })
 
   it('keeps a brief being written below its lead once that is marked and when the list is read again, and says it is done', async () => {
-    const { onBriefEnded, readAgain } = await mount([HARBOUR])
+    const { onWritingEnded, readAgain } = await mount([HARBOUR])
     await press(`Write a brief about ${OF_HARBOUR}`)
     await press(/^Write it now/)
     await press(`I applied to ${OF_HARBOUR}`)
@@ -124,7 +124,7 @@ describe('the briefs in the list of leads', () => {
     expect(statusLine()).toHaveTextContent(
       `${OF_HARBOUR}: its brief is written, and is kept with the job.`,
     )
-    expect(onBriefEnded).toHaveBeenCalledOnce()
+    expect(onWritingEnded).toHaveBeenCalledOnce()
   })
 
   it('offers none on a lead just marked, which the list of jobs applied to does, until that is undone', async () => {

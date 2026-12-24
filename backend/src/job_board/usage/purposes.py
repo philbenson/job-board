@@ -3,7 +3,7 @@
 from typing import Literal, get_args
 
 # A new purpose needs a migration too, for the table's check constraint.
-Purpose = Literal["scoring", "interview", "questions", "briefs"]
+Purpose = Literal["scoring", "interview", "questions", "briefs", "resumes"]
 PURPOSES: tuple[Purpose, ...] = get_args(Purpose)
 
 

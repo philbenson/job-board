@@ -330,6 +330,7 @@ COUNTED_BY = {
     "interview/runs.py": "interview/graph.py",  # runs that graph
     "questions/runs.py": "questions/runs.py",
     "scoring/graph.py": "scoring/batch.py",  # one rating, for the batch that asked for it
+    "tailoring/runs.py": "tailoring/runs.py",
 }
 # The usual ways of asking one, each with something to ask it: a call that passes
 # nothing is something else, such as reading an upload's stream.

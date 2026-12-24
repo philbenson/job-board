@@ -218,8 +218,8 @@ async def questioned(who: Someone) -> dict[str, object]:
         return last
 
 
-async def briefed(who: Someone) -> dict[str, object]:
-    """What there is of a brief about their one lead, once its run has ended."""
+async def written(who: Someone, kind: str) -> dict[str, object]:
+    """What there is of a brief about their one lead, or a resume for it, once its run ended."""
     (row,) = run(
         who.database_url,
         "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, scored_at) "
@@ -227,7 +227,7 @@ async def briefed(who: Someone) -> dict[str, object]:
         "RETURNING posting_id",
         person=who.person_id(),
     )
-    path = f"/leads/{row.posting_id}/brief"
+    path = f"/leads/{row.posting_id}/{kind}"
     async with a_service(who.database_url) as (client, runs):
         assert (await client.post(path, headers=who.headers)).status_code == 202
         await runs.settle()
@@ -322,7 +322,7 @@ async def test_a_brief_is_written_by_the_keys_own_provider(other: Other, someone
     draft = Draft(job=["You would build it."], fits=[], gaps=[], questions=[], not_said=[])
     other.replies.append(AIMessage(draft.model_dump_json(), usage_metadata=METADATA))
 
-    found = await briefed(someone)
+    found = await written(someone, "brief")
 
     assert found["brief"] is not None
     assert (found["failure"], other.keys) == (None, [KEY])
@@ -331,12 +331,28 @@ async def test_a_brief_is_written_by_the_keys_own_provider(other: Other, someone
     assert counted_for(someone.database_url, someone.person_id()) == {("briefs", MODEL): ONE_CALL}
 
 
-async def test_a_key_its_own_provider_refuses_a_brief_is_marked(
+async def test_a_resume_is_tailored_by_the_keys_own_provider(
     other: Other, someone: Someone
+) -> None:
+    line = {"text": "Six years of Go", "rests_on": [1]}
+    draft = {"contact": [], "sections": [{"heading": "Skills", "lines": [line]}]}
+    other.replies.append(AIMessage(json.dumps(draft), usage_metadata=METADATA))
+
+    found = await written(someone, "resume")
+
+    assert found["resume"] is not None
+    assert (found["failure"], other.keys) == (None, [KEY])
+    assert other.loaded_in[0] is not threading.current_thread()
+    assert counted_for(someone.database_url, someone.person_id()) == {("resumes", MODEL): ONE_CALL}
+
+
+@pytest.mark.parametrize("kind", ["brief", "resume"])
+async def test_a_key_its_own_provider_refuses_a_brief_or_a_resume_is_marked(
+    other: Other, someone: Someone, kind: str
 ) -> None:
     other.replies.append(OtherRefused())
 
-    assert (await briefed(someone))["failure"] == "rejected"
+    assert (await written(someone, kind))["failure"] == "rejected"
     assert key_failure(someone) == "rejected"
 
 

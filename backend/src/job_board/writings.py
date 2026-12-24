@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, delete, func, insert, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
@@ -103,6 +103,38 @@ async def finish(
     return True
 
 
+def _last_written(
+    about: ColumnElement[bool],
+) -> Select[tuple[int, int, datetime, dict[str, Any] | None]]:
+    """The document that is read of a job, of those it has."""
+    return (
+        select(LeadWriting.id, LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document)
+        .where(about, LeadWriting.document.is_not(None))
+        .order_by(LeadWriting.id.desc())
+        .limit(1)
+    )
+
+
+async def held(
+    session: AsyncSession, kind: Writing, person_id: int, posting_id: int
+) -> Document | None:
+    """The document that stands about the posting's job, held until the transaction ends.
+
+    Whatever would change it, empty it or put another in its place waits until then. None
+    when there is none, and when another took its place while this waited for it.
+    """
+    last = _last_written(kind.about(person_id, posting_id)).with_for_update()
+    found = (await session.execute(last)).one_or_none()
+    return None if found is None else Document(*found)
+
+
+async def rewrite(session: AsyncSession, document: Document, content: dict[str, Any]) -> None:
+    """Puts this in the place of what is in the document, which ``held`` gave."""
+    await session.execute(
+        update(LeadWriting).where(LeadWriting.id == document.id).values(document=content)
+    )
+
+
 async def standing(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
 ) -> Standing:
@@ -125,16 +157,7 @@ async def standing(
     ).one_or_none()
     if last is None:
         return Standing(None, running=False, failure=None, last_asked=None)
-    written = (
-        await session.execute(
-            select(
-                LeadWriting.id, LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document
-            )
-            .where(about, LeadWriting.document.is_not(None))
-            .order_by(LeadWriting.id.desc())
-            .limit(1)
-        )
-    ).one_or_none()
+    written = (await session.execute(_last_written(about))).one_or_none()
     return Standing(
         None if written is None else Document(*written),
         running=last.unfinished and not last.died,

@@ -59,6 +59,7 @@ const PLATFORM_LEAD = {
   starred: false,
   quick_apply: false,
   has_brief: false,
+  has_resume: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -84,6 +85,7 @@ const STAFF_ENGINEER = {
   starred: false,
   quick_apply: null,
   has_brief: false,
+  has_resume: false,
 } satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -300,6 +302,7 @@ describe('LeadsPanel', () => {
       'Form unknown',
       'I applied Pass ☆ Star',
       'Write a brief',
+      'Tailor my resume',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })

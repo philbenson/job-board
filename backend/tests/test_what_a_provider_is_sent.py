@@ -61,6 +61,9 @@ from job_board.questions.asking import take_question
 from job_board.questions.model import question_model
 from job_board.scoring.batch import score_person
 from job_board.scoring.model import rating_model
+from job_board.tailoring.asking import take_resume
+from job_board.tailoring.model import tailoring_model
+from job_board.tailoring.runs import write_resume
 
 KEY = "an invented key"
 # What tells one computer, or one run on it, from another.
@@ -226,6 +229,30 @@ async def test_a_brief_about_a_lead(
             await write_brief(RunServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 1
         held_to_the_file("brief", received(server), provider=provider.code)
+    planted.remove()
+
+
+@each_provider
+async def test_a_resume_tailored_for_a_lead(
+    module_database_url: str, engine: AsyncEngine, canned: Canned
+) -> None:
+    provider = canned.provider
+    sessions = make_sessionmaker(engine)
+    planted = Planted(module_database_url)
+    for who in signed_up(module_database_url):
+        person = who.person_id()
+        sealed = seal(KEY, person, provider.code, service_key=SERVICE_KEY)
+        save_key(who, sealed=sealed, provider=provider.code)
+        save_resume_text(who)
+        lead = planted.posting(workplace="remote")
+        planted.score(Reader(person, who.headers), lead)
+        async with sessions() as session:
+            asked = await take_resume(session, person, lead)
+        with canned_server(canned.said("{}"), keeps_open=True) as server:
+            factory = partial(tailoring_model, provider, base_url=server.url)
+            await write_resume(RunServices(sessions, SERVICE_KEY, factory), asked)
+        assert len(server.received) == 1
+        held_to_the_file("tailored resume", received(server), provider=provider.code)
     planted.remove()
 
 

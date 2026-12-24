@@ -33,6 +33,8 @@ const COST_FIELDS: Record<keyof LikelyCosts, Check> = {
   longest_question: isCents,
   brief: isCents,
   longest_brief: isCents,
+  tailored_resume: isCents,
+  longest_tailored_resume: isCents,
   longest_day: isCents,
 }
 
@@ -57,6 +59,7 @@ const OFFERED_FIELDS: Record<keyof ModelProvidersBody, Check> = {
   ratings_a_day: isCount,
   questions_a_day: isCount,
   briefs_a_day: isCount,
+  tailored_resumes_a_day: isCount,
 }
 
 /** Whether a value is the code of a provider this page knows. */

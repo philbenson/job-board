@@ -30,6 +30,9 @@ from job_board.scoring.model import MAX_TOKENS as LONGEST_RATING_REPLY
 from job_board.scoring.model import Rating
 from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
+from job_board.tailoring.draft import Draft as ResumeDraft
+from job_board.tailoring.model import MAX_TOKENS as LONGEST_TAILORING_REPLY
+from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 
 # The opening of each request, which is the same from one to the next: the
 # instructions, with the form the reply is asked for in, or with the tools.
@@ -37,6 +40,7 @@ RATING_OPENING = len(RATING_INSTRUCTIONS) + len(json.dumps(Rating.model_json_sch
 INTERVIEW_OPENING = len(INTERVIEW_INSTRUCTIONS) + len(json.dumps(list(INTERVIEW_TOOLS)))
 QUESTION_OPENING = len(prompt.INSTRUCTIONS) + len(json.dumps(list(tools.TOOLS)))
 BRIEF_OPENING = len(BRIEF_INSTRUCTIONS) + len(json.dumps(Draft.model_json_schema()))
+TAILORING_OPENING = len(TAILORING_INSTRUCTIONS) + len(json.dumps(ResumeDraft.model_json_schema()))
 
 # A filled-in profile as a model is sent it, and one with every section as long as it can be.
 PROFILE_CHARACTERS = 1_600
@@ -65,14 +69,24 @@ _LONGEST_QUESTION = _Question(limits.MODEL_CALLS, limits.MAX_TEXT_READ, LONGEST_
 
 
 @dataclass(frozen=True)
-class _Brief:
-    read_characters: int  # the profile and the resume; the posting is counted at its longest
+class _Writing:
+    """Something written about one job, in one request."""
+
+    opening: int
+    read_characters: int  # what is the person's; the posting is counted at its longest
     reply_tokens: int
 
 
 # A guess at the reply: some 1,500 tokens of its own lines, and the thinking before them.
-_MOST_BRIEFS = _Brief(PROFILE_CHARACTERS + RESUME_CHARACTERS, reply_tokens=3_500)
-_LONGEST_BRIEF = _Brief(LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH, LONGEST_BRIEF_REPLY)
+_MOST_BRIEFS = _Writing(BRIEF_OPENING, PROFILE_CHARACTERS + RESUME_CHARACTERS, 3_500)
+_LONGEST_BRIEF = _Writing(
+    BRIEF_OPENING, LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH, LONGEST_BRIEF_REPLY
+)
+# A guess at the reply: most of the resume again, each line with where it is from, which is
+# some 3,000 tokens, and the thinking before them. The numbers its lines are sent with are
+# in neither: they come to a few hundred characters.
+_MOST_RESUMES = _Writing(TAILORING_OPENING, RESUME_CHARACTERS, 5_000)
+_LONGEST_RESUME = _Writing(TAILORING_OPENING, MAX_RESUME_TEXT_LENGTH, LONGEST_TAILORING_REPLY)
 
 
 @dataclass(frozen=True)
@@ -85,6 +99,8 @@ class Estimates:
     longest_question: Decimal
     brief: Decimal  # as most of them are
     longest_brief: Decimal
+    tailored_resume: Decimal  # as most of them are
+    longest_tailored_resume: Decimal
     # A day's ratings with English at its longest everywhere, and nothing read back.
     longest_day: Decimal
 
@@ -95,8 +111,10 @@ def estimates(provider: Provider) -> Estimates:
         interview=_interview(provider),
         question=_question(provider, _MOST_QUESTIONS),
         longest_question=_question(provider, _LONGEST_QUESTION),
-        brief=_brief(provider, _MOST_BRIEFS),
-        longest_brief=_brief(provider, _LONGEST_BRIEF),
+        brief=_writing(provider, _MOST_BRIEFS),
+        longest_brief=_writing(provider, _LONGEST_BRIEF),
+        tailored_resume=_writing(provider, _MOST_RESUMES),
+        longest_tailored_resume=_writing(provider, _LONGEST_RESUME),
         longest_day=_longest_day(provider),
     )
 
@@ -170,11 +188,11 @@ def _question(provider: Provider, asked: _Question) -> Decimal:
     )
 
 
-def _brief(provider: Provider, asked: _Brief) -> Decimal:
-    """One request, its opening counted as sent anew, since few briefs follow at once on another."""
+def _writing(provider: Provider, asked: _Writing) -> Decimal:
+    """One request, its opening counted as sent anew, since few follow at once on another."""
     return _cents(
         provider,
-        first=_tokens(provider, BRIEF_OPENING),
+        first=_tokens(provider, asked.opening),
         again=Decimal(0),
         rest=_tokens(provider, asked.read_characters + MAX_POSTING_TEXT_CHARACTERS),
         written=Decimal(asked.reply_tokens),

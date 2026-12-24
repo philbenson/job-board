@@ -11,18 +11,12 @@ may show one that was written again since. Nothing here logs a brief, and a refu
 quotes nothing of it.
 """
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.briefs.asking import (
-    BRIEFS,
-    BriefOfJob,
-    NoCheckedResume,
-    brief_of,
-    take_brief,
-)
+from job_board.briefs.asking import BRIEFS, BriefOfJob, brief_of, take_brief
 from job_board.briefs.limits import BRIEFS_A_DAY
 from job_board.briefs.runs import write_brief
 from job_board.database import get_session
@@ -30,7 +24,8 @@ from job_board.late_writes import DATA_DELETED
 from job_board.marks.routes import LARGEST_ID, NO_SUCH_LEAD, PostingId
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
-from job_board.on_request.refusals import Refusals, refused_as
+from job_board.on_request.checked_resume import NoCheckedResume
+from job_board.on_request.refusals import NOT_A_LEAD, Refusals, refused_as
 from job_board.on_request.runs import ChatModelFactory, RunServices
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.providers.named import ANY_NAME
@@ -47,9 +42,6 @@ REFUSALS = Refusals(
     "can. You can ask for the next in",
 )
 LATER_STANDS = "A newer brief about this job was written since, so nothing was thrown away"
-NOT_A_LEAD: dict[int | str, dict[str, Any]] = {
-    404: {"model": Refused, "description": "No such lead"}
-}
 
 router = APIRouter()
 

@@ -12,16 +12,13 @@ nothing was wrong with it.
 What a fit says was copied is not checked here (see ``job_board.briefs.brief``).
 """
 
-import json
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
-from langchain_core.exceptions import ModelRefusalError
-from langchain_core.messages import AIMessage
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
-from job_board.model_words import keepable
+from job_board.interview.failures import EmptyReply
+from job_board.on_request.replies import line_in, sent_in
 from job_board.providers.provider import Provider
 
 MAX_SENTENCES = 5  # on the job itself: what the work is, not the posting over again
@@ -53,11 +50,7 @@ class Gap(BaseModel):
 
 
 def _line(text: object) -> str | None:
-    """The text as one line that can be kept and shown, or None when it is not one."""
-    if not isinstance(text, str):
-        return None
-    line = " ".join(keepable(text).split())
-    return line if line and len(line) <= MAX_LINE_LENGTH else None
+    return line_in(text, longest=MAX_LINE_LENGTH)
 
 
 def _parts(form: type[BaseModel]) -> Callable[[object], dict[str, str] | None]:
@@ -142,21 +135,10 @@ def _unusable_fits(sent: object) -> int:
 
 
 def draft_in(provider: Provider, answer: dict[str, Any]) -> ReadDraft:
-    """The draft in a reply, or the reason there is none, raised.
-
-    Read from the reply's own text, whole: the client's parser mends JSON that ended
-    early, and would give half a brief for a whole one. What is raised never quotes it.
-    """
-    reply: AIMessage = answer["raw"]
-    ending = provider.ending(reply)
-    if ending == "declined" or isinstance(answer["parsing_error"], ModelRefusalError):
-        raise ModelDeclined
-    if ending == "cut-off":
-        raise ReplyCutOff
+    """The draft in a reply, or the reason there is none, raised. That never quotes the reply."""
+    sent = sent_in(provider, answer)
     try:
-        # By Python's own reader: pydantic's refuses a whole reply for half a surrogate pair.
-        sent = json.loads(reply.text)
         draft = Draft.model_validate(sent)
-    except ValueError:  # neither JSON nor, as pydantic says it, a brief
+    except ValueError:  # as pydantic says that it is no brief
         raise EmptyReply from None
     return ReadDraft(draft, _unusable_fits(sent.get("fits")))

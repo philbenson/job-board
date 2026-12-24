@@ -471,6 +471,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "starred": False,
             "quick_apply": None,
             "has_brief": False,
+            "has_resume": False,
         },
         {
             "posting_id": unnamed,
@@ -493,6 +494,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "starred": False,
             "quick_apply": None,
             "has_brief": False,
+            "has_resume": False,
         },
     ]
     assert body["total"] == 2

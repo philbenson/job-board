@@ -25,6 +25,7 @@ const PURPOSES: Record<Purpose, true> = {
   interview: true,
   questions: true,
   briefs: true,
+  resumes: true,
 }
 
 const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)

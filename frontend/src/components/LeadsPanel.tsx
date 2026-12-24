@@ -10,15 +10,17 @@ import {
 import type { Mark, MarkToMake } from '../api/marks.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
-import { LeadBrief } from './LeadBrief.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
+import { LeadWritings } from './LeadWritings.tsx'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
-import { joined, useBriefs } from './useBriefs.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
+import { useLeadWritings } from './useLeadWritings.ts'
 import { type Page, type PageRefs, usePages } from './usePages.ts'
+import type { Typing } from './useResumes.ts'
+import { joined } from './useWritings.ts'
 
 const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
@@ -102,8 +104,10 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * not read on from, since the change may still be made. A mark found so that is
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
  * that says it. `onAsk` hears of a lead the person wants to ask about, and
- * `onBriefEnded` of each brief asked for here that is written or was not.
- * `provider` is whose key is saved, which a brief names as the one it is asked of.
+ * `onWritingEnded` of each brief and tailored resume asked for here that is
+ * written or was not. `provider` is whose key is saved, which both name as the
+ * one they are asked of. `typing` holds what the person types over a tailored
+ * resume, for the list the lead goes to once it is marked to have it too.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -111,8 +115,9 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * searches or makes another change, or a list shows the lead as they wanted it.
  * Invariant: a sentence that says to press again stands beside a button that
  * would do what was asked, never one that would undo it, nor where there is none.
- * What came of a brief is said the same way, beside its lead or by the job's
- * name, by `useBriefs`: its lead may have left, or the brief been closed.
+ * What came of a brief or a tailored resume is said the same way, beside its
+ * lead or by the job's name, by `useWritings`: its lead may have left, or it been
+ * closed.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Retry stays on
@@ -127,13 +132,15 @@ export function LeadsPanel({
   provider = null,
   onMarked = () => {},
   onAsk,
-  onBriefEnded = () => {},
+  onWritingEnded = () => {},
+  typing,
 }: {
   changes?: number
   provider?: ModelProvider | null
   onMarked?: () => void
   onAsk?: (lead: ListedLead) => void
-  onBriefEnded?: () => void
+  onWritingEnded?: () => void
+  typing?: Typing
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
@@ -172,13 +179,18 @@ export function LeadsPanel({
     listShown,
   )
   const changing = useLeadChanges()
-  const briefs = useBriefs(shown?.items.map(postingId) ?? [], provider, onBriefEnded)
+  const writings = useLeadWritings(
+    shown?.items.map(postingId) ?? [],
+    provider,
+    onWritingEnded,
+    typing,
+  )
   const headingId = useId()
 
   function forgetSaid(): void {
     setStatus('')
     setFound(null)
-    briefs.forget()
+    writings.forget()
   }
 
   function find(query: LeadQuery): void {
@@ -218,7 +230,7 @@ export function LeadsPanel({
       setStatus(SAVING)
       setFound(null)
       setProblem(null)
-      briefs.forget()
+      writings.forget()
       beforeChange.current = latest.current
     }
   }
@@ -335,8 +347,8 @@ export function LeadsPanel({
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         Your leads
       </h2>
-      <p role="status">{joined(said, reading === null && briefs.said)}</p>
-      <p role="alert">{joined(readProblem, problemElsewhere, briefs.problem)}</p>
+      <p role="status">{joined(said, reading === null && writings.said)}</p>
+      <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
       {(failed === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
@@ -381,11 +393,13 @@ export function LeadsPanel({
                     })
                   }
                 />
-                {/* A lead just marked keeps the brief that was opened on it, which
-                    may be being written. Else the list it went to offers one. */}
-                {(!marks.has(lead.posting_id) || briefs.held.has(lead.posting_id)) && (
-                  <LeadBrief lead={lead} listed={lead.has_brief} under={level} briefs={briefs} />
-                )}
+                <LeadWritings
+                  lead={lead}
+                  listed={lead}
+                  under={level}
+                  writings={writings}
+                  onlyHeld={marks.has(lead.posting_id)}
+                />
               </>
             )}
           </LeadList>

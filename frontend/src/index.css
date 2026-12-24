@@ -47,8 +47,8 @@ h1 {
   font-size: 2rem;
 }
 
-/* The headings of a brief and its parts, which a browser would draw smaller
-   than the text under them. */
+/* The headings of a brief or a tailored resume, and of its parts, which a
+   browser would draw smaller than the text under them. */
 h5,
 h6 {
   font-size: 1em;
@@ -57,6 +57,15 @@ h6 {
 /* What was said in the interview, shown with its own line breaks. */
 .said {
   white-space: pre-wrap;
+}
+
+/* A box to write in is as wide as the page's text and starts on a line of its own.
+   Left to itself it is twenty letters wide and starts where its label's last line
+   ends. */
+textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 /* Numbered steps of several lines each, set apart so each is found again. */

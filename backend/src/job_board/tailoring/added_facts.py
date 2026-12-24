@@ -1,0 +1,211 @@
+"""What a line written for a tailored resume says that the person's own text does not.
+
+This is the rule the whole feature rests on: a tailored resume reorders, cuts and rewords,
+and never adds a fact. The model is told so too, but a model can be wrong, or be led by a
+posting, so nothing it writes is shown as a person's until this has read it. It knows a
+line, the lines of their resume it says it rests on and whether that resume is in English,
+and nothing else: not the posting, not their profile, not the rest of the resume.
+
+It refuses a line that holds, and its source does not, a number, amount or date; a name; a
+word of a title, a rank or a degree; or a no. It refuses one in which two things the source
+counts change numbers. And it refuses one that leaves out a word by which the source says
+less, or moves it to another thing: a no, the "assistant" of a title, or the "helped" or
+"learning" before a claim.
+What it cannot read it does not trust. A line of a resume that is not in English may use only
+the words of its source, and a line with a link, an address or a telephone number stands only
+as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
+
+**What it cannot catch.** It compares words and does not understand them. So it lets
+through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
+stronger; a name written in small letters that no list here has; two true facts of the source
+joined into a false one, or its number given to something it does not count; and what else a
+line leaves out. Only the person can tell those, which is why the page asks them to read each
+line against their own.
+``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
+"""
+
+import re
+from typing import Literal
+
+from job_board.plain_words import holds, on_one_line, plain, unbroken
+from job_board.tailoring.languages import english_over_others
+from job_board.tailoring.quantities import Quantity, counted, quantities
+from job_board.tailoring.ranks import raises_a_title, titles_of
+from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
+from job_board.tailoring.word_lists import (
+    ENDINGS_OF_A_NAME,
+    NAMES_WRITTEN_SMALL,
+    ORDINARY_WORDS_TOO,
+    TITLE_WORDS,
+    may_open_a_line,
+    may_open_a_part,
+)
+from job_board.tailoring.wording import (
+    WORD,
+    is_latin,
+    shares,
+    stems_of,
+    without_possession,
+    words_of,
+    written_out,
+)
+
+type Added = Literal["contact", "number", "unread", "title", "name", "negation", "claim", "nothing"]
+
+_ADDRESS = re.compile(
+    r"\S@\S|https?:|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|me|co|edu|gov|app|ai|info|uk|ca|de|fr)/\S"
+)
+_TELEPHONE = re.compile(r"(?<![\w.])\+?\(?\d(?:[ ().-]{0,3}\d){6,14}(?!\w)")
+_THOUSANDS = re.compile(r"\d{1,3}(?: \d{3})+")
+_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
+_OPENS_A_SENTENCE = re.compile(r"(?:^|[.!?\u3002\uff01\uff1f])[^\w.]*$")
+_OPENS_A_PART = re.compile(r"[:;|][^\w.]*$")  # as each of "Tools: Go; Python | Django" does
+_JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two names
+_HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
+
+
+def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
+    """What kind of thing the line says that ``own`` does not, or None when it may stand.
+
+    ``own`` is the text of the lines it rests on, as ``own_lines.text_of`` gives it, and
+    ``in_english`` what ``languages.is_in_english`` says of the whole resume they are from.
+    """
+    if _is_a_copy(line, own):
+        return None
+    if _holds_contact_details(line) or _holds_contact_details(own):
+        return "contact"
+    source = _Source(own)
+    said, rest = quantities(line)
+    if not said <= source.may_be_said or source.counts_otherwise(line):
+        return "number"
+    rest = written_out(rest)
+    named = words_of(rest)
+    words = [word.casefold() for word in named]
+    if any(not is_latin(word) and not source.holds(word) for word in words):
+        return "unread"
+    if any(word in TITLE_WORDS and word not in source.titles for word in titles_of(words)):
+        return "title"
+    if raises_a_title(rest, source.plain):
+        return "title"
+    if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
+        return "name"
+    asked = plain(_with_dashes(written_out(line)))
+    if says_a_no_otherwise(asked, source.plain):
+        return "negation"
+    if says_outright(asked, source.plain):
+        return "claim"
+    can_be_read = in_english and not _is_in_another_language(named, source)
+    if not can_be_read and any(not source.holds(word) for word in words):
+        return "unread"
+    if not said and not any(source.shares(word) for word in words):
+        return "nothing"
+    return None
+
+
+class _Source:
+    """The person's own text, read once for all that a line is asked."""
+
+    def __init__(self, own: str) -> None:
+        readings = unbroken(plain(written_out(own), keep_case=True))
+        self.with_capitals = [on_one_line(reading) for reading in readings]
+        self._folded = [reading.casefold() for reading in self.with_capitals]
+        self.plain = unbroken(plain(_with_dashes(written_out(own)), keep_case=True))[0]
+        self.words = [word for reading in self.with_capitals for word in words_of(reading)]
+        words = [word.casefold() for word in self.words]
+        self.titles = set(titles_of(words))
+        self._stems = stems_of(words)
+        self._counted = counted("\n\n".join(unbroken(own)))
+        said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
+        if says_a_no(self.plain):
+            said.add(Quantity("0"))  # "no downtime" is "zero downtime"
+        self.may_be_said = {weaker for quantity in said for weaker in quantity.and_weaker()}
+
+    def counts_otherwise(self, line: str) -> bool:
+        """Whether the line gives a thing the number that the text gives to another."""
+        return any(
+            word in self._counted and not numbers <= self._counted[word]
+            for word, numbers in counted(line).items()
+        )
+
+    def holds(self, word: str) -> bool:
+        return any(holds(reading, word) for reading in self._folded)
+
+    def shares(self, word: str) -> bool:
+        return any(shares(word, self._stems, reading) for reading in self._folded)
+
+    def names(self, word: str) -> bool:
+        """Whether the text has the word, as one or as several, for what the line says with it.
+
+        A word that is a plain one too is a name only with a capital, so a line that gives it one
+        needs it so in the text: neither "a window" nor "windows" is Windows.
+        """
+        forms = (word, word.removesuffix("s"), f"{word}s")
+        if word == word.casefold() or ORDINARY_WORDS_TOO.isdisjoint(map(str.casefold, forms)):
+            return any(self.holds(form.casefold()) for form in forms)
+        spellings = [spelling for form in forms for spelling in (form.capitalize(), form.upper())]
+        return any(holds(text, spelling) for text in self.with_capitals for spelling in spellings)
+
+
+def _with_dashes(text: str) -> str:
+    """The text with a long dash as a short one between spaces, since it parts two things."""
+    return re.sub("[\u2014\u2015]", " - ", text)
+
+
+def _is_a_copy(line: str, own: str) -> bool:
+    """Whether the line is one of the lines it rests on, or all of them, however laid out."""
+    copied = on_one_line(plain(line))
+    whole = [on_one_line(plain(text)) for text in (own, *own.splitlines())]
+    return copied != "" and copied in whole
+
+
+def _holds_contact_details(text: str) -> bool:
+    text = plain(text)
+    if _ADDRESS.search(text):
+        return True
+    return any(
+        not _THOUSANDS.fullmatch(number) and not _YEAR.search(number)
+        for number in _TELEPHONE.findall(text)
+    )
+
+
+def _words_in_place(text: str) -> list[tuple[str, str]]:
+    """Each word of the text, and what stands before it in the text."""
+    return [(without_possession(found[0]), text[: found.start()]) for found in WORD.finditer(text)]
+
+
+def _may_be_named(word: str, before: str, source: _Source) -> bool:
+    """Whether the word is no name, or one the person's own text has."""
+    small = word.casefold()
+    has_a_capital = word != small
+    if word == "I" or not (has_a_capital or small in NAMES_WRITTEN_SMALL or _HAS_A_SIGN.search(word)
+                           or any(map(str.isdigit, word))):  # fmt: skip
+        return True
+    if source.names(word):
+        return True
+    first, _, rest = word.partition("-")
+    if word[1:] == small[1:] and any(_opens(part, before) for part in (small, first.casefold())):
+        return True
+    if rest in ENDINGS_OF_A_NAME:
+        return _may_be_named(first, before, source)
+    joined = _JOINED_NAMES.split(word)
+    return len(joined) > 1 and all(_may_be_named(name, before, source) for name in joined)
+
+
+def _opens(word: str, before: str) -> bool:
+    """Whether a capital is the word's for where it stands, and does not make it a name.
+
+    A verb as it stands may be the name of a tool, and between the marks of a list it is read
+    as one: "Go; Drive; Launch".
+    """
+    if _OPENS_A_SENTENCE.search(before):
+        return may_open_a_line(word)
+    return _OPENS_A_PART.search(before) is not None and may_open_a_part(word)
+
+
+def _is_in_another_language(words: list[str], source: _Source) -> bool:
+    """Whether the small words of the line, or where it has none, of its source, are not English.
+
+    This is for a line of another language in a resume in English. With no such word in either
+    it is held to the rules for English.
+    """
+    return (english_over_others(words) or english_over_others(source.words)) < 0

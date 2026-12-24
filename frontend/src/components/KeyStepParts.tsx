@@ -68,6 +68,11 @@ export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: Rea
           in any 24 hours.
         </li>
         <li>
+          About {costText(costs.tailored_resume)} for most resumes tailored for a job, and about{' '}
+          {costText(costs.longest_tailored_resume)} for the longest. You can ask for{' '}
+          {offered.tailored_resumes_a_day} in any 24 hours.
+        </li>
+        <li>
           About {longestDayText(costs.longest_day)} for a day of scoring if your profile and every
           posting were as long as this app allows. It can be more: this app does not stop at an
           amount of money, {stops}.

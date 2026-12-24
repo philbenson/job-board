@@ -26,6 +26,7 @@ from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.store import open_store
 from job_board.resumes.text_reading import ResumeTextReader
 from job_board.settings import Settings
+from job_board.tailoring import routes as tailoring_routes
 from job_board.title_filters import routes as filter_routes
 from job_board.title_filters.preview_turns import PreviewTurns
 from job_board.usage import routes as usage_routes
@@ -104,5 +105,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(resume_text_routes.router)
     app.include_router(standing.router)
     app.include_router(stars.router)
+    app.include_router(tailoring_routes.router)
     app.include_router(usage_routes.router)
     return app

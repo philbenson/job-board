@@ -776,6 +776,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leads/{posting_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Resume
+         * @description The resume tailored for the job as it stands, and how many more they may ask for.
+         */
+        get: operations["read_resume_leads__posting_id__resume_get"];
+        put?: never;
+        /**
+         * Ask For Resume
+         * @description Has the person's resume tailored for the job, in place of the last one once it is.
+         *
+         *     The body names the one the page shows, which matters only when the person changed it.
+         */
+        post: operations["ask_for_resume_leads__posting_id__resume_post"];
+        /**
+         * Throw Away
+         * @description Throw away the resume named, for good; the same answer when it is gone already.
+         */
+        delete: operations["throw_away_leads__posting_id__resume_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leads/{posting_id}/resume/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Their Text
+         * @description Keep the person's own text of the resume named, or go back to what was written.
+         *
+         *     Nothing checks that text against their resume.
+         */
+        put: operations["save_their_text_leads__posting_id__resume_text_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage": {
         parameters: {
             query?: never;
@@ -834,12 +886,26 @@ export interface components {
             kind: "applied";
         };
         /**
+         * AsShown
+         * @description Which resume a page shows, and how often its person had changed it by then.
+         */
+        AsShown: {
+            /**
+             * Resume
+             * @description Its id.
+             */
+            resume: number;
+            /**
+             * Edits
+             * @description How often it was changed, as the page read it.
+             */
+            edits: number;
+        };
+        /**
          * BriefOfJob
          * @description What the person has of a brief about one job, and how many more they may ask for.
          */
         BriefOfJob: {
-            /** @description The last one written, until the next is. */
-            brief: components["schemas"]["WrittenBrief"] | null;
             /**
              * Running
              * @description Whether another is being written.
@@ -867,6 +933,8 @@ export interface components {
              * @description When the next may be asked for, while none is left.
              */
             next_at: string | null;
+            /** @description The last one written, until the next is. */
+            brief: components["schemas"]["WrittenBrief"] | null;
         };
         /**
          * CheckedFit
@@ -1273,6 +1341,16 @@ export interface components {
              */
             longest_brief: number;
             /**
+             * Tailored Resume
+             * @description US cents, an estimate, as most tailored resumes are.
+             */
+            tailored_resume: number;
+            /**
+             * Longest Tailored Resume
+             * @description US cents, an estimate.
+             */
+            longest_tailored_resume: number;
+            /**
              * Longest Day
              * @description US cents, an estimate of a day's ratings with everything at its longest.
              */
@@ -1420,6 +1498,11 @@ export interface components {
              * @description Whether the person has a brief about this job, or one is being written.
              */
             has_brief: boolean;
+            /**
+             * Has Resume
+             * @description Whether the person has a resume tailored for it, or one is being written.
+             */
+            has_resume: boolean;
         };
         /**
          * Mark
@@ -1450,6 +1533,11 @@ export interface components {
              * @description Whether the person has a brief about this job, or one is being written.
              */
             has_brief: boolean;
+            /**
+             * Has Resume
+             * @description Whether the person has a resume tailored for it, or one is being written.
+             */
+            has_resume: boolean;
             lead: components["schemas"]["Lead"];
             /**
              * Updates
@@ -1729,6 +1817,8 @@ export interface components {
             questions_a_day: number;
             /** Briefs A Day */
             briefs_a_day: number;
+            /** Tailored Resumes A Day */
+            tailored_resumes_a_day: number;
         };
         /** QuestionToAsk */
         QuestionToAsk: {
@@ -1766,6 +1856,41 @@ export interface components {
          */
         Resume: {
             resume: components["schemas"]["SavedResume"] | null;
+        };
+        /**
+         * ResumeOfJob
+         * @description What the person has of a resume cut for one job, and how many more they may ask for.
+         */
+        ResumeOfJob: {
+            /**
+             * Running
+             * @description Whether another is being written.
+             */
+            running: boolean;
+            /**
+             * Last Asked
+             * @description The number of the last one asked for, whatever became of it. A higher one than before says that another was asked for since.
+             */
+            last_asked: number | null;
+            /**
+             * Failure
+             * @description Why the last one asked for was not written; the one before it stays.
+             */
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            /**
+             * Left
+             * @description How many may still be asked for, of those in any 24 hours.
+             */
+            left: number;
+            /** A Day */
+            a_day: number;
+            /**
+             * Next At
+             * @description When the next may be asked for, while none is left.
+             */
+            next_at: string | null;
+            /** @description The last one written, until the next is. */
+            resume: components["schemas"]["WrittenResume"] | null;
         };
         /**
          * ResumeText
@@ -1885,6 +2010,37 @@ export interface components {
             starred: boolean;
         };
         /**
+         * TailoredLine
+         * @description One line, and what of the person's own it came from.
+         */
+        TailoredLine: {
+            /**
+             * Text
+             * @description The line. Their own words may be several, one under another, as in the resume.
+             */
+            text: string;
+            /**
+             * Rests On
+             * @description The numbers of their lines, from 1, in order.
+             */
+            rests_on: number[];
+            /**
+             * Own Words
+             * @description Whether it is their own, word for word, in the place of one that did not pass the check.
+             */
+            own_words: boolean;
+        };
+        /**
+         * TailoredSection
+         * @description Lines under one heading, which is one of the person's own or a plain one.
+         */
+        TailoredSection: {
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: components["schemas"]["TailoredLine"][];
+        };
+        /**
          * TargetTitles
          * @description The body that replaces the target titles. An empty list means none chosen.
          */
@@ -1907,6 +2063,27 @@ export interface components {
         TextRefused: {
             /** Detail */
             detail: components["schemas"]["Problem"][];
+        };
+        /**
+         * TheirText
+         * @description What a person makes of the resume named, or null to go back to what was written.
+         */
+        TheirText: {
+            /**
+             * Resume
+             * @description Its id.
+             */
+            resume: number;
+            /**
+             * Edits
+             * @description How often it was changed, as the page read it.
+             */
+            edits: number;
+            /**
+             * Text
+             * @description The whole of it, under the rules that a resume's text keeps.
+             */
+            text: string | null;
         };
         /**
          * TitleRange
@@ -2014,7 +2191,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "scoring" | "interview" | "questions" | "briefs";
+            purpose: "scoring" | "interview" | "questions" | "briefs" | "resumes";
             /** Model */
             model: string;
             /**
@@ -2097,6 +2274,70 @@ export interface components {
              * @description Whether the posting has changed since it was read.
              */
             changed: boolean;
+        };
+        /**
+         * WrittenResume
+         * @description A tailored resume as its person reads it.
+         */
+        WrittenResume: {
+            /**
+             * Source
+             * @description The lines of the resume it was written from.
+             */
+            source: string[];
+            /**
+             * Contact
+             * @description The numbers of the lines that stand first, copied whole: their name, and how to reach them.
+             */
+            contact: number[];
+            /** Sections */
+            sections: components["schemas"]["TailoredSection"][];
+            /**
+             * Replaced
+             * @description How many lines did not pass the check, so that their own words stand there.
+             */
+            replaced: number;
+            /**
+             * Left Out
+             * @description How many things written were left out: they named no line of the resume, held nothing, or came after the most that is kept.
+             */
+            left_out: number;
+            /**
+             * Headings Replaced
+             * @description How many headings were neither theirs nor plain ones, and read "Other".
+             */
+            headings_replaced: number;
+            /**
+             * Id
+             * @description Which one it is, named to change it or to throw it away.
+             */
+            id: number;
+            /**
+             * Resume Read At
+             * Format: date-time
+             * @description When their resume and the posting were read for it.
+             */
+            resume_read_at: string;
+            /**
+             * Changed
+             * @description Whether the text they last checked of their resume is another by now, or gone.
+             */
+            changed: boolean;
+            /**
+             * Text
+             * @description The whole of what was written, as plain text.
+             */
+            text: string;
+            /**
+             * Edited
+             * @description Their own text in its place, once they changed it, which nothing checks.
+             */
+            edited: string | null;
+            /**
+             * Edits
+             * @description How often they changed it, or went back to what was written: named with its id, so that a page left open changes nothing it does not show.
+             */
+            edits: number;
         };
     };
     responses: never;
@@ -4564,6 +4805,231 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_resume_leads__posting_id__resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOfJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_resume_leads__posting_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AsShown"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOfJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way, or a tailored resume needs a working key and a resume whose text the person checked, or their last one is still being written, or the one that stands holds changes of theirs that the page did not name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description As many as one person can have in a day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    throw_away_leads__posting_id__resume_delete: {
+        parameters: {
+            query: {
+                /** @description Its id. */
+                resume: number;
+                /** @description How often it was changed, as the page read it. */
+                edits: number;
+            };
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The one that stands is not as it was named */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_their_text_leads__posting_id__resume_text_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TheirText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOfJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way, or the one named does not stand as it was named, or another is being written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The text breaks one of its rules, or the body is of another shape */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextRefused"];
                 };
             };
         };

@@ -25,6 +25,8 @@ from job_board.late_writes import NOT_SAVED
 from job_board.marks.routes import NO_SUCH_LEAD, NO_SUCH_MARK
 from job_board.model_key.check import get_key_checker
 from job_board.questions.routes import NO_WORKING_KEY, question_model_factory
+from job_board.tailoring.routes import REFUSALS as RESUME_REFUSALS
+from job_board.tailoring.routes import tailoring_model_factory
 
 WEIGHTS = {"fit": 40, "newness": 30, "pay": 20, "place": 10}
 AN_UPDATE = {"happened_on": "2026-10-01", "stage": "heard-back", "note": None}
@@ -50,6 +52,7 @@ FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "standing": (("GET", "/leads/{posting}/standing", None), 404, NO_SUCH_LEAD),
     "question": (("POST", "/questions", {"question": "Which first?"}), 409, NO_WORKING_KEY),
     "brief": (("POST", "/leads/{posting}/brief", None), 409, BRIEF_REFUSALS.no_working_key),
+    "resume": (("POST", "/leads/{posting}/resume", None), 409, RESUME_REFUSALS.no_working_key),
 }
 # Each looks for a row of the person's before it writes, so for a person who is
 # gone it answers that there is none, as the two above do.
@@ -85,6 +88,7 @@ async def client(migrated_database_url: str) -> AsyncIterator[httpx.AsyncClient]
     app.dependency_overrides[interview_model_factory] = lambda: no_model
     app.dependency_overrides[question_model_factory] = lambda: no_model
     app.dependency_overrides[brief_model_factory] = lambda: no_model
+    app.dependency_overrides[tailoring_model_factory] = lambda: no_model
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

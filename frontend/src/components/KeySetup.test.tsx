@@ -132,7 +132,7 @@ describe('KeySetup', () => {
       show(provider.code)
 
       expect(trouble(/nothing here says why/)).toHaveTextContent(
-        'If scoring, the interview, a question about your leads or a brief about one stops',
+        'If scoring, the interview, a question about your leads, a brief or a tailored resume stops',
       )
     })
 
@@ -178,6 +178,9 @@ describe('KeySetup', () => {
     )
     expect(item(/most briefs/)).toHaveTextContent(
       'About 5 cents for most briefs about a job, and about 15 cents for the longest. You can ask for 10 in any 24 hours.',
+    )
+    expect(item(/most resumes tailored/)).toHaveTextContent(
+      'About 10 cents for most resumes tailored for a job, and about 20 cents for the longest. You can ask for 10 in any 24 hours.',
     )
     expect(item(/a day of scoring/)).toHaveTextContent('About $10 for a day of scoring')
     expect(screen.getByText(/The model this app uses/)).toHaveTextContent('GPT-6.2 Sol')

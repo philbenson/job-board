@@ -8,11 +8,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from math import ceil
+from typing import Any
 
 from fastapi import HTTPException, status
 
 from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
+from job_board.people import Refused
+
+NOT_A_LEAD: dict[int | str, dict[str, Any]] = {
+    404: {"model": Refused, "description": "No such lead"}
+}
 
 
 @dataclass(frozen=True)

@@ -55,6 +55,7 @@ from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
 from job_board.scoring.model import Workplace
 from job_board.searches.places import found_for
+from job_board.tailoring.listed import has_resume
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +122,9 @@ class ListedLead(Lead):
     has_brief: bool = Field(
         description="Whether the person has a brief about this job, or one is being written."
     )
+    has_resume: bool = Field(
+        description="Whether the person has a resume tailored for it, or one is being written."
+    )
 
 
 class Leads(BaseModel):
@@ -173,7 +177,7 @@ def leads_statement(
     also: Sequence[ColumnElement[bool]] = (),
     limit: int = MAX_LEADS,
 ) -> Select[*tuple[Any, ...]]:
-    """Up to ``limit`` of the leads asked for, with their stars, forms and briefs, and the count.
+    """Up to ``limit`` of the leads asked for, with all that a list says of each, and the count.
 
     ``also`` is what a lead must be beside what the search says, over the same
     rows ``conditions`` reads, with each posting's form where one was read.
@@ -188,6 +192,7 @@ def leads_statement(
             starred.label("starred"),
             PostingForm.quick_apply.label("quick_apply"),
             has_brief(person_id).label("has_brief"),
+            has_resume(person_id).label("has_resume"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )

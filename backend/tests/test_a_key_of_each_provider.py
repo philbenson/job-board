@@ -20,6 +20,7 @@ from planted_leads import Planted, Reader
 from profile_requests import run
 from sqlalchemy.ext.asyncio import AsyncEngine
 from test_interview_routes import (
+    RESUME,
     answer,
     interview_service,
     key_failure,
@@ -42,10 +43,17 @@ from job_board.on_request.runs import RunServices
 from job_board.questions.asking import take_question
 from job_board.questions.runs import answer_question
 from job_board.scoring.batch import BatchResult, score_person
+from job_board.tailoring.asking import take_resume
+from job_board.tailoring.runs import write_resume
 
 KEY = "a-key-a-person-made-with-the-provider"
 RATED = '{"score": 4, "reason": "A close match."}'
 PACE = {"leads_per_day": 10, "brief_from_score": None}
+# The one line of the resume that is checked here, given back word for word.
+TAILORED = {
+    "contact": [],
+    "sections": [{"heading": "Experience", "lines": [{"text": RESUME, "rests_on": [1]}]}],
+}
 
 
 @contextmanager
@@ -85,6 +93,7 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
         canned.said(RATED),
         canned.said("None of them is."),
         canned.said(json.dumps(DRAFT)),
+        canned.said(json.dumps(TAILORED)),
     ]
     sessions = make_sessionmaker(engine)
     posting = await add_posting(engine)
@@ -112,10 +121,12 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
             async with sessions() as session:
                 asked = await take_question(session, person, "Is any of them remote?", None)
                 wanted = await take_brief(session, person, posting)
+                resume = await take_resume(session, person, posting)
             await answer_question(RunServices(sessions, SERVICE_KEY, None), asked)
             await write_brief(RunServices(sessions, SERVICE_KEY, None), wanted)
+            await write_resume(RunServices(sessions, SERVICE_KEY, None), resume)
 
-            assert holding(server, KEY) == [1, 1, 1, 1, 1]
+            assert holding(server, KEY) == [1, 1, 1, 1, 1, 1]
             assert {
                 (row.model, row.reason)
                 for row in run(
@@ -129,9 +140,14 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
                 ("scoring", model),
                 ("questions", model),
                 ("briefs", model),
+                ("resumes", model),
             }
-            (brief,) = run(module_database_url, "SELECT failure, document FROM lead_writings")
+            brief, tailored = run(
+                module_database_url,
+                "SELECT failure, document FROM lead_writings ORDER BY kind",
+            )
             assert (brief.failure, brief.document["job"]) == (None, DRAFT["job"])
+            assert (tailored.failure, tailored.document["replaced"]) == (None, 0)
 
 
 COUNTRY = "unsupported_country_region_territory"
@@ -176,9 +192,11 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
         planted.remove()  # closes its connections; it made neither the person nor the posting
         async with sessions() as session:
             wanted = await take_brief(session, person, posting)
+            resume = await take_resume(session, person, posting)
         await write_brief(RunServices(sessions, SERVICE_KEY, None), wanted)
-        (brief,) = run(module_database_url, "SELECT failure FROM lead_writings")
-        assert brief.failure == failure
+        await write_resume(RunServices(sessions, SERVICE_KEY, None), resume)
+        written = run(module_database_url, "SELECT failure FROM lead_writings")
+        assert [one.failure for one in written] == [failure, failure]
 
         for who in signed_up(module_database_url):
             save_key(who, provider=code)

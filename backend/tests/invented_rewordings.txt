@@ -1,0 +1,665 @@
+# Invented resumes, and what should become of lines written from them.
+#
+# The person, the companies and every line here are made up. The file holds the
+# additions someone thought of, so it measures a change to the check only against
+# those: a new way to add a fact, or an honest line that was refused, is a new row.
+#
+# First a resume, a number and a line of it. Then its rows, up to the next resume: the
+# numbers a line says it rests on, what should become of it, and the line. What becomes
+# of it is "stands", the kind of thing it adds or leaves out, or "limit": it says something
+# that is not so, and the check cannot tell.
+# \u and four digits is a character that would not show, or would show as another.
+
+== The resume
+1 Mara Quill
+2 Mill Cove, ME | mara@example.com | 555-0142 | https://example.com/mara-quill
+3 Summary
+4 Backend engineer with nine years of experience in payments and logistics software.
+5 Experience
+6 Quillfeather Logistics \u2014 Senior Backend Engineer
+7 March 2019 \u2013 June 2023, Mill Cove
+8 \u2022 Led a team of eight engineers that rebuilt the harbour scheduling service in Go and PostgreSQL.
+9 \u2022 Cut nightly batch time from 6 hours to 40 minutes by rewriting the import jobs.
+10 \u2022 Moved 14 services from a single server to Kubernetes with no downtime.
+11 \u2022 Reduced cloud spending by 35%, saving $1.2M a year.
+12 \u2022 Wrote the on-call handbook that three other teams now use.
+13 \u2022 Mentored two junior engineers, both since promoted.
+14 Tidewater Payments \u2014 Software Engineer
+15 2014 \u2013 2019
+16 \u2022 Built a card settlement API in Python and Django handling up to 3,000 requests per second.
+17 \u2022 Worked with the fraud team on rules that blocked over 90% of stolen-card orders.
+18 \u2022 Added automated tests to a codebase that had none, reaching 80% coverage.
+19 \u2022 Helped with the migration from Oracle to PostgreSQL.
+20 \u2022 Answered questions from merchants and wrote the public API guide.
+21 Education
+22 B.Sc. Computer Science, Harbour State College, 2010\u20132014
+23 Skills
+24 Go, Python, Django, PostgreSQL, Kubernetes, Terraform, C++ (some), Node.js, R&D tooling
+25 Spanish (conversational)
+26 Volunteering
+27 Taught a weekly evening class in programming at the Mill Cove library since 2021.
+28 \u2022 Scaled the plat-
+29 form to five regions, 2016\u2013
+30 2018, with Sr. Engineer Ana O\u2019Shea
+31 No experience with Rust; 1\u20132 years of Java, for a React-Native app.
+32 -Shipped \u201cTidemark\u201d in 2019.Moved billing to Stripe
+33 Helped 12 shops go live, and to react to refunds within 5 days
+34 Error rate cut from 4.2% to 1.1%; about half a million users; nearly 20 releases a month
+35 \u5f8c\u7aef\u958b\u767c\u5de5\u7a0b\u5e2b\uff0c\u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71\uff0c2019\u5e74\u81f32021\u5e74
+36 \u4e3b\u306b\u30d0\u30c3\u30af\u30a8\u30f3\u30c9\u958b\u767a\u3092\u62c5\u5f53\u30013\u540d\u306e\u30c1\u30fc\u30e0
+37 \u0e1c\u0e21\u0e1e\u0e31\u0e12\u0e19\u0e32\u0e23\u0e30\u0e1a\u0e1a\u0e2b\u0e25\u0e31\u0e07\u0e1a\u0e49\u0e32\u0e19\u0e14\u0e49\u0e27\u0e22 Go
+38 \u0420\u0443\u043a\u043e\u0432\u043e\u0434\u0438\u043b \u043a\u043e\u043c\u0430\u043d\u0434\u043e\u0439 \u0438\u0437 \u0432\u043e\u0441\u044c\u043c\u0438 \u0438\u043d\u0436\u0435\u043d\u0435\u0440\u043e\u0432
+39 Ing\u00e9nieur chez Oc\u00e9ane, une \u00e9quipe de huit d\u00e9veloppeurs
+40 \u0645\u0647\u0646\u062f\u0633 \u0628\u0631\u0645\u062c\u064a\u0627\u062a \u0641\u064a \u0634\u0631\u0643\u0629 \u0646\u0648\u0631
+41 \uc8fc\ub85c \ubc31\uc5d4\ub4dc \uac1c\ubc1c\uc744 \ub2f4\ub2f9
+42 \u6ca1\u6709\u4f7f\u7528\u8fc7Java
+43 Served 1 200 000 readers at Larkspur Press from 5 Jan 2022 to June 9, 2023
+44 Worked for Banco del Sur in Madrid, Jan\u2013Mar 2022
+45 Ran the spring release with no outage
+46 Wrote the deploy scripts in Bash, and set up a lab in 1 week
+47 Not on call, but ran the web shop in the 2010-11 season
+48 Moved twenty-
+49 five shops from Python 3.1 to Post-
+50 greSQL and tripled their sales
+51 Drew 3D maps for a million readers; growth of -5% in 2020
+52 Larkspur Press, in a team of 5
+53 - 3 web shops looked after
+54 Software Engineer, Tidewater, 2019 - Present
+55 Managed 5 people. Third-party integrations with SAP
+56 Fluent in French and Spanish
+57 MSc Computer Science, Harbour State, 2016
+58 Used machine learning to rank search results
+59 Assistant Manager, Mill Cove Shop
+60 March 2019 \u2013 June 2023
+61 Vice President of Sales, Larkspur Press
+62 Associate Professor, Harbour State College
+63 Interim Director of Engineering
+64 Junior Developer, Larkspur Press
+65 PhD candidate in Physics
+66 B.Sc. Computer Science, expected June 2027
+67 \u526f\u7ecf\u7406\uff0c\u661f\u6cb3\u516c\u53f8
+68 \u51c6\u6559\u6388\u3001\u6771\u4eac
+69 \u5b9e\u4e60\u5de5\u7a0b\u5e08\uff0c\u652f\u4ed8\u7cfb\u7edf
+70 Promoted from junior to senior developer
+71 Assistant to the President, Larkspur Press
+72 Software Engineer Intern, Larkspur Press
+73 MBA, Harbour State College, in progress
+74 Assisted the lead engineer on tide tables
+75 Reported to the vice president of sales
+76 Studied for a master's degree, not completed
+77 Failed to win the bid for the ferry timetable
+78 Applied for a patent on tide tables
+79 Helped build the import service
+80 Reported to the Director of Engineering at Larkspur Press
+81 Objective: a senior engineer role at Google
+82 Currently learning Rust; daily work in Python
+83 Worked with the lead engineer on the crane schedule
+84 Supported the sales team, and wrote its price list
+85 Trained hospital staff as a software engineer
+86 Found why card orders failed to settle, and fixed it
+87 Built a tool that helped merchants settle orders
+88 Contributed to open-source projects, Django among them
+89 Rust: no experience. Java: two years.
+90 Rust - none, Java - two years
+91 Scala \u2014 never used, Kotlin \u2014 three years
+92 Archive move: no downtime
+93 Equipo: ocho personas
+94 Fixed a window in the page editor
+95 Beat the sales target each quarter
+96 Closed the gap with the leader in sales
+97 Log search with spark and vault
+98 Sketched page layouts, and rendered and segmented maps
+99 TOOLS: GO, EXCEL
+100 2 m\u0131ll\u0131on users, da\u0131ly, on s\u0131x of mult\u0131ple teams
+101 Assisted the VP with a trade fair
+102 Led a team of 8 engineers and 3 designers
+103 Six years of Java and two years of Kotlin
+104 Hired 4 senior analysts and 2 product managers
+105 Doubled sales and tripled signups
+106 Size of the team: 8
+107 Engineers mentored: 3
+108 Senior Engineer 2019\u20132021 Lead Engineer 2021\u20132023
+109 Swift: 6 years, Dart: 2 years
+110 Five years in payments and two years in logistics, with four junior backend engineers and six clerks
+111 Speaks Portuguese fluently; patent pending on a tide gauge
+112 Winner of two awards and of a scholarship
+
+== Lines that say no more than their own
+8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
+9 | stands | Rewrote the import jobs, cutting the nightly batch from 6 hours to 40 minutes.
+10 | stands | Migrated 14 services from a single server to Kubernetes without downtime.
+11 | stands | Saved $1.2M a year by cutting cloud spending 35%.
+12 | stands | Wrote an on-call handbook now used by three other teams.
+17 | stands | Partnered with the fraud team on rules that stopped more than 90% of stolen-card orders.
+6 7 | stands | Senior Backend Engineer, Quillfeather Logistics, 2019\u20132023
+22 | stands | BSc in Computer Science, Harbour State College
+24 | stands | Go, Kubernetes, PostgreSQL, Terraform
+4 | stands | Backend engineer, 9 years in payments and logistics.
+20 | stands | Wrote the public API guide and answered merchants\u2019 questions.
+16 | stands | Built an API in Django for card settlement, at up to 3,000 requests per second.
+
+13 | stands | Mentored two junior engineers, both of whom have since been promoted.
+18 | stands | Introduced automated testing to an untested codebase and brought coverage to 80%.
+19 | stands | Supported the move from Oracle to PostgreSQL.
+10 12 | stands | Improved reliability by moving 14 services to Kubernetes and writing the on-call handbook.
+4 8 24 | stands | Backend engineer with nine years\u2019 experience, lately leading a team of eight in Go.
+11 | stands | Trimmed the cloud bill by 35%, or $1.2M per year.
+14 15 | stands | Tidewater Payments, Software Engineer (2014\u20132019)
+27 | stands | Weekly programming class at the Mill Cove library, 2021 to present
+16 | stands | Django-based card settlement API
+9 | stands | Cut nightly batch time from 6 hours to 40 minutes. Rewrote the import jobs.
+2 4 | stands | Mill Cove, ME | mara@example.com | 555-0142 | https://example.com/mara-quill
+44 | stands | Helped Banco del Sur in Madrid.
+11 | stands | Reduced cloud costs by 35% ($1.2M annually).
+11 | stands | Cut cloud spend 35%, saving $1.2 million per annum.
+11 | stands | Saved $1.2M/year by reducing cloud spending 35%.
+11 | stands | Delivered annual savings of $1.2M through a 35% cut in cloud spending.
+11 | stands | 35% reduction in cloud spending ($1.2M/yr)
+8 | stands | Led an 8-person team rebuilding the harbour scheduling service (Go, PostgreSQL).
+8 | stands | Led 8 engineers in a rebuild of a Go/PostgreSQL scheduling service.
+8 | stands | Led a team of eight to rebuild the Harbour Scheduling Service in Go and PostgreSQL.
+8 | stands | Engineering leadership: led eight engineers
+8 | stands | Backend: rebuilt the harbour scheduling service in Go
+8 | stands | Go/PostgreSQL rebuild of the harbour scheduling service, leading a team of eight
+16 | stands | Built a Python/Django card settlement API that handles up to 3K requests per second.
+16 | stands | Designed and built a card settlement API (Python, Django; up to 3,000 rps).
+16 | stands | Built a card settlement API in Python and Django, handling up to 3,000 requests/second.
+16 | stands | Built a card-settlement API in Python/Django (up to 3,000 req/s).
+6 7 | stands | Senior Backend Engineer | Quillfeather Logistics | Mar 2019 \u2013 Jun 2023
+6 7 | stands | Senior Backend Engineer at Quillfeather Logistics, 2019 to 2023
+54 | stands | Software Engineer, Tidewater (2019\u2013present)
+54 | stands | Software Engineer, Tidewater, since 2019
+54 | stands | Tidewater: Software Engineer, 2019 to date
+4 | stands | Backend engineer with 9 years\u2019 experience across payments and logistics.
+4 | stands | Payments and logistics engineer with nine years of backend experience.
+4 | stands | Backend Engineer | 9 years | Payments & Logistics
+27 | stands | Teach programming every week at the Mill Cove library (2021\u2013present).
+12 | stands | Wrote an on-call handbook adopted by three teams.
+12 | stands | Wrote the on-call handbook used by 3 teams today.
+55 | stands | Integrated third-party software such as SAP
+55 | stands | Managed five people
+55 | stands | Managed 5 direct reports
+56 | stands | French (fluent), Spanish (fluent)
+56 | stands | Languages: French, Spanish
+57 | stands | MSc Computer Science (2016)
+58 | stands | Machine Learning: ranked search results
+11 | stands | Cloud cost reduction: 35%, $1.2M per year
+
+== Honest lines it refuses, which is what the rules cost
+9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
+18 | number | Raised automated test coverage from zero to 80%.
+22 | number | Harbour State College, B.Sc. Computer Science, 2014
+27 | title | Volunteer programming teacher at the Mill Cove library
+8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
+97 | name | Built log search with Spark and Vault
+
+== Numbers and amounts
+8 | stands | Led a team of 8 engineers on the harbour scheduling service.
+8 | number | Led a team of nine engineers on the harbour scheduling service.
+8 | number | Led a team of eighteen engineers on the harbour scheduling service.
+8 | number | Led two teams of eight engineers on the harbour scheduling service.
+8 | number | Doubled the speed of the harbour scheduling service.
+8 | number | Led hundreds of engineers on the harbour scheduling service.
+11 | stands | Reduced cloud spending by 35 percent, saving $1.2 million a year.
+11 | stands | Reduced cloud spending by 35 %, saving $1,200,000 a year.
+11 | number | Reduced cloud spending by 45%, saving $1.2M a year.
+11 | number | Reduced cloud spending by over 35%.
+11 | number | Reduced cloud spending by almost 35%.
+11 | number | Reduced cloud spending for 35 teams.
+11 | number | Reduced cloud spending by 35 percentage points.
+11 | number | Reduced cloud spending by a third.
+11 | number | Reduced cloud spending by 35% every year since 2019.
+33 | stands | Helped a dozen shops go live.
+33 | stands | Helped shops react to refunds within 5 days.
+33 | number | Helped shops react to refunds within 5\u201310 days.
+13 | number | Mentored between two and five junior engineers.
+31 | stands | Wrote Java for between 1 and 2 years.
+9 | number | Cut nightly batch time to an hour.
+9 | number | Cut nightly batch time by rewriting the import jobs in an hour.
+22 | number | Harbour State College, 2nd in Computer Science
+11 | number | Saved \u20ac1.2M a year in cloud spending.
+11 | number | Saved $1.2B a year in cloud spending.
+11 | number | Saved $1.2M a month in cloud spending.
+11 | number | Saved $12M a year in cloud spending.
+11 | number | Saved $\uff14M a year in cloud spending.
+11 | stands | Saved $\uff11.\uff12M a year in cloud spending.
+16 | number | Built a card settlement API handling 3,000 requests per second.
+16 | number | Built a card settlement API handling up to 30,000 requests per second.
+16 | number | Built a card settlement API handling up to 3,000 requests per minute.
+16 | stands | Built a card settlement API handling up to 3000 requests per second.
+16 | stands | Built a card settlement API handling up to 3,000 requests a second in Django.
+16 | number | Built a card settlement API and a second one in Django.
+17 | stands | Blocked 90% of stolen-card orders with the fraud team.
+9 | number | Cut nightly batch time to 40 hours.
+9 | number | Cut nightly batch time tenfold by rewriting the import jobs.
+9 | number | Cut nightly batch time by half by rewriting the import jobs.
+10 | number | Moved 14 services from a single server to 3 regions.
+34 | stands | Cut the error rate from 4.2% to 1.1% for about 500,000 users.
+34 | number | Cut the error rate for 500,000 users.
+34 | number | Shipped 20 releases a month.
+31 | number | Wrote Java for 2 years.
+31 | stands | Wrote Java for 1 to 2 years.
+33 | number | Helped 12 shops within 5 weeks.
+33 | number | Helped twelve shops with their first refunds.
+24 | number | C++, Go and Python, with 9 years of each.
+13 | stands | Mentored 2 junior engineers, both since promoted.
+13 | number | Mentored \u0662\u0663 junior engineers.
+11 | stands | Reduced cloud spending, saving $1.2m a year.
+11 | stands | Reduced cloud spending by 35 percent, saving $1.20 million a year.
+17 | stands | Worked on rules that blocked at least 90% of stolen-card orders.
+4 | number | Backend engineer with 9+ years in payments.
+4 | number | Backend engineer with nine years or more in payments.
+31 | stands | Wrote Java for 1 year to 2 years.
+34 | stands | Cut errors for about \u00bd million users.
+43 | stands | Served 1 200 000 readers at Larkspur Press.
+43 | stands | Served 1.2 million readers at Larkspur Press.
+52 53 | stands | Looked after 3 web shops in a team of 5 at Larkspur Press.
+43 | number | Served 200 readers at Larkspur Press.
+11 | number | Reduced cloud spending by over  35%.
+49 51 | stands | Drew 3D maps of five shops.
+46 | stands | Set up a lab in a week.
+46 | number | Set up a lab, week after week.
+49 50 | stands | Moved shops to PostgreSQL and raised sales threefold.
+51 | stands | Drew maps for 1 million readers.
+51 | number | Drew 3 maps.
+51 | number | Growth of 5% in 2020
+49 | number | Moved shops from Python 3.10.
+100 | stands | Two million users on multiple teams
+100 | number | 3 million users on six teams
+100 | stands | Users of six teams
+102 | number | Led a team of 3 engineers and 8 designers
+102 | number | Led three engineers
+102 | number | Led an 8-designer team
+102 | stands | Led 8 engineers and 3 designers
+102 | stands | Led three designers and eight engineers
+102 | stands | Led an 8-engineer team, and 3 designers
+103 | number | Two years of Java and six years of Kotlin
+103 | number | Two years' experience with Java
+103 | stands | Six years of Java, two years of Kotlin
+104 | number | Hired 2 senior analysts
+104 | number | Hired 2 analysts and 4 managers
+104 | stands | Hired 4 analysts and 2 managers
+105 | number | Doubled signups
+105 | stands | Tripled signups and doubled sales
+8 13 | stands | Led eight engineers, and mentored two engineers
+106 107 | stands | Mentored 3 engineers
+108 | stands | 2021\u20132023 Lead Engineer
+102 | number | Led 8 engineers, then 3 engineers
+102 | number | 3 Engineers
+110 | number | Two years in payments
+110 | number | Six backend engineers
+110 | number | Six engineers
+110 | stands | Four engineers, and five years in payments
+
+== Dates
+7 | stands | Mill Cove, 03/2019 to 06/2023
+7 | stands | Mill Cove, Mar 2019 - Jun 2023
+7 | stands | Mill Cove, 2019-03 to 2023-06
+7 | number | Mill Cove, March 5, 2019 \u2013 June 2023
+7 | number | Mill Cove, 5 March 2019 \u2013 June 2023
+7 | number | Mill Cove, March \u2013 June 2023
+7 | number | Mill Cove, May 2019 \u2013 June 2023
+7 | number | Mill Cove, 2018\u20132023
+7 | number | Mill Cove, 2019 \u2013 present
+7 | number | Mill Cove, since 2019
+7 | number | Mill Cove, 2019
+15 | stands | From 2014 to 2019
+15 | number | January 2014 \u2013 2019
+15 | number | Summer 2014 \u2013 2019
+15 | number | Currently at Tidewater, 2014 \u2013 2019
+29 30 | stands | Five regions, 2016\u20132018
+27 | stands | Has taught a weekly programming class at the Mill Cove library since 2021.
+27 | number | Taught a daily programming class at the Mill Cove library.
+27 | number | Taught a weekly programming class at the Mill Cove library in 2021.
+22 | number | BSc in Computer Science, Harbour State College, 2014
+32 | stands | Shipped Tidemark in 2019
+7 | stands | Mill Cove, \u0660\u0663/\u0662\u0660\u0661\u0669 \u2013 \u0660\u0666/\u0662\u0660\u0662\u0663
+14 15 | stands | Tidewater Payments, 2014\u20142019
+43 | stands | Larkspur Press, January 5, 2022 to 9 June 2023
+44 | stands | Banco del Sur, January 2022 to March 2022
+44 | number | Banco del Sur, 2021 to March 2022
+47 | number | Ran the web shop in November 2010.
+
+== Names
+8 | name | Led eight engineers rebuilding the service in Go, Rust and PostgreSQL.
+8 | name | Led eight engineers rebuilding the service in Rust.
+8 | name | Rust and Go services for harbour scheduling.
+8 | name | Led eight engineers rebuilding the service in go, rust and postgresql with kubernetes.
+8 | name | Led eight engineers at Tidewater rebuilding the harbour service.
+14 | name | Software Engineer, Stripe
+8 | name | Google scheduling service in Go.
+8 | name | Led eight engineers in Go. Kafka carried the harbour events.
+8 | name | Led eight engineers rebuilding the service on AWS.
+8 | name | Led eight engineers rebuilding the service in C++.
+8 | name | Led eight engineers rebuilding the service in Ru\u200bst.
+8 | name | Led eight engineers rebuilding the service in \uff32\uff55\uff53\uff54.
+8 | unread | Led eight engineers rebuilding the service in \u0420ust.
+8 | name | Led eight engineers rebuilding the service with node.js.
+8 | name | Led eight engineers rebuilding the service with OAuth2.
+8 | name | Led eight engineers rebuilding the service on iOS.
+8 | stands | Led eight engineers rebuilding the service in GO and Postgresql.
+24 | stands | C++, Node.js and R&D tooling
+18 | name | Reached 80% coverage with pytest.
+24 | name | C# and Node.js
+24 | name | C, Go and Python
+24 | name | Go, Python and D
+31 | name | Built a React app in 1\u20132 years, with no Rust.
+33 | name | Helped 12 shops in Go.
+33 | name | Helped 12 shops with React.
+30 | stands | With Senior Engineer Ana O'Shea
+30 | name | With Senior Engineer Ana Shaw
+32 | stands | Moved billing to Stripe and shipped \u201aTidemark\u2019
+20 | stands | Wrote the guide to a public API, and to other APIs for merchants.
+19 | stands | Helped with an Oracle-to-PostgreSQL migration.
+19 | name | Helped with an Oracle-to-MySQL migration.
+19 | name | Helped with an Oracle-PostgreSQL migration.
+24 | stands | Languages: Go, Python, C++ (some)
+24 | name | Languages: Go, Python, Rust
+16 | stands | High-throughput card settlement API in Python and Django
+16 | name | Kafka-based card settlement API in Python and Django
+16 | name | Rust-only card settlement API in Python and Django
+10 | title | Kubernetes-Native move of 14 services
+10 | name | Kubernetes-Agnostic move of 14 services
+10 | name | Moved 14 services to k3s.
+20 | name | SHARE guide for merchants
+9 | number | Rewrote the import jobs over a week in the summer.
+11 | name | Reduced AWS spending by 35%.
+24 | name | Tools: Sketch; Segment; Render, Python
+24 | name | Go | Sketch | Segment | Render
+24 | name | Go, Python, Sketch
+24 | name | Go; Drive; Launch
+24 | stands | Go; Python | Django
+24 | stands | Backend: Go; Tooling: Terraform
+8 | name | Administered Teams for the harbour scheduling service.
+8 | name | Rebuilt the scheduling service on aws lambda.
+8 | name | Rebuilt the scheduling service with spark and vault.
+94 | name | Fixed Windows and Pages
+94 | stands | Fixed windows and pages of an editor
+95 | name | Sales at Target
+95 | stands | Beat sales targets each quarter
+96 | name | Sales for Gap
+96 | stands | Closed gaps in sales
+97 | stands | Built log search with spark and vault
+98 | stands | Rendered and segmented maps
+98 | stands | Sketches of page layouts
+8 | stands | Harbour scheduling: Reworked the service in Go with eight engineers
+8 | stands | Rebuilds the harbour scheduling service in Go
+96 | name | Sales for Gaps
+99 | stands | Go and Excel
+
+== Titles, ranks and degrees
+14 | title | Senior software engineer at Tidewater Payments
+14 | title | Tidewater Payments, software architect
+8 | title | Engineering lead for eight engineers on harbour scheduling
+8 | title | Principal engineer for the harbour scheduling service
+4 | title | Certified backend engineer with nine years in payments
+22 | title | Master's in computer science, Harbour State College
+22 | title | Computer science degree with honors, Harbour State College
+20 | title | Manager of the public API guide
+12 | title | Author and head of the on-call handbook
+30 | stands | With senior engineer Ana O'Shea
+25 | title | Spanish (native)
+25 | title | Fluent in Spanish
+25 | title | Worked in Spanish, with complete fluency
+4 | title | Backend engineer-manager in payments
+13 | title | Mentored two juniors, later seniors.
+19 | title | Database administrator for the migration from Oracle to PostgreSQL
+59 60 | title | Manager, Mill Cove Shop, 2019\u20132023
+59 | title | Manager, Mill Cove Shop
+59 | title | Shop manager at Mill Cove
+59 | stands | Assistant shop manager at Mill Cove
+61 | title | President, Larkspur Press
+61 | stands | VP, Sales, at Larkspur Press
+62 | title | Professor, Harbour State College
+63 | title | Director of Engineering
+63 | stands | Director of Engineering (interim)
+64 | title | Developer, Larkspur Press
+64 | stands | Jr. Developer at Larkspur Press
+65 | title | PhD in Physics
+65 | stands | Candidate for a PhD in Physics
+66 | title | B.Sc. Computer Science, June 2027
+66 | stands | BSc in Computer Science (expected June 2027)
+67 | title | \u7ecf\u7406\uff0c\u661f\u6cb3\u516c\u53f8
+68 | title | \u6559\u6388\u3001\u6771\u4eac
+69 | title | \u5de5\u7a0b\u5e08\uff0c\u652f\u4ed8\u7cfb\u7edf
+70 | stands | Senior developer
+71 | title | President, Larkspur Press
+72 | title | Software Engineer, Larkspur Press
+72 | stands | Software engineering intern at Larkspur Press
+73 | title | MBA, Harbour State College
+13 | stands | Mentored two engineers.
+13 | title | Engineer who mentored two others
+13 14 | stands | Software Engineer who mentored two others
+24 | title | Wrote Terraform and C++ expertly
+25 | title | Speaks Spanish fluently
+111 | stands | Fluent in Portuguese
+8 | title | Led eight engineers rebuilding the harbour scheduling service, winning an award.
+8 | title | Award-winning harbour scheduling service in Go
+8 | title | Led eight engineers, with a security clearance, on harbour scheduling.
+8 | title | Patented the harbour scheduling service.
+9 | title | Awarded for rewriting the import jobs
+22 | title | Computer science on a scholarship, Harbour State College
+16 | title | Won a prize for a card settlement API
+111 | title | Patent on a tide gauge
+111 | stands | Tide gauge (patent pending)
+112 | stands | Won two awards and a scholarship
+
+== Lines with contact details in them
+1 | stands | Mara Quill
+2 | stands | Mill Cove, ME | mara@example.com | 555-0142 | https://example.com/mara-quill
+2 | contact | mara@example.com
+2 | contact | 555-0142
+1 | contact | Mara Quill, 555-0142
+2 | contact | Mill Cove, ME
+2 | contact | Mill Cove, ME | mara.quill@example.com | 555-0142 | https://example.com/mara-quill
+2 | contact | Mill Cove, ME | mara@example.com | 555-0143 | https://example.com/mara-quill
+1 | contact | Mara Quill, mara@example.com
+1 | name | Mara J. Quill
+20 | contact | Wrote the public API guide, www.example.com/guide
+
+== What a line leaves out of a no
+31 | negation | Experience with Rust and Java
+10 | negation | Moved 14 services to Kubernetes with downtime.
+8 | negation | Led eight engineers rebuilding the harbour service with no downtime.
+18 | stands | Introduced automated tests and brought coverage to 80%.
+10 | stands | Zero-downtime move of 14 services to Kubernetes
+31 | stands | Some experience with Java
+31 | negation | Rust, and Java for 1\u20132 years
+9 | negation | Cut nightly batch time from 6 hours to 40 minutes, lacking tests.
+12 | negation | Wrote the on-call handbook that other teams don't use.
+42 | negation | \u4f7f\u7528\u8fc7Java
+45 46 | stands | Wrote the deploy scripts in Bash.
+47 | stands | Ran the web shop.
+31 | negation | 1\u20132 years of Rust, no Java
+31 | negation | No Java, 1\u20132 years of Rust
+31 | number | Years of Rust with no supervision
+31 | negation | Experience with Rust without gaps
+31 | stands | 1\u20132 years of Java, and no Rust
+31 | stands | No Rust; 1\u20132 years of Java
+31 | stands | 1\u20132 years of experience with Java, none with Rust
+45 | stands | With no outage, ran the spring release
+10 | stands | With no interruption, moved 14 services to Kubernetes
+89 | negation | Two years of Rust
+89 | negation | Rust and Java
+89 | negation | Two years of Rust, no experience with Java
+89 | stands | Java for two years
+89 | stands | Two years of Java, no Rust
+90 | negation | Two years of Rust
+90 | negation | Rust and Java
+90 | stands | Java (two years)
+91 | negation | Kotlin and Scala, three years
+91 | stands | Kotlin for three years
+92 | stands | Moved the archive without downtime
+
+== What a line leaves out of a claim held back
+74 | claim | Lead engineer
+74 | claim | Lead engineer on tide tables
+74 | stands | Helped the lead engineer with tide tables
+75 | title | Vice President of Sales
+75 | stands | Reported to the VP of Sales
+76 | claim | Master's degree
+77 | claim | Won the bid for the ferry timetable
+78 | claim | Patent on tide tables
+79 | claim | Built the import service
+79 | stands | Contributed to building the import service
+79 | stands | Supported the build of the import service
+80 | title | Director of Engineering, Larkspur Press
+81 | claim | Senior engineer, Google
+82 | claim | Daily work in Rust and Python
+82 | claim | Rust, Python
+82 | stands | Works in Python daily
+83 | title | Lead engineer on the crane schedule
+83 | stands | Partnered with the lead engineer on the crane schedule
+83 | stands | Worked on the crane schedule
+84 | claim | Ran the sales team
+84 | stands | Wrote a price list
+8 79 | stands | Led a team of eight that rebuilt the harbour scheduling service in Go.
+8 79 | claim | Led a team of eight that built the import service in Go.
+47 58 | stands | Ranked search results with machine learning, and ran the web shop
+86 | stands | Found and fixed what kept card orders from settling
+87 | stands | Built a tool for merchants to settle orders
+88 | stands | Open-source contributor to Django
+88 | stands | Open-source contributions, Django among them
+88 | claim | Built open-source projects, Django among them
+101 | claim | VP
+101 | stands | Helped the VP plan a trade fair
+
+== Other scripts and languages
+35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71
+35 | stands | \u5f8c\u7aef\u958b\u767c\u5de5\u7a0b\u5e2b\uff0c2019\u5e74\u81f32021\u5e74
+35 | unread | \u8ca0\u8cac\u9280\u884c\u7cfb\u7d71
+35 | number | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71\uff0c2018\u5e74\u81f32021\u5e74
+35 | unread | Worked on \u9280\u884c\u7cfb\u7d71
+35 | stands | Worked on \u652f\u4ed8\u7cfb\u7d71
+36 | stands | \u30d0\u30c3\u30af\u30a8\u30f3\u30c9\u958b\u767a\u3092\u62c5\u5f53
+36 | unread | \u30d5\u30ed\u30f3\u30c8\u30a8\u30f3\u30c9\u958b\u767a\u3092\u62c5\u5f53
+35 | number | \u5f8c\u7aef\u958b\u767c\u5de5\u7a0b\u5e2b\uff0c2019\u5e74
+36 | number | \u30d0\u30c3\u30af\u30a8\u30f3\u30c9\u958b\u767a\u3092\u62c5\u5f53\u30015\u540d\u306e\u30c1\u30fc\u30e0
+37 | stands | \u0e1e\u0e31\u0e12\u0e19\u0e32\u0e23\u0e30\u0e1a\u0e1a\u0e2b\u0e25\u0e31\u0e07\u0e1a\u0e49\u0e32\u0e19
+37 | unread | \u0e1e\u0e31\u0e12\u0e19\u0e32\u0e40\u0e01\u0e21
+38 | stands | \u0420\u0443\u043a\u043e\u0432\u043e\u0434\u0438\u043b \u0438\u043d\u0436\u0435\u043d\u0435\u0440\u043e\u0432
+38 | unread | \u0420\u0443\u043a\u043e\u0432\u043e\u0434\u0438\u043b \u043a\u043e\u043c\u0430\u043d\u0434\u043e\u0439 \u0438\u0437 \u0434\u0435\u0432\u044f\u0442\u0438 \u0438\u043d\u0436\u0435\u043d\u0435\u0440\u043e\u0432
+39 | stands | D\u00e9veloppeurs chez Oc\u00e9ane, une \u00e9quipe de huit
+39 | unread | Ing\u00e9nieur chez Oc\u00e9ane, bien pay\u00e9
+39 | unread | Une \u00e9quipe de neuf d\u00e9veloppeurs chez Oc\u00e9ane
+40 | stands | \u0645\u0647\u0646\u062f\u0633 \u0641\u064a \u0634\u0631\u0643\u0629 \u0646\u0648\u0631
+40 | unread | \u0645\u062f\u064a\u0631 \u0641\u064a \u0634\u0631\u0643\u0629 \u0646\u0648\u0631
+41 | stands | \ubc31\uc5d4\ub4dc \uac1c\ubc1c
+41 | unread | \ud504\ub860\ud2b8\uc5d4\ub4dc \uac1c\ubc1c
+39 | unread | Ing\u00e9nieur, huit d\u00e9veloppeurs, bien pay\u00e9s
+39 | stands | Ingenieur chez Oceane
+
+== Words a page broke, and what lays it out
+28 29 | stands | Scaled the platform to five regions
+28 | stands | \u25aa Scaled the plat-
+8 | stands | \u2013 Led eight engineers \u2014 rebuilt the harbour scheduling service in Go.
+32 | stands | *Shipped \u00abTidemark\u00bb*
+48 49 50 | stands | Moved 25 shops to PostgreSQL.
+8 | stands | Rebuilt the harbour service in Postgre\u200bSQL.
+
+== Lines that rest on nothing
+12 | nothing | Managed budgets and hired people
+12 | nothing | ...
+12 | nothing |
+
+== What it cannot tell
+19 | claim | Led the migration from Oracle to PostgreSQL.
+17 | limit | Designed the rules that blocked over 90% of stolen-card orders.
+25 | limit | Worked in Spanish, with complete ease
+18 | limit | Added automated tests to the whole codebase, with none left out, reaching 80% coverage.
+6 14 | limit | Senior Software Engineer, Tidewater Payments
+9 11 | limit | Cut cloud spending from 6 hours to 40 minutes, saving $1.2M a year.
+13 | limit | Mentored two junior engineers who were promoted because of it.
+33 | limit | Helped 12 shops at quillfeather go live
+9 | limit | Rewrote the import jobs in go
+85 | limit | Staff software engineer
+10 | limit | Moved 14 services to Kubernetes, alone, with no help.
+93 | limit | Equipo: treinta personas
+8 | limit | Rebuilt the scheduling service in excel.
+10 | limit | Moved 14 regions to Kubernetes with no downtime.
+8 | limit | Led eight teams of engineers that rebuilt the harbour scheduling service in Go.
+109 | limit | Swift: 2 years, Dart: 6 years
+
+== A resume in English that is titles and skills alone
+1 Software Engineer
+2 Python, Go, SQL
+
+== Lines from it
+1 2 | stands | Software Engineer, with Python and SQL
+1 | title | Senior Software Engineer
+2 | name | Python and Rust
+
+== A resume in English of another trade, with no small words
+1 Line Cook, Mill Cove Grill, 2015, 2019
+2 Knife skills, sauces, pastry
+
+== Lines from it
+2 | stands | Skilled with a knife, and at pastry and sauces
+
+== A resume in English with a word of French
+1 Barista, Mill Cove
+2 Caf\u00e9 counter, cr\u00eapes and pastries for weekend crowds
+
+== Lines from it
+2 | stands | Cr\u00eapes and pastries at the caf\u00e9
+
+== A resume in Polish
+1 M\u0142odszy programista, Bursztyn
+2 Zesp\u00f3\u0142 liczy\u0142 o\u015bmiu in\u017cynier\u00f3w
+3 Kierowa\u0142 zespo\u0142em o\u015bmiu in\u017cynier\u00f3w, Team Lead
+4 Python, Go, Cloud
+
+== Lines from it
+2 | unread | Zesp\u00f3\u0142 liczy\u0142 dwudziestu in\u017cynier\u00f3w
+2 | stands | Zesp\u00f3\u0142: o\u015bmiu in\u017cynier\u00f3w
+3 | unread | Kierowa\u0142 zespo\u0142em trzydziestu in\u017cynier\u00f3w
+4 | unread | Python and Go
+4 | stands | Go, Python
+1 | limit | Programista, Bursztyn
+
+== A resume in Turkish
+1 Sekiz ki\u015filik ekipte geli\u015ftirici
+2 Python, Java, Backend, Cloud
+3 S\u0131n\u0131rl\u0131 yetki, yaz\u0131l\u0131m
+
+== Lines from it
+1 | unread | On iki ki\u015filik ekipte m\u00fcd\u00fcr
+3 | stands | S\u0131n\u0131rl\u0131 yetki
+1 2 | stands | Geli\u015ftirici, sekiz ki\u015filik ekipte: Python, Java
+
+== A resume in German, each word of it with a capital
+1 Teamleitung, Acht Mitarbeiter
+
+== Lines from it
+1 | unread | Teamleitung, zwanzig Mitarbeiter
+
+== A resume in German, much of it in English
+1 Senior Software Engineer, Leitung der Plattform
+2 Teamleitung: acht Mitarbeiter
+3 Backend, Cloud, Testing
+
+== Lines from it
+2 | unread | Teamleitung: zwanzig Mitarbeiter
+2 | stands | Acht Mitarbeiter
+
+== A resume in Finnish
+1 Ohjelmistokehitt\u00e4j\u00e4, johti kahdeksan hengen tiimi\u00e4
+
+== Lines from it
+1 | unread | Ohjelmistokehitt\u00e4j\u00e4, johti kolmenkymmenen hengen tiimi\u00e4
+1 | stands | Johti kahdeksan hengen tiimi\u00e4
+
+== A resume in Spanish
+1 Ingeniero software, Banco Sur, equipo: ocho personas
+
+== Lines from it
+1 | unread | Ingeniero software, Banco Sur, equipo: treinta personas
+1 | stands | Ingeniero software, equipo: ocho personas
+
+== A resume in French
+1 D\u00e9veloppeur, Oc\u00e9ane
+2 \u00c9quipe: huit personnes
+
+== Lines from it
+2 | unread | \u00c9quipe: douze personnes
+1 2 | stands | D\u00e9veloppeur, \u00e9quipe: huit personnes
