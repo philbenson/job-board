@@ -52,7 +52,7 @@ vi.mock('@clerk/react', () => ({
 }))
 
 const NEEDS_KEY = 'Save a working key above first'
-const NEEDS_TEXT = "Check your resume's text above first"
+const NEEDS_TEXT = 'Check your resume’s text above first'
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 
 const NOTHING_USED: UsageBody = {
@@ -432,7 +432,7 @@ describe('Account', () => {
     const interview = screen.getByRole('region', { name: 'Interview' })
     expect(await within(interview).findByText(NEEDS_TEXT)).toBeVisible()
     const check = await screen.findByRole('region', { name: 'Resume text' })
-    await within(check).findByLabelText("Your resume's text")
+    await within(check).findByLabelText('Your resume’s text')
 
     await user.click(within(check).getByRole('button', { name: 'Save text' }))
 
@@ -950,7 +950,7 @@ describe('Account', () => {
         .toSorted()
     stubFullPage()
     const { unmount } = render(<Account />)
-    await screen.findByLabelText("Your resume's text")
+    await screen.findByLabelText('Your resume’s text')
     expect(names()).toEqual([...new Set(names())])
     unmount()
 
@@ -988,7 +988,7 @@ describe('Account', () => {
     const service = stubDeletion()
     render(<Account />)
     await act(() => vi.advanceTimersByTimeAsync(0))
-    expect(screen.getByLabelText("Your resume's text")).toBeInTheDocument()
+    expect(screen.getByLabelText('Your resume’s text')).toBeInTheDocument()
     // A change whose answer never comes has the page ask how the lead stands.
     fireEvent.click(screen.getByRole('button', { name: /^Star Platform Lead/ }))
     await act(() => vi.advanceTimersByTimeAsync(0))

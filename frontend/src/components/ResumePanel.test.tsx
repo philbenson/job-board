@@ -542,7 +542,7 @@ describe('ResumePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Upload resume' }))
 
     const check = await screen.findByRole('region', { name: 'Resume text' })
-    expect(await within(check).findByLabelText("Your resume's text")).toHaveValue(TEXT_READ)
+    expect(await within(check).findByLabelText('Your resume’s text')).toHaveValue(TEXT_READ)
   })
 
   it('reads the text again for a new upload, dropping what was typed for the old file', async () => {
@@ -556,7 +556,7 @@ describe('ResumePanel', () => {
     const user = userEvent.setup()
     render(<ResumePanel />)
     await loaded()
-    const box = await screen.findByLabelText<HTMLTextAreaElement>("Your resume's text")
+    const box = await screen.findByLabelText<HTMLTextAreaElement>('Your resume’s text')
     await screen.findByDisplayValue(TEXT_READ)
     fireEvent.change(box, { target: { value: 'typed for the old file' } })
 
@@ -564,7 +564,7 @@ describe('ResumePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Replace resume' }))
 
     expect(await screen.findByDisplayValue(NEW_TEXT_READ)).toBe(
-      screen.getByLabelText("Your resume's text"),
+      screen.getByLabelText('Your resume’s text'),
     )
     expect(screen.queryByDisplayValue('typed for the old file')).not.toBeInTheDocument()
     const textReads = fetchMock.mock.calls.filter(([url]) => url === '/api/resume/text')

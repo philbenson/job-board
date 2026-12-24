@@ -52,5 +52,5 @@ const SENTENCES: Record<FailureCode, string> = {
   'key-gone':
     'The key this ran on was removed, replaced or refused while it ran, so it stopped. Nothing more was spent on that key.',
   interrupted: 'The service restarted before the reply came.',
-  unexpected: "Something went wrong on the service's side.",
+  unexpected: 'Something went wrong on the service’s side.',
 }

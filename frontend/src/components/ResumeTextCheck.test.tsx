@@ -24,15 +24,15 @@ const CUT_LINE =
   'Your resume is longer than 15,000 characters or 50 pages, so only its start is here. Check it and save.'
 const NONE_FOUND_LINE =
   'No text could be read from your resume; it may be a scanned image. Type or paste its text here and save it.'
-const FAILED_LINE = "Your resume's text could not be read. Type or paste its text here and save it."
+const FAILED_LINE = 'Your resume’s text could not be read. Type or paste its text here and save it.'
 const NO_STATE_LINE =
   'This resume was uploaded before its text was read. Upload it again to read its text, or type or paste it here and save it.'
-const SAVING = "Saving your resume's text…"
+const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED_LINE =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
-const NOT_LOADED = "Could not load your resume's text"
-const NOT_SAVED = "Could not save your resume's text"
+const NOT_LOADED = 'Could not load your resume’s text'
+const NOT_SAVED = 'Could not save your resume’s text'
 const NOT_SET_UP = 'Resume storage is not set up on this service yet'
 const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 
@@ -103,7 +103,7 @@ function check(): HTMLElement {
 }
 
 function box(): HTMLTextAreaElement {
-  return screen.getByLabelText<HTMLTextAreaElement>("Your resume's text")
+  return screen.getByLabelText<HTMLTextAreaElement>('Your resume’s text')
 }
 
 function save(): HTMLElement {
@@ -441,7 +441,7 @@ describe('ResumeTextCheck', () => {
     render(<ResumeTextCheck />)
 
     expect(await within(check()).findByText(said)).toBe(alertLine())
-    expect(screen.queryByLabelText("Your resume's text")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Your resume’s text')).not.toBeInTheDocument()
     expect(status()).toHaveTextContent(/^$/)
   })
 

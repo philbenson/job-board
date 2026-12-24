@@ -262,7 +262,7 @@ describe('LinksPanel', () => {
 
     await user.click(button('Add'))
 
-    expect(addressInput()).toHaveAccessibleDescription("Paste the job's address first.")
+    expect(addressInput()).toHaveAccessibleDescription('Paste the job’s address first.')
     expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
   })
 

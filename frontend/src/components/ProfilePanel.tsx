@@ -19,7 +19,7 @@ type Loading =
   | { kind: 'unavailable' }
   | { kind: 'loaded'; profile: ProfileBody }
 
-const NOT_REFRESHED = "Could not load the interviewer's latest saves. Reload the page to see them."
+const NOT_REFRESHED = 'Could not load the interviewer’s latest saves. Reload the page to see them.'
 
 /**
  * The signed-in person's profile: loads it once on mount, then shows each

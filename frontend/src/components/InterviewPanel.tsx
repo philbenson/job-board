@@ -37,11 +37,11 @@ const NO_INTERVIEW = 'No interview started'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
 
 const INTRODUCTION =
-  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it."
+  'The interviewer reads your resume’s text, asks you one question at a time, and saves what it learns into your profile beside it.'
 
 const MISSING_LINES: Record<MissingItem, string> = {
   'working-key': 'Save a working key above first',
-  'checked-resume-text': "Check your resume's text above first",
+  'checked-resume-text': 'Check your resume’s text above first',
 }
 
 // What the status line says while a request the person made is out.

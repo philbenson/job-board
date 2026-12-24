@@ -245,7 +245,7 @@ describe('ModelKeyPanel', () => {
     ],
     [
       'no-credit',
-      "This key's account has run out of credit. Add credit, then save the key again to keep scoring.",
+      'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
     ],
   ] as const)(
     'says above the saved key why scoring stopped when the key is %s',
