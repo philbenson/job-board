@@ -7,7 +7,8 @@ to the log as a short code and never with the token or its claims.
 
 Invariant: one row per person, even when their first two requests arrive at
 once. Clerk's user id is unique in the table, and the insert yields to a row
-another request has just written.
+another request has just written. A deletion asked for from another tab can
+take the row again before it is read back, and it is then added once more.
 """
 
 import logging
@@ -40,6 +41,11 @@ SIGN_IN_REQUIRED: dict[int | str, dict[str, Any]] = {
 # Declares the bearer token in the API description. It never refuses itself
 # (auto_error=False), so every refusal goes through the one path below.
 BEARER = HTTPBearer(auto_error=False, description="A Clerk session token.")
+
+
+# Twice, since a deletion can take the row before it is read back. Nobody asks for
+# two in that moment.
+ADDED_AT_MOST = 2
 
 
 def get_settings(request: Request) -> Settings:
@@ -80,14 +86,15 @@ async def current_person(
     advancing on every request.
     """
     by_user_id = select(Person).where(Person.clerk_user_id == clerk_user_id)
-    person = await session.scalar(by_user_id)
-    if person is not None:
-        return person
-    await session.execute(
-        insert(Person)
-        .values(clerk_user_id=clerk_user_id)
-        .on_conflict_do_nothing(index_elements=[Person.clerk_user_id])
-    )
-    await session.commit()
-    # The row is ours or a concurrent first request's; either way it is committed.
+    for _ in range(ADDED_AT_MOST):
+        person = await session.scalar(by_user_id)
+        if person is not None:
+            return person
+        await session.execute(
+            insert(Person)
+            .values(clerk_user_id=clerk_user_id)
+            .on_conflict_do_nothing(index_elements=[Person.clerk_user_id])
+        )
+        # The row is ours or a concurrent first request's; either way it is committed.
+        await session.commit()
     return (await session.scalars(by_user_id)).one()
