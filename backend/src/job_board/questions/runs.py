@@ -7,6 +7,10 @@ that what was paid for ends in an answer.
 
 Invariant: before each request the question and the key are looked for again, and every
 way a run can end is written to the question, once (see ``job_board.on_request.runs``).
+
+Invariant: no reply goes back to the model holding a tool call that got no result, which
+OpenAI refuses (see ``job_board.providers.history``).
+
 No log line or stored failure quotes the question, what the tools read, or a reply.
 """
 
@@ -18,6 +22,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
+from job_board.providers.history import noted
 from job_board.questions.answer import AnswerPart, answer_parts
 from job_board.questions.asking import QUESTIONS, Asked, end_question
 from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, call_seconds
@@ -43,7 +48,8 @@ async def _reply(
     await check_still_asked(services, QUESTIONS, asked)
     provider = asked.key.provider
     with_tools = provider.with_tools_not_to_call if last else provider.with_tools
-    request = [*messages, answer_now()] if last else messages
+    so_far = provider.history(messages, asked.key.mark)
+    request = [*so_far, answer_now()] if last else so_far
     async with counted(services.sessionmaker, asked.person_id, "questions", provider):
         reply = await with_tools(model, TOOLS).ainvoke(request)
     ending = provider.ending(reply)
@@ -83,7 +89,7 @@ async def _worked_out(
             if not parts:
                 raise EmptyReply
             return parts
-        messages.append(reply)
+        messages.append(noted(reply, asked.key.mark))
         messages += [await read.answer(call) for call in reply.tool_calls]
 
 
