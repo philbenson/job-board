@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { fetchMe, type MeAnswer, type MeCheck } from '../api/me.ts'
 import { withToken } from '../api/withToken.ts'
 
@@ -22,9 +22,10 @@ const CONFIRM_TIMEOUT_MS = 5_000
 /**
  * Sends the signed-in person's session token to the backend once on mount and
  * says what the backend made of it. It says "Signed in" only when the backend
- * recognised the person: Clerk's own word is not enough.
+ * recognised the person: Clerk's own word is not enough. `ref` is its line, the
+ * first of the signed-in page, for focus when the person starts again.
  */
-export function AccountPanel() {
+export function AccountPanel({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>('checking')
 
@@ -42,7 +43,11 @@ export function AccountPanel() {
     }
   }, [getToken])
 
-  return <p role="status">{MESSAGES[shown]}</p>
+  return (
+    <p ref={ref} role="status" tabIndex={-1}>
+      {MESSAGES[shown]}
+    </p>
+  )
 }
 
 function confirmSignIn(

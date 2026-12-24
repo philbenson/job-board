@@ -1,0 +1,146 @@
+import { useAuth } from '@clerk/react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { DELETE_TIMEOUT_MS, deleteMyData } from '../api/myData.ts'
+import { withToken } from '../api/withToken.ts'
+import { Confirm } from './Confirm.tsx'
+
+// What is typed into another panel and not saved is known to that panel alone,
+// so the question warns of it always.
+const QUESTION =
+  'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
+const LOST =
+  'No answer came back, so your data may have been deleted or not. ' +
+  'Pressing “Delete everything” again is safe, and finishes it.'
+
+/** Whether the question is asked, what became of the last try, and whether one is out. */
+type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 'deleting' }
+
+/**
+ * Deletes everything the service keeps of the signed-in person, once they have
+ * read what goes and what stays and have said yes to it.
+ *
+ * `onBegin` is called before anything is sent, for the rest of the page to stop
+ * asking the service: a request that landed after the deletion would make the
+ * person's row anew. `onDeleted` is called once the service has said it is
+ * done, and `onKeep` when the person decides against it, before a try or after
+ * one that failed.
+ */
+export function DeleteMyDataPanel({
+  onBegin,
+  onKeep,
+  onDeleted,
+}: {
+  onBegin: () => void
+  onKeep: () => void
+  onDeleted: () => void
+}) {
+  const { getToken } = useAuth()
+  const headingId = useId()
+  const [shown, setShown] = useState<Shown>({ kind: 'closed' })
+  const askButton = useRef<HTMLButtonElement>(null)
+  const request = useRef<AbortController>(null)
+
+  // A deletion still out when the panel goes is not called back; only its
+  // answer has nobody to tell.
+  useEffect(
+    () => () => {
+      request.current?.abort()
+    },
+    [],
+  )
+
+  async function deleteEverything(): Promise<void> {
+    const controller = new AbortController()
+    request.current = controller
+    setShown({ kind: 'deleting' })
+    onBegin()
+    const deletion = await withToken(
+      getToken,
+      DELETE_TIMEOUT_MS,
+      controller.signal,
+      deleteMyData,
+      'unavailable',
+    )
+    if (deletion === 'aborted') {
+      return
+    }
+    if (deletion === 'deleted') {
+      onDeleted()
+      return
+    }
+    const problem = deletion === 'unavailable' ? LOST : `${deletion.notDeleted}.`
+    setShown({ kind: 'asking', problem })
+  }
+
+  function keep(): void {
+    flushSync(() => {
+      setShown({ kind: 'closed' })
+      onKeep()
+    })
+    askButton.current?.focus()
+  }
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>Delete my data</h2>
+      <p>This deletes everything the service keeps of you:</p>
+      <ul>
+        <li>your profile, and the interview that filled it</li>
+        <li>your resume, and the text read from it</li>
+        <li>the service’s copy of your Anthropic key</li>
+        <li>
+          the scores and stars of your leads, and the jobs you applied to or passed on, with
+          their updates
+        </li>
+        <li>the links you added</li>
+        <li>your filter words, and the record of what was filtered out</li>
+        <li>the weights your leads are ranked by</li>
+      </ul>
+      <p>What stays:</p>
+      <ul>
+        <li>
+          Your sign-in account, which Clerk keeps. If this service allows it, you can delete it
+          from the account menu at the top of this page.
+        </li>
+        <li>
+          The key itself, at Anthropic. It goes on working until you delete it there. What was
+          already sent to Anthropic cannot be called back.
+        </li>
+        <li>
+          The job postings, and the job boards your links named, with nothing that says you
+          added them.
+        </li>
+        <li>Backup copies, which the service’s host may keep for some days.</li>
+      </ul>
+      {shown.kind === 'closed' ? (
+        <button
+          ref={askButton}
+          type="button"
+          onClick={() => {
+            setShown({ kind: 'asking', problem: '' })
+          }}
+        >
+          Delete my data
+        </button>
+      ) : (
+        <Confirm
+          question={QUESTION}
+          yes="Delete everything"
+          about="your data"
+          held={shown.kind === 'deleting'}
+          problem={shown.kind === 'asking' ? shown.problem : ''}
+          onYes={() => {
+            void deleteEverything()
+          }}
+          onKeep={keep}
+        />
+      )}
+      {/* The status line stays on the page while the panel shows, and changes
+          its words, which is what a screen reader announces. */}
+      <p role="status">
+        {shown.kind === 'deleting' && 'Deleting your data… This can take up to a minute.'}
+      </p>
+    </section>
+  )
+}

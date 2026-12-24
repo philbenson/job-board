@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -90,12 +90,55 @@ function stubPage(
   )
 }
 
+/**
+ * The full page, its interview running and so read every two seconds, on a
+ * service that holds the deletion until `answer` gives its status.
+ */
+function stubDeletion() {
+  let finish: (response: Response) => void = () => {}
+  const page = stubFullPage('running')
+  const service = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/me' && init?.method === 'DELETE') {
+      return new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+    }
+    return page(url, init)
+  })
+  vi.stubGlobal('fetch', service)
+  return Object.assign(service, {
+    answer: async (status: 204 | 500) => {
+      await act(async () => {
+        finish(new Response(null, { status }))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+    },
+  })
+}
+
+function asked(service: ReturnType<typeof stubDeletion>): string[] {
+  return service.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
+}
+
+function headings(): (string | null)[] {
+  return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+}
+
+/** Time enough for any timer of the page, and the person back from another tab. */
+async function comesBackLater() {
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(10_000)
+  })
+}
+
 /** Every part of the page with something to show, so its buttons are all there. */
-function stubFullPage() {
+function stubFullPage(status: 'finished' | 'running' = 'finished') {
   const weights = { fit: 35, newness: 25, pay: 15, place: 15 }
   const text = 'Avery Example\nStaff Engineer, Example Widgets'
   return stubInterviewService(
-    { read: () => interviewAnswer(200, interviewWith({ status: 'finished' })) },
+    { read: () => interviewAnswer(200, interviewWith({ status })) },
     (url) => {
       switch (url) {
         case '/api/model-key':
@@ -166,7 +209,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link and what was filtered out when signed in', () => {
+  it('shows the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -174,7 +217,7 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-9)).toEqual([
+    expect(headings.slice(-10)).toEqual([
       'Resume',
       'Interview',
       'Your profile',
@@ -184,6 +227,7 @@ describe('Account', () => {
       'Jobs you passed on',
       'Add a job by its link',
       'Filtered out',
+      'Delete my data',
     ])
   })
 
@@ -406,6 +450,63 @@ describe('Account', () => {
       .map((one) => one.textContent)
 
     expect(touching).toEqual([])
+  })
+
+  it('puts the page away while the data is deleted, and asks nothing until the person starts again', async () => {
+    // Any request, a read on a timer or on coming back included, would make the
+    // person's row anew as soon as it was deleted.
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const service = stubDeletion()
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByLabelText("Your resume's text")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my data' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything: your data' }))
+    expect(headings()).toEqual(['Delete my data'])
+    service.mockClear()
+    await comesBackLater()
+    expect(asked(service)).toEqual(['DELETE /api/me'])
+
+    await service.answer(204)
+    const said = screen.getByRole('heading', { name: 'Your data is deleted' })
+    expect(headings()).toEqual(['Your data is deleted'])
+    expect(said).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Open user menu' })).toBeInTheDocument()
+    await comesBackLater()
+    expect(asked(service)).toEqual(['DELETE /api/me'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(headings()).toContain('Your profile')
+    expect(screen.getByText('Confirming your sign-in with the service…')).toHaveFocus()
+    expect(asked(service)).toContain('GET /api/me')
+  })
+
+  it('brings the page back when the data was not deleted and the person keeps it', async () => {
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const service = stubDeletion()
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my data' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything: your data' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    service.mockClear()
+    await service.answer(500)
+    expect(screen.getByRole('alert')).toHaveTextContent('may have been deleted')
+    await comesBackLater()
+    expect(asked(service)).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it: your data' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(headings()).toContain('Your profile')
+    expect(screen.getByRole('button', { name: 'Delete my data' })).toHaveFocus()
+    expect(asked(service)).toContain('GET /api/profile')
   })
 
   it('shows no profile, no leads, no links and nothing filtered out when signed out', () => {

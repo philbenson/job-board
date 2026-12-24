@@ -1,0 +1,138 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NotDeletedBody } from '../api/myData.ts'
+import { RESUME_REMOVE_TIMEOUT_MS } from '../api/resume.ts'
+import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
+
+const clerk = vi.hoisted(() => ({
+  getToken: vi.fn<() => Promise<string | null>>(),
+}))
+
+vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: clerk.getToken }) }))
+
+const NOT_YET = 'Your data is not deleted yet: resume storage did not answer'
+const MAY_BE_DELETED = /may have been deleted/
+
+/** The service, answering each deletion as the next of `replies` says, the last one again. */
+function stubService(...replies: (() => Promise<Response>)[]) {
+  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => {
+    const reply = replies.length > 1 ? replies.shift() : replies[0]
+    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const deleted = () => Promise.resolve(new Response(null, { status: 204 }))
+const storeDown = () =>
+  Promise.resolve(
+    new Response(JSON.stringify({ detail: NOT_YET } satisfies NotDeletedBody), { status: 503 }),
+  )
+
+function show() {
+  const heard = { onBegin: vi.fn(), onKeep: vi.fn(), onDeleted: vi.fn() }
+  render(<DeleteMyDataPanel {...heard} />)
+  return heard
+}
+
+const ask = () => screen.getByRole('button', { name: 'Delete my data' })
+const yes = () => screen.getByRole('button', { name: 'Delete everything: your data' })
+const keep = () => screen.getByRole('button', { name: 'Keep it: your data' })
+
+describe('DeleteMyDataPanel', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('says what goes and what stays before anything is asked', () => {
+    stubService()
+    show()
+
+    const lists = screen.getAllByRole('list')
+    expect(lists).toHaveLength(2)
+    for (const goes of [/profile/, /resume/, /Anthropic key/, /interview/, /stars/, /links/, /weights/]) {
+      expect(lists[0]).toHaveTextContent(goes)
+    }
+    for (const stays of [/sign-in account/, /at Anthropic/, /job postings/, /backup copies/i]) {
+      expect(lists[1]).toHaveTextContent(stays)
+    }
+  })
+
+  it('asks first, says that what is typed goes too, and sends nothing when it is kept', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubService(deleted)
+    const heard = show()
+
+    await user.click(ask())
+    expect(keep()).toHaveFocus()
+    expect(keep()).toHaveAccessibleDescription(/cannot be undone.*typed and not saved/)
+    await user.click(keep())
+
+    expect(ask()).toHaveFocus()
+    expect(heard.onKeep).toHaveBeenCalledTimes(1)
+    expect(heard.onBegin).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says it has begun before it sends anything, and then that it is deleted', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubService(deleted)
+    const heard = show()
+    heard.onBegin.mockImplementation(() => {
+      expect(clerk.getToken).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    await user.click(ask())
+    await user.click(yes())
+
+    await waitFor(() => {
+      expect(heard.onDeleted).toHaveBeenCalledTimes(1)
+    })
+    expect(heard.onBegin).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the sentence of a service that has not deleted it yet, and finishes at the next press', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubService(storeDown, deleted)
+    const heard = show()
+
+    await user.click(ask())
+    await user.click(yes())
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${NOT_YET}.`)
+    expect(heard.onDeleted).not.toHaveBeenCalled()
+
+    await user.click(yes())
+    await waitFor(() => {
+      expect(heard.onDeleted).toHaveBeenCalledTimes(1)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits as long as the resume store may take, then says only that the data may be deleted', async () => {
+    vi.useFakeTimers()
+    const fetchMock = stubService()
+    show()
+
+    fireEvent.click(ask())
+    fireEvent.click(yes())
+    await act(() => vi.advanceTimersByTimeAsync(RESUME_REMOVE_TIMEOUT_MS - 1))
+    expect(screen.getByRole('status')).toHaveTextContent('Deleting your data…')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(yes())
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(screen.getByRole('alert')).toHaveTextContent(MAY_BE_DELETED)
+    expect(screen.getByRole('alert')).toHaveTextContent(/safe/)
+  })
+})
