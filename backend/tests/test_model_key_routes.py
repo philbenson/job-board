@@ -274,15 +274,15 @@ async def test_a_key_of_any_provider_replaces_the_one_saved_whichever_it_was_of(
         assert open_sealed(row.sealed_key, row.person_id, provider, service_key=SERVICE_KEY) == key
 
 
-async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
-    service: Service, migrated_database_url: str
-) -> None:
-    """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
-    person = new_person()
+@asynccontextmanager
+async def a_save_held_at_its_write(
+    service: Service, database_url: str, person: dict[str, str], body: dict[str, Any]
+) -> AsyncIterator[asyncio.Task[httpx.Response]]:
+    """A save whose key is accepted, waiting for another of the same person's to be written."""
     assert (await service.client.get("/model-key", headers=person)).status_code == 404
     token = person["Authorization"].removeprefix("Bearer ")
     user = jwt.decode(token, options={"verify_signature": False})["sub"]
-    engine = create_engine(migrated_database_url)
+    engine = create_engine(database_url)
     waiting = text(
         "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
         "AND wait_event_type = 'Lock' AND query LIKE '%model_keys%'"
@@ -296,20 +296,52 @@ async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same
             ),
             {"user": user},
         )
-        key = fake_key()
-        saving = asyncio.create_task(
-            service.client.put("/model-key", headers=person, json=save(key, "openai"))
-        )
+        saving = asyncio.create_task(service.client.put("/model-key", headers=person, json=body))
         async with asyncio.timeout(10):
             while not watching.execute(waiting).scalar_one():
                 watching.rollback()  # or it reads the same list of activity again
                 await asyncio.sleep(0.01)
+        yield saving
         other.commit()
     engine.dispose()
+
+
+async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
+    service: Service, migrated_database_url: str
+) -> None:
+    """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
+    person = new_person()
+    key = fake_key()
+    async with a_save_held_at_its_write(
+        service, migrated_database_url, person, save(key, "openai")
+    ) as saving:
+        pass
 
     assert (await saving).status_code == 200
     (row,) = stored_rows(migrated_database_url, person)
     assert (row.provider, row.last_four) == ("openai", key[-4:])
+
+
+async def test_refuses_a_second_save_until_the_first_is_written(
+    service: Service, migrated_database_url: str
+) -> None:
+    """Two that write at one instant can meet a constraint the write does not answer for."""
+    person = new_person()
+    async with a_save_held_at_its_write(
+        service, migrated_database_url, person, save(fake_key())
+    ) as first:
+        second_sent = asyncio.create_task(
+            service.client.put("/model-key", headers=person, json=save(fake_key()))
+        )
+        answered, _ = await asyncio.wait({second_sent}, timeout=2)
+
+    second = await second_sent
+    assert answered == {second_sent}  # while the first still waited to be written
+    assert second.json() == {"detail": CHECK_RUNNING, "reason": "check-running"}
+    assert (await first).status_code == 200
+    assert len(service.checker.asked) == 1
+    after = await service.client.put("/model-key", headers=person, json=save(fake_key()))
+    assert after.status_code == 200
 
 
 async def test_removes_a_saved_key_and_answers_alike_when_there_is_none(

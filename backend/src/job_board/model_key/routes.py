@@ -185,20 +185,29 @@ async def save_model_key(
     try:
         await session.commit()  # hold nothing open while the provider answers
         outcome = await (check or partial(check_key, provider))(key)
+        if outcome != "accepted":
+            return refused(outcome, provider)
+        row = await _written(key, to_save.provider, person.id, session, settings)
+        return saved(row, settings)
     finally:
+        # Not before the key is written: of two first saves that write at once, one can meet
+        # the constraint on a person and a provider, which the write does not answer for.
         limits.done(person.clerk_user_id)
-    if outcome != "accepted":
-        return refused(outcome, provider)
 
+
+async def _written(
+    key: str, code: ProviderCode, person_id: int, session: AsyncSession, settings: Settings
+) -> ModelKey:
+    """Keep this key, sealed, as the person's one key, in place of any other."""
     sealed = seal(
         key,
-        person.id,
-        to_save.provider,
+        person_id,
+        code,
         service_key=settings.model_key_encryption_key.get_secret_value(),
     )
     upsert = insert(ModelKey).values(
-        person_id=person.id,
-        provider=to_save.provider,
+        person_id=person_id,
+        provider=code,
         sealed_key=sealed,
         last_four=key[-4:],
         checked_at=func.now(),
@@ -219,7 +228,7 @@ async def save_model_key(
     )
     row = upserted.one()  # an upsert always returns its row
     await session.commit()
-    return saved(row, settings)
+    return row
 
 
 @router.delete("/model-key", status_code=status.HTTP_204_NO_CONTENT, responses={**SIGN_IN_REQUIRED})

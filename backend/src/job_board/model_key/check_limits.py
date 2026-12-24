@@ -2,8 +2,9 @@
 
 Each check is a request to the provider from the service's own address, and its
 answer says whether a key is live, so checks are limited per person: one at a
-time, and at most ten in any rolling hour. Only checks that go to a provider are
-counted; a key refused as malformed never gets here.
+time, and at most ten in any rolling hour. A check lasts until its key is refused
+or written, so two saves of one person's never write at once in one process. Only
+checks that go to a provider are counted; a key refused as malformed never gets here.
 
 The counts are kept in this process's memory. A service run as several
 processes keeps one count in each, so it lets each person check that many
@@ -40,7 +41,10 @@ class CheckLimits:
         self._recent: dict[str, deque[float]] = {}
 
     def admit(self, clerk_user_id: str) -> LimitReason | None:
-        """Start a check for this person, or say why not; ``done`` must follow a start."""
+        """Start a check for this person, or say why not.
+
+        ``done`` must follow a start, once the key is refused or written.
+        """
         self._forget_before(self._clock() - WINDOW_SECONDS)
         if clerk_user_id in self._running:
             return "check-running"
