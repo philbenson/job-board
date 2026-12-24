@@ -90,7 +90,8 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * waits for the request's answer, and reads only if the answer brings no read
  * of its own. `onSaved` hears when a read holds more saved entries than the
  * one before it; the first read does not count, since the profile's own load
- * is current.
+ * is current. `onTurnEnded` hears once of each turn the poll watched end,
+ * however it ended.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -101,9 +102,11 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
 export function InterviewPanel({
   changes = 0,
   onSaved,
+  onTurnEnded,
 }: {
   changes?: number
   onSaved?: () => void
+  onTurnEnded?: () => void
 }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
@@ -136,11 +139,13 @@ export function InterviewPanel({
   const changeWaiting = useRef(false)
   // How many saved entries the last interview shown held; null before any.
   const savedCount = useRef<number | null>(null)
-  // The page's latest callback, read when a save shows rather than when
-  // `show` was made, so `show` stays the same for the panel's life.
+  // The page's latest callbacks, read when there is something to tell rather
+  // than when `show` was made, so `show` stays the same for the panel's life.
   const tellSaved = useRef(onSaved)
+  const tellTurnEnded = useRef(onTurnEnded)
   useEffect(() => {
     tellSaved.current = onSaved
+    tellTurnEnded.current = onTurnEnded
   })
 
   useEffect(() => {
@@ -179,6 +184,10 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    // The poll reads only while a turn runs, so this is the read that saw it end.
+    if (polled && !running) {
+      tellTurnEnded.current?.()
+    }
     setShown({ kind: 'interview', interview })
     setLostTouch(false)
     setReplied(polled && interview.status === 'waiting')

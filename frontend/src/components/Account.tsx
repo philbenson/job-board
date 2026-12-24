@@ -103,10 +103,11 @@ function SignedIn() {
  * interview reads itself again for each, so what it says is missing stays
  * current without a reload. It counts the interviewer's saves the same way,
  * and the profile reads itself again for each, so they show beside the
- * conversation; and the saves of the weights, for the leads to show in their
- * new order. It counts the marks made among the leads apart from those undone
- * in the lists of marked jobs, so each has the other read again and not itself,
- * and either has the jobs added by link say how they are marked.
+ * conversation; the interviewer's turns as they end, for what they came to on
+ * the person's key to show; and the saves of the weights, for the leads to show
+ * in their new order. It counts the marks made among the leads apart from those
+ * undone in the lists of marked jobs, so each has the other read again and not
+ * itself, and either has the jobs added by link say how they are marked.
  */
 function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const [changes, setChanges] = useState(0)
@@ -116,6 +117,10 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const [saves, setSaves] = useState(0)
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
+  }, [])
+  const [turns, setTurns] = useState(0)
+  const turnEnded = useCallback(() => {
+    setTurns((count) => count + 1)
   }, [])
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
@@ -135,11 +140,11 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
     <>
       <AccountPanel ref={statusLine} />
       <ModelKeyPanel onChange={changed} />
-      <UsagePanel />
+      <UsagePanel changes={turns} />
       <ResumePanel onChange={changed} />
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <InterviewPanel changes={changes} onSaved={saved} />
+        <InterviewPanel changes={changes} onSaved={saved} onTurnEnded={turnEnded} />
         <ProfilePanel saves={saves} />
       </div>
       <LeadWeightsPanel onSaved={weightsSaved} />

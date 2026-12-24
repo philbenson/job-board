@@ -31,9 +31,10 @@ const NOT_REFRESHED = 'Could not refresh what your key was used for.'
  * It reads, refreshes, fails and offers Retry as LeadsPanel does, for the
  * reasons given there: only the newest answer is shown, what is shown stays
  * until a new answer replaces it, a refresh keeps quiet, and Retry holds until
- * its answer comes.
+ * its answer comes. It is read again each time `changes` does, too: that is the
+ * page saying that something asked on the key has just ended.
  */
-export function UsagePanel() {
+export function UsagePanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   const [usage, setUsage] = useState<UsageBody | null>(null)
   // Whether the newest answer was a failure.
@@ -86,7 +87,7 @@ export function UsagePanel() {
       document.removeEventListener('visibilitychange', loadWhenVisible)
       controller?.abort()
     }
-  }, [getToken, attempt])
+  }, [getToken, attempt, changes])
 
   function retry(): void {
     if (reading !== null) {
