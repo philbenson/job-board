@@ -10,6 +10,8 @@ import {
   INTERVIEW_USD,
   PRICED_MODEL,
   PRICES,
+  PRICES_READ,
+  PRICING_PAGE,
   SCORING,
   TOOL_TOKENS,
 } from './keyCosts.ts'
@@ -71,14 +73,43 @@ function backend(file: string): string {
   return readFileSync(`${import.meta.dirname}/../../../backend/src/job_board/${file}`, 'utf8')
 }
 
+// The page names the model as a person reads it, the backend by its id.
+const PRICED_MODEL_ID = PRICED_MODEL.toLowerCase().replace(/[ .]/g, '-')
+
 describe("the page's copies of what the backend sends", () => {
   it.each([
-    // The page names the model as a person reads it, the backend by its id.
-    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL.toLowerCase().replace(/[ .]/g, '-')}"`],
+    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL_ID}"`],
     ['DAILY_LIMIT', 'scoring/daily_limit.py', String(SCORING.postingsADay)],
     ['BATCH_SIZE', 'scoring/batch.py', String(SCORING.postingsARun)],
     ['MAX_TOKENS', 'scoring/model.py', String(SCORING.longestReplyTokens)],
   ])('hold %s to its value in %s', (name, file, copy) => {
     expect(new RegExp(`^${name} = (\\S+)`, 'm').exec(backend(file))?.[1]).toBe(copy)
+  })
+})
+
+// The backend prices what a key was used for, this page what it is likely to be.
+describe("the page's copy of the prices the backend works out a cost from", () => {
+  const prices = backend('usage/prices.py')
+
+  it('has the same four for the model it names', () => {
+    const ofModel = prices.split(`"${PRICED_MODEL_ID}": Price(`)[1]?.split('\n    )')[0] ?? ''
+    const price = (kind: string): number =>
+      Number(new RegExp(`\\b${kind}=Decimal\\("([\\d.]+)"\\)`).exec(ofModel)?.[1])
+
+    expect({
+      input: price('input'),
+      cacheWrite: price('cache_write'),
+      cacheRead: price('cache_read'),
+      output: price('output'),
+    }).toEqual(PRICES)
+  })
+
+  it('was read on the same day, at the same address', () => {
+    const [year, month, day] =
+      /^PRICES_READ_ON = date\((.+)\)/m.exec(prices)?.[1]?.split(', ').map(Number) ?? []
+    const read = new Date(Number(year), Number(month) - 1, Number(day))
+
+    expect(read.toLocaleDateString('en-US', { dateStyle: 'long' })).toBe(PRICES_READ)
+    expect(prices).toContain(PRICING_PAGE)
   })
 })

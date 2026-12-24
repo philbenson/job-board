@@ -7,8 +7,9 @@
  * app sends more or less, change the part of it that did. The figures shown
  * follow.
  *
- * Four parts are held to the backend's own by keyCosts.test.ts: the model, the
- * postings in a day, the postings in a run and the longest reply to a rating.
+ * Held to the backend's own by keyCosts.test.ts: the model, the postings in a
+ * day, the postings in a run, the longest reply to a rating, and the prices with
+ * their address and date, which the backend works out what was spent from.
  * Nothing holds the counts of characters: they were measured by hand on December
  * 24, 2026, so a longer prompt or a wider limit on a profile leaves them behind.
  */

@@ -688,6 +688,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Usage
+         * @description What the signed-in person's key was used for in the last 30 days, and about its cost.
+         */
+        get: operations["read_usage_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1601,6 +1621,82 @@ export interface components {
             stage: "heard-back" | "recruiter-screen" | "interview" | "final-round" | "offer" | "rejected" | "withdrew" | "no-response";
             /** Note */
             note?: string | null;
+        };
+        /**
+         * UsageAnswer
+         * @description What the person's key was used for in the last days, the most costly first.
+         */
+        UsageAnswer: {
+            /**
+             * Days
+             * @description How many days the lines cover, today among them, in UTC.
+             */
+            days: number;
+            /** Lines */
+            lines: components["schemas"]["UsageLine"][];
+            /**
+             * Estimated Cents
+             * @description The costs that are known, added up. Null when none is.
+             */
+            estimated_cents: number | null;
+            /**
+             * Some Costs Missing
+             * @description Whether a line has no estimated cost.
+             */
+            some_costs_missing: boolean;
+            /**
+             * Prices Read On
+             * Format: date
+             */
+            prices_read_on: string;
+            /**
+             * Counted Since
+             * @description The first day anything was counted for the person, in UTC, or null.
+             */
+            counted_since: string | null;
+        };
+        /**
+         * UsageLine
+         * @description What the requests for one purpose to one model came to. A token is in one count alone.
+         */
+        UsageLine: {
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "scoring" | "interview";
+            /** Model */
+            model: string;
+            /**
+             * Calls
+             * @description Requests whose reply said what it came to.
+             */
+            calls: number;
+            /**
+             * Input Tokens
+             * @description Read by the model at its full price.
+             */
+            input_tokens: number;
+            /**
+             * Cache Read Tokens
+             * @description Read again from what an earlier request kept.
+             */
+            cache_read_tokens: number;
+            /**
+             * Cache Write Tokens
+             * @description Read, and kept for the requests after it.
+             */
+            cache_write_tokens: number;
+            /**
+             * Output Tokens
+             * @description Written by the model, its thinking among them.
+             */
+            output_tokens: number;
+            /**
+             * Estimated Cents
+             * @description Null for a model whose price is not known here.
+             */
+            estimated_cents: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -3788,6 +3884,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_usage_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageAnswer"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
                 };
             };
         };

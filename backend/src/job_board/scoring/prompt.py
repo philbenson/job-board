@@ -67,7 +67,8 @@ INSTRUCTIONS = (
 )
 
 _as_data = tag_breaker("posting", "profile")
-_CACHED = {"type": "ephemeral"}  # five minutes, renewed by each posting that reads it
+# Five minutes, renewed by each posting that reads it: the lifetime usage/prices.py prices.
+_CACHED = {"type": "ephemeral"}
 
 
 def prompt_messages(profile: str, text: str) -> list[BaseMessage]:

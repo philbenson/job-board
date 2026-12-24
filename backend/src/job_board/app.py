@@ -25,6 +25,7 @@ from job_board.resumes.text_reading import ResumeTextReader
 from job_board.settings import Settings
 from job_board.title_filters import routes as filter_routes
 from job_board.title_filters.preview_turns import PreviewTurns
+from job_board.usage import routes as usage_routes
 from job_board.validation_answers import answer_refused_requests
 
 
@@ -97,4 +98,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(resume_text_routes.router)
     app.include_router(standing.router)
     app.include_router(stars.router)
+    app.include_router(usage_routes.router)
     return app
