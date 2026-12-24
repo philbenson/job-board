@@ -9,7 +9,6 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
-from job_board.interview.runs import InterviewRuns
 from job_board.interview.saver import interview_saver, saver_pool
 from job_board.late_writes import answer_late_writes
 from job_board.links import routes as links_routes
@@ -18,6 +17,7 @@ from job_board.marks import routes as marks_routes
 from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
+from job_board.model_runs import ModelRuns
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.store import open_store
@@ -37,8 +37,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine and its session maker live exactly as long as the application:
     created at startup, disposed of at shutdown. So do the interview saver's
     pool and the graph compiled over it, and the resume store's client, when
-    the settings name a store. Shutdown first ends the interview runs in
-    flight, which still write their steps and release their claims.
+    the settings name a store. Shutdown first ends the runs in flight
+    that ask a model, which still write what they have and how they ended.
 
     It refuses, before reading the settings, while any setting is on that could
     carry a person's text out (see ``environment_refusal``), raising
@@ -65,7 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
-            runs: InterviewRuns = app.state.interview_runs
+            runs: ModelRuns = app.state.model_runs
             await runs.stop()
             await pool.close()
             if store is not None:
@@ -78,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # One per worker process, so each worker reads one resume's text at a time.
     app.state.resume_text_reader = ResumeTextReader()
     app.state.preview_turns = PreviewTurns()  # one per worker process too
-    app.state.interview_runs = InterviewRuns()
+    app.state.model_runs = ModelRuns()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)

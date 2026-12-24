@@ -52,11 +52,11 @@ from job_board.interview.routes import (
     RUNNING,
     interview_model_factory,
 )
-from job_board.interview.runs import SHUTDOWN_GRACE_SECONDS, InterviewRuns
 from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
+from job_board.model_runs import SHUTDOWN_GRACE_SECONDS, ModelRuns
 from job_board.usage.counting import WRITE_SECONDS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -87,7 +87,7 @@ class Service:
         self.model.script.extend(replies)
 
     async def settled(self) -> None:
-        runs: InterviewRuns = self.app.state.interview_runs
+        runs: ModelRuns = self.app.state.model_runs
         await runs.settle()
 
 
@@ -105,7 +105,7 @@ async def interview_service(
 
     app.dependency_overrides[interview_model_factory] = lambda: built_on
     if grace_seconds is not None:
-        app.state.interview_runs = InterviewRuns(grace_seconds=grace_seconds)
+        app.state.model_runs = ModelRuns(grace_seconds=grace_seconds)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
