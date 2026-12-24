@@ -30,7 +30,8 @@ The form the callers write in is one a provider turns into its own:
   sent.
 """
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -149,8 +150,8 @@ class Provider:
 
     # The model on a person's key. The last is the address of a test's server, or None.
     chat_model: Callable[[str, ChatLimits, str | None], BaseChatModel]
-    # Ends the connections of a chat model that has some of its own. For whoever built
-    # it, once done with it, in the same event loop.
+    # Ends the connections of a chat model that has some of its own, in the event loop
+    # that used it: see ``opened``, which is how the rest of the service asks for one.
     close: Callable[[BaseChatModel], Awaitable[None]]
     # That model answering in a set form. A reply gives ``raw``, the message as it
     # came, ``parsed``, and ``parsing_error`` where it could not be read, or was declined.
@@ -184,6 +185,22 @@ class Provider:
     failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]
 
     refused_settings: tuple[RefusedSetting, ...]
+
+    @asynccontextmanager
+    async def opened(
+        self, key: str, limits: ChatLimits, base_url: str | None = None
+    ) -> AsyncIterator[BaseChatModel]:
+        """The model on a person's key for as long as the caller needs it, then closed.
+
+        Whoever opens one uses it and leaves it in one event loop. ``base_url`` is the
+        address of a test's server.
+        """
+        chat = self.chat_model(key, limits, base_url)
+        del key  # or an error raised while the model is used would carry it in this frame
+        try:
+            yield chat
+        finally:
+            await self.close(chat)
 
     def longest_reply(self, max_tokens: int) -> float:
         """The seconds within which a reply of all these tokens is sure to have arrived."""

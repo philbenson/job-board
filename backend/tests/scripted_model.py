@@ -4,6 +4,7 @@ import asyncio
 import itertools
 import json
 from collections.abc import Callable, Sequence
+from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
@@ -75,6 +76,33 @@ class ScriptedModel(GenericFakeChatModel):
         if isinstance(reply, BaseException):
             raise reply
         return ChatResult(generations=[ChatGeneration(message=reply)])
+
+
+class Openings:
+    """The models a test's factory hands over, counted, to hold that a run closes its own."""
+
+    def __init__(self) -> None:
+        self.times = 0
+        self.still_open = 0
+
+    def of[Model](self, model: Model) -> AbstractAsyncContextManager[Model]:
+        return _Opening(self, model)
+
+
+class _Opening[Model](AbstractAsyncContextManager[Model]):
+    """Written out, since an event loop that ends closes the generator nobody closed."""
+
+    def __init__(self, openings: Openings, model: Model) -> None:
+        self.openings = openings
+        self.model = model
+
+    async def __aenter__(self) -> Model:
+        self.openings.times += 1
+        self.openings.still_open += 1
+        return self.model
+
+    async def __aexit__(self, *_: object) -> None:
+        self.openings.still_open -= 1
 
 
 def scripted(*replies: AIMessage | BaseException | Hold, key: str = "") -> ScriptedModel:

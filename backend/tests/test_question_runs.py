@@ -6,6 +6,7 @@ import logging
 import secrets
 import time
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -14,7 +15,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_key
 from profile_requests import run
-from scripted_model import Hold, ScriptedModel, calling, scripted
+from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
@@ -59,12 +60,13 @@ class Asking:
     reader: Reader
     sessions: async_sessionmaker[AsyncSession]
     model: ScriptedModel = field(default_factory=scripted)
-    keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    keys: list[str] = field(default_factory=list)  # the key each run opened its model on
+    openings: Openings = field(default_factory=Openings)
 
     def services(self) -> QuestionServices:
-        def built_on(key: str) -> ScriptedModel:
+        def built_on(key: str) -> AbstractAsyncContextManager[ScriptedModel]:
             self.keys.append(key)
-            return self.model
+            return self.openings.of(self.model)
 
         return QuestionServices(self.sessions, SERVICE_KEY, built_on)
 
@@ -96,8 +98,11 @@ class Asking:
 @pytest.fixture
 async def asking(planted: Planted, reader: Reader) -> AsyncIterator[Asking]:
     engine = make_engine(planted.database_url)
-    yield Asking(planted, reader, make_sessionmaker(engine))
+    asking = Asking(planted, reader, make_sessionmaker(engine))
+    yield asking
     await engine.dispose()
+    # However a run ended, or the process would keep its connection for as long as it lives.
+    assert asking.openings.still_open == 0
 
 
 def lead(planted: Planted, reader: Reader, *, says: str | None = None, **values: Any) -> int:

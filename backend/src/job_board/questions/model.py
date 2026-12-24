@@ -5,6 +5,7 @@ only credential (see ``job_board.providers``).
 """
 
 from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 
 from langchain_core.language_models import BaseChatModel
 
@@ -18,9 +19,9 @@ EFFORT: Effort = "low"
 # runaway reply may take, MODEL_CALLS times over.
 MAX_TOKENS = 3000
 
-# Builds the chat model for one run from the person's key. Only the tests give one: None
+# Opens the chat model for one run on the person's key. Only the tests give one: None
 # in its place asks for the real model, ``question_model``.
-type QuestionModelFactory = Callable[[str], BaseChatModel]
+type QuestionModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
 def reply_seconds(provider: Provider) -> float:
@@ -31,8 +32,10 @@ def reply_seconds(provider: Provider) -> float:
     return provider.longest_reply(MAX_TOKENS)
 
 
-def question_model(provider: Provider, key: str, *, base_url: str | None = None) -> BaseChatModel:
-    """The provider's model on the person's own key, to be shown the question's tools.
+def question_model(
+    provider: Provider, key: str, *, base_url: str | None = None
+) -> AbstractAsyncContextManager[BaseChatModel]:
+    """Opens the provider's model on the person's own key, to be shown the question's tools.
 
     No retries: a retried call costs the person twice, and a question that failed
     is asked again by the person. ``base_url`` is for the tests, which point it at
@@ -41,4 +44,4 @@ def question_model(provider: Provider, key: str, *, base_url: str | None = None)
     limits = ChatLimits(
         max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=reply_seconds(provider)
     )
-    return provider.chat_model(key, limits, base_url)
+    return provider.opened(key, limits, base_url)

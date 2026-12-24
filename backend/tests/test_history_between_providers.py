@@ -38,8 +38,8 @@ OF_THE_MAKER = {
 async def replies_of(maker: Canned) -> list[AIMessage]:
     """One that calls a tool and one that asks a question, as they were read."""
     with canned_server(maker.calling("save_pace", PACE), maker.said(QUESTION)) as server:
-        chat = interview_model(maker.provider, "an invented key", base_url=server.url)
-        return [await chat.ainvoke("Go on.") for _ in range(2)]
+        async with interview_model(maker.provider, "an invented key", base_url=server.url) as chat:
+            return [await chat.ainvoke("Go on.") for _ in range(2)]
 
 
 def conversation(calling: AIMessage, asking: AIMessage, *, answered: bool) -> list[BaseMessage]:
@@ -52,9 +52,9 @@ def conversation(calling: AIMessage, asking: AIMessage, *, answered: bool) -> li
 
 async def sent(reader: Canned, messages: list[BaseMessage], saved_key: str) -> dict[str, Any]:
     with canned_server(reader.said("Gone on.")) as server:
-        chat = interview_model(reader.provider, "an invented key", base_url=server.url)
-        ready = reader.provider.history(messages, saved_key)
-        await reader.provider.with_tools(chat, TOOLS).ainvoke(ready)
+        async with interview_model(reader.provider, "an invented key", base_url=server.url) as chat:
+            ready = reader.provider.history(messages, saved_key)
+            await reader.provider.with_tools(chat, TOOLS).ainvoke(ready)
     (received,) = server.received
     return received.body
 
@@ -120,8 +120,10 @@ async def test_a_call_whose_input_was_not_whole_is_left_out_of_what_goes_back() 
     unread.body["output"][-1]["call_id"] = "call_unread"
     whole.body["output"].append(unread.body["output"][-1])
     with canned_server(whole) as server:
-        chat = interview_model(OPENAIS.provider, "an invented key", base_url=server.url)
-        reply = noted(await chat.ainvoke("Go on."), FIRST)
+        async with interview_model(
+            OPENAIS.provider, "an invented key", base_url=server.url
+        ) as chat:
+            reply = noted(await chat.ainvoke("Go on."), FIRST)
 
     body = await sent(OPENAIS, conversation(reply, AIMessage(QUESTION), answered=True), FIRST)
 

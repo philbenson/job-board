@@ -5,6 +5,7 @@ only credential (see ``job_board.providers``).
 """
 
 from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 
 from langchain_core.language_models import BaseChatModel
 
@@ -19,9 +20,9 @@ EFFORT: Effort = "medium"
 # what a runaway reply costs.
 MAX_TOKENS = 8192
 
-# Builds the chat model for one run from the person's key. Only the tests give one: None
+# Opens the chat model for one run on the person's key. Only the tests give one: None
 # in its place asks for the real model, ``interview_model``.
-type InterviewModelFactory = Callable[[str], BaseChatModel]
+type InterviewModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
 def reply_seconds(provider: Provider) -> float:
@@ -33,8 +34,10 @@ def reply_seconds(provider: Provider) -> float:
     return provider.longest_reply(MAX_TOKENS)
 
 
-def interview_model(provider: Provider, key: str, *, base_url: str | None = None) -> BaseChatModel:
-    """The provider's model on the person's own key, to be shown the interviewer's tools.
+def interview_model(
+    provider: Provider, key: str, *, base_url: str | None = None
+) -> AbstractAsyncContextManager[BaseChatModel]:
+    """Opens the provider's model on the person's own key, to be shown the interviewer's tools.
 
     No retries: a retried call costs the person twice, and a failed run is
     retried by the person, from its last saved step. ``base_url`` is for the
@@ -43,4 +46,4 @@ def interview_model(provider: Provider, key: str, *, base_url: str | None = None
     limits = ChatLimits(
         max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=reply_seconds(provider)
     )
-    return provider.chat_model(key, limits, base_url)
+    return provider.opened(key, limits, base_url)

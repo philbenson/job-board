@@ -1,7 +1,7 @@
 """``/questions``: what a person may ask, what is refused, and what the answers say."""
 
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -58,9 +58,9 @@ async def question_service(database_url: str, reader: Reader) -> AsyncIterator[S
     app = create_app(make_settings(database_url=database_url))
     model = scripted()
 
-    def built_on(key: str) -> ScriptedModel:
+    def built_on(key: str) -> nullcontext[ScriptedModel]:
         assert key == KEY
-        return model
+        return nullcontext(model)
 
     app.dependency_overrides[question_model_factory] = lambda: built_on
     app.state.model_runs = ModelRuns(grace_seconds=0.1)

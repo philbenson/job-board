@@ -171,11 +171,11 @@ async def test_uses_the_graph_compiled_once(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_rates_through_the_real_model_and_reads_nothing_from_a_bad_reply() -> None:
     key = "sk-ant-api03-" + "x" * 64
     with canned_anthropic(rating(5, "Exactly the title sought."), message("five")) as server:
-        model = anthropic_model(key, base_url=server.url)
-        assert await rate(model, PROFILE, POSTING) == Rating(
-            score=5, reason="Exactly the title sought."
-        )
-        assert await rate(model, PROFILE, POSTING) == "unreadable"
+        async with anthropic_model(key, base_url=server.url) as model:
+            assert await rate(model, PROFILE, POSTING) == Rating(
+                score=5, reason="Exactly the title sought."
+            )
+            assert await rate(model, PROFILE, POSTING) == "unreadable"
 
     first = server.received[0].body
     assert first["system"] == prompt_messages(PROFILE, POSTING)[0].content

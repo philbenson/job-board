@@ -6,7 +6,8 @@ only credential (see ``job_board.providers``).
 
 import json
 import unicodedata
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from functools import partial
 from typing import Annotated, Any, Literal
 
@@ -62,9 +63,9 @@ def reply_seconds(provider: Provider) -> float:
 
 # A model that takes the prompt's messages and answers a Rating, or raises.
 type RatingModel = Runnable[LanguageModelInput, Any]
-# Builds the model for one batch from that person's key. Only the tests give one: None
+# Opens the model for one batch on that person's key. Only the tests give one: None
 # in its place asks for the real model, ``rating_model``.
-type ModelFactory = Callable[[str], RatingModel]
+type ModelFactory = Callable[[str], AbstractAsyncContextManager[RatingModel]]
 
 
 class ReplyCutOff(Exception):
@@ -301,29 +302,34 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
     return answer["parsed"]
 
 
-def rating_model(
+@asynccontextmanager
+async def rating_model(
     provider: Provider,
     key: str,
     *,
     base_url: str | None = None,
-    timeout: float | None = None,
-) -> RatingModel:
-    """The provider's model on the person's own key, answering a Rating through a JSON schema.
+    timeout_seconds: float | None = None,
+) -> AsyncIterator[RatingModel]:
+    """The provider's model on the person's own key, answering a Rating, for as long as it is used.
 
     No retries: the schedule is the retry, and a retried call costs the person
-    twice. ``base_url`` and ``timeout`` are for the tests, which point it at a
+    twice. ``base_url`` and ``timeout_seconds`` are for the tests, which point it at a
     local server. The raw reply comes back beside the parsed one only so its
     text can be checked whole and a reply cut off at the limit told apart; what
     leaves this model is a Rating, or an exception.
 
-    Each request closes its connection: a scoring function's process runs batch
-    after batch, each on an event loop of its own.
+    A scoring function's process runs batch after batch, each on an event loop of
+    its own, so nothing connected in one may outlast it: the model is closed with
+    the batch, and where LangChain keeps connections for the whole process each
+    request closes its own.
     """
     limits = ChatLimits(
         max_tokens=MAX_TOKENS,
         effort=EFFORT,
-        timeout_seconds=reply_seconds(provider) if timeout is None else timeout,
+        timeout_seconds=reply_seconds(provider) if timeout_seconds is None else timeout_seconds,
         closes_connection=True,
     )
-    answering = provider.answering(provider.chat_model(key, limits, base_url), Rating)
-    return answering | RunnableLambda(partial(_one_rating, provider))
+    opened = provider.opened(key, limits, base_url)
+    del key  # or an error raised while the model is used would carry it in this frame
+    async with opened as chat:
+        yield provider.answering(chat, Rating) | RunnableLambda(partial(_one_rating, provider))

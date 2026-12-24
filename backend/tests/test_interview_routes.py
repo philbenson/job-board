@@ -15,7 +15,7 @@ import re
 import secrets
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -32,7 +32,7 @@ from planted_questions import KEY_GOES
 from profile_requests import Someone, run
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
-from scripted_model import Hold, ScriptedModel, calling, scripted
+from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 
 from job_board.app import create_app
@@ -83,7 +83,7 @@ class Service:
     app: FastAPI
     client: httpx.AsyncClient
     model: ScriptedModel
-    keys: list[str]  # the key each run built its model on
+    keys: list[str]  # the key each run opened its model on
 
     def script(self, *replies: AIMessage | BaseException | Hold) -> None:
         self.model.script.extend(replies)
@@ -100,10 +100,11 @@ async def interview_service(
     app = create_app(make_settings(database_url=database_url))
     model = scripted()
     keys: list[str] = []
+    openings = Openings()
 
-    def built_on(key: str) -> ScriptedModel:
+    def built_on(key: str) -> AbstractAsyncContextManager[ScriptedModel]:
         keys.append(key)
-        return model
+        return openings.of(model)
 
     app.dependency_overrides[interview_model_factory] = lambda: built_on
     if grace_seconds is not None:
@@ -112,6 +113,8 @@ async def interview_service(
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield Service(app, client, model, keys)
+    # However a run ended, or the process would keep its connection for as long as it lives.
+    assert openings.still_open == 0
 
 
 @pytest.fixture

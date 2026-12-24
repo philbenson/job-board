@@ -9,7 +9,8 @@ The key goes where scoring and the interviewer send it, and in the same way
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -72,7 +73,10 @@ def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
     return str(topic)
 
 
-def model_chooser(provider: Provider, key: str, *, base_url: str | None = None) -> Chooser:
+@asynccontextmanager
+async def model_chooser(
+    provider: Provider, key: str, *, base_url: str | None = None
+) -> AsyncIterator[Chooser]:
     """The provider's model picking each answer's topic. No retries, as everywhere a key is used.
 
     ``base_url`` is for the tests, which point it at a local server.
@@ -80,12 +84,12 @@ def model_chooser(provider: Provider, key: str, *, base_url: str | None = None) 
     limits = ChatLimits(
         max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=provider.longest_reply(MAX_TOKENS)
     )
-    chat = provider.chat_model(key, limits, base_url)
+    async with provider.opened(key, limits, base_url) as chat:
 
-    async def choose(question: str, answers: Sequence[Answer]) -> str | None:
-        answering = provider.answering(chat, _schema(answers))
-        answer = await answering.ainvoke(_prompt(question, answers))
-        # The raw text, since the parser beside it mends a reply cut short.
-        return _topic(answer["raw"].text, answers)
+        async def choose(question: str, answers: Sequence[Answer]) -> str | None:
+            answering = provider.answering(chat, _schema(answers))
+            answer = await answering.ainvoke(_prompt(question, answers))
+            # The raw text, since the parser beside it mends a reply cut short.
+            return _topic(answer["raw"].text, answers)
 
-    return choose
+        yield choose

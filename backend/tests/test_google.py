@@ -163,9 +163,9 @@ async def test_each_failure_has_its_reason_and_marks_the_key_only_where_it_is_ab
     reply: Reply, reason: str, mark: str | None
 ) -> None:
     with canned_server(reply) as server:
-        model = rating_model(GOOGLE, new_key(), base_url=server.url)
-        with pytest.raises(failed_requests(GOOGLE)) as failure:
-            await rate(GOOGLE, model, "A profile.", "A posting.")
+        async with rating_model(GOOGLE, new_key(), base_url=server.url) as model:
+            with pytest.raises(failed_requests(GOOGLE)) as failure:
+                await rate(GOOGLE, model, "A profile.", "A posting.")
     assert failure_reason(GOOGLE, failure.value) == (reason, mark)
     assert len(server.received) == 1
 
@@ -187,7 +187,8 @@ ENDED = {
 )
 async def test_a_reply_that_came_to_nothing_says_why(reply: Reply, ending: str) -> None:
     with canned_server(reply) as server:
-        answer = await interview_model(GOOGLE, new_key(), base_url=server.url).ainvoke("Go on.")
+        async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
+            answer = await model.ainvoke("Go on.")
     assert (answer.text, GOOGLE.ending(answer)) == ("", ending)
 
 
@@ -196,9 +197,9 @@ async def test_the_tools_arrive_as_they_are_written_and_nothing_is_said_of_them(
 ) -> None:
     """The package's own way loses what bounds a field, and warns of each schema each time."""
     with canned_server(said("Go on.")) as server, caplog.at_level(logging.WARNING):
-        chat = interview_model(GOOGLE, new_key(), base_url=server.url)
-        await GOOGLE.with_tools(chat, TOOLS).ainvoke("Go on.")
-        await GOOGLE.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
+        async with interview_model(GOOGLE, new_key(), base_url=server.url) as chat:
+            await GOOGLE.with_tools(chat, TOOLS).ainvoke("Go on.")
+            await GOOGLE.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
 
     shown, not_to_call = (sent.body for sent in server.received)
     for body in (shown, not_to_call):
@@ -219,8 +220,8 @@ async def test_the_tools_arrive_as_they_are_written_and_nothing_is_said_of_them(
 
 async def asked() -> Received:
     with canned_server(said("Gone on.")) as server:
-        chat = interview_model(GOOGLE, "an invented key", base_url=server.url)
-        await chat.ainvoke("Go on.")
+        async with interview_model(GOOGLE, "an invented key", base_url=server.url) as chat:
+            await chat.ainvoke("Go on.")
     (received,) = server.received
     received.headers.pop("host")  # each server has a port of its own
     return received
@@ -252,5 +253,5 @@ async def test_a_model_writes_no_key_into_the_environment(monkeypatch: pytest.Mo
     monkeypatch.setenv(TO_VERTEX_AI[0], "true")
     written: list[bytes] = []
     monkeypatch.setattr(os, "putenv", lambda name, value: written.append(name))
-    interview_model(GOOGLE, new_key(), base_url="http://127.0.0.1:9")
-    assert written == []
+    async with interview_model(GOOGLE, new_key(), base_url="http://127.0.0.1:9"):
+        assert written == []

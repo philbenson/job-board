@@ -3,6 +3,7 @@
 import logging
 import os
 from collections.abc import Callable
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -24,7 +25,7 @@ PRIVATE = ("s3cret", "db.example.com", "scorer")
 MESSAGE = {"Records": [{"body": '{"person_id": 1}'}]}
 
 
-def never_built(key: str) -> RatingModel:
+def never_built(key: str) -> nullcontext[RatingModel]:
     raise AssertionError("no model should be built")
 
 

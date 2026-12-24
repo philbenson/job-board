@@ -47,8 +47,8 @@ def new_key() -> str:
 
 async def rated(canned: Canned, *replies: Reply, key: str | None = None) -> object:
     with canned_server(*replies) as server:
-        model = rating_model(canned.provider, key or new_key(), base_url=server.url)
-        return await rate(canned.provider, model, PROFILE, POSTING)
+        async with rating_model(canned.provider, key or new_key(), base_url=server.url) as model:
+            return await rate(canned.provider, model, PROFILE, POSTING)
 
 
 def places_of(key: str, sent: Received) -> list[str]:
@@ -64,8 +64,8 @@ def places_of(key: str, sent: Received) -> list[str]:
 async def test_a_posting_is_rated_by_one_request_that_holds_the_key_once(canned: Canned) -> None:
     key = new_key()
     with canned_server(canned.said(WHOLE)) as server:
-        model = rating_model(canned.provider, key, base_url=server.url)
-        rating = await rate(canned.provider, model, PROFILE, POSTING)
+        async with rating_model(canned.provider, key, base_url=server.url) as model:
+            rating = await rate(canned.provider, model, PROFILE, POSTING)
 
     assert rating == Rating(score=4, reason="A close match.")
     (sent,) = server.received
@@ -97,16 +97,16 @@ async def test_a_reply_says_how_it_ended(canned: Canned) -> None:
         (canned.declined(), "declined"),
     ):
         with canned_server(reply) as server:
-            chat = interview_model(canned.provider, new_key(), base_url=server.url)
-            answer = await canned.provider.with_tools(chat, TOOLS).ainvoke("Go on.")
+            async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
+                answer = await canned.provider.with_tools(chat, TOOLS).ainvoke("Go on.")
         assert canned.provider.ending(answer) == ending, reply
 
 
 @every_provider
 async def test_a_reply_that_calls_a_tool_gives_its_name_and_arguments(canned: Canned) -> None:
     with canned_server(canned.calling("save_pace", PACE)) as server:
-        chat = interview_model(canned.provider, new_key(), base_url=server.url)
-        answer = await canned.provider.with_tools(chat, TOOLS).ainvoke("Go on.")
+        async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
+            answer = await canned.provider.with_tools(chat, TOOLS).ainvoke("Go on.")
     (call,) = answer.tool_calls
     assert (call["name"], call["args"]) == ("save_pace", PACE)
     assert call["id"]
@@ -115,9 +115,8 @@ async def test_a_reply_that_calls_a_tool_gives_its_name_and_arguments(canned: Ca
 @every_provider
 async def test_each_token_is_counted_as_the_one_kind_it_is_billed_as(canned: Canned) -> None:
     with canned_server(canned.said("Where will you work?")) as server:
-        answer = await interview_model(canned.provider, new_key(), base_url=server.url).ainvoke(
-            "Go on."
-        )
+        async with interview_model(canned.provider, new_key(), base_url=server.url) as model:
+            answer = await model.ainvoke("Go on.")
     assert answer.usage_metadata is not None
     counts = canned.provider.token_counts(answer.usage_metadata)
     kinds = (counts.input, counts.cache_read, counts.cache_write, counts.output)
@@ -130,9 +129,8 @@ async def test_a_reply_names_the_model_that_wrote_it(canned: Canned) -> None:
     reply = canned.said("Where will you work?")
     reply.body = json.loads(json.dumps(reply.body).replace(canned.provider.model, "another-model"))
     with canned_server(reply) as server:
-        answer = await interview_model(canned.provider, new_key(), base_url=server.url).ainvoke(
-            "Go on."
-        )
+        async with interview_model(canned.provider, new_key(), base_url=server.url) as model:
+            answer = await model.ainvoke("Go on.")
     assert answer.response_metadata["model_name"] == "another-model"
 
 
@@ -140,9 +138,9 @@ async def test_a_reply_names_the_model_that_wrote_it(canned: Canned) -> None:
 async def test_a_failed_request_is_sent_once(canned: Canned) -> None:
     for status, reason in ((500, "server-error"), (429, "rate-limited"), (503, "server-error")):
         with canned_server(canned.error(status, "refused in a test")) as server:
-            model = rating_model(canned.provider, new_key(), base_url=server.url)
-            with pytest.raises(failed_requests(canned.provider)) as failed:
-                await rate(canned.provider, model, PROFILE, POSTING)
+            async with rating_model(canned.provider, new_key(), base_url=server.url) as model:
+                with pytest.raises(failed_requests(canned.provider)) as failed:
+                    await rate(canned.provider, model, PROFILE, POSTING)
         assert failure_reason(canned.provider, failed.value) == (reason, None)
         assert len(server.received) == 1, status
 
@@ -157,9 +155,9 @@ async def test_nothing_an_error_quotes_is_in_its_reason_or_a_log(
             canned_server(canned.error(status, f"Refused {key}: {PROFILE}")) as server,
             caplog.at_level(logging.INFO),
         ):
-            model = rating_model(canned.provider, key, base_url=server.url)
-            with pytest.raises(failed_requests(canned.provider)) as failed:
-                await rate(canned.provider, model, PROFILE, POSTING)
+            async with rating_model(canned.provider, key, base_url=server.url) as model:
+                with pytest.raises(failed_requests(canned.provider)) as failed:
+                    await rate(canned.provider, model, PROFILE, POSTING)
         reason, _ = failure_reason(canned.provider, failed.value)
         for said in (reason, caplog.text):
             assert key not in said, status
@@ -171,10 +169,12 @@ async def test_a_request_that_gets_no_answer_says_which_silence_it_was(
     canned: Canned, closed_port: int, silent_port: int
 ) -> None:
     async def asked(base_url: str) -> str:
-        model = rating_model(canned.provider, new_key(), base_url=base_url, timeout=0.2)
-        with pytest.raises(failed_requests(canned.provider)) as failed:
-            await rate(canned.provider, model, PROFILE, POSTING)
-        return failure_reason(canned.provider, failed.value)[0]
+        async with rating_model(
+            canned.provider, new_key(), base_url=base_url, timeout_seconds=0.2
+        ) as model:
+            with pytest.raises(failed_requests(canned.provider)) as failed:
+                await rate(canned.provider, model, PROFILE, POSTING)
+            return failure_reason(canned.provider, failed.value)[0]
 
     assert await asked(f"http://127.0.0.1:{closed_port}") == "connection-error"
     assert await asked(f"http://127.0.0.1:{silent_port}") == "timed-out"
@@ -186,11 +186,11 @@ async def test_a_connection_that_never_completes_is_given_up_long_before_a_slow_
 ) -> None:
     monkeypatch.setattr(canned.connects_in, "CONNECT_SECONDS", 0.2)
     url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
-    chat = interview_model(canned.provider, new_key(), base_url=url)  # a reply may take minutes
-    with pytest.raises(failed_requests(canned.provider)) as failed:
-        async with asyncio.timeout(20):
-            await chat.ainvoke("Go on.")
-    assert failure_reason(canned.provider, failed.value)[0] == "connection-error"
+    async with interview_model(canned.provider, new_key(), base_url=url) as chat:
+        with pytest.raises(failed_requests(canned.provider)) as failed:
+            async with asyncio.timeout(20):
+                await chat.ainvoke("Go on.")
+        assert failure_reason(canned.provider, failed.value)[0] == "connection-error"
 
 
 @closed_by_whoever_built  # Anthropic's client follows one, which nothing here has changed
@@ -201,32 +201,35 @@ async def test_a_key_is_not_taken_along_by_a_redirect(
     with canned_server(canned.said(WHOLE)) as elsewhere:
         moved = Reply(307, {}, {"Location": f"{elsewhere.url}/anywhere"})
         with canned_server(moved) as server:
-            model = rating_model(canned.provider, new_key(), base_url=server.url)
-            with pytest.raises(failed_requests(canned.provider)) as failed:
-                await rate(canned.provider, model, PROFILE, POSTING)
-            monkeypatch.setattr(f"job_board.providers.{code}.{code.upper()}_API", server.url)
-            assert await check_key(canned.provider, new_key()) == "unavailable"
+            async with rating_model(canned.provider, new_key(), base_url=server.url) as model:
+                with pytest.raises(failed_requests(canned.provider)) as failed:
+                    await rate(canned.provider, model, PROFILE, POSTING)
+                monkeypatch.setattr(f"job_board.providers.{code}.{code.upper()}_API", server.url)
+                assert await check_key(canned.provider, new_key()) == "unavailable"
     assert failure_reason(canned.provider, failed.value) == ("refused-307", None)
     assert (len(server.received), len(elsewhere.received)) == (2, 0)
 
 
 @every_provider
-def test_a_model_shows_its_key_in_none_of_its_forms(canned: Canned) -> None:
+async def test_a_model_shows_its_key_in_none_of_its_forms(canned: Canned) -> None:
     key = new_key()
-    chat = interview_model(canned.provider, key, base_url="http://127.0.0.1:9")
-    for form in (repr(chat), str(chat), str(dumpd(chat)), str(chat.model_dump())):
-        assert key not in form
+    async with interview_model(canned.provider, key, base_url="http://127.0.0.1:9") as chat:
+        for form in (repr(chat), str(chat), str(dumpd(chat)), str(chat.model_dump())):
+            assert key not in form
 
 
 @closed_by_whoever_built
-async def test_a_model_that_is_closed_leaves_no_connection_open(canned: Canned) -> None:
+async def test_a_model_leaves_no_connection_open_however_its_use_ends(canned: Canned) -> None:
     with canned_server(canned.said("Where will you work?"), keeps_open=True) as server:
-        chats = [interview_model(canned.provider, new_key(), base_url=server.url) for _ in "ab"]
-        for chat in chats:
-            await chat.ainvoke("Go on.")
-        assert await server.left_with(2)
-        for chat in chats:
-            await canned.provider.close(chat)
+        with pytest.raises(LookupError):
+            async with (
+                interview_model(canned.provider, new_key(), base_url=server.url) as first,
+                interview_model(canned.provider, new_key(), base_url=server.url) as second,
+            ):
+                await first.ainvoke("Go on.")
+                await second.ainvoke("Go on.")
+                assert await server.left_with(2)
+                raise LookupError
         assert await server.left_with(0)
 
 
@@ -249,11 +252,11 @@ def test_batches_in_event_loops_of_their_own_each_get_their_answers(canned: Cann
 @every_provider
 async def test_a_request_can_show_the_tools_and_be_answered_in_words(canned: Canned) -> None:
     with canned_server(canned.said("Enough said.")) as server:
-        chat = interview_model(canned.provider, new_key(), base_url=server.url)
-        shown = canned.provider.with_tools(chat, TOOLS)
-        not_to_call = canned.provider.with_tools_not_to_call(chat, TOOLS)
-        for model in (shown, not_to_call):
-            assert (await model.ainvoke([HumanMessage("Go on.")])).text == "Enough said."
+        async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
+            shown = canned.provider.with_tools(chat, TOOLS)
+            not_to_call = canned.provider.with_tools_not_to_call(chat, TOOLS)
+            for model in (shown, not_to_call):
+                assert (await model.ainvoke([HumanMessage("Go on.")])).text == "Enough said."
 
     first, second = (sent.body for sent in server.received)
     assert first["tools"] == second["tools"]  # so what is cached with them still holds

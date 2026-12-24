@@ -70,13 +70,13 @@ async def test_a_whole_run_sends_the_tools_the_cached_instructions_and_a_last_ca
     assert ANSWER_NOW in json.dumps(final["messages"][-1])
 
 
-def test_the_model_gives_up_on_a_reply_in_its_time_goes_to_anthropic_and_hides_the_key() -> None:
+async def test_the_model_gives_up_in_its_own_time_goes_to_anthropic_and_hides_the_key() -> None:
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
-    model = anthropic_answerer(key)
-    assert isinstance(model, ChatAnthropic)
-    clients: list[Any] = [model._async_client, model._client]
-    assert [str(client.base_url) for client in clients] == [ANTHROPIC_API] * 2
-    expected = anthropic.Timeout(reply_seconds(ANTHROPIC), connect=5.0)
-    assert [client.timeout for client in clients] == [expected, expected]
-    assert [client.max_retries for client in clients] == [0, 0]
-    assert key not in repr(model)
+    async with anthropic_answerer(key) as model:
+        assert isinstance(model, ChatAnthropic)
+        clients: list[Any] = [model._async_client, model._client]
+        assert [str(client.base_url) for client in clients] == [ANTHROPIC_API] * 2
+        expected = anthropic.Timeout(reply_seconds(ANTHROPIC), connect=5.0)
+        assert [client.timeout for client in clients] == [expected, expected]
+        assert [client.max_retries for client in clients] == [0, 0]
+        assert key not in repr(model)

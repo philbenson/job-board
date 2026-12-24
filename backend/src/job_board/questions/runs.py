@@ -99,8 +99,17 @@ async def _answer(services: QuestionServices, asked: Asked, ends: float) -> list
     key = open_sealed(
         asked.key.sealed, asked.person_id, provider.code, service_key=services.service_key
     )
-    model = (services.model_factory or partial(question_model, provider))(key)
+    opening = (services.model_factory or partial(question_model, provider))(key)
     del key
+    async with opening as model:
+        return await _worked_out(services, asked, model, ends)
+
+
+async def _worked_out(
+    services: QuestionServices, asked: Asked, model: BaseChatModel, ends: float
+) -> list[AnswerPart]:
+    """What the model answers once it has read what it asked for."""
+    provider = asked.key.provider
     read = Reading(services.sessionmaker, asked.person_id)
     job = None
     if asked.about is not None:

@@ -7,6 +7,7 @@ within the limit. The report is printed whatever ends the run, Ctrl-C included.
 import argparse
 import asyncio
 import logging
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
 from job_board.evaluation.ratings.labeled_set import INVENTED, CannotStart, read_labeled_set
@@ -87,12 +88,12 @@ def planned(arguments: argparse.Namespace) -> Plan:
     return plan
 
 
-def measure(plan: Plan, model: RatingModel) -> bool:
+def measure(plan: Plan, opening: AbstractAsyncContextManager[RatingModel]) -> bool:
     """Rates and prints; True when every call was made and answered, whatever the agreement."""
     log.info("calling the model %d times", plan.calls)
     outcomes = Outcomes(plan.calls)
     try:
-        asyncio.run(rate_labeled(plan, model, outcomes))
+        asyncio.run(rate_labeled(plan, opening, outcomes))
     finally:
         print(agreement(plan, outcomes))
     return outcomes.whole

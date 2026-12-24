@@ -52,7 +52,7 @@ Invariants:
 
 import logging
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
@@ -69,8 +69,14 @@ from job_board.profile_sections import Pay
 from job_board.providers.provider import Provider
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
-from job_board.scoring.model import ModelFactory, Rating, rating_model, reply_seconds
-from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.model import (
+    ModelFactory,
+    Rating,
+    RatingModel,
+    rating_model,
+    reply_seconds,
+)
+from job_board.scoring.people import Candidate, candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
@@ -314,15 +320,28 @@ async def _rate_batch(
         raise _Stopped(NOT_SEALED_HERE, end="skipped") from None
     except SealBroken:
         raise _Stopped("unopenable") from None
-    # Before the time left is first read: a process's first model of a provider waits
-    # here for its client to load, which takes nothing from the time a rating is given.
-    model = (model_factory or partial(rating_model, provider))(key)
+    opening = (model_factory or partial(rating_model, provider))(key)
     del key
+    # Opened before the time left is first read: a process's first model of a provider
+    # waits here for its client to load, which takes nothing from the time a rating is given.
+    async with opening as model:
+        await _rate_each(lock, sessionmaker, found, selection.postings, model, tally, time_left)
 
+
+async def _rate_each(
+    lock: AsyncConnection,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    found: Candidate,
+    postings: Sequence[ChosenPosting],
+    model: RatingModel,
+    tally: _Tally,
+    time_left: Callable[[], float] | None,
+) -> None:
+    person_id, provider = found.person_id, found.key.provider
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting in selection.postings:
+    for posting in postings:
         if time_left is not None and time_left() < time_for_one_rating(provider):
             raise _Stopped(None, end="out of time")
         if not await _key_still_saved(lock, person_id, found.key):

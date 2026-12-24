@@ -12,6 +12,7 @@ import logging
 import re
 import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,7 @@ from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
 from resume_service import run as sql
+from scripted_model import Openings
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -276,8 +278,9 @@ class Fake:
         self.meanwhile = meanwhile
         self.keys: list[str] = []
         self.calls = 0
+        self.openings = Openings()
 
-    def __call__(self, key: str) -> RatingModel:
+    def __call__(self, key: str) -> AbstractAsyncContextManager[RatingModel]:
         self.keys.append(key)
 
         async def answer(messages: LanguageModelInput) -> object:
@@ -288,7 +291,7 @@ class Fake:
                 raise reply
             return reply
 
-        return RunnableLambda(answer)
+        return self.openings.of(RunnableLambda(answer))
 
 
 def status_error(status: int) -> anthropic.APIStatusError:
@@ -609,7 +612,7 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
     holder = create_engine(module_database_url)
     seen: list[tuple[int, int, int]] = []
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             with holder.connect() as probe:
                 seen.extend(
@@ -623,7 +626,7 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
                 )
             return GOOD
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     with holder.connect() as connection:
         # Someone else's one-key lock on the same number does not hold scoring up.
@@ -660,14 +663,14 @@ async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
         await add_posting(engine)
     asked: list[int] = []
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             asked.append(len(asked))
             if len(asked) == 1:  # the first person's first posting
                 end_the_locks_session(module_database_url, first)
             return GOOD
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     results = await score_everyone(
         engine, make_sessionmaker(engine), service_key=SERVICE_KEY, model_factory=factory
@@ -687,13 +690,13 @@ async def test_a_batch_whose_lock_was_lost_at_a_posting_passed_over_asks_for_no_
         await add_posting(engine)
     asked: list[int] = []
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             asked.append(len(asked))
             end_the_locks_session(module_database_url, person)
             raise status_error(400)
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     result = await run(engine, person, factory)
     assert (result.end, result.reason) == ("stopped", "lost-the-lock")
@@ -709,7 +712,7 @@ async def test_holds_no_transaction_open_while_the_model_answers(
     probe = create_engine(module_database_url, isolation_level="AUTOCOMMIT")
     seen: list[int] = []
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             with probe.connect() as connection:
                 seen.append(
@@ -722,7 +725,7 @@ async def test_holds_no_transaction_open_while_the_model_answers(
                 )
             return GOOD
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     await run(engine, person, factory)
     probe.dispose()
@@ -814,7 +817,7 @@ async def test_records_nothing_more_for_a_posting_scored_while_its_rating_was_as
     person = await add_person(engine)
     posting = await add_posting(engine)
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             async with engine.begin() as connection:
                 await connection.execute(
@@ -826,7 +829,7 @@ async def test_records_nothing_more_for_a_posting_scored_while_its_rating_was_as
                 )
             return GOOD
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     result = await run(engine, person, factory)
     assert result.end == "finished"
@@ -1077,7 +1080,7 @@ async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: Async
     person = await add_person(engine)
     await add_posting(engine)
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> Rating:
             async with engine.begin() as connection:
                 await connection.execute(
@@ -1089,7 +1092,7 @@ async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: Async
                 )
             raise status_error(401)
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     result = await run(engine, person, factory)
     assert (result.end, result.reason) == ("stopped", "rejected")
@@ -1231,7 +1234,7 @@ async def test_no_rating_starts_on_a_key_that_is_no_longer_the_persons(
     other = seal(replacement, person, "anthropic", service_key=SERVICE_KEY)
     asked: list[str] = []
 
-    def changing(key: str) -> RatingModel:
+    def changing(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> object:
             asked.append(key)
             if len(asked) == 2:  # with the batch's second request out
@@ -1242,7 +1245,7 @@ async def test_no_rating_starts_on_a_key_that_is_no_longer_the_persons(
                     await connection.execute(text(change), given)
             return GOOD
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     result = await run(engine, person, changing)
 
@@ -1263,7 +1266,7 @@ async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: As
     await add_postings(engine, 2)
     asked: list[str] = []
 
-    def removed_while_asked(key: str) -> RatingModel:
+    def removed_while_asked(key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> object:
             asked.append(key)
             async with engine.begin() as connection:
@@ -1272,7 +1275,7 @@ async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: As
                 )
             raise connection_error(anthropic.APITimeoutError)
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
     result = await run(engine, person, removed_while_asked)
     assert result == BatchResult(person, 0, 0, "stopped", "timed-out")
@@ -1347,11 +1350,23 @@ async def test_a_batch_that_meets_a_deletion_waits_for_it_and_blocks_nothing(
     assert fake.calls == 0
 
 
+async def test_a_batch_opens_one_model_and_closes_it_however_it_ends(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 5)
+    for fake, ended in (
+        (Fake(GOOD, GOOD, connection_error(anthropic.APIConnectionError)), "connection-error"),
+        (Fake(RuntimeError("quoting a key")), "unexpected: RuntimeError"),
+        (Fake(GOOD), None),
+    ):
+        assert (await run(engine, person, fake)).reason == ended
+        assert (fake.openings.times, fake.openings.still_open) == (1, 0)
+
+
 # Each outcome, through the real model and a canned server
 
 
 def real(url: str, timeout: float = 5.0) -> ModelFactory:
-    return lambda key: anthropic_model(key, base_url=url, timeout=timeout)
+    return lambda key: anthropic_model(key, base_url=url, timeout_seconds=timeout)
 
 
 async def test_sends_the_persons_key_the_model_the_cap_and_the_schema_to_anthropic(
@@ -1417,8 +1432,8 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
     def changing_the_profile_after_the_first_posting(url: str) -> ModelFactory:
         """The real model, and the person saving a new profile once it has answered."""
 
-        def factory(key: str) -> RatingModel:
-            model = anthropic_model(key, base_url=url, timeout=5.0)
+        @asynccontextmanager
+        async def factory(key: str) -> AsyncIterator[RatingModel]:
             answered: list[object] = []
 
             async def answer(messages: LanguageModelInput) -> object:
@@ -1431,7 +1446,8 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
                         )
                 return answered[-1]
 
-            return RunnableLambda(answer)
+            async with real(url)(key) as model:
+                yield RunnableLambda(answer)
 
         return factory
 
@@ -1511,9 +1527,8 @@ async def test_a_reply_nobody_may_keep_any_more_is_counted_while_there_is_someon
     await add_posting(engine)
 
     def losing(url: str) -> ModelFactory:
-        def factory(key: str) -> RatingModel:
-            model = real(url)(key)
-
+        @asynccontextmanager
+        async def factory(key: str) -> AsyncIterator[RatingModel]:
             async def answer(messages: LanguageModelInput) -> object:
                 reply = await model.ainvoke(messages)
                 if lost == "the lock":
@@ -1522,7 +1537,8 @@ async def test_a_reply_nobody_may_keep_any_more_is_counted_while_there_is_someon
                     deletes(module_database_url, person)()
                 return reply
 
-            return RunnableLambda(answer)
+            async with real(url)(key) as model:
+                yield RunnableLambda(answer)
 
         return factory
 
@@ -1700,7 +1716,7 @@ async def test_never_logs_or_raises_the_key(
         )
     )
 
-    def boom(given: str) -> RatingModel:
+    def boom(given: str) -> nullcontext[RatingModel]:
         raise RuntimeError(f"a failure quoting {given}")
 
     results.extend(
@@ -1726,7 +1742,7 @@ async def test_stops_a_batch_that_fails_in_an_unforeseen_way_naming_only_the_kin
     person = await add_person(engine)
     await add_posting(engine)
 
-    def boom(given: str) -> RatingModel:
+    def boom(given: str) -> nullcontext[RatingModel]:
         raise RuntimeError(f"a failure quoting {given}")
 
     [result] = await score_everyone(

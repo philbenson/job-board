@@ -121,8 +121,10 @@ async def test_each_token_of_a_real_reply_is_counted_once_as_its_own_kind(
     kinds: tuple[int, ...],
 ) -> None:
     with canned_anthropic(reporting(message("Hello."), usage)) as server:
-        model = anthropic_interviewer(new_key(), base_url=server.url)
-        async with counted(sessions, person, "interview", PROVIDER):
+        async with (
+            anthropic_interviewer(new_key(), base_url=server.url) as model,
+            counted(sessions, person, "interview", PROVIDER),
+        ):
             await model.ainvoke("Hello?")
 
     # By the name the code asked for, whatever model the reply says it is.
@@ -160,10 +162,10 @@ async def test_a_request_that_failed_and_a_reply_that_reports_nothing_write_noth
     migrated_database_url: str, sessions: Sessions, person: int
 ) -> None:
     with canned_anthropic(error(529, "overloaded_error")) as server:
-        model = anthropic_interviewer(new_key(), base_url=server.url)
-        with pytest.raises(anthropic.APIStatusError):
-            async with counted(sessions, person, "interview", PROVIDER):
-                await model.ainvoke("Hello?")
+        async with anthropic_interviewer(new_key(), base_url=server.url) as model:
+            with pytest.raises(anthropic.APIStatusError):
+                async with counted(sessions, person, "interview", PROVIDER):
+                    await model.ainvoke("Hello?")
     async with counted(sessions, person, "interview", PROVIDER):
         await scripted(AIMessage("Hello.")).ainvoke("Hello?")
 

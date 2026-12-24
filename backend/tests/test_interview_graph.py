@@ -935,12 +935,12 @@ async def test_each_reply_of_the_real_client_is_counted_whatever_became_of_it(
     raised: type[Exception] | None,
 ) -> None:
     with canned_anthropic(reporting(reply)) as server:
-        model = anthropic_interviewer(
+        async with anthropic_interviewer(
             f"sk-ant-api03-{secrets.token_urlsafe(48)}", base_url=server.url
-        )
-        context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
-        with pytest.raises(raised) if raised else nullcontext():
-            await graph.ainvoke(start_input(RESUME, "{}"), someone.config, context=context)
+        ) as model:
+            context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
+            with pytest.raises(raised) if raised else nullcontext():
+                await graph.ainvoke(start_input(RESUME, "{}"), someone.config, context=context)
 
     assert counted_for(migrated_database_url, someone.person_id) == {
         ("interview", INTERVIEW_MODEL): of_calls(1)
@@ -960,12 +960,12 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
     ]
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
     with canned_anthropic(*replies) as server:
-        model = anthropic_interviewer(key, base_url=server.url)
-        context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
-        shown = await profile_json(sessionmaker, someone.person_id)
-        await graph.ainvoke(start_input(RESUME, shown), someone.config, context=context)
-        await graph.ainvoke(Command(resume="Ten a day."), someone.config, context=context)
-        await graph.ainvoke(Command(resume="Ten leads a day."), someone.config, context=context)
+        async with anthropic_interviewer(key, base_url=server.url) as model:
+            context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
+            shown = await profile_json(sessionmaker, someone.person_id)
+            await graph.ainvoke(start_input(RESUME, shown), someone.config, context=context)
+            await graph.ainvoke(Command(resume="Ten a day."), someone.config, context=context)
+            await graph.ainvoke(Command(resume="Ten leads a day."), someone.config, context=context)
 
     bodies = [request.body for request in server.received]
     assert len(bodies) == len(replies)

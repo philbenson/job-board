@@ -190,8 +190,8 @@ async def test_a_question_about_a_lead(
 
 async def test_the_evaluations_choice_of_an_answer() -> None:
     with canned_anthropic(message('{"topic": "pay"}'), keeps_open=True) as server:
-        choose = anthropic_chooser(KEY, base_url=server.url)
-        assert await choose("What would you take?", PEOPLE[0].answers) == "pay"
+        async with anthropic_chooser(KEY, base_url=server.url) as choose:
+            assert await choose("What would you take?", PEOPLE[0].answers) == "pay"
     held_to_the_file("evaluation's chooser", received(server))
 
 
@@ -227,8 +227,8 @@ async def test_the_check_of_a_key_as_often_as_it_is_tried(
 async def test_the_requests_of_a_provider_that_is_not_offered_yet(canned: Canned) -> None:
     provider, code = canned.provider, canned.provider.code
     with canned_server(canned.said('{"score": 4, "reason": "A close match."}')) as server:
-        model = rating_model(provider, KEY, base_url=server.url)
-        await rate(provider, model, "Wants work in Lisbon.", "A platform engineer in Porto.")
+        async with rating_model(provider, KEY, base_url=server.url) as model:
+            await rate(provider, model, "Wants work in Lisbon.", "A platform engineer in Porto.")
     held_to_the_file("scoring", received(server), provider=code)
 
     messages: list[BaseMessage] = [
@@ -236,8 +236,8 @@ async def test_the_requests_of_a_provider_that_is_not_offered_yet(canned: Canned
         opening_message("{}"),
     ]
     with canned_server(canned.calling("save_pace", PACE), canned.said("Saved.")) as server:
-        chat = interview_model(provider, KEY, base_url=server.url)
-        reply = await provider.with_tools(chat, TOOLS).ainvoke(messages)
-        saved = ToolMessage("Saved.", tool_call_id=reply.tool_calls[0]["id"])
-        await provider.with_tools(chat, TOOLS).ainvoke([*messages, reply, saved])
+        async with interview_model(provider, KEY, base_url=server.url) as chat:
+            reply = await provider.with_tools(chat, TOOLS).ainvoke(messages)
+            saved = ToolMessage("Saved.", tool_call_id=reply.tool_calls[0]["id"])
+            await provider.with_tools(chat, TOOLS).ainvoke([*messages, reply, saved])
     held_to_the_file("interview", received(server), provider=code)

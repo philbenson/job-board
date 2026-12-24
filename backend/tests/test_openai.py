@@ -172,18 +172,18 @@ async def test_each_failure_has_its_reason_and_marks_the_key_only_where_it_is_ab
     reply: Reply, reason: str, mark: str | None
 ) -> None:
     with canned_server(reply) as server:
-        model = rating_model(OPENAI, new_key(), base_url=server.url)
-        with pytest.raises(failed_requests(OPENAI)) as failure:
-            await rate(OPENAI, model, "A profile.", "A posting.")
+        async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
+            with pytest.raises(failed_requests(OPENAI)) as failure:
+                await rate(OPENAI, model, "A profile.", "A posting.")
     assert failure_reason(OPENAI, failure.value) == (reason, mark)
     assert len(server.received) == 1
 
 
 async def test_a_reply_that_failed_quotes_nothing_in_what_is_raised() -> None:
     with canned_server(failed("invalid_prompt", "Flagged: a posting.")) as server:
-        model = rating_model(OPENAI, new_key(), base_url=server.url)
-        with pytest.raises(failed_requests(OPENAI)) as failure:
-            await rate(OPENAI, model, "A profile.", "A posting.")
+        async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
+            with pytest.raises(failed_requests(OPENAI)) as failure:
+                await rate(OPENAI, model, "A profile.", "A posting.")
     assert "Flagged" not in repr(failure.value)
     assert failure.value.__cause__ is None
     assert failure.value.__suppress_context__
@@ -192,16 +192,16 @@ async def test_a_reply_that_failed_quotes_nothing_in_what_is_raised() -> None:
 async def test_a_reply_the_content_filter_ended_is_declined() -> None:
     whole = '{"score": 4, "reason": "A close match."}'
     with canned_server(filtered(whole)) as server:
-        model = rating_model(OPENAI, new_key(), base_url=server.url)
-        assert await rate(OPENAI, model, "A profile.", "A posting.") == "unreadable"
+        async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
+            assert await rate(OPENAI, model, "A profile.", "A posting.") == "unreadable"
 
 
 async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> None:
     """Left out, ``strict`` is OpenAI's to choose, and what may be left out has to be filled in."""
     with canned_server(said("Go on.")) as server:
-        chat = interview_model(OPENAI, new_key(), base_url=server.url)
-        await OPENAI.with_tools(chat, TOOLS).ainvoke("Go on.")
-        await OPENAI.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            await OPENAI.with_tools(chat, TOOLS).ainvoke("Go on.")
+            await OPENAI.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
 
     shown, not_to_call = (sent.body for sent in server.received)
     for body in (shown, not_to_call):
@@ -232,8 +232,8 @@ async def test_what_the_environment_names_changes_nothing_of_a_request_or_of_how
         for name, value in environment.items():
             monkeypatch.setenv(name, value)
         with canned_server(said("Go on.")) as server:
-            chat = interview_model(OPENAI, "an invented key", base_url=server.url)
-            reply = await chat.ainvoke("Go on.")
+            async with interview_model(OPENAI, "an invented key", base_url=server.url) as chat:
+                reply = await chat.ainvoke("Go on.")
         (received,) = server.received
         received.headers.pop("host")  # each server has a port of its own
         sent.append(received)
