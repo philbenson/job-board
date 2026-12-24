@@ -34,6 +34,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 
 from job_board import company_names
 from job_board.interview.failures import failure_is_known
+from job_board.usage.purposes import purpose_is_known
 
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
@@ -590,6 +591,42 @@ class DroppedPosting(Base):
     kind: Mapped[str] = mapped_column(Text)
     word: Mapped[str] = mapped_column(Text)
     dropped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ModelUsage(Base):
+    """What the requests on a person's own model key came to in one day, by purpose and model.
+
+    Counts alone: nothing here says which posting was rated or what was said.
+    The model is the one the code asked for, not the name a reply gives itself.
+
+    Invariant: each token of a request is in one of the three counts of what
+    was read, and each of its reply in ``output_tokens``, so the four add up
+    to everything the requests came to and each has a price of its own.
+    ``job_board.usage.counting`` alone writes here, and adds to what is there.
+    """
+
+    __tablename__ = "model_usage"
+    __table_args__ = (
+        CheckConstraint(purpose_is_known("purpose"), name="purpose_is_known"),
+        CheckConstraint(
+            "calls >= 0 AND input_tokens >= 0 AND cache_read_tokens >= 0 "
+            "AND cache_write_tokens >= 0 AND output_tokens >= 0",
+            name="none_negative",
+        ),
+    )
+
+    person_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)  # in UTC
+    purpose: Mapped[str] = mapped_column(Text, primary_key=True)
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    calls: Mapped[int] = mapped_column(BigInteger)  # those whose reply reported its tokens
+    # Neither read from the cache nor written to it: what is at the full price.
+    input_tokens: Mapped[int] = mapped_column(BigInteger)
+    cache_read_tokens: Mapped[int] = mapped_column(BigInteger)
+    cache_write_tokens: Mapped[int] = mapped_column(BigInteger)
+    output_tokens: Mapped[int] = mapped_column(BigInteger)
 
 
 class InterviewRow(Base):

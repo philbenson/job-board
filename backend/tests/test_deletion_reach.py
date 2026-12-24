@@ -178,6 +178,11 @@ PLANTS = {
         "INSERT INTO dropped_postings (person_id, posting_id, kind, word) "
         "VALUES (:person, :posting, 'word', :tag)"
     ),
+    "model_usage": (
+        "INSERT INTO model_usage (person_id, day, purpose, model, calls, input_tokens, "
+        "cache_read_tokens, cache_write_tokens, output_tokens) "
+        "VALUES (:person, '2026-10-01', 'scoring', :tag, 1, 2, 3, 4, 5)"
+    ),
     "lead_stars": "INSERT INTO lead_stars (person_id, posting_id) VALUES (:person, :posting)",
     "lead_marks": (
         "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
