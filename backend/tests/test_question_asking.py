@@ -11,13 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
+from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.questions.answer import TextPart
 from job_board.questions.asking import (
     Asked,
-    NoneLeft,
-    NoSuchLead,
-    NoWorkingKey,
     Questions,
     StillAnswering,
     end_question,

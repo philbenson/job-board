@@ -47,6 +47,7 @@ from job_board.database import make_sessionmaker
 from job_board.evaluation.people import PEOPLE
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.sealing import seal
+from job_board.on_request.runs import QuestionServices
 from job_board.questions import runs
 from job_board.questions.asking import take_question
 from job_board.scoring.batch import score_person
@@ -164,7 +165,7 @@ async def test_a_question_about_a_lead(
             keeps_open=True,
         ) as server:
             factory = partial(anthropic_answerer, base_url=server.url)
-            await runs.answer_question(runs.QuestionServices(sessions, SERVICE_KEY, factory), asked)
+            await runs.answer_question(QuestionServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 2
         held_to_the_file("question", received(server))
     planted.remove()

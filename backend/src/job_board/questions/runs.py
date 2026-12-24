@@ -21,12 +21,10 @@ since an error's text may quote the request.
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.failures import (
     EmptyReply,
@@ -37,29 +35,18 @@ from job_board.interview.failures import (
 )
 from job_board.model_key.saved_key import still_saved
 from job_board.model_key.sealing import open_sealed
+from job_board.on_request.runs import NoLongerAsked, QuestionServices
+from job_board.on_request.taking import is_unfinished
 from job_board.questions.answer import AnswerPart, answer_parts
-from job_board.questions.asking import Asked, end_question, is_unfinished
+from job_board.questions.asking import Asked, end_question
 from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS
-from job_board.questions.model import QuestionModelFactory, question_model
+from job_board.questions.model import question_model
 from job_board.questions.prompt import answer_now, opening_message, system_message
 from job_board.questions.tools import TOOLS, Reading
 from job_board.run_failures import marking_a_failed_key, run_failure
 from job_board.usage.counting import counted
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class QuestionServices:
-    """What every run reaches the world through."""
-
-    sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
-    service_key: bytes = field(repr=False)  # opens the person's sealed key
-    model_factory: QuestionModelFactory | None = field(repr=False)
-
-
-class _NoLongerAsked(Exception):
-    """The question was ended for this run, or went with its person's data."""
 
 
 async def _reply(
@@ -76,7 +63,7 @@ async def _reply(
     cached of them is read still.
     """
     if not await is_unfinished(services.sessionmaker, asked.id):
-        raise _NoLongerAsked
+        raise NoLongerAsked
     async with services.sessionmaker() as session:
         if not await still_saved(session, asked.person_id, asked.key):
             raise KeyGone
@@ -139,7 +126,7 @@ async def _run(services: QuestionServices, asked: Asked) -> None:
             answer = await _answer(services, asked, ends)
         await end_question(services.sessionmaker, asked.id, answer=answer)
         return
-    except _NoLongerAsked:
+    except NoLongerAsked:
         return
     except Exception as error:
         code, reason = (

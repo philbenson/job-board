@@ -22,12 +22,13 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
+from job_board.on_request.runs import QuestionServices
 from job_board.providers.anthropic import MODEL
 from job_board.questions import runs
 from job_board.questions.asking import Asked, LastQuestion, questions_of, take_question
 from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS, STALE_AFTER
 from job_board.questions.prompt import ANSWER_NOW
-from job_board.questions.runs import QuestionServices, answer_question
+from job_board.questions.runs import answer_question
 from job_board.questions.tools import NO_SUCH_LEAD
 from job_board.tool_calls import NO_SUCH_TOOL
 

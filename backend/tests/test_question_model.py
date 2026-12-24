@@ -15,12 +15,13 @@ from planted_questions import KEY, SERVICE_KEY, save_key
 from with_anthropic import anthropic_answerer
 
 from job_board.database import make_engine, make_sessionmaker
+from job_board.on_request.runs import QuestionServices
 from job_board.providers.anthropic import ANTHROPIC_API, MODEL
 from job_board.questions.asking import questions_of, take_question
 from job_board.questions.limits import MODEL_CALLS
 from job_board.questions.model import REPLY_SECONDS
 from job_board.questions.prompt import ANSWER_NOW, INSTRUCTIONS
-from job_board.questions.runs import QuestionServices, answer_question
+from job_board.questions.runs import answer_question
 from job_board.questions.tools import TOOLS
 
 
