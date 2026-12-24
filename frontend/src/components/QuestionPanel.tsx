@@ -36,9 +36,12 @@ const NOT_KNOWN =
 /**
  * A box to ask a question about the leads in, and the last question with its
  * answer. `about` is the job the page was asked to ask about, shown above the
- * box until the person takes it off or its question is asked, and `onForget`
+ * box until the person takes it off or its question is answered, and `onForget`
  * hears of either, by the lead, since another can take its place meanwhile. The
  * page holds `box`, to put focus there when it sets a job.
+ *
+ * The words stay in the box, and the job above it, until the question asked here
+ * is answered, so that one that failed is asked again by pressing Ask.
  *
  * It reads the last question on mount, and again as `usePoll` does while one is
  * being answered; `onEnded` hears once of each that ended while it was on the
@@ -76,6 +79,8 @@ export function QuestionPanel({
   const [text, setText] = useState('')
   const headingId = useId()
   const aboutId = useId()
+  // The newest question asked here, by when it was asked, and the job it was about.
+  const asked = useRef<{ at: string; about: Lead | null } | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
   // A read outside the poll; a newer one, or a question, aborts it.
@@ -93,9 +98,20 @@ export function QuestionPanel({
     setLostTouch(false)
   }
 
-  /** Says that the question asked here was answered, or came to nothing. */
-  function sayEnded(now: QuestionsBody): void {
-    setAnswered(now.last?.answer != null)
+  /**
+   * Says that the last question was answered, or came to nothing. Its words and
+   * its job go once it is answered, if it was asked here: one that another tab
+   * asked leaves in the box what was refused meanwhile.
+   */
+  function sayEnded({ last: ended }: QuestionsBody): void {
+    const isAnswered = ended?.answer != null
+    setAnswered(isAnswered)
+    if (isAnswered && ended.asked_at === asked.current?.at) {
+      setText('')
+      if (asked.current.about !== null) {
+        onForget(asked.current.about)
+      }
+    }
     // It may say that a question is still being answered.
     setProblem('')
     onEnded()
@@ -187,19 +203,15 @@ export function QuestionPanel({
       return
     }
     show(now.questions)
-    if (outcome === 'unavailable') {
-      if (!wasAsked(text, now.questions.last, questions)) {
-        setProblem(NOT_ASKED)
-        return
-      }
-      if (now.questions.last?.running === false) {
-        // Answered before its reply was given up on, so no poll watches it end.
-        sayEnded(now.questions)
-      }
+    const taken = now.questions.last
+    if (taken === null || (outcome === 'unavailable' && !wasAsked(text, taken, questions))) {
+      setProblem(NOT_ASKED)
+      return
     }
-    setText('')
-    if (about !== null) {
-      onForget(about)
+    asked.current = { at: taken.asked_at, about }
+    if (!taken.running) {
+      // Ended before its reply was given up on, so no poll watches it end.
+      sayEnded(now.questions)
     }
   }
 
@@ -217,7 +229,8 @@ export function QuestionPanel({
   let alertLine = problem
   if (alertLine === '' && first === 'failed') {
     alertLine = NOT_LOADED
-  } else if (alertLine === '' && last !== null && !running && last.answer === null) {
+  } else if (alertLine === '' && last?.answer === null && !running && !asking) {
+    // Not while the next is being sent, or it would be heard as that one's failure.
     // The backend names why; without that, the fault is its own.
     alertLine = FAILURE_SENTENCES[last.failure ?? 'unexpected']
   }
@@ -281,12 +294,9 @@ export function QuestionPanel({
  */
 function wasAsked(
   text: string,
-  last: LastQuestion | null,
+  last: LastQuestion,
   before: QuestionsBody | null,
 ): boolean {
-  if (last === null) {
-    return false
-  }
   return before === null
     ? last.running || last.question === text.trim()
     : last.asked_at !== before.last?.asked_at

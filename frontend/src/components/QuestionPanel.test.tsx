@@ -31,20 +31,34 @@ const NOT_ASKED = 'Could not ask your question. Try again.'
 const ANSWER = 'The one with the most in common with your profile.'
 
 const JOB = leadWith()
+const ANOTHER = leadWith({ posting_id: 8, title: 'Tide Clerk' })
 
-/** The panel as the page holds it: with a job to ask about until it hears to forget it. */
+/**
+ * The panel as the page holds it: with a job to ask about until it hears to
+ * forget it, and a button that sets another.
+ */
 function Held({ job, onEnded }: { job: Lead | null; onEnded: () => void }) {
   const box = useRef<HTMLTextAreaElement>(null)
   const [about, setAbout] = useState(job)
   return (
-    <QuestionPanel
-      box={box}
-      about={about}
-      onForget={(lead) => {
-        setAbout((now) => (now === lead ? null : now))
-      }}
-      onEnded={onEnded}
-    />
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAbout(ANOTHER)
+        }}
+      >
+        Ask about another
+      </button>
+      <QuestionPanel
+        box={box}
+        about={about}
+        onForget={(lead) => {
+          setAbout((now) => (now === lead ? null : now))
+        }}
+        onEnded={onEnded}
+      />
+    </>
   )
 }
 
@@ -113,8 +127,8 @@ describe('the panel to ask about the leads', () => {
     expect(service.asked()).toEqual([{ question: 'What does it pay?', about: 7 }])
     expect(screen.getByRole('status')).toHaveTextContent('Reading your leads…')
     expect(screen.getByRole('region')).toHaveTextContent('About Harbour Engineer at Ottermere Example')
-    expect(screen.queryByRole('button', { name: 'Take this job off' })).not.toBeInTheDocument()
-    expect(box()).toHaveValue('')
+    expect(button('Take this job off')).toBeVisible()
+    expect(box()).toHaveValue('What does it pay?')
     expect(box()).toHaveAttribute('readonly')
     expect(button('Ask')).toHaveFocus()
 
@@ -125,6 +139,8 @@ describe('the panel to ask about the leads', () => {
 
     expect(screen.getByText(ANSWER)).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Your question is answered, below.')
+    expect(screen.queryByRole('button', { name: 'Take this job off' })).not.toBeInTheDocument()
+    expect(box()).toHaveValue('')
     expect(box()).not.toHaveAttribute('readonly')
     expect(button('Ask')).toHaveFocus()
     expect(onEnded).toHaveBeenCalledOnce()
@@ -214,13 +230,65 @@ describe('the panel to ask about the leads', () => {
     expect(button('Take this job off')).toBeVisible()
     expect(service.reads()).toHaveLength(2)
     await later(2_000)
-    expect(screen.getByRole('alert')).toHaveTextContent('')
+    // The other question's answer takes nothing of this one from the box.
+    expect(screen.getByText(ANSWER)).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
+    expect(box()).toHaveValue('Which first?')
+    expect(button('Take this job off')).toBeVisible()
+  })
+
+  it('leaves the words and the job of a question that failed, ready to be asked again', async () => {
+    const failed = lastQuestionWith({ answer: null, failure: 'rate-limited' })
+    const service = stubQuestionService({
+      read: [gives(null), gives(failed)],
+      ask: [taken(), never],
+    })
+    await mount(JOB)
+    await ask('What does it pay?')
+    await later(2_000)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_SENTENCES['rate-limited'])
+    expect(box()).toHaveValue('What does it pay?')
+    expect(button('Take this job off')).toBeVisible()
+
+    fireEvent.click(button('Ask'))
+    await later(0)
+
+    expect(service.asked()).toEqual([
+      { question: 'What does it pay?', about: 7 },
+      { question: 'What does it pay?', about: 7 },
+    ])
+  })
+
+  it('says nothing of the last failure while the next question is sent', async () => {
+    const failed = lastQuestionWith({ answer: null, failure: 'timed-out' })
+    stubQuestionService({ read: [gives(failed)], ask: [never] })
+    await mount()
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_SENTENCES['timed-out'])
+
+    await ask('Which first?')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Sending your question…')
+    expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
+  })
+
+  it('keeps a job chosen while a question is answered for the next one', async () => {
+    stubQuestionService({ read: [gives(null), gives(lastQuestionWith())], ask: [taken()] })
+    await mount(JOB)
+    await ask('What does it pay?')
+
+    fireEvent.click(button('Ask about another'))
+    await later(2_000)
+
+    expect(screen.getByText(ANSWER)).toBeVisible()
+    expect(box()).toHaveValue('')
+    expect(box()).toHaveAccessibleDescription(/Tide Clerk/)
   })
 
   const before = lastQuestionWith({ question: 'An earlier one', asked_at: '2026-12-24T14:00:00Z' })
 
   it.each([
-    ['was asked', before, gives(runningQuestion()), '', ''],
+    ['was asked', before, gives(runningQuestion()), '', 'Which first?'],
     ['was asked and answered', before, gives(lastQuestionWith()), '', ''],
     ['was not asked', before, gives(before), NOT_ASKED, 'Which first?'],
     ['was asked, by its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), '', ''],
