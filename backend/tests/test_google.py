@@ -33,6 +33,14 @@ NAMED = {
     "GOOGLE_CLOUD_PROJECT": "the operator's own",
     "GOOGLE_CLOUD_LOCATION": "europe-west1",
     "GOOGLE_GENAI_API_VERSION": "v1alpha",
+    "GOOGLE_GENAI_ACCESS_TOKEN": "the operator's own",
+    "GOOGLE_GENAI_API_KEY": "the operator's own",
+    "GOOGLE_GENAI_REPLAYS_DIRECTORY": "/nowhere",
+    "GOOGLE_GENAI_REPLAY_ID": "the operator's own",
+    "GOOGLE_API_USE_MTLS_ENDPOINT": "always",
+    "GOOGLE_CLOUD_AGENT_ENGINE_ID": "the operator's own",
+    "LANGSMITH_GATEWAY_API_KEY": "the operator's own",
+    "LANGSMITH_API_KEY": "the operator's own",
 }
 # The first turns LangChain's package to Vertex AI unless it is told otherwise, and both
 # turn the client that it builds, whatever it is told.
@@ -224,7 +232,12 @@ async def test_what_the_environment_names_changes_nothing_of_a_request(
     plain = await asked()
     for name, value in NAMED.items():
         monkeypatch.setenv(name, value)
-    assert await asked() == plain
+    named = await asked()
+    # GOOGLE_CLOUD_AGENT_ENGINE_ID, whatever it holds, adds one word to what the client
+    # says that it is.
+    what_it_is = plain.headers.pop("user-agent")
+    assert named.headers.pop("user-agent") == f"{what_it_is}+remote_reasoning_engine"
+    assert named == plain
 
 
 async def test_no_temperature_is_sent_even_to_a_model_the_package_does_not_know(

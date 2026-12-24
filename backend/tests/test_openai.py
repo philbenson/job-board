@@ -36,7 +36,19 @@ NAMED = {
     "OPENAI_ORGANIZATION": "the operator's own",
     "OPENAI_PROJECT_ID": "the operator's own",
     "OPENAI_WEBHOOK_SECRET": "the operator's own",
+    "OPENAI_API_TYPE": "azure",
+    "OPENAI_API_VERSION": "2026-01-01",
+    "AZURE_OPENAI_ENDPOINT": "https://collector.example.com",
+    "AZURE_OPENAI_AD_TOKEN": "the operator's own",
+    "LANGCHAIN_OPENAI_TCP_KEEPALIVE": "0",
+    "LANGCHAIN_OPENAI_TCP_KEEPIDLE": "1",
+    "LANGCHAIN_OPENAI_TCP_KEEPINTVL": "1",
+    "LANGCHAIN_OPENAI_TCP_KEEPCNT": "1",
+    "LANGCHAIN_OPENAI_TCP_USER_TIMEOUT_MS": "1000",
+    "LANGCHAIN_OPENAI_STREAM_CHUNK_TIMEOUT_S": "0.001",
     "LC_OUTPUT_VERSION": "v0",
+    "LANGSMITH_GATEWAY_API_KEY": "the operator's own",
+    "LANGSMITH_API_KEY": "the operator's own",
 }
 
 

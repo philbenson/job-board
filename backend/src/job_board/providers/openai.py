@@ -36,6 +36,7 @@ from job_board.providers.provider import (
     Page,
     Price,
     Provider,
+    RefusedSetting,
     TokenCounts,
     Tool,
 )
@@ -331,5 +332,28 @@ OPENAI = Provider(
     prices_read_on=PRICES_READ_ON,
     errors=_errors,
     failure_reason=_failure_reason,
-    refused_settings=(),
+    refused_settings=(
+        # The client adds these headers to every request, over all but the key's.
+        RefusedSetting(
+            "OPENAI_CUSTOM_HEADERS",
+            "adds headers to every request to OpenAI, which could "
+            "send another credential beside each person's own key; unset it",
+            refused_when_empty=True,
+        ),
+        # LangChain's package builds a client that goes through it, wherever it is given none.
+        RefusedSetting(
+            "OPENAI_PROXY",
+            "names a proxy, which could be handed every request to OpenAI and "
+            "each person's own key with it; unset it",
+            refused_when_empty=False,
+        ),
+        # What it writes has held no request since 3.76, and nothing promises that of the next.
+        RefusedSetting(
+            "OPENAI_LOG",
+            "turns on the OpenAI library's own logging, which "
+            "could write each person's resume, profile and answers, the postings and the "
+            "model's replies to the log; unset it",
+            refused_when_empty=False,
+        ),
+    ),
 )

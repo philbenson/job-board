@@ -14,8 +14,8 @@ from lambda_surroundings import Surroundings, lambda_surroundings
 from local_s3 import LocalBucket, local_s3_server
 from per_run_database import per_run_database, server_url
 
-from job_board.environment_refusal import TRACING_VARIABLES
-from job_board.providers.named import PROVIDERS
+from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
+from job_board.providers.named import WRITTEN
 from job_board.resumes.store import SETTINGS_FROM_NOWHERE
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -23,13 +23,13 @@ ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 @pytest.fixture(autouse=True)
 def no_tracing_custom_headers_or_library_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test runs with LangSmith tracing and the settings refused of each provider unset.
+    """Every test runs with LangSmith's settings and those refused of each provider unset.
 
     So none can send a trace, none sends a header the environment added, and
     none is refused for a client's own logging.
     """
-    of_providers = [setting.name for one in PROVIDERS.values() for setting in one.refused_settings]
-    for name in (*TRACING_VARIABLES, *of_providers):
+    of_providers = [setting.name for one in WRITTEN for setting in one.refused_settings]
+    for name in (*TRACING_VARIABLES, GATEWAY_VARIABLE, *of_providers):
         monkeypatch.delenv(name, raising=False)
 
 

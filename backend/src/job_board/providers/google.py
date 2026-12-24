@@ -7,7 +7,8 @@ model is made, since the environment could turn either to Vertex AI, of Google's
 cloud: LangChain's package, turned that way, writes the key into the process's
 environment, where another person's request would find it. Told so, the package
 still does not tell the client it builds, which then asks at Vertex AI's paths,
-at the address set here, and is not answered. A chat model is given the key as
+at the address set here, and is not answered: so the settings that turn it are
+refused. A chat model is given the key as
 ``api_key``, which LangChain keeps as a secret, and hands it to a client that
 prints as no more than its class.
 
@@ -38,6 +39,7 @@ from job_board.providers.provider import (
     Page,
     Price,
     Provider,
+    RefusedSetting,
     TokenCounts,
     Tool,
 )
@@ -333,5 +335,48 @@ GOOGLE = Provider(
     prices_read_on=PRICES_READ_ON,
     errors=_errors,
     failure_reason=_failure_reason,
-    refused_settings=(),
+    refused_settings=(
+        # At "record" the client writes each request and its answer to files in the folder
+        # GOOGLE_GENAI_REPLAYS_DIRECTORY names, and at "replay" it answers out of them.
+        RefusedSetting(
+            "GOOGLE_GENAI_CLIENT_MODE",
+            "has Google's library keep requests in files, which would hold each person's "
+            "resume, profile and answers, the postings and the model's replies; unset it",
+            refused_when_empty=False,
+        ),
+        # Neither is read for what is asked here, but by the part of the client that
+        # Google moves its users to.
+        RefusedSetting(
+            "GOOGLE_GENAI_DEFAULT_HEADERS",
+            "adds headers to requests to Google, which could "
+            "send another credential beside each person's own key; unset it",
+            refused_when_empty=False,
+        ),
+        RefusedSetting(
+            "GOOGLE_GENAI_DEBUG",
+            "turns on the Google library's own logging, which "
+            "would write each person's resume, profile and answers, the postings and the "
+            "model's replies to the log; unset it",
+            refused_when_empty=False,
+        ),
+        # The other client raises failures of its own, which nothing here would know as
+        # Google's: they would be logged with all that led to them.
+        RefusedSetting(
+            "GOOGLE_GENAI_HTTP_CLIENT",
+            "has Google's library send requests by another client, whose "
+            "failures this service does not know from its own faults; unset it",
+            refused_when_empty=False,
+        ),
+        # LangChain's package does not tell the client it builds which service to ask, and
+        # the client then goes by these.
+        *(
+            RefusedSetting(
+                name,
+                "has Google's library ask another of Google's services, which answers "
+                "no key that a person saves here; unset it",
+                refused_when_empty=False,
+            )
+            for name in ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE")
+        ),
+    ),
 )
