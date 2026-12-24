@@ -152,10 +152,10 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it.each([
-    ['OpenAI', OPENAI, 'It runs on your own OpenAI key, which pays for it. OpenAI is sent the posting,', 'OpenAI took too long to answer.'],
-    ['Google', GOOGLE, 'It runs on your own Google key, which pays for it. Google is sent the posting,', 'Google took too long to answer.'],
-    ['nobody by name while it is not known whose key is saved', null, 'It runs on your own key, which pays for it. The model’s provider is sent the posting,', 'The model’s provider took too long to answer.'],
-  ])('names whom a brief is asked of: %s', async (_whom, provider, sent, failed) => {
+    ['OpenAI', OPENAI, 'It runs on your own OpenAI key, which pays for it. OpenAI is sent the posting,'],
+    ['Google', GOOGLE, 'It runs on your own Google key, which pays for it. Google is sent the posting,'],
+    ['nobody by name while it is not known whose key is saved', null, 'It runs on your own key, which pays for it. The model’s provider is sent the posting,'],
+  ])('names whom a brief is asked of, and not in why it was not written: %s', async (_whom, provider, sent) => {
     stubBriefService({ read: [gives(), gives({ failure: 'timed-out', left: 9 })], write: [taken()] })
     mount([HARBOUR], provider)
 
@@ -164,7 +164,9 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Write it now/)
     await later(2_000)
 
-    expect(screen.getByRole('alert')).toHaveTextContent(`Your brief was not written. ${failed}`)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^Your brief was not written\. The model’s provider took too long to answer\.$/,
+    )
   })
 
   it('has a brief written, and shows it once it is, with focus left where it was', async () => {
@@ -287,7 +289,7 @@ describe('a brief about a job, below its lead', () => {
     await later(2_000)
 
     expect(listWarns()).toHaveTextContent(
-      `${OF_HARBOUR}: Your brief was not written. Anthropic took too long to answer.`,
+      `${OF_HARBOUR}: Your brief was not written. The model’s provider took too long to answer.`,
     )
     expect(listSays()).toBeEmptyDOMElement()
   })
@@ -358,7 +360,7 @@ describe('a brief about a job, below its lead', () => {
   it.each([
     ['being written', gives({ running: true, last_asked: 12, left: 9 }), WRITING, '', 0],
     ['written by then', written(), WRITTEN, '', 1],
-    ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. Anthropic is limiting requests on your key. Wait a minute.', 1],
+    ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. The model’s provider is limiting requests on the key this ran on. Wait a minute.', 1],
     ['never asked for', gives(), '', 'Could not ask for your brief. Try again.', 0],
     ['out of reach', lost, '', 'Could not tell whether your brief is being written. Close this and open it again to see before you ask again.', 0],
   ])('looks before it says anything of an ask whose answer was lost: %s', async (_how, then, status, alert, ended) => {

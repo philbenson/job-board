@@ -331,6 +331,39 @@ describe('Account', () => {
     }
   })
 
+  it('lays no failure on the provider of the key saved now, which may not be the one that failed', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const failed = { failure: 'no-credit' } as const
+    const page = stubFullPage()
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      switch (url) {
+        case '/api/interview':
+          return interviewAnswer(200, interviewWith({ status: 'failed', ...failed }))
+        case '/api/questions/latest':
+          return questionsAnswer(
+            200,
+            questionsWith({ last: lastQuestionWith({ answer: null, ...failed }) }),
+          )
+        case '/api/leads/1/brief':
+          return briefAnswer(200, briefOfJobWith(failed))
+        default:
+          return page(url, init)
+      }
+    })
+    render(<Account />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Write a brief about Platform Lead/ }))
+    // The key saved now is Google's, and the page has heard so.
+    expect(await screen.findByText(/Google is sent the posting/)).toBeVisible()
+
+    const alerts = await screen.findAllByText(/is out of credit, or has reached/)
+    expect(alerts).toHaveLength(3)
+    for (const alert of alerts) {
+      expect(alert).toHaveAttribute('role', 'alert')
+      expect(alert).not.toHaveTextContent(/Anthropic|OpenAI|Google/)
+    }
+  })
+
   it('holds the interview and the profile in one area, the conversation first', () => {
     clerk.signedIn = true
 

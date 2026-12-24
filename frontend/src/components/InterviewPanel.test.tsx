@@ -393,11 +393,11 @@ describe('InterviewPanel', () => {
     it.each([
       [
         'no-credit',
-        'Your account with Google is out of credit, or has reached a spending limit: one you set, or the monthly one of its usage tier. See How to get a key, above.',
+        'The account of the key this ran on is out of credit, or has reached a spending limit: one you set, or the monthly one of its usage tier. See How to get a key, above.',
       ],
       [
         'not-permitted',
-        'Your key is not allowed to use this model. Save another key above, or save this one again to see which model it needs.',
+        'The key this ran on is not allowed to use the model this needs. If it is still your key, save another above, or save it again to see which model that is.',
       ],
     ] as const)('says in the alert line why the last turn failed: %s', async (failure, sentence) => {
       stubInterviewService({
