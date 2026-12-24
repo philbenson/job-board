@@ -63,7 +63,8 @@ export function LeadResume({
     }
     flushSync(() => {
       resumes.unsay(id)
-      resumes.type(id, { text: resumeAsText(from), from: { id: from.id, edits: from.edits } })
+      const text = resumeAsText(from)
+      resumes.type(id, { text, from: { id: from.id, edits: from.edits, text } })
     })
     box.current?.focus()
   }

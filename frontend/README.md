@@ -32,7 +32,7 @@ Marking a lead as applied to or passed on takes it from the list the next time t
 Under each lead and each job applied to are two buttons, **Write a brief** and **Tailor my resume**. Each opens a panel that says what is sent to the provider of their key and who pays, before the first is asked for. The panel shows what was written, as text, with buttons to have it written again, copy it and throw it away. A job can have one of each, and both can be under way at once. While one is being written the page reads it again every two seconds, as it does the answer to a question.
 
 - **The brief** shows the words of the resume, or of the skills in the profile, that each fit rests on, and how many fits were left out.
-- **The tailored resume** opens each line to the lines of the person's own resume that it came from. A line the service would not let stand is marked, with their own words in its place. They can change the text and go back to what was written, and the page says that their own changes are not checked. It keeps what they are typing while the lists are read again, but not when the page itself is loaded again.
+- **The tailored resume** opens each line to the lines of the person's own resume that it came from. A line the service would not let stand is marked, with their own words in its place. They can change the text and go back to what was written, and the page says that their own changes are not checked. It keeps what they are typing while the lists are read again, and the browser asks before the page is left, closed or loaded again with any of it not saved.
 
 ## The steps for getting a key
 

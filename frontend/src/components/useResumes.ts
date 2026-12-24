@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   type ResumeOfJob,
   type WrittenResume,
@@ -11,8 +11,11 @@ import type { ModelProvider } from '../api/modelProviders.ts'
 import { composed } from './profileText.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
-/** What a person has typed in the place of a resume and not saved, and which one they began from. */
-export type Typed = { text: string; from: { id: number; edits: number } }
+/**
+ * What a person has typed in the place of a resume and not saved, and which one
+ * they began from, with its text as it was put in the box.
+ */
+export type Typed = { text: string; from: { id: number; edits: number; text: string } }
 
 /** What they typed so, by the posting of its job. */
 export type Typing = {
@@ -40,7 +43,11 @@ const RESUME: Kind<ResumeOfJob, WrittenResume> = {
   without: (of) => ({ ...of, resume: null }),
 }
 
-/** What a person types over their tailored resumes, for more than one list to share. */
+/**
+ * What a person types over their tailored resumes, for more than one list to
+ * share. It is nowhere but on this page, so while there is any the browser asks
+ * before the page is left, closed or loaded again.
+ */
 export function useTyping(): Typing {
   const [typed, setTyped] = useState<ReadonlyMap<number, Typed>>(new Map())
   const type = useCallback((id: number, now: Typed) => {
@@ -51,6 +58,19 @@ export function useTyping(): Typing {
       before.get(id)?.text === text ? new Map([...before].filter(([one]) => one !== id)) : before,
     )
   }, [])
+  const wouldBeLost = [...typed.values()].some(({ text, from }) => text !== from.text)
+  useEffect(() => {
+    if (!wouldBeLost) {
+      return
+    }
+    const ask = (leaving: BeforeUnloadEvent) => {
+      leaving.preventDefault()
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => {
+      window.removeEventListener('beforeunload', ask)
+    }
+  }, [wouldBeLost])
   return { typed, type, letGo }
 }
 

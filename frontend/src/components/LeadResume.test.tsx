@@ -83,6 +83,9 @@ const noBox = () => {
 const type = (text: string) => {
   fireEvent.change(box(), { target: { value: text } })
 }
+/** Whether the browser asks before the page is left, closed or loaded again. */
+const asksBeforeLeaving = () =>
+  !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
 /** Presses a button that has focus, as a person does, and waits for the answer. */
 async function press(name: string | RegExp) {
@@ -415,6 +418,51 @@ describe('a tailored resume, below its lead', () => {
     list([HARBOUR])
 
     expect(box()).toHaveValue(THEIRS)
+  })
+
+  it('has the browser ask before the page goes with what they typed, wherever it is held', async () => {
+    stubResumeService({
+      read: [stands()],
+      save: [() => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith({ edits: 1 }) }))],
+    })
+    const { list } = mount([HARBOUR, TIDE])
+    await show()
+    await changeText()
+    type(THEIRS)
+
+    expect(asksBeforeLeaving()).toBe(true)
+    await press(`Close the tailored resume for ${OF_HARBOUR}`)
+    expect(asksBeforeLeaving()).toBe(true)
+    list([TIDE])
+    expect(asksBeforeLeaving()).toBe(true)
+    list([HARBOUR])
+    await show()
+    await press(/^Save/)
+    noBox()
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it('has the browser ask nothing while there is nothing to lose', async () => {
+    stubResumeService({ read: [stands()] })
+    mount()
+    await show()
+    expect(asksBeforeLeaving()).toBe(false)
+    await changeText()
+    expect(asksBeforeLeaving()).toBe(false)
+    type(THEIRS)
+    type(writtenResumeWith().text)
+    expect(asksBeforeLeaving()).toBe(false)
+
+    type(THEIRS)
+    await press(/^Stop without saving/)
+    expect(asksBeforeLeaving()).toBe(true)
+    await press(/^Lose what I typed/)
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await changeText()
+    type(THEIRS)
+    cleanup()
+    expect(asksBeforeLeaving()).toBe(false)
   })
 
   it('keeps what they type on in another list while the first one saves', async () => {
