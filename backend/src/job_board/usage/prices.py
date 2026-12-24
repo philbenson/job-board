@@ -2,8 +2,10 @@
 
 A cost is worked out when it is asked for, never stored, so every day counted is
 priced as on PRICES_READ_ON: after a price changes, the days before the change
-are off by the difference. Prices are the published ones, so a discount or a tax
-on the person's own account is in none of them.
+are off by the difference. Prices are the published ones for a request that may
+run anywhere, so what is particular to a person's own account is in none of them:
+a discount, a tax, and the tenth more that Anthropic asks for every token of a
+workspace that keeps its requests in the United States.
 
 ``frontend/src/components/keyCosts.ts`` has the same prices for what a key is
 likely to cost, and its test fails while the two differ.
