@@ -33,6 +33,8 @@ Invariants:
   one it will never take cannot keep every other from being rated. Nothing is
   recorded of it and the log names it. A second refusal says something is wrong
   with more than the posting, and stops the batch as any other failure does.
+- What a reply came to is counted, by ``usage.counting``, before anything is done
+  with it, so one that is unreadable or can no longer be kept is counted too.
 - A posting whose request gets no answer, for want of time or by a fault of the
   service's own, is passed over once in a batch in the same way, and may have
   been paid for. The next answer, a refusal too, shows that the fault was not
@@ -71,6 +73,7 @@ from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
 from job_board.searches.search import Outside
+from job_board.usage.counting import counted
 
 # Postings rated per person per run. It bounds one run; daily_limit bounds a day of them.
 BATCH_SIZE = 25
@@ -324,7 +327,8 @@ async def _rate_batch(
             raise _Stopped("key-changed", end="skipped")
         text = text_to_rate(posting)
         try:
-            rating = await rate(model, profile, text)
+            async with counted(sessionmaker, person_id, "scoring", SCORING_MODEL):
+                rating = await rate(model, profile, text)
         except (anthropic.APIError, TimeoutError) as error:
             reason, failure = failure_reason(error)
             if failure is not None:

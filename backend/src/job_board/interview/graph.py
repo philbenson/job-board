@@ -11,6 +11,10 @@ messages added at the end (see ``prompt``), and the tool list never changes.
 Invariant: no database connection is held while the model answers. Each read
 and write opens its own short session.
 
+Invariant: what a reply came to is counted, by ``usage.counting``, before
+anything is done with it, so one that is kept from the conversation is counted
+too.
+
 Invariant: the ``ask`` node does nothing before it waits. When an answer
 arrives, LangGraph runs the node again from its first line.
 """
@@ -33,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
 from job_board.interview.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
-from job_board.interview.model import CUT_OFF, DECLINED
+from job_board.interview.model import CUT_OFF, DECLINED, INTERVIEW_MODEL
 from job_board.interview.prompt import (
     LIMIT_REACHED,
     SAY_IT_AGAIN,
@@ -46,6 +50,7 @@ from job_board.interview.tools import FINISH, TOOLS, finished, save
 from job_board.marks.passes import PassedOn
 from job_board.models import ProfileRow
 from job_board.profiles import Profile, stored_profile
+from job_board.usage.counting import counted
 
 # Model calls in one interview: ten sections, a question, a save and a
 # correction or two each, with room to spare; past it, the interview stops.
@@ -132,7 +137,8 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
         return {"messages": [notice(SAY_IT_AGAIN)]}
     request = [system_message(state["resume_text"]), *state["messages"]]
-    reply = await context.model.bind_tools(TOOLS).ainvoke(request)
+    async with counted(context.sessionmaker, context.person_id, "interview", INTERVIEW_MODEL):
+        reply = await context.model.bind_tools(TOOLS).ainvoke(request)
     # Renewed again, so a run whose claim was taken while the model answered
     # keeps nothing of the reply and writes no step over the run that took it.
     await _renew_claim(context)

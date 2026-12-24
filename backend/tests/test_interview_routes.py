@@ -56,6 +56,7 @@ from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
+from job_board.usage.counting import WRITE_SECONDS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
@@ -1152,7 +1153,8 @@ def test_the_host_leaves_a_stopping_service_time_for_each_of_its_waits() -> None
     connections = inspect.signature(AsyncConnectionPool.close).parameters["timeout"].default
     waits = requests + SHUTDOWN_GRACE_SECONDS + connections
     assert waits == 55  # as render.yaml adds them up, and the comment on the grace
-    assert waits < number_in("render.yaml", "maxShutdownDelaySeconds:")
+    # Room too for the count of a reply that came as its run was cut off, held up in full.
+    assert waits + WRITE_SECONDS < number_in("render.yaml", "maxShutdownDelaySeconds:")
 
 
 # Who may touch it
