@@ -1165,6 +1165,21 @@ describe('ModelKeyPanel', () => {
       expect(onChange).toHaveBeenCalledTimes(1)
     })
 
+    it('opens the form on the company of the key that the reading found', async () => {
+      const { onProvider, fails } = await shown(() =>
+        answer(200, { ...FAILED, provider: 'openai', last_four: 'efgh' }),
+      )
+
+      fails()
+
+      const stopped = 'OpenAI key ending in efgh, stopped working Nov 9, 2026'
+      expect(await screen.findByText(stopped)).toBeInTheDocument()
+      expect(onProvider).toHaveBeenLastCalledWith(OPENAI)
+      await userEvent.setup().click(button('Replace key'))
+      expect(choice('OpenAI')).toBeChecked()
+      expect(keyInput('OpenAI')).toBeInTheDocument()
+    })
+
     it('shows the key just saved, not the one that a reading found before it', async () => {
       const again = later()
       const check = later()
