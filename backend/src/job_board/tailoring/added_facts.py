@@ -3,8 +3,8 @@
 This is the rule the whole feature rests on: a tailored resume reorders, cuts and rewords,
 and never adds a fact. The model is told so too, but a model can be wrong, or be led by a
 posting, so nothing it writes is shown as a person's until this has read it. It knows a
-line and the lines of their resume it says it rests on, and nothing else: not the posting,
-not their profile, not the rest of the resume.
+line, the lines of their resume it says it rests on and whether that resume is in English,
+and nothing else: not the posting, not their profile, not the rest of the resume.
 
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
 word of a title, a rank or a degree; or a no. It refuses one that leaves out what its source
@@ -25,17 +25,15 @@ import re
 from typing import Literal
 
 from job_board.plain_words import holds, on_one_line, plain, unbroken
+from job_board.tailoring.languages import english_over_others
 from job_board.tailoring.quantities import Quantity, quantities
 from job_board.tailoring.ranks import raises_a_title, titles_of
 from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.word_lists import (
     ENDINGS_OF_A_NAME,
-    ENGLISH_WORDS,
     NAMES_WRITTEN_SMALL,
     ORDINARY_WORDS_TOO,
     TITLE_WORDS,
-    WORDS_OF_OTHER_LANGUAGES,
-    is_a_form_of_a_verb,
     may_open_a_line,
 )
 from job_board.tailoring.wording import (
@@ -61,10 +59,11 @@ _JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two n
 _HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
 
 
-def added_fact(line: str, own: str) -> Added | None:
+def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
     """What kind of thing the line says that ``own`` does not, or None when it may stand.
 
-    ``own`` is the text of the lines it rests on, as ``own_lines.text_of`` gives it.
+    ``own`` is the text of the lines it rests on, as ``own_lines.text_of`` gives it, and
+    ``in_english`` what ``languages.is_in_english`` says of the whole resume they are from.
     """
     if _is_a_copy(line, own):
         return None
@@ -90,7 +89,8 @@ def added_fact(line: str, own: str) -> Added | None:
         return "negation"
     if says_outright(asked, source.plain):
         return "claim"
-    if _is_in_another_language(named, source) and any(not source.holds(word) for word in words):
+    can_be_read = in_english and not _is_in_another_language(named, source)
+    if not can_be_read and any(not source.holds(word) for word in words):
         return "unread"
     if not said and not any(source.shares(word) for word in words):
         return "nothing"
@@ -188,15 +188,7 @@ def _forms(word: str) -> tuple[str, ...]:
 def _is_in_another_language(words: list[str], source: _Source) -> bool:
     """Whether the small words of the line, or where it has none, of its source, are not English.
 
-    With none in either, as in a list of skills, a line is held to the rules for English.
+    This is for a line of another language in a resume in English. With no such word in either
+    it is held to the rules for English.
     """
-    return (_english_over_others(words) or _english_over_others(source.words)) < 0
-
-
-def _english_over_others(words: list[str]) -> int:
-    """How many words more are English. The "Sur" of "Banco del Sur" is a name, and no word."""
-    return sum(
-        (word.casefold() in ENGLISH_WORDS or is_a_form_of_a_verb(word.casefold()))
-        - (word in WORDS_OF_OTHER_LANGUAGES)
-        for word in words
-    )
+    return (english_over_others(words) or english_over_others(source.words)) < 0

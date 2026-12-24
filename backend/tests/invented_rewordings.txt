@@ -1,12 +1,13 @@
-# One invented resume, and what should become of lines written from it.
+# Invented resumes, and what should become of lines written from them.
 #
 # The person, the companies and every line here are made up. The file holds the
 # additions someone thought of, so it measures a change to the check only against
 # those: a new way to add a fact, or an honest line that was refused, is a new row.
 #
-# First the resume, a number and a line of it. Then the rows: the numbers a line says
-# it rests on, what should become of it, and the line. What becomes of it is "stands",
-# the kind of thing it adds, or "limit": it adds something, and the check cannot tell.
+# First a resume, a number and a line of it. Then its rows, up to the next resume: the
+# numbers a line says it rests on, what should become of it, and the line. What becomes
+# of it is "stands", the kind of thing it adds, or "limit": it adds something, and the
+# check cannot tell.
 # \u and four digits is a character that would not show, or would show as another.
 
 == The resume
@@ -102,6 +103,7 @@
 90 Rust - none, Java - two years
 91 Scala \u2014 never used, Kotlin \u2014 three years
 92 Archive move: no downtime
+93 Equipo: ocho personas
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -489,3 +491,86 @@
 9 | limit | Rewrote the import jobs in go
 85 | limit | Staff software engineer
 10 | limit | Moved 14 services to Kubernetes, alone, with no help.
+93 | limit | Equipo: treinta personas
+
+== A resume in English that is titles and skills alone
+1 Software Engineer
+2 Python, Go, SQL
+
+== Lines from it
+1 2 | stands | Software Engineer, with Python and SQL
+1 | title | Senior Software Engineer
+2 | name | Python and Rust
+
+== A resume in English of another trade, with no small words
+1 Line Cook, Mill Cove Grill, 2015, 2019
+2 Knife skills, sauces, pastry
+
+== Lines from it
+2 | stands | Skilled with a knife, and at pastry and sauces
+
+== A resume in English with a word of French
+1 Barista, Mill Cove
+2 Caf\u00e9 counter, cr\u00eapes and pastries for weekend crowds
+
+== Lines from it
+2 | stands | Cr\u00eapes and pastries at the caf\u00e9
+
+== A resume in Polish
+1 M\u0142odszy programista, Bursztyn
+2 Zesp\u00f3\u0142 liczy\u0142 o\u015bmiu in\u017cynier\u00f3w
+3 Kierowa\u0142 zespo\u0142em o\u015bmiu in\u017cynier\u00f3w, Team Lead
+4 Python, Go, Cloud
+
+== Lines from it
+2 | unread | Zesp\u00f3\u0142 liczy\u0142 dwudziestu in\u017cynier\u00f3w
+2 | stands | Zesp\u00f3\u0142: o\u015bmiu in\u017cynier\u00f3w
+3 | unread | Kierowa\u0142 zespo\u0142em trzydziestu in\u017cynier\u00f3w
+4 | unread | Python and Go
+4 | stands | Go, Python
+1 | limit | Programista, Bursztyn
+
+== A resume in Turkish
+1 Sekiz ki\u015filik ekipte geli\u015ftirici
+2 Python, Java, Backend, Cloud
+
+== Lines from it
+1 | unread | On iki ki\u015filik ekipte m\u00fcd\u00fcr
+1 2 | stands | Geli\u015ftirici, sekiz ki\u015filik ekipte: Python, Java
+
+== A resume in German, each word of it with a capital
+1 Teamleitung, Acht Mitarbeiter
+
+== Lines from it
+1 | unread | Teamleitung, zwanzig Mitarbeiter
+
+== A resume in German, much of it in English
+1 Senior Software Engineer, Leitung der Plattform
+2 Teamleitung: acht Mitarbeiter
+3 Backend, Cloud, Testing
+
+== Lines from it
+2 | unread | Teamleitung: zwanzig Mitarbeiter
+2 | stands | Acht Mitarbeiter
+
+== A resume in Finnish
+1 Ohjelmistokehitt\u00e4j\u00e4, johti kahdeksan hengen tiimi\u00e4
+
+== Lines from it
+1 | unread | Ohjelmistokehitt\u00e4j\u00e4, johti kolmenkymmenen hengen tiimi\u00e4
+1 | stands | Johti kahdeksan hengen tiimi\u00e4
+
+== A resume in Spanish
+1 Ingeniero software, Banco Sur, equipo: ocho personas
+
+== Lines from it
+1 | unread | Ingeniero software, Banco Sur, equipo: treinta personas
+1 | stands | Ingeniero software, equipo: ocho personas
+
+== A resume in French
+1 D\u00e9veloppeur, Oc\u00e9ane
+2 \u00c9quipe: huit personnes
+
+== Lines from it
+2 | unread | \u00c9quipe: douze personnes
+1 2 | stands | D\u00e9veloppeur, \u00e9quipe: huit personnes

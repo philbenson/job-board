@@ -31,6 +31,7 @@ from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
 from job_board.tailoring.added_facts import added_fact
 from job_board.tailoring.draft import MOST_SOURCES
 from job_board.tailoring.headings import INSTEAD, heading_in
+from job_board.tailoring.languages import is_in_english
 from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of
 
 LONGEST_TAILORED_LINE = LONGEST_SENTENCE  # as long as the longest of their own may be
@@ -91,6 +92,7 @@ class _Reading:
 
     def __init__(self, own: Sequence[str]) -> None:
         self.own = own
+        self.in_english = is_in_english(own)
         self.replaced = self.left_out = self.headings_replaced = 0
         self._lines_read = self._characters = 0
         self._own_words_shown: set[int] = set()
@@ -155,7 +157,7 @@ class _Reading:
             line is None
             or len(numbers) != len(named)
             or len(rests_on) > MOST_SOURCES
-            or added_fact(line, text_of(self.own, rests_on)) is not None
+            or added_fact(line, text_of(self.own, rests_on), in_english=self.in_english) is not None
         ):
             return self._in_their_own_words(rests_on)
         if not self._fits(line):

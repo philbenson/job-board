@@ -7,6 +7,7 @@ from typing import NamedTuple, get_args
 import pytest
 
 from job_board.tailoring.added_facts import Added, added_fact
+from job_board.tailoring.languages import is_in_english
 from job_board.tailoring.own_lines import own_lines, text_of
 
 TABLE = Path(__file__).with_name("invented_rewordings.txt")
@@ -14,36 +15,42 @@ STANDS = {"stands", "limit"}  # a limit adds something the check cannot tell, so
 
 
 class Row(NamedTuple):
+    resume: list[str]
     rests_on: list[int]
     becomes: str
     line: str
 
 
-def read_table() -> tuple[list[str], list[Row]]:
-    """The invented resume, and the rows that follow it."""
-    resume: list[str] = []
+def read_table() -> tuple[list[list[str]], list[Row]]:
+    """The invented resumes, and the rows that follow each."""
+    resumes: list[list[str]] = []
     rows: list[Row] = []
     in_resume = False
     for written in TABLE.read_text(encoding="utf-8").splitlines():
         entry = re.sub(r"\\u([0-9a-f]{4})", lambda code: chr(int(code[1], 16)), written)
         if entry.startswith("=="):
-            in_resume = entry == "== The resume"
+            in_resume = entry.startswith(("== The resume", "== A resume"))
+            if in_resume:
+                resumes.append([])
         elif in_resume and entry:
             number, line = entry.split(" ", 1)
-            assert int(number) == len(resume) + 1
-            resume.append(line)
+            assert int(number) == len(resumes[-1]) + 1
+            resumes[-1].append(line)
         elif entry and not entry.startswith("#"):
             numbers, becomes, line = (part.strip() for part in entry.split("|", 2))
-            rows.append(Row([int(number) for number in numbers.split()], becomes, line))
-    return resume, rows
+            rests_on = [int(number) for number in numbers.split()]
+            rows.append(Row(resumes[-1], rests_on, becomes, line))
+    return resumes, rows
 
 
-RESUME, ROWS = read_table()
+RESUMES, ROWS = read_table()
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: f"{row.rests_on} {row.becomes}: {row.line!a}")
 def test_a_line_is_refused_for_what_it_adds_and_stands_otherwise(row: Row) -> None:
-    added = added_fact(row.line, text_of(RESUME, row.rests_on))
+    in_english = is_in_english(row.resume)
+
+    added = added_fact(row.line, text_of(row.resume, row.rests_on), in_english=in_english)
 
     assert added == (None if row.becomes in STANDS else row.becomes)
 
@@ -54,8 +61,9 @@ def test_the_table_has_a_line_for_each_kind_of_addition() -> None:
     assert {*STANDS, *get_args(Added.__value__)} == set(becomes)
 
 
-def test_each_line_of_the_resume_stands_as_a_copy_of_itself() -> None:
-    lines = own_lines("\n".join(RESUME))
+@pytest.mark.parametrize("resume", RESUMES, ids=lambda resume: ascii(resume[0]))
+def test_each_line_of_a_resume_stands_as_a_copy_of_itself(resume: list[str]) -> None:
+    lines = own_lines("\n".join(resume))
 
-    assert lines == RESUME
-    assert [added_fact(line, line) for line in lines] == [None] * len(lines)
+    assert lines == resume
+    assert {added_fact(line, line, in_english=False) for line in lines} == {None}

@@ -54,6 +54,16 @@ def counts(written: Tailored) -> tuple[int, int, int]:
     return written.replaced, written.left_out, written.headings_replaced
 
 
+def test_the_whole_resume_tells_its_language_where_a_line_of_it_does_not() -> None:
+    skills = "Go, PostgreSQL, Terraform"
+    in_polish = ["Marek Sowa", "Programista, zesp\u00f3\u0142 o\u015bmiu os\u00f3b", skills]
+    sent = {"text": "Go and Terraform", "rests_on": [3]}
+
+    assert shown(of({**sent, "rests_on": [11]})) == [("Go and Terraform", [11], False)]
+    written = tailored({"sections": [{"heading": "Skills", "lines": [sent]}]}, in_polish)
+    assert shown(written) == [(skills, [3], True)]
+
+
 def test_a_draft_that_adds_nothing_is_kept_line_by_line_with_what_each_rests_on() -> None:
     joined = "Led nine engineers on the harbour scheduling service in Go."
     written = of_sent(
