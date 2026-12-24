@@ -28,6 +28,7 @@ import pytest
 from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, TIER_CAP, TIER_CAP_CODE
 from fastapi import FastAPI
 from langchain_core.messages import AIMessage, BaseMessage
+from planted_questions import KEY_GOES
 from profile_requests import Someone, run
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
@@ -770,6 +771,33 @@ async def test_a_key_saved_again_while_the_run_waited_on_the_model_is_not_marked
     failed = await read(service, ready)
     assert (failed["status"], failed["failure"], failed["missing"]) == ("failed", "rejected", [])
     assert key_failure(ready) is None
+
+
+@pytest.mark.parametrize("goes", KEY_GOES.values(), ids=KEY_GOES)
+async def test_a_turn_whose_key_goes_as_the_model_answers_stops_and_a_retry_goes_on_on_the_next(
+    service: Service, ready: Someone, goes: str
+) -> None:
+    await waiting_on_the_first_question(service, ready)
+    held = Hold(calling(("save_pace", PACE)))
+    service.script(held, AIMessage(NEXT_QUESTION))
+    await answer(service, ready, ANSWER)
+    await held.reached.wait()
+    run(ready.database_url, goes, person=ready.person_id())
+    held.released.set()
+    await service.settled()
+
+    stopped = await read(service, ready)
+    assert (stopped["status"], stopped["failure"]) == ("failed", "key-gone")
+    # What the reply said was paid for, so what it saved is kept.
+    assert stopped["entries"][-1] == saved("pace")
+    assert len(service.model.requests) == 2
+
+    run(ready.database_url, KEY_GOES["removed"], person=ready.person_id())
+    save_key(ready)
+    await retry(service, ready)
+    await service.settled()
+    assert (await read(service, ready))["question"] == NEXT_QUESTION
+    assert len(service.model.requests) == 3
 
 
 async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second_answer(

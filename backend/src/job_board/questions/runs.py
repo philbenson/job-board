@@ -5,9 +5,10 @@ RUN_SECONDS once its provider's client is loaded. Its last request can call no t
 is sent when the calls run out or when less time is left than two replies may take, so
 that what was paid for ends in an answer.
 
-Invariant: before each request the question is looked for again. A run whose
-question was ended for it, or went with its person's data, sends nothing more,
-writes nothing, and has not failed.
+Invariant: before each request the question and the key are looked for again. A run
+whose question was ended for it, or went with its person's data, sends nothing more,
+writes nothing, and has not failed. One whose key was removed, replaced or refused
+sends nothing more on it, and has failed.
 
 Invariant: every way a run can end is written to the question, once: its answer, its
 failure, or that shutdown cut it off. Only a process that dies leaves one unfinished
@@ -27,7 +28,14 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.interview.failures import EmptyReply, InterviewFailure, ModelDeclined, ReplyCutOff
+from job_board.interview.failures import (
+    EmptyReply,
+    InterviewFailure,
+    KeyGone,
+    ModelDeclined,
+    ReplyCutOff,
+)
+from job_board.model_key.saved_key import still_saved
 from job_board.model_key.sealing import open_sealed
 from job_board.questions.answer import AnswerPart, answer_parts
 from job_board.questions.asking import Asked, end_question, is_unfinished
@@ -69,6 +77,9 @@ async def _reply(
     """
     if not await is_unfinished(services.sessionmaker, asked.id):
         raise _NoLongerAsked
+    async with services.sessionmaker() as session:
+        if not await still_saved(session, asked.person_id, asked.key):
+            raise KeyGone
     provider = asked.key.provider
     with_tools = provider.with_tools_not_to_call if last else provider.with_tools
     request = [*messages, answer_now()] if last else messages

@@ -87,6 +87,7 @@ const FAILURES: Record<FailureCode, true> = {
   'empty-reply': true,
   'not-sealed-here': true,
   unopenable: true,
+  'key-gone': true,
   interrupted: true,
   unexpected: true,
 }

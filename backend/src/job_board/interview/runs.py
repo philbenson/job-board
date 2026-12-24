@@ -10,9 +10,9 @@ the last, pruned while it still holds the claim, so each later request reads
 the conversation once rather than once per step. A run cut off by shutdown or
 taken over leaves its steps, and the next run to end prunes them.
 
-A turn finishes on the key it started with, even one removed or replaced while
-it ran: the person started it, it asks the model ANSWER_MODEL_CALLS times at
-most, and the next turn opens the key saved by then, or refuses without one.
+A turn asks on the key it started with and on no other. Once that key is
+removed, replaced or refused it sends nothing more and has failed, and a retry
+goes on from the last saved step on the key saved by then, or refuses without one.
 
 Invariant: no log line, recorded failure or answer quotes the resume, an
 answer, the profile or a reply. A failure is logged by its code, or by its
@@ -88,7 +88,7 @@ async def _converse(services: RunServices, turn: Turn) -> None:
     )
     model = (services.model_factory or partial(interview_model, provider))(key)
     del key
-    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, provider)
+    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, provider, turn.key)
     async with marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key):
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context

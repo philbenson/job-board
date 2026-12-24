@@ -26,6 +26,8 @@ export const FAILURE_SENTENCES: Record<FailureCode, string> = {
   declined: 'The model declined to reply.',
   'not-sealed-here': 'Your key was saved under another setup of this service. Save it again above.',
   unopenable: 'Your saved key could not be opened. Save it again above.',
+  'key-gone':
+    'The key this ran on was removed, replaced or refused while it ran, so it stopped. Nothing more was spent on that key.',
   interrupted: 'The service restarted before the reply came.',
   unexpected: "Something went wrong on the service's side.",
 }

@@ -2,14 +2,18 @@
 
 The graph is compiled once per application, with the saver, and each run
 reaches it with its own context: the person's id, the run's id, the chat model
-built on that person's key, the session maker, and the model's provider. The
-context is never part of the state, so none of it is saved with a step.
+built on that person's key, the session maker, the model's provider, and the
+key itself, still sealed. The context is never part of the state, so none of it
+is saved with a step.
 
 Invariant: within one interview, every request is the previous one with
 messages added at the end (see ``prompt``), and the tool list never changes.
 
 Invariant: no database connection is held while the model answers. Each read
 and write opens its own short session.
+
+Invariant: before each request on a person's key the key is looked for again, and
+nothing more is sent on one that was removed, replaced or refused.
 
 Invariant: what a reply came to is counted, by ``usage.counting``, before
 anything is done with it, so one that is kept from the conversation is counted
@@ -35,7 +39,13 @@ from langgraph.types import interrupt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
-from job_board.interview.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
+from job_board.interview.failures import (
+    EmptyReply,
+    KeyGone,
+    LostClaim,
+    ModelDeclined,
+    ReplyCutOff,
+)
 from job_board.interview.prompt import (
     LIMIT_REACHED,
     SAY_IT_AGAIN,
@@ -46,6 +56,7 @@ from job_board.interview.prompt import (
 )
 from job_board.interview.tools import FINISH, TOOLS, finished, save
 from job_board.marks.passes import PassedOn
+from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.profiles import profile_of
 from job_board.providers.provider import Provider
 from job_board.usage.counting import counted
@@ -76,6 +87,9 @@ class Context:
     model: BaseChatModel = field(repr=False)
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     provider: Provider = field(repr=False)  # the model's
+    # What the model asks on, or None for a key of the service's own, which nobody
+    # saved: the evaluation's.
+    key: SavedKey | None = field(default=None, repr=False)
 
 
 async def profile_json(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> str:
@@ -106,6 +120,14 @@ async def _renew_claim(context: Context) -> None:
         raise LostClaim
 
 
+async def _look_for_the_key(context: Context) -> None:
+    if context.key is None:
+        return
+    async with context.sessionmaker() as session:
+        if not await still_saved(session, context.person_id, context.key):
+            raise KeyGone
+
+
 def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
     """True when the last step ran tool calls whose reply also asked something."""
     if not isinstance(messages[-1], ToolMessage):
@@ -132,6 +154,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
         return {"messages": [notice(LIMIT_REACHED)], "ended": "stopped"}
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
         return {"messages": [notice(SAY_IT_AGAIN)]}
+    await _look_for_the_key(context)
     request = [system_message(context.provider, state["resume_text"]), *state["messages"]]
     asked = context.provider.with_tools(context.model, TOOLS)
     async with counted(context.sessionmaker, context.person_id, "interview", context.provider):

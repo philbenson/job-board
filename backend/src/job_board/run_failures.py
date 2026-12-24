@@ -15,6 +15,7 @@ from job_board.interview.failures import (
     INTERVIEW_FAILURES,
     EmptyReply,
     InterviewFailure,
+    KeyGone,
     ModelDeclined,
     ReplyCutOff,
 )
@@ -50,7 +51,7 @@ def run_failure(provider: Provider, error: Exception) -> tuple[InterviewFailure,
             code = "not-sealed-here"
         case SealBroken():
             code = "unopenable"
-        case ReplyCutOff() | ModelDeclined() | EmptyReply():
+        case ReplyCutOff() | ModelDeclined() | EmptyReply() | KeyGone():
             code = error.code
         case _ if isinstance(error, provider.errors()):
             reason, _ = failure_reason(provider, error)

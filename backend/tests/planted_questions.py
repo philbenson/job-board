@@ -12,6 +12,13 @@ from job_board.model_key.sealing import seal
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
+# Each way a person's saved key stops being the one a run holds, as what the service writes.
+KEY_GOES = {
+    "removed": "DELETE FROM model_keys WHERE person_id = :person",
+    "replaced": "UPDATE model_keys SET sealed_key = '\\x00' WHERE person_id = :person",
+    "refused": "UPDATE model_keys SET failure = 'rejected', failed_at = now() "
+    "WHERE person_id = :person",
+}
 
 
 def save_key(planted: Planted, reader: Reader, *, failure: str | None = None) -> None:

@@ -24,6 +24,8 @@ InterviewFailure = Literal[
     # The person's key was sealed under another service key, or will not open.
     "not-sealed-here",
     "unopenable",
+    # The key was removed, replaced or refused while the run asked on it.
+    "key-gone",
     # The service stopped while the run was in flight.
     "interrupted",
     # Anything else, logged by its type's name.
@@ -61,6 +63,12 @@ class EmptyReply(Exception):
     """
 
     code: InterviewFailure = "empty-reply"
+
+
+class KeyGone(Exception):
+    """The key the run holds is no longer the person's working key, so it asks no more on it."""
+
+    code: InterviewFailure = "key-gone"
 
 
 class LostClaim(Exception):

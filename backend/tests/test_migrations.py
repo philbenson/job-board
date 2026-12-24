@@ -155,3 +155,27 @@ def test_going_back_drops_the_counts_of_questions_and_keeps_the_others(
 
     kept = query(database_url, "SELECT purpose FROM model_usage ORDER BY 1")
     assert kept == ["interview", "scoring"]
+
+
+def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "c1d8a57e02b4")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "WITH failed AS (SELECT * FROM unnest(ARRAY['key-gone', 'rejected']) AS failure), "
+                "person AS (INSERT INTO people (clerk_user_id) SELECT failure FROM failed "
+                "RETURNING id, clerk_user_id) INSERT INTO interviews (person_id, thread_id, "
+                "failure) SELECT id, clerk_user_id, clerk_user_id FROM person"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "8ebf3873784b")
+
+    kept = query(database_url, "SELECT thread_id || ' ' || failure FROM interviews ORDER BY 1")
+    assert kept == ["key-gone interrupted", "rejected rejected"]

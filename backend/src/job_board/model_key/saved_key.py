@@ -6,7 +6,8 @@ a key is opened for the provider it was sealed for and sent to no other.
 
 from dataclasses import dataclass, field
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from job_board.models import ModelKey
 from job_board.providers.named import PROVIDERS, provider_named
@@ -22,6 +23,25 @@ class SavedKey:
 
 def saved_key(provider: str, sealed: bytes) -> SavedKey:
     return SavedKey(provider_named(provider), sealed)
+
+
+async def still_saved(
+    database: AsyncSession | AsyncConnection, person_id: int, key: SavedKey
+) -> bool:
+    """Whether the key a run holds is still the person's, with no failure recorded.
+
+    Asked before each request on the key: a person who removes or replaces it expects
+    nothing more to be spent on it, however far a run on it has come.
+    """
+    saved = select(
+        exists().where(
+            ModelKey.person_id == person_id,
+            ModelKey.provider == key.provider.code,
+            ModelKey.sealed_key == key.sealed,
+            ModelKey.failure.is_(None),
+        )
+    )
+    return bool(await database.scalar(saved))
 
 
 def of_a_provider_known_here() -> ColumnElement[bool]:

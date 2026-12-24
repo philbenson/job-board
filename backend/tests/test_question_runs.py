@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from planted_leads import Planted, Reader
-from planted_questions import KEY, SERVICE_KEY, question_rows, save_key
+from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_key
 from profile_requests import run
 from scripted_model import Hold, ScriptedModel, calling, scripted
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -243,6 +243,37 @@ async def test_a_key_anthropic_refuses_is_marked(
         planted.database_url, "SELECT failure FROM model_keys WHERE person_id = :p", p=reader.id
     )
     assert key.failure == "rejected"
+
+
+@pytest.mark.parametrize("goes", KEY_GOES.values(), ids=KEY_GOES)
+async def test_a_run_whose_key_goes_as_the_model_answers_sends_nothing_more_on_it(
+    asking: Asking, planted: Planted, reader: Reader, caplog: pytest.LogCaptureFixture, goes: str
+) -> None:
+    held = Hold(calling(("find_leads", {})))
+    asking.model.script += [held, AIMessage("None of them.")]
+    task = asyncio.create_task(answer_question(asking.services(), await asking.take()))
+    await held.reached.wait()
+    run(planted.database_url, goes, person=reader.id)
+    held.released.set()
+    await task
+
+    assert len(asking.model.requests) == 1
+    last = await asking.last()
+    assert (last.running, last.answer, last.failure) == (False, None, "key-gone")
+    assert warnings(caplog) == [f"person {reader.id}: a question's run failed: key-gone"]
+
+
+@pytest.mark.parametrize("goes", KEY_GOES.values(), ids=KEY_GOES)
+async def test_a_run_whose_key_goes_before_its_first_request_sends_nothing(
+    asking: Asking, planted: Planted, reader: Reader, goes: str
+) -> None:
+    asked = await asking.take()
+    run(planted.database_url, goes, person=reader.id)
+
+    asking.model.script.append(AIMessage("None of them."))
+    await answer_question(asking.services(), asked)
+
+    assert (asking.model.requests, (await asking.last()).failure) == ([], "key-gone")
 
 
 async def test_a_run_past_its_time_is_ended_as_timed_out(
