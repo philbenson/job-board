@@ -192,24 +192,34 @@ async def test_the_last_request_can_call_no_tool_and_asks_for_the_answer(asking:
     assert (final[-1].text, isinstance(final[-1], HumanMessage)) == (ANSWER_NOW, True)
 
 
-async def test_with_less_time_left_than_two_replies_may_take_the_next_is_the_last(
+async def test_with_every_reply_at_its_slowest_the_third_is_the_last_and_answers(
     asking: Asking, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(runs, "RUN_SECONDS", 2 * CALL_SECONDS + 0.2)
-    slow = Hold(calling(("find_leads", {})))
-    asyncio.get_running_loop().call_later(0.3, slow.released.set)
+    loop = asyncio.get_running_loop()
+    clock, ahead = loop.time, 0.0
+    monkeypatch.setattr(loop, "time", lambda: clock() + ahead)
 
-    last = await asking.ask(slow, AIMessage("None yet."))
+    async def slowest(*arguments: Any, **options: Any) -> AIMessage:
+        nonlocal ahead
+        reply = await replied(*arguments, **options)
+        ahead += CALL_SECONDS
+        return reply
 
-    assert asking.model.tool_choices == [None, NO_TOOL]
-    assert last.failure is None
+    replied = runs._reply
+    monkeypatch.setattr(runs, "_reply", slowest)
+    looks = [calling(("find_leads", {"offset": n})) for n in range(2)]
+
+    last = await asking.ask(*looks, AIMessage("None of them say."))
+
+    assert asking.model.tool_choices == [None, None, NO_TOOL]
+    assert [part.model_dump() for part in last.answer or []] == [{"text": "None of them say."}]
 
 
-def test_every_request_at_its_slowest_fits_in_a_run_and_a_run_ends_before_it_reads_as_dead() -> (
+def test_three_replies_at_their_slowest_fit_in_a_run_and_a_dead_one_lets_go_in_nine_minutes() -> (
     None
 ):
-    assert MODEL_CALLS * CALL_SECONDS < RUN_SECONDS
-    assert STALE_AFTER.total_seconds() - RUN_SECONDS >= 30
+    assert 3 * CALL_SECONDS + 20 < RUN_SECONDS  # and some for what the tools read
+    assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 9 * 60
 
 
 # How a run fails
