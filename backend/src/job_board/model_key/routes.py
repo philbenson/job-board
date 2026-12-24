@@ -1,18 +1,24 @@
 """``/model-key``: read, save and remove the signed-in person's own model key.
 
-Invariant: the key leaves the service only toward Anthropic. It arrives as a
-secret, goes to the checker and into the seal, and nothing answered or logged
+Invariant: the key leaves the service only toward its provider. It arrives as
+a secret, goes to the checker and into the seal, and nothing answered or logged
 here carries it: a saved key shows only its last four characters.
 
-Invariant: no database transaction or connection is held while Anthropic is
-asked, so a slow check never ties up the pool. The session's work up to the
+Invariant: no database transaction or connection is held while the provider
+is asked, so a slow check never ties up the pool. The session's work up to the
 check is committed first.
 
 Nothing is written unless the check accepts the key; a refused key leaves an
 earlier one in place.
+
+Invariant: a person has one key at a time, and Remove leaves them none. Both
+hold for a key of a provider this build does not name, which another build may
+have saved: left there, that build would go on spending on a key its owner had
+replaced or removed.
 """
 
 from datetime import datetime
+from functools import partial
 from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -23,62 +29,44 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.model_key.check import CHECK_MODEL, KeyChecker, get_key_checker
+from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
+from job_board.model_key.saved_key import of_a_provider_known_here
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.providers.named import provider_named
+from job_board.providers.provider import Provider, ProviderCode
 from job_board.settings import Settings
 
-Provider = Literal["anthropic"]
 RefusalReason = Literal[
     "malformed", "rejected", "not-permitted", "unavailable", "check-running", "too-many-checks"
 ]
 
 LONGEST_KEY = 512
 # Well above four, so that showing a saved key's last four characters never shows
-# most of it, whatever Anthropic accepts.
+# most of it, whatever a provider accepts.
 SHORTEST_KEY = 20
 # An HTTP header carries only printable ASCII, and the key travels in one.
 KEY_CHARACTERS = frozenset(chr(code) for code in range(0x21, 0x7F))
-
-REFUSALS: dict[RefusalReason, tuple[int, str]] = {
-    "malformed": (422, "That does not look like an Anthropic API key."),
-    "rejected": (422, "Anthropic did not accept that key."),
-    "not-permitted": (422, f"That key cannot use {CHECK_MODEL}, the model this app runs."),
-    "unavailable": (
-        503,
-        "Anthropic did not confirm the key, so nothing was saved. Try again later; "
-        "if it keeps happening, check the key's limits in the Claude Console.",
-    ),
-    "check-running": (
-        429,
-        "A check of your key is already running. Wait for it to finish.",
-    ),
-    "too-many-checks": (
-        429,
-        f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
-        "Try again later.",
-    ),
-}
 
 router = APIRouter()
 
 
 class ModelKeyToSave(BaseModel):
-    provider: Provider
+    provider: ProviderCode
     key: SecretStr
 
 
 class SavedModelKey(BaseModel):
-    provider: Provider
+    provider: ProviderCode
     last_four: str
     checked_at: datetime
     # False when the key was sealed under a service key this service no longer
     # holds, so it cannot be opened and the person must enter it again.
     usable: bool
-    # Set when scoring found Anthropic no longer accepts the key; saving a key clears it.
+    # Set when scoring found the provider no longer accepts the key; saving a key clears it.
     failure: KeyFailure | None
     failed_at: datetime | None
 
@@ -93,8 +81,33 @@ def get_check_limits(request: Request) -> CheckLimits:
     return limits
 
 
-def refused(reason: RefusalReason) -> JSONResponse:
-    status_code, detail = REFUSALS[reason]
+def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
+    return {
+        "malformed": (422, f"That does not look like {provider.api_key_words}."),
+        "rejected": (422, f"{provider.name} did not accept that key."),
+        "not-permitted": (
+            422,
+            f"That key cannot use {provider.model}, the model this app runs.",
+        ),
+        "unavailable": (
+            503,
+            f"{provider.name} did not confirm the key, so nothing was saved. Try again later; "
+            f"if it keeps happening, check the key's limits in {provider.console}.",
+        ),
+        "check-running": (
+            429,
+            "A check of your key is already running. Wait for it to finish.",
+        ),
+        "too-many-checks": (
+            429,
+            f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
+            "Try again later.",
+        ),
+    }
+
+
+def refused(reason: RefusalReason, provider: Provider) -> JSONResponse:
+    status_code, detail = _refusals(provider)[reason]
     body = ModelKeyRefused(detail=detail, reason=reason)
     return JSONResponse(status_code=status_code, content=body.model_dump())
 
@@ -106,7 +119,7 @@ def well_formed(key: str) -> bool:
 def saved(row: ModelKey, settings: Settings) -> SavedModelKey:
     service_key = settings.model_key_encryption_key.get_secret_value()
     return SavedModelKey(
-        provider="anthropic",
+        provider=cast(ProviderCode, row.provider),  # as the table and the lookup both hold it
         last_four=row.last_four,
         checked_at=row.checked_at,
         usable=sealed_with(row.sealed_key, service_key=service_key),
@@ -128,7 +141,7 @@ async def read_model_key(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SavedModelKey:
     row = await session.scalar(
-        select(ModelKey).where(ModelKey.person_id == person.id, ModelKey.provider == "anthropic")
+        select(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no model key saved")
@@ -143,9 +156,12 @@ async def read_model_key(
     response_model=SavedModelKey,  # a refusal is returned as its own response
     responses={
         **SIGN_IN_REQUIRED,
-        422: {"model": ModelKeyRefused, "description": "A malformed key, or one Anthropic refused"},
+        422: {
+            "model": ModelKeyRefused,
+            "description": "A malformed key, or one the provider refused",
+        },
         429: {"model": ModelKeyRefused, "description": "Too many checks of this person's keys"},
-        503: {"model": ModelKeyRefused, "description": "Anthropic did not confirm the key"},
+        503: {"model": ModelKeyRefused, "description": "The provider did not confirm the key"},
     },
 )
 async def save_model_key(
@@ -153,23 +169,24 @@ async def save_model_key(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
-    check: Annotated[KeyChecker, Depends(get_key_checker)],
+    check: Annotated[KeyChecker | None, Depends(get_key_checker)],
     limits: Annotated[CheckLimits, Depends(get_check_limits)],
 ) -> SavedModelKey | JSONResponse:
+    provider = provider_named(to_save.provider)
     key = to_save.key.get_secret_value().strip()
     if not well_formed(key):
-        return refused("malformed")
+        return refused("malformed", provider)
 
     limited = limits.admit(person.clerk_user_id)
     if limited is not None:
-        return refused(limited)
+        return refused(limited, provider)
     try:
-        await session.commit()  # hold nothing open while Anthropic answers
-        outcome = await check(key)
+        await session.commit()  # hold nothing open while the provider answers
+        outcome = await (check or partial(check_key, provider))(key)
     finally:
         limits.done(person.clerk_user_id)
     if outcome != "accepted":
-        return refused(outcome)
+        return refused(outcome, provider)
 
     sealed = seal(
         key,
@@ -183,6 +200,12 @@ async def save_model_key(
         sealed_key=sealed,
         last_four=key[-4:],
         checked_at=func.now(),
+    )
+    # Before the insert, for a table that lets a person have one row alone.
+    await session.execute(
+        delete(ModelKey).where(
+            ModelKey.person_id == person.id, ModelKey.provider != to_save.provider
+        )
     )
     upserted = await session.scalars(
         upsert.on_conflict_do_update(
@@ -207,8 +230,6 @@ async def remove_model_key(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
-    await session.execute(
-        delete(ModelKey).where(ModelKey.person_id == person.id, ModelKey.provider == "anthropic")
-    )
+    await session.execute(delete(ModelKey).where(ModelKey.person_id == person.id))
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -12,17 +12,13 @@ from canned_tool_use import CALL_ID, tool_use
 from langchain_anthropic import ChatAnthropic
 from langchain_core.load import dumpd
 from langchain_core.messages import AIMessage, BaseMessage
+from with_anthropic import anthropic_interviewer, system_message
 
-from job_board.interview.model import CUT_OFF, TIMEOUT_SECONDS, anthropic_interviewer
-from job_board.interview.prompt import (
-    SAY_IT_AGAIN,
-    answer_message,
-    notice,
-    opening_message,
-    system_message,
-)
+from job_board.interview.model import TIMEOUT_SECONDS
+from job_board.interview.prompt import SAY_IT_AGAIN, answer_message, notice, opening_message
 from job_board.interview.tools import TOOLS
-from job_board.model_key.check import ANTHROPIC_API, CHECK_MODEL
+from job_board.providers.anthropic import ANTHROPIC_API, CUT_OFF
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 PACE = {"leads_per_day": 10, "brief_from_score": None}

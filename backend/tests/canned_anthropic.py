@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from job_board.model_key.check import CHECK_MODEL
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 
 @dataclass

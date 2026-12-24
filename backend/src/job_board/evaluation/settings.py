@@ -5,8 +5,10 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.settings import LOOPBACK_HOSTS, DatabaseSettings, origin
 
+MEASURED = ANTHROPIC  # the provider the command measures, whose key AnthropicSettings reads
 LANGSMITH_API = "https://api.smith.langchain.com"
 LANGSMITH_ENDPOINT_REFUSAL = (
     "LANGSMITH_ENDPOINT must be the https origin of a LangSmith API, such as "

@@ -10,7 +10,6 @@ dependencies = [
     "cryptography>=50.0.2",
     "fastapi>=0.162.2",
     "httpx2>=2.16.0",
-    "langchain>=1.4.9",
     "langchain-anthropic>=1.7.10",
     "langchain-core>=1.7.6",
     "langgraph>=1.2.20",

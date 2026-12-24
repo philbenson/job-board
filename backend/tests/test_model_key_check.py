@@ -3,15 +3,21 @@
 import asyncio
 import logging
 import secrets
+import threading
+import time
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 
 import anthropic
 import httpx2
 import pytest
+from with_anthropic import check_with_anthropic
 
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key import check
-from job_board.model_key.check import CHECK_MODEL, CheckOutcome, check_with_anthropic
+from job_board.model_key.check import CheckOutcome, check_key
+from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 Handler = Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
 
@@ -180,3 +186,23 @@ async def test_gives_up_at_its_ceiling_however_long_anthropic_asks_it_to_wait(
         assert await run_check(fake_key(), recorder) == "unavailable"
 
     assert len(recorder.requests) == 1
+
+
+async def test_loading_the_client_takes_none_of_the_checks_time_nor_the_event_loops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(check, "CHECK_CEILING_SECONDS", 0.2)
+    loaded_in: list[threading.Thread] = []
+
+    def load() -> None:
+        time.sleep(0.3)
+        loaded_in.append(threading.current_thread())
+
+    async def answer(key: str, http_client: httpx2.AsyncClient | None) -> None:
+        await asyncio.sleep(0)  # where a limit that has run out ends the check
+
+    slow = replace(ANTHROPIC, load_client=load, ask_whether_the_key_works=answer)
+
+    assert await check_key(slow, fake_key()) == "accepted"
+    assert len(loaded_in) == 1
+    assert loaded_in[0] is not threading.current_thread()

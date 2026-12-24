@@ -78,7 +78,7 @@ const PRICED_MODEL_ID = PRICED_MODEL.toLowerCase().replace(/[ .]/g, '-')
 
 describe("the page's copies of what the backend sends", () => {
   it.each([
-    ['CHECK_MODEL', 'model_key/check.py', `"${PRICED_MODEL_ID}"`],
+    ['MODEL', 'providers/anthropic.py', `"${PRICED_MODEL_ID}"`],
     ['DAILY_LIMIT', 'scoring/daily_limit.py', String(SCORING.postingsADay)],
     ['BATCH_SIZE', 'scoring/batch.py', String(SCORING.postingsARun)],
     ['MAX_TOKENS', 'scoring/model.py', String(SCORING.longestReplyTokens)],
@@ -89,7 +89,7 @@ describe("the page's copies of what the backend sends", () => {
 
 // The backend prices what a key was used for, this page what it is likely to be.
 describe("the page's copy of the prices the backend works out a cost from", () => {
-  const prices = backend('usage/prices.py')
+  const prices = backend('providers/anthropic.py')
 
   it('has the same four for the model it names', () => {
     const ofModel = prices.split(`"${PRICED_MODEL_ID}": Price(`)[1]?.split('\n    )')[0] ?? ''

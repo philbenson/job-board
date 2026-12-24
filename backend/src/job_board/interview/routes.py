@@ -35,18 +35,19 @@ from job_board.interview.answers import (
 )
 from job_board.interview.claims import claim, live_claim, unclaimed
 from job_board.interview.graph import InterviewGraph, InterviewState, profile_json, start_input
-from job_board.interview.model import InterviewModelFactory, anthropic_interviewer
+from job_board.interview.model import InterviewModelFactory
 from job_board.interview.runs import InterviewRuns, RunServices, Turn, run_interview
 from job_board.late_writes import DATA_DELETED
 from job_board.marks.passes import passed_lately
 from job_board.models import InterviewRow, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.providers.named import ANY_NAME
 from job_board.resumes.text_routes import TextRefused
 from job_board.settings import Settings
 
 NO_INTERVIEW = "No interview started"
 ALREADY_STARTED = "Your interview has already started"
-NO_WORKING_KEY = "The interview needs a working Anthropic key saved first"
+NO_WORKING_KEY = f"The interview needs a working {ANY_NAME} key saved first"
 NO_CHECKED_TEXT = "The interview needs your resume's text checked first"
 RUNNING = "The interview is taking its turn; wait for it to finish"
 CHANGED = "The interview has changed since it was read; reload it and try again"
@@ -66,9 +67,9 @@ class AnswerToSend(BaseModel):
     text: Annotated[str, AfterValidator(checked_answer)]
 
 
-def interview_model_factory() -> InterviewModelFactory:
-    """Builds each run's chat model from the person's key; the tests put a scripted one here."""
-    return anthropic_interviewer
+def interview_model_factory() -> InterviewModelFactory | None:
+    """None, for the model of each key's own provider; the tests put a scripted one here."""
+    return None
 
 
 def interview_graph(request: Request) -> InterviewGraph:
@@ -85,7 +86,7 @@ def run_services(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     graph: Annotated[InterviewGraph, Depends(interview_graph)],
-    model_factory: Annotated[InterviewModelFactory, Depends(interview_model_factory)],
+    model_factory: Annotated[InterviewModelFactory | None, Depends(interview_model_factory)],
 ) -> RunServices:
     return RunServices(
         graph=graph,
@@ -179,13 +180,13 @@ async def start_interview(
 ) -> Interview:
     """Starts the interview, whose run asks the first question; read it to see the run end."""
     ready = await readiness(session, person.id)
-    sealed_key, resume_text = ready.sealed_key, ready.resume_text
-    if sealed_key is None:
+    key, resume_text = ready.key, ready.resume_text
+    if key is None:
         raise _conflict(NO_WORKING_KEY)
     if resume_text is None:
         raise _conflict(NO_CHECKED_TEXT)
     graph_input = await _from_the_start(session, services, person.id, resume_text)
-    turn = Turn(person.id, _new_run_id(), str(uuid.uuid4()), sealed_key, graph_input)
+    turn = Turn(person.id, _new_run_id(), str(uuid.uuid4()), key, graph_input)
     # Made with its claim taken, in the one statement, so of two starts at once
     # one makes the interview and the other finds it.
     made = await session.scalar(
@@ -237,10 +238,10 @@ async def answer_interview(
     if status_of(found)[0] != "waiting":
         raise _conflict(NOT_WAITING)
     ready = await readiness(session, person.id)
-    if ready.sealed_key is None:
+    if ready.key is None:
         raise _conflict(NO_WORKING_KEY)
     resume: Command[str] = Command(resume=body.text)
-    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.sealed_key, resume)
+    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.key, resume)
     await _claimed_run(session, runs, services, turn, found)
     return interview_answer(found, ready.missing, started=True)
 
@@ -269,7 +270,7 @@ async def retry_interview(
     if status_of(found)[0] != "failed":
         raise _conflict(NOT_FAILED)
     ready = await readiness(session, person.id)
-    if ready.sealed_key is None:
+    if ready.key is None:
         raise _conflict(NO_WORKING_KEY)
     graph_input: InterviewState | None = None
     if found.snapshot.created_at is None:
@@ -278,7 +279,7 @@ async def retry_interview(
         if ready.resume_text is None:
             raise _conflict(NO_CHECKED_TEXT)
         graph_input = await _from_the_start(session, services, person.id, ready.resume_text)
-    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.sealed_key, graph_input)
+    turn = Turn(person.id, _new_run_id(), found.thread_id, ready.key, graph_input)
     await _claimed_run(session, runs, services, turn, found)
     return interview_answer(found, ready.missing, started=True)
 

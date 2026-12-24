@@ -11,7 +11,6 @@ import inspect
 import json
 import secrets
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -26,9 +25,9 @@ from job_board.evaluation import command as evaluation_command
 from job_board.evaluation.ratings.labeled_set import INVENTED
 from job_board.functions import scoring as scoring_function
 from job_board.models import PastedLink, Posting
+from job_board.providers import anthropic
 from job_board.scoring import command as scoring_command
 from job_board.scoring.batch import score_person
-from job_board.scoring.model import ModelFactory, anthropic_model
 from job_board.scoring.selection import ChosenPosting
 from job_board.title_filters.checks import PostingHead
 from job_board.title_filters.own_words import save_words
@@ -85,7 +84,7 @@ def profile() -> dict[str, Any]:
     return document
 
 
-async def scored(database_url: str, factory: ModelFactory) -> None:
+async def scored(database_url: str) -> None:
     """The rows stored as the fetcher and the pages would store them, and one batch scored."""
     engine = create_async_engine(database_url)
     try:
@@ -111,7 +110,7 @@ async def scored(database_url: str, factory: ModelFactory) -> None:
                 if posting.get("pasted"):
                     await session.execute(insert(PastedLink).values(person_id=person, **named))
         result = await score_person(
-            engine, sessions, person, service_key=SERVICE_KEY, model_factory=factory
+            engine, sessions, person, service_key=SERVICE_KEY, model_factory=None
         )
         assert (result.end, result.rated) == ("finished", len(RATED))
     finally:
@@ -137,28 +136,26 @@ def test_the_measure_sends_what_the_service_sends(
         json.dumps({"profile": profile(), "filter_words": {"words": WORDS}, "postings": postings})
     )
     with canned_anthropic(rating(3, "In the middle.", fit=50)) as server:
-        factory = partial(anthropic_model, base_url=server.url)
-        asyncio.run(scored(module_database_url, factory))
+        # The one thing the tests change of the real model, for both alike.
+        monkeypatch.setattr(anthropic, "ANTHROPIC_API", server.url)
+        asyncio.run(scored(module_database_url))
         by_the_service = sent(server)
         server.received.clear()
         arguments = ["ratings", str(file)]
-        assert (
-            evaluation_command.main(arguments, rating_model_factory=factory)
-            == evaluation_command.EXIT_FINISHED
-        )
+        assert evaluation_command.main(arguments) == evaluation_command.EXIT_FINISHED
         by_the_measure = sent(server)
     assert len(by_the_service) == len(RATED)
     assert by_the_measure == by_the_service
 
 
 def test_both_ask_the_model_as_one_function_sets_it_up() -> None:
-    # Its model, token limit, timeout and retries are set there and nowhere else.
+    # Without a factory each asks the real model, as the test above compares them.
     for entry, name in (
         (scoring_command.main, "model_factory"),
         (scoring_function.handler, "model_factory"),
         (evaluation_command.main, "rating_model_factory"),
     ):
-        assert inspect.signature(entry).parameters[name].default is anthropic_model
+        assert inspect.signature(entry).parameters[name].default is None
 
 
 @pytest.mark.parametrize("row", [ChosenPosting, PostingHead])

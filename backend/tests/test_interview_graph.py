@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from usage_rows import METADATA, counted_for, of_calls, reporting
+from with_anthropic import anthropic_interviewer, system_message
 
 from job_board.database import make_sessionmaker
 from job_board.interview.claims import renew_claim
@@ -51,7 +52,6 @@ from job_board.interview.graph import (
     profile_json,
     start_input,
 )
-from job_board.interview.model import INTERVIEW_MODEL, anthropic_interviewer
 from job_board.interview.prompt import (
     ABOUT_THE_PASSED,
     INSTRUCTIONS,
@@ -59,12 +59,13 @@ from job_board.interview.prompt import (
     SAY_IT_AGAIN,
     is_notice,
     opening_message,
-    system_message,
 )
 from job_board.interview.saver import STATE_TYPES, SaverPool, interview_saver, saver_pool
 from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
 from job_board.profiles import save_section
+from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"
@@ -157,7 +158,9 @@ class Run:
 
     @property
     def context(self) -> Context:
-        return Context(self.who.person_id, self.who.run_id, self.model, self.sessionmaker)
+        return Context(
+            self.who.person_id, self.who.run_id, self.model, self.sessionmaker, ANTHROPIC
+        )
 
     async def start(self) -> None:
         shown = await profile_json(self.sessionmaker, self.who.person_id)
@@ -915,7 +918,7 @@ async def test_each_reply_of_the_real_client_is_counted_whatever_became_of_it(
         model = anthropic_interviewer(
             f"sk-ant-api03-{secrets.token_urlsafe(48)}", base_url=server.url
         )
-        context = Context(someone.person_id, someone.run_id, model, sessionmaker)
+        context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
         with pytest.raises(raised) if raised else nullcontext():
             await graph.ainvoke(start_input(RESUME, "{}"), someone.config, context=context)
 
@@ -938,7 +941,7 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
     with canned_anthropic(*replies) as server:
         model = anthropic_interviewer(key, base_url=server.url)
-        context = Context(someone.person_id, someone.run_id, model, sessionmaker)
+        context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
         shown = await profile_json(sessionmaker, someone.person_id)
         await graph.ainvoke(start_input(RESUME, shown), someone.config, context=context)
         await graph.ainvoke(Command(resume="Ten a day."), someone.config, context=context)

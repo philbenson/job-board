@@ -39,15 +39,17 @@ from test_scoring_batch import (
     scores_of,
     status_error,
 )
+from with_anthropic import anthropic_model
 
 from job_board.functions import scoring
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
-from job_board.scoring import batch, graph, model
+from job_board.providers import anthropic_chat
+from job_board.scoring import batch, graph
 from job_board.scoring.batch import LOCK_CLASS, TIME_FOR_ONE_RATING
 from job_board.scoring.daily_limit import DAILY_LIMIT
-from job_board.scoring.model import ModelFactory, Rating, anthropic_model
+from job_board.scoring.model import ModelFactory, Rating
 
 FIFTEEN_MINUTES = 900.0
 
@@ -134,7 +136,7 @@ async def test_one_message_after_another_in_one_process_reaches_anthropic(
 async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_does_not(
     engine: AsyncEngine, silent_port: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(model, "CONNECT_SECONDS", 0.5)
+    monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
     # As in the service, the whole request may take no longer than the reply may: were
     # connecting given that long too, this would run out first, as if Anthropic were slow.
     monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 1.0)

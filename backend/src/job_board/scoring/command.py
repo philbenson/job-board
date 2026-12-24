@@ -20,7 +20,7 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import refused_settings
 from job_board.logging_setup import configure_logging
 from job_board.scoring.batch import score_everyone
-from job_board.scoring.model import ModelFactory, anthropic_model
+from job_board.scoring.model import ModelFactory
 from job_board.settings import ScoringSettings
 
 EXIT_FINISHED = 0
@@ -40,7 +40,7 @@ def _settings() -> ScoringSettings | None:
         return None
 
 
-async def _score(settings: ScoringSettings, model_factory: ModelFactory) -> int:
+async def _score(settings: ScoringSettings, model_factory: ModelFactory | None) -> int:
     engine = make_engine(settings.database_url.get_secret_value())
     try:
         results = await score_everyone(
@@ -59,7 +59,7 @@ async def _score(settings: ScoringSettings, model_factory: ModelFactory) -> int:
     return EXIT_FINISHED
 
 
-def main(model_factory: ModelFactory = anthropic_model) -> int:
+def main(model_factory: ModelFactory | None = None) -> int:
     """Score everyone once and give the exit code. ``model_factory`` is for the tests."""
     configure_logging()
     if refused_settings():

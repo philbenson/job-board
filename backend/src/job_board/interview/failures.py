@@ -3,7 +3,7 @@
 from typing import Literal, get_args
 
 InterviewFailure = Literal[
-    # Anthropic's answer, read the way scoring reads it, without its details.
+    # The model's provider's answer, read the way scoring reads it, without its details.
     "timed-out",
     "connection-error",
     "rejected",
@@ -44,7 +44,7 @@ class ReplyCutOff(Exception):
 class ModelDeclined(Exception):
     """The model stopped its reply by declining to go on; nothing of it is kept.
 
-    Not ``refused``, which is Anthropic refusing the request itself.
+    Not ``refused``, which is the provider refusing the request itself.
     """
 
     code: InterviewFailure = "declined"

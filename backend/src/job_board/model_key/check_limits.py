@@ -1,8 +1,8 @@
-"""How often one person may have a model key checked with Anthropic.
+"""How often one person may have a model key checked with its provider.
 
-Each check is a request to Anthropic from the service's own address, and its
+Each check is a request to the provider from the service's own address, and its
 answer says whether a key is live, so checks are limited per person: one at a
-time, and at most ten in any rolling hour. Only checks that go to Anthropic are
+time, and at most ten in any rolling hour. Only checks that go to a provider are
 counted; a key refused as malformed never gets here.
 
 The counts are kept in this process's memory. A service run as several

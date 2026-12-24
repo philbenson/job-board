@@ -1452,7 +1452,7 @@
             }
           },
           "422": {
-            "description": "A malformed key, or one Anthropic refused",
+            "description": "A malformed key, or one the provider refused",
             "content": {
               "application/json": {
                 "schema": {
@@ -1472,7 +1472,7 @@
             }
           },
           "503": {
-            "description": "Anthropic did not confirm the key",
+            "description": "The provider did not confirm the key",
             "content": {
               "application/json": {
                 "schema": {
