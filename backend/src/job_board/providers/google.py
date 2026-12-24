@@ -8,9 +8,8 @@ cloud: LangChain's package, turned that way, writes the key into the process's
 environment, where another person's request would find it. Told so, the package
 still does not tell the client it builds, which then asks at Vertex AI's paths,
 at the address set here, and is not answered: so the settings that turn it are
-refused. A chat model is given the key as
-``api_key``, which LangChain keeps as a secret, and hands it to a client that
-prints as no more than its class.
+refused. A chat model is given the key as ``api_key``, which LangChain keeps as a
+secret, and hands it to a client that prints as no more than its class.
 
 Its client and LangChain's for it are imported by the functions that need them,
 as ``provider`` asks.

@@ -1,14 +1,15 @@
 """What one question may take, and one person in a day: every limit, with its reason.
 
-About the most a question can cost, for text in English, at Anthropic's prices in
-``job_board.providers`` and 2.7 characters a token: $1, so $20 for all the questions of
-a day. That takes six replies of MAX_TOKENS each ($0.36), all that the tools may give
+About the most a question can cost, for text in English, with the dearest of the
+providers, Anthropic, at 2.7 characters a token: $1, so $20 for all the questions of a
+day. That takes six replies of MAX_TOKENS each ($0.36), all that the tools may give
 read by the first of them and sent again with every later request ($0.44), and each
 reply sent again with those after it ($0.18). Postings in Chinese, Japanese or Korean,
 where a character is often about a token, can take a question to some $1.70. The
 provider is asked to keep the instructions and the tools, which come to a few cents
 without that, and nothing after them. A question answered from a list of leads takes
-two or three short replies, which come to 5 or 10 cents.
+two or three short replies, which come to 5 or 10 cents. ``usage.estimates`` works both
+out for each provider.
 """
 
 from datetime import timedelta
