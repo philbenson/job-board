@@ -239,7 +239,7 @@ HOLDS_BACK = (
 
 # The small words of a language that say what a line is written in. English has the first
 # list; the second holds those of the other languages that write in the same letters, and
-# leaves out what is also an English word, such as "a", "in", "on" and "die".
+# leaves out what is also an English word, such as "a", "in", "on", "per" and "die".
 ENGLISH_WORDS = frozenset(
     separate("""
         after all and are as at before both by for from has have into is its more of our other
@@ -253,7 +253,7 @@ WORDS_OF_OTHER_LANGUAGES = frozenset(
         uber vom von zu zum zur
         al como con del el en entre las los para por que se sobre su una
         ao aos com da das dos em na nas nos os pela pelo uma
-        alla che col dal dalla degli dei della delle di gli il nel nella per sono
+        alla che col dal dalla degli dei della delle di gli il nel nella sono
         aan bij door een het met naar op te uit van voor
         av fra gjennom hos med och og pa som til till ved vid
     """)

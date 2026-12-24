@@ -183,6 +183,7 @@
 56 | stands | Languages: French, Spanish
 57 | stands | MSc Computer Science (2016)
 58 | stands | Machine Learning: ranked search results
+11 | stands | Cloud cost reduction: 35%, $1.2M per year
 
 == Honest lines it refuses, which is what the rules cost
 9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
