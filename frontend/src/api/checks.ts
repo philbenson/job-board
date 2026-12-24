@@ -49,3 +49,12 @@ export function fieldsOf<T>(body: unknown): Partial<Record<keyof T, unknown>> | 
     ? (body as Partial<Record<keyof T, unknown>>)
     : null
 }
+
+/** Whether a value is an object whose every field named in `checks` passes its own. */
+export function passes<Name extends string>(value: unknown, checks: Record<Name, Check>): boolean {
+  const fields = fieldsOf<Record<Name, unknown>>(value)
+  return (
+    fields !== null &&
+    Object.entries<Check>(checks).every(([name, check]) => check(fields[name as Name]))
+  )
+}

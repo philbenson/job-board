@@ -9,6 +9,8 @@ describe('FAILURE_SENTENCES', () => {
     expect(FAILURE_CODES).toHaveLength(16)
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*\.$/)
+      // A question about the leads fails with the same sentences.
+      expect(sentence).not.toMatch(/interview/i)
     }
     expect(new Set(sentences).size).toBe(sentences.length)
   })

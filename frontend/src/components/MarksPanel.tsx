@@ -1,8 +1,10 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
+import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
+import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
@@ -68,7 +70,7 @@ function postingId(mark: Mark): number {
  * list read again, as after a lead is marked, and `onUndone` is called after
  * each mark taken back, or that may have been, for the page to have the leads
  * read again. A job they applied to also has its updates, which are added,
- * corrected and removed here.
+ * corrected and removed here, and with `onAsk` a button to ask about it.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
  * question is asked again with the number it gives. An undo whose answer was
@@ -88,10 +90,12 @@ export function MarksPanel({
   kind,
   changes = 0,
   onUndone = () => {},
+  onAsk,
 }: {
   kind: MarkKind
   changes?: number
   onUndone?: () => void
+  onAsk?: (lead: Lead) => void
 }) {
   const words = WORDS[kind]
   const heading = useRef<HTMLHeadingElement>(null)
@@ -273,6 +277,7 @@ export function MarksPanel({
                     })
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
+                  onAsk={onAsk}
                 />
               ))}
             </ul>
@@ -308,6 +313,7 @@ function MarkItem({
   onUndo,
   onKeep,
   onChangeUpdate,
+  onAsk,
 }: {
   mark: Mark
   held: boolean
@@ -316,6 +322,7 @@ function MarkItem({
   onUndo: (item: Element | null) => void
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
+  onAsk: ((lead: Lead) => void) | undefined
 }) {
   const { lead } = mark
   const latest = mark.updates.at(0)
@@ -379,6 +386,18 @@ function MarkItem({
             undoButton.current?.focus()
           }}
         />
+      )}
+      {/* In a paragraph of its own: the first button right in the item is the
+          one focus goes to after an undo, and that is the Undo. */}
+      {onAsk !== undefined && (
+        <p>
+          <AskAboutButton
+            posting={lead}
+            onAsk={() => {
+              onAsk(lead)
+            }}
+          />
+        </p>
       )}
     </li>
   )

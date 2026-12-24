@@ -113,7 +113,7 @@ describe('MarksPanel', () => {
     const user = userEvent.setup()
     const onUndone = vi.fn()
     const { asked } = service(numbered(2))
-    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    render(<MarksPanel kind="applied" onUndone={onUndone} onAsk={() => {}} />)
     await screen.findByText('Showing 2 of 2.')
 
     await user.click(undoOf('Job 1'))

@@ -1,0 +1,339 @@
+import { useAuth } from '@clerk/react'
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { Lead } from '../api/leads.ts'
+import {
+  type AnswerPart,
+  askQuestion,
+  fetchQuestions,
+  type LastQuestion,
+  type QuestionAsked,
+  type QuestionsBody,
+  type QuestionsRead,
+  QUESTIONS_TIMEOUT_MS,
+} from '../api/questions.ts'
+import { withToken } from '../api/withToken.ts'
+import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { LeadLink } from './LeadParts.tsx'
+import { SourceCredit } from './SourceCredit.tsx'
+import { spokenPosting } from './spokenPosting.ts'
+import { timeOf } from './timeOf.ts'
+import { LOST_TOUCH, usePoll } from './usePoll.ts'
+import { WritingBox } from './WritingBox.tsx'
+
+// The backend holds the same cap and refuses past it.
+const MAX_QUESTION_LENGTH = 500
+
+const LOADING = 'Loading your last question…'
+const NOT_LOADED = 'Could not load your last question. Reload the page to see it.'
+const ASKING = 'Sending your question…'
+const READING_LEADS = 'Reading your leads…'
+const ANSWERED = 'Your question is answered, below.'
+const NOT_ASKED = 'Could not ask your question. Try again.'
+const NOT_KNOWN =
+  'Could not tell whether your question was asked. Reload the page to see before you ask it again.'
+
+/**
+ * A box to ask a question about the leads in, and the last question with its
+ * answer. `about` is the job the page was asked to ask about, shown above the
+ * box until the person takes it off or its question is asked, and `onForget`
+ * hears of either, by the lead, since another can take its place meanwhile. The
+ * page holds `box`, to put focus there when it sets a job.
+ *
+ * It reads the last question on mount, and again as `usePoll` does while one is
+ * being answered; `onEnded` hears once of each that ended while it was on the
+ * page, however it ended. A question refused reads it again, since another tab
+ * can have asked one. So does one whose reply was lost, before anything is said
+ * of it: asked twice, it is paid for twice.
+ *
+ * The status and alert lines stay on the page, empty when there is nothing to
+ * say, so a screen reader hears each change of their words. The box and its
+ * button stay too, held while a question is out or being answered, so focus on
+ * either stays where it is.
+ */
+export function QuestionPanel({
+  box,
+  about,
+  onForget,
+  onEnded,
+}: {
+  box: RefObject<HTMLTextAreaElement | null>
+  about: Lead | null
+  onForget: (lead: Lead) => void
+  onEnded: () => void
+}) {
+  const { getToken } = useAuth()
+  const [questions, setQuestions] = useState<QuestionsBody | null>(null)
+  // The first read, until it answers or a question takes its place.
+  const [first, setFirst] = useState<'out' | 'failed' | 'over'>('out')
+  const [asking, setAsking] = useState(false)
+  // Whether the poll watched the last question be answered.
+  const [answered, setAnswered] = useState(false)
+  // Whether the newest read of a question being answered failed.
+  const [lostTouch, setLostTouch] = useState(false)
+  // Why the last press of Ask came to nothing, until the next.
+  const [problem, setProblem] = useState('')
+  const [text, setText] = useState('')
+  const headingId = useId()
+  const aboutId = useId()
+  // Aborted when the panel goes, so no answer lands on a panel that has gone.
+  const lifetime = useRef<AbortController | null>(null)
+  // A read outside the poll; a newer one, or a question, aborts it.
+  const readOnce = useRef<AbortController | null>(null)
+
+  const read = useCallback(
+    (signal: AbortSignal): Promise<QuestionsRead> =>
+      withToken(getToken, QUESTIONS_TIMEOUT_MS, signal, fetchQuestions, 'unavailable'),
+    [getToken],
+  )
+
+  function show(now: QuestionsBody): void {
+    setQuestions(now)
+    setFirst('over')
+    setLostTouch(false)
+  }
+
+  /** Says that the question asked here was answered, or came to nothing. */
+  function sayEnded(now: QuestionsBody): void {
+    setAnswered(now.last?.answer != null)
+    // It may say that a question is still being answered.
+    setProblem('')
+    onEnded()
+  }
+
+  const readAgain = (): void => {
+    readOnce.current?.abort()
+    readOnce.current = new AbortController()
+    void read(readOnce.current.signal).then((got) => {
+      if (got === 'aborted') {
+        return
+      }
+      if (got === 'unavailable') {
+        setFirst((was) => (was === 'out' ? 'failed' : was))
+      } else {
+        show(got.questions)
+      }
+    })
+  }
+
+  // The latest readAgain, so the panel's lifetime below depends on nothing: were
+  // it to end and begin again while a question was out, the question would be
+  // aborted, and the box stay held.
+  const firstRead = useRef(readAgain)
+  useEffect(() => {
+    firstRead.current = readAgain
+  })
+  useEffect(() => {
+    const controller = new AbortController()
+    lifetime.current = controller
+    firstRead.current()
+    return () => {
+      controller.abort()
+      readOnce.current?.abort()
+    }
+  }, [])
+
+  const last = questions?.last ?? null
+  const running = last?.running === true
+
+  usePoll(running, async (signal) => {
+    const got = await read(signal)
+    if (got === 'aborted') {
+      return false
+    }
+    if (got === 'unavailable') {
+      setLostTouch(true)
+      return true
+    }
+    show(got.questions)
+    const goesOn = got.questions.last?.running === true
+    if (!goesOn) {
+      sayEnded(got.questions)
+    }
+    return goesOn
+  })
+
+  async function ask(): Promise<void> {
+    const signal = lifetime.current?.signal
+    if (signal === undefined || asking) {
+      return
+    }
+    // A read still out would show the last question as it was before this one.
+    readOnce.current?.abort()
+    setAsking(true)
+    setAnswered(false)
+    setProblem('')
+    const outcome: QuestionAsked = await withToken(
+      getToken,
+      QUESTIONS_TIMEOUT_MS,
+      signal,
+      (token, requestSignal) =>
+        askQuestion(token, text, about?.posting_id ?? null, requestSignal),
+      'unavailable',
+    )
+    const now = outcome === 'unavailable' ? await read(signal) : outcome
+    if (now === 'aborted') {
+      return
+    }
+    setAsking(false)
+    if (now === 'unavailable') {
+      setFirst('over')
+      setProblem(NOT_KNOWN)
+      return
+    }
+    if (now.kind === 'refused') {
+      setProblem(now.message)
+      readAgain()
+      return
+    }
+    show(now.questions)
+    if (outcome === 'unavailable') {
+      if (!wasAsked(text, now.questions.last, questions)) {
+        setProblem(NOT_ASKED)
+        return
+      }
+      if (now.questions.last?.running === false) {
+        // Answered before its reply was given up on, so no poll watches it end.
+        sayEnded(now.questions)
+      }
+    }
+    setText('')
+    if (about !== null) {
+      onForget(about)
+    }
+  }
+
+  let statusLine = ''
+  if (asking) {
+    statusLine = ASKING
+  } else if (running) {
+    statusLine = lostTouch ? LOST_TOUCH : READING_LEADS
+  } else if (first === 'out') {
+    statusLine = LOADING
+  } else if (answered) {
+    statusLine = ANSWERED
+  }
+
+  let alertLine = problem
+  if (alertLine === '' && first === 'failed') {
+    alertLine = NOT_LOADED
+  } else if (alertLine === '' && last !== null && !running && last.answer === null) {
+    // The backend names why; without that, the fault is its own.
+    alertLine = FAILURE_SENTENCES[last.failure ?? 'unexpected']
+  }
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>Ask about your leads</h2>
+      <p role="status">{statusLine}</p>
+      <p>
+        Ask which of your leads to apply to first, what a job asks for, or how it
+        compares with your profile. Each question starts afresh: it is told
+        nothing of the one before.
+      </p>
+      <p>
+        It runs on your own Anthropic key, which pays for it. Anthropic is sent
+        your question and what is read to answer it: your leads and their
+        postings, your profile, and the jobs you marked, with your reasons and
+        updates. Your resume is not sent.
+      </p>
+      {about !== null && (
+        <p>
+          <span id={aboutId}>About {spokenPosting(about)}</span>{' '}
+          <button
+            type="button"
+            onClick={() => {
+              // The button goes with the job, so focus goes to the box it was for.
+              flushSync(() => {
+                onForget(about)
+              })
+              box.current?.focus()
+            }}
+          >
+            Take this job off
+          </button>
+        </p>
+      )}
+      <WritingBox
+        ref={box}
+        label="Your question"
+        cap={MAX_QUESTION_LENGTH}
+        rows={3}
+        text={text}
+        onText={setText}
+        held={asking || running}
+        aboutId={about === null ? null : aboutId}
+        send="Ask"
+        onSend={() => {
+          void ask()
+        }}
+      />
+      <p role="alert">{alertLine}</p>
+      {questions !== null && <p>{leftText(questions)}</p>}
+      {last !== null && <LastAsked last={last} />}
+    </section>
+  )
+}
+
+/**
+ * Whether a question whose reply was lost was asked all the same: the last one
+ * is not the one shown before or, when none was read before, is in its words.
+ */
+function wasAsked(
+  text: string,
+  last: LastQuestion | null,
+  before: QuestionsBody | null,
+): boolean {
+  if (last === null) {
+    return false
+  }
+  return before === null
+    ? last.running || last.question === text.trim()
+    : last.asked_at !== before.last?.asked_at
+}
+
+function leftText({ left, a_day, next_at }: QuestionsBody): string {
+  return next_at === null
+    ? `${left} of ${a_day} questions left. Each comes back 24 hours after you asked it.`
+    : `You have asked ${a_day} questions in the last 24 hours, the most you can. You can ask the next from ${timeOf(new Date(next_at))}.`
+}
+
+/** The last question, the job it was about, and its answer once there is one. */
+function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }) {
+  return (
+    <>
+      <h3>Your last question</h3>
+      <p className="said">{question}</p>
+      {about !== null && (
+        <p>
+          About <NamedLead lead={about} />
+        </p>
+      )}
+      {answer !== null && (
+        <>
+          <h3>Its answer</h3>
+          <p className="said">
+            {/* Keyed by place: an answer never changes, and may name a lead twice. */}
+            {answer.map((part, place) =>
+              'lead' in part ? <NamedLead key={place} lead={part.lead} /> : part.text,
+            )}
+          </p>
+          <p>
+            A model wrote this answer, and it may be wrong: check it against the
+            posting. It is kept until you ask your next question.
+          </p>
+        </>
+      )}
+    </>
+  )
+}
+
+/** A lead in the middle of a sentence, linked as in the list of leads. */
+function NamedLead({ lead }: { lead: Extract<AnswerPart, { lead: unknown }>['lead'] }) {
+  return (
+    <>
+      <LeadLink lead={lead} /> at {lead.company}
+      <SourceCredit posting={lead} inline />
+    </>
+  )
+}

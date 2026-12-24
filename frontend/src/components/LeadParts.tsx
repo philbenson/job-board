@@ -11,6 +11,17 @@ import { isWebAddress } from './webAddress.ts'
 // "Rank", since a rank in an ordered list reads as a place in it.
 const HIGHEST_RANK = 100
 
+/** A lead's title, linked to its posting where its address is one a browser may open. */
+export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
+  return isWebAddress(lead.url) ? (
+    <a href={lead.url} target="_blank" rel="noopener noreferrer">
+      {lead.title}
+    </a>
+  ) : (
+    lead.title
+  )
+}
+
 /**
  * What a lead's job is: its title, linked to its posting, its company and its
  * place. The title is a heading of `level`, under the one over its list.
@@ -19,13 +30,7 @@ export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 
   return (
     <>
       <Heading>
-        {isWebAddress(lead.url) ? (
-          <a href={lead.url} target="_blank" rel="noopener noreferrer">
-            {lead.title}
-          </a>
-        ) : (
-          lead.title
-        )}
+        <LeadLink lead={lead} />
       </Heading>
       <p>
         {lead.location === null

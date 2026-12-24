@@ -1,5 +1,5 @@
 import { askWithin } from './askWithin.ts'
-import { type Check, fieldsOf, isDay, isText, orNull, wholeFrom } from './checks.ts'
+import { type Check, isDay, isText, orNull, passes, wholeFrom } from './checks.ts'
 import type { paths } from './schema.ts'
 
 /** What the person's key was used for lately, as the backend answers it. */
@@ -72,12 +72,4 @@ export function fetchUsage(token: string, signal?: AbortSignal): Promise<UsageRe
 
 function isUsage(body: unknown): body is UsageBody {
   return passes(body, USAGE_FIELDS)
-}
-
-function passes<Name extends string>(value: unknown, checks: Record<Name, Check>): boolean {
-  const fields = fieldsOf<Record<Name, unknown>>(value)
-  return (
-    fields !== null &&
-    Object.entries<Check>(checks).every(([name, check]) => check(fields[name as Name]))
-  )
 }

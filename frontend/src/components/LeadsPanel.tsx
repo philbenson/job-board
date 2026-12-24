@@ -98,7 +98,7 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * if it was made; if it was not, or that cannot be told, the list on show is
  * not read on from, since the change may still be made. A mark found so that is
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
- * that says it.
+ * that says it. `onAsk` hears of a lead the person wants to ask about.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -118,9 +118,11 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
 export function LeadsPanel({
   changes = 0,
   onMarked = () => {},
+  onAsk,
 }: {
   changes?: number
   onMarked?: () => void
+  onAsk?: (lead: ListedLead) => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
@@ -357,6 +359,12 @@ export function LeadsPanel({
                 onStar={(starred) => {
                   void star(lead, starred)
                 }}
+                onAsk={
+                  onAsk &&
+                  (() => {
+                    onAsk(lead)
+                  })
+                }
               />
             )}
           </LeadList>

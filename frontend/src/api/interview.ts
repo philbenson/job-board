@@ -107,6 +107,11 @@ const SECTIONS: Record<SavedSection, true> = {
 /** Every failure code the backend sends, for a check that each has its sentence. */
 export const FAILURE_CODES = Object.keys(FAILURES) as FailureCode[]
 
+/** Whether a value is one of them, for whatever else fails as a turn does. */
+export function isFailureCode(value: unknown): value is FailureCode {
+  return isOneOf(FAILURES, value)
+}
+
 /** Every section the interviewer can save, for a check that each has its heading. */
 export const SAVED_SECTIONS = Object.keys(SECTIONS) as SavedSection[]
 
@@ -298,7 +303,7 @@ function isInterview(body: unknown): body is InterviewBody {
     isOneOf(STATUSES, status) &&
     Array.isArray(missing) &&
     missing.every((item) => isOneOf(MISSING, item)) &&
-    (failure === null || isOneOf(FAILURES, failure)) &&
+    (failure === null || isFailureCode(failure)) &&
     (question === null || typeof question === 'string') &&
     Array.isArray(entries) &&
     entries.every(isEntry) &&
