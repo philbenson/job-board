@@ -89,7 +89,7 @@ describe("the page's copies of what the backend sends", () => {
 
 // The backend prices what a key was used for, this page what it is likely to be.
 describe("the page's copy of the prices the backend works out a cost from", () => {
-  const prices = backend('usage/prices.py')
+  const prices = backend('providers/anthropic.py')
 
   it('has the same four for the model it names', () => {
     const ofModel = prices.split(`"${PRICED_MODEL_ID}": Price(`)[1]?.split('\n    )')[0] ?? ''

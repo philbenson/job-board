@@ -24,13 +24,16 @@ The form the callers write in is one a provider turns into its own:
   sent.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from typing import Any, Literal
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
 
@@ -69,6 +72,26 @@ class ChatLimits:
     # connections for the whole process, and one left open by a loop that has
     # ended would be handed to the next, which cannot use it.
     closes_connection: bool = False
+
+
+@dataclass(frozen=True)
+class TokenCounts:
+    """What one reply came to. Each token is in one count alone, the one it is billed as."""
+
+    input: int  # neither read from the cache nor written to it
+    cache_read: int
+    cache_write: int
+    output: int  # what the model thought is in it
+
+
+@dataclass(frozen=True)
+class Price:
+    """US dollars for a million tokens of each kind ``TokenCounts`` keeps apart."""
+
+    input: Decimal
+    cache_read: Decimal
+    cache_write: Decimal
+    output: Decimal
 
 
 @dataclass(frozen=True)
@@ -116,6 +139,14 @@ class Provider:
     # A system message that later requests opening with the same text read from the cache.
     cached_system: Callable[[str], SystemMessage]
     ending: Callable[[AIMessage], Ending]
+
+    # What a reply reports of itself, as LangChain hands it over for this provider.
+    token_counts: Callable[[UsageMetadata], TokenCounts]
+    # The published ones, by the name the code asks for a model by. A model that is
+    # no longer asked for stays while the usage answers still reach back to a day
+    # it was used on.
+    prices: Mapping[str, Price]
+    prices_read_on: date
 
     # What the client raises for a request that failed, a lost connection included.
     errors: tuple[type[Exception], ...]

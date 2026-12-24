@@ -330,7 +330,7 @@ async def _rate_batch(
             raise _Stopped("key-changed", end="skipped")
         text = text_to_rate(posting)
         try:
-            async with counted(sessionmaker, person_id, "scoring", provider.model):
+            async with counted(sessionmaker, person_id, "scoring", provider):
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
             reason, failure = failure_reason(provider, error)

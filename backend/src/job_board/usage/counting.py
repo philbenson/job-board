@@ -15,9 +15,9 @@ written is given up after WRITE_SECONDS with one warning, naming only the kind o
 the failure since an error's text may quote what was sent. A person whose data
 was deleted meanwhile is not even that: there is nobody left to count for.
 
-Invariant: each token is in one kind alone. LangChain reports the input with the
-tokens read from the cache and written to it inside it, and those two beside it,
-so both are taken away from it here, and nowhere else.
+Invariant: each token is in one kind alone. What a reply reports as its input or
+its output holds other kinds for some providers and not for others, so the
+provider's module reads the report, and nothing here does.
 
 Between a reply and its count a stopping service cancels the caller. The count is
 finished first, and the caller is cancelled then. What is lost is a request whose
@@ -34,7 +34,6 @@ from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage
-from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.tracers.context import register_configure_hook
 from sqlalchemy import Date, cast, func
@@ -44,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.late_writes import person_is_gone
 from job_board.models import ModelUsage
+from job_board.providers.provider import Provider, TokenCounts
 from job_board.usage.purposes import Purpose
 
 logger = logging.getLogger(__name__)
@@ -55,9 +55,6 @@ WRITE_SECONDS = 3.0
 # The day a request is counted on, by the database's clock: one clock for the web
 # service and the scheduled functions, and one day for people in every place.
 TODAY = cast(func.timezone("UTC", func.now()), Date)
-# A reply that says how long each write is kept leaves the first of these at zero
-# and gives the others; one that does not gives the first alone.
-_CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
 
 
 class _Gathered(BaseCallbackHandler):
@@ -69,7 +66,8 @@ class _Gathered(BaseCallbackHandler):
 
     run_inline = True  # on the event loop, so a reply is here before its caller has it
 
-    def __init__(self) -> None:
+    def __init__(self, provider: Provider) -> None:
+        self._token_counts = provider.token_counts
         self.calls = 0
         self.input_tokens = 0
         self.cache_read_tokens = 0
@@ -85,17 +83,14 @@ class _Gathered(BaseCallbackHandler):
             if isinstance(generation, ChatGeneration) and isinstance(generation.message, AIMessage):
                 usage = generation.message.usage_metadata
                 if usage is not None:
-                    self._add(usage)
+                    self._add(self._token_counts(usage))
 
-    def _add(self, usage: UsageMetadata) -> None:
-        details: dict[str, Any] = {**usage.get("input_token_details", {})}
-        read = details.get("cache_read", 0)
-        written = sum(details.get(kind, 0) for kind in _CACHE_WRITES)
+    def _add(self, tokens: TokenCounts) -> None:
         self.calls += 1
-        self.input_tokens += usage["input_tokens"] - read - written
-        self.cache_read_tokens += read
-        self.cache_write_tokens += written
-        self.output_tokens += usage["output_tokens"]
+        self.input_tokens += tokens.input
+        self.cache_read_tokens += tokens.cache_read
+        self.cache_write_tokens += tokens.cache_write
+        self.output_tokens += tokens.output
 
     def counts(self) -> dict[str, int]:
         return {
@@ -115,20 +110,26 @@ register_configure_hook(_GATHERING, inheritable=True)  # so it reaches a model i
 
 @asynccontextmanager
 async def counted(
-    sessionmaker: async_sessionmaker[AsyncSession], person_id: int, purpose: Purpose, model: str
+    sessionmaker: async_sessionmaker[AsyncSession],
+    person_id: int,
+    purpose: Purpose,
+    provider: Provider,
 ) -> AsyncIterator[None]:
     """Counts what the replies to the requests made inside the block came to.
 
-    ``model`` is the name the code asks for, which is the one the prices know.
+    ``provider`` is the one asked, on the person's key of it. The count is kept
+    under the name the code asks for its model by, which is the one its prices know.
     """
-    gathered = _Gathered()
+    gathered = _Gathered(provider)
     token = _GATHERING.set(gathered)
     try:
         yield
     finally:
         _GATHERING.reset(token)
         if gathered.calls:
-            await _to_its_end(_write(sessionmaker, person_id, purpose, model, gathered.counts()))
+            await _to_its_end(
+                _write(sessionmaker, person_id, purpose, provider.model, gathered.counts())
+            )
 
 
 async def _to_its_end(write: Coroutine[Any, Any, None]) -> None:

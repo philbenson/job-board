@@ -22,7 +22,7 @@ from langchain_core.runnables import RunnableLambda
 from profile_requests import Someone, run
 from scripted_model import scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
-from usage_rows import METADATA, counted_for, of_calls
+from usage_rows import METADATA, counted_for
 
 from job_board.app import create_app
 from job_board.database import make_engine, make_sessionmaker
@@ -33,7 +33,7 @@ from job_board.model_key.sealing import seal
 from job_board.providers import anthropic
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS
-from job_board.providers.provider import ChatLimits, ProviderCode
+from job_board.providers.provider import ChatLimits, ProviderCode, TokenCounts
 from job_board.scoring.batch import BatchResult, score_person
 from job_board.scoring.model import Rating
 from job_board.scoring.people import candidate, eligible_people
@@ -42,6 +42,9 @@ SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 CODE = "other"
 MODEL = "other-model-1"
 KEY = "the key a person made with the other provider"
+# How the made-up provider reads any reply, unlike what Anthropic's module makes of it.
+AS_COUNTED = TokenCounts(input=1, cache_read=2, cache_write=3, output=4)
+ONE_CALL = (1, 1, 2, 3, 4)  # the call, then each kind
 
 
 class OtherRefused(Exception):
@@ -78,6 +81,7 @@ def other(monkeypatch: pytest.MonkeyPatch, closed_port: int) -> Other:
         model=MODEL,
         chat_model=made.chat_model,
         answering=lambda chat, form: chat | RunnableLambda(as_rated),
+        token_counts=lambda _: AS_COUNTED,
         errors=(OtherRefused,),
         failure_reason=refused,
     )
@@ -197,9 +201,7 @@ async def test_a_rating_is_asked_for_kept_and_counted_as_the_keys_own_providers(
             person=someone.person_id(),
         )
     ] == [MODEL]
-    assert counted_for(someone.database_url, someone.person_id()) == {
-        ("scoring", MODEL): of_calls(1)
-    }
+    assert counted_for(someone.database_url, someone.person_id()) == {("scoring", MODEL): ONE_CALL}
 
 
 async def test_a_key_its_own_provider_refuses_a_rating_is_marked(
@@ -222,7 +224,7 @@ async def test_an_interview_is_held_with_the_keys_own_provider(
 
     assert (interview["status"], other.keys) == ("waiting", [KEY])
     assert counted_for(someone.database_url, someone.person_id()) == {
-        ("interview", MODEL): of_calls(1)
+        ("interview", MODEL): ONE_CALL
     }
 
 

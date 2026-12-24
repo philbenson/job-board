@@ -10,6 +10,8 @@ own, so nothing that calls a chat model starts while that variable is set.
 
 import re
 from collections.abc import Mapping, Sequence
+from datetime import date
+from decimal import Decimal
 from functools import cached_property
 from typing import Any, cast
 
@@ -18,6 +20,7 @@ import httpx2
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
@@ -27,8 +30,10 @@ from job_board.providers.provider import (
     Ending,
     KeyRefusal,
     Page,
+    Price,
     Provider,
     RefusedSetting,
+    TokenCounts,
     Tool,
 )
 
@@ -52,6 +57,23 @@ THINKING = {"type": "adaptive", "display": "omitted"}
 CACHED = {"type": "ephemeral"}  # five minutes, renewed by each request that reads it
 CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 DECLINED = "refusal"  # the stop reason of a reply the model declined to go on with
+
+# https://platform.claude.com/docs/en/about-claude/pricing, read on the day below.
+# ``frontend/src/components/keyCosts.ts`` has the same prices for what a key is
+# likely to cost, and its test, which reads this file, fails while the two differ.
+PRICES_READ_ON = date(2026, 12, 24)
+PRICES: Mapping[str, Price] = {
+    "claude-opus-5-5": Price(
+        input=Decimal("4"),
+        cache_read=Decimal("0.20"),
+        # For keeping them five minutes, as ``CACHED`` asks. An hour costs more.
+        cache_write=Decimal("5"),
+        output=Decimal("20"),
+    ),
+}
+# A reply that says how long each write is kept leaves the first of these at zero
+# and gives the others; one that does not gives the first alone.
+_CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
 
 # An error body's type or code is named only when it looks like one; its message never.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
@@ -179,6 +201,22 @@ def _ending(reply: AIMessage) -> Ending:
     return "declined" if stop_reason == DECLINED else "whole"
 
 
+def _token_counts(usage: UsageMetadata) -> TokenCounts:
+    """LangChain reports the input with the tokens read from the cache and written to it inside it.
+
+    Those two are given beside it as well, so both are taken away from it here.
+    """
+    details: dict[str, Any] = {**usage.get("input_token_details", {})}
+    read = details.get("cache_read", 0)
+    written = sum(details.get(kind, 0) for kind in _CACHE_WRITES)
+    return TokenCounts(
+        input=usage["input_tokens"] - read - written,
+        cache_read=read,
+        cache_write=written,
+        output=usage["output_tokens"],
+    )
+
+
 def _never_connected(error: BaseException) -> bool:
     """Whether the request ran out of time before it had a connection to go out on.
 
@@ -242,6 +280,9 @@ ANTHROPIC = Provider(
     with_tools_not_to_call=_with_tools_not_to_call,
     cached_system=_cached_system,
     ending=_ending,
+    token_counts=_token_counts,
+    prices=PRICES,
+    prices_read_on=PRICES_READ_ON,
     errors=(anthropic.APIError,),
     failure_reason=_failure_reason,
     # The client's own OpenTelemetry spans do nothing while only opentelemetry-api is

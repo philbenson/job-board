@@ -9,6 +9,7 @@ import logging
 import re
 import secrets
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from with_anthropic import anthropic_interviewer
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.usage import counting
 from job_board.usage.counting import counted
 
@@ -34,6 +36,7 @@ type Sessions = async_sessionmaker[AsyncSession]
 
 SOURCE = Path(counting.__file__).parents[1]
 MODEL = "a-model"
+PROVIDER = replace(ANTHROPIC, model=MODEL)
 SAID = "reply-sentinel-4c1d"  # no log line may hold it
 
 
@@ -66,7 +69,7 @@ def delete(database_url: str, person: int) -> None:
 async def ask(sessions: Sessions, person: int) -> str:
     """One counted request, answered by a scripted reply that says what it came to."""
     model = scripted(AIMessage(SAID, usage_metadata=METADATA))
-    async with counted(sessions, person, "scoring", MODEL):
+    async with counted(sessions, person, "scoring", PROVIDER):
         reply = await model.ainvoke("Rate this.")
     return reply.text
 
@@ -98,7 +101,7 @@ async def test_each_token_of_a_real_reply_is_counted_once_as_its_own_kind(
 ) -> None:
     with canned_anthropic(reporting(message("Hello."), usage)) as server:
         model = anthropic_interviewer(new_key(), base_url=server.url)
-        async with counted(sessions, person, "interview", MODEL):
+        async with counted(sessions, person, "interview", PROVIDER):
             await model.ainvoke("Hello?")
 
     # By the name the code asked for, whatever model the reply says it is.
@@ -111,9 +114,9 @@ async def test_a_request_that_failed_and_a_reply_that_reports_nothing_write_noth
     with canned_anthropic(error(529, "overloaded_error")) as server:
         model = anthropic_interviewer(new_key(), base_url=server.url)
         with pytest.raises(anthropic.APIStatusError):
-            async with counted(sessions, person, "interview", MODEL):
+            async with counted(sessions, person, "interview", PROVIDER):
                 await model.ainvoke("Hello?")
-    async with counted(sessions, person, "interview", MODEL):
+    async with counted(sessions, person, "interview", PROVIDER):
         await scripted(AIMessage("Hello.")).ainvoke("Hello?")
 
     assert counted_for(migrated_database_url, person) == {}
@@ -123,7 +126,7 @@ async def test_requests_at_once_add_up_and_each_purpose_has_its_own_counts(
     migrated_database_url: str, sessions: Sessions, person: int
 ) -> None:
     async def ask_for_the_interview() -> None:
-        async with counted(sessions, person, "interview", MODEL):
+        async with counted(sessions, person, "interview", PROVIDER):
             await scripted(AIMessage("Hello.", usage_metadata=METADATA)).ainvoke("Hello?")
 
     await asyncio.gather(*(ask(sessions, person) for _ in range(8)), ask_for_the_interview())
@@ -138,7 +141,7 @@ async def test_a_reply_is_counted_whatever_its_caller_raises_after_it(
     migrated_database_url: str, sessions: Sessions, person: int
 ) -> None:
     with pytest.raises(LookupError, match="after the reply"):
-        async with counted(sessions, person, "scoring", MODEL):
+        async with counted(sessions, person, "scoring", PROVIDER):
             await scripted(AIMessage(SAID, usage_metadata=METADATA)).ainvoke("Rate this.")
             raise LookupError("after the reply")
 
@@ -209,7 +212,7 @@ async def test_a_person_deleted_while_the_model_answers_is_neither_counted_nor_w
     person: int,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    async with counted(sessions, person, "scoring", MODEL):
+    async with counted(sessions, person, "scoring", PROVIDER):
         await scripted(AIMessage(SAID, usage_metadata=METADATA)).ainvoke("Rate this.")
         delete(migrated_database_url, person)
 

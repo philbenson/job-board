@@ -139,9 +139,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
         return {"messages": [notice(SAY_IT_AGAIN)]}
     request = [system_message(context.provider, state["resume_text"]), *state["messages"]]
     asked = context.provider.with_tools(context.model, TOOLS)
-    async with counted(
-        context.sessionmaker, context.person_id, "interview", context.provider.model
-    ):
+    async with counted(context.sessionmaker, context.person_id, "interview", context.provider):
         reply = await asked.ainvoke(request)
     # Renewed again, so a run whose claim was taken while the model answered
     # keeps nothing of the reply and writes no step over the run that took it.
