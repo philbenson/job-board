@@ -38,8 +38,8 @@ STORE_NOT_SET_UP = {
     "detail": "Your data is not deleted: resume storage is not set up, "
     "so your resume's file cannot be reached"
 }
-RESUME_KEPT_CHANGING = {
-    "detail": "Your data is not deleted yet: your resume kept changing meanwhile. "
+KEPT_CHANGING = {
+    "detail": "Your data is not deleted yet: it kept changing meanwhile. "
     "Try again, and that finishes it"
 }
 DELETED_MEANWHILE = {
@@ -266,9 +266,55 @@ async def test_a_resume_that_keeps_changing_deletes_nothing_and_says_so(
 
     deleted = await delete_my_data(service, someone)
 
-    assert (deleted.status_code, deleted.json()) == (503, RESUME_KEPT_CHANGING)
+    assert (deleted.status_code, deleted.json()) == (503, KEPT_CHANGING)
     assert deletions == TRIES
     assert is_there(someone)
+
+
+@pytest.mark.parametrize("deadlocks", [1, TRIES])
+async def test_a_deadlock_with_an_interviews_pruning_is_one_of_the_tries(
+    service: Service, someone: Someone, deadlocks: int
+) -> None:
+    await service.client.get("/me", headers=someone.headers)
+    thread = give_an_interview(someone)
+    prunings: list[asyncio.Task[None]] = []
+
+    async def prune(begun: asyncio.Event) -> None:
+        """Delete from the saver's tables in its pruning's order, the reverse of the cascade's."""
+        with another_connection(someone.database_url) as saver:
+            # The deletion waits first and is ended first, as long as this one is slow to look.
+            saver.execute(text("SET LOCAL deadlock_timeout = '10s'"))
+            writes, steps = (
+                text(f"DELETE FROM {table} WHERE thread_id = :thread").bindparams(thread=thread)
+                for table in ("checkpoint_writes", "checkpoints")
+            )
+            saver.execute(writes)
+            begun.set()
+            await until_waiting(someone.database_url, 1)
+            await asyncio.to_thread(saver.execute, steps)
+
+    async def meet_a_pruning() -> None:
+        if prunings:
+            await prunings[-1]  # it has rolled back, and the next can meet the same rows
+        if len(prunings) < deadlocks:
+            begun = asyncio.Event()
+            prunings.append(asyncio.create_task(prune(begun)))
+            await begun.wait()
+
+    service.app.state.resume_store = StoreWithSteps(
+        service.app.state.resume_store, after=meet_a_pruning
+    )
+
+    deleted = await delete_my_data(service, someone)
+
+    await asyncio.gather(*prunings)
+    assert len(prunings) == deadlocks
+    if deadlocks < TRIES:
+        assert deleted.status_code == 204
+        assert not is_there(someone)
+    else:
+        assert (deleted.status_code, deleted.json()) == (503, KEPT_CHANGING)
+        assert is_there(someone)
 
 
 async def test_a_store_that_does_not_answer_leaves_every_row_in_place(
@@ -383,6 +429,20 @@ def describe_a_resume(person: Someone) -> None:
         person=person.person_id(),
         key=person.key(),
     )
+
+
+def give_an_interview(person: Someone) -> str:
+    """An interview with one step saved, as its run leaves it. Gives its thread."""
+    thread = f"thread-{person.person_id()}"
+    for statement in (
+        "INSERT INTO interviews (person_id, thread_id) VALUES (:person, :thread)",
+        "INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint) "
+        "VALUES (:thread, 'a', '{}')",
+        "INSERT INTO checkpoint_writes (thread_id, checkpoint_id, task_id, idx, channel, blob) "
+        "VALUES (:thread, 'a', 'b', 0, 'messages', '')",
+    ):
+        run(person.database_url, statement, person=person.person_id(), thread=thread)
+    return thread
 
 
 def paste(person: Someone, board: str, removed: str | None = None) -> None:

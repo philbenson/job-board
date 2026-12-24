@@ -1648,7 +1648,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Not deleted yet: resume storage did not answer or is not set up, or the resume kept changing */
+            /** @description Not deleted yet: resume storage did not answer or is not set up, or the data kept changing */
             503: {
                 headers: {
                     [name: string]: unknown;
