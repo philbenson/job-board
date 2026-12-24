@@ -297,7 +297,26 @@ COUNTED_BY = {
     "interview/runs.py": "interview/graph.py",  # runs that graph
     "scoring/graph.py": "scoring/batch.py",  # one rating, for the batch that asked for it
 }
-ASKS = re.compile(r"\.(a?invoke|a?batch\w*|astream\w*|messages\.\w+)\(")
+# The usual ways of asking one, each with something to ask it: a call that passes
+# nothing is something else, such as reading an upload's stream.
+ASKS = re.compile(r"\.(a?invoke|a?batch\w*|a?stream\w*|a?generate\w*|messages\.[\w.]+)\((?!\))")
+
+
+@pytest.mark.parametrize(
+    "asking",
+    [
+        "model.ainvoke(prompt)",
+        "model.abatch_as_completed(prompts)",
+        "model.stream(prompt)",
+        "model.astream_events(prompt)",
+        "model.agenerate([prompt])",
+        "model.generate_prompt([prompt])",
+        "client.messages.create(**request)",
+        "client.beta.messages.batches.create(requests=requests)",
+    ],
+)
+def test_the_usual_ways_of_asking_a_model_are_noticed(asking: str) -> None:
+    assert ASKS.search(asking)
 
 
 def test_every_request_to_a_model_on_a_persons_key_is_counted() -> None:
