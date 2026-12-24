@@ -12,7 +12,8 @@
 /** Where the prices were read, and where a person checks them. */
 export const PRICING_PAGE = 'https://platform.claude.com/docs/en/about-claude/pricing'
 
-export const PRICES_READ = '2026-12-24'
+/** The date PRICES were read there, as the page shows it. */
+export const PRICES_READ = 'December 24, 2026'
 
 /** The model that rates postings and holds the interview. */
 export const PRICED_MODEL = 'claude-opus-5-5'

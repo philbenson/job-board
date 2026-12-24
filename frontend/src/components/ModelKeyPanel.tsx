@@ -11,6 +11,7 @@ import {
 } from '../api/modelKey.ts'
 import { withToken } from '../api/withToken.ts'
 import { focusHere } from './focusHere.ts'
+import { KeySetup } from './KeySetup.tsx'
 
 // Reading and removing touch one row, so a reply slower than this is no reply.
 const READ_TIMEOUT_MS = 5_000
@@ -41,7 +42,7 @@ const DAILY_LIMIT =
 type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 
 // Where focus goes once the next render has put it on the page, unless the
-// person has moved it out of the panel by then.
+// person has moved it out of the panel, or into the steps to a key, by then.
 type FocusTarget = 'input' | 'replace'
 
 const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
@@ -61,6 +62,9 @@ const FAILURE_SENTENCES: Record<NonNullable<SavedModelKeyBody['failure']>, strin
  * read from the input only when it is sent and is never kept in the browser:
  * not in state and not in storage. After a save the form leaves the page,
  * taking the key with it; removing the saved key empties a form that stays.
+ * The steps to a key open when none is saved and fold once one is, unless focus
+ * is in them: whoever is reading them keeps both.
+ *
  * `onChange` hears of each key saved or removed, which can change what the
  * interview is missing.
  *
@@ -76,9 +80,11 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
   const [busy, setBusy] = useState<'reading' | 'checking' | 'removing' | null>(null)
   const [status, setStatus] = useState('')
   const [problem, setProblem] = useState('')
+  const [guideOpen, setGuideOpen] = useState(false)
   const section = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const replaceButton = useRef<HTMLButtonElement>(null)
+  const guide = useRef<HTMLDetailsElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
@@ -89,7 +95,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
       return
     }
     focusNext.current = null
-    if (!focusHere(section.current)) {
+    if (!focusHere(section.current) || focusIn(guide.current)) {
       return
     }
     const element = target === 'input' ? keyInput.current : replaceButton.current
@@ -105,6 +111,10 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
       setProblem(READ_FAILED)
     } else {
       setSaved(read === 'none' ? 'none' : read.saved)
+      // Finding a key leaves the steps as they are, open if they are being read.
+      if (read === 'none') {
+        setGuideOpen(true)
+      }
     }
   }, [])
 
@@ -170,6 +180,9 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
     // focus goes from its Save button to Replace.
     setSaved(outcome.saved)
     setReplacing(false)
+    if (!focusIn(guide.current)) {
+      setGuideOpen(false)
+    }
     focusNext.current = 'replace'
     onChange?.()
   }
@@ -204,6 +217,7 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
     }
     setStatus(REMOVED)
     setSaved('none')
+    setGuideOpen(true)
     setReplacing(false)
     focusNext.current = 'input'
     onChange?.()
@@ -304,8 +318,13 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
           Try again <span className="visually-hidden">to load your model key</span>
         </button>
       )}
+      <KeySetup ref={guide} open={guideOpen} onToggle={setGuideOpen} />
     </section>
   )
+}
+
+function focusIn(area: Element | null): boolean {
+  return area?.contains(document.activeElement) ?? false
 }
 
 function readSaved(
