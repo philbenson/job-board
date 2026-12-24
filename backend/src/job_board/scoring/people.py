@@ -9,6 +9,7 @@ whole profile.
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -22,6 +23,9 @@ from job_board.profiles import Profile, stored_profile
 
 log = logging.getLogger(__name__)
 
+# A person's id, their key's provider, the key sealed, when it was saved, and their profile.
+type _Columns = tuple[int, str, bytes, datetime, dict[str, Any] | None]
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -31,9 +35,15 @@ class Candidate:
     key: SavedKey
 
 
-def _with_a_working_key() -> Select[int, str, bytes, dict[str, Any] | None]:
+def _with_a_working_key() -> Select[*_Columns]:
     return (
-        select(Person.id, ModelKey.provider, ModelKey.sealed_key, ProfileRow.document)
+        select(
+            Person.id,
+            ModelKey.provider,
+            ModelKey.sealed_key,
+            ModelKey.checked_at,
+            ProfileRow.document,
+        )
         .join(
             ModelKey,
             and_(
@@ -58,12 +68,12 @@ def _profile(person_id: int, document: dict[str, Any] | None) -> Profile | None:
         return None
 
 
-def _candidate(row: Row[int, str, bytes, dict[str, Any] | None]) -> Candidate | None:
-    person_id, provider, sealed, document = row
+def _candidate(row: Row[*_Columns]) -> Candidate | None:
+    person_id, provider, sealed, saved_at, document = row
     profile = _profile(person_id, document)
     if profile is None or not profile.target_titles:
         return None
-    return Candidate(person_id, profile, saved_key(provider, sealed))
+    return Candidate(person_id, profile, saved_key(provider, sealed, saved_at))
 
 
 async def eligible_people(session: AsyncSession) -> list[int]:

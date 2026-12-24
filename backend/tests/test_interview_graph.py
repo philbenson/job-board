@@ -11,9 +11,10 @@ import pickle
 import re
 import secrets
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, get_args
 
 import ormsgpack
@@ -64,9 +65,12 @@ from job_board.interview.prompt import (
 from job_board.interview.saver import STATE_TYPES, SaverPool, interview_saver, saver_pool
 from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
+from job_board.model_key.saved_key import SavedKey
 from job_board.profiles import save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
+from job_board.providers.history import written_by
+from job_board.providers.provider import Provider
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"
@@ -129,6 +133,23 @@ async def add_interviewee(engine: AsyncEngine) -> Interviewee:
     return Interviewee(person, who.thread_id, who.run_id)
 
 
+async def save_key(engine: AsyncEngine, who: Interviewee, sealed: bytes) -> SavedKey:
+    """The person's key from now on, in place of any other."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("DELETE FROM model_keys WHERE person_id = :id"), {"id": who.person_id}
+        )
+        saved_at = await connection.scalar(
+            text(
+                "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
+                "VALUES (:id, 'anthropic', :sealed, '0000', now()) RETURNING checked_at"
+            ),
+            {"id": who.person_id, "sealed": sealed},
+        )
+    assert isinstance(saved_at, datetime)
+    return SavedKey(ANTHROPIC, sealed, saved_at)
+
+
 async def remove(engine: AsyncEngine, who: Interviewee) -> None:
     async with engine.begin() as connection:  # the interview and its steps go with the person
         await connection.execute(text("DELETE FROM people WHERE id = :id"), {"id": who.person_id})
@@ -156,11 +177,18 @@ class Run:
     who: Interviewee
     model: ScriptedModel
     sessionmaker: async_sessionmaker[AsyncSession]
+    provider: Provider = ANTHROPIC
+    key: SavedKey | None = None
 
     @property
     def context(self) -> Context:
         return Context(
-            self.who.person_id, self.who.run_id, self.model, self.sessionmaker, ANTHROPIC
+            self.who.person_id,
+            self.who.run_id,
+            self.model,
+            self.sessionmaker,
+            self.provider,
+            key=self.key,
         )
 
     async def start(self) -> None:
@@ -555,6 +583,35 @@ async def test_every_request_is_the_one_before_with_messages_added_at_the_end(
         assert dumped(later[: len(earlier)]) == dumped(earlier)
     assert set(interview.model.tool_lists) == {json.dumps(list(TOOLS))}
     assert len(interview.model.tool_lists) == 4
+
+
+async def test_what_was_said_is_made_ready_for_the_key_that_asks_next_and_stays_saved_as_it_was(
+    interview: Run, engine: AsyncEngine
+) -> None:
+    """The person may have saved another key while the interview waited for them."""
+    of_this_key: list[list[bool]] = []  # of each request, whether the key asking made each reply
+
+    def history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
+        replies = [each for each in messages if isinstance(each, AIMessage)]
+        of_this_key.append([written_by(reply, "invented", saved_key) for reply in replies])
+        return [HumanMessage("Made ready.")]
+
+    interview.provider = replace(ANTHROPIC, history=history)
+    asked = AIMessage(FIRST_QUESTION, response_metadata={"model_provider": "invented"})
+    then = AIMessage("Where will you work?", response_metadata={"model_provider": "invented"})
+    script(interview, asked, then, AIMessage("At what pay?"))
+
+    interview.key = await save_key(engine, interview.who, b"one key")
+    await interview.start()
+    await interview.answer("Staff engineer.")
+    interview.key = await save_key(engine, interview.who, b"another key")
+    await interview.answer("In Lisbon.")
+
+    assert of_this_key == [[], [True], [False, False]]
+    for _, *said in interview.model.requests:
+        assert said == [HumanMessage("Made ready.")]
+    kept = [each for each in await interview.messages() if isinstance(each, AIMessage)]
+    assert [each.text for each in kept] == [FIRST_QUESTION, "Where will you work?", "At what pay?"]
 
 
 # Limits and endings

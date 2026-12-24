@@ -29,7 +29,13 @@ CLIENTS = frozenset(
 SHARED = frozenset({"httpx2", "langchain_core", "pydantic"})
 # What another module may import of the package. A provider's own module would tie it
 # to that provider, whichever one the person's key is of.
-OPEN = frozenset({"job_board.providers.named", "job_board.providers.provider"})
+OPEN = frozenset(
+    {
+        "job_board.providers.history",
+        "job_board.providers.named",
+        "job_board.providers.provider",
+    }
+)
 # The evaluation measures one provider's model, on the operator's key and no person's.
 ALLOWED = {"evaluation/settings.py": ["job_board.providers.anthropic"]}
 # LangChain's way to build a model from a provider's name, and Python's to import a module from

@@ -5,6 +5,7 @@ a key is opened for the provider it was sealed for and sent to no other.
 """
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
@@ -19,10 +20,16 @@ class SavedKey:
     provider: Provider = field(repr=False)
     # Sealed, so it says nothing without the service key; kept out of the repr regardless.
     sealed: bytes = field(repr=False)
+    saved_at: datetime  # when its provider accepted it, as the row says
+
+    @property
+    def mark(self) -> str:
+        """Tells this key from any other the person saves, and says nothing of it."""
+        return self.saved_at.astimezone(UTC).isoformat()
 
 
-def saved_key(provider: str, sealed: bytes) -> SavedKey:
-    return SavedKey(provider_named(provider), sealed)
+def saved_key(provider: str, sealed: bytes, saved_at: datetime) -> SavedKey:
+    return SavedKey(provider_named(provider), sealed, saved_at)
 
 
 async def still_saved(
