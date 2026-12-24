@@ -28,10 +28,10 @@ from usage_rows import METADATA, counted_for
 from job_board.app import create_app
 from job_board.database import make_engine, make_sessionmaker
 from job_board.interview.answers import readiness
-from job_board.interview.runs import InterviewRuns
 from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.sealing import seal
+from job_board.model_runs import ModelRuns
 from job_board.providers import anthropic
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS
@@ -176,7 +176,7 @@ async def scored(who: Someone) -> BatchResult:
 @asynccontextmanager
 async def a_service(
     database_url: str, *, checked: CheckOutcome = "unavailable"
-) -> AsyncIterator[tuple[httpx.AsyncClient, InterviewRuns]]:
+) -> AsyncIterator[tuple[httpx.AsyncClient, ModelRuns]]:
     """The service, where checking a key to be saved comes to ``checked`` and asks nobody."""
 
     async def check(key: str) -> CheckOutcome:
@@ -187,7 +187,7 @@ async def a_service(
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client, app.state.interview_runs
+            yield client, app.state.model_runs
 
 
 async def interviewed(who: Someone) -> dict[str, object]:
@@ -197,6 +197,18 @@ async def interviewed(who: Someone) -> dict[str, object]:
         await runs.settle()
         interview: dict[str, object] = (await client.get("/interview", headers=who.headers)).json()
         return interview
+
+
+async def questioned(who: Someone) -> dict[str, object]:
+    """A question about their leads as its page reads it, once its run has ended."""
+    async with a_service(who.database_url) as (client, runs):
+        body = {"question": "Which of my leads are remote?"}
+        asked = await client.post("/questions", json=body, headers=who.headers)
+        assert asked.status_code == 202
+        await runs.settle()
+        read = (await client.get("/questions/latest", headers=who.headers)).json()
+        last: dict[str, object] = read["last"]
+        return last
 
 
 async def test_a_rating_is_asked_for_kept_and_counted_as_the_keys_own_providers(
@@ -254,6 +266,31 @@ async def test_a_key_its_own_provider_refuses_an_interview_is_marked(
     interview = await interviewed(someone)
 
     assert (interview["status"], interview["failure"]) == ("failed", "rejected")
+    assert key_failure(someone) == "rejected"
+
+
+async def test_a_question_is_answered_by_the_keys_own_provider(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(AIMessage("None of them is.", usage_metadata=METADATA))
+
+    last = await questioned(someone)
+
+    assert (last["answer"], other.keys) == ([{"text": "None of them is."}], [KEY])
+    # As for an interview: the event loop answers everybody else meanwhile.
+    assert len(other.loaded_in) == 1
+    assert other.loaded_in[0] is not threading.current_thread()
+    assert counted_for(someone.database_url, someone.person_id()) == {
+        ("questions", MODEL): ONE_CALL
+    }
+
+
+async def test_a_key_its_own_provider_refuses_a_question_is_marked(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(OtherRefused())
+
+    assert (await questioned(someone))["failure"] == "rejected"
     assert key_failure(someone) == "rejected"
 
 

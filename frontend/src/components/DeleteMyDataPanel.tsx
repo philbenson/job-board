@@ -96,6 +96,7 @@ export function DeleteMyDataPanel({
           the scores and stars of your leads, and the jobs you applied to or passed on, with
           their updates
         </li>
+        <li>the last question you asked about your leads, and its answer</li>
         <li>the links you added</li>
         <li>your filter words, and the record of what was filtered out</li>
         <li>the weights your leads are ranked by</li>

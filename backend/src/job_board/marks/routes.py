@@ -11,17 +11,15 @@ rated anew. A job they applied for comes with what has happened since, which
 ``job_board.marks.update_routes`` writes.
 """
 
-from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.leads import Lead
+from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
     MarkKind,
@@ -29,8 +27,7 @@ from job_board.marks.saving import (
     mark_lead,
     take_back,
 )
-from job_board.marks.updates import Update, updates_on
-from job_board.models import LeadMark, Person, Posting
+from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.profile_rules import checked_text
 
@@ -69,27 +66,6 @@ class Passed(BaseModel):
     reason: Reason | None = None
 
 
-class Mark(BaseModel):
-    """One job the person marked, with its lead as it stood then."""
-
-    posting_id: int
-    kind: MarkKind
-    reason: str | None  # why they passed, if they said
-    marked_at: datetime
-    listed: bool = Field(description="Whether the posting is still open on its board today.")
-    lead: Lead
-    updates: list[Update] = Field(
-        description="What has happened since they applied, latest first; none for a pass."
-    )
-
-
-class Marks(BaseModel):
-    """A page of one kind of the person's marks, newest first, and how many there are in all."""
-
-    marks: list[Mark]
-    total: int
-
-
 class MarkRefused(BaseModel):
     detail: str
     marked: MarkKind  # what the job is marked as
@@ -112,27 +88,6 @@ def _would_lose(updates: int) -> str:
     )
 
 
-def _answer(mark: LeadMark, updates: list[Update], *, listed: bool) -> Mark:
-    return Mark.model_validate(
-        {
-            "posting_id": mark.posting_id,
-            "kind": mark.kind,
-            "reason": mark.reason,
-            "marked_at": mark.marked_at,
-            "listed": listed,
-            "lead": mark.lead,
-            "updates": updates,
-        }
-    )
-
-
-async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
-    """One mark with its updates and whether its posting is open, as ``read_marks`` lists it."""
-    updates = await updates_on(session, [mark])
-    closed_at = await session.scalar(select(Posting.closed_at).where(Posting.id == mark.posting_id))
-    return _answer(mark, updates[mark.id], listed=closed_at is None)
-
-
 @router.get("/marks", responses=SIGN_IN_REQUIRED)
 async def read_marks(
     kind: MarkKind,
@@ -141,21 +96,7 @@ async def read_marks(
     offset: Annotated[int, Query(ge=0, le=LARGEST_ID)] = 0,
 ) -> Marks:
     """The signed-in person's marks of one kind, newest first, from the ``offset``-th on."""
-    theirs = (LeadMark.person_id == person.id, LeadMark.kind == kind)
-    total = await session.scalar(select(func.count()).select_from(LeadMark).where(*theirs))
-    found = await session.execute(
-        select(LeadMark, Posting.closed_at.is_(None))
-        .join(Posting, Posting.id == LeadMark.posting_id)
-        .where(*theirs)
-        .order_by(LeadMark.marked_at.desc(), LeadMark.id.desc())
-        .offset(offset)
-        .limit(MAX_MARKS)
-    )
-    rows = found.all()
-    updates = await updates_on(session, [mark for mark, _ in rows])
-    marks = [_answer(mark, updates[mark.id], listed=listed) for mark, listed in rows]
-    # Two statements, so a mark made between them could leave the count behind.
-    return Marks(marks=marks, total=max(total or 0, offset + len(marks) if marks else 0))
+    return await marks_of(session, person.id, kind, offset=offset, limit=MAX_MARKS)
 
 
 @router.put(

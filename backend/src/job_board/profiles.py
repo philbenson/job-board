@@ -84,6 +84,14 @@ def stored_profile(document: Any) -> Profile:
     return Profile.model_validate(document, extra="ignore")
 
 
+async def profile_of(session: AsyncSession, person_id: int) -> Profile:
+    """The person's profile as stored, or an empty one before their first save."""
+    document = await session.scalar(
+        select(ProfileRow.document).where(ProfileRow.person_id == person_id)
+    )
+    return Profile() if document is None else stored_profile(document)
+
+
 SignedIn = Annotated[Person, Depends(current_person)]
 Database = Annotated[AsyncSession, Depends(get_session)]
 
@@ -99,10 +107,7 @@ router = APIRouter()
 @router.get("/profile", responses=SIGN_IN_REQUIRED)
 async def read_profile(person: SignedIn, session: Database) -> Profile:
     """The signed-in person's profile; an empty one, written nowhere, before their first save."""
-    document = await session.scalar(
-        select(ProfileRow.document).where(ProfileRow.person_id == person.id)
-    )
-    return Profile() if document is None else stored_profile(document)
+    return await profile_of(session, person.id)
 
 
 async def save_section(

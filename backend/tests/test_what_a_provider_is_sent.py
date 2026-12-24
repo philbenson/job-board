@@ -22,7 +22,8 @@ import httpx2
 import pytest
 from canned_anthropic import CannedAnthropic, Reply, canned_anthropic, message, rating
 from canned_tool_use import tool_use
-from profile_requests import Someone
+from planted_leads import Planted, Reader
+from profile_requests import Someone, run
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from test_interview_routes import (
     Service,
@@ -35,6 +36,7 @@ from test_interview_routes import (
 )
 from test_scoring_batch import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
 from with_anthropic import (
+    anthropic_answerer,
     anthropic_chooser,
     anthropic_interviewer,
     anthropic_model,
@@ -45,6 +47,8 @@ from job_board.database import make_sessionmaker
 from job_board.evaluation.people import PEOPLE
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.sealing import seal
+from job_board.questions import runs
+from job_board.questions.asking import take_question
 from job_board.scoring.batch import score_person
 
 HELD = Path(__file__).with_name("what_anthropic_is_sent.json")
@@ -137,6 +141,33 @@ async def test_the_interview(module_database_url: str) -> None:
             )
         assert len(server.received) == 3
         held_to_the_file("interview", received(server))
+
+
+async def test_a_question_about_a_lead(
+    module_database_url: str, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second request is made the last a question may make, which can call no tool."""
+    monkeypatch.setattr(runs, "MODEL_CALLS", 2)
+    run(module_database_url, "ALTER TABLE postings ALTER id RESTART WITH 4000")  # the id is sent
+    sessions = make_sessionmaker(engine)
+    planted = Planted(module_database_url)
+    for who in signed_up(module_database_url):
+        person = who.person_id()
+        save_key(who, sealed=seal(KEY, person, "anthropic", service_key=SERVICE_KEY))
+        lead = planted.posting(workplace="remote")
+        planted.score(Reader(person, who.headers), lead, fit=70, gaps=["No Rust."])
+        async with sessions() as session:
+            asked = await take_question(session, person, "Does this one say what it pays?", lead)
+        with canned_anthropic(
+            tool_use("find_leads", {"company": "Example Co"}),
+            message(f"No, [lead {lead}] does not."),
+            keeps_open=True,
+        ) as server:
+            factory = partial(anthropic_answerer, base_url=server.url)
+            await runs.answer_question(runs.QuestionServices(sessions, SERVICE_KEY, factory), asked)
+        assert len(server.received) == 2
+        held_to_the_file("question", received(server))
+    planted.remove()
 
 
 async def test_the_evaluations_choice_of_an_answer() -> None:

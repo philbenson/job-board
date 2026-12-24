@@ -33,6 +33,7 @@ runs in a thread, and the service answers others meanwhile.
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
@@ -152,6 +153,11 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     )
 
 
+def is_starred(person_id: int) -> ColumnElement[bool]:
+    """Whether the person starred a posting's job, over ``postings``."""
+    return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
+
+
 def leads_statement(
     person_id: int,
     rank: ColumnElement[Decimal],
@@ -160,12 +166,18 @@ def leads_statement(
     places: list[str] | None,
     companies: list[str] | None,
     now: datetime,
+    also: Sequence[ColumnElement[bool]] = (),
+    limit: int = MAX_LEADS,
 ) -> Select[*tuple[Any, ...]]:
-    """Up to MAX_LEADS of the leads asked for, each with its star and form, and the count of all."""
+    """Up to ``limit`` of the leads asked for, each with its star and form, and the count of all.
+
+    ``also`` is what a lead must be beside what the search says, over the same
+    rows ``conditions`` reads, with each posting's form where one was read.
+    """
     # One statement for the page and the count, so the two always agree. The
     # window counts every row the joins keep, before the limit cuts the page.
     mine = leads_of(person_id)
-    starred = stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
+    starred = is_starred(person_id)
     found = (
         _described(rank)
         .add_columns(
@@ -177,14 +189,14 @@ def leads_statement(
         .join(mine, mine.c.posting_id == Posting.id)
         .join(Score, Score.id == mine.c.score_id)
         .outerjoin(PostingForm, PostingForm.posting_id == Posting.id)  # its key: one row at most
-        .where(*conditions(search, places, companies, now))
+        .where(*conditions(search, places, companies, now), *also)
         .subquery()
     )
     standing = found.c.standing
     # A company as its leads show it: one that two boards spell in two ways is
     # two groups, as it is to the page, which reads its groups off the names.
     together = (func.min(standing).over(partition_by=found.c.company),) if search.by_company else ()
-    return select(found).order_by(*together, standing).offset(search.offset).limit(MAX_LEADS)
+    return select(found).order_by(*together, standing).offset(search.offset).limit(limit)
 
 
 async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
@@ -273,21 +285,35 @@ async def _names_for(
     return await asyncio.to_thread(read)
 
 
-@router.post("/leads/search", responses=SIGN_IN_REQUIRED)
-async def search_leads(
+async def leads_found(
+    session: AsyncSession,
+    person_id: int,
     search: LeadSearch,
-    person: Annotated[Person, Depends(current_person)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    *,
+    also: Sequence[ColumnElement[bool]] = (),
+    limit: int = MAX_LEADS,
 ) -> Leads:
-    """The signed-in person's leads that the search asks for: open postings rated for them."""
+    """The person's leads that the search asks for: open postings rated for them.
+
+    ``also`` and ``limit`` are those of ``leads_statement``.
+    """
     now = datetime.now(UTC)
-    mine = leads_of(person.id)
+    mine = leads_of(person_id)
     named = select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id)
-    rank = await _rank_for(session, person.id, named, now)
+    rank = await _rank_for(session, person_id, named, now)
     places, companies = await _names_for(session, search, named.distinct())
 
     def statement(search: LeadSearch) -> Select[*tuple[Any, ...]]:
-        return leads_statement(person.id, rank, search, places=places, companies=companies, now=now)
+        return leads_statement(
+            person_id,
+            rank,
+            search,
+            places=places,
+            companies=companies,
+            now=now,
+            also=also,
+            limit=limit,
+        )
 
     found = (await session.execute(statement(search))).all()
     if found:
@@ -300,3 +326,13 @@ async def search_leads(
     return Leads(
         leads=[ListedLead.model_validate(row, from_attributes=True) for row in found], total=total
     )
+
+
+@router.post("/leads/search", responses=SIGN_IN_REQUIRED)
+async def search_leads(
+    search: LeadSearch,
+    person: Annotated[Person, Depends(current_person)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Leads:
+    """The signed-in person's leads that the search asks for: open postings rated for them."""
+    return await leads_found(session, person.id, search)

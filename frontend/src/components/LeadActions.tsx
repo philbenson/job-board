@@ -2,6 +2,7 @@ import { type FormEvent, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, MAX_REASON_LENGTH, type MarkToMake } from '../api/marks.ts'
+import { AskAboutButton } from './AskAboutButton.tsx'
 import { focusHere } from './focusHere.ts'
 import { spokenPosting } from './spokenPosting.ts'
 
@@ -20,8 +21,10 @@ export type MarkShown = 'as-asked' | 'otherwise' | 'unmarked'
 /**
  * What a person can do about a lead: say they applied, pass on it with or
  * without a reason, or take either back; or star it, so that it comes first,
- * until they press the star again. A lead marked or starred stays where it is,
- * so nothing on a long list moves under the person.
+ * until they press the star again. While it is not marked they can also ask
+ * about it, which only `onAsk` hears of: one they applied to has the button in
+ * the list of those. A lead marked or starred stays where it is, so nothing on
+ * a long list moves under the person.
  *
  * `onMark` resolves to how the lead is now marked, and `onUndo` to whether it no
  * longer is, once the page shows it. A reason typed is let go only once a pass
@@ -40,6 +43,7 @@ export function LeadActions({
   onMark,
   onUndo,
   onStar,
+  onAsk,
 }: {
   lead: Lead
   mark: Mark | undefined
@@ -49,6 +53,7 @@ export function LeadActions({
   onMark: (toMake: MarkToMake) => Promise<MarkShown>
   onUndo: (mark: Mark) => Promise<boolean>
   onStar: (starred: boolean) => void
+  onAsk: (() => void) | undefined
 }) {
   const [passing, setPassing] = useState(false)
   const [reason, setReason] = useState('')
@@ -197,6 +202,12 @@ export function LeadActions({
         >
           <span aria-hidden="true">{starred ? '★' : '☆'}</span> Star
         </button>
+        {onAsk !== undefined && (
+          <>
+            {' '}
+            <AskAboutButton posting={lead} onAsk={onAsk} />
+          </>
+        )}
       </p>
     )
   }

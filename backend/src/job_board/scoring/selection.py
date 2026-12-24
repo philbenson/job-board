@@ -196,6 +196,24 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
         await session.execute(save, changed)
 
 
+async def whole_postings(session: AsyncSession, ids: Sequence[int]) -> dict[int, ChosenPosting]:
+    """These postings, by id, with everything a model is told of one."""
+    rows = await session.execute(
+        select(
+            Posting.id,
+            Posting.title,
+            Posting.company,
+            Posting.company_name.is_(None),
+            Posting.location,
+            Posting.workplace,
+            Posting.pay_summary,
+            Posting.source_level,
+            Posting.content_html,
+        ).where(Posting.id.in_(ids))
+    )
+    return {row[0]: ChosenPosting(*row) for row in rows}
+
+
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
 ) -> Selection:
@@ -211,18 +229,5 @@ async def select_batch(
     # One board is picked for each job only now: picked before the search or the
     # checks, a posting they leave out would hold back its twin for good.
     chosen = [*found.pasted, *one_board_each(found.kept)][:limit]
-    rows = await session.execute(
-        select(
-            Posting.id,
-            Posting.title,
-            Posting.company,
-            Posting.company_name.is_(None),
-            Posting.location,
-            Posting.workplace,
-            Posting.pay_summary,
-            Posting.source_level,
-            Posting.content_html,
-        ).where(Posting.id.in_([head.id for head in chosen]))
-    )
-    whole = {row[0]: ChosenPosting(*row) for row in rows}
+    whole = await whole_postings(session, [head.id for head in chosen])
     return Selection([whole[head.id] for head in chosen], found.outside)

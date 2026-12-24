@@ -9,13 +9,21 @@ import { isWebAddress } from './webAddress.ts'
  * (fetcher/internal/sources/sources.go) or to the source whose jobs are other
  * employers' (backend/src/job_board/duplicates.py); CLAUDE.md names every place
  * a new source is written.
+ *
+ * `inline` puts it in the middle of a sentence, rather than on a line of its own.
  */
-export function SourceCredit({ posting }: { posting: { source: string; url: string } }) {
+export function SourceCredit({
+  posting,
+  inline = false,
+}: {
+  posting: { source: string; url: string }
+  inline?: boolean
+}) {
   if (posting.source !== 'jobicy') {
     return null
   }
-  return (
-    <div>
+  const credit = (
+    <>
       From{' '}
       {isWebAddress(posting.url) ? (
         <a href={posting.url} target="_blank" rel="noopener noreferrer">
@@ -24,6 +32,7 @@ export function SourceCredit({ posting }: { posting: { source: string; url: stri
       ) : (
         'Jobicy'
       )}
-    </div>
+    </>
   )
+  return inline ? <> ({credit})</> : <div>{credit}</div>
 }

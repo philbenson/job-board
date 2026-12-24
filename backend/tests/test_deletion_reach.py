@@ -192,6 +192,10 @@ PLANTS = {
         "INSERT INTO application_updates (mark_id, happened_on, stage, note) "
         "VALUES (:mark, '2026-10-01', 'heard-back', :tag)"
     ),
+    "lead_questions": (
+        "INSERT INTO lead_questions (person_id, about_posting_id, question, answer, finished_at) "
+        "VALUES (:person, :posting, :tag, jsonb_build_array(CAST(:tag AS text)), now())"
+    ),
     "interviews": "INSERT INTO interviews (person_id, thread_id) VALUES (:person, :tag)",
     "checkpoints": (
         "INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint) VALUES (:tag, 'a', '{}')"

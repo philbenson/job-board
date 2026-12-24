@@ -8,10 +8,13 @@ import {
   HUNDRED_RATINGS_USD,
   INTERVIEW,
   INTERVIEW_USD,
+  LONGEST_QUESTION_USD,
   PRICED_MODEL,
   PRICES,
   PRICES_READ,
   PRICING_PAGE,
+  QUESTION_CENTS,
+  QUESTIONS,
   SCORING,
   TOOL_TOKENS,
 } from './keyCosts.ts'
@@ -55,6 +58,24 @@ describe('what a key is billed, as the page shows it', () => {
     expect(INTERVIEW_USD).toBe(Math.round(bill))
   })
 
+  it('gives a question up to the next five cents, and the longest to the nearest dollar', () => {
+    const bill = ({ requests, readCharacters, replyTokens }: typeof QUESTIONS.usual): number => {
+      const kept = TOOL_TOKENS + tokens(QUESTIONS.instructionCharacters)
+      let sum = 0
+      for (let before = 0; before < requests; before += 1) {
+        // All that is read is read after the first request.
+        const read = before === 0 ? 0 : tokens(readCharacters)
+        sum += dollars(kept, before === 0 ? PRICES.cacheWrite : PRICES.cacheRead)
+        sum += dollars(read + before * replyTokens, PRICES.input)
+        sum += dollars(replyTokens, PRICES.output)
+      }
+      return sum
+    }
+
+    expect(QUESTION_CENTS).toBe(Math.ceil((bill(QUESTIONS.usual) * 100) / 5) * 5)
+    expect(LONGEST_QUESTION_USD).toBe(Math.round(bill(QUESTIONS.longest)))
+  })
+
   it('gives a day up to the next five dollars, nothing read back and everything at its longest', () => {
     const kept = tokens(SCORING.instructionCharacters + SCORING.longestProfileCharacters)
     const bill =
@@ -82,8 +103,13 @@ describe("the page's copies of what the backend sends", () => {
     ['DAILY_LIMIT', 'scoring/daily_limit.py', String(SCORING.postingsADay)],
     ['BATCH_SIZE', 'scoring/batch.py', String(SCORING.postingsARun)],
     ['MAX_TOKENS', 'scoring/model.py', String(SCORING.longestReplyTokens)],
+    ['QUESTIONS_A_DAY', 'questions/limits.py', String(QUESTIONS.aDay)],
+    ['MODEL_CALLS', 'questions/limits.py', String(QUESTIONS.longest.requests)],
+    ['MAX_TEXT_READ', 'questions/limits.py', String(QUESTIONS.longest.readCharacters)],
+    ['MAX_TOKENS', 'questions/model.py', String(QUESTIONS.longest.replyTokens)],
   ])('hold %s to its value in %s', (name, file, copy) => {
-    expect(new RegExp(`^${name} = (\\S+)`, 'm').exec(backend(file))?.[1]).toBe(copy)
+    const value = new RegExp(`^${name} = (\\S+)`, 'm').exec(backend(file))?.[1]
+    expect(value?.replaceAll('_', '')).toBe(copy)
   })
 })
 

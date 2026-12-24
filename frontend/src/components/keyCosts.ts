@@ -11,8 +11,9 @@
  * follow.
  *
  * Held to the backend's own by keyCosts.test.ts: the model, the postings in a
- * day, the postings in a run, the longest reply to a rating, and the prices with
- * their address and date, which the backend works out what was spent from.
+ * day, the postings in a run, the longest reply to a rating, the questions in a
+ * day and all that one may take, and the prices with their address and date,
+ * which the backend works out what was spent from.
  * Nothing holds the counts of characters: they were measured by hand on December
  * 24, 2026, so a longer prompt or a wider limit on a profile leaves them behind.
  */
@@ -23,7 +24,7 @@ export const PRICING_PAGE = 'https://platform.claude.com/docs/en/about-claude/pr
 /** The date PRICES were read there, as the page shows it. */
 export const PRICES_READ = 'December 24, 2026'
 
-/** The model that rates postings and holds the interview, by the name the page shows. */
+/** The model that rates, interviews and answers questions, by the name the page shows. */
 export const PRICED_MODEL = 'Claude Opus 5.5'
 
 /** US dollars for a million tokens. What the model thinks is billed as output. */
@@ -42,8 +43,8 @@ export const PRICES = {
  */
 export const CHARACTERS_A_TOKEN = 2.7
 
-// Anthropic adds this to a request that carries tools: the interview's do, and a
-// rating's do not.
+// Anthropic adds this to a request that carries tools: the interview's and a
+// question's do, and a rating's do not.
 export const TOOL_TOKENS = 286
 
 export const SCORING = {
@@ -74,6 +75,16 @@ export const INTERVIEW = {
   answerCharacters: 4_000,
   modelCalls: 30,
   replyTokens: 500,
+}
+
+export const QUESTIONS = {
+  aDay: 20,
+  // The instructions and the tools that look at the leads.
+  instructionCharacters: 6_401,
+  // Guesses: a full list of leads, and short replies.
+  usual: { requests: 3, readCharacters: 12_000, replyTokens: 400 },
+  // All that one may take.
+  longest: { requests: 6, readCharacters: 60_000, replyTokens: 3_000 },
 }
 
 function bill(tokens: Record<keyof typeof PRICES, number>): number {
@@ -121,6 +132,19 @@ function oneInterview(): number {
   })
 }
 
+// All that is read is counted as read at once, after the first request. Each later
+// one sends it again, and the replies before it, at the full price.
+function oneQuestion({ requests, readCharacters, replyTokens }: typeof QUESTIONS.usual): number {
+  const kept = TOOL_TOKENS + tokensOf(QUESTIONS.instructionCharacters)
+  const later = requests - 1
+  return bill({
+    input: later * (tokensOf(readCharacters) + (requests / 2) * replyTokens),
+    cacheWrite: kept,
+    cacheRead: later * kept,
+    output: requests * replyTokens,
+  })
+}
+
 // English at its longest everywhere, and nothing kept from one posting to the
 // next. A day can still cost more: a request that got no answer is outside the
 // 100 and may be billed, and other languages take more tokens.
@@ -135,12 +159,15 @@ function fullLengthDay(): number {
 }
 
 /**
- * The figures shown, in whole US dollars: the first two to the nearest one, a
- * day with everything at its longest up to the next five, so that none of them
- * looks exact. None is a ceiling: only a limit set at Anthropic is one.
+ * The figures shown, in whole US dollars to the nearest one, but for most
+ * questions, which are in cents up to the next five, and a day with everything at
+ * its longest, up to the next five dollars, so that none of them looks exact.
+ * None is a ceiling: only a limit set at Anthropic is one.
  */
 export const HUNDRED_RATINGS_USD = Math.round(hundredRatings())
 export const INTERVIEW_USD = Math.round(oneInterview())
+export const QUESTION_CENTS = Math.ceil(oneQuestion(QUESTIONS.usual) * 20) * 5
+export const LONGEST_QUESTION_USD = Math.round(oneQuestion(QUESTIONS.longest))
 export const FULL_LENGTH_DAY_USD = Math.ceil(fullLengthDay() / 5) * 5
 
 /** A monthly limit to start with, and the days of 100 ratings it pays for. */

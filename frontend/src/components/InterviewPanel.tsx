@@ -20,14 +20,11 @@ import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
 import { FAILURE_SENTENCES } from './interviewFailures.ts'
-
-// How long after a read answers the next one goes, while a turn runs.
-const POLL_INTERVAL_MS = 2_000
+import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
 const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
 const TAKING_TURN = 'The interviewer is taking its turn…'
-const LOST_TOUCH = 'Lost touch with the service; still trying'
 const REPLIED = 'The interviewer replied.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
 const NOT_SENT = 'Could not send your answer. Try again.'
@@ -78,10 +75,8 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * The onboarding interview: before a start, what it does and what it still
  * needs; once started, the conversation so far, the box to answer the
  * question it waits on, how many model calls it has used, and how it ended.
- * Reads the interview on mount, and while a turn runs reads it again two
- * seconds after each read answers, one read at a time, none while the page is
- * hidden and one at once when it shows again, a newer read aborting the one
- * in flight, as the leads panel does. Every conflict and every "no interview"
+ * Reads the interview on mount, and again as `usePoll` does while a turn runs.
+ * Every conflict and every "no interview"
  * reads it again, the backend's sentence staying in the alert line; after a
  * refused answer or a request that failed it is read only if a change came
  * while the request was out. `changes` counts the page's changes to the key
@@ -247,65 +242,25 @@ export function InterviewPanel({
 
   const running = shown.kind === 'interview' && shown.interview.status === 'running'
 
-  useEffect(() => {
-    if (!running) {
-      return
+  usePoll(running, async (signal) => {
+    const got = await withToken(
+      getToken,
+      INTERVIEW_TIMEOUT_MS,
+      signal,
+      fetchInterview,
+      'unavailable',
+    )
+    // Replaced by a newer read, or the poll has stopped.
+    if (got === 'aborted') {
+      return false
     }
-    let controller: AbortController | undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    function read(): void {
-      clearTimeout(timer)
-      timer = undefined
-      controller?.abort()
-      const current = new AbortController()
-      controller = current
-      void withToken(
-        getToken,
-        INTERVIEW_TIMEOUT_MS,
-        current.signal,
-        fetchInterview,
-        'unavailable',
-      ).then((got) => {
-        // Replaced by a newer read, or the poll has stopped.
-        if (got === 'aborted') {
-          return
-        }
-        if (got === 'unavailable') {
-          setLostTouch(true)
-        } else {
-          show(got.interview, true)
-        }
-        // A turn no longer running ends the poll as this effect is cleaned up.
-        if (got === 'unavailable' || got.interview.status === 'running') {
-          readLater()
-        }
-      })
+    if (got === 'unavailable') {
+      setLostTouch(true)
+      return true
     }
-
-    function readLater(): void {
-      if (document.visibilityState === 'visible') {
-        timer = setTimeout(read, POLL_INTERVAL_MS)
-      }
-    }
-
-    function readWhenVisible(): void {
-      if (document.visibilityState === 'visible') {
-        read()
-      } else {
-        clearTimeout(timer)
-        timer = undefined
-      }
-    }
-
-    readLater()
-    document.addEventListener('visibilitychange', readWhenVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
-      clearTimeout(timer)
-      controller?.abort()
-    }
-  }, [running, getToken, show])
+    show(got.interview, true)
+    return got.interview.status === 'running'
+  })
 
   // A request the person makes answers with the interview as it now is, so a
   // read for a change still out would show it as it was: the request drops it

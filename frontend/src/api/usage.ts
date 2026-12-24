@@ -1,5 +1,5 @@
 import { askWithin } from './askWithin.ts'
-import { type Check, fieldsOf, isDay, isText, orNull, wholeFrom } from './checks.ts'
+import { type Check, isDay, isText, orNull, passes, wholeFrom } from './checks.ts'
 import type { paths } from './schema.ts'
 
 /** What the person's key was used for lately, as the backend answers it. */
@@ -17,7 +17,11 @@ export type UsageRead = { kind: 'loaded'; usage: UsageBody } | 'unavailable' | '
 export const USAGE_TIMEOUT_MS = 5_000
 
 // Keyed by purpose, so one the backend adds fails the type check here.
-const PURPOSES: Record<Purpose, true> = { scoring: true, interview: true }
+const PURPOSES: Record<Purpose, true> = {
+  scoring: true,
+  interview: true,
+  questions: true,
+}
 
 const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
 
@@ -68,12 +72,4 @@ export function fetchUsage(token: string, signal?: AbortSignal): Promise<UsageRe
 
 function isUsage(body: unknown): body is UsageBody {
   return passes(body, USAGE_FIELDS)
-}
-
-function passes<Name extends string>(value: unknown, checks: Record<Name, Check>): boolean {
-  const fields = fieldsOf<Record<Name, unknown>>(value)
-  return (
-    fields !== null &&
-    Object.entries<Check>(checks).every(([name, check]) => check(fields[name as Name]))
-  )
 }
