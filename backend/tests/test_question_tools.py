@@ -15,7 +15,9 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.database import make_engine, make_sessionmaker
+from job_board.questions import tools
 from job_board.questions.limits import MAX_TEXT_READ
+from job_board.questions.prompt import found_block
 from job_board.questions.tools import NO_MORE, NO_SUCH_LEAD, TOOLS, Reading, reading
 
 type Sessions = async_sessionmaker[AsyncSession]
@@ -357,6 +359,30 @@ async def test_no_tag_in_a_posting_closes_the_block_it_is_in(
     assert data.count("&lt;") == 6  # the title twice, in the lead and in the posting's text
     assert f"&lt;{WIDE[1:]}" in data
     assert {"<", WIDE[0]} & set(data) == set()
+
+
+async def test_a_long_list_is_cut_to_what_fits_without_being_written_for_each_item_taken_off(
+    planted: Planted, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = planted.person()
+    for index in range(12):
+        # Longer once it is written, which the cut has to allow for.
+        planted.score(reader, planted.posting(title=f"Engineer {index}" + "</found>" * 20))
+    whole = await asked(Reading(sessions, reader.id), "find_leads")
+    written: list[int] = []
+
+    def counted(data: str) -> str:
+        written.append(len(data))
+        return found_block(data)
+
+    monkeypatch.setattr(tools, "found_block", counted)
+    run = Reading(sessions, reader.id)
+    run.left = len(whole) // 3
+    found = await given(run, "find_leads")
+
+    assert (found["total"], found["given"], len(found["leads"])) == (12, 3, 3)
+    assert run.left < len(whole) / 12  # one more would not have fitted
+    assert len(written) <= 2
 
 
 @pytest.mark.parametrize("gap", ESCAPED_IN_JSON, ids=ascii)

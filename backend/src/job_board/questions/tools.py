@@ -39,7 +39,7 @@ from job_board.models import Posting, PostingForm
 from job_board.profiles import profile_of
 from job_board.questions.answer import NamedLead, named_lead
 from job_board.questions.limits import MAX_TEXT_READ
-from job_board.questions.prompt import found_block, job_block
+from job_board.questions.prompt import as_data, found_block, job_block
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.selection import whole_postings
 from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
@@ -103,6 +103,10 @@ class ReadProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _written(data: Any) -> str:
+    return json.dumps(data, ensure_ascii=False)
+
+
 @dataclass(frozen=True)
 class _Found:
     """What a tool gives, before it is known how much of it still fits."""
@@ -112,13 +116,31 @@ class _Found:
     # The key of the list in ``whole`` that may be given in part, one item for each lead named.
     listed: str | None = None
 
+    def within(self, most: int) -> _Found | None:
+        """The same with no more of its items than ``most`` characters hold, or None for none.
+
+        Each item is measured alone and as it is sent, and only until one does not fit,
+        so that a long list is not written out whole to learn how little of it does.
+        """
+        if self.listed is None:
+            return self
+        for index, item in enumerate(self.whole[self.listed]):
+            most -= len(as_data(_written(item)))
+            if most < 0:
+                return self._first(index)
+        return self
+
     def shorter(self) -> _Found | None:
-        """The same with one item fewer, saying how many it holds, or None with none to spare."""
-        if self.listed is None or len(self.named) < 2:
+        """The same with one item fewer, or None with none to spare."""
+        return self._first(len(self.named) - 1)
+
+    def _first(self, count: int) -> _Found | None:
+        """The same with its first ``count`` items, saying how many they are, or None for none."""
+        if self.listed is None or count < 1:
             return None
-        items = self.whole[self.listed][:-1]
+        items = self.whole[self.listed][:count]
         return _Found(
-            {**self.whole, "given": len(items), self.listed: items}, self.named[:-1], self.listed
+            {**self.whole, "given": count, self.listed: items}, self.named[:count], self.listed
         )
 
 
@@ -324,9 +346,9 @@ class Reading:
 
     def _give(self, found: _Found, as_block: Callable[[str], str]) -> str | None:
         """What of it fits in what is left to give, or None, after which nothing more is given."""
-        part: _Found | None = found
-        while part is not None:
-            block = as_block(json.dumps(part.whole, ensure_ascii=False))
+        part = found.within(self.left)
+        while part is not None:  # again only when what stands around the items is over
+            block = as_block(_written(part.whole))
             if len(block) <= self.left:
                 self.left -= len(block)
                 self.given |= {lead.posting_id: lead for lead in part.named}
