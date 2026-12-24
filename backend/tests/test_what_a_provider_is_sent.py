@@ -1,0 +1,161 @@
+"""Every request the service makes of a provider, whole, held to the file beside this one.
+
+Each use asks through the code the service runs, and its real client answers to
+a local server or a fake transport. A request is held to the last character of
+its body, the order of its fields included, since a prompt that has changed is
+not read from the provider's cache; and to every header, but for the values that
+say which computer sent it.
+
+A change meant to alter what is sent rewrites the file, to be read in the diff:
+``WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py``.
+"""
+
+import json
+import os
+from collections.abc import AsyncIterator, Iterable, Mapping
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import anthropic
+import httpx2
+import pytest
+from canned_anthropic import CannedAnthropic, Reply, canned_anthropic, message, rating
+from canned_tool_use import tool_use
+from profile_requests import Someone
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from test_interview_routes import (
+    Service,
+    answer,
+    interview_service,
+    save_key,
+    save_resume_text,
+    signed_up,
+    start,
+)
+from test_scoring_batch import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
+from with_anthropic import (
+    anthropic_chooser,
+    anthropic_interviewer,
+    anthropic_model,
+    check_with_anthropic,
+)
+
+from job_board.database import make_sessionmaker
+from job_board.evaluation.people import PEOPLE
+from job_board.interview.routes import interview_model_factory
+from job_board.model_key.sealing import seal
+from job_board.scoring.batch import score_person
+
+HELD = Path(__file__).with_name("what_anthropic_is_sent.json")
+KEY = "an invented key"
+# What tells one computer, or one run on it, from another.
+THIS_COMPUTER = {
+    "host",
+    "user-agent",
+    "x-stainless-arch",
+    "x-stainless-os",
+    "x-stainless-package-version",
+    "x-stainless-runtime",
+    "x-stainless-runtime-version",
+}
+PACE = {"leads_per_day": 10, "brief_from_score": None}
+
+
+def shown(where: str, headers: Mapping[str, str], body: object) -> dict[str, Any]:
+    kept = {name.lower(): value for name, value in headers.items()}
+    return {
+        "to": where,
+        "headers": {
+            name: "(this computer's)" if name in THIS_COMPUTER else kept[name]
+            for name in sorted(kept)
+        },
+        "body": body,
+    }
+
+
+def received(server: CannedAnthropic) -> list[dict[str, Any]]:
+    return [shown(f"POST {each.path}", each.headers, each.body) for each in server.received]
+
+
+def held_to_the_file(use: str, sent: Iterable[dict[str, Any]]) -> None:
+    held = json.loads(HELD.read_text()) if HELD.exists() else {}
+    if os.environ.get("WRITE_WHAT_IS_SENT") == "1":
+        held[use] = list(sent)
+        HELD.write_text(json.dumps(dict(sorted(held.items())), indent=2) + "\n")
+        return
+    # As text, which holds the order of a body's fields where two dictionaries would not.
+    assert json.dumps(list(sent), indent=2) == json.dumps(held[use], indent=2)
+
+
+@pytest.fixture
+async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(module_database_url)
+    yield engine
+    await engine.dispose()
+
+
+async def test_the_scoring(engine: AsyncEngine) -> None:
+    person = await add_person(engine, WHOLE_PROFILE, key=KEY)
+    await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior")
+    await add_posting(engine, title="Platform Lead", company=None, content=None)
+    with canned_anthropic(rating(4, "A close match."), keeps_open=True) as server:
+        result = await score_person(
+            engine,
+            make_sessionmaker(engine),
+            person,
+            service_key=SERVICE_KEY,
+            model_factory=partial(anthropic_model, base_url=server.url),
+        )
+    assert (result.end, result.rated) == ("finished", 2)
+    held_to_the_file("scoring", received(server))
+
+
+async def interviewed(service: Service, who: Someone, *replies: Reply) -> CannedAnthropic:
+    """The requests of an interview whose first question is answered once."""
+    with canned_anthropic(*replies, keeps_open=True) as server:
+        factory = partial(anthropic_interviewer, base_url=server.url)
+        service.app.dependency_overrides[interview_model_factory] = lambda: factory
+        assert (await start(service, who)).status_code == 202
+        await service.settled()
+        assert (await answer(service, who, "Ten leads a day.")).status_code == 202
+        await service.settled()
+    return server
+
+
+async def test_the_interview(module_database_url: str) -> None:
+    for who in signed_up(module_database_url):
+        save_key(who, sealed=seal(KEY, who.person_id(), "anthropic", service_key=SERVICE_KEY))
+        save_resume_text(who)
+        async with interview_service(module_database_url) as service:
+            server = await interviewed(
+                service,
+                who,
+                message("How many leads a day?"),
+                tool_use("save_pace", PACE),
+                message("Saved. Where will you work?"),
+            )
+        assert len(server.received) == 3
+        held_to_the_file("interview", received(server))
+
+
+async def test_the_evaluations_choice_of_an_answer() -> None:
+    with canned_anthropic(message('{"topic": "pay"}'), keeps_open=True) as server:
+        choose = anthropic_chooser(KEY, base_url=server.url)
+        assert await choose("What would you take?", PEOPLE[0].answers) == "pay"
+    held_to_the_file("evaluation's chooser", received(server))
+
+
+async def test_the_check_of_a_key_tried_again_once() -> None:
+    requests: list[httpx2.Request] = []
+
+    async def overloaded(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(529, headers={"retry-after-ms": "1"})  # so the retry waits for none
+
+    client = anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(overloaded))
+    assert await check_with_anthropic(KEY, http_client=client) == "unavailable"
+    sent = [
+        shown(f"{each.method} {each.url}", each.headers, each.read().decode()) for each in requests
+    ]
+    held_to_the_file("key check", sent)
