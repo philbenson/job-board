@@ -88,8 +88,9 @@ export async function readMarks(
 /**
  * Marks a lead as applied for or passed on. The job may hold a mark already,
  * made from another board's posting, and that mark is then the answer. A
- * refusal comes back with its sentence; anything else is "unavailable". Never
- * rejects; the caller sets the time limit.
+ * refusal comes back with its sentence; anything else is "unavailable", and the
+ * mark may have been made all the same. Never rejects; the caller sets the
+ * time limit.
  */
 export async function markLead(
   token: string,
@@ -122,8 +123,8 @@ export async function markLead(
  * Takes back one of the person's marks; "undone" also when it had already
  * gone, as after an undo in another tab. `losing` is how many updates the
  * person was told would go with it: the service refuses to lose more, but does
- * not notice one swapped for another since. Never rejects; the caller sets the
- * time limit.
+ * not notice one swapped for another since. After "unavailable" the mark may
+ * have gone all the same. Never rejects; the caller sets the time limit.
  */
 export async function undoMark(
   token: string,
@@ -155,7 +156,7 @@ export async function undoMark(
   }
 }
 
-function isMark(body: unknown): body is Mark {
+export function isMark(body: unknown): body is Mark {
   const fields = fieldsOf<Mark>(body)
   return (
     fields !== null &&

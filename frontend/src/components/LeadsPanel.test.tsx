@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, markWith, undoneAnswer, undoRefused } from '../test/markAnswers.ts'
+import {
+  marksAnswer,
+  markWith,
+  standingAnswer,
+  undoneAnswer,
+  undoRefused,
+  updateWith,
+} from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -835,7 +842,15 @@ describe('marking a lead', () => {
     const user = userEvent.setup()
     const onMarked = vi.fn()
     const down = () => marksAnswer(500, { detail: 'down' })
-    marksService(down, () => marked({ kind: 'passed' }), down, undoneAnswer)
+    const passed = markWith({ lead: PLATFORM_LEAD, kind: 'passed', reason: 'Too junior.' })
+    const { asked } = marksService(
+      down,
+      () => standingAnswer(),
+      () => marksAnswer(200, passed),
+      down,
+      () => standingAnswer({ mark: passed }),
+      undoneAnswer,
+    )
     render(<LeadsPanel onMarked={onMarked} />)
     await shownLeads()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
@@ -843,18 +858,19 @@ describe('marking a lead', () => {
     await settle()
 
     const [first] = await shownLeads()
-    expect(first).toHaveTextContent('Could not save that. Try again.')
-    expect(screen.getAllByText(/Could not save/)).toHaveLength(1)
+    expect(first).toHaveTextContent('That is not saved yet. Try again.')
+    expect(screen.getAllByText(/not saved yet/)).toHaveLength(1)
+    expect(asked[1]).toEqual({ method: 'GET', url: '/api/leads/7/standing', body: null })
     expect(screen.getByRole('textbox', WHY)).toHaveValue('Too junior.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(onMarked).not.toHaveBeenCalled()
 
     await user.click(button(`Pass on ${ON_PLATFORM}`))
     await settle()
-    expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument()
     await user.click(button(`Undo passing on ${ON_PLATFORM}`))
     await settle()
-    expect(screen.getByText('Could not undo that. Try again.')).toBeInTheDocument()
+    expect(screen.getByText('That is not undone yet. Try again.')).toBeInTheDocument()
     expect(screen.getByText(PASSED)).toBeInTheDocument()
 
     await user.click(button(`Undo passing on ${ON_PLATFORM}`))
@@ -862,6 +878,171 @@ describe('marking a lead', () => {
     expect(screen.queryByText(PASSED)).not.toBeInTheDocument()
     await user.click(button(`Pass on ${ON_PLATFORM}`))
     expect(screen.getByRole('textbox', WHY)).toHaveValue('')
+  })
+
+  it('shows a mark and an undo that were made though their answers were lost, as any other', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const lost = () => Promise.reject(new TypeError('the answer was lost'))
+    const standing = laterAnswer()
+    const { asked } = marksService(
+      lost,
+      () => standing.reply,
+      lost,
+      () => standingAnswer(),
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    // Nothing is said, and nothing else can be sent, until it is known.
+    expect(asked).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    expect(button('I applied to Staff Engineer, example-board')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    standing.send(standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD }) }))
+    await settle()
+    expect(screen.getByText(APPLIED)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+    expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the other mark the job has by then, says so beside the lead, and has the page read the marks', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind: 'passed' }) }),
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(PASSED)
+    expect(first).toHaveTextContent('That was not saved: you already passed on this job.')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(button(`Undo passing on ${ON_PLATFORM}`)).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['as the service keeps it', 'Zoë’s old team.', true],
+    ['with none', null, false],
+    ['with another', 'Too junior.', false],
+  ])('takes a pass that stands %s for the one it sent only if it holds the reason', async (_, kept, saved) => {
+    const user = userEvent.setup()
+    marksService(
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind: 'passed', reason: kept }) }),
+    )
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    // The e and its two dots typed as two characters, which the service joins.
+    await user.type(screen.getByRole('textbox', WHY), ' Zoe\u0308’s old team. ')
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(saved ? PASSED : 'That is not saved yet. Try again.')
+  })
+
+  it('gives the change five seconds to answer, and then how the lead stands as long again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const { asked } = marksService()
+      render(<LeadsPanel />)
+      await shownLeads()
+      await user.click(button(`I applied to ${ON_PLATFORM}`))
+      expect(asked).toHaveLength(1)
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000))
+      expect(asked).toHaveLength(2)
+      expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000))
+      expect(asked).toHaveLength(2)
+      const [first] = await shownLeads()
+      expect(first).toHaveTextContent(
+        'We could not tell whether that was saved. Try again: it is safe to press twice.',
+      )
+      expect(button(`I applied to ${ON_PLATFORM}`)).toHaveAttribute('aria-disabled', 'false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says a mark is not saved yet, and asks nothing, when the session gave no token to send it with', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService()
+    render(<LeadsPanel />)
+    await shownLeads()
+    clerk.getToken.mockResolvedValueOnce(null)
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(screen.getByText('That is not saved yet. Try again.')).toBeInTheDocument()
+    expect(asked).toEqual([])
+  })
+
+  it('keeps a mark whose undo failed and has updates by then, as when the undo is refused', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(
+      () => marked(),
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, updates: [updateWith()] }) }),
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent('This application has 1 update, which would go with it.')
+    expect(first).toHaveTextContent(APPLIED)
+    expect(onMarked).toHaveBeenCalledTimes(2)
+  })
+
+  it('lands nothing when the panel goes while it reads how the lead stands', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const standing = laterAnswer()
+    const { asked } = marksService(
+      () => marksAnswer(500, { detail: 'down' }),
+      () => standing.reply,
+    )
+    const { unmount } = render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    expect(asked).toHaveLength(2)
+
+    unmount()
+    standing.send(standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD }) }))
+    await settle()
+
+    expect(onMarked).not.toHaveBeenCalled()
   })
 
   it('keeps a mark whose undo would lose updates, says so beside the lead, and has the page read the marks', async () => {
@@ -980,7 +1161,7 @@ describe('starring a lead', () => {
       if (url === '/api/leads/search') {
         return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STARRED)))()
       }
-      asked.push(`${init?.method} ${url}`)
+      asked.push(`${init?.method ?? 'GET'} ${url}`)
       return (replies.shift() ?? (() => new Promise<Response>(() => {})))()
     })
     return { asked, lists }
@@ -1085,7 +1266,7 @@ describe('starring a lead', () => {
 
   it('says beside the lead that a star was not saved, shows it as it was, and lets it be tried again', async () => {
     const user = userEvent.setup()
-    starsService(down, done)
+    starsService(down, () => standingAnswer(), done)
     render(<LeadsPanel />)
     await shownLeads()
 
@@ -1093,15 +1274,32 @@ describe('starring a lead', () => {
     await settle()
 
     const [first, second] = await shownLeads()
-    expect(first).toHaveTextContent('Could not save that. Try again.')
-    expect(second).not.toHaveTextContent('Could not save that.')
+    expect(first).toHaveTextContent('That is not saved yet. Try again.')
+    expect(second).not.toHaveTextContent('not saved yet')
     expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     await user.click(star(STAR_PLATFORM))
     await settle()
-    expect(screen.queryByText(/Could not save/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument()
     expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it.each([
+    ['given', STAR_PLATFORM, true, 'Starred. It moves up when the list next loads.'],
+    ['taken away', STAR_STAFF, false, 'Star removed'],
+  ])('shows a star %s though its answer was lost', async (_, name, starred, said) => {
+    const user = userEvent.setup()
+    const { asked } = starsService(down, () => standingAnswer({ starred }))
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(star(name))
+    await settle()
+
+    expect(asked[1]).toMatch(/^GET \/api\/leads\/[78]\/standing$/)
+    expect(star(name)).toHaveAttribute('aria-pressed', String(starred))
+    expect(screen.getByRole('status')).toHaveTextContent(said)
   })
 
   it('keeps the star given to a lead that is then marked and the mark undone', async () => {

@@ -2,8 +2,9 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../api/leads.ts'
+import type { Mark } from '../api/marks.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
-import { marksAnswer, markWith } from '../test/markAnswers.ts'
+import { marksAnswer, markWith, standingAnswer } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -24,15 +25,18 @@ type Asked = LeadQuery & { offset: number }
  * The search route over `leads`, two to a page, which finds by the company
  * alone, turns the list about for any order but the best first, and puts the
  * starred leads first; the marks route, which takes the lead marked off them;
- * and the stars route. `fail` answers the next request a 500, `lose` has the
- * next star changed but its answer lost, and `hold` keeps the next search
- * waiting until the function it gives is called, as `holdChange` does the
- * answer to the next star or mark.
+ * the stars route; and how a lead stands after those. `fail` answers the next
+ * request a 500, `lose` has the next star or mark made but its answer lost,
+ * `loseStanding` answers the next read of how a lead stands a 500, and `hold`
+ * keeps the next search waiting until the function it gives is called, as
+ * `holdChange` does the answer to the next star or mark.
  */
 function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
   let losing = false
+  let losingStanding = false
+  const marks = new Map<number, Mark>()
   let holding: Promise<void> | null = null
   let holdingChange: Promise<void> | null = null
   const late = async (answer: Response): Promise<Response> => {
@@ -41,8 +45,23 @@ function service(leads: ListedLead[]) {
     await wait
     return answer
   }
+  const lostIfLosing = (): void => {
+    if (losing) {
+      losing = false
+      throw new TypeError('the answer was lost')
+    }
+  }
   const asked: Asked[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/standing')) {
+      const id = Number(url.split('/').at(-2))
+      const lost = losingStanding
+      losingStanding = false
+      const starred = kept.some((lead) => lead.posting_id === id && lead.starred)
+      return lost
+        ? new Response('{"detail": "down"}', { status: 500 })
+        : standingAnswer({ mark: marks.get(id) ?? null, starred })
+    }
     const fails = failing
     failing = false
     if (url.startsWith('/api/stars/')) {
@@ -52,10 +71,7 @@ function service(leads: ListedLead[]) {
       const id = Number(url.split('/').at(-1))
       const starred = init?.method === 'PUT'
       kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
-      if (losing) {
-        losing = false
-        throw new TypeError('the answer was lost')
-      }
+      lostIfLosing()
       return late(new Response(null, { status: 204 }))
     }
     if (init?.method === 'PUT') {
@@ -65,7 +81,10 @@ function service(leads: ListedLead[]) {
       const id = Number(url.split('/').at(-1))
       const lead = kept.find(({ posting_id }) => posting_id === id)
       kept = kept.filter((other) => other !== lead)
-      return late(await marksAnswer(200, markWith({ lead })))
+      const mark = markWith({ lead })
+      marks.set(id, mark)
+      lostIfLosing()
+      return late(await marksAnswer(200, mark))
     }
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
@@ -96,6 +115,9 @@ function service(leads: ListedLead[]) {
     },
     lose: () => {
       losing = true
+    },
+    loseStanding: () => {
+      losingStanding = true
     },
     hold: () => {
       const { wait, go } = gate()
@@ -463,7 +485,7 @@ describe('finding a lead', () => {
     api.fail()
     await user.click(screen.getByRole('button', { name: /^I applied to Job 1,/ }))
     await settle()
-    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByText('That is not saved yet. Try again.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
@@ -573,7 +595,7 @@ describe('starring a lead while more are to be read', () => {
 
     await user.click(star('Job 5, Ottermere Example'))
     await settle()
-    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Star removed')
     await user.click(more())
     await settle()
 
@@ -658,8 +680,35 @@ describe('a list that loads after a lead was starred', () => {
   })
 })
 
+describe('a change of which nothing is known, its answer lost and how the lead stands not read', () => {
+  const UNSURE = 'We could not tell whether that was saved. Try again: it is safe to press twice.'
+  const applied = () =>
+    screen.getByRole('button', { name: 'I applied to Job 5, Ottermere Example, Remote' })
+
+  it.each([
+    ['a mark', applied, ['Job 4', 'Job 3', 'Job 2', 'Job 1']],
+    // It stays among the leads, further down than the pages that are read.
+    ['a star', () => star('Job 5, Ottermere Example'), ['Job 4', 'Job 3', 'Job 2', 'Job 1']],
+  ])('says so after %s, and reads the whole list again on Show more, so none is missed', async (_, button, all) => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    api.lose()
+    api.loseStanding()
+
+    await user.click(button())
+    await settle()
+    expect(screen.getByText(UNSURE)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+
+    await user.click(more())
+    await settle()
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 0, 2])
+    expect(titles()).toEqual(all)
+  })
+})
+
 describe('a change answered after another list loaded', () => {
-  const NOT_SAVED = 'Could not save that. Try again.'
+  const NOT_SAVED = 'That is not saved yet. Try again.'
   const JOB_1_NOT_SAVED = `Job 1, Ottermere Example, Remote: ${NOT_SAVED}`
   const applied = () =>
     screen.getByRole('button', { name: 'I applied to Job 1, Ottermere Example, Remote' })
@@ -692,8 +741,10 @@ describe('a change answered after another list loaded', () => {
     api.fail()
     const answerChange = api.holdChange()
     await user.click(applied())
-    const answerSearch = api.hold()
+    api.hold()
     await user.type(company(), 'Harbour{Enter}')
+    // The change may still be made, so the search is asked again after it.
+    const answerSearch = api.hold()
     answerChange()
     await settle()
     expect(titles()).toEqual(['Job 1', 'Job 2'])

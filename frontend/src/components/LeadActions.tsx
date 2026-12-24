@@ -17,8 +17,8 @@ const UNDOING: Record<MarkKind, string> = { applied: 'applying to', passed: 'pas
  * until they press the star again. A lead marked or starred stays where it is,
  * so nothing on a long list moves under the person.
  *
- * `onMark` and `onUndo` resolve to whether the change was made, once the page
- * shows it. The button that asked for it has then left the page, so focus goes
+ * `onMark` and `onUndo` resolve to whether the lead is now marked, or no longer,
+ * once the page shows it. The button that asked for it has then left the page, so focus goes
  * to the first control that took its place, unless the person has moved on.
  * The star's button stays, pressed or not, and focus with it.
  * While any change runs the buttons are held with aria-disabled, which keeps

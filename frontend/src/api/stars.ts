@@ -9,8 +9,9 @@ const STARS_URL = '/api/stars'
 
 /**
  * Stars one of the person's leads, or takes its star away; "saved" also when
- * it already was so, as after the same change in another tab. Never rejects;
- * the caller sets the time limit.
+ * it already was so, as after the same change in another tab. After
+ * "unavailable" it may have changed all the same. Never rejects; the caller
+ * sets the time limit.
  */
 export async function starLead(
   token: string,

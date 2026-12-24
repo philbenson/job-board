@@ -209,15 +209,59 @@ describe('MarksPanel', () => {
     await settle()
 
     const item = undoOf('Job 2').closest('li')
-    expect(item).toHaveTextContent('Could not undo that. Try again.')
-    expect(undoOf('Job 1').closest('li')).not.toHaveTextContent('Could not undo')
+    expect(item).toHaveTextContent('That is not undone yet. Try again.')
+    expect(undoOf('Job 1').closest('li')).not.toHaveTextContent('not undone')
+    expect(api.asked.slice(1)).toEqual(['DELETE /2', 'GET /api/leads/2/standing'])
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(titles()).toEqual(['Job 1', 'Job 2'])
     expect(onUndone).not.toHaveBeenCalled()
 
     await user.click(undoOf('Job 2'))
     await settle()
     expect(titles()).toEqual(['Job 1'])
-    expect(screen.queryByText(/Could not undo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not undone/)).not.toBeInTheDocument()
+  })
+
+  it('lets a job go whose undo was made but its answer lost, as after any undo', async () => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const api = service(numbered(2))
+    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    await screen.findByText('Showing 2 of 2.')
+    api.lose()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(titles()).toEqual(['Job 2'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
+    expect(undoOf('Job 2')).toHaveFocus()
+    expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
+  it('says it could not tell when how the job stands was not answered either, and then reads the whole list for more', async () => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const api = service(numbered(4))
+    render(<MarksPanel kind="applied" onUndone={onUndone} />)
+    await screen.findByText('Showing 2 of 4.')
+    api.lose()
+    api.loseStanding()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(undoOf('Job 1').closest('li')).toHaveTextContent(
+      'We could not tell whether that was undone. Try again: it is safe to press twice.',
+    )
+    expect(undoOf('Job 1')).toHaveFocus()
+    expect(onUndone).not.toHaveBeenCalled()
+
+    // One marked in another tab hides from the total that the other has gone.
+    api.add(job(9))
+    await user.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+    expect(titles()).toEqual(['Job 9', 'Job 2', 'Job 3', 'Job 4'])
   })
 
   it('never shows a list asked for before an undo, which still holds the job', async () => {

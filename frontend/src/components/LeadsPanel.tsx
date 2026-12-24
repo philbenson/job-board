@@ -7,15 +7,14 @@ import {
   type ListedLead,
   readLeads,
 } from '../api/leads.ts'
-import { type Mark, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
-import { starLead } from '../api/stars.ts'
+import type { Mark, MarkToMake } from '../api/marks.ts'
 import { LeadActions } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
-import { useMarking } from './useMarking.ts'
+import { useLeadChanges } from './useLeadChanges.ts'
 import { type PageRefs, usePages } from './usePages.ts'
 
 const LOADING = 'Loading your leads…'
@@ -28,8 +27,6 @@ const UNDONE = 'Undone'
 const STARRED = 'Starred'
 const STARRED_TO_MOVE = 'Starred. It moves up when the list next loads.'
 const UNSTARRED = 'Star removed'
-const NOT_MARKED = 'Could not save that. Try again.'
-const NOT_UNDONE = 'Could not undo that. Try again.'
 
 const NO_MARKS: ReadonlyMap<number, Mark> = new Map()
 const NO_STARS: ReadonlyMap<number, boolean> = new Map()
@@ -79,9 +76,13 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * under way again. `onMarked` is called after each change, and after a mark or
  * an undo the service refused, for the page to have what shows the marks read
  * again. A star given or taken away is the same, but that nothing
- * else on the page shows it, so `onMarked` is not called.
+ * else on the page shows it, so `onMarked` is not called. A change whose answer
+ * was lost is looked up first, by `useLeadChanges`, and then shown as any other
+ * if it was made; if it was not, or that cannot be told, the list on show is
+ * not read on from, since the change may still be made. A mark of the other
+ * kind found so is shown as the lead's, with a sentence that says it.
  *
- * A change that failed is said beside its lead while the list on show holds it,
+ * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
  * load before the change is answered, or after. It is said until the person
  * searches or makes another change.
@@ -134,7 +135,7 @@ export function LeadsPanel({
     EVERY_LEAD,
     listShown,
   )
-  const marking = useMarking()
+  const changing = useLeadChanges()
   const headingId = useId()
 
   function forgetSaid(): void {
@@ -157,9 +158,9 @@ export function LeadsPanel({
   }
 
   // Shown before the next line runs, so the lead's buttons can move focus.
-  function showChange(id: number, mark: Mark | null): void {
+  function showChange(id: number, mark: Mark | null, say: () => void): void {
     flushSync(() => {
-      setStatus(mark === null ? UNDONE : MARKED)
+      say()
       setMarks((made) => {
         const left = new Map(made)
         if (mark === null) {
@@ -175,7 +176,7 @@ export function LeadsPanel({
   }
 
   function startChange(): void {
-    if (!marking.held) {
+    if (!changing.held) {
       setStatus(SAVING)
       setFound(null)
       setProblem(null)
@@ -187,38 +188,51 @@ export function LeadsPanel({
     setProblem({ postingId: lead.posting_id, job: spokenPosting(lead), text })
   }
 
+  // It may have been made though its answer was lost, or be made yet, and then
+  // the list is another, which its total need not tell.
+  function notKnownMade(lead: ListedLead, text: string): void {
+    notChanged(lead, text)
+    changed()
+  }
+
   async function mark(lead: ListedLead, toMake: MarkToMake): Promise<boolean> {
     const id = lead.posting_id
     startChange()
-    const made = await marking.ask((token, signal) =>
-      markLead(token, id, toMake, signal),
-    )
+    const made = await changing.mark(id, toMake)
     if (made === null) {
       return false
     }
-    if (made === 'unavailable') {
-      notChanged(lead, NOT_MARKED)
+    if ('notMade' in made) {
+      notKnownMade(lead, made.notMade)
       return false
+    }
+    if ('marked' in made) {
+      showChange(id, made.marked, () => {
+        notChanged(lead, made.refused)
+      })
+      return true
     }
     if ('refused' in made) {
       notChanged(lead, made.refused)
       onMarked()
       return false
     }
-    showChange(id, made.mark)
+    showChange(id, made.mark, () => {
+      setStatus(MARKED)
+    })
     return true
   }
 
   // The mark may name another board's posting of the job than the one shown.
   async function undo(lead: ListedLead, made: Mark): Promise<boolean> {
     startChange()
-    const undone = await marking.ask((token, signal) =>
-      undoMark(token, made.posting_id, signal),
-    )
-    if (undone === 'unavailable') {
-      notChanged(lead, NOT_UNDONE)
-    } else if (undone === 'undone') {
-      showChange(lead.posting_id, null)
+    const undone = await changing.undo(made)
+    if (undone === 'undone') {
+      showChange(lead.posting_id, null, () => {
+        setStatus(UNDONE)
+      })
+    } else if (undone !== null && 'notMade' in undone) {
+      notKnownMade(lead, undone.notMade)
     } else if (undone !== null) {
       // It has updates this list does not show: the marks below do, once read.
       notChanged(lead, undone.refused)
@@ -231,17 +245,14 @@ export function LeadsPanel({
     const id = lead.posting_id
     const listsBefore = listsLoaded.current
     startChange()
-    const saved = await marking.ask((token, signal) => starLead(token, id, starred, signal))
-    if (saved === 'unavailable') {
-      notChanged(lead, NOT_MARKED)
-      // The service may have changed it and only the answer been lost, and then
-      // the order is another, with no change of the total to tell it by.
-      changed()
-    } else if (saved === 'saved') {
+    const saved = await changing.star(id, starred)
+    if (saved === 'saved') {
       const given = listsLoaded.current === listsBefore ? STARRED_TO_MOVE : STARRED
       setStatus(starred ? given : UNSTARRED)
       setStars((before) => new Map(before).set(id, starred))
       changed()
+    } else if (saved !== null) {
+      notKnownMade(lead, saved.notMade)
     }
   }
 
@@ -299,7 +310,7 @@ export function LeadsPanel({
                 lead={lead}
                 mark={marks.get(lead.posting_id)}
                 starred={stars.get(lead.posting_id) ?? lead.starred}
-                held={marking.held}
+                held={changing.held}
                 problem={problem?.postingId === lead.posting_id ? problem.text : ''}
                 onMark={(toMake) => mark(lead, toMake)}
                 onUndo={(made) => undo(lead, made)}
