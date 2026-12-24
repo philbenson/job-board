@@ -423,10 +423,15 @@ async def test_the_last_asked_for_is_told_by_its_number_whatever_became_of_it(
 async def test_a_brief_says_when_the_posting_has_changed_since(
     planted: Planted, sessions: Sessions, reader: Reader, column: str, value: str | None
 ) -> None:
-    job = lead(planted, reader, title="Staff Engineer")
+    job = lead(planted, reader, title="Staff Engineer", says="<p>We ask for Go.</p>")
     await write(sessions, reader, job, "The first.")
-    # Read again by the fetcher, and nothing a brief is written from is another.
-    planted.change(job, last_seen_at=datetime.now(UTC), url="https://boards.example.com/jobs/2")
+    # Read again by the fetcher, laid out anew, and every word a model is sent is as it was.
+    planted.change(
+        job,
+        last_seen_at=datetime.now(UTC),
+        url="https://boards.example.com/jobs/2",
+        content_html='<div class="text">We ask for <b>Go</b>.</div>',
+    )
     unchanged = (await of_job(sessions, reader, job)).brief
     assert unchanged is not None
     assert not unchanged.changed

@@ -5,8 +5,7 @@ run. So the day it was asked for is the day the posting is read at, which the pa
 and an edit made while the model writes is an edit since.
 """
 
-import json
-from dataclasses import astuple, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
 
@@ -27,7 +26,7 @@ from job_board.on_request.taking import left_today, turn_to_ask
 from job_board.profiles import profile_of
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import ChosenPosting, whole_postings
+from job_board.scoring.selection import whole_postings
 from job_board.writings import Document, Writing, finish, standing, write_down
 
 BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
@@ -46,7 +45,6 @@ class AskedBrief(Taken):
     profile: str = field(repr=False)
     skills: str = field(repr=False)  # the lines of the profile that a fit may rest on
     resume: str = field(repr=False)
-    posting_digest: str
 
 
 class WrittenBrief(Brief):
@@ -78,9 +76,13 @@ class BriefOfJob(BaseModel):
     )
 
 
-def _digest(posting: ChosenPosting) -> str:
-    """What tells one reading of a posting from another: everything a model is told of it."""
-    return sha256(json.dumps(astuple(posting)).encode()).hexdigest()
+def _digest(posting: str) -> str:
+    """What tells one reading of a posting from another: the text that a model is sent of it.
+
+    So a change to how a posting is put to the model marks every brief kept by then as one
+    whose posting has changed since.
+    """
+    return sha256(posting.encode()).hexdigest()
 
 
 async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> AskedBrief:
@@ -102,7 +104,6 @@ async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> 
         profile=profile_text(profile),
         skills=skill_lines(profile),
         resume=resume,
-        posting_digest=_digest(posting),
     )
 
 
@@ -110,7 +111,7 @@ async def end_brief(
     sessionmaker: async_sessionmaker[AsyncSession], asked: AskedBrief, brief: Brief
 ) -> bool:
     """Keeps the brief, in the place of the job's last one; False when it had ended already."""
-    content = {**brief.model_dump(mode="json"), "posting_digest": asked.posting_digest}
+    content = {**brief.model_dump(mode="json"), "posting_digest": _digest(asked.posting)}
     return await finish(sessionmaker, BRIEFS, asked.id, asked.person_id, asked.posting_id, content)
 
 
@@ -121,7 +122,7 @@ async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
             **document.content,
             "id": document.id,
             "posting_read_at": document.asked_at,
-            "changed": _digest(now) != document.content["posting_digest"],
+            "changed": _digest(text_to_rate(now)) != document.content["posting_digest"],
         }
     )
 
