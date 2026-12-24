@@ -10,6 +10,10 @@ export function isText(value: unknown): boolean {
   return typeof value === 'string'
 }
 
+export function isYesOrNo(value: unknown): boolean {
+  return typeof value === 'boolean'
+}
+
 /** A date the page can format: text that parses as one. */
 export function isDate(value: unknown): boolean {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value))

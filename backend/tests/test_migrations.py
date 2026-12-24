@@ -23,6 +23,7 @@ HEAD_TABLES = [
     "lead_questions",
     "lead_stars",
     "lead_weights",
+    "lead_writings",
     "left_boards",
     "model_keys",
     "model_usage",
@@ -157,6 +158,36 @@ def test_going_back_drops_the_counts_of_questions_and_keeps_the_others(
     assert kept == ["interview", "scoring"]
 
 
+def test_going_back_drops_the_counts_of_briefs_and_keeps_the_others(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "b7d3f0a6914e")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_2') RETURNING id)"
+                " INSERT INTO model_usage (person_id, day, purpose, model, calls, input_tokens, "
+                "cache_read_tokens, cache_write_tokens, output_tokens) "
+                "SELECT id, '2026-12-01', purpose, 'a-model', 1, 2, 3, 4, 5 "
+                "FROM person, unnest(ARRAY['scoring', 'interview', 'questions', 'briefs']) "
+                "AS purpose"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "c1d8a57e02b4")
+
+    kept = query(
+        database_url,
+        "SELECT purpose FROM model_usage JOIN people ON people.id = person_id "
+        "WHERE clerk_user_id = 'user_2' ORDER BY 1",
+    )
+    assert kept == ["interview", "questions", "scoring"]
+
+
 def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -202,14 +233,20 @@ def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failur
                 "key AS (INSERT INTO model_keys (person_id, provider, sealed_key, last_four, "
                 "checked_at) SELECT id, provider, 'sealed', 'abcd', now() FROM failed), "
                 "interview AS (INSERT INTO interviews (person_id, thread_id, failure) "
-                "SELECT id, provider, failure FROM failed) "
-                "INSERT INTO lead_questions (person_id, question, failure, finished_at) "
-                "SELECT id, provider, failure, now() FROM failed"
+                "SELECT id, provider, failure FROM failed), "
+                "question AS (INSERT INTO lead_questions (person_id, question, failure, "
+                "finished_at) SELECT id, provider, failure, now() FROM failed), "
+                "posting AS (INSERT INTO postings (source, board, external_id, title, url, "
+                "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
+                "'quillfeather', '1', 'Harbour Engineer', 'https://boards.example.com/1', now(), "
+                "now(), now()) RETURNING id) "
+                "INSERT INTO lead_writings (person_id, posting_id, kind, failure, finished_at) "
+                "SELECT failed.id, posting.id, 'brief', failure, now() FROM failed, posting"
             )
         )
     engine.dispose()
 
-    command.downgrade(config, "c1d8a57e02b4")
+    command.downgrade(config, "5e92c4d81f3a")
 
     assert query(database_url, "SELECT provider FROM model_keys") == ["anthropic"]
     kept = ["anthropic key-gone", "google refused", "openai refused"]
@@ -217,3 +254,8 @@ def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failur
     assert query(database_url, interviews) == kept
     questions = "SELECT question || ' ' || failure FROM lead_questions ORDER BY 1"
     assert query(database_url, questions) == kept
+    writings = (
+        "SELECT clerk_user_id || ' ' || failure FROM lead_writings "
+        "JOIN people ON people.id = person_id ORDER BY 1"
+    )
+    assert query(database_url, writings) == kept

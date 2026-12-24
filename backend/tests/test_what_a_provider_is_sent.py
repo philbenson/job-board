@@ -26,6 +26,7 @@ import pytest
 from canned_anthropic import canned_anthropic, message
 from canned_providers import EVERY, Canned
 from canned_server import CannedServer, Reply, canned_server
+from planted_briefs import DRAFT
 from planted_leads import Planted, Reader
 from profile_requests import Someone, run
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -41,12 +42,16 @@ from test_interview_routes import (
 from test_scoring_batch import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
 from with_anthropic import anthropic_chooser
 
+from job_board.briefs.asking import take_brief
+from job_board.briefs.model import brief_model
+from job_board.briefs.runs import write_brief
 from job_board.database import make_sessionmaker
 from job_board.evaluation.people import PEOPLE
 from job_board.interview.model import interview_model
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.check import check_key
 from job_board.model_key.sealing import seal
+from job_board.on_request.runs import RunServices
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.google import GOOGLE
 from job_board.providers.openai import OPENAI
@@ -192,9 +197,35 @@ async def test_a_question_about_a_lead(
             keeps_open=True,
         ) as server:
             factory = partial(question_model, provider, base_url=server.url)
-            await runs.answer_question(runs.QuestionServices(sessions, SERVICE_KEY, factory), asked)
+            await runs.answer_question(RunServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 2
         held_to_the_file("question", received(server), provider=provider.code)
+    planted.remove()
+
+
+@each_provider
+async def test_a_brief_about_a_lead(
+    module_database_url: str, engine: AsyncEngine, canned: Canned
+) -> None:
+    provider = canned.provider
+    sessions = make_sessionmaker(engine)
+    planted = Planted(module_database_url)
+    for who in signed_up(module_database_url):
+        person = who.person_id()
+        sealed = seal(KEY, person, provider.code, service_key=SERVICE_KEY)
+        save_key(who, sealed=sealed, provider=provider.code)
+        save_resume_text(who)
+        profile = json.dumps(WHOLE_PROFILE)
+        run(module_database_url, "INSERT INTO profiles VALUES (:p, :d)", p=person, d=profile)
+        lead = planted.posting(workplace="remote")
+        planted.score(Reader(person, who.headers), lead)
+        async with sessions() as session:
+            asked = await take_brief(session, person, lead)
+        with canned_server(canned.said(json.dumps(DRAFT)), keeps_open=True) as server:
+            factory = partial(brief_model, provider, base_url=server.url)
+            await write_brief(RunServices(sessions, SERVICE_KEY, factory), asked)
+        assert len(server.received) == 1
+        held_to_the_file("brief", received(server), provider=provider.code)
     planted.remove()
 
 

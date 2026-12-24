@@ -325,6 +325,7 @@ async def test_a_caller_cancelled_as_the_count_is_written_is_cancelled_once_it_i
 
 # Every module that sends a model anything, with the one that counts what came of it.
 COUNTED_BY = {
+    "briefs/runs.py": "briefs/runs.py",
     "interview/graph.py": "interview/graph.py",
     "interview/runs.py": "interview/graph.py",  # runs that graph
     "questions/runs.py": "questions/runs.py",

@@ -3,16 +3,19 @@ import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
+import { LeadBrief } from './LeadBrief.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
+import { type Briefs, joined, useBriefs } from './useBriefs.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
 import { type Page, type PageRefs, usePages } from './usePages.ts'
 
@@ -63,6 +66,10 @@ function postingId(mark: Mark): number {
   return mark.posting_id
 }
 
+function leadId({ lead }: Mark): number {
+  return lead.posting_id
+}
+
 /**
  * The jobs the signed-in person applied to, or the ones they passed on, newest
  * first, each with its lead as it stood when they marked it and a button to
@@ -70,7 +77,10 @@ function postingId(mark: Mark): number {
  * list read again, as after a lead is marked, and `onUndone` is called after
  * each mark taken back, or that may have been, for the page to have the leads
  * read again. A job they applied to also has its updates, which are added,
- * corrected and removed here, and with `onAsk` a button to ask about it.
+ * corrected and removed here, with `onAsk` a button to ask about it, and the
+ * brief written about it, if one is; `onBriefEnded` is called after each brief
+ * asked for here is written or was not, and `provider` is whose key is saved,
+ * which a brief names as the one it is asked of.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
  * question is asked again with the number it gives. An undo whose answer was
@@ -89,13 +99,17 @@ function postingId(mark: Mark): number {
 export function MarksPanel({
   kind,
   changes = 0,
+  provider = null,
   onUndone = () => {},
   onAsk,
+  onBriefEnded = () => {},
 }: {
   kind: MarkKind
   changes?: number
+  provider?: ModelProvider | null
   onUndone?: () => void
   onAsk?: (lead: Lead) => void
+  onBriefEnded?: () => void
 }) {
   const words = WORDS[kind]
   const heading = useRef<HTMLHeadingElement>(null)
@@ -128,6 +142,7 @@ export function MarksPanel({
     listShown,
   )
   const changing = useLeadChanges()
+  const briefs = useBriefs(shown?.items.map(leadId) ?? [], provider, onBriefEnded)
   const [status, setStatus] = useState('')
   const headingId = useId()
 
@@ -136,6 +151,7 @@ export function MarksPanel({
       return
     }
     setNotUndone(null)
+    briefs.forget()
     const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
     if (told === 0) {
       // A question open on another job goes: there is one at a time.
@@ -201,6 +217,7 @@ export function MarksPanel({
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
+    briefs.forget()
     const outcome = await changing.ask((token, signal) =>
       changeUpdates(token, id, wanted, signal),
     )
@@ -247,8 +264,10 @@ export function MarksPanel({
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         {words.heading}
       </h2>
-      <p role="status">{reading === null ? status : `Loading ${words.jobs}…`}</p>
-      <p role="alert">{problem}</p>
+      <p role="status">
+        {reading === null ? joined(status, briefs.said) : `Loading ${words.jobs}…`}
+      </p>
+      <p role="alert">{joined(problem, briefs.problem)}</p>
       {(failed === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={retry}>
           Retry <span className="visually-hidden">{words.jobs}</span>
@@ -278,6 +297,7 @@ export function MarksPanel({
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
                   onAsk={onAsk}
+                  briefs={briefs}
                 />
               ))}
             </ul>
@@ -314,6 +334,7 @@ function MarkItem({
   onKeep,
   onChangeUpdate,
   onAsk,
+  briefs,
 }: {
   mark: Mark
   held: boolean
@@ -323,6 +344,7 @@ function MarkItem({
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
   onAsk: ((lead: Lead) => void) | undefined
+  briefs: Briefs
 }) {
   const { lead } = mark
   const latest = mark.updates.at(0)
@@ -398,6 +420,9 @@ function MarkItem({
             }}
           />
         </p>
+      )}
+      {mark.kind === 'applied' && (
+        <LeadBrief lead={lead} listed={mark.has_brief} under="h3" briefs={briefs} />
       )}
     </li>
   )

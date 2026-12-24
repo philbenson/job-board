@@ -58,6 +58,7 @@ const PLATFORM_LEAD = {
   rank: 87,
   starred: false,
   quick_apply: false,
+  has_brief: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -82,6 +83,7 @@ const STAFF_ENGINEER = {
   rank: 41,
   starred: false,
   quick_apply: null,
+  has_brief: false,
 } satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -297,6 +299,7 @@ describe('LeadsPanel', () => {
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
       'Form unknown',
       'I applied Pass ☆ Star',
+      'Write a brief',
     ])
     expect(within(lead).queryByRole('list')).not.toBeInTheDocument()
   })
@@ -1311,8 +1314,8 @@ describe('starring a lead', () => {
 
     expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'false')
     expect(star(STAR_STAFF)).toHaveAttribute('aria-pressed', 'true')
-    expect(first).toHaveTextContent(/I applied Pass ☆ Star$/)
-    expect(second).toHaveTextContent(/I applied Pass ★ Star$/)
+    expect(first).toHaveTextContent('I applied Pass ☆ Star')
+    expect(second).toHaveTextContent('I applied Pass ★ Star')
     expect(within(star(STAR_STAFF)).getByText('★')).toHaveAttribute('aria-hidden', 'true')
   })
 

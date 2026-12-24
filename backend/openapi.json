@@ -5,6 +5,229 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/leads/{posting_id}/brief": {
+      "post": {
+        "summary": "Ask For Brief",
+        "description": "Has a brief about the job written, in place of the last one once it is; read it to see.",
+        "operationId": "ask_for_brief_leads__posting_id__brief_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOfJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way, or a brief needs a working key and a resume whose text the person checked, or their last brief is still being written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "As many briefs as one person can have in a day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Read Brief",
+        "description": "The person's brief about the job as it stands, and how many more they may ask for.",
+        "operationId": "read_brief_leads__posting_id__brief_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOfJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Throw Brief Away",
+        "description": "Throw away the brief named, for good; the same answer when it is gone already.",
+        "operationId": "throw_brief_away_leads__posting_id__brief_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "brief",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "description": "Which one, by its id.",
+              "title": "Brief"
+            },
+            "description": "Which one, by its id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A newer brief about the job stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "summary": "Me",
@@ -2959,6 +3182,141 @@
         "title": "Applied",
         "description": "The body that marks a lead as applied for."
       },
+      "BriefOfJob": {
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrittenBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last one written, until the next is."
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running",
+            "description": "Whether another is being written."
+          },
+          "last_asked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Asked",
+            "description": "The number of the last one asked for, whatever became of it. A higher one than before says that another was asked for since."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "timed-out",
+                  "connection-error",
+                  "rejected",
+                  "not-permitted",
+                  "model-not-found",
+                  "country-refused",
+                  "billing-or-country",
+                  "no-credit",
+                  "rate-limited",
+                  "server-error",
+                  "refused",
+                  "cut-off",
+                  "declined",
+                  "empty-reply",
+                  "not-sealed-here",
+                  "unopenable",
+                  "key-gone",
+                  "interrupted",
+                  "unexpected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure",
+            "description": "Why the last one asked for was not written; the one before it stays."
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left",
+            "description": "How many may still be asked for, of those in any 24 hours."
+          },
+          "a_day": {
+            "type": "integer",
+            "title": "A Day"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At",
+            "description": "When the next may be asked for, while none is left."
+          }
+        },
+        "type": "object",
+        "required": [
+          "brief",
+          "running",
+          "last_asked",
+          "failure",
+          "left",
+          "a_day",
+          "next_at"
+        ],
+        "title": "BriefOfJob",
+        "description": "What the person has of a brief about one job, and how many more they may ask for."
+      },
+      "CheckedFit": {
+        "properties": {
+          "asked": {
+            "type": "string",
+            "title": "Asked",
+            "description": "What the posting asks for."
+          },
+          "have": {
+            "type": "string",
+            "title": "Have",
+            "description": "What the person has that meets it."
+          },
+          "words": {
+            "type": "string",
+            "title": "Words",
+            "description": "The words it rests on, of the resume or of the skills in the profile, copied exactly."
+          },
+          "found_in": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "profile"
+            ],
+            "title": "Found In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asked",
+          "have",
+          "words",
+          "found_in"
+        ],
+        "title": "CheckedFit",
+        "description": "A fit whose words were found."
+      },
       "CheckedText": {
         "properties": {
           "text": {
@@ -3169,6 +3527,27 @@
         ],
         "title": "FilteredPostings",
         "description": "The first of some filtered postings, and how many there are in all."
+      },
+      "Gap": {
+        "properties": {
+          "asked": {
+            "type": "string",
+            "title": "Asked",
+            "description": "What the posting asks for."
+          },
+          "say": {
+            "type": "string",
+            "title": "Say",
+            "description": "One honest sentence on how the person can speak of it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asked",
+          "say"
+        ],
+        "title": "Gap",
+        "description": "Something the posting asks for that neither the resume nor the profile shows."
       },
       "Gaps": {
         "properties": {
@@ -4226,6 +4605,11 @@
             ],
             "title": "Quick Apply",
             "description": "Whether the application form on this posting's job board asks for at most one written answer, and no long one. Null when the form is unknown: not read yet, not published by the board, or not readable. The employer's own site may ask for more."
+          },
+          "has_brief": {
+            "type": "boolean",
+            "title": "Has Brief",
+            "description": "Whether the person has a brief about this job, or one is being written."
           }
         },
         "type": "object",
@@ -4249,7 +4633,8 @@
           "workplace",
           "rank",
           "starred",
-          "quick_apply"
+          "quick_apply",
+          "has_brief"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
@@ -4289,6 +4674,11 @@
             "title": "Listed",
             "description": "Whether the posting is still open on its board today."
           },
+          "has_brief": {
+            "type": "boolean",
+            "title": "Has Brief",
+            "description": "Whether the person has a brief about this job, or one is being written."
+          },
           "lead": {
             "$ref": "#/components/schemas/Lead"
           },
@@ -4308,6 +4698,7 @@
           "reason",
           "marked_at",
           "listed",
+          "has_brief",
           "lead",
           "updates"
         ],
@@ -5625,7 +6016,8 @@
             "enum": [
               "scoring",
               "interview",
-              "questions"
+              "questions",
+              "briefs"
             ],
             "title": "Purpose"
           },
@@ -5731,6 +6123,80 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WrittenBrief": {
+        "properties": {
+          "job": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Job"
+          },
+          "fits": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedFit"
+            },
+            "type": "array",
+            "title": "Fits"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "not_said": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Said"
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped",
+            "description": "How many fits were left out, each because the words it was said to rest on were not found in the resume or among the skills in the profile, or because it was too long or lacked a part."
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Which brief it is, named to throw it away."
+          },
+          "posting_read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Posting Read At",
+            "description": "When the posting was read for it, which is all it says of the company."
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "description": "Whether the posting has changed since it was read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "fits",
+          "gaps",
+          "questions",
+          "not_said",
+          "dropped",
+          "id",
+          "posting_read_at",
+          "changed"
+        ],
+        "title": "WrittenBrief",
+        "description": "A brief as its person reads it."
       }
     },
     "securitySchemes": {

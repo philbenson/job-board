@@ -8,12 +8,15 @@ import {
   readLeads,
 } from '../api/leads.ts'
 import type { Mark, MarkToMake } from '../api/marks.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
+import { LeadBrief } from './LeadBrief.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
+import { joined, useBriefs } from './useBriefs.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
 import { type Page, type PageRefs, usePages } from './usePages.ts'
 
@@ -98,7 +101,9 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * if it was made; if it was not, or that cannot be told, the list on show is
  * not read on from, since the change may still be made. A mark found so that is
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
- * that says it. `onAsk` hears of a lead the person wants to ask about.
+ * that says it. `onAsk` hears of a lead the person wants to ask about, and
+ * `onBriefEnded` of each brief asked for here that is written or was not.
+ * `provider` is whose key is saved, which a brief names as the one it is asked of.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -106,6 +111,8 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * searches or makes another change, or a list shows the lead as they wanted it.
  * Invariant: a sentence that says to press again stands beside a button that
  * would do what was asked, never one that would undo it, nor where there is none.
+ * What came of a brief is said the same way, beside its lead or by the job's
+ * name, by `useBriefs`: its lead may have left, or the brief been closed.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Retry stays on
@@ -117,12 +124,16 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  */
 export function LeadsPanel({
   changes = 0,
+  provider = null,
   onMarked = () => {},
   onAsk,
+  onBriefEnded = () => {},
 }: {
   changes?: number
+  provider?: ModelProvider | null
   onMarked?: () => void
   onAsk?: (lead: ListedLead) => void
+  onBriefEnded?: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const countLine = useRef<HTMLParagraphElement>(null)
@@ -161,11 +172,13 @@ export function LeadsPanel({
     listShown,
   )
   const changing = useLeadChanges()
+  const briefs = useBriefs(shown?.items.map(postingId) ?? [], provider, onBriefEnded)
   const headingId = useId()
 
   function forgetSaid(): void {
     setStatus('')
     setFound(null)
+    briefs.forget()
   }
 
   function find(query: LeadQuery): void {
@@ -205,6 +218,7 @@ export function LeadsPanel({
       setStatus(SAVING)
       setFound(null)
       setProblem(null)
+      briefs.forget()
       beforeChange.current = latest.current
     }
   }
@@ -321,8 +335,8 @@ export function LeadsPanel({
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         Your leads
       </h2>
-      <p role="status">{said}</p>
-      <p role="alert">{[readProblem, problemElsewhere].filter(Boolean).join(' ')}</p>
+      <p role="status">{joined(said, reading === null && briefs.said)}</p>
+      <p role="alert">{joined(readProblem, problemElsewhere, briefs.problem)}</p>
       {(failed === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
@@ -347,25 +361,32 @@ export function LeadsPanel({
         <>
           {lookedFor !== '' && <p>{`Only leads that match: ${lookedFor}.`}</p>}
           <LeadList leads={shown.items} query={shown.query}>
-            {(lead) => (
-              <LeadActions
-                lead={lead}
-                mark={marks.get(lead.posting_id)}
-                starred={stars.get(lead.posting_id) ?? lead.starred}
-                held={changing.held}
-                problem={problem?.postingId === lead.posting_id ? problem.text : ''}
-                onMark={(toMake) => mark(lead, toMake)}
-                onUndo={(made) => undo(lead, made)}
-                onStar={(starred) => {
-                  void star(lead, starred)
-                }}
-                onAsk={
-                  onAsk &&
-                  (() => {
-                    onAsk(lead)
-                  })
-                }
-              />
+            {(lead, level) => (
+              <>
+                <LeadActions
+                  lead={lead}
+                  mark={marks.get(lead.posting_id)}
+                  starred={stars.get(lead.posting_id) ?? lead.starred}
+                  held={changing.held}
+                  problem={problem?.postingId === lead.posting_id ? problem.text : ''}
+                  onMark={(toMake) => mark(lead, toMake)}
+                  onUndo={(made) => undo(lead, made)}
+                  onStar={(starred) => {
+                    void star(lead, starred)
+                  }}
+                  onAsk={
+                    onAsk &&
+                    (() => {
+                      onAsk(lead)
+                    })
+                  }
+                />
+                {/* A lead just marked keeps the brief that was opened on it, which
+                    may be being written. Else the list it went to offers one. */}
+                {(!marks.has(lead.posting_id) || briefs.held.has(lead.posting_id)) && (
+                  <LeadBrief lead={lead} listed={lead.has_brief} under={level} briefs={briefs} />
+                )}
+              </>
             )}
           </LeadList>
           <p ref={countLine} tabIndex={-1}>
@@ -391,6 +412,7 @@ export function LeadsPanel({
 /**
  * The leads in their order, each with what `children` gives it under its
  * rating, or each company's under its name when they were asked for so.
+ * `children` is told the level of the lead's heading.
  */
 function LeadList({
   leads,
@@ -399,7 +421,7 @@ function LeadList({
 }: {
   leads: ListedLead[]
   query: LeadQuery
-  children: (lead: ListedLead) => ReactNode
+  children: (lead: ListedLead, level: 'h3' | 'h4') => ReactNode
 }) {
   const { name, note } = ORDERS[query.sort]
   const items = (some: ListedLead[], level: 'h3' | 'h4') =>
@@ -408,7 +430,7 @@ function LeadList({
         <LeadName lead={lead} level={level} />
         <LeadRating lead={lead} />
         <LeadForm quick={lead.quick_apply} />
-        {children(lead)}
+        {children(lead, level)}
       </li>
     ))
   return (

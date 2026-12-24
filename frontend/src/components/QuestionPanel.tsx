@@ -16,7 +16,7 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
-import { providerWords } from './providerWords.ts'
+import { isSentOnYourKey } from './providerWords.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
@@ -162,18 +162,16 @@ export function QuestionPanel({
   usePoll(running, async (signal) => {
     const got = await read(signal)
     if (got === 'aborted') {
-      return false
+      return
     }
     if (got === 'unavailable') {
       setLostTouch(true)
-      return true
+      return
     }
     show(got.questions)
-    const goesOn = got.questions.last?.running === true
-    if (!goesOn) {
+    if (got.questions.last?.running !== true) {
       sayEnded(got.questions)
     }
-    return goesOn
   })
 
   async function ask(): Promise<void> {
@@ -252,10 +250,9 @@ export function QuestionPanel({
         nothing of the one before.
       </p>
       <p>
-        It runs on your own {provider === null ? '' : `${provider.name} `}key, which pays for it.{' '}
-        {providerWords(provider).first} is sent your question and what is read to
-        answer it: your leads and their postings, your profile, and the jobs you
-        marked, with your reasons and updates. Your resume is not sent.
+        {isSentOnYourKey(provider)} your question and what is read to answer it:
+        your leads and their postings, your profile, and the jobs you marked,
+        with your reasons and updates. Your resume is not sent.
       </p>
       {about !== null && (
         <p>

@@ -9,12 +9,12 @@ the version still serving while this runs saves a key by it. A later deploy's
 revision removes it.
 
 Going back deletes the keys of the two new providers, which the version before
-could neither open nor show, and their owners enter one again. It reads a turn or
-a question that ended in one of the two new ways as refused, since the version
-before has no name for either.
+could neither open nor show, and their owners enter one again. It reads a turn, a
+question or a brief that ended in one of the two new ways as refused, since the
+version before has no name for either.
 
 Revision ID: 4b7f0c92d6e1
-Revises: c1d8a57e02b4
+Revises: 5e92c4d81f3a
 Create Date: 2026-12-24 13:12:40.518274
 """
 
@@ -23,17 +23,18 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "4b7f0c92d6e1"
-down_revision: str | Sequence[str] | None = "c1d8a57e02b4"
+down_revision: str | Sequence[str] | None = "5e92c4d81f3a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 PROVIDER_IS_KNOWN = "ck_model_keys_provider_is_known"
 ONE_KEY_A_PERSON = "uq_model_keys_person_id"
-# The two tables that keep how a run ended, each held to the same list.
+# The tables that keep how a run ended, each held to the same list.
 FAILURE_IS_KNOWN = {
     "interviews": "ck_interviews_failure_is_known",
     "lead_questions": "ck_lead_questions_failure_is_known",
+    "lead_writings": "ck_lead_writings_failure_is_known",
 }
 # In the order the models name them, on either side of the new ones.
 BEFORE_THEM = "'timed-out', 'connection-error', 'rejected', 'not-permitted', 'model-not-found'"

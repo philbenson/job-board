@@ -86,6 +86,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     # What the list alone says of a lead, and a kept lead does not.
     assert before.pop("starred") is False
     assert before.pop("quick_apply") is True
+    assert before.pop("has_brief") is False
     assert listed == {"marks": [made.json()], "total": 1}
     assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
     assert made.json() == {
@@ -94,6 +95,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         "reason": body.get("reason"),
         "marked_at": made.json()["marked_at"],
         "listed": True,
+        "has_brief": False,
         "lead": before,
         "updates": [],
     }

@@ -15,12 +15,13 @@ from planted_questions import KEY, SERVICE_KEY, save_key
 from with_anthropic import anthropic_answerer
 
 from job_board.database import make_engine, make_sessionmaker
+from job_board.on_request.runs import RunServices
 from job_board.providers.anthropic import ANTHROPIC, ANTHROPIC_API, MODEL
 from job_board.questions.asking import questions_of, take_question
 from job_board.questions.limits import MODEL_CALLS
 from job_board.questions.model import reply_seconds
 from job_board.questions.prompt import ANSWER_NOW, INSTRUCTIONS
-from job_board.questions.runs import QuestionServices, answer_question
+from job_board.questions.runs import answer_question
 from job_board.questions.tools import TOOLS
 
 
@@ -41,7 +42,7 @@ async def test_a_whole_run_sends_the_tools_the_cached_instructions_and_a_last_ca
             answerer = partial(anthropic_answerer, base_url=server.url)
             async with sessions() as session:
                 asked = await take_question(session, reader.id, "Which pay over $70,000?", None)
-            await answer_question(QuestionServices(sessions, SERVICE_KEY, answerer), asked)
+            await answer_question(RunServices(sessions, SERVICE_KEY, answerer), asked)
             async with sessions() as session:
                 last = (await questions_of(session, reader.id)).last
     finally:

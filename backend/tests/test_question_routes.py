@@ -19,11 +19,10 @@ from job_board.app import create_app
 from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
+from job_board.on_request.refusals import in_words
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.routes import (
-    NO_WORKING_KEY,
-    STILL_ANSWERING,
-    none_left,
+    REFUSALS,
     question_model_factory,
 )
 
@@ -147,7 +146,7 @@ async def test_a_second_question_waits_for_the_first_and_then_starts_afresh(
 
     refused = await service.ask("And in Porto?")
 
-    assert (refused.status_code, refused.json()) == (409, {"detail": STILL_ANSWERING})
+    assert (refused.status_code, refused.json()) == (409, {"detail": REFUSALS.still_running})
     held.released.set()
     await service.settled()
     service.model.script.append(AIMessage("One."))
@@ -168,7 +167,7 @@ async def test_without_a_working_key_nothing_is_asked_or_kept(
     async with question_service(planted.database_url, keyless) as service:
         refused = await service.ask()
 
-        assert (refused.status_code, refused.json()) == (409, {"detail": NO_WORKING_KEY})
+        assert (refused.status_code, refused.json()) == (409, {"detail": REFUSALS.no_working_key})
         assert await service.latest() == NOTHING_ASKED
 
 
@@ -225,16 +224,16 @@ async def test_past_the_days_limit_the_refusal_says_when_the_next_may_be_asked(
 @pytest.mark.parametrize(
     ("wait", "said"),
     [
-        (timedelta(seconds=-5), "in 1 minute."),  # the two clocks differ, or it has just come
-        (timedelta(seconds=61), "in 2 minutes."),
-        (timedelta(hours=1), "in 1 hour."),
-        (timedelta(hours=23, minutes=1), "in 23 hours and 1 minute."),
+        (timedelta(seconds=-5), "1 minute"),  # the two clocks differ, or it has just come
+        (timedelta(seconds=61), "2 minutes"),
+        (timedelta(hours=1), "1 hour"),
+        (timedelta(hours=23, minutes=1), "23 hours and 1 minute"),
     ],
 )
 def test_the_wait_is_said_in_hours_and_minutes_and_never_too_short(
     wait: timedelta, said: str
 ) -> None:
-    assert none_left(wait).endswith(said)
+    assert in_words(wait) == said
 
 
 async def test_nobody_reads_another_persons_question(service: Service, planted: Planted) -> None:

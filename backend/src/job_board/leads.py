@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.briefs.listed import has_brief
 from job_board.database import get_session
 from job_board.duplicates import leads_of, rating_read, stars_of_job
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
@@ -117,6 +118,9 @@ class ListedLead(Lead):
             "published by the board, or not readable. The employer's own site may ask for more."
         )
     )
+    has_brief: bool = Field(
+        description="Whether the person has a brief about this job, or one is being written."
+    )
 
 
 class Leads(BaseModel):
@@ -169,7 +173,7 @@ def leads_statement(
     also: Sequence[ColumnElement[bool]] = (),
     limit: int = MAX_LEADS,
 ) -> Select[*tuple[Any, ...]]:
-    """Up to ``limit`` of the leads asked for, each with its star and form, and the count of all.
+    """Up to ``limit`` of the leads asked for, with their stars, forms and briefs, and the count.
 
     ``also`` is what a lead must be beside what the search says, over the same
     rows ``conditions`` reads, with each posting's form where one was read.
@@ -183,6 +187,7 @@ def leads_statement(
         .add_columns(
             starred.label("starred"),
             PostingForm.quick_apply.label("quick_apply"),
+            has_brief(person_id).label("has_brief"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )

@@ -4,7 +4,6 @@ Invariant: the person's key goes only to its provider's API, as the request's
 only credential (see ``job_board.providers``).
 """
 
-from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 
 from langchain_core.language_models import BaseChatModel
@@ -18,10 +17,6 @@ EFFORT: Effort = "low"
 # the rest is room to weigh twenty-five leads; every token more is time and money a
 # runaway reply may take, MODEL_CALLS times over.
 MAX_TOKENS = 3000
-
-# Opens the chat model for one run on the person's key. Only the tests give one: None
-# in its place asks for the real model, ``question_model``.
-type QuestionModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
 def reply_seconds(provider: Provider) -> float:

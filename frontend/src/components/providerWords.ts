@@ -10,3 +10,9 @@ export function providerWords(provider: ModelProvider | null): { inside: string;
     ? { inside: 'the model’s provider', first: 'The model’s provider' }
     : { inside: provider.name, first: provider.name }
 }
+
+/** Who pays for what a model is asked, and who is sent it: what that is comes next. */
+export function isSentOnYourKey(provider: ModelProvider | null): string {
+  const key = provider === null ? 'key' : `${provider.name} key`
+  return `It runs on your own ${key}, which pays for it. ${providerWords(provider).first} is sent`
+}

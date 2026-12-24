@@ -5,6 +5,7 @@ local server's, so what is held is that a key's row alone decides who is asked.
 The address of each provider the key is not of is a port that answers nobody.
 """
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -14,6 +15,8 @@ from canned_openai import SEALED
 from canned_openai import error as openai_error
 from canned_providers import EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, Reply, canned_server
+from planted_briefs import DRAFT, save_resume
+from planted_leads import Planted, Reader
 from profile_requests import run
 from sqlalchemy.ext.asyncio import AsyncEngine
 from test_interview_routes import (
@@ -31,10 +34,13 @@ from test_scoring_batch import SERVICE_KEY, add_person, add_posting
 from test_scoring_batch import engine as engine  # emptied of everybody and every posting
 from usage_rows import counted_for
 
+from job_board.briefs.asking import take_brief
+from job_board.briefs.runs import write_brief
 from job_board.database import make_sessionmaker
 from job_board.interview.routes import interview_model_factory
+from job_board.on_request.runs import RunServices
 from job_board.questions.asking import take_question
-from job_board.questions.runs import QuestionServices, answer_question
+from job_board.questions.runs import answer_question
 from job_board.scoring.batch import BatchResult, score_person
 
 KEY = "a-key-a-person-made-with-the-provider"
@@ -78,9 +84,10 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
         canned.said("How many leads a day?"),
         canned.said(RATED),
         canned.said("None of them is."),
+        canned.said(json.dumps(DRAFT)),
     ]
     sessions = make_sessionmaker(engine)
-    await add_posting(engine)
+    posting = await add_posting(engine)
     with answering(canned, *replies, monkeypatch=monkeypatch, closed_port=closed_port) as server:
         for who in signed_up(module_database_url):
             save_resume_text(who)
@@ -104,9 +111,11 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
             assert (await scored(engine, person)).rated == 1
             async with sessions() as session:
                 asked = await take_question(session, person, "Is any of them remote?", None)
-            await answer_question(QuestionServices(sessions, SERVICE_KEY, None), asked)
+                wanted = await take_brief(session, person, posting)
+            await answer_question(RunServices(sessions, SERVICE_KEY, None), asked)
+            await write_brief(RunServices(sessions, SERVICE_KEY, None), wanted)
 
-            assert holding(server, KEY) == [1, 1, 1, 1]
+            assert holding(server, KEY) == [1, 1, 1, 1, 1]
             assert {
                 (row.model, row.reason)
                 for row in run(
@@ -119,7 +128,10 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
                 ("interview", model),
                 ("scoring", model),
                 ("questions", model),
+                ("briefs", model),
             }
+            (brief,) = run(module_database_url, "SELECT failure, document FROM lead_writings")
+            assert (brief.failure, brief.document["job"]) == (None, DRAFT["job"])
 
 
 COUNTRY = "unsupported_country_region_territory"
@@ -144,7 +156,7 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
 ) -> None:
     code = canned.provider.code
     person = await add_person(engine, key=KEY, provider=code)
-    await add_posting(engine)
+    posting = await add_posting(engine)
     await add_posting(engine, title="Platform Lead")
     sessions = make_sessionmaker(engine)
     with answering(canned, refusal, monkeypatch=monkeypatch, closed_port=closed_port) as server:
@@ -154,9 +166,19 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
 
         async with sessions() as session:
             asked = await take_question(session, person, "Is any of them remote?", None)
-        await answer_question(QuestionServices(sessions, SERVICE_KEY, None), asked)
+        await answer_question(RunServices(sessions, SERVICE_KEY, None), asked)
         (question,) = run(module_database_url, "SELECT failure FROM lead_questions")
         assert question.failure == failure
+
+        planted, reader = Planted(module_database_url), Reader(person, {})
+        planted.score(reader, posting)
+        save_resume(planted, reader)
+        planted.remove()  # closes its connections; it made neither the person nor the posting
+        async with sessions() as session:
+            wanted = await take_brief(session, person, posting)
+        await write_brief(RunServices(sessions, SERVICE_KEY, None), wanted)
+        (brief,) = run(module_database_url, "SELECT failure FROM lead_writings")
+        assert brief.failure == failure
 
         for who in signed_up(module_database_url):
             save_key(who, provider=code)

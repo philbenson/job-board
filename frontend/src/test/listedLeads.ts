@@ -1,7 +1,7 @@
 import type { ListedLead } from '../api/leads.ts'
 import { leadWith } from './markAnswers.ts'
 
-/** A lead as the list gives it, not starred and its form unknown, with any field replaced. */
+/** A lead as the list gives it, not starred, its form unknown and no brief about it, with any field replaced. */
 export function listedLeadWith(fields: Partial<ListedLead> = {}): ListedLead {
-  return { ...leadWith(fields), starred: false, quick_apply: null, ...fields }
+  return { ...leadWith(fields), starred: false, quick_apply: null, has_brief: false, ...fields }
 }

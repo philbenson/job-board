@@ -272,7 +272,10 @@ async def _unlock(lock: AsyncConnection, person_id: int) -> None:
 
 
 def text_to_rate(posting: ChosenPosting) -> str:
-    """What the model is sent of one posting, from every column that says something of it."""
+    """What the model is sent of one posting, from every column that says something of it.
+
+    A kept brief says that its posting has changed once this gives another text of it.
+    """
     return posting_text(
         title=posting.title,
         company=posting.company,

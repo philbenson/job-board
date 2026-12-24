@@ -4,8 +4,8 @@ import { providerWords } from './providerWords.ts'
 
 /**
  * What the alert line says when the interviewer's last turn failed, or the last
- * question about the leads, by the code the backend gives: so none names the
- * interviewer. `provider` is the saved key's, or null where none is known.
+ * question about the leads or a brief about one, by the code the backend gives:
+ * so none names the interviewer. `provider` is the saved key's, or null where none is known.
  * Keyed by the generated union, so a code the backend adds fails the type check
  * until it has its sentence. The interview offers Try again for each: where the
  * key is the problem, the retry's own refusal says so.

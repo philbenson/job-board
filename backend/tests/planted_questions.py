@@ -21,14 +21,17 @@ KEY_GOES = {
 }
 
 
-def save_key(planted: Planted, reader: Reader, *, failure: str | None = None) -> None:
+def save_key(
+    planted: Planted, reader: Reader, *, provider: str = "anthropic", failure: str | None = None
+) -> None:
     run(
         planted.database_url,
         "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at, failure, "
-        "failed_at) VALUES (:person, 'anthropic', :sealed, :last_four, now(), "
+        "failed_at) VALUES (:person, :provider, :sealed, :last_four, now(), "
         "CAST(:failure AS text), CASE WHEN CAST(:failure AS text) IS NOT NULL THEN now() END)",
         person=reader.id,
-        sealed=seal(KEY, reader.id, "anthropic", service_key=SERVICE_KEY),
+        provider=provider,
+        sealed=seal(KEY, reader.id, provider, service_key=SERVICE_KEY),
         last_four=KEY[-4:],
         failure=failure,
     )
