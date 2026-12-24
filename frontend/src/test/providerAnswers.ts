@@ -20,7 +20,15 @@ export const ANTHROPIC: ModelProvider = {
     address: 'https://platform.claude.com/docs/en/about-claude/pricing',
   },
   prices_read_on: '2026-12-24',
-  costs: { hundred_ratings: 328, interview: 188, question: 8, longest_question: 100, longest_day: 2_122 },
+  costs: {
+    hundred_ratings: 328,
+    interview: 188,
+    question: 8,
+    longest_question: 100,
+    brief: 10,
+    longest_brief: 27,
+    longest_day: 2_122,
+  },
 }
 
 export const OPENAI: ModelProvider = {
@@ -42,7 +50,15 @@ export const OPENAI: ModelProvider = {
     address: 'https://developers.openai.com/api/docs/pricing',
   },
   prices_read_on: '2026-12-23',
-  costs: { hundred_ratings: 143, interview: 82, question: 3, longest_question: 42, longest_day: 880 },
+  costs: {
+    hundred_ratings: 143,
+    interview: 82,
+    question: 3,
+    longest_question: 42,
+    brief: 4,
+    longest_brief: 12,
+    longest_day: 880,
+  },
 }
 
 export const GOOGLE: ModelProvider = {
@@ -58,7 +74,15 @@ export const GOOGLE: ModelProvider = {
   usage_page: { name: 'Usage page', address: 'https://aistudio.google.com/usage' },
   prices_page: { name: 'current prices', address: 'https://aistudio.google.com/docs/pricing' },
   prices_read_on: '2026-12-22',
-  costs: { hundred_ratings: 260, interview: 140, question: 5, longest_question: 66, longest_day: 1_225 },
+  costs: {
+    hundred_ratings: 260,
+    interview: 140,
+    question: 5,
+    longest_question: 66,
+    brief: 7,
+    longest_brief: 18,
+    longest_day: 1_225,
+  },
 }
 
 /** The three providers a person can save a key of, as the service answers them. */
@@ -66,6 +90,7 @@ export const OFFERED: ModelProvidersBody = {
   providers: [ANTHROPIC, OPENAI, GOOGLE],
   ratings_a_day: 100,
   questions_a_day: 20,
+  briefs_a_day: 10,
 }
 
 /** The service's answer of what is offered, which a test of anything else leaves as it is. */

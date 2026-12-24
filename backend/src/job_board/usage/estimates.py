@@ -15,11 +15,15 @@ import json
 from dataclasses import dataclass
 from decimal import Decimal
 
+from job_board.briefs.draft import Draft
+from job_board.briefs.model import MAX_TOKENS as LONGEST_BRIEF_REPLY
+from job_board.briefs.prompt import INSTRUCTIONS as BRIEF_INSTRUCTIONS
 from job_board.interview.prompt import INSTRUCTIONS as INTERVIEW_INSTRUCTIONS
 from job_board.interview.tools import TOOLS as INTERVIEW_TOOLS
 from job_board.providers.provider import Provider
 from job_board.questions import limits, prompt, tools
 from job_board.questions.model import MAX_TOKENS as LONGEST_QUESTION_REPLY
+from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
 from job_board.scoring.batch import BATCH_SIZE
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import MAX_TOKENS as LONGEST_RATING_REPLY
@@ -28,17 +32,18 @@ from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 
 # The opening of each request, which is the same from one to the next: the
-# instructions, with the form a rating is asked for in, or with the tools.
+# instructions, with the form the reply is asked for in, or with the tools.
 RATING_OPENING = len(RATING_INSTRUCTIONS) + len(json.dumps(Rating.model_json_schema()))
 INTERVIEW_OPENING = len(INTERVIEW_INSTRUCTIONS) + len(json.dumps(list(INTERVIEW_TOOLS)))
 QUESTION_OPENING = len(prompt.INSTRUCTIONS) + len(json.dumps(list(tools.TOOLS)))
+BRIEF_OPENING = len(BRIEF_INSTRUCTIONS) + len(json.dumps(Draft.model_json_schema()))
 
-# A filled-in profile as a rating is sent it, and one with every section as long as it can be.
+# A filled-in profile as a model is sent it, and one with every section as long as it can be.
 PROFILE_CHARACTERS = 1_600
 LONGEST_PROFILE_CHARACTERS = 47_959
 RATING_REPLY_TOKENS = 1_000  # a guess: its own words, and short thinking before them
 
-RESUME_CHARACTERS = 7_500  # a dense one of two pages, kept with the instructions
+RESUME_CHARACTERS = 7_500  # a dense one of two pages, which an interview keeps with its opening
 FIRST_PROFILE_CHARACTERS = 1_000  # the profile as it stands, said at the opening
 # Guesses: how often the person answers and how much they type, how often the
 # model is asked, and what it thinks and says each time.
@@ -60,6 +65,17 @@ _LONGEST_QUESTION = _Question(limits.MODEL_CALLS, limits.MAX_TEXT_READ, LONGEST_
 
 
 @dataclass(frozen=True)
+class _Brief:
+    read_characters: int  # the profile and the resume; the posting is counted at its longest
+    reply_tokens: int
+
+
+# A guess at the reply: some 1,500 tokens of its own lines, and the thinking before them.
+_MOST_BRIEFS = _Brief(PROFILE_CHARACTERS + RESUME_CHARACTERS, reply_tokens=3_500)
+_LONGEST_BRIEF = _Brief(LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH, LONGEST_BRIEF_REPLY)
+
+
+@dataclass(frozen=True)
 class Estimates:
     """In US cents, unrounded, and known far less well than that says."""
 
@@ -67,6 +83,8 @@ class Estimates:
     interview: Decimal
     question: Decimal  # as most of them are
     longest_question: Decimal
+    brief: Decimal  # as most of them are
+    longest_brief: Decimal
     # A day's ratings with English at its longest everywhere, and nothing read back.
     longest_day: Decimal
 
@@ -77,6 +95,8 @@ def estimates(provider: Provider) -> Estimates:
         interview=_interview(provider),
         question=_question(provider, _MOST_QUESTIONS),
         longest_question=_question(provider, _LONGEST_QUESTION),
+        brief=_brief(provider, _MOST_BRIEFS),
+        longest_brief=_brief(provider, _LONGEST_BRIEF),
         longest_day=_longest_day(provider),
     )
 
@@ -147,6 +167,17 @@ def _question(provider: Provider, asked: _Question) -> Decimal:
         again=later * opening,
         rest=later * (_tokens(provider, asked.read_characters) + replies_before),
         written=Decimal(asked.requests * asked.reply_tokens),
+    )
+
+
+def _brief(provider: Provider, asked: _Brief) -> Decimal:
+    """One request, its opening counted as sent anew, since few briefs follow at once on another."""
+    return _cents(
+        provider,
+        first=_tokens(provider, BRIEF_OPENING),
+        again=Decimal(0),
+        rest=_tokens(provider, asked.read_characters + MAX_POSTING_TEXT_CHARACTERS),
+        written=Decimal(asked.reply_tokens),
     )
 
 

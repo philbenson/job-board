@@ -1263,6 +1263,16 @@ export interface components {
              */
             longest_question: number;
             /**
+             * Brief
+             * @description US cents, an estimate, as most briefs are.
+             */
+            brief: number;
+            /**
+             * Longest Brief
+             * @description US cents, an estimate.
+             */
+            longest_brief: number;
+            /**
              * Longest Day
              * @description US cents, an estimate of a day's ratings with everything at its longest.
              */
@@ -1717,6 +1727,8 @@ export interface components {
             ratings_a_day: number;
             /** Questions A Day */
             questions_a_day: number;
+            /** Briefs A Day */
+            briefs_a_day: number;
         };
         /** QuestionToAsk */
         QuestionToAsk: {

@@ -5,6 +5,8 @@ from decimal import Decimal
 
 import pytest
 
+from job_board.briefs.draft import Draft
+from job_board.briefs.prompt import INSTRUCTIONS as BRIEF_INSTRUCTIONS
 from job_board.interview.prompt import INSTRUCTIONS as INTERVIEW_INSTRUCTIONS
 from job_board.interview.tools import TOOLS as INTERVIEW_TOOLS
 from job_board.providers.named import PROVIDERS
@@ -97,6 +99,24 @@ def test_a_question_sends_again_all_that_was_read_and_answered_before(provider: 
 
 
 @EACH_PROVIDER
+def test_a_brief_is_one_request_with_the_posting_the_profile_and_the_resume(
+    provider: Provider,
+) -> None:
+    def written(profile: int, resume: int, reply_tokens: int) -> Decimal:
+        bill = Bill(provider)
+        opening = bill.tokens(BRIEF_INSTRUCTIONS, Draft.model_json_schema())
+        bill.opening(opening, sent_before=False)
+        for text in (profile, resume, MAX_POSTING_TEXT_CHARACTERS):
+            bill.reads(bill.tokens(text))
+        bill.writes(reply_tokens)
+        return bill.cents
+
+    figures = estimates(provider)
+    assert figures.brief == pytest.approx(written(1_600, 7_500, 3_500))
+    assert figures.longest_brief == pytest.approx(written(47_959, 15_000, 8_000))
+
+
+@EACH_PROVIDER
 def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
     provider: Provider,
 ) -> None:
@@ -113,9 +133,9 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 @pytest.mark.parametrize(
     ("code", "cents"),
     [
-        ("anthropic", (330, 190, 8, 100, 2_120)),
-        ("openai", (143, 82, 3, 42, 880)),
-        ("google", (260, 140, 5, 66, 1_225)),
+        ("anthropic", (330, 190, 8, 100, 10, 27, 2_120)),
+        ("openai", (143, 82, 3, 42, 5, 12, 880)),
+        ("google", (260, 140, 5, 66, 7, 18, 1_225)),
     ],
 )
 def test_they_are_about_what_they_were_by_hand(code: str, cents: tuple[int, ...]) -> None:
@@ -126,5 +146,7 @@ def test_they_are_about_what_they_were_by_hand(code: str, cents: tuple[int, ...]
         figures.interview,
         figures.question,
         figures.longest_question,
+        figures.brief,
+        figures.longest_brief,
         figures.longest_day,
     ) == pytest.approx(cents, rel=0.1, abs=1)

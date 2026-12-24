@@ -168,6 +168,9 @@ describe('KeySetup', () => {
     expect(item(/most questions/)).toHaveTextContent(
       'About 5 cents for most questions about your leads, and about 45 cents for the longest. You can ask 20 in any 24 hours.',
     )
+    expect(item(/most briefs/)).toHaveTextContent(
+      'About 5 cents for most briefs about a job, and about 15 cents for the longest. You can ask for 10 in any 24 hours.',
+    )
     expect(item(/a day of scoring/)).toHaveTextContent('About $10 for a day of scoring')
     expect(screen.getByText(/The model this app uses/)).toHaveTextContent('GPT-6.2 Sol')
     expectLink(document.body, 'current prices', OPENAI.prices_page.address)

@@ -4193,6 +4193,18 @@
             "title": "Longest Question",
             "description": "US cents, an estimate."
           },
+          "brief": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Brief",
+            "description": "US cents, an estimate, as most briefs are."
+          },
+          "longest_brief": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Longest Brief",
+            "description": "US cents, an estimate."
+          },
           "longest_day": {
             "type": "integer",
             "minimum": 0.0,
@@ -4206,6 +4218,8 @@
           "interview",
           "question",
           "longest_question",
+          "brief",
+          "longest_brief",
           "longest_day"
         ],
         "title": "LikelyCosts",
@@ -5361,13 +5375,18 @@
           "questions_a_day": {
             "type": "integer",
             "title": "Questions A Day"
+          },
+          "briefs_a_day": {
+            "type": "integer",
+            "title": "Briefs A Day"
           }
         },
         "type": "object",
         "required": [
           "providers",
           "ratings_a_day",
-          "questions_a_day"
+          "questions_a_day",
+          "briefs_a_day"
         ],
         "title": "ProvidersToChoose",
         "description": "The providers in the order a person is shown them, and the most a day can ask of one."

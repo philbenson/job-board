@@ -31,6 +31,8 @@ const COST_FIELDS: Record<keyof LikelyCosts, Check> = {
   interview: isCents,
   question: isCents,
   longest_question: isCents,
+  brief: isCents,
+  longest_brief: isCents,
   longest_day: isCents,
 }
 
@@ -54,6 +56,7 @@ const OFFERED_FIELDS: Record<keyof ModelProvidersBody, Check> = {
     Array.isArray(value) && value.every((provider) => passes(provider, PROVIDER_FIELDS)),
   ratings_a_day: isCount,
   questions_a_day: isCount,
+  briefs_a_day: isCount,
 }
 
 /** Whether a value is the code of a provider this page knows. */

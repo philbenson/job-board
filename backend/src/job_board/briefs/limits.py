@@ -1,11 +1,11 @@
 """What one brief may take, and one person in a day: every limit, with its reason.
 
-About the most a brief can cost, for text in English, at Anthropic's prices in
-``job_board.providers`` and 2.7 characters a token: 27 cents, so $2.70 for all the
+About the most a brief can cost, for text in English, with the dearest of the
+providers, Anthropic, at 2.7 characters a token: 27 cents, so $2.70 for all the
 briefs of a day. That takes a reply of MAX_TOKENS (16 cents), and a resume, a posting
 and a profile that each fill every limit they have, some 75,000 characters with the
 instructions (11 cents). For a resume of two pages and a profile of the usual length,
-it is about 10 cents.
+it is about 10 cents. ``usage.estimates`` works both out for each provider.
 """
 
 from datetime import timedelta

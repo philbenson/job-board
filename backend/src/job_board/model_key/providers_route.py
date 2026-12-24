@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from job_board.briefs.limits import BRIEFS_A_DAY
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.providers.named import PROVIDERS
@@ -33,6 +34,8 @@ class LikelyCosts(BaseModel):
     interview: Cents
     question: Cents = Field(description="US cents, an estimate, as most questions are.")
     longest_question: Cents
+    brief: Cents = Field(description="US cents, an estimate, as most briefs are.")
+    longest_brief: Cents
     longest_day: Cents = Field(
         description="US cents, an estimate of a day's ratings with everything at its longest."
     )
@@ -57,6 +60,7 @@ class ProvidersToChoose(BaseModel):
     providers: list[ProviderToChoose]
     ratings_a_day: int
     questions_a_day: int
+    briefs_a_day: int
 
 
 router = APIRouter()
@@ -71,6 +75,7 @@ async def read_model_providers(
         providers=[_to_choose(provider) for provider in PROVIDERS.values()],
         ratings_a_day=DAILY_LIMIT,
         questions_a_day=QUESTIONS_A_DAY,
+        briefs_a_day=BRIEFS_A_DAY,
     )
 
 
