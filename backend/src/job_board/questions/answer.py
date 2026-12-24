@@ -3,8 +3,9 @@
 Invariant: whatever a lead in an answer shows came from the database, and only a
 lead that a tool of the same run gave is shown. The model names one by a marker
 holding its id, ``[lead 123]``, and writes nothing else of it that is kept as a
-lead. A marker holding any other id is dropped with no trace of it. An address
-the model writes stays words, which nothing makes a link of.
+lead. A marker holding any other id is dropped with no trace of it, while words in
+brackets that hold no number name no lead and stay. An address the model writes
+stays words, which nothing makes a link of.
 
 Invariant: the parts are kept as the page shows them, so an answer reads the
 same after a posting changes or closes.
@@ -22,12 +23,14 @@ from job_board.resumes.text_rules import is_refused_control, unified_line_breaks
 
 _ID = r"[0-9]+"
 # Ids one after another, as a model writes several in one marker.
-_IDS = rf"[\s#:]*{_ID}(?:\s*(?:,|;|&|and)\s*(?:leads?\s*)?\#?{_ID})*"
-# A marker to its closing bracket, whatever else it holds, or one never closed, to
-# the end of its ids. The spaces before it are matched too: they go with a marker
-# that is dropped.
+_IDS = rf"[\s#:]*(?:ids?[\s#:]*)?{_ID}(?:\s*(?:,|;|&|and)\s*(?:leads?\s*)?\#?{_ID})*"
+# A marker to its closing bracket, whatever it holds beside a number, or one never
+# closed, to the end of its ids. The spaces before it are matched too: they go with a
+# marker that is dropped.
+_IN_BRACKETS = r"[^\[\]\n]*"
 _MARKER = re.compile(
-    rf"(?P<before>[ \t]*)\[\s*leads?\b(?:(?P<inside>[^\[\]\n]*)\]|(?P<unclosed>{_IDS}))",
+    r"(?P<before>[ \t]*)\[\s*leads?\b"
+    rf"(?:(?P<inside>(?={_IN_BRACKETS}\d){_IN_BRACKETS})\]|(?P<unclosed>{_IDS}))",
     re.IGNORECASE,
 )
 _MOST_DIGITS = 19  # as many as the largest id the database can hold

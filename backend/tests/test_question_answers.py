@@ -31,6 +31,7 @@ def shown(parts: list[AnswerPart]) -> list[str | int]:
         ("Try [Lead #12] or [lead: 7]", ["Try ", 12, " or ", 7]),
         ("Two pay it: [leads 12, 7].", ["Two pay it: ", 12, ", ", 7, "."]),
         ("[lead 12: Engineer 7] pays most.", [12, " pays most."]),
+        ("See [lead id 12] and [Leads ID: 7, 12", ["See ", 12, " and ", 7, ", ", 12]),
         ("Line one.\n\n[lead 7]\n", ["Line one.\n\n", 7]),
     ],
 )
@@ -49,7 +50,7 @@ def test_a_marker_of_a_lead_the_tools_gave_becomes_that_lead(
     [
         ("The best is [lead 99].", "The best is."),
         ("Both [lead 99] and this", "Both and this"),
-        ("[lead ninety-nine] pays", "pays"),
+        ("The [lead id 99] and the [lead with id 99] pay", "The and the pay"),
         ("It ends with [lead 99", "It ends with"),
         ("So many: [lead 99999999999999999999999999]", "So many:"),
         ("[lead 99, 98] and [leads 97 and 96]", "and"),
@@ -57,6 +58,19 @@ def test_a_marker_of_a_lead_the_tools_gave_becomes_that_lead(
 )
 def test_any_other_marker_is_dropped_with_no_trace_of_its_id(said: str, expected: str) -> None:
     assert shown(answer_parts(said, GIVEN)) == [expected]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "They want a [Lead Engineer] now.",
+        "Ask about the [lead time is three weeks] rule.",
+        "[lead ninety-nine] pays, and so does [lead]",
+        "It says [leading the work",
+    ],
+)
+def test_words_in_brackets_that_hold_no_number_stay_words(said: str) -> None:
+    assert shown(answer_parts(said, GIVEN)) == [said]
 
 
 def test_an_answer_of_nothing_but_unknown_markers_is_no_answer() -> None:
