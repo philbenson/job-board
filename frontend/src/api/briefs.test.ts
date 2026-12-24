@@ -25,7 +25,7 @@ describe('the routes of a brief', () => {
     })
     const service = stubBriefService({ read: [() => briefAnswer(200, body)] })
 
-    expect(await fetchBrief(TOKEN, 7)).toEqual({ kind: 'brief', of: body })
+    expect(await fetchBrief(TOKEN, 7)).toEqual({ kind: 'stands', of: body })
     expect(service.asked).toEqual(['GET 7/brief'])
     expect([...service.tokens]).toEqual([`Bearer ${TOKEN}`])
   })
@@ -51,7 +51,7 @@ describe('the routes of a brief', () => {
     const body = briefOfJobWith({ running: true, left: 9 })
     const service = stubBriefService({ write: [() => briefAnswer(202, body)] })
 
-    expect(await writeBrief(TOKEN, 7)).toEqual({ kind: 'brief', of: body })
+    expect(await writeBrief(TOKEN, 7)).toEqual({ kind: 'stands', of: body })
     expect(service.asked).toEqual(['POST 7/brief'])
   })
 

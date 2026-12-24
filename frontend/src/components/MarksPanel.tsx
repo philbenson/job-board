@@ -14,9 +14,10 @@ import { LeadName, LeadRating } from './LeadParts.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
-import { type Briefs, joined, useBriefs } from './useBriefs.ts'
+import { type Briefs, useBriefs } from './useBriefs.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
 import { type Page, type PageRefs, usePages } from './usePages.ts'
+import { joined } from './useWritings.ts'
 
 type Words = { heading: string; jobs: string; none: string }
 
