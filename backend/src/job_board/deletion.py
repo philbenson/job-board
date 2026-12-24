@@ -21,11 +21,18 @@ a deadlock. When that is this one nothing is lost, and it starts over.
 What can still outlive a person is the file of an upload under way at that very
 moment. If the store does not answer when that upload asks it to take the file
 back, one line in the log, at error level, names the person's id, and whoever
-runs the service removes ``resumes/<id>.pdf`` by hand. Nothing says so in two
-rarer cases: the service is stopped between that upload's file and its row, or
-the store keeps a file without answering for it after the file is deleted here
-and before the row is. Nobody reaches such a file through the service: the
-person comes back under a new id, and no id is used twice.
+runs the service removes ``resumes/<id>.pdf`` by hand. Nothing says so in three
+rarer cases: the service is stopped between that upload's file and its row; the
+store keeps a file without answering for it after the file is deleted here and
+before the row is; or an upload was cut off before its row on an earlier day,
+and no store is set up any more. That last person is answered 204 all the same:
+nothing tells them from anyone else with no resume, and to refuse all of those
+would leave a service that never had a store unable to delete anybody. Nobody
+reaches such a file through the service: the person comes back under a new id,
+and no id is used twice.
+
+One thing outlives the rows, in the service's memory alone: the times of the
+person's key checks in the last hour (see ``model_key/check_limits.py``).
 """
 
 from datetime import datetime
