@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotDeletedBody } from '../api/myData.ts'
 import { RESUME_REMOVE_TIMEOUT_MS } from '../api/resume.ts'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
+import { API_KEYS } from './KeySetup.tsx'
 
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
@@ -12,7 +13,7 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: clerk.getToken }) }))
 
 const NOT_YET = 'Your data is not deleted yet: resume storage did not answer'
-const MAY_BE_DELETED = /may have been deleted/
+const MAY_BE_DELETED = /may have been deleted or not, and the deletion may still be under way\./
 
 /** The service, answering each deletion as the next of `replies` says, the last one again. */
 function stubService(...replies: (() => Promise<Response>)[]) {
@@ -61,13 +62,14 @@ describe('DeleteMyDataPanel', () => {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [
-      /sign-in account/,
-      /at Anthropic/,
+      /sign-in account.*Delete your data here first: without the account you cannot sign in to do it\./,
+      /goes on working until you turn it off/,
       /job postings.*job boards.*each with the day it was last linked/,
       /backup copies/i,
     ]) {
       expect(lists[1]).toHaveTextContent(stays)
     }
+    expect(screen.getByRole('link', { name: 'API keys page' })).toHaveAttribute('href', API_KEYS)
   })
 
   it('asks first, says that what is typed goes too, and sends nothing when it is kept', async () => {
@@ -122,7 +124,7 @@ describe('DeleteMyDataPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('waits as long as the resume store may take, then says only that the data may be deleted', async () => {
+  it('waits as long as the resume store may take, then says that it does not know', async () => {
     vi.useFakeTimers()
     const fetchMock = stubService()
     show()

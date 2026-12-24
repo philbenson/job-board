@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { Ref } from 'react'
 import {
   EXAMPLE_LIMIT_DAYS,
   EXAMPLE_LIMIT_USD,
@@ -9,13 +9,15 @@ import {
   PRICES_READ,
   PRICING_PAGE,
 } from './keyCosts.ts'
+import { Outside } from './Outside.tsx'
 
 // When the steps below were last read against Anthropic's own pages. Change it
 // only on reading them all again.
 const STEPS_READ = 'December 24, 2026'
 
 const CONSOLE = 'https://platform.claude.com'
-const API_KEYS = `${CONSOLE}/keys/api-keys`
+/** Where a person makes a key, and turns one off. */
+export const API_KEYS = `${CONSOLE}/keys/api-keys`
 const PLAN_CREDITS = `${CONSOLE}/docs/en/about-claude/api-credits-for-subscribers`
 
 /**
@@ -156,13 +158,5 @@ export function KeySetup({
         its pages since.
       </p>
     </details>
-  )
-}
-
-function Outside({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <a href={to} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   )
 }
