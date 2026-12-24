@@ -36,7 +36,7 @@ def input_schema(body: type[BaseModel]) -> dict[str, Any]:
 
 
 def call_id(call: ToolCall) -> str:
-    # Anthropic names every call; LangChain's type allows a call without one.
+    # The model's client names every call; LangChain's type allows a call without one.
     return call["id"] or ""
 
 

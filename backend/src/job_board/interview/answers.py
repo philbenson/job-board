@@ -21,11 +21,11 @@ from job_board.interview.failures import InterviewFailure
 from job_board.interview.graph import InterviewGraph, thread_config
 from job_board.interview.prompt import is_notice
 from job_board.interview.tools import SectionName, saved_section
-from job_board.model_errors import PROVIDER
+from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import InterviewRow, ModelKey, ResumeRow
 
 InterviewStatus = Literal["not-started", "running", "waiting", "failed", "finished", "stopped"]
-# What a start still needs: a key Anthropic has not refused, and the resume's
+# What a start still needs: a key its provider has not refused, and the resume's
 # text as the person checked it.
 Missing = Literal["working-key", "checked-resume-text"]
 
@@ -68,39 +68,39 @@ class Interview(BaseModel):
 class Readiness:
     """What a run needs from the person's other rows."""
 
-    sealed_key: bytes | None = field(repr=False)  # the person's key, unless Anthropic refused it
+    key: SavedKey | None  # the person's, unless its provider refused it
     resume_text: str | None = field(repr=False)  # the resume's text, once the person checked it
 
     @property
     def missing(self) -> list[Missing]:
         missing: list[Missing] = []
-        if self.sealed_key is None:
+        if self.key is None:
             missing.append("working-key")
         if self.resume_text is None:
             missing.append("checked-resume-text")
         return missing
 
 
-async def working_key(session: AsyncSession, person_id: int) -> bytes | None:
-    """The person's sealed key, or None when they have none or Anthropic refused it."""
-    sealed_key: bytes | None = await session.scalar(
-        select(ModelKey.sealed_key).where(
+async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
+    """The person's key, or None when they have none or its provider refused it."""
+    keys = await session.execute(
+        select(ModelKey.provider, ModelKey.sealed_key).where(
             ModelKey.person_id == person_id,
-            ModelKey.provider == PROVIDER,
+            of_a_provider_known_here(),
             ModelKey.failure.is_(None),
         )
     )
-    return sealed_key
+    key = keys.first()
+    return None if key is None else saved_key(*key)
 
 
 async def readiness(session: AsyncSession, person_id: int) -> Readiness:
-    sealed_key = await working_key(session, person_id)
     resume_text = await session.scalar(
         select(ResumeRow.text).where(
             ResumeRow.person_id == person_id, ResumeRow.text_checked_at.is_not(None)
         )
     )
-    return Readiness(sealed_key, resume_text)
+    return Readiness(await working_key(session, person_id), resume_text)
 
 
 @dataclass(frozen=True)

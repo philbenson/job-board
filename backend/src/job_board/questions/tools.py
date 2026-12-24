@@ -240,7 +240,7 @@ class _Tool:
     read: Callable[[AsyncSession, int, Any], Awaitable[_Found | None]]
 
     def schema(self) -> dict[str, Any]:
-        """In Anthropic's own form, which LangChain's client sends as it is."""
+        """In the form ``job_board.providers.provider`` says, which each provider makes its own."""
         return {
             "name": self.name,
             "description": self.description,

@@ -21,10 +21,10 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
+from job_board.providers.anthropic import MODEL
 from job_board.questions import runs
 from job_board.questions.asking import Asked, LastQuestion, questions_of, take_question
 from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS, STALE_AFTER
-from job_board.questions.model import QUESTION_MODEL
 from job_board.questions.prompt import ANSWER_NOW
 from job_board.questions.runs import QuestionServices, answer_question
 from job_board.questions.tools import NO_SUCH_LEAD
@@ -156,12 +156,10 @@ async def test_an_answer_names_leads_a_tool_gave_and_each_request_extends_the_on
     assert QUESTION in read_by_the_model(first)
     assert second[: len(first)] == first
     assert isinstance(second[-1], ToolMessage)
-    assert asking.model.settings == [{"cache_control": {"type": "ephemeral"}}] * 2
+    assert asking.model.tool_choices == [None, None]
     assert len(set(asking.model.tool_lists)) == 1
     assert asking.keys == [KEY]
-    assert counted_for(planted.database_url, reader.id) == {
-        ("questions", QUESTION_MODEL): of_calls(2)
-    }
+    assert counted_for(planted.database_url, reader.id) == {("questions", MODEL): of_calls(2)}
 
 
 async def test_a_question_about_a_job_opens_with_that_job_and_may_name_it_unread(
@@ -186,9 +184,7 @@ async def test_the_last_request_can_call_no_tool_and_asks_for_the_answer(asking:
 
     assert last.answer is not None
     assert [part.model_dump() for part in last.answer] == [{"text": "None of them say."}]
-    assert [asked.get("tool_choice") for asked in asking.model.settings] == (
-        [None] * (MODEL_CALLS - 1) + [NO_TOOL]
-    )
+    assert asking.model.tool_choices == [None] * (MODEL_CALLS - 1) + [NO_TOOL]
     assert len(set(asking.model.tool_lists)) == 1  # what was cached of them is read still
     *_, before, final = asking.model.requests
     assert final[: len(before)] == before
@@ -204,7 +200,7 @@ async def test_with_less_time_left_than_two_replies_may_take_the_next_is_the_las
 
     last = await asking.ask(slow, AIMessage("None yet."))
 
-    assert asking.model.settings[1:] == [{"tool_choice": NO_TOOL}]
+    assert asking.model.tool_choices == [None, NO_TOOL]
     assert last.failure is None
 
 

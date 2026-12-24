@@ -1,7 +1,7 @@
 """Who is scored, and which postings each person's next batch rates.
 
-A person is scored when they have an Anthropic key with no recorded failure
-and at least one target title. No profile, a profile without titles and an
+A person is scored when they have a key with no recorded failure and at
+least one target title. No profile, a profile without titles and an
 empty list of titles all mean no titles. A person scored is rated against their
 whole profile.
 """
@@ -16,7 +16,7 @@ from sqlalchemy import Row, Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import still_to_be_rated
-from job_board.model_errors import PROVIDER
+from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import ModelKey, Person, Posting, ProfileRow
 from job_board.profiles import Profile, stored_profile
 
@@ -28,18 +28,17 @@ class Candidate:
     person_id: int
     # The person's own words, kept out of every repr and so out of every traceback.
     profile: Profile = field(repr=False)
-    # Sealed, so it says nothing without the service key; kept out of the repr regardless.
-    sealed_key: bytes = field(repr=False)
+    key: SavedKey
 
 
-def _with_a_working_key() -> Select[int, bytes, dict[str, Any] | None]:
+def _with_a_working_key() -> Select[int, str, bytes, dict[str, Any] | None]:
     return (
-        select(Person.id, ModelKey.sealed_key, ProfileRow.document)
+        select(Person.id, ModelKey.provider, ModelKey.sealed_key, ProfileRow.document)
         .join(
             ModelKey,
             and_(
                 ModelKey.person_id == Person.id,
-                ModelKey.provider == PROVIDER,
+                of_a_provider_known_here(),
                 ModelKey.failure.is_(None),
             ),
         )
@@ -59,12 +58,12 @@ def _profile(person_id: int, document: dict[str, Any] | None) -> Profile | None:
         return None
 
 
-def _candidate(row: Row[int, bytes, dict[str, Any] | None]) -> Candidate | None:
-    person_id, sealed_key, document = row
+def _candidate(row: Row[int, str, bytes, dict[str, Any] | None]) -> Candidate | None:
+    person_id, provider, sealed, document = row
     profile = _profile(person_id, document)
     if profile is None or not profile.target_titles:
         return None
-    return Candidate(person_id, profile, sealed_key)
+    return Candidate(person_id, profile, saved_key(provider, sealed))
 
 
 async def eligible_people(session: AsyncSession) -> list[int]:

@@ -92,7 +92,7 @@ def _schema(tool: SectionTool) -> dict[str, Any]:
     }
 
 
-# In Anthropic's own form, which LangChain's client sends as it is.
+# In the form ``job_board.providers.provider`` says, which each provider turns into its own.
 TOOLS: tuple[dict[str, Any], ...] = (
     *(_schema(tool) for tool in SECTION_TOOLS),
     {

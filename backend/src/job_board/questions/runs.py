@@ -21,29 +21,24 @@ since an error's text may quote the request.
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.failures import EmptyReply, InterviewFailure, ModelDeclined, ReplyCutOff
-from job_board.interview.model import CUT_OFF, DECLINED
-from job_board.model_errors import PROVIDER
 from job_board.model_key.sealing import open_sealed
 from job_board.questions.answer import AnswerPart, answer_parts
 from job_board.questions.asking import Asked, end_question, is_unfinished
 from job_board.questions.limits import CALL_SECONDS, MODEL_CALLS, RUN_SECONDS
-from job_board.questions.model import QUESTION_MODEL, QuestionModelFactory
-from job_board.questions.prompt import CACHED, answer_now, opening_message, system_message
+from job_board.questions.model import QuestionModelFactory, question_model
+from job_board.questions.prompt import answer_now, opening_message, system_message
 from job_board.questions.tools import TOOLS, Reading
 from job_board.run_failures import marking_a_failed_key, run_failure
 from job_board.usage.counting import counted
 
 logger = logging.getLogger(__name__)
-
-# In Anthropic's own form, sent as it is: given to ``bind_tools``, the word alone would be
-# taken for the name of a tool to call.
-_NO_TOOL = {"type": "none"}
 
 
 @dataclass(frozen=True)
@@ -52,7 +47,7 @@ class QuestionServices:
 
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     service_key: bytes = field(repr=False)  # opens the person's sealed key
-    model_factory: QuestionModelFactory = field(repr=False)
+    model_factory: QuestionModelFactory | None = field(repr=False)
 
 
 class _NoLongerAsked(Exception):
@@ -69,30 +64,31 @@ async def _reply(
 ) -> AIMessage:
     """One reply, counted. The last request asks for the answer and lets no tool be called.
 
-    Every other marks its end for caching, so that the next reads it at a twentieth
-    of the price. The last does not, as nothing follows to read it. It keeps the tools
-    and the instructions as they were, which are read from the cache still.
+    It keeps the tools and the instructions as they were, so that what the provider
+    cached of them is read still.
     """
     if not await is_unfinished(services.sessionmaker, asked.id):
         raise _NoLongerAsked
-    async with counted(services.sessionmaker, asked.person_id, "questions", QUESTION_MODEL):
-        bound = model.bind_tools(TOOLS)
-        if last:
-            reply = await bound.ainvoke([*messages, answer_now()], tool_choice=_NO_TOOL)
-        else:
-            reply = await bound.ainvoke(messages, cache_control=CACHED)
-    stop_reason = reply.response_metadata.get("stop_reason")
-    if stop_reason == CUT_OFF:
+    provider = asked.key.provider
+    with_tools = provider.with_tools_not_to_call if last else provider.with_tools
+    request = [*messages, answer_now()] if last else messages
+    async with counted(services.sessionmaker, asked.person_id, "questions", provider):
+        reply = await with_tools(model, TOOLS).ainvoke(request)
+    ending = provider.ending(reply)
+    if ending == "cut-off":
         raise ReplyCutOff
-    if stop_reason == DECLINED:
+    if ending == "declined":
         raise ModelDeclined
     return reply
 
 
 async def _answer(services: QuestionServices, asked: Asked, ends: float) -> list[AnswerPart]:
     """The answer's parts, from a run that must be over at ``ends`` by the loop's clock."""
-    key = open_sealed(asked.sealed_key, asked.person_id, PROVIDER, service_key=services.service_key)
-    model = services.model_factory(key)
+    provider = asked.key.provider
+    key = open_sealed(
+        asked.key.sealed, asked.person_id, provider.code, service_key=services.service_key
+    )
+    model = (services.model_factory or partial(question_model, provider))(key)
     del key
     read = Reading(services.sessionmaker, asked.person_id)
     job = None
@@ -100,7 +96,7 @@ async def _answer(services: QuestionServices, asked: Asked, ends: float) -> list
         job = await read.job(asked.about)
         if job is None:  # rated no longer, and without it the question would be another one
             raise LookupError
-    messages: list[BaseMessage] = [system_message(), opening_message(asked.question, job)]
+    messages: list[BaseMessage] = [system_message(provider), opening_message(asked.question, job)]
     calls = 0
     while True:
         calls += 1
@@ -123,7 +119,7 @@ async def _run(services: QuestionServices, asked: Asked) -> None:
     try:
         async with (
             limit,
-            marking_a_failed_key(services.sessionmaker, asked.person_id, asked.sealed_key),
+            marking_a_failed_key(services.sessionmaker, asked.person_id, asked.key),
         ):
             answer = await _answer(services, asked, ends)
         await end_question(services.sessionmaker, asked.id, answer=answer)
@@ -131,7 +127,11 @@ async def _run(services: QuestionServices, asked: Asked) -> None:
     except _NoLongerAsked:
         return
     except Exception as error:
-        code, reason = ("timed-out", "timed-out") if limit.expired() else run_failure(error)
+        code, reason = (
+            ("timed-out", "timed-out")
+            if limit.expired()
+            else run_failure(asked.key.provider, error)
+        )
     # Said only of a question that was still there to fail: a deletion can show as a
     # tool with nothing to read, or as the model failing on its own account meanwhile.
     if await end_question(services.sessionmaker, asked.id, failure=code):

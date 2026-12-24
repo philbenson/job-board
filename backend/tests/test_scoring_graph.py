@@ -13,12 +13,12 @@ from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableLambda
 from langgraph.graph import StateGraph
+from with_anthropic import anthropic_model, prompt_messages, rate
 
 from job_board.profiles import stored_profile
-from job_board.scoring.graph import rate
-from job_board.scoring.model import Rating, RatingModel, ReplyCutOff, anthropic_model
+from job_board.scoring.model import Rating, RatingModel, ReplyCutOff
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.prompt import INSTRUCTIONS, prompt_messages
+from job_board.scoring.prompt import INSTRUCTIONS
 
 TITLES = ["Staff Engineer", "Platform Lead"]
 PROFILE = profile_text(

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.questions.answer import TextPart
 from job_board.questions.asking import (
     Asked,
@@ -74,7 +75,8 @@ async def test_a_question_taken_reads_as_running_and_as_one_fewer_left(
 
     asked = await take(sessions, reader)
 
-    assert open_sealed(asked.sealed_key, reader.id, "anthropic", service_key=SERVICE_KEY) == KEY
+    assert asked.key.provider is ANTHROPIC
+    assert open_sealed(asked.key.sealed, reader.id, "anthropic", service_key=SERVICE_KEY) == KEY
     now = await shown(sessions, reader)
     assert now.last is not None
     assert (now.last.question, now.last.running) == (QUESTION, True)

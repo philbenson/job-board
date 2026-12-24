@@ -1,12 +1,13 @@
 """What one question may take, and one person in a day: every limit, with its reason.
 
-The most a question can cost, at the prices in ``job_board.usage.prices`` and 2.7
-characters a token: about $0.75, so about $15 for all the questions of a day. That
-takes six replies of MAX_TOKENS each ($0.36), those and everything a tool may give
-written to the cache (some $0.20), and read once more at full price by the last
-request, whose ``tool_choice`` differs from the others' (some $0.15). Were Anthropic's
-cache to keep nothing of it, about $1.30. A question answered from a list of leads
-takes two or three short replies, which come to a few cents.
+The most a question can cost, at Anthropic's prices in ``job_board.providers`` and 2.7
+characters a token: about $1, so about $20 for all the questions of a day. That takes
+six replies of MAX_TOKENS each ($0.36), all that the tools may give read by the first
+of them and sent again with every later request ($0.44), and each reply sent again
+with those after it ($0.18). The provider is asked to keep the instructions and the
+tools, which come to a few cents without that, and nothing after them. A question
+answered from a list of leads takes two or three short replies, which come to a few
+cents.
 """
 
 from datetime import timedelta

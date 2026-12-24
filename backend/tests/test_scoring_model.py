@@ -11,9 +11,10 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.load import dumpd
 from langchain_core.runnables import RunnableBinding, RunnableParallel, RunnableSequence
 from pydantic import ValidationError
+from with_anthropic import anthropic_model
 
-from job_board.model_key.check import CHECK_MODEL
 from job_board.profile_sections import MAX_PAY_USD, Pay
+from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.scoring.model import (
     INPUT_READING_SECONDS,
     MAX_LINE_LENGTH,
@@ -24,7 +25,6 @@ from job_board.scoring.model import (
     TIMEOUT_SECONDS,
     Rating,
     ReplyCutOff,
-    anthropic_model,
 )
 
 

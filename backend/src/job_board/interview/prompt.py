@@ -20,12 +20,11 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 
 from job_board.marks.passes import PassedOn
 from job_board.prompt_data import tag_breaker
+from job_board.providers.provider import Provider
 
 as_data = tag_breaker("resume", "profile", "passed")
-# Five minutes, renewed by each request that reads it: the lifetime usage/prices.py prices.
-_CACHED = {"type": "ephemeral"}
-# Marks the service's own lines, which the screen shows as notices. LangChain's
-# Anthropic client never sends a message's additional_kwargs.
+# Marks the service's own lines, which the screen shows as notices. It goes in a
+# message's additional_kwargs, which no provider is sent.
 _NOTICE = "job_board_notice"
 
 INSTRUCTIONS = """\
@@ -76,10 +75,10 @@ SAY_IT_AGAIN = (
 )
 
 
-def system_message(resume_text: str) -> SystemMessage:
-    """The instructions, then the resume, as one cached block."""
+def system_message(provider: Provider, resume_text: str) -> SystemMessage:
+    """The instructions, then the resume, as one block marked for caching the provider's way."""
     text = f"{INSTRUCTIONS}\n\n<resume>\n{as_data(resume_text)}\n</resume>"
-    return SystemMessage([{"type": "text", "text": text, "cache_control": _CACHED}])
+    return provider.cached_system(text)
 
 
 def _profile_block(profile_json: str) -> dict[str, Any]:

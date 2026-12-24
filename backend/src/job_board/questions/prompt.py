@@ -6,7 +6,7 @@ The question, the job it is about and all that a tool gives have every
 ``job_board.prompt_data``).
 
 Invariant: the instructions and the tools are the same byte for byte in every
-request, and marked for caching; the messages are appended and never rebuilt.
+request, so the provider can keep them; the messages are appended and never rebuilt.
 The last request alone adds a line that asks for the answer.
 """
 
@@ -15,10 +15,9 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from job_board.prompt_data import tag_breaker
+from job_board.providers.provider import Provider
 
 as_data = tag_breaker("question", "job", "found")
-# Five minutes, renewed by each request that reads it: the lifetime usage/prices.py prices.
-CACHED = {"type": "ephemeral"}
 
 INSTRUCTIONS = """\
 You answer one question that a person asks about their own job leads in this \
@@ -65,8 +64,8 @@ ANSWER_NOW = (
 )
 
 
-def system_message() -> SystemMessage:
-    return SystemMessage([{"type": "text", "text": INSTRUCTIONS, "cache_control": CACHED}])
+def system_message(provider: Provider) -> SystemMessage:
+    return provider.cached_system(INSTRUCTIONS)
 
 
 def found_block(data: str) -> str:

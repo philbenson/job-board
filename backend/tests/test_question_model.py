@@ -12,12 +12,13 @@ from canned_tool_use import tool_use
 from langchain_anthropic import ChatAnthropic
 from planted_leads import Planted
 from planted_questions import KEY, SERVICE_KEY, save_key
+from with_anthropic import anthropic_answerer
 
 from job_board.database import make_engine, make_sessionmaker
-from job_board.model_key.check import ANTHROPIC_API, CHECK_MODEL
+from job_board.providers.anthropic import ANTHROPIC_API, MODEL
 from job_board.questions.asking import questions_of, take_question
 from job_board.questions.limits import MODEL_CALLS
-from job_board.questions.model import REPLY_SECONDS, anthropic_answerer
+from job_board.questions.model import REPLY_SECONDS
 from job_board.questions.prompt import ANSWER_NOW, INSTRUCTIONS
 from job_board.questions.runs import QuestionServices, answer_question
 from job_board.questions.tools import TOOLS
@@ -55,7 +56,7 @@ async def test_a_whole_run_sends_the_tools_the_cached_instructions_and_a_last_ca
         assert request.headers["authorization"] == f"Bearer {KEY}"
         assert "x-api-key" not in request.headers
         assert KEY not in json.dumps(request.body)
-        assert request.body["model"] == CHECK_MODEL
+        assert request.body["model"] == MODEL
         assert request.body["max_tokens"] == 3000
         assert request.body["thinking"] == {"type": "adaptive", "display": "omitted"}
         assert request.body["output_config"] == {"effort": "low"}
@@ -65,9 +66,7 @@ async def test_a_whole_run_sends_the_tools_the_cached_instructions_and_a_last_ca
         assert system["cache_control"] == {"type": "ephemeral"}
     *earlier, final = [request.body for request in server.received]
     assert all("tool_choice" not in body for body in earlier)
-    assert [body["cache_control"] for body in earlier] == [{"type": "ephemeral"}] * len(earlier)
     assert final["tool_choice"] == {"type": "none"}
-    assert "cache_control" not in final
     assert ANSWER_NOW in json.dumps(final["messages"][-1])
 
 

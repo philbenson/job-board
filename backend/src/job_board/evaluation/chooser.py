@@ -4,29 +4,25 @@ Invariant: it gives back one of the topics it was offered, or none, and
 nothing else it says goes anywhere. The question is the interviewer's, shown
 between tags as data; the answers themselves are never shown.
 
-The key goes to Anthropic the way scoring and the interviewer send it: the
-base URL is set here over anything the environment says, and the key goes
-only as ``api_key``, which LangChain keeps as a secret.
+The key goes where scoring and the interviewer send it, and in the same way
+(see ``job_board.providers``).
 """
 
 import json
 from collections.abc import Sequence
 from typing import Any
 
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser, NoChoice
-from job_board.model_key.check import ANTHROPIC_API, CHECK_MODEL
 from job_board.prompt_data import tag_breaker
+from job_board.providers.provider import ChatLimits, Effort, Provider
 from job_board.scoring.model import INPUT_READING_SECONDS, SLOWEST_TOKENS_PER_SECOND
 
-CHOOSER_MODEL = CHECK_MODEL
-EFFORT = "low"  # matching a question to one of about a dozen topics is a small judgement
+EFFORT: Effort = "low"  # matching a question to one of about a dozen topics is a small judgement
 # Thinking counts toward the limit: room for short thinking at that effort and one word.
 MAX_TOKENS = 2048
-THINKING = {"type": "adaptive", "display": "omitted"}
 # Sized, as scoring's is, to let the whole token limit arrive.
 TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
 NONE_FITS = "none of these"
@@ -79,28 +75,17 @@ def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
     return str(topic)
 
 
-def anthropic_chooser(key: str, *, base_url: str = ANTHROPIC_API) -> Chooser:
-    """Claude picking each answer's topic. No retries, as everywhere the key is used.
+def model_chooser(provider: Provider, key: str, *, base_url: str | None = None) -> Chooser:
+    """The provider's model picking each answer's topic. No retries, as everywhere a key is used.
 
     ``base_url`` is for the tests, which point it at a local server.
     """
-    chat = init_chat_model(
-        CHOOSER_MODEL,
-        model_provider="anthropic",
-        api_key=key,
-        base_url=base_url,
-        max_tokens=MAX_TOKENS,
-        effort=EFFORT,
-        thinking=THINKING,
-        max_retries=0,
-        timeout=TIMEOUT_SECONDS,
-    )
+    limits = ChatLimits(max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=TIMEOUT_SECONDS)
+    chat = provider.chat_model(key, limits, base_url)
 
     async def choose(question: str, answers: Sequence[Answer]) -> str | None:
-        structured = chat.with_structured_output(
-            _schema(answers), method="json_schema", include_raw=True
-        )
-        answer: Any = await structured.ainvoke(_prompt(question, answers))
+        answering = provider.answering(chat, _schema(answers))
+        answer = await answering.ainvoke(_prompt(question, answers))
         # The raw text, since the parser beside it mends a reply cut short.
         return _topic(answer["raw"].text, answers)
 

@@ -22,6 +22,7 @@ type's name when it is unexpected, since an error's text may quote the request.
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
@@ -30,8 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.interview.claims import release_claim, renew_claim
 from job_board.interview.failures import InterviewFailure, LostClaim
 from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
-from job_board.interview.model import InterviewModelFactory
-from job_board.model_errors import PROVIDER
+from job_board.interview.model import InterviewModelFactory, interview_model
+from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import open_sealed
 from job_board.run_failures import marking_a_failed_key, run_failure
 
@@ -46,7 +47,7 @@ class RunServices:
     saver: BaseCheckpointSaver[str] = field(repr=False)  # the graph's own, to prune its steps
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     service_key: bytes = field(repr=False)  # opens the person's sealed key
-    model_factory: InterviewModelFactory = field(repr=False)
+    model_factory: InterviewModelFactory | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ class Turn:
     person_id: int
     run_id: str
     thread_id: str
-    sealed_key: bytes = field(repr=False)
+    key: SavedKey
     # The start's input, the person's answer, or None to go on from the last saved step.
     graph_input: InterviewState | Command[str] | None = field(repr=False)
 
@@ -78,11 +79,17 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
 
 
 async def _converse(services: RunServices, turn: Turn) -> None:
-    key = open_sealed(turn.sealed_key, turn.person_id, PROVIDER, service_key=services.service_key)
-    model = services.model_factory(key)
+    provider = turn.key.provider
+    # In a thread: the first turn with a provider waits for its client to load, and
+    # the event loop has everybody else's requests to answer meanwhile.
+    await asyncio.to_thread(provider.load_client)
+    key = open_sealed(
+        turn.key.sealed, turn.person_id, provider.code, service_key=services.service_key
+    )
+    model = (services.model_factory or partial(interview_model, provider))(key)
     del key
-    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker)
-    async with marking_a_failed_key(services.sessionmaker, turn.person_id, turn.sealed_key):
+    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, provider)
+    async with marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key):
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context
         )
@@ -102,7 +109,7 @@ async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
     except LostClaim:
         raise
     except Exception as error:
-        code, reason = run_failure(error)
+        code, reason = run_failure(turn.key.provider, error)
     if await _has_lost_its_claim(services, turn):
         raise LostClaim
     logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason)

@@ -65,9 +65,10 @@ class Person(Base):
 class ModelKey(Base):
     """A person's own key for a model provider, sealed so only the service can open it.
 
-    One per person and provider. Only the last four characters are kept in the
-    clear, to show which key is saved. ``failure`` says why scoring stopped
-    using the key, if it did; saving a key again clears it.
+    The table takes one per person and provider, and saving one removes the
+    person's others. Only the last four characters are kept in the clear, to
+    show which key is saved. ``failure`` says why scoring stopped using the key,
+    if it did; saving a key again clears it.
     """
 
     __tablename__ = "model_keys"

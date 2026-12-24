@@ -54,20 +54,21 @@ import logging
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Literal
 
-import anthropic
 from sqlalchemy import exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
-from job_board.model_errors import PROVIDER, failure_reason, mark_key_failure
+from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
+from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import ModelKey, Person, Score
 from job_board.profile_sections import Pay
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
-from job_board.scoring.model import SCORING_MODEL, TIMEOUT_SECONDS, ModelFactory, Rating
+from job_board.scoring.model import TIMEOUT_SECONDS, ModelFactory, Rating, rating_model
 from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
@@ -197,6 +198,7 @@ async def _record(
     posting_id: int,
     rating: Rating | None,
     pay: Pay | None,
+    model: str,
 ) -> None:
     """Write the rating, or that there was none, with a pay ask only ``pay`` allows."""
     ask = None if rating is None else rating.ask_within(pay)
@@ -220,7 +222,7 @@ async def _record(
                 outcome="unreadable" if rating is None else "scored",
                 score=None if rating is None else rating.score,
                 reason=None if rating is None else rating.reason,
-                model=SCORING_MODEL,
+                model=model,
                 **details,
             )
             .on_conflict_do_nothing(index_elements=["person_id", "posting_id"])
@@ -236,7 +238,7 @@ async def _still_locked(lock: AsyncConnection) -> bool:
     return True
 
 
-async def _key_still_saved(lock: AsyncConnection, person_id: int, sealed_key: bytes) -> bool:
+async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey) -> bool:
     """Whether the key this batch opened is still the person's, with no failure recorded.
 
     Asked on the lock's connection, so a batch that lost its lock stops here too.
@@ -244,8 +246,8 @@ async def _key_still_saved(lock: AsyncConnection, person_id: int, sealed_key: by
     saved = select(
         exists().where(
             ModelKey.person_id == person_id,
-            ModelKey.provider == PROVIDER,
-            ModelKey.sealed_key == sealed_key,
+            ModelKey.provider == key.provider.code,
+            ModelKey.sealed_key == key.sealed,
             ModelKey.failure.is_(None),
         )
     )
@@ -285,7 +287,7 @@ async def _rate_batch(
     tally: _Tally,
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
     time_left: Callable[[], float] | None,
 ) -> None:
     async with sessionmaker() as session, session.begin():
@@ -301,20 +303,23 @@ async def _rate_batch(
         # The key or the titles went since the run listed this person.
         raise _Stopped("no-longer-eligible", end="skipped")
     tally.outside = selection.outside
-    if not sealed_with(found.sealed_key, service_key=service_key):
+    if not sealed_with(found.key.sealed, service_key=service_key):
         # Sealed under another service key, or too short to name one: not ours to open.
         raise _Stopped(NOT_SEALED_HERE, end="skipped")
     if left == 0:
         raise _Stopped(None, end="daily limit reached")
     if not selection.postings:
         return
+    provider = found.key.provider
     try:
-        key = open_sealed(found.sealed_key, person_id, PROVIDER, service_key=service_key)
+        key = open_sealed(found.key.sealed, person_id, provider.code, service_key=service_key)
     except SealedUnderAnotherKey:
         raise _Stopped(NOT_SEALED_HERE, end="skipped") from None
     except SealBroken:
         raise _Stopped("unopenable") from None
-    model = model_factory(key)
+    # Before the time left is first read: a process's first model of a provider waits
+    # here for its client to load, which takes nothing from the time a rating is given.
+    model = (model_factory or partial(rating_model, provider))(key)
     del key
 
     # Rendered once, from the profile read above, so every posting in the batch
@@ -323,16 +328,16 @@ async def _rate_batch(
     for posting in selection.postings:
         if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
             raise _Stopped(None, end="out of time")
-        if not await _key_still_saved(lock, person_id, found.sealed_key):
+        if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")
         text = text_to_rate(posting)
         try:
-            async with counted(sessionmaker, person_id, "scoring", SCORING_MODEL):
-                rating = await rate(model, profile, text)
-        except (anthropic.APIError, TimeoutError) as error:
-            reason, failure = failure_reason(error)
+            async with counted(sessionmaker, person_id, "scoring", provider):
+                rating = await rate(provider, model, profile, text)
+        except failed_requests(provider) as error:
+            reason, failure = failure_reason(provider, error)
             if failure is not None:
-                await mark_key_failure(sessionmaker, person_id, found.sealed_key, failure)
+                await mark_key_failure(sessionmaker, person_id, found.key, failure)
             _pass_over(tally, person_id, posting.id, reason)
             continue
         tally.answered_since = True
@@ -344,7 +349,9 @@ async def _rate_batch(
         if not await _still_locked(lock):
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
-        await _record(sessionmaker, person_id, posting.id, scored, found.profile.pay)
+        await _record(
+            sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
+        )
         if scored is None:
             tally.unreadable += 1
         else:
@@ -386,7 +393,7 @@ async def score_person(
     person_id: int,
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
     time_left: Callable[[], float] | None = None,
 ) -> BatchResult:
     """Rate up to BATCH_SIZE of this person's unscored open postings, and log how it went.
@@ -430,7 +437,7 @@ async def score_everyone(
     sessionmaker: async_sessionmaker[AsyncSession],
     *,
     service_key: bytes,
-    model_factory: ModelFactory,
+    model_factory: ModelFactory | None,
 ) -> list[BatchResult]:
     """One batch for each person to be scored, in order of id."""
     async with sessionmaker() as session:

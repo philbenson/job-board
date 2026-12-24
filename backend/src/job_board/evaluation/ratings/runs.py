@@ -16,12 +16,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
-import anthropic
 from langchain_core.callbacks import UsageMetadataCallbackHandler, get_usage_metadata_callback
 from langsmith import tracing_context
 
 from job_board.evaluation.ratings.labeled_set import LabeledPosting, LabeledSet
-from job_board.model_errors import failure_reason
+from job_board.evaluation.settings import MEASURED
+from job_board.model_errors import failed_requests, failure_reason
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.graph import NoRating, rate
 from job_board.scoring.model import Rating, RatingModel
@@ -133,9 +133,9 @@ async def _rate_each(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None
         for number in plan.to_rate:
             text = text_to_rate(postings[number].as_chosen(number))
             try:
-                rating = await rate(model, profile, text)
-            except (anthropic.APIError, TimeoutError) as error:
-                reason, key_failure = failure_reason(error)
+                rating = await rate(MEASURED, model, profile, text)
+            except failed_requests(MEASURED) as error:
+                reason, key_failure = failure_reason(MEASURED, error)
                 outcomes.failed[reason] += 1
                 log.error("posting %d: the request failed: %s", number, reason)
                 failures += 1

@@ -7,8 +7,7 @@ from typing import Any
 import pytest
 from profile_requests import Someone, client_for, run
 
-from job_board.interview.model import INTERVIEW_MODEL
-from job_board.scoring.model import SCORING_MODEL
+from job_board.providers.named import PROVIDERS
 from job_board.usage.prices import PRICES
 
 PRICED = "claude-opus-5-5"
@@ -179,4 +178,4 @@ async def test_refuses_a_request_with_no_session(migrated_database_url: str) -> 
 
 
 def test_every_model_asked_on_a_persons_key_has_a_price() -> None:
-    assert {SCORING_MODEL, INTERVIEW_MODEL} <= PRICES.keys()
+    assert {provider.model for provider in PROVIDERS.values()} <= PRICES.keys()

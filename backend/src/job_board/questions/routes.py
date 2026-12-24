@@ -22,6 +22,7 @@ from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.providers.named import ANY_NAME
 from job_board.questions.asking import (
     NoneLeft,
     NoSuchLead,
@@ -32,13 +33,13 @@ from job_board.questions.asking import (
     take_question,
 )
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
-from job_board.questions.model import QuestionModelFactory, anthropic_answerer
+from job_board.questions.model import QuestionModelFactory
 from job_board.questions.runs import QuestionServices, answer_question
 from job_board.questions.tools import LARGEST_ID
 from job_board.resumes.text_routes import TextRefused
 from job_board.settings import Settings
 
-NO_WORKING_KEY = "A question needs a working Anthropic key saved first"
+NO_WORKING_KEY = f"A question needs a working {ANY_NAME} key saved first"
 STILL_ANSWERING = "Your last question is still being answered; wait for it to finish"
 
 checked_question = checked_writing("a question", MAX_QUESTION_LENGTH)
@@ -58,15 +59,15 @@ class QuestionToAsk(BaseModel):
     )
 
 
-def question_model_factory() -> QuestionModelFactory:
-    """Builds each run's chat model from the person's key; the tests put a scripted one here."""
-    return anthropic_answerer
+def question_model_factory() -> QuestionModelFactory | None:
+    """None, for the real model of the provider the key is of; the tests put a scripted one here."""
+    return None
 
 
 def question_services(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
-    model_factory: Annotated[QuestionModelFactory, Depends(question_model_factory)],
+    model_factory: Annotated[QuestionModelFactory | None, Depends(question_model_factory)],
 ) -> QuestionServices:
     return QuestionServices(
         sessionmaker=request.app.state.sessionmaker,

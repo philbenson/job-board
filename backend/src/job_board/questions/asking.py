@@ -29,6 +29,7 @@ from job_board.interview.answers import working_key
 from job_board.interview.failures import InterviewFailure
 from job_board.leads import lead_now
 from job_board.marks.saving import take_turn
+from job_board.model_key.saved_key import SavedKey
 from job_board.models import LeadQuestion, Posting
 from job_board.questions.answer import AnswerPart, NamedLead, named_lead
 from job_board.questions.limits import QUESTIONS_A_DAY, STALE_AFTER
@@ -38,7 +39,7 @@ _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])
 
 
 class NoWorkingKey(Exception):
-    """The person has no key, or Anthropic refused it, so nothing was written."""
+    """The person has no key, or its provider refused it, so nothing was written."""
 
 
 class NoSuchLead(Exception):
@@ -65,7 +66,7 @@ class Asked:
     person_id: int
     question: str = field(repr=False)
     about: int | None  # a posting rated for the person
-    sealed_key: bytes = field(repr=False)
+    key: SavedKey
 
 
 class LastQuestion(BaseModel):
@@ -118,8 +119,8 @@ async def take_question(
 ) -> Asked:
     """Takes the question, or raises why it may not be asked, having written nothing. Commits."""
     await take_turn(session, person_id)
-    sealed_key = await working_key(session, person_id)
-    if sealed_key is None:
+    key = await working_key(session, person_id)
+    if key is None:
         raise NoWorkingKey
     if about is not None:
         rated = select(rating_read(Posting, person_id)).where(Posting.id == about)
@@ -153,7 +154,7 @@ async def take_question(
         )
     ).scalar_one()
     await session.commit()
-    return Asked(question_id, person_id, question, about, sealed_key)
+    return Asked(question_id, person_id, question, about, key)
 
 
 async def is_unfinished(sessionmaker: async_sessionmaker[AsyncSession], question_id: int) -> bool:
