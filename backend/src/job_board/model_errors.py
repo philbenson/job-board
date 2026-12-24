@@ -2,7 +2,7 @@
 
 Shared by scoring and the interviewer, which both call the model on the
 person's own key. A reason names the failure's kind and never quotes the
-error's message, which may quote the request: the message is compared with two
+error's message, which may quote the request: the message is compared with a few
 known openings and goes nowhere else.
 """
 
@@ -20,10 +20,14 @@ PROVIDER = "anthropic"  # the provider of every key the model is called on
 # An error body's type or code is named only when it looks like one; its message never.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
 # How the message of a 400 opens when the account's prepaid balance is empty, and
-# when it has reached a spending limit its owner set. Anthropic documents no code
-# for either, so if the wording changes both are read as a plain refusal again.
+# when a spending limit its owner set is reached, on the whole account or on the
+# key's workspace. Anthropic documents no code for any, so if the wording changes
+# they are read as a plain refusal again.
 _EMPTY_BALANCE = "Your credit balance is too low"
-_OWN_LIMIT_REACHED = "You have reached your specified API usage limits"
+_OWN_LIMIT_REACHED = (
+    "You have reached your specified API usage limits",
+    "You have reached your specified workspace API usage limits",
+)
 
 
 def _never_connected(error: BaseException) -> bool:

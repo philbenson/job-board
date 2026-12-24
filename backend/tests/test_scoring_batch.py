@@ -21,6 +21,7 @@ import pytest
 from canned_anthropic import (
     EMPTY_BALANCE,
     OWN_LIMIT,
+    WORKSPACE_LIMIT,
     Reply,
     canned_anthropic,
     error,
@@ -1400,12 +1401,21 @@ REFUSED = "refused-400 (invalid_request_error)"
     [
         (EMPTY_BALANCE, "no-credit", "no-credit"),
         (OWN_LIMIT, "spend-limit", None),  # it lifts by itself, so the key is not marked
+        (WORKSPACE_LIMIT, "spend-limit", None),
         (f"messages.0: {EMPTY_BALANCE}", REFUSED, None),  # quoted, rather than said
         ("messages.0: text is too long", REFUSED, None),
         (None, REFUSED, None),
         ({"text": EMPTY_BALANCE}, REFUSED, None),
     ],
-    ids=["empty balance", "own limit", "quoted", "another message", "no message", "not text"],
+    ids=[
+        "empty balance",
+        "own limit",
+        "own limit on a workspace",
+        "quoted",
+        "another message",
+        "no message",
+        "not text",
+    ],
 )
 async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_400(
     engine: AsyncEngine,

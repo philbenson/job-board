@@ -56,13 +56,18 @@ def rating(score: int, reason: str, **details: Any) -> Reply:
     return message(json.dumps({"score": score, "reason": reason, **details}))
 
 
-# What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the person set.
+# What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the person
+# set, on their whole account or on the one workspace the key belongs to.
 EMPTY_BALANCE = (
     "Your credit balance is too low to access the Anthropic API. "
     "Please go to Plans & Billing to upgrade or purchase credits."
 )
 OWN_LIMIT = (
     "You have reached your specified API usage limits. "
+    "You will regain access on 2026-10-01 at 00:00 UTC."
+)
+WORKSPACE_LIMIT = (
+    "You have reached your specified workspace API usage limits. "
     "You will regain access on 2026-10-01 at 00:00 UTC."
 )
 
