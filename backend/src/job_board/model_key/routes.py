@@ -10,6 +10,11 @@ check is committed first.
 
 Nothing is written unless the check accepts the key; a refused key leaves an
 earlier one in place.
+
+Invariant: a person has one key at a time, and Remove leaves them none. Both
+hold for a key of a provider this build does not name, which another build may
+have saved: left there, that build would go on spending on a key its owner had
+replaced or removed.
 """
 
 from datetime import datetime
@@ -196,6 +201,12 @@ async def save_model_key(
         last_four=key[-4:],
         checked_at=func.now(),
     )
+    # Before the insert, for a table that lets a person have one row alone.
+    await session.execute(
+        delete(ModelKey).where(
+            ModelKey.person_id == person.id, ModelKey.provider != to_save.provider
+        )
+    )
     upserted = await session.scalars(
         upsert.on_conflict_do_update(
             index_elements=[ModelKey.person_id, ModelKey.provider],
@@ -219,8 +230,6 @@ async def remove_model_key(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
-    await session.execute(
-        delete(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
-    )
+    await session.execute(delete(ModelKey).where(ModelKey.person_id == person.id))
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

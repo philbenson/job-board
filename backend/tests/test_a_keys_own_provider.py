@@ -28,6 +28,7 @@ from job_board.app import create_app
 from job_board.database import make_engine, make_sessionmaker
 from job_board.interview.answers import readiness
 from job_board.interview.runs import InterviewRuns
+from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.sealing import seal
 from job_board.providers import anthropic
@@ -167,8 +168,16 @@ async def scored(who: Someone) -> BatchResult:
 
 
 @asynccontextmanager
-async def a_service(database_url: str) -> AsyncIterator[tuple[httpx.AsyncClient, InterviewRuns]]:
+async def a_service(
+    database_url: str, *, checked: CheckOutcome = "unavailable"
+) -> AsyncIterator[tuple[httpx.AsyncClient, InterviewRuns]]:
+    """The service, where checking a key to be saved comes to ``checked`` and asks nobody."""
+
+    async def check(key: str) -> CheckOutcome:
+        return checked
+
     app = create_app(make_settings(database_url=database_url))
+    app.dependency_overrides[get_key_checker] = lambda: check
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -249,3 +258,48 @@ async def test_a_key_of_a_provider_this_build_does_not_know_is_no_key(someone: S
     await engine.dispose()
     async with a_service(someone.database_url) as (client, _):
         assert (await client.get("/model-key", headers=someone.headers)).status_code == 404
+
+
+def keys_of(who: Someone) -> list[tuple[str, str]]:
+    return [
+        (row.provider, row.last_four)
+        for row in run(
+            who.database_url,
+            "SELECT provider, last_four FROM model_keys WHERE person_id = :person",
+            person=who.person_id(),
+        )
+    ]
+
+
+async def save_anthropics_key(who: Someone, *, checked: CheckOutcome) -> int:
+    async with a_service(who.database_url, checked=checked) as (client, _):
+        body = {"provider": ANTHROPIC.code, "key": "a-key-made-with-anthropic-1234"}
+        return (await client.put("/model-key", json=body, headers=who.headers)).status_code
+
+
+async def test_removing_the_key_takes_one_of_a_provider_this_build_does_not_know(
+    someone: Someone,
+) -> None:
+    async with a_service(someone.database_url) as (client, _):
+        assert (await client.delete("/model-key", headers=someone.headers)).status_code == 204
+    assert keys_of(someone) == []
+
+
+async def test_a_saved_key_takes_the_place_of_one_of_another_provider(someone: Someone) -> None:
+    """In a table that lets a person have one row, so the old key has to go before the new comes."""
+    run(
+        someone.database_url,
+        "ALTER TABLE model_keys ADD CONSTRAINT one_row_a_person UNIQUE (person_id)",
+    )
+    try:
+        assert await save_anthropics_key(someone, checked="accepted") == 200
+    finally:
+        run(someone.database_url, "ALTER TABLE model_keys DROP CONSTRAINT one_row_a_person")
+    assert keys_of(someone) == [(ANTHROPIC.code, "1234")]
+
+
+async def test_a_key_the_check_refuses_leaves_one_of_another_provider_in_place(
+    someone: Someone,
+) -> None:
+    assert await save_anthropics_key(someone, checked="rejected") == 422
+    assert keys_of(someone) == [(CODE, KEY[-4:])]
