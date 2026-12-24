@@ -36,16 +36,20 @@ export type ModelKeyRemoval = 'removed' | 'unavailable'
 const MODEL_KEY_URL = '/api/model-key'
 // The answers to a save that carry a sentence for the person.
 const REFUSAL_STATUSES = new Set([422, 429, 503])
-// Why scoring stopped using a key, as the backend names it.
-const KEY_FAILURES: ReadonlySet<string> = new Set<NonNullable<SavedModelKeyBody['failure']>>([
-  'rejected',
-  'not-permitted',
-  'no-credit',
-])
+// Every reason the service keeps on a key for no longer using it, which a key's
+// row is checked against as it is read, and the failure of a run that has ended.
+const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
+  rejected: true,
+  'not-permitted': true,
+  'no-credit': true,
+}
 
-/** Whether a run that ended in this failure can have had the service stop using the key. */
+/**
+ * Whether the service keeps this failure on a key, and so whether a run that
+ * ended in it can have had it stop using the key.
+ */
 export function isKeyFailure(failure: string | null): boolean {
-  return failure !== null && KEY_FAILURES.has(failure)
+  return failure !== null && Object.hasOwn(KEY_FAILURES, failure)
 }
 
 /**
