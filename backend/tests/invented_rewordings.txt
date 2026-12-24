@@ -110,6 +110,8 @@
 97 Log search with spark and vault
 98 Sketched page layouts, and rendered and segmented maps
 99 TOOLS: GO, EXCEL
+100 2 m\u0131ll\u0131on users, da\u0131ly, on s\u0131x of mult\u0131ple teams
+101 Assisted the VP with a trade fair
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -250,6 +252,9 @@
 51 | number | Drew 3 maps.
 51 | number | Growth of 5% in 2020
 49 | number | Moved shops from Python 3.10.
+100 | stands | Two million users on multiple teams
+100 | number | 3 million users on six teams
+100 | stands | Users of six teams
 
 == Dates
 7 | stands | Mill Cove, 03/2019 to 06/2023
@@ -468,6 +473,8 @@
 88 | stands | Open-source contributor to Django
 88 | stands | Open-source contributions, Django among them
 88 | claim | Built open-source projects, Django among them
+101 | claim | VP
+101 | stands | Helped the VP plan a trade fair
 
 == Other scripts and languages
 35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71
@@ -563,9 +570,11 @@
 == A resume in Turkish
 1 Sekiz ki\u015filik ekipte geli\u015ftirici
 2 Python, Java, Backend, Cloud
+3 S\u0131n\u0131rl\u0131 yetki, yaz\u0131l\u0131m
 
 == Lines from it
 1 | unread | On iki ki\u015filik ekipte m\u00fcd\u00fcr
+3 | stands | S\u0131n\u0131rl\u0131 yetki
 1 2 | stands | Geli\u015ftirici, sekiz ki\u015filik ekipte: Python, Java
 
 == A resume in German, each word of it with a capital

@@ -18,7 +18,8 @@ _ENDS = re.compile(r"[.;](?!\w)|\b(?i:but)\b|\n(?=\W|[A-Z])")
 
 
 def written_out(text: str) -> str:
-    """The text with "B.Sc." as "BSc" and "Sr." as "Senior"."""
+    """The text with "B.Sc." as "BSc", "Sr." as "Senior", and an i without a dot as an i."""
+    text = text.replace("\u0131", "i")  # as ``quantities`` reads it too
     text = _LETTERS_WITH_STOPS.sub(lambda letters: letters[0].replace(".", ""), text)
     return _SHORT_RANK.sub(lambda rank: RANKS_WRITTEN_SHORT[rank[1].casefold()].title(), text)
 

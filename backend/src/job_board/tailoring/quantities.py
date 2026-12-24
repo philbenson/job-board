@@ -324,6 +324,8 @@ def _without_bound(before: str) -> str:
 
 def _in_digits(text: str) -> str:
     """Plain text in which every number and date that is understood is written in digits."""
+    # The i without a dot is no "i" to the tables of words here, and is one to their patterns.
+    text = text.replace("\u0131", "i")
     # A long dash parts two words, and is a space in plain text, but between dates it is "to".
     text = re.sub("[\u2014\u2015]", "-", "".join(map(_ascii_digit, text)))
     text = plain(_BULLET.sub("; ", text), keep_case=True)

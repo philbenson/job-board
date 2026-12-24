@@ -86,7 +86,7 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return "title"
     if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
         return "name"
-    asked = plain(_with_dashes(line))
+    asked = plain(_with_dashes(written_out(line)))
     if says_a_no_otherwise(asked, source.plain):
         return "negation"
     if says_outright(asked, source.plain):
