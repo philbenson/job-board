@@ -8,11 +8,12 @@ and nothing else: not the posting, not their profile, not the rest of the resume
 
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
 word of a title, a rank or a degree; or a no. It refuses one in which two things the source
-counts change numbers, and one that leaves out what its source says less with: the
-"assistant" of a title, or the "helped" and "learning" before a claim.
-What it cannot read it does not trust: in another language than English a line may use only
-the words of its source, and a line with a link, an address or a telephone number stands
-only as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
+counts change numbers. And it refuses one that leaves out a word by which the source says
+less, or moves it to another thing: a no, the "assistant" of a title, or the "helped" or
+"learning" before a claim.
+What it cannot read it does not trust. A line of a resume that is not in English may use only
+the words of its source, and a line with a link, an address or a telephone number stands only
+as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets
 through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made

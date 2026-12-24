@@ -6,8 +6,8 @@
 #
 # First a resume, a number and a line of it. Then its rows, up to the next resume: the
 # numbers a line says it rests on, what should become of it, and the line. What becomes
-# of it is "stands", the kind of thing it adds, or "limit": it adds something, and the
-# check cannot tell.
+# of it is "stands", the kind of thing it adds or leaves out, or "limit": it says something
+# that is not so, and the check cannot tell.
 # \u and four digits is a character that would not show, or would show as another.
 
 == The resume

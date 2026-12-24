@@ -192,6 +192,7 @@ describe('a tailored resume, below its lead', () => {
 
     expect(job()).toHaveTextContent('Written by a model from the text of your resume as it was on')
     expect(job()).toHaveTextContent('Read each line against your own before you send it.')
+    expect(job()).toHaveTextContent('for a “no” or a “helped” that it leaves out')
     expect(job()).toHaveTextContent(
       'claim more than you did, join two true things into a false one, or leave out something that matters',
     )

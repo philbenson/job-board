@@ -1,9 +1,11 @@
 """The words by which a line is judged, each list with why it is as long as it is.
 
-Most of them make the check stricter: what is on them must be in the person's own text.
+Most of them make the check stricter. A title or a name on one must be in the person's own
+text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
+be left out.
 The words that may open a line make it looser, so a verb that is known as the name of a tool
-or a company is not on that list as it stands: "Target", "Scale" and "Sketch" are not on it,
-though "Targeted", "Scaled" and "Sketched" are.
+or a company is not on that list as it stands: "Target", "Scale" and "Compose" are not on it,
+though "Targeted", "Scaled" and "Composed" are.
 """
 
 import re
