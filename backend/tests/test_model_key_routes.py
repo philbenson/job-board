@@ -411,6 +411,18 @@ async def test_refuses_an_eleventh_check_within_the_hour_and_not_one_an_hour_lat
     assert len(service.checker.asked) == CHECKS_PER_HOUR + 1
 
 
+async def test_a_deletion_does_not_start_the_hour_again(service: Service) -> None:
+    person = new_person()
+    for _ in range(CHECKS_PER_HOUR):
+        await service.client.put("/model-key", headers=person, json=save(fake_key()))
+
+    deleted = await service.client.delete("/me", headers=person)
+    back = await service.client.put("/model-key", headers=person, json=save(fake_key()))
+
+    assert (deleted.status_code, back.status_code) == (204, 429)
+    assert len(service.checker.asked) == CHECKS_PER_HOUR
+
+
 async def test_a_malformed_key_does_not_count_as_a_check(service: Service) -> None:
     clock = Clock()
     service.app.state.check_limits = CheckLimits(clock=clock)
