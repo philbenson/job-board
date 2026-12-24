@@ -9,7 +9,7 @@ import {
   type UsageRead,
 } from '../api/usage.ts'
 import { withToken } from '../api/withToken.ts'
-import { dayText } from './day.ts'
+import { dayText, todayHere } from './day.ts'
 import { Outside } from './Outside.tsx'
 
 // Where Anthropic's documentation says a person sees what their account used.
@@ -150,20 +150,42 @@ function Usage({ usage }: { usage: UsageBody }) {
       </p>
       <p>
         This is an estimate, from Anthropic’s prices on {dayText(prices_read_on)}. It counts only
-        what this app asked for{counted_since !== null && `, since ${dayText(counted_since)}`}.
-        What you pay goes by Anthropic’s own count, on its{' '}
-        <Outside to={USAGE_PAGE}>Usage page</Outside>.
+        what this app asked for{counted_since !== null && `, since ${beganText(counted_since)}`}. A
+        request that got no answer is not in it, though Anthropic may charge for it. What you pay
+        goes by Anthropic’s own count, on its <Outside to={USAGE_PAGE}>Usage page</Outside>.
       </p>
     </>
   )
 }
 
-function totalText({ days, estimated_cents, some_costs_missing }: UsageBody): string {
+function totalText(usage: UsageBody): string {
+  const { days, estimated_cents, some_costs_missing, counted_since } = usage
+  // While counting is younger than the days asked about, the total is of less than them.
+  const began = counted_since !== null && counted_since > firstOfTheLast(days) ? counted_since : null
   if (estimated_cents === null) {
-    return `What it came to in the last ${days} days is not known here.`
+    const back = began === null ? `in the last ${days} days` : `since ${beganText(began)}`
+    return `What it came to ${back} is not known here.`
   }
-  const total = `In the last ${days} days it came to ${moneyText(estimated_cents)}`
+  const back = began === null ? `In the last ${days} days` : `Since ${beganText(began)}`
+  const total = `${back} it came to ${moneyText(estimated_cents)}`
   return some_costs_missing ? `${total}, without what has no price known here.` : `${total}.`
+}
+
+/** The first of the days the service answers for: today and those before it, in UTC. */
+function firstOfTheLast(days: number): string {
+  const first = new Date()
+  first.setUTCDate(first.getUTCDate() - (days - 1))
+  return first.toISOString().slice(0, 10)
+}
+
+/**
+ * The first day anything was counted. The service counts days in UTC, so it can
+ * be a day off from the person's own; one that has not come where they are is
+ * written as their today.
+ */
+function beganText(countedSince: string): string {
+  const today = todayHere()
+  return dayText(countedSince < today ? countedSince : today)
 }
 
 function costText({ estimated_cents }: UsageLine): string {
