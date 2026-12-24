@@ -2384,6 +2384,16 @@
               }
             }
           },
+          "503": {
+            "description": "Another change of theirs is still being made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

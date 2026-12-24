@@ -21,13 +21,18 @@ Pressing again is safe whichever way it was: each of these changes made twice in
 a row is made once. That holds only with nothing between the two. A mark held up
 on its way, pressed again, saved and then undone is made again when the first
 press arrives at last.
+
+The wait for the turn has a limit, as each one holds a database connection that
+others need, and the page stops listening after five seconds.
 """
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from psycopg.errors import LockNotAvailable
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -36,6 +41,9 @@ from job_board.marks.routes import NO_SUCH_LEAD, Mark, PostingId, as_marks_has_i
 from job_board.marks.saving import mark_on_job, take_turn
 from job_board.models import Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+
+LONGEST_WAIT_SECONDS = 4.0
+STILL_CHANGING = "Another change of yours is still being made; try again in a moment"
 
 router = APIRouter()
 
@@ -50,9 +58,29 @@ class Standing(BaseModel):
     starred: bool
 
 
+async def _took_turn(session: AsyncSession, person_id: int) -> bool:
+    """Whether their turn came in time; if not, nothing more can be read in the transaction.
+
+    The limit is the transaction's own, so the connection's next user has none.
+    """
+    limit = f"{round(LONGEST_WAIT_SECONDS * 1000)}ms"
+    await session.execute(select(func.set_config("lock_timeout", limit, True)))
+    try:
+        await take_turn(session, person_id)
+    except OperationalError as error:
+        if isinstance(error.orig, LockNotAvailable):
+            return False
+        raise
+    return True
+
+
 @router.get(
     "/leads/{posting_id}/standing",
-    responses={**SIGN_IN_REQUIRED, 404: {"model": Refused, "description": "No such lead"}},
+    responses={
+        **SIGN_IN_REQUIRED,
+        404: {"model": Refused, "description": "No such lead"},
+        503: {"model": Refused, "description": "Another change of theirs is still being made"},
+    },
 )
 async def read_standing(
     posting_id: PostingId,
@@ -60,7 +88,8 @@ async def read_standing(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Standing:
     """How one of the person's leads stands, once any mark or undo they are making is done."""
-    await take_turn(session, person.id)
+    if not await _took_turn(session, person.id):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=STILL_CHANGING)
     mark = await mark_on_job(session, person.id, posting_id)
     found = (
         await session.execute(

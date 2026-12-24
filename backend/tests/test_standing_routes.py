@@ -11,6 +11,8 @@ from planted_leads import Planted, Reader, client_for
 from sqlalchemy import text
 from test_marks_routes import KEPT_LEAD, mark, marks, undo
 
+from job_board.standing import LONGEST_WAIT_SECONDS
+
 UNTOUCHED = {"mark": None, "starred": False}
 APPLIED = {"kind": "applied"}
 PASSED = {"kind": "passed", "reason": "Too much travel."}
@@ -187,6 +189,57 @@ async def test_waits_for_a_mark_the_person_is_making_and_answers_it(planted: Pla
         found = await asking
 
     assert (found["mark"]["posting_id"], found["mark"]["kind"]) == (posting, "passed")
+
+
+async def test_gives_up_waiting_for_a_change_that_does_not_end(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page has stopped listening by then, and each wait holds a connection others need."""
+    monkeypatch.setattr("job_board.standing.LONGEST_WAIT_SECONDS", 0.2)
+    reader, other = planted.person(), planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    planted.score(other, posting)
+
+    async with client_for(planted.database_url) as client:
+        with planted.engine.begin() as changing:
+            changing.execute(
+                text("SELECT 1 FROM people WHERE id = :id FOR NO KEY UPDATE"), {"id": reader.id}
+            )
+            answer = await asyncio.wait_for(read(client, reader, posting), timeout=3)
+            assert await standing(client, other, posting) == UNTOUCHED
+
+        assert (answer.status_code, answer.json()) == (
+            503,
+            {"detail": "Another change of yours is still being made; try again in a moment"},
+        )
+        assert await standing(client, reader, posting) == UNTOUCHED
+
+
+async def test_a_mark_waits_for_its_turn_past_the_limit_of_the_question(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit is for the question alone, and not for a mark on the connection it used."""
+    monkeypatch.setattr("job_board.standing.LONGEST_WAIT_SECONDS", 0.2)
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        assert await standing(client, reader, posting) == UNTOUCHED
+        with planted.engine.begin() as changing:
+            changing.execute(
+                text("SELECT 1 FROM people WHERE id = :id FOR NO KEY UPDATE"), {"id": reader.id}
+            )
+            marking = asyncio.create_task(mark(client, reader, posting, APPLIED))
+            finished, _ = await asyncio.wait({marking}, timeout=0.6)
+            assert not finished
+        assert (await marking).status_code == 200
+
+
+def test_waits_less_than_the_page_does() -> None:
+    """The page gives the question five seconds, its session token included."""
+    assert 0 < LONGEST_WAIT_SECONDS < 5
 
 
 @pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])
