@@ -2,10 +2,10 @@
 
 Invariant: every posting in a batch is sent the same system block, byte for
 byte. It holds the instructions and the profile, rendered once for the batch,
-between ``<profile>`` tags, and is marked for caching the provider's way: past the
-model's minimum length the first posting writes the cache and the rest read it, and
-below it nothing is cached and nothing more is charged. The user message is the
-posting alone, between ``<posting>`` tags.
+between ``<profile>`` tags, and is marked for caching the provider's way: past
+the model's minimum length the first posting writes the cache and the rest read
+it, and below it nothing is cached and nothing more is charged. The user message
+is the posting alone, between ``<posting>`` tags.
 
 Invariant: neither the posting nor the person's text can close or open a
 block. The posting is copied from a job board, written by whoever posted it,

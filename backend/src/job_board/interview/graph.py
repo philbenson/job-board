@@ -2,8 +2,8 @@
 
 The graph is compiled once per application, with the saver, and each run
 reaches it with its own context: the person's id, the run's id, the chat model
-built on that person's key, the session maker, and the model's provider. The context is never part
-of the state, so none of it is saved with a step.
+built on that person's key, the session maker, and the model's provider. The
+context is never part of the state, so none of it is saved with a step.
 
 Invariant: within one interview, every request is the previous one with
 messages added at the end (see ``prompt``), and the tool list never changes.
