@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leads/{posting_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Standing
+         * @description How one of the person's leads stands, once any mark or undo they are making is done.
+         */
+        get: operations["read_standing_leads__posting_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stars/{posting_id}": {
         parameters: {
             query?: never;
@@ -1486,6 +1506,16 @@ export interface components {
         };
         /** @enum {string} */
         Sort: "best" | "newest" | "pay";
+        /**
+         * Standing
+         * @description What the person did about one job, whichever board's posting they did it on.
+         */
+        Standing: {
+            /** @description Their mark on the job, as the list of marks has it. Where two marks came to cover one job, the one on this posting. */
+            mark: components["schemas"]["Mark"] | null;
+            /** Starred */
+            starred: boolean;
+        };
         /**
          * TargetTitles
          * @description The body that replaces the target titles. An empty list means none chosen.
@@ -3600,6 +3630,64 @@ export interface operations {
                 };
             };
             /** @description Resume storage is not set up, or did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_standing_leads__posting_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standing"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Another change of theirs is still being made */
             503: {
                 headers: {
                     [name: string]: unknown;

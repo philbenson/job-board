@@ -110,9 +110,10 @@ class InterviewRuns:
 def _stored(reason: str) -> InterviewFailure:
     """The interview's code for a reason ``failure_reason`` gives, without its details.
 
-    A spending limit the person set is ``no-credit`` too, and the page's sentence
-    for it names both: either way their account will pay for no more just now.
-    Only the key differs, left unmarked because the limit lifts by itself.
+    A spending limit, one the person set or the monthly one of their usage tier,
+    is ``no-credit`` too, and the page's sentence for it names all three: each way
+    their account will pay for no more just now. Only the key differs, left
+    unmarked because a limit lifts by itself.
     """
     if reason == "spend-limit":
         return "no-credit"

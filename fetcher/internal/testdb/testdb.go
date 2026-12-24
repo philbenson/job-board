@@ -6,7 +6,7 @@
 // end, so several checkouts, and the backend's tests, can use one server at
 // once. The names have the backend's shape, job_board_test_<UTC time>_<hex>,
 // so whichever suite starts next clears the databases a killed run of either
-// left behind.
+// left behind, but none that anything is still connected to.
 package testdb
 
 import (
@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -164,9 +165,12 @@ func createdAt(name string) (time.Time, bool) {
 }
 
 // dropStale drops test databases more than staleAfter old, left by runs that
-// never finished, and names them.
+// never finished, if nothing is connected to them, and names them. It drops
+// without FORCE, so a session that connects in between keeps its database. One
+// that PostgreSQL will not drop is left for a later run.
 func dropStale(ctx context.Context, conn *pgx.Conn, now time.Time) ([]string, error) {
-	rows, err := conn.Query(ctx, "SELECT datname FROM pg_database WHERE starts_with(datname, $1)", namePrefix)
+	rows, err := conn.Query(ctx, "SELECT datname FROM pg_database WHERE starts_with(datname, $1) AND NOT EXISTS "+
+		"(SELECT 1 FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname)", namePrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +181,12 @@ func dropStale(ctx context.Context, conn *pgx.Conn, now time.Time) ([]string, er
 	var dropped []string
 	for _, name := range names {
 		if created, ok := createdAt(name); ok && now.Sub(created) > staleAfter {
-			if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
+			_, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize())
+			var refused *pgconn.PgError // PostgreSQL's own answer, unlike a lost connection
+			if errors.As(err, &refused) {
+				continue
+			}
+			if err != nil {
 				return dropped, err
 			}
 			dropped = append(dropped, name)

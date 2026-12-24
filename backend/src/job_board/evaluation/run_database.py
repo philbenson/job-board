@@ -3,8 +3,8 @@
 Invariant: runs never share a database, and a run reads no row it did not
 write. Each makes its own, uniquely named, on a shared server, and drops it at
 the end. A run killed before its end leaves its database behind, so each run
-first drops those of its own kind older than ``STALE_AFTER``. The tests make
-theirs here too, under another prefix.
+first drops those of its own kind older than ``STALE_AFTER``, but none that
+anything is connected to. The tests make theirs here too, under another prefix.
 """
 
 import re
@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import URL, Connection, create_engine, text
-from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
 
 CONNECT_TIMEOUT_SECONDS = 5  # a server that is down should fail the run promptly, not hang it
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"  # UTC
@@ -38,9 +38,16 @@ def created_at(name: str, prefix: str) -> datetime | None:
 
 
 def _drop_stale_databases(connection: Connection, prefix: str, now: datetime) -> None:
-    """Drop the databases left by runs that never finished."""
+    """Drop the databases left by runs that never finished, if nothing is connected to them.
+
+    Dropped without ``FORCE``, so a session that connects in between keeps its
+    database. One that PostgreSQL will not drop is left for a later run.
+    """
     names = connection.execute(
-        text("SELECT datname FROM pg_database WHERE starts_with(datname, :prefix)"),
+        text(
+            "SELECT datname FROM pg_database WHERE starts_with(datname, :prefix) AND NOT EXISTS "
+            "(SELECT 1 FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname)"
+        ),
         {"prefix": prefix},
     ).scalars()
     stale = [
@@ -49,7 +56,11 @@ def _drop_stale_databases(connection: Connection, prefix: str, now: datetime) ->
         if (created := created_at(name, prefix)) is not None and now - created > STALE_AFTER
     ]
     for name in stale:  # each is the prefix, then digits and hex only
-        connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        try:
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+        except DBAPIError as error:
+            if error.connection_invalidated:  # the server has gone, which does fail the run
+                raise
 
 
 @contextmanager

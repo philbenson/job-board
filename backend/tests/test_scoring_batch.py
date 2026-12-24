@@ -22,6 +22,9 @@ import pytest
 from canned_anthropic import (
     EMPTY_BALANCE,
     OWN_LIMIT,
+    TIER_CAP,
+    TIER_CAP_CODE,
+    WORKSPACE_LIMIT,
     Reply,
     canned_anthropic,
     error,
@@ -1485,12 +1488,21 @@ REFUSED = "refused-400 (invalid_request_error)"
     [
         (EMPTY_BALANCE, "no-credit", "no-credit"),
         (OWN_LIMIT, "spend-limit", None),  # it lifts by itself, so the key is not marked
+        (WORKSPACE_LIMIT, "spend-limit", None),
         (f"messages.0: {EMPTY_BALANCE}", REFUSED, None),  # quoted, rather than said
         ("messages.0: text is too long", REFUSED, None),
         (None, REFUSED, None),
         ({"text": EMPTY_BALANCE}, REFUSED, None),
     ],
-    ids=["empty balance", "own limit", "quoted", "another message", "no message", "not text"],
+    ids=[
+        "empty balance",
+        "own limit",
+        "own limit on a workspace",
+        "quoted",
+        "another message",
+        "no message",
+        "not text",
+    ],
 )
 async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_400(
     engine: AsyncEngine,
@@ -1515,6 +1527,27 @@ async def test_tells_an_empty_balance_and_the_persons_own_limit_from_any_other_4
         ]
     else:
         assert ours == [f"person {person}: 0 rated, 0 unreadable, stopped: {reason}"]
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (error(429, "rate_limit_error", TIER_CAP, TIER_CAP_CODE), "spend-limit"),
+        (error(429, "rate_limit_error", code="ramp_limit_exceeded"), "rate-limited"),
+        (error(429, "rate_limit_error", TIER_CAP), "rate-limited"),  # the code tells, not the words
+    ],
+    ids=["tier's cap", "ramp limit", "no code"],
+)
+async def test_tells_the_cap_of_a_usage_tier_from_a_rate_limit(
+    engine: AsyncEngine, reply: Reply, reason: str
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    with canned_anthropic(reply) as server:
+        result = await run(engine, person, real(server.url))
+
+    assert (result.end, result.reason) == ("stopped", reason)
+    assert (await failure_of(engine, person))[0] is None  # either lifts by itself
 
 
 async def test_stops_when_anthropic_cannot_be_reached(

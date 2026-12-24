@@ -115,8 +115,26 @@ describe('markLead', () => {
     })
   })
 
+  it.each<[string, () => Promise<Response>, string]>([
+    [
+      'a lead that has gone',
+      () => marksAnswer(404, { detail: 'no such lead' }),
+      'That was not saved: this job is no longer among your leads.',
+    ],
+    [
+      'a session that has ended',
+      () => marksAnswer(401, { detail: 'sign-in required' }),
+      'The service did not accept your sign-in. Sign in again.',
+    ],
+    ['a 401 that is not JSON', text(401, '<html>'), 'The service did not accept your sign-in. Sign in again.'],
+  ])('is refused, and says why, on %s', async (_name, answer, refused) => {
+    reply(answer)
+
+    expect(await markLead(TOKEN, 7, { kind: 'applied' }, signal())).toEqual({ refused })
+  })
+
   it.each<[string, () => Promise<Response>]>([
-    ['a lead that has gone', () => marksAnswer(404, { detail: 'no such lead' })],
+    ['a route that is not there', () => marksAnswer(404, { detail: 'Not Found' })],
     ['a refusal with no sentence', text(409, '{}')],
     ['a refused body with no rule', text(422, '{"detail": []}')],
     ['a mark outside the contract', text(200, '{}')],
@@ -153,6 +171,17 @@ describe('undoMark', () => {
     expect(await undoMark(TOKEN, 7, signal(), 2)).toEqual({
       refused: 'This application has 3 updates.',
       updates: 3,
+    })
+  })
+
+  it.each([
+    ['its body', () => marksAnswer(401, { detail: 'sign-in required' })],
+    ['one that is not JSON', text(401, '<html>')],
+  ])('is refused when the session has ended, whatever the body: %s', async (_name, answer) => {
+    reply(answer)
+
+    expect(await undoMark(TOKEN, 7, signal())).toEqual({
+      refused: 'The service did not accept your sign-in. Sign in again.',
     })
   })
 

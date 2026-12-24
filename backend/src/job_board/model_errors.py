@@ -2,7 +2,7 @@
 
 Shared by scoring and the interviewer, which both call the model on the
 person's own key. A reason names the failure's kind and never quotes the
-error's message, which may quote the request: the message is compared with two
+error's message, which may quote the request: the message is compared with a few
 known openings and goes nowhere else.
 """
 
@@ -20,10 +20,17 @@ PROVIDER = "anthropic"  # the provider of every key the model is called on
 # An error body's type or code is named only when it looks like one; its message never.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
 # How the message of a 400 opens when the account's prepaid balance is empty, and
-# when it has reached a spending limit its owner set. Anthropic documents no code
-# for either, so if the wording changes both are read as a plain refusal again.
+# when a spending limit its owner set is reached, on the whole account or on the
+# key's workspace. Anthropic documents no code for any, so if the wording changes
+# they are read as a plain refusal again.
 _EMPTY_BALANCE = "Your credit balance is too low"
-_OWN_LIMIT_REACHED = "You have reached your specified API usage limits"
+_OWN_LIMIT_REACHED = (
+    "You have reached your specified API usage limits",
+    "You have reached your specified workspace API usage limits",
+)
+# The code of the 429 an account gets for the rest of the month once it has spent the
+# most its usage tier allows. Its type is that of a rate limit, which passes in a minute.
+_TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
 def _never_connected(error: BaseException) -> bool:
@@ -66,7 +73,8 @@ def failure_reason(error: anthropic.APIError | TimeoutError) -> tuple[str, KeyFa
     if status == 408:
         return "timed-out", None
     if status == 429:
-        return "rate-limited", None
+        capped = error.error_code == _TIER_CAP_REACHED
+        return "spend-limit" if capped else "rate-limited", None
     if status >= 500:
         return "server-error", None
     if status == 400 and isinstance(error.api_message, str):  # as the body gave it, if it did

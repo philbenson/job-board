@@ -1,5 +1,6 @@
 import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, orNull } from './checks.ts'
+import { isNoSuchLead, NO_LONGER_A_LEAD, SIGN_IN_AGAIN } from './leadRefused.ts'
 import { isLead } from './leads.ts'
 import { refusedSentence } from './refusedSentence.ts'
 import type { paths } from './schema.ts'
@@ -31,8 +32,12 @@ export type UndoRefusedBody =
 
 export type MarkMade = { mark: Mark } | { refused: string } | 'unavailable'
 
-/** An undo the service refused also says how many updates it would lose. */
-export type MarkUndone = 'undone' | { refused: string; updates: number } | 'unavailable'
+/** An undo refused for the updates it would lose also says how many those are. */
+export type MarkUndone =
+  | 'undone'
+  | { refused: string; updates: number }
+  | { refused: string }
+  | 'unavailable'
 
 /** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
 export const MAX_REASON_LENGTH = 200
@@ -88,8 +93,9 @@ export async function readMarks(
 /**
  * Marks a lead as applied for or passed on. The job may hold a mark already,
  * made from another board's posting, and that mark is then the answer. A
- * refusal comes back with its sentence; anything else is "unavailable". Never
- * rejects; the caller sets the time limit.
+ * refusal comes back with its sentence; anything else is "unavailable", and the
+ * mark may have been made all the same. Never rejects; the caller sets the
+ * time limit.
  */
 export async function markLead(
   token: string,
@@ -107,9 +113,15 @@ export async function markLead(
       body: JSON.stringify(toMake),
       signal,
     })
+    if (response.status === 401) {
+      return { refused: SIGN_IN_AGAIN }
+    }
     const body: unknown = await response.json()
     if (response.status === 200) {
       return isMark(body) ? { mark: body } : 'unavailable'
+    }
+    if (isNoSuchLead(response.status, body)) {
+      return { refused: NO_LONGER_A_LEAD }
     }
     const refused = refusedSentence(response.status, body)
     return refused === null ? 'unavailable' : { refused }
@@ -122,8 +134,8 @@ export async function markLead(
  * Takes back one of the person's marks; "undone" also when it had already
  * gone, as after an undo in another tab. `losing` is how many updates the
  * person was told would go with it: the service refuses to lose more, but does
- * not notice one swapped for another since. Never rejects; the caller sets the
- * time limit.
+ * not notice one swapped for another since. After "unavailable" the mark may
+ * have gone all the same. Never rejects; the caller sets the time limit.
  */
 export async function undoMark(
   token: string,
@@ -141,6 +153,9 @@ export async function undoMark(
     if (response.status === 204) {
       return 'undone'
     }
+    if (response.status === 401) {
+      return { refused: SIGN_IN_AGAIN }
+    }
     const body: unknown = await response.json()
     if (response.status === 409) {
       const refusal = fieldsOf<UndoRefusedBody>(body)
@@ -155,7 +170,7 @@ export async function undoMark(
   }
 }
 
-function isMark(body: unknown): body is Mark {
+export function isMark(body: unknown): body is Mark {
   const fields = fieldsOf<Mark>(body)
   return (
     fields !== null &&

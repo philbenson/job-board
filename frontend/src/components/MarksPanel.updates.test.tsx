@@ -633,8 +633,26 @@ describe('undoing an application that has updates', () => {
     await user.click(button(YES))
     await settle()
 
-    expect(within(first()).getByRole('alert')).toHaveTextContent('Could not undo that. Try again.')
+    expect(within(first()).getByRole('alert')).toHaveTextContent(
+      'That is not undone yet. Try again.',
+    )
     expect(button(YES)).toHaveFocus()
+  })
+
+  it('asks with the number there is when the undo failed and updates were added since', async () => {
+    const api = await open([job(1)])
+    api.update(1, [HEARD])
+    api.fail()
+
+    await user.click(button(UNDO))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nothing was undone: this application has 1 update.',
+    )
+    expect(button(KEEP)).toHaveAccessibleDescription(ONE)
+    expect(button(KEEP)).toHaveFocus()
+    expect(said()).toEqual(['Heard back on Dec 2, 2026'])
   })
 
   it('takes the question away once an update changes the number it names', async () => {

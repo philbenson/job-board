@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Update, UpdateToWrite } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
+import { marksAnswer, standingAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
 
 const PAGE = 2
 
@@ -12,12 +12,14 @@ const PAGE = 2
  * written. `fail` answers the next request a 500 and `refuse` answers it what
  * it is given, with nothing changed; `lose` makes the next change and answers it
  * a 500 all the same; `hold` keeps the next waiting until the function it gives
- * is called.
+ * is called. How a lead stands is read from the same marks, and `loseStanding`
+ * answers the next such read a 500.
  */
 export function marksService(marks: Mark[]) {
   let kept = marks
   let refusal: [number, { detail: string }] | null = null
   let losing = false
+  let losingStanding = false
   let holding: Promise<void> | null = null
   let nextUpdate = 100
   const asked: string[] = []
@@ -31,6 +33,12 @@ export function marksService(marks: Mark[]) {
 
   function answer(url: URL, init?: RequestInit): Promise<Response> {
     const method = init?.method ?? 'GET'
+    if (url.pathname.endsWith('/standing')) {
+      const mark = kept.find((one) => url.pathname === `/api/leads/${one.posting_id}/standing`)
+      const lost = losingStanding
+      losingStanding = false
+      return lost ? marksAnswer(500, { detail: 'down' }) : standingAnswer({ mark: mark ?? null })
+    }
     if (method === 'GET') {
       const offset = Number(url.searchParams.get('offset'))
       return marksAnswer(200, { marks: kept.slice(offset, offset + PAGE), total: kept.length })
@@ -98,6 +106,9 @@ export function marksService(marks: Mark[]) {
     },
     lose: () => {
       losing = true
+    },
+    loseStanding: () => {
+      losingStanding = true
     },
     refuse: (status: number, body: { detail: string }) => {
       refusal = [status, body]
