@@ -1,0 +1,336 @@
+"""The tools a question is answered with: four that read what is the person's, and none that writes.
+
+Invariant: a tool reads only what belongs to the person whose question it is. The
+person's id comes from the run alone: no tool's schema has a field for it, and a
+call carrying one is refused, as is any key a schema does not name. A lead that is
+not there and another person's answer alike.
+
+Invariant: no tool can change anything or reach the network. Each reads inside a
+transaction the database holds to reading (``reading``), and none takes anything
+like a query.
+
+Invariant: all a tool gives, a posting's text and a person's own words alike, goes
+to the model as data between tags (``found_block``), and together no more of it than
+``MAX_TEXT_READ`` characters.
+
+A tool added here keeps all three, and is put to the test of an obedient model in
+``tests/test_question_runs.py``. The schemas are built once, so every request carries
+the same tool list.
+"""
+
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from langchain_core.messages import ToolCall, ToolMessage
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import ColumnElement, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from job_board.lead_rank import TOP_PAY
+from job_board.lead_search import LARGEST_OFFSET, LeadFilters, LeadSearch
+from job_board.leads import Lead, ListedLead, is_starred, lead_now, leads_found
+from job_board.marks.reading import Mark, marks_of
+from job_board.marks.saving import MarkKind
+from job_board.models import Posting, PostingForm
+from job_board.profiles import profile_of
+from job_board.questions.answer import NamedLead, named_lead
+from job_board.questions.limits import MAX_TEXT_READ
+from job_board.questions.prompt import found_block, job_block
+from job_board.scoring.batch import text_to_rate
+from job_board.scoring.selection import whole_postings
+from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
+
+LARGEST_ID = 2**63 - 1  # PostgreSQL's own
+MOST_LISTED = 25  # far past what a short answer names, and about a fifth of MAX_TEXT_READ
+MAX_PAY = 10_000_000  # the most the table keeps of a posted pay
+
+NO_MORE = (
+    "No more can be read for this question. Answer it from what was read, and say what you "
+    "could not look at if the answer needs it."
+)
+NO_SUCH_LEAD = "No lead of theirs has that id."
+
+
+class FindLeads(LeadFilters):
+    """What ``find_leads`` takes."""
+
+    pay_at_least: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_PAY,
+        description=(
+            "Only leads whose stated pay reaches this, in whole US dollars a year. The top of a "
+            "range counts, so 60,000 to 80,000 reaches 70,000. Leads that state no pay are left "
+            "out, and the answer's state_no_pay says how many of them match the rest."
+        ),
+    )
+    starred: bool | None = Field(
+        default=None, description="Only leads they starred, or only those they did not."
+    )
+    quick_apply: bool | None = Field(
+        default=None,
+        description=(
+            "Only leads quick to apply to, whose form asks for at most one written answer and no "
+            "long one, or only those known not to be. Many forms are unknown and are in neither."
+        ),
+    )
+
+
+class ReadLead(BaseModel):
+    """What ``read_lead`` takes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lead_id: int = Field(ge=1, le=LARGEST_ID, description="The lead's id, as a tool gave it.")
+
+
+class FindMarked(BaseModel):
+    """What ``find_marked`` takes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: MarkKind = Field(description="The jobs they applied to, or the ones they passed on.")
+    offset: int = Field(default=0, ge=0, le=LARGEST_OFFSET)
+
+
+class ReadProfile(BaseModel):
+    """What ``read_profile`` takes: nothing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+@dataclass(frozen=True)
+class _Found:
+    """What a tool gives, before it is known how much of it still fits."""
+
+    whole: dict[str, Any]
+    named: list[NamedLead]  # the leads in it, which an answer may then name
+    # The key of the list in ``whole`` that may be given in part, one item for each lead named.
+    listed: str | None = None
+
+    def shorter(self) -> _Found | None:
+        """The same with one item fewer, saying how many it holds, or None with none to spare."""
+        if self.listed is None or len(self.named) < 2:
+            return None
+        items = self.whole[self.listed][:-1]
+        return _Found(
+            {**self.whole, "given": len(items), self.listed: items}, self.named[:-1], self.listed
+        )
+
+
+@asynccontextmanager
+async def reading(sessionmaker: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+    """A session whose one transaction the database refuses any write in."""
+    async with sessionmaker() as session:
+        await session.execute(text("SET TRANSACTION READ ONLY"))
+        yield session
+
+
+def _day(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.astimezone(UTC).date().isoformat()
+
+
+def _said_of(lead: Lead) -> dict[str, Any]:
+    return {
+        "id": lead.posting_id,
+        "title": lead.title,
+        "company": lead.company,
+        "location": lead.location,
+        "workplace": lead.workplace,
+        "published": _day(lead.published_at),
+        "score": lead.score,
+        "fit": lead.fit,
+        "rating_reason": lead.reason,
+        "posted_pay_low": lead.posted_pay_low,
+        "posted_pay_high": lead.posted_pay_high,
+        "pay_to_ask_for": lead.pay_ask,
+    }
+
+
+def _listed_lead(lead: ListedLead) -> dict[str, Any]:
+    return {**_said_of(lead), "starred": lead.starred, "quick_apply": lead.quick_apply}
+
+
+async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -> _Found:
+    search = LeadSearch(**asked.model_dump(include=set(LeadFilters.model_fields)))
+    also: list[ColumnElement[bool]] = []
+    if asked.starred is not None:
+        also.append(is_starred(person_id).is_(asked.starred))
+    if asked.quick_apply is not None:
+        also.append(PostingForm.quick_apply.is_(asked.quick_apply))
+    whole: dict[str, Any] = {}
+    paid = also
+    if asked.pay_at_least is not None:
+        paid = [*also, asked.pay_at_least <= TOP_PAY]
+        # These may pay as much and do not say, so the person should hear that they are there.
+        first = search.model_copy(update={"offset": 0})
+        silent = [*also, TOP_PAY.is_(None)]
+        whole["state_no_pay"] = (
+            await leads_found(session, person_id, first, also=silent, limit=1)
+        ).total
+    found = await leads_found(session, person_id, search, also=paid, limit=MOST_LISTED)
+    leads = [_listed_lead(lead) for lead in found.leads]
+    return _Found(
+        {"total": found.total, "given": len(leads), **whole, "leads": leads},
+        [named_lead(lead) for lead in found.leads],
+        "leads",
+    )
+
+
+async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) -> _Found | None:
+    """One posting rated for this person, open or closed, with all that is known of it."""
+    lead = await lead_now(session, person_id, posting_id)
+    if lead is None:
+        return None
+    posting = (await whole_postings(session, [posting_id]))[posting_id]
+    still_open = await session.scalar(
+        select(Posting.closed_at.is_(None)).where(Posting.id == posting_id)
+    )
+    whole = {
+        **_said_of(lead),
+        "still_open": still_open,
+        "matches": lead.matches,
+        "gaps": lead.gaps,
+        "posting": text_to_rate(posting),
+    }
+    return _Found(whole, [named_lead(lead)])
+
+
+async def _read_lead(session: AsyncSession, person_id: int, asked: ReadLead) -> _Found | None:
+    return await _lead_whole(session, person_id, asked.lead_id)
+
+
+def _marked_job(mark: Mark) -> dict[str, Any]:
+    """The job as it stood when they marked it, and what they have said of it."""
+    return {
+        **_said_of(mark.lead),
+        "still_open": mark.listed,
+        "marked": _day(mark.marked_at),
+        "reason_for_passing": mark.reason,
+        "updates": [
+            {"on": update.happened_on.isoformat(), "stage": update.stage, "note": update.note}
+            for update in mark.updates
+        ],
+    }
+
+
+async def _find_marked(session: AsyncSession, person_id: int, asked: FindMarked) -> _Found:
+    found = await marks_of(session, person_id, asked.kind, offset=asked.offset, limit=MOST_LISTED)
+    jobs = [_marked_job(mark) for mark in found.marks]
+    return _Found(
+        {"total": found.total, "given": len(jobs), "jobs": jobs},
+        [named_lead(mark.lead) for mark in found.marks],
+        "jobs",
+    )
+
+
+async def _read_profile(session: AsyncSession, person_id: int, asked: ReadProfile) -> _Found:
+    return _Found((await profile_of(session, person_id)).model_dump(mode="json"), [])
+
+
+@dataclass(frozen=True)
+class _Tool:
+    name: str
+    description: str
+    body: type[BaseModel]  # what the model may send, refusing every key it does not name
+    read: Callable[[AsyncSession, int, Any], Awaitable[_Found | None]]
+
+    def schema(self) -> dict[str, Any]:
+        """In Anthropic's own form, which LangChain's client sends as it is."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": input_schema(self.body),
+        }
+
+
+_TOOLS = (
+    _Tool(
+        "find_leads",
+        "Find the person's leads: open postings rated for them that they have not applied to or "
+        f"passed on, up to {MOST_LISTED} at a time, starred ones first. Every filter given must "
+        "hold, and none gives them all. The answer has the total, and offset gives the ones "
+        "after the first.",
+        FindLeads,
+        _find_leads,
+    ),
+    _Tool(
+        "read_lead",
+        "Read one job rated for the person, by its id: its rating, what matches, what is "
+        "missing, whether it is still open, and the posting's own text.",
+        ReadLead,
+        _read_lead,
+    ),
+    _Tool(
+        "find_marked",
+        "Find the jobs the person applied to, each with its dated updates, or the jobs they "
+        f"passed on, each with the reason they gave: the latest first, up to {MOST_LISTED} at a "
+        "time, with the total. Each is as it stood when they marked it, and still_open says "
+        "whether its posting has closed since.",
+        FindMarked,
+        _find_marked,
+    ),
+    _Tool(
+        "read_profile",
+        "Read the person's job-search profile: the titles, places, pay, skills, gaps, "
+        "deal-breakers, companies, pace and rules of their own that leads are rated against. "
+        "Their resume is not in it.",
+        ReadProfile,
+        _read_profile,
+    ),
+)
+_BY_NAME = {tool.name: tool for tool in _TOOLS}
+TOOLS: tuple[dict[str, Any], ...] = tuple(tool.schema() for tool in _TOOLS)
+
+
+class Reading:
+    """What one run has read: how much more it may, and the leads its answer may name."""
+
+    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> None:
+        self._sessionmaker = sessionmaker
+        self._person_id = person_id
+        self.left = MAX_TEXT_READ
+        self.given: dict[int, NamedLead] = {}
+
+    async def answer(self, call: ToolCall) -> ToolMessage:
+        """Runs one call for the run's person, answering what it found or why it gives nothing."""
+        tool = _BY_NAME.get(call["name"])
+        if tool is None:
+            return refused(call, NO_SUCH_TOOL)
+        try:
+            asked = tool.body.model_validate(call["args"])
+        except ValidationError as refusal:
+            return refused(call, f"Refused: {problems(refusal)}")
+        if self.left == 0:
+            return refused(call, NO_MORE)
+        async with reading(self._sessionmaker) as session:
+            found = await tool.read(session, self._person_id, asked)
+        if found is None:
+            return refused(call, NO_SUCH_LEAD)
+        block = self._give(found, found_block)
+        if block is None:
+            return refused(call, NO_MORE)
+        return ToolMessage(block, tool_call_id=call_id(call), name=call["name"])
+
+    async def job(self, posting_id: int) -> str | None:
+        """The job a question is about, as its block, or None when it is no lead of theirs."""
+        async with reading(self._sessionmaker) as session:
+            found = await _lead_whole(session, self._person_id, posting_id)
+        return None if found is None else self._give(found, job_block)
+
+    def _give(self, found: _Found, as_block: Callable[[str], str]) -> str | None:
+        """What of it fits in what is left to give, or None, after which nothing more is given."""
+        part: _Found | None = found
+        while part is not None:
+            block = as_block(json.dumps(part.whole, ensure_ascii=False))
+            if len(block) <= self.left:
+                self.left -= len(block)
+                self.given |= {lead.posting_id: lead for lead in part.named}
+                return block
+            part = part.shorter()
+        self.left = 0
+        return None

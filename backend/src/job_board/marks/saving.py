@@ -39,7 +39,7 @@ class WouldLoseUpdates(Exception):
 
 
 async def take_turn(session: AsyncSession, person_id: int) -> None:
-    """Wait for any other change of this person's marks, and have the next wait for this one."""
+    """Wait for any other change of this person's marks or questions, and have the next wait."""
     await session.execute(
         select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
     )

@@ -295,6 +295,7 @@ async def test_a_caller_cancelled_as_the_count_is_written_is_cancelled_once_it_i
 COUNTED_BY = {
     "interview/graph.py": "interview/graph.py",
     "interview/runs.py": "interview/graph.py",  # runs that graph
+    "questions/runs.py": "questions/runs.py",
     "scoring/graph.py": "scoring/batch.py",  # one rating, for the batch that asked for it
 }
 # The usual ways of asking one, each with something to ask it: a call that passes

@@ -1,4 +1,4 @@
-"""A fake chat model for the interviewer, answering from a script and recording each request."""
+"""A fake chat model that calls tools, answering from a script and recording each request."""
 
 import asyncio
 import itertools
@@ -34,15 +34,16 @@ class Hold:
 class ScriptedModel(GenericFakeChatModel):
     """Answers each request with the next scripted reply, or raises it.
 
-    Only the asynchronous call is scripted, since the graph makes no other.
-    ``requests`` holds the messages of each request and ``tool_lists`` the tool
-    list of each binding, as JSON. ``key`` stands for the person's key, which
-    the real model holds, so a test can look for it wherever the run keeps
-    anything.
+    Only the asynchronous call is scripted, since nothing makes another.
+    ``requests`` holds the messages of each request, ``settings`` what else each
+    was asked with, and ``tool_lists`` the tool list of each binding, as JSON.
+    ``key`` stands for the person's key, which the real model holds, so a test
+    can look for it wherever the run keeps anything.
     """
 
     script: list[AIMessage | BaseException | Hold] = Field(default_factory=list)
     requests: list[list[BaseMessage]] = Field(default_factory=list)
+    settings: list[dict[str, Any]] = Field(default_factory=list)
     tool_lists: list[str] = Field(default_factory=list)
     key: str = ""
     disable_streaming: bool = True
@@ -65,6 +66,7 @@ class ScriptedModel(GenericFakeChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         self.requests.append(list(messages))
+        self.settings.append(kwargs)
         reply = self.script.pop(0)
         if isinstance(reply, Hold):
             reply.reached.set()

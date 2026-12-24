@@ -1,0 +1,38 @@
+"""What one question may take, and one person in a day: every limit, with its reason.
+
+The most a question can cost, at the prices in ``job_board.usage.prices`` and 2.7
+characters a token: about $0.75, so about $15 for all the questions of a day. That
+takes six replies of MAX_TOKENS each ($0.36), those and everything a tool may give
+written to the cache (some $0.20), and read once more at full price by the last
+request, whose ``tool_choice`` differs from the others' (some $0.15). Were Anthropic's
+cache to keep nothing of it, about $1.30. A question answered from a list of leads
+takes two or three short replies, which come to a few cents.
+"""
+
+from datetime import timedelta
+
+from job_board.questions.model import REPLY_SECONDS
+from job_board.usage.counting import WRITE_SECONDS
+
+# In any 24 hours, failed ones too, since they may have been paid for. More than a
+# person working through their leads asks, and few enough that a day of the dearest
+# questions stays near what they would notice, not what they would regret.
+QUESTIONS_A_DAY = 20
+MAX_QUESTION_LENGTH = 500  # characters: a few sentences, since the leads are not pasted in
+
+# Requests to the model for one question: look, read, look again, and answer, with two
+# to spare for a search that found nothing. The last can call no tool, so that what was
+# paid for ends in an answer.
+MODEL_CALLS = 6
+# What all tools of one question may give, with the job it is about: some 22,000 tokens,
+# five or six whole postings beside a list or two. Every later request sends it again.
+MAX_TEXT_READ = 60_000
+
+CALL_SECONDS = REPLY_SECONDS + WRITE_SECONDS  # one reply, and the count of what it came to
+# The whole of a run: every request at its slowest (918 seconds), and 42 for what the
+# tools read. A question takes a few seconds to a minute; this is for a provider that
+# answers at a crawl, whose person sees that the question is still running.
+RUN_SECONDS = 960.0
+# An unfinished question older than this is one whose process died before it could say
+# so. The minute over RUN_SECONDS is for the start of a run and the writing of its end.
+STALE_AFTER = timedelta(seconds=RUN_SECONDS + 60)
