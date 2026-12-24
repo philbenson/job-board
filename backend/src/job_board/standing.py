@@ -37,7 +37,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.duplicates import rating_read, stars_of_job
-from job_board.marks.routes import NO_SUCH_LEAD, Mark, PostingId, as_marks_has_it
+from job_board.marks.reading import Mark, as_marks_has_it
+from job_board.marks.routes import NO_SUCH_LEAD, PostingId
 from job_board.marks.saving import mark_on_job, take_turn
 from job_board.models import Person, Posting
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person

@@ -32,7 +32,6 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
@@ -48,8 +47,7 @@ from job_board.interview.prompt import (
 )
 from job_board.interview.tools import FINISH, TOOLS, finished, save
 from job_board.marks.passes import PassedOn
-from job_board.models import ProfileRow
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles import profile_of
 from job_board.usage.counting import counted
 
 # Model calls in one interview: ten sections, a question, a save and a
@@ -82,10 +80,7 @@ class Context:
 async def profile_json(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> str:
     """The person's profile as the profile route answers it, as JSON."""
     async with sessionmaker() as session:
-        document = await session.scalar(
-            select(ProfileRow.document).where(ProfileRow.person_id == person_id)
-        )
-    return (Profile() if document is None else stored_profile(document)).model_dump_json()
+        return (await profile_of(session, person_id)).model_dump_json()
 
 
 def thread_config(thread_id: str) -> RunnableConfig:

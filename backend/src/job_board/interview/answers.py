@@ -81,14 +81,20 @@ class Readiness:
         return missing
 
 
-async def readiness(session: AsyncSession, person_id: int) -> Readiness:
-    sealed_key = await session.scalar(
+async def working_key(session: AsyncSession, person_id: int) -> bytes | None:
+    """The person's sealed key, or None when they have none or Anthropic refused it."""
+    sealed_key: bytes | None = await session.scalar(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == person_id,
             ModelKey.provider == PROVIDER,
             ModelKey.failure.is_(None),
         )
     )
+    return sealed_key
+
+
+async def readiness(session: AsyncSession, person_id: int) -> Readiness:
+    sealed_key = await working_key(session, person_id)
     resume_text = await session.scalar(
         select(ResumeRow.text).where(
             ResumeRow.person_id == person_id, ResumeRow.text_checked_at.is_not(None)

@@ -35,8 +35,8 @@ Place = Annotated[str, AfterValidator(checked_text("a place", MAX_PLACE_LENGTH))
 Company = Annotated[str, AfterValidator(checked_text("a company", MAX_COMPANY_LENGTH))]
 
 
-class LeadSearch(BaseModel):
-    """What to show of the person's leads. An empty body asks for the first page of them all."""
+class LeadFilters(BaseModel):
+    """Which of a person's leads are asked for, in what order, and from which on."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +58,11 @@ class LeadSearch(BaseModel):
     )
     published_within_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
     sort: Sort = "best"
+
+
+class LeadSearch(LeadFilters):
+    """What to show of the person's leads. An empty body asks for the first page of them all."""
+
     by_company: bool = Field(
         default=False,
         description=(
@@ -77,7 +82,7 @@ def companies_named(typed: str, companies: Iterable[str]) -> list[str]:
 
 
 def conditions(
-    search: LeadSearch, places: list[str] | None, companies: list[str] | None, now: datetime
+    search: LeadFilters, places: list[str] | None, companies: list[str] | None, now: datetime
 ) -> list[ColumnElement[bool]]:
     """What a lead must be, over ``postings`` joined to ``scores``.
 
