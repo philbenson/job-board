@@ -592,6 +592,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Question
+         * @description Asks a question, in place of the last one; read the latest to see it answered.
+         */
+        post: operations["ask_question_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/questions/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Latest Question
+         * @description The person's last question as it stands, and how many more they may ask.
+         */
+        get: operations["read_latest_question_questions_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resume": {
         parameters: {
             query?: never;
@@ -712,6 +752,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AnswerPart: components["schemas"]["TextPart"] | components["schemas"]["LeadPart"];
         /** AnswerToSend */
         AnswerToSend: {
             /** Text */
@@ -912,6 +953,26 @@ export interface components {
             model_call_limit: number;
         };
         /**
+         * LastQuestion
+         * @description The person's last question, whose words are kept until they ask the next.
+         */
+        LastQuestion: {
+            /** Question */
+            question: string;
+            about: components["schemas"]["NamedLead"] | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Running */
+            running: boolean;
+            /** Answer */
+            answer: components["schemas"]["AnswerPart"][] | null;
+            /** Failure */
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "interrupted" | "unexpected") | null;
+        };
+        /**
          * Lead
          * @description One open posting scored for the person: enough to judge it and follow the link.
          *
@@ -963,6 +1024,10 @@ export interface components {
              * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
              */
             rank: number;
+        };
+        /** LeadPart */
+        LeadPart: {
+            lead: components["schemas"]["NamedLead"];
         };
         /**
          * LeadSearch
@@ -1265,6 +1330,22 @@ export interface components {
             key: string;
         };
         /**
+         * NamedLead
+         * @description What an answer shows of a lead it names, as it was when the answer was written.
+         */
+        NamedLead: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string;
+        };
+        /**
          * Office
          * @description A city a person would go into an office in, and how often.
          */
@@ -1404,6 +1485,29 @@ export interface components {
             pace: components["schemas"]["Pace"] | null;
             /** @description Null until the person saves this section. */
             own_rules: components["schemas"]["OwnRules"] | null;
+        };
+        /** QuestionToAsk */
+        QuestionToAsk: {
+            /** Question */
+            question: string;
+            /**
+             * About
+             * @description The posting it is asked about, which must be rated for the person.
+             */
+            about?: number | null;
+        };
+        /**
+         * Questions
+         * @description The last question, and how many more may be asked.
+         */
+        Questions: {
+            last: components["schemas"]["LastQuestion"] | null;
+            /** Left */
+            left: number;
+            /** A Day */
+            a_day: number;
+            /** Next At */
+            next_at: string | null;
         };
         /** @enum {string} */
         ReadState: "found" | "cut" | "none_found" | "failed";
@@ -1546,6 +1650,11 @@ export interface components {
              * @description Job titles they are looking for, each up to 100 characters; at most 20.
              */
             titles: string[];
+        };
+        /** TextPart */
+        TextPart: {
+            /** Text */
+            text: string;
         };
         /**
          * TextRefused
@@ -3455,6 +3564,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_question_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionToAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Questions"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The job it is about is not rated for the person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way, or a question needs a working key, or their last question is still being answered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The question breaks one of its rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextRefused"];
+                };
+            };
+            /** @description As many questions as one person can ask in a day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_latest_question_questions_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Questions"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
                 };
             };
         };

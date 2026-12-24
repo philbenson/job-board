@@ -22,6 +22,7 @@ from job_board.interview.routes import interview_model_factory
 from job_board.late_writes import NOT_SAVED
 from job_board.marks.routes import NO_SUCH_LEAD, NO_SUCH_MARK
 from job_board.model_key.check import get_key_checker
+from job_board.questions.routes import NO_WORKING_KEY, question_model_factory
 
 WEIGHTS = {"fit": 40, "newness": 30, "pay": 20, "place": 10}
 AN_UPDATE = {"happened_on": "2026-10-01", "stage": "heard-back", "note": None}
@@ -40,11 +41,12 @@ LATE: dict[str, Sent] = {
     "interview": ("POST", "/interview", None),
 }
 # Each waits its turn at the person's row, then looks for what it is about and finds nothing.
-FOUND_GONE: dict[str, tuple[Sent, str]] = {
-    "mark": (("PUT", "/marks/{posting}", {"kind": "applied"}), NO_SUCH_LEAD),
-    "update": (("POST", "/marks/{posting}/updates", AN_UPDATE), NO_SUCH_MARK),
+FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
+    "mark": (("PUT", "/marks/{posting}", {"kind": "applied"}), 404, NO_SUCH_LEAD),
+    "update": (("POST", "/marks/{posting}/updates", AN_UPDATE), 404, NO_SUCH_MARK),
     # What the page asks when the answer to a change of a lead was lost.
-    "standing": (("GET", "/leads/{posting}/standing", None), NO_SUCH_LEAD),
+    "standing": (("GET", "/leads/{posting}/standing", None), 404, NO_SUCH_LEAD),
+    "question": (("POST", "/questions", {"question": "Which first?"}), 409, NO_WORKING_KEY),
 }
 # Each looks for a row of the person's before it writes, so for a person who is
 # gone it answers that there is none, as the two above do.
@@ -74,10 +76,11 @@ async def client(migrated_database_url: str) -> AsyncIterator[httpx.AsyncClient]
         return "accepted"
 
     def no_model(key: str) -> None:
-        raise AssertionError("no interview may start for a person who is gone")
+        raise AssertionError("no model may be asked for a person who is gone")
 
     app.dependency_overrides[get_key_checker] = lambda: accepts
     app.dependency_overrides[interview_model_factory] = lambda: no_model
+    app.dependency_overrides[question_model_factory] = lambda: no_model
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -86,7 +89,7 @@ async def client(migrated_database_url: str) -> AsyncIterator[httpx.AsyncClient]
 
 @pytest.fixture
 def lead(planted: Planted) -> tuple[Reader, int]:
-    """A person with one lead, and what an interview needs before it starts."""
+    """A person with one lead, and what an interview or a question needs before it starts."""
     reader, posting = planted.person(), planted.posting()
     planted.score(reader, posting)
     with planted.engine.begin() as connection:
@@ -161,16 +164,17 @@ def test_every_route_that_can_answer_so_says_it() -> None:
         assert refused in schema.get("anyOf", [schema]), path
 
 
-@pytest.mark.parametrize(("sent", "detail"), FOUND_GONE.values(), ids=FOUND_GONE)
-async def test_a_late_request_about_a_lead_finds_it_gone(
+@pytest.mark.parametrize(("sent", "status", "detail"), FOUND_GONE.values(), ids=FOUND_GONE)
+async def test_a_late_request_finds_what_it_needs_gone(
     client: httpx.AsyncClient,
     lead: tuple[Reader, int],
     migrated_database_url: str,
     sent: Sent,
+    status: int,
     detail: str,
 ) -> None:
     answer = await sent_as_it_goes(client, lead, sent, migrated_database_url, "people")
-    assert (answer.status_code, answer.json()) == (404, {"detail": detail})
+    assert (answer.status_code, answer.json()) == (status, {"detail": detail})
     assert not has_come_back(migrated_database_url, lead)
 
 

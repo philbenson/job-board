@@ -2197,6 +2197,124 @@
         ]
       }
     },
+    "/questions": {
+      "post": {
+        "summary": "Ask Question",
+        "description": "Asks a question, in place of the last one; read the latest to see it answered.",
+        "operationId": "ask_question_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionToAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Questions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The job it is about is not rated for the person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way, or a question needs a working key, or their last question is still being answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The question breaks one of its rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "As many questions as one person can ask in a day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/questions/latest": {
+      "get": {
+        "summary": "Read Latest Question",
+        "description": "The person's last question as it stands, and how many more they may ask.",
+        "operationId": "read_latest_question_questions_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Questions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/resume": {
       "get": {
         "summary": "Read Resume",
@@ -2745,6 +2863,16 @@
   },
   "components": {
     "schemas": {
+      "AnswerPart": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/TextPart"
+          },
+          {
+            "$ref": "#/components/schemas/LeadPart"
+          }
+        ]
+      },
       "AnswerToSend": {
         "properties": {
           "text": {
@@ -3187,6 +3315,87 @@
         "title": "Interview",
         "description": "The signed-in person's interview, as the screen shows it.\n\n``missing`` is what a start still needs, empty when nothing is. ``failure``\nis set only when the interview failed, and ``question`` only while it waits\non an answer."
       },
+      "LastQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedLead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Asked At"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnswerPart"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "timed-out",
+                  "connection-error",
+                  "rejected",
+                  "not-permitted",
+                  "model-not-found",
+                  "no-credit",
+                  "rate-limited",
+                  "server-error",
+                  "refused",
+                  "cut-off",
+                  "declined",
+                  "empty-reply",
+                  "not-sealed-here",
+                  "unopenable",
+                  "interrupted",
+                  "unexpected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "about",
+          "asked_at",
+          "running",
+          "answer",
+          "failure"
+        ],
+        "title": "LastQuestion",
+        "description": "The person's last question, whose words are kept until they ask the next."
+      },
       "Lead": {
         "properties": {
           "posting_id": {
@@ -3368,6 +3577,18 @@
         ],
         "title": "Lead",
         "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
+      },
+      "LeadPart": {
+        "properties": {
+          "lead": {
+            "$ref": "#/components/schemas/NamedLead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lead"
+        ],
+        "title": "LeadPart"
       },
       "LeadSearch": {
         "properties": {
@@ -4113,6 +4334,40 @@
         ],
         "title": "ModelKeyToSave"
       },
+      "NamedLead": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "url",
+          "source"
+        ],
+        "title": "NamedLead",
+        "description": "What an answer shows of a lead it names, as it was when the answer was written."
+      },
       "Office": {
         "properties": {
           "city": {
@@ -4507,6 +4762,77 @@
         "title": "Profile",
         "description": "The whole profile, as stored and as answered."
       },
+      "QuestionToAsk": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About",
+            "description": "The posting it is asked about, which must be rated for the person."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QuestionToAsk"
+      },
+      "Questions": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastQuestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          },
+          "a_day": {
+            "type": "integer",
+            "title": "A Day"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last",
+          "left",
+          "a_day",
+          "next_at"
+        ],
+        "title": "Questions",
+        "description": "The last question, and how many more may be asked."
+      },
       "ReadState": {
         "type": "string",
         "enum": [
@@ -4832,6 +5158,19 @@
         ],
         "title": "TargetTitles",
         "description": "The body that replaces the target titles. An empty list means none chosen."
+      },
+      "TextPart": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TextPart"
       },
       "TextRefused": {
         "properties": {

@@ -18,6 +18,7 @@ from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs import ModelRuns
+from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.store import open_store
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
     app.include_router(profiles.router)
+    app.include_router(question_routes.router)
     app.include_router(resume_routes.router)
     app.include_router(resume_text_routes.router)
     app.include_router(standing.router)
