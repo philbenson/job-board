@@ -61,6 +61,8 @@ DECLINED = "refusal"  # the stop reason of a reply the model declined to go on w
 # https://platform.claude.com/docs/en/about-claude/pricing, read on the day below.
 # ``frontend/src/components/keyCosts.ts`` has the same prices for what a key is
 # likely to cost, and its test, which reads this file, fails while the two differ.
+# Not in them: the tenth more that Anthropic asks for every token of a workspace
+# that keeps its requests in the United States.
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     "claude-opus-5-5": Price(

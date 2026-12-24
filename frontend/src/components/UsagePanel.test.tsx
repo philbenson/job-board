@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageBody, UsageLine } from '../api/usage.ts'
+import { dayText } from './day.ts'
 import { UsagePanel } from './UsagePanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -48,7 +49,7 @@ function usage(lines: UsageLine[], others: Partial<UsageBody> = {}): Promise<Res
     estimated_cents: 123,
     some_costs_missing: false,
     prices_read_on: '2026-12-24',
-    counted_since: '2026-12-26',
+    counted_since: '2026-11-26',
     ...others,
   }
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
@@ -109,11 +110,15 @@ function lines(): (string | null)[] {
 }
 
 beforeEach(() => {
+  // The last 30 days are then December 12 to January 10.
+  vi.useFakeTimers({ now: new Date('2027-01-10T12:00:00Z'), toFake: ['Date'] })
   clerk.getToken.mockReset()
   clerk.getToken.mockResolvedValue('header.payload.signature')
 })
 
 afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -186,7 +191,44 @@ describe('what the key was used for', () => {
     expect(panel()).not.toHaveTextContent('$')
   })
 
-  it("says what a token is, and that Anthropic's own count is what is paid", async () => {
+  it.each([
+    ['on the first of those days', '2026-12-12', 'in the last 30 days'],
+    ['after it', '2026-12-13', `since ${dayText('2026-12-13')}`],
+  ])('says how far back the total goes when counting began %s', async (_when, began, back) => {
+    const others = { counted_since: began }
+    service(
+      () => usage([RATING], others),
+      () =>
+        usage([{ ...RATING, estimated_cents: null }], {
+          ...others,
+          estimated_cents: null,
+          some_costs_missing: true,
+        }),
+    )
+
+    await opened()
+    expect(panel()).toHaveTextContent(
+      `${back.charAt(0).toUpperCase()}${back.slice(1)} it came to about $1.20.`,
+    )
+    showPage('visible')
+    await settle()
+    expect(panel()).toHaveTextContent(`What it came to ${back} is not known here.`)
+  })
+
+  it('names no day that has not come where the person is', async () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.setSystemTime(new Date('2026-12-25T01:00:00Z'))
+    service(() => usage([RATING], { counted_since: '2026-12-25' }))
+
+    await opened()
+
+    const today = dayText('2026-12-24')
+    expect(panel()).toHaveTextContent(`Since ${today} it came to about $1.20.`)
+    expect(panel()).toHaveTextContent(`only what this app asked for, since ${today}.`)
+    expect(panel()).not.toHaveTextContent(dayText('2026-12-25'))
+  })
+
+  it("says what a token is, what is not in the estimate, and that Anthropic's own count is what is paid", async () => {
     service(() => usage([RATING]))
 
     await opened()
@@ -194,6 +236,9 @@ describe('what the key was used for', () => {
     expect(panel()).toHaveTextContent(/A token is a piece of a word, about half of one in English/)
     expect(panel()).toHaveTextContent(
       /an estimate, from Anthropic’s prices on .*24.*2026.* counts only what this app asked for, since .*26.*2026/,
+    )
+    expect(panel()).toHaveTextContent(
+      'A request that got no answer is not in it, though Anthropic may charge for it.',
     )
     expect(within(panel()).getByRole('link', { name: 'Usage page' })).toHaveAttribute(
       'href',

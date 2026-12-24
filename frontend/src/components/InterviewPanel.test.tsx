@@ -1587,6 +1587,30 @@ describe('InterviewPanel', () => {
       expect(onSaved).toHaveBeenCalledTimes(1)
     })
 
+    it.each(['waiting', 'failed', 'finished'] as const)('tells the page once of a turn it saw end %s', async (status) => {
+      vi.useFakeTimers()
+      const onTurnEnded = vi.fn()
+      const read = heldInterviewReply()
+      stubInterviewService({ read: read.reply })
+      const { rerender } = render(<InterviewPanel onTurnEnded={onTurnEnded} changes={0} />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => read.finish(200, interviewWith({ status: 'running' })))
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      await act(() => read.finish(200, interviewWith({ status: 'running' })))
+      expect(onTurnEnded).not.toHaveBeenCalled()
+
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      await act(() => read.finish(200, interviewWith({ status })))
+      expect(onTurnEnded).toHaveBeenCalledTimes(1)
+      // A read for another change finds the same turn over.
+      rerender(<InterviewPanel onTurnEnded={onTurnEnded} changes={1} />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => read.finish(200, interviewWith({ status })))
+
+      expect(read.count()).toBe(4)
+      expect(onTurnEnded).toHaveBeenCalledTimes(1)
+    })
+
     it('tells the page of saves made after the conversation was deleted and a new one begun', async () => {
       const onSaved = vi.fn()
       let reads = 0

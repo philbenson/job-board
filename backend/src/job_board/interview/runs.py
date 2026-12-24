@@ -53,8 +53,10 @@ logger = logging.getLogger(__name__)
 # going then is cut off, recorded as interrupted and retried by the person,
 # rather than killed by the host while it holds its claim. The grace runs after
 # uvicorn's 30-second wait for requests (Dockerfile) and before the saver's
-# connections close, 5 seconds at most; the three, 55 seconds, must stay under
-# maxShutdownDelaySeconds in render.yaml, 60.
+# connections close, 5 seconds at most: 55 for the three. A run cut off just as its
+# reply came counts it first, for 3 more at most (WRITE_SECONDS in
+# usage/counting.py), and the 58 must stay under maxShutdownDelaySeconds in
+# render.yaml, 60.
 SHUTDOWN_GRACE_SECONDS = 20.0
 
 

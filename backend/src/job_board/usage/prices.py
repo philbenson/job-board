@@ -2,8 +2,10 @@
 
 A cost is worked out when it is asked for, never stored, so every day counted is
 priced as on the day the prices were read: after a price changes, the days before
-the change are off by the difference. Prices are the published ones, so a discount
-or a tax on the person's own account is in none of them.
+the change are off by the difference. Prices are the published ones for a request
+that may run anywhere, so what is particular to a person's own account is in none
+of them: a discount, a tax, or what a provider adds for keeping requests in one
+country, which its module says beside its prices.
 """
 
 from collections.abc import Mapping

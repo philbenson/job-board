@@ -10,10 +10,18 @@ right to keep it. It was paid for. So the count is written as the block ends,
 before anything its caller does next, and whether or not the block raised. A
 request that failed reports nothing, and writes nothing.
 
-Invariant: counting changes nothing for its caller. A count that cannot be
-written is given up after WRITE_SECONDS with one warning, naming only the kind of
-the failure since an error's text may quote what was sent. A person whose data
-was deleted meanwhile is not even that: there is nobody left to count for.
+Invariant: counting changes nothing for its caller. A count that is not written
+in WRITE_SECONDS is given up, and one that cannot be is a warning, naming only the
+kind of the failure since an error's text may quote what was sent. The warning
+says that the count may be missing, which is all that is known of one given up as
+the database was keeping it. A person whose data was deleted meanwhile is not even
+warned of: there is nobody left to count for.
+
+What the limit is worth is the caller's own time. When a database falls silent the
+driver goes on trying to end the statement for 10 seconds more, so the caller does
+not wait for the write it gave up. It is no promise about the moment a process
+ends: a closing event loop cancels what is left once more and waits for it to end,
+however long that takes.
 
 Invariant: each token is in one kind alone. What a reply reports as its input or
 its output holds other kinds for some providers and not for others, so the
@@ -49,12 +57,15 @@ from job_board.usage.purposes import Purpose
 logger = logging.getLogger(__name__)
 
 # The longest a count holds its caller up. Its one short statement takes
-# milliseconds; this is for a database that hangs. An interview's turn cut off by
-# shutdown waits it out too, inside the 5 seconds that render.yaml leaves over.
+# milliseconds; this is for a database that hangs. A rating waits it out inside the
+# margin of TIME_FOR_ONE_RATING in scoring/batch.py, and an interview's turn that
+# shutdown cuts off waits it out too, as the sum in render.yaml says.
 WRITE_SECONDS = 3.0
 # The day a request is counted on, by the database's clock: one clock for the web
 # service and the scheduled functions, and one day for people in every place.
 TODAY = cast(func.timezone("UTC", func.now()), Date)
+# The writes given up and not yet ended, held here so none is collected before it ends.
+_given_up: set[asyncio.Task[Exception | None]] = set()
 
 
 class _Gathered(BaseCallbackHandler):
@@ -127,57 +138,83 @@ async def counted(
     finally:
         _GATHERING.reset(token)
         if gathered.calls:
-            await _to_its_end(
-                _write(sessionmaker, person_id, purpose, provider.model, gathered.counts())
+            write = _add_to_the_day(
+                sessionmaker, person_id, purpose, provider.model, gathered.counts()
+            )
+            await _in_time(write, person_id, purpose)
+
+
+async def _in_time(write: Coroutine[Any, Any, None], person_id: int, purpose: Purpose) -> None:
+    """Awaits the write for WRITE_SECONDS at most, and warns if it may not have been made.
+
+    A cancellation of the caller goes through once the write has ended or the
+    same limit has passed.
+    """
+    loop = asyncio.get_running_loop()
+    limit = loop.time() + WRITE_SECONDS
+    writing = asyncio.create_task(_failure_in(write))
+    try:
+        await asyncio.wait({writing}, timeout=WRITE_SECONDS)
+    except asyncio.CancelledError:
+        await asyncio.wait({writing}, timeout=limit - loop.time())
+        raise
+    finally:
+        failure = _failure_of(writing)
+        if failure is not None and not (
+            isinstance(failure, IntegrityError) and person_is_gone(failure)
+        ):
+            logger.warning(
+                "person %d: what a request for %s came to may be missing from the counts: %s",
+                person_id,
+                purpose,
+                type(failure).__name__,
             )
 
 
-async def _to_its_end(write: Coroutine[Any, Any, None]) -> None:
-    """Awaits the write, and finishes it before letting a cancellation of the caller through."""
-    writing = asyncio.create_task(write)
+async def _failure_in(write: Coroutine[Any, Any, None]) -> Exception | None:
+    """Awaits the write and returns what kept it from being made, never raising it.
+
+    Raised in a write that was given up, it would reach nobody but asyncio, which
+    logs it with its text.
+    """
     try:
-        await asyncio.shield(writing)
-    except asyncio.CancelledError:
-        await writing
-        raise
+        await write
+    except Exception as failure:
+        return failure
+    return None
 
 
-async def _write(
+def _failure_of(writing: asyncio.Task[Exception | None]) -> BaseException | None:
+    """What kept the write from being made, giving up one that has not ended."""
+    if not writing.done():
+        # Cancelled while its statement is out, it never goes on to keep it.
+        writing.cancel()
+        _given_up.add(writing)
+        writing.add_done_callback(_given_up.discard)
+        return TimeoutError()
+    return asyncio.CancelledError() if writing.cancelled() else writing.result()
+
+
+async def _add_to_the_day(
     sessionmaker: async_sessionmaker[AsyncSession],
     person_id: int,
     purpose: Purpose,
     model: str,
     counts: dict[str, int],
 ) -> None:
-    try:
-        async with asyncio.timeout(WRITE_SECONDS), sessionmaker() as session, session.begin():
-            await _add_to_the_day(session, person_id, purpose, model, counts)
-    except Exception as error:
-        if isinstance(error, IntegrityError) and person_is_gone(error):
-            return
-        logger.warning(
-            "person %d: could not count what a request for %s came to: %s",
-            person_id,
-            purpose,
-            type(error).__name__,
-        )
-
-
-async def _add_to_the_day(
-    session: AsyncSession, person_id: int, purpose: Purpose, model: str, counts: dict[str, int]
-) -> None:
     """Adds to what is there in one statement, so requests that end together all count."""
     row = insert(ModelUsage).values(
         person_id=person_id, day=TODAY, purpose=purpose, model=model, **counts
     )
-    await session.execute(
-        row.on_conflict_do_update(
-            index_elements=[
-                ModelUsage.person_id,
-                ModelUsage.day,
-                ModelUsage.purpose,
-                ModelUsage.model,
-            ],
-            set_={name: getattr(ModelUsage, name) + row.excluded[name] for name in counts},
+    async with sessionmaker() as session, session.begin():
+        await session.execute(
+            row.on_conflict_do_update(
+                index_elements=[
+                    ModelUsage.person_id,
+                    ModelUsage.day,
+                    ModelUsage.purpose,
+                    ModelUsage.model,
+                ],
+                set_={name: getattr(ModelUsage, name) + row.excluded[name] for name in counts},
+            )
         )
-    )

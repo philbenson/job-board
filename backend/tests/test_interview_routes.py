@@ -1218,9 +1218,12 @@ def test_the_host_leaves_a_stopping_service_time_for_each_of_its_waits() -> None
     requests = number_in("Dockerfile", "--timeout-graceful-shutdown")
     connections = inspect.signature(AsyncConnectionPool.close).parameters["timeout"].default
     waits = requests + SHUTDOWN_GRACE_SECONDS + connections
-    assert waits == 55  # as render.yaml adds them up, and the comment on the grace
-    # Room too for the count of a reply that came as its run was cut off, held up in full.
-    assert waits + WRITE_SECONDS < number_in("render.yaml", "maxShutdownDelaySeconds:")
+    # And the count of a reply that came as its run was cut off, when it is held up in full.
+    longest = waits + WRITE_SECONDS
+    assert (waits, longest) == (55, 58)  # as render.yaml says, and the comment on the grace
+    listed = re.findall(r"^ +# +(\d+) s  ", (REPOSITORY / "render.yaml").read_text(), re.MULTILINE)
+    assert sum(map(int, listed)) == longest
+    assert longest < number_in("render.yaml", "maxShutdownDelaySeconds:")
 
 
 # Who may touch it
