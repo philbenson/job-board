@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  lastQuestionWith,
+  namedLeadWith,
+  questionsAnswer,
+  questionsWith,
+  runningQuestion,
+  stubQuestionService,
+} from '../test/questionAnswers.ts'
+import { askQuestion, fetchQuestions } from './questions.ts'
+
+const TOKEN = 'header.payload.signature'
+
+describe('the questions routes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads the last question with the token, and gives it as the service does', async () => {
+    const body = questionsWith({
+      last: lastQuestionWith({
+        about: namedLeadWith(),
+        answer: [{ text: 'Start with ' }, { lead: namedLeadWith() }],
+      }),
+      left: 0,
+      next_at: '2026-12-25T15:00:00Z',
+    })
+    const service = stubQuestionService({ read: [() => questionsAnswer(200, body)] })
+
+    expect(await fetchQuestions(TOKEN)).toEqual({ kind: 'questions', questions: body })
+    const [, init] = service.reads()[0]!
+    expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it.each([
+    ['a failure this page does not know', { ...lastQuestionWith({ answer: null }), failure: 'toString' }],
+    ['a part that is neither words nor a lead', { ...lastQuestionWith(), answer: [{ html: '<b>' }] }],
+    ['a lead with no address', { ...lastQuestionWith(), answer: [{ lead: { ...namedLeadWith(), url: null } }] }],
+    ['a question with no words', { ...lastQuestionWith(), question: null }],
+  ])('reads %s as no answer', async (_what, last) => {
+    const body = { ...questionsWith(), last } as ReturnType<typeof questionsWith>
+    stubQuestionService({ read: [() => questionsAnswer(200, body)] })
+
+    expect(await fetchQuestions(TOKEN)).toBe('unavailable')
+  })
+
+  it('asks a question about a job in the body, and gives it as running', async () => {
+    const body = questionsWith({ last: runningQuestion(), left: 19 })
+    const service = stubQuestionService({ ask: [() => questionsAnswer(202, body)] })
+
+    expect(await askQuestion(TOKEN, 'What does it pay?', 7)).toEqual({
+      kind: 'questions',
+      questions: body,
+    })
+    expect(service.asked()).toEqual([{ question: 'What does it pay?', about: 7 }])
+  })
+
+  it.each([
+    [404, 'no such lead', 'This job is no longer among your leads. Take it off to ask without it.'],
+    [409, 'Your last question is still being answered', 'Your last question is still being answered'],
+    [422, [{ msg: 'a question must be at most 500 characters' }], 'a question must be at most 500 characters.'],
+    [429, 'You can ask the next in 5 minutes.', 'You can ask the next in 5 minutes.'],
+  ])('says why a question was refused with a %i', async (status, detail, message) => {
+    stubQuestionService({ ask: [() => questionsAnswer(status, { detail })] })
+
+    expect(await askQuestion(TOKEN, 'Which first?', null)).toEqual({ kind: 'refused', message })
+  })
+
+  it('takes any other answer, and a request that failed, as none', async () => {
+    stubQuestionService({
+      ask: [
+        () => questionsAnswer(500, { detail: 'Internal Server Error' }),
+        () => questionsAnswer(404, { detail: 'Not Found' }),
+        () => Promise.reject(new TypeError('Failed to fetch')),
+      ],
+    })
+
+    for (let time = 0; time < 3; time += 1) {
+      expect(await askQuestion(TOKEN, 'Which first?', null)).toBe('unavailable')
+    }
+  })
+})

@@ -13,6 +13,10 @@ HIDDEN = {
     "byte-order-mark": "\ufeff",
 }
 
+# Breaks and controls that a writer of JSON puts as an escape, a backslash and what
+# follows it, so that no white space is there to read past.
+ESCAPED_IN_JSON = ["\n", "\r", "\t", "\f", "\b", "\v", "\x1f"]
+
 
 def fullwidth(text: str) -> str:
     return "".join(chr(ord(character) + 0xFEE0) for character in text)

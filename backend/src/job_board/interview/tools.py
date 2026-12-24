@@ -32,6 +32,7 @@ from job_board.profile_sections import (
     TitleRange,
 )
 from job_board.profiles import save_section
+from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 
 FINISH = "finish_interview"
 
@@ -79,28 +80,6 @@ SECTION_TOOLS = (
 _BY_NAME = {tool.name: tool for tool in SECTION_TOOLS}
 
 
-def _inlined(schema: dict[str, Any]) -> dict[str, Any]:
-    """``schema`` with each ``$ref`` replaced by the definition it names, and no ``$defs``.
-
-    No section's model refers to itself, so the replacing ends.
-    """
-    definitions: dict[str, Any] = schema.get("$defs", {})
-
-    def resolve(node: Any) -> Any:
-        if isinstance(node, dict):
-            if "$ref" in node:
-                named = definitions[node["$ref"].removeprefix("#/$defs/")]
-                beside = {key: resolve(value) for key, value in node.items() if key != "$ref"}
-                return {**resolve(named), **beside}
-            return {key: resolve(value) for key, value in node.items() if key != "$defs"}
-        if isinstance(node, list):
-            return [resolve(item) for item in node]
-        return node
-
-    resolved: dict[str, Any] = resolve(schema)
-    return resolved
-
-
 def _schema(tool: SectionTool) -> dict[str, Any]:
     return {
         "name": tool.name,
@@ -109,7 +88,7 @@ def _schema(tool: SectionTool) -> dict[str, Any]:
             "section as stored, so it must hold everything the section should keep. The answer "
             "is the section as stored, or each problem with the input, when it is refused."
         ),
-        "input_schema": _inlined(tool.body.model_json_schema()),
+        "input_schema": input_schema(tool.body),
     }
 
 
@@ -127,25 +106,6 @@ TOOLS: tuple[dict[str, Any], ...] = (
 )
 
 
-def _call_id(call: ToolCall) -> str:
-    # The model's client names every call; LangChain's type allows a call without one.
-    return call["id"] or ""
-
-
-def _refused(call: ToolCall, why: str) -> ToolMessage:
-    return ToolMessage(why, tool_call_id=_call_id(call), name=call["name"], status="error")
-
-
-def _problems(refusal: ValidationError) -> str:
-    """Each problem by its place in the input and its kind, quoting no value of the input."""
-    problems = refusal.errors(include_url=False, include_input=False, include_context=False)
-    named = (
-        f"{'.'.join(str(step) for step in problem['loc']) or 'the input'}: {problem['type']}"
-        for problem in problems
-    )
-    return "Refused, and nothing saved: " + "; ".join(named)
-
-
 def saved_section(answer: ToolMessage) -> SectionName | None:
     """The section a save's answer says was stored, or None for a refusal or the end."""
     tool = _BY_NAME.get(answer.name or "")
@@ -153,7 +113,7 @@ def saved_section(answer: ToolMessage) -> SectionName | None:
 
 
 def finished(call: ToolCall) -> ToolMessage:
-    return ToolMessage("The interview is over.", tool_call_id=_call_id(call), name=FINISH)
+    return ToolMessage("The interview is over.", tool_call_id=call_id(call), name=FINISH)
 
 
 async def save(
@@ -165,15 +125,15 @@ async def save(
     """
     tool = _BY_NAME.get(call["name"])
     if tool is None:
-        return _refused(call, "No tool has that name; the tools are the ones listed.")
+        return refused(call, NO_SUCH_TOOL)
     try:
         body = tool.body.model_validate(call["args"])
     except ValidationError as refusal:
-        return _refused(call, _problems(refusal))
+        return refused(call, f"Refused, and nothing saved: {problems(refusal)}")
     value = body.model_dump(mode="json")
     if tool.stored_field is not None:
         value = value[tool.stored_field]
     async with sessionmaker() as session:
         profile = await save_section(session, person_id, tool.section, value)
     stored = profile.model_dump(mode="json")[tool.section]
-    return ToolMessage(json.dumps(stored), tool_call_id=_call_id(call), name=call["name"])
+    return ToolMessage(json.dumps(stored), tool_call_id=call_id(call), name=call["name"])

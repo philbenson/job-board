@@ -81,7 +81,8 @@ class Readiness:
         return missing
 
 
-async def readiness(session: AsyncSession, person_id: int) -> Readiness:
+async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
+    """The person's key, or None when they have none or its provider refused it."""
     keys = await session.execute(
         select(ModelKey.provider, ModelKey.sealed_key).where(
             ModelKey.person_id == person_id,
@@ -90,12 +91,16 @@ async def readiness(session: AsyncSession, person_id: int) -> Readiness:
         )
     )
     key = keys.first()
+    return None if key is None else saved_key(*key)
+
+
+async def readiness(session: AsyncSession, person_id: int) -> Readiness:
     resume_text = await session.scalar(
         select(ResumeRow.text).where(
             ResumeRow.person_id == person_id, ResumeRow.text_checked_at.is_not(None)
         )
     )
-    return Readiness(None if key is None else saved_key(*key), resume_text)
+    return Readiness(await working_key(session, person_id), resume_text)
 
 
 @dataclass(frozen=True)

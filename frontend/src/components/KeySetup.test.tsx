@@ -7,9 +7,11 @@ import {
   FULL_LENGTH_DAY_USD,
   HUNDRED_RATINGS_USD,
   INTERVIEW_USD,
+  LONGEST_QUESTION_USD,
   PRICED_MODEL,
   PRICES_READ,
   PRICING_PAGE,
+  QUESTION_CENTS,
 } from './keyCosts.ts'
 
 function show(): void {
@@ -73,7 +75,7 @@ describe('KeySetup', () => {
     expect(step(4)).toHaveTextContent('not Organization')
   })
 
-  it('shows the three costs as estimates, with the date and a link to the prices', () => {
+  it('shows the costs as estimates, with the date and a link to the prices', () => {
     show()
 
     expect(
@@ -81,6 +83,9 @@ describe('KeySetup', () => {
     ).toBeInTheDocument()
     expect(item(/100 postings/)).toHaveTextContent(`About $${HUNDRED_RATINGS_USD} `)
     expect(item(/one interview/)).toHaveTextContent(`About $${INTERVIEW_USD} `)
+    expect(item(/most questions/)).toHaveTextContent(
+      `About ${QUESTION_CENTS} cents for most questions about your leads, and about $${LONGEST_QUESTION_USD} for the longest. You can ask 20 in any 24 hours.`,
+    )
     expect(item(/a day of scoring/)).toHaveTextContent(`About $${FULL_LENGTH_DAY_USD} `)
     expect(screen.getByText((text) => text.includes(PRICED_MODEL))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'current prices' })).toHaveAttribute(
@@ -129,7 +134,7 @@ describe('KeySetup', () => {
   it.each([
     [/refused, not confirmed, or stopped/, 4],
     [/run out of credit/, 2],
-    [/reached your own monthly limit/, 3],
+    [/scoring, the interview or a question .* reached your own monthly limit/, 3],
   ])('sends %s to the step that fixes it', (trouble, number) => {
     show()
 

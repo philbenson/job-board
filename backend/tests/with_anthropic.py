@@ -11,10 +11,12 @@ from job_board.interview.model import interview_model
 from job_board.interview.prompt import system_message as system_message_for
 from job_board.model_key.check import check_key
 from job_board.providers.anthropic import ANTHROPIC
+from job_board.questions.model import question_model
 from job_board.scoring.graph import rate as rate_for
 from job_board.scoring.model import rating_model
 from job_board.scoring.prompt import prompt_messages as prompt_messages_for
 
+anthropic_answerer = partial(question_model, ANTHROPIC)
 anthropic_chooser = partial(model_chooser, ANTHROPIC)
 anthropic_interviewer = partial(interview_model, ANTHROPIC)
 anthropic_model = partial(rating_model, ANTHROPIC)

@@ -62,9 +62,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
-from job_board.model_key.saved_key import SavedKey
+from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
-from job_board.models import ModelKey, Person, Score
+from job_board.models import Person, Score
 from job_board.profile_sections import Pay
 from job_board.providers.provider import Provider
 from job_board.scoring.daily_limit import ratings_left
@@ -248,16 +248,8 @@ async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey)
 
     Asked on the lock's connection, so a batch that lost its lock stops here too.
     """
-    saved = select(
-        exists().where(
-            ModelKey.person_id == person_id,
-            ModelKey.provider == key.provider.code,
-            ModelKey.sealed_key == key.sealed,
-            ModelKey.failure.is_(None),
-        )
-    )
     try:
-        return bool(await lock.scalar(saved))
+        return await still_saved(lock, person_id, key)
     except Exception:
         if await _still_locked(lock):
             raise

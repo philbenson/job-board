@@ -63,8 +63,8 @@ logger = logging.getLogger(__name__)
 
 # The longest a count holds its caller up. Its one short statement takes
 # milliseconds; this is for a database that hangs. A rating waits it out inside the
-# margin of time_for_one_rating in scoring/batch.py, and an interview's turn that
-# shutdown cuts off waits it out too, as the sum in render.yaml says.
+# margin of time_for_one_rating in scoring/batch.py, and an interview's turn or a
+# question's run that shutdown cuts off waits it out too, as the sum in render.yaml says.
 WRITE_SECONDS = 3.0
 # The day a request is counted on, by the database's clock: one clock for the web
 # service and the scheduled functions, and one day for people in every place.

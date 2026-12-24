@@ -1,4 +1,7 @@
-"""Why an interview's last run stopped short, as one list the table and the answers share."""
+"""Why a run that asks a model stopped short, as one list the tables and the answers share.
+
+Named for the interview, whose runs came first.
+"""
 
 from typing import Literal, get_args
 
@@ -9,7 +12,7 @@ InterviewFailure = Literal[
     "rejected",
     "not-permitted",
     "model-not-found",
-    "no-credit",  # or at a spending limit, their own or their tier's: see ``runs``
+    "no-credit",  # or at a spending limit, their own or their tier's: see ``run_failures``
     "rate-limited",
     "server-error",
     "refused",
@@ -21,6 +24,8 @@ InterviewFailure = Literal[
     # The person's key was sealed under another service key, or will not open.
     "not-sealed-here",
     "unopenable",
+    # The key was removed, replaced or refused while the run asked on it.
+    "key-gone",
     # The service stopped while the run was in flight.
     "interrupted",
     # Anything else, logged by its type's name.
@@ -58,6 +63,12 @@ class EmptyReply(Exception):
     """
 
     code: InterviewFailure = "empty-reply"
+
+
+class KeyGone(Exception):
+    """The key the run holds is no longer the person's working key, so it asks no more on it."""
+
+    code: InterviewFailure = "key-gone"
 
 
 class LostClaim(Exception):

@@ -22,6 +22,12 @@ import { linksAnswer, openLink } from '../test/linkAnswers.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
+import {
+  lastQuestionWith,
+  questionsAnswer,
+  questionsWith,
+  runningQuestion,
+} from '../test/questionAnswers.ts'
 import { Account } from './Account.tsx'
 import { API_KEYS } from './KeySetup.tsx'
 
@@ -53,6 +59,23 @@ const NOTHING_USED: UsageBody = {
   some_costs_missing: false,
   prices_read_on: '2026-12-24',
   counted_since: null,
+}
+const ONE_QUESTION_USED: UsageBody = {
+  ...NOTHING_USED,
+  lines: [
+    {
+      purpose: 'questions',
+      model: 'claude-opus-5-5',
+      calls: 3,
+      input_tokens: 9_000,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      output_tokens: 700,
+      estimated_cents: 6,
+    },
+  ],
+  estimated_cents: 6,
+  counted_since: '2026-12-24',
 }
 const ONE_TURN_USED: UsageBody = {
   ...NOTHING_USED,
@@ -202,6 +225,8 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
           return json(200, { words: ['sales'] })
         case '/api/usage':
           return json(200, NOTHING_USED)
+        case '/api/questions/latest':
+          return questionsAnswer(200, questionsWith({ last: lastQuestionWith() }))
         default:
           return new Promise<Response>(() => {})
       }
@@ -240,7 +265,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows what the key was used for, then the resume, then the interview and the profile, then the weights, the leads, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
+  it('shows what the key was used for, then the resume, then the interview and the profile, then the weights, the leads, the box to ask about them, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -248,13 +273,14 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-11)).toEqual([
+    expect(headings.slice(-12)).toEqual([
       'What your key was used for',
       'Resume',
       'Interview',
       'Your profile',
       'How your leads are ranked',
       'Your leads',
+      'Ask about your leads',
       'Jobs you applied to',
       'Jobs you passed on',
       'Add a job by its link',
@@ -396,6 +422,70 @@ describe('Account', () => {
 
     expect(used.getByRole('listitem')).toHaveTextContent('Your interview')
     expect(usageReads).toBe(2)
+  })
+
+  it('reads what the key was used for again once a question has been answered, and shows it', async () => {
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    let usageReads = 0
+    let questionReads = 0
+    stubPage('working-key', {
+      'GET /api/usage': () => {
+        usageReads += 1
+        return json(200, usageReads === 1 ? NOTHING_USED : ONE_QUESTION_USED)
+      },
+      'GET /api/questions/latest': () => {
+        questionReads += 1
+        const last = questionReads === 1 ? runningQuestion() : lastQuestionWith()
+        return questionsAnswer(200, questionsWith({ last }))
+      },
+    })
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(usageReads).toBe(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+    const used = within(screen.getByRole('region', { name: 'What your key was used for' }))
+    expect(used.getByRole('listitem')).toHaveTextContent('Questions about your leads')
+    expect(usageReads).toBe(2)
+  })
+
+  it('moves to the box to ask about a lead, or a job applied to, and names the job there', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    stubFullPage()
+    render(<Account />)
+    const leads = within(screen.getByRole('region', { name: 'Your leads' }))
+    const applied = within(screen.getByRole('region', { name: 'Jobs you applied to' }))
+    const passed = within(screen.getByRole('region', { name: 'Jobs you passed on' }))
+    const box = screen.getByLabelText('Your question')
+
+    const ofLead = await leads.findByRole('button', { name: /^Ask about this job: Staff Engineer,/ })
+    expect(ofLead).toHaveTextContent(/^Ask about this job$/)
+    // A screen reader reads the box, and what describes it, as focus comes to it.
+    let namedByThen = false
+    box.addEventListener('focus', () => {
+      namedByThen = box.matches('[aria-describedby*=" "]')
+    })
+    await user.click(ofLead)
+    expect(box).toHaveFocus()
+    expect(namedByThen).toBe(true)
+    expect(box).toHaveAccessibleDescription(/^About Staff Engineer, /)
+
+    await user.click(
+      await applied.findByRole('button', { name: /^Ask about this job: Harbour Engineer,/ }),
+    )
+    expect(box).toHaveFocus()
+    expect(box).toHaveAccessibleDescription(/^About Harbour Engineer, /)
+
+    await passed.findByText('Press Operator')
+    expect(passed.queryByRole('button', { name: /^Ask about/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Take this job off' }))
+    expect(box).toHaveFocus()
+    expect(box).toHaveAccessibleDescription(/^0 of 500/)
   })
 
   it('reads the leads again once the weights are saved, and shows them in their new order', async () => {

@@ -36,9 +36,10 @@ from job_board.interview.answers import (
 from job_board.interview.claims import claim, live_claim, unclaimed
 from job_board.interview.graph import InterviewGraph, InterviewState, profile_json, start_input
 from job_board.interview.model import InterviewModelFactory
-from job_board.interview.runs import InterviewRuns, RunServices, Turn, run_interview
+from job_board.interview.runs import RunServices, Turn, run_interview
 from job_board.late_writes import DATA_DELETED
 from job_board.marks.passes import passed_lately
+from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import InterviewRow, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.providers.named import ANY_NAME
@@ -75,11 +76,6 @@ def interview_model_factory() -> InterviewModelFactory | None:
 def interview_graph(request: Request) -> InterviewGraph:
     built: InterviewGraph = request.app.state.interview_graph
     return built
-
-
-def interview_runs(request: Request) -> InterviewRuns:
-    runs: InterviewRuns = request.app.state.interview_runs
-    return runs
 
 
 def run_services(
@@ -124,7 +120,7 @@ async def _from_the_start(
 
 async def _claimed_run(
     session: AsyncSession,
-    runs: InterviewRuns,
+    runs: ModelRuns,
     services: RunServices,
     turn: Turn,
     found: Found,
@@ -176,7 +172,7 @@ async def start_interview(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     services: Annotated[RunServices, Depends(run_services)],
-    runs: Annotated[InterviewRuns, Depends(interview_runs)],
+    runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Starts the interview, whose run asks the first question; read it to see the run end."""
     ready = await readiness(session, person.id)
@@ -231,7 +227,7 @@ async def answer_interview(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     services: Annotated[RunServices, Depends(run_services)],
-    runs: Annotated[InterviewRuns, Depends(interview_runs)],
+    runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Sends the answer to the question the interview waits on; its run asks the next."""
     found = await _found(session, services.graph, person.id)
@@ -263,7 +259,7 @@ async def retry_interview(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     services: Annotated[RunServices, Depends(run_services)],
-    runs: Annotated[InterviewRuns, Depends(interview_runs)],
+    runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Runs a failed interview again from its last saved step, asking the model again."""
     found = await _found(session, services.graph, person.id)

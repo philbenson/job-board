@@ -7,6 +7,7 @@ import {
 } from '@clerk/react'
 import { useCallback, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
+import type { Lead } from '../api/leads.ts'
 import { AccountPanel } from './AccountPanel.tsx'
 import { DataDeleted } from './DataDeleted.tsx'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
@@ -18,6 +19,7 @@ import { LinksPanel } from './LinksPanel.tsx'
 import { MarksPanel } from './MarksPanel.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 import { ProfilePanel } from './ProfilePanel.tsx'
+import { QuestionPanel } from './QuestionPanel.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
 import { UsagePanel } from './UsagePanel.tsx'
 
@@ -96,18 +98,21 @@ function SignedIn() {
  * What the backend made of the sign-in, in a line `statusLine` points at, then
  * the person's model key, what it was used for, their resume, the interview
  * beside their profile, the weights their leads are ranked by, the leads, the
- * jobs they applied to and passed on, the jobs they added by link, and what
- * their filters dropped.
+ * box to ask about them, the jobs they applied to and passed on, the jobs they
+ * added by link, and what their filters dropped.
  *
  * The page counts the changes the key and resume panels report, and the
  * interview reads itself again for each, so what it says is missing stays
- * current without a reload. It counts the interviewer's saves the same way,
- * and the profile reads itself again for each, so they show beside the
- * conversation; the interviewer's turns as they end, for what they came to on
- * the person's key to show; and the saves of the weights, for the leads to show
- * in their new order. It counts the marks made among the leads apart from those
- * undone in the lists of marked jobs, so each has the other read again and not
- * itself, and either has the jobs added by link say how they are marked.
+ * current without a reload. It counts the interviewer's saves the same way, and
+ * the profile reads itself again for each, so they show beside the
+ * conversation; the interviewer's turns and the questions about the leads as
+ * they end, for what they came to on the person's key to show; and the saves of
+ * the weights, for the leads to show in their new order. It counts the marks
+ * made among the leads apart from those undone in the lists of marked jobs, so
+ * each has the other read again and not itself, and either has the jobs added
+ * by link say how they are marked. It holds the job the person wants to ask
+ * about, which a lead or a job applied to sets, and which stays until they take
+ * it off or its question is asked.
  */
 function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const [changes, setChanges] = useState(0)
@@ -118,9 +123,9 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
   }, [])
-  const [turns, setTurns] = useState(0)
-  const turnEnded = useCallback(() => {
-    setTurns((count) => count + 1)
+  const [runs, setRuns] = useState(0)
+  const runEnded = useCallback(() => {
+    setRuns((count) => count + 1)
   }, [])
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
@@ -136,20 +141,34 @@ function Panels({ statusLine }: { statusLine: Ref<HTMLParagraphElement> }) {
     setMarksUndone((count) => count + 1)
   }, [])
 
+  const questionBox = useRef<HTMLTextAreaElement>(null)
+  const [about, setAbout] = useState<Lead | null>(null)
+  const askAbout = useCallback((lead: Lead) => {
+    // The job is above the box by the time a screen reader reads the box.
+    flushSync(() => {
+      setAbout(lead)
+    })
+    questionBox.current?.focus()
+  }, [])
+  const forget = useCallback((lead: Lead) => {
+    setAbout((now) => (now === lead ? null : now))
+  }, [])
+
   return (
     <>
       <AccountPanel ref={statusLine} />
       <ModelKeyPanel onChange={changed} />
-      <UsagePanel changes={turns} />
+      <UsagePanel changes={runs} />
       <ResumePanel onChange={changed} />
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <InterviewPanel changes={changes} onSaved={saved} onTurnEnded={turnEnded} />
+        <InterviewPanel changes={changes} onSaved={saved} onTurnEnded={runEnded} />
         <ProfilePanel saves={saves} />
       </div>
       <LeadWeightsPanel onSaved={weightsSaved} />
-      <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} />
-      <MarksPanel kind="applied" changes={marksMade} onUndone={undone} />
+      <LeadsPanel changes={weightSaves + marksUndone} onMarked={marked} onAsk={askAbout} />
+      <QuestionPanel box={questionBox} about={about} onForget={forget} onEnded={runEnded} />
+      <MarksPanel kind="applied" changes={marksMade} onUndone={undone} onAsk={askAbout} />
       <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
       <LinksPanel changes={marksMade + marksUndone} />
       <FilteredOutPanel />

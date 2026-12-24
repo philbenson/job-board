@@ -64,7 +64,7 @@ const NEWLY_SAVED_LINE = 'Anthropic key ending in wxyz, checked Nov 8, 2026'
 const STOPPED_LINE = 'Anthropic key ending in abcd, stopped working Nov 9, 2026'
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const DAILY_LIMIT =
-  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview.'
+  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview and the questions you ask about your leads.'
 
 type Reply = (init?: RequestInit) => Promise<Response>
 
