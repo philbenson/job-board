@@ -20,10 +20,9 @@ their own. ``tests/invented_rewordings.txt`` holds examples of all of them as it
 """
 
 import re
-import unicodedata
 from typing import Literal
 
-from job_board.plain_words import holds, in_a_word, on_one_line, plain, unbroken
+from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.quantities import Quantity, quantities
 from job_board.tailoring.word_lists import (
     ENDINGS_OF_A_NAME,
@@ -31,13 +30,19 @@ from job_board.tailoring.word_lists import (
     NAMES_WRITTEN_SMALL,
     NEGATION,
     ORDINARY_WORDS_TOO,
-    RANKS_WRITTEN_SHORT,
-    SAID_ANYWHERE,
     TITLE_WORDS,
     WORDS_OF_OTHER_LANGUAGES,
     is_a_form_of_a_verb,
     may_open_a_line,
-    stem,
+)
+from job_board.tailoring.wording import (
+    WORD,
+    is_latin,
+    shares,
+    stems_of,
+    without_possession,
+    words_of,
+    written_out,
 )
 
 type Added = Literal["contact", "number", "unread", "title", "name", "negation", "nothing"]
@@ -48,11 +53,6 @@ _ADDRESS = re.compile(
 _TELEPHONE = re.compile(r"(?<![\w.])\+?\(?\d(?:[ ().-]{0,3}\d){6,14}(?!\w)")
 _THOUSANDS = re.compile(r"\d{1,3}(?: \d{3})+")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
-# "B.Sc." is "BSc" and "U.S." is "US". Never "Node.js", nor a sentence that ends in a letter.
-_LETTERS_WITH_STOPS = re.compile(r"\b(?:(?:[A-Z]|Ph|Ed|Sc)\.)+(?:[A-Z][a-z]{0,2}\b)?\.?(?=\W|$)")
-_SHORT_RANK = re.compile(rf"\b({'|'.join(RANKS_WRITTEN_SHORT)})\b\.?", re.I)
-# A word with the signs that are part of it, as in C++, .NET, Node.js, R&D and React-Native.
-_WORD = re.compile(r"(?:(?<!\w)\.(?=[^\W\d_]))?\w(?:[\w'&+#.@-]*[\w+#])?")
 _OPENS_A_SENTENCE = re.compile(r"(?:^|[.!?:;|\u3002\uff01\uff1f])[^\w.]*$")
 _JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two names
 _HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
@@ -79,10 +79,10 @@ def added_fact(line: str, own: str) -> Added | None:
     said, rest = quantities(line)
     if not said <= source.may_be_said:
         return "number"
-    rest = _written_out(rest)
-    named = _words(rest)
+    rest = written_out(rest)
+    named = words_of(rest)
     words = [word.casefold() for word in named]
-    if any(not _is_latin(word) and not source.holds(word) for word in words):
+    if any(not is_latin(word) and not source.holds(word) for word in words):
         return "unread"
     if any(word in TITLE_WORDS and word not in source.titles for word in _titles(words)):
         return "title"
@@ -101,14 +101,14 @@ class _Source:
     """The person's own text, read once for all that a line is asked."""
 
     def __init__(self, own: str) -> None:
-        readings = unbroken(plain(_written_out(own), keep_case=True))
+        readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
         self.plain = readings[0]
-        self.words = [word for reading in self.with_capitals for word in _words(reading)]
+        self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(_titles(words))
-        self._stems = _stems(words)
+        self._stems = stems_of(words)
         self.says_a_no = _NEGATION.search(self._folded[0]) is not None
         said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
         if self.says_a_no:
@@ -119,7 +119,7 @@ class _Source:
         return any(holds(reading, word) for reading in self._folded)
 
     def shares(self, word: str) -> bool:
-        return any(_shares(word, self._stems, reading) for reading in self._folded)
+        return any(shares(word, self._stems, reading) for reading in self._folded)
 
     def names(self, word: str) -> bool:
         """Whether the text has the word as a name: with a capital, if it is a plain word too."""
@@ -146,52 +146,18 @@ def _holds_contact_details(text: str) -> bool:
     )
 
 
-def _written_out(text: str) -> str:
-    """The text with "B.Sc." as "BSc" and "Sr." as "Senior"."""
-    text = _LETTERS_WITH_STOPS.sub(lambda letters: letters[0].replace(".", ""), text)
-    return _SHORT_RANK.sub(lambda rank: RANKS_WRITTEN_SHORT[rank[1].casefold()].title(), text)
-
-
-def _words(text: str) -> list[str]:
-    return [_without_possession(word) for word in _WORD.findall(text)]
-
-
 def _words_in_place(text: str) -> list[tuple[str, bool]]:
     """Each word of the text, and whether it opens the line or a sentence in it."""
     return [
-        (_without_possession(found[0]), bool(_OPENS_A_SENTENCE.search(text, 0, found.start())))
-        for found in _WORD.finditer(text)
+        (without_possession(found[0]), bool(_OPENS_A_SENTENCE.search(text, 0, found.start())))
+        for found in WORD.finditer(text)
     ]
-
-
-def _without_possession(word: str) -> str:
-    return re.sub(r"'(?:s|S)?$", "", word)
 
 
 def _titles(words: list[str]) -> list[str]:
     """The words and the parts of those with a hyphen, each as one and not as several."""
     parts = [part for word in words for part in {word, *word.split("-")}]
     return [*parts, *(part.removesuffix("s") for part in parts)]
-
-
-def _stems(words: list[str]) -> set[str]:
-    return {stem(word) for word in words if word not in SAID_ANYWHERE}
-
-
-def _shares(word: str, stems: set[str], text: str) -> bool:
-    """Whether a text with these stems has the word in a form of it, and it is no word of any line.
-
-    What parts no words with spaces has no stems, and there the word is looked for as it stands.
-    """
-    return not _stems([word]).isdisjoint(stems) or (not _is_latin(word) and holds(text, word))
-
-
-def _is_latin(word: str) -> bool:
-    return not any(
-        in_a_word(character) and not character.isdigit()
-        and not unicodedata.name(character, "").startswith("LATIN ")
-        for character in word
-    )  # fmt: skip
 
 
 def _may_be_named(word: str, opens: bool, source: _Source) -> bool:
@@ -225,9 +191,9 @@ def _says_a_no_otherwise(line: str, source: _Source) -> bool:
     """Whether the line says a no that its source does not, or leaves out the one it has."""
     if _NEGATION.search(line):
         return not source.says_a_no
-    words = _words(line)
+    words = words_of(line)
     return any(
-        _shares(word, _stems(_words(said_of)), said_of)
+        shares(word, stems_of(words_of(said_of)), said_of)
         for said_of in map(str.casefold, _SAID_NO_OF.findall(source.plain))
         for word in words
     )

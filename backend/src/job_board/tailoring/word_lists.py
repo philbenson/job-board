@@ -223,8 +223,3 @@ def is_a_form_of_a_verb(word: str) -> bool:
 
 def _is_a_verb(word: str, endings: tuple[str, ...]) -> bool:
     return word.endswith(endings) and _root(word) in _ROOTS_OF_VERBS
-
-
-def stem(word: str) -> str:
-    """The first letters of a word, which its other forms share: "rebuild" and "rebuilt"."""
-    return word[:5]
