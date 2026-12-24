@@ -244,7 +244,7 @@ def test_a_failed_request_leaves_the_next_posting_to_be_rated_and_exits_1(
 def test_a_rating_longer_than_the_service_allows_one_is_a_failed_request(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(graph, "reply_seconds", lambda provider: 0.2)
     asked: list[LanguageModelInput] = []
 
     async def slow_at_first(messages: LanguageModelInput) -> Rating:

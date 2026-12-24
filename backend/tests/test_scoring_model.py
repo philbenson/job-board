@@ -1,6 +1,7 @@
 """The rating's rules, and the real model factory against a canned local server."""
 
 import secrets
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -14,17 +15,16 @@ from pydantic import ValidationError
 from with_anthropic import anthropic_model
 
 from job_board.profile_sections import MAX_PAY_USD, Pay
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.scoring.model import (
-    INPUT_READING_SECONDS,
     MAX_LINE_LENGTH,
     MAX_LINES,
     MAX_REASON_LENGTH,
-    MAX_TOKENS,
-    SLOWEST_TOKENS_PER_SECOND,
-    TIMEOUT_SECONDS,
     Rating,
     ReplyCutOff,
+    rating_model,
+    reply_seconds,
 )
 
 
@@ -436,9 +436,9 @@ def test_the_timeout_covers_the_whole_token_limit_at_the_slowest_speed_and_readi
     # A rating that times out is passed over, or stops the batch, and records
     # nothing, so a limit raised without the timeout would ask for, and charge
     # for, the same posting on every run.
-    assert SLOWEST_TOKENS_PER_SECOND == 25
-    assert INPUT_READING_SECONDS == 30
-    assert TIMEOUT_SECONDS >= MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
-    chat = chat_model_of(anthropic_model(fake_key(), base_url="http://127.0.0.1:9"))
-    assert isinstance(chat, ChatAnthropic)
-    assert chat.default_request_timeout == TIMEOUT_SECONDS
+    for tokens_per_second, seconds in ((25, 234.8), (10, 542.0)):
+        provider = replace(ANTHROPIC, slowest_tokens_per_second=tokens_per_second)
+        chat = chat_model_of(rating_model(provider, fake_key(), base_url="http://127.0.0.1:9"))
+        assert isinstance(chat, ChatAnthropic)
+        assert chat.default_request_timeout == reply_seconds(provider) == seconds
+    assert ANTHROPIC.slowest_tokens_per_second == 25

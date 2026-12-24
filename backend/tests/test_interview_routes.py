@@ -39,7 +39,7 @@ from job_board.interview import answers, graph, runs
 from job_board.interview.claims import STALE_AFTER, release_claim, renew_claim
 from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import TIMEOUT_SECONDS
+from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import LIMIT_REACHED
 from job_board.interview.routes import (
     ALREADY_STARTED,
@@ -57,6 +57,7 @@ from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
+from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import WRITE_SECONDS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -1203,7 +1204,8 @@ async def test_shutdown_during_a_prune_still_releases_the_claim_and_keeps_the_ou
 def test_a_claim_goes_stale_only_after_the_longest_model_call_and_a_tool_step() -> None:
     # A run renews its claim around each model call; a tool step's few short
     # statements are given a minute more.
-    assert timedelta(seconds=TIMEOUT_SECONDS) + timedelta(minutes=1) < STALE_AFTER
+    longest = max(reply_seconds(provider) for provider in PROVIDERS.values())
+    assert timedelta(seconds=longest) + timedelta(minutes=1) < STALE_AFTER
 
 
 def number_in(name: str, setting: str) -> int:

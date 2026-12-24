@@ -50,12 +50,15 @@ MAX_TOKENS = 5120
 # A rating that runs past its timeout is passed over, or stops the person's
 # batch, and records nothing, so the same posting would be asked for, and paid
 # for, on every run.
-# The timeout is therefore sized to let the whole token limit arrive: 5,120
-# tokens at 25 a second, a speed this model is sure to beat, is about 205
-# seconds, and 30 more for reading the input makes about 235.
-SLOWEST_TOKENS_PER_SECOND = 25
-INPUT_READING_SECONDS = 30
-TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
+# The timeout is therefore sized to let the whole token limit arrive, at the
+# slowest its provider is taken to write: 5,120 tokens at 25 a second is about
+# 205 seconds, and 30 more for reading the input makes about 235.
+
+
+def reply_seconds(provider: Provider) -> float:
+    """The longest one rating is waited for."""
+    return provider.longest_reply(MAX_TOKENS)
+
 
 # A model that takes the prompt's messages and answers a Rating, or raises.
 type RatingModel = Runnable[LanguageModelInput, Any]
@@ -303,7 +306,7 @@ def rating_model(
     key: str,
     *,
     base_url: str | None = None,
-    timeout: float = TIMEOUT_SECONDS,
+    timeout: float | None = None,
 ) -> RatingModel:
     """The provider's model on the person's own key, answering a Rating through a JSON schema.
 
@@ -317,7 +320,10 @@ def rating_model(
     after batch, each on an event loop of its own.
     """
     limits = ChatLimits(
-        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=timeout, closes_connection=True
+        max_tokens=MAX_TOKENS,
+        effort=EFFORT,
+        timeout_seconds=reply_seconds(provider) if timeout is None else timeout,
+        closes_connection=True,
     )
     answering = provider.answering(provider.chat_model(key, limits, base_url), Rating)
     return answering | RunnableLambda(partial(_one_rating, provider))

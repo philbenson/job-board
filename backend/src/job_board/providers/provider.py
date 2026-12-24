@@ -55,6 +55,9 @@ KeyRefusal = Literal["rejected", "not-permitted", "model-not-found"]
 # How hard the model is asked to think.
 Effort = Literal["low", "medium"]
 
+# For reading a whole prompt before the first word of the reply, at any provider.
+INPUT_READING_SECONDS = 30
+
 type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
 
@@ -123,6 +126,8 @@ class Provider:
 
     # The one model asked for everything, which a key is checked against.
     model: str
+    # In tokens a second, what it thinks included: a speed it is sure to beat.
+    slowest_tokens_per_second: int
 
     # Loads the client, once in a process. Whatever here needs it loads it as well,
     # so this is for a caller who would rather wait for that at a time of its own:
@@ -167,3 +172,7 @@ class Provider:
     failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]
 
     refused_settings: tuple[RefusedSetting, ...]
+
+    def longest_reply(self, max_tokens: int) -> float:
+        """The seconds within which a reply of all these tokens is sure to have arrived."""
+        return max_tokens / self.slowest_tokens_per_second + INPUT_READING_SECONDS

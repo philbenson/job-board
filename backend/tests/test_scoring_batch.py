@@ -45,16 +45,17 @@ from with_anthropic import anthropic_model
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.anthropic import MODEL as SCORING_MODEL
 from job_board.scoring.batch import (
     BATCH_SIZE,
     LOCK_CLASS,
-    TIME_FOR_ONE_RATING,
     BatchResult,
     End,
     score_everyone,
     score_person,
+    time_for_one_rating,
 )
 from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
@@ -81,6 +82,7 @@ WHOLE_PROFILE = {
 START = datetime(2026, 9, 1, tzinfo=UTC)
 GOOD = Rating(score=4, reason="A close match.")
 UNREADABLE = OutputParserException("Failed to parse Rating from completion")
+ENOUGH = time_for_one_rating(ANTHROPIC)
 
 
 def new_key() -> str:
@@ -1766,7 +1768,7 @@ async def test_stops_between_two_ratings_when_time_runs_short_and_the_next_run_g
         person,
         service_key=SERVICE_KEY,
         model_factory=fake,
-        time_left=Remaining(TIME_FOR_ONE_RATING, TIME_FOR_ONE_RATING - 0.001),
+        time_left=Remaining(ENOUGH, ENOUGH - 0.001),
     )
     assert first == BatchResult(person, rated=1, unreadable=0, end="out of time")
     assert not first.failed
@@ -1800,7 +1802,7 @@ async def test_running_short_of_time_hides_no_request_that_got_no_answer(
         person,
         service_key=SERVICE_KEY,
         model_factory=Fake(connection_error(anthropic.APITimeoutError), GOOD),
-        time_left=Remaining(*[TIME_FOR_ONE_RATING] * (1 + answered), TIME_FOR_ONE_RATING - 0.001),
+        time_left=Remaining(*[ENOUGH] * (1 + answered), ENOUGH - 0.001),
     )
     assert result == BatchResult(person, rated=answered, unreadable=0, end=end, reason=reason)
 
@@ -1819,7 +1821,7 @@ async def test_a_batch_out_of_time_before_its_first_rating_still_reports_what_wa
         person,
         service_key=SERVICE_KEY,
         model_factory=fake,
-        time_left=Remaining(TIME_FOR_ONE_RATING - 0.001),
+        time_left=Remaining(ENOUGH - 0.001),
     )
     assert result == BatchResult(
         person, rated=0, unreadable=0, end="out of time", outside_by_title=1
@@ -1845,6 +1847,6 @@ async def test_a_batch_with_every_posting_rated_is_finished_however_little_time_
         person,
         service_key=SERVICE_KEY,
         model_factory=Fake(GOOD),
-        time_left=Remaining(TIME_FOR_ONE_RATING, 0),
+        time_left=Remaining(ENOUGH, 0),
     )
     assert result == BatchResult(person, rated=1, unreadable=0, end="finished")

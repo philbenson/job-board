@@ -18,13 +18,10 @@ from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser, NoChoice
 from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import ChatLimits, Effort, Provider
-from job_board.scoring.model import INPUT_READING_SECONDS, SLOWEST_TOKENS_PER_SECOND
 
 EFFORT: Effort = "low"  # matching a question to one of about a dozen topics is a small judgement
 # Thinking counts toward the limit: room for short thinking at that effort and one word.
 MAX_TOKENS = 2048
-# Sized, as scoring's is, to let the whole token limit arrive.
-TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
 NONE_FITS = "none of these"
 
 as_data = tag_breaker("question")
@@ -80,7 +77,9 @@ def model_chooser(provider: Provider, key: str, *, base_url: str | None = None) 
 
     ``base_url`` is for the tests, which point it at a local server.
     """
-    limits = ChatLimits(max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=TIMEOUT_SECONDS)
+    limits = ChatLimits(
+        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=provider.longest_reply(MAX_TOKENS)
+    )
     chat = provider.chat_model(key, limits, base_url)
 
     async def choose(question: str, answers: Sequence[Answer]) -> str | None:
