@@ -175,7 +175,7 @@ ANSWERS = (
     ),
     Answer(
         topic="pace",
-        about="how many postings a day, and from what score a posting gets a written brief",
+        about="how many leads a day they would like, and from what score they would like a brief",
         says="Show me 5 a day, and write a brief for anything that scores 4 or higher.",
         gives=("pace.leads_per_day", "pace.brief_from_score"),
     ),
