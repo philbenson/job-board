@@ -7,6 +7,7 @@ import {
   throwResumeAway,
   writeResume,
 } from '../api/tailoredResumes.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { composed } from './profileText.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
@@ -60,8 +61,13 @@ export function useTyping(): Typing {
  * again must not lose it. Give `typing` where a job can go from one list to
  * another with what was typed for it.
  */
-export function useResumes(listed: number[], onEnded: () => void, typing?: Typing): Resumes {
-  const resumes = useWritings(RESUME, listed, onEnded)
+export function useResumes(
+  listed: number[],
+  provider: ModelProvider | null,
+  onEnded: () => void,
+  typing?: Typing,
+): Resumes {
+  const resumes = useWritings(RESUME, listed, provider, onEnded)
   const own = useTyping()
 
   function save(id: number, shown: WrittenResume, text: string | null): Promise<boolean> {

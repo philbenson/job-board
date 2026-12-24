@@ -5,6 +5,7 @@ import {
   throwBriefAway,
   writeBrief,
 } from '../api/briefs.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
 export type Briefs = Writings<BriefOfJob, WrittenBrief>
@@ -20,6 +21,10 @@ const BRIEF: Kind<BriefOfJob, WrittenBrief> = {
 }
 
 /** The briefs opened in one list of jobs, held as `useWritings` holds anything written. */
-export function useBriefs(listed: number[], onEnded: () => void): Briefs {
-  return useWritings(BRIEF, listed, onEnded)
+export function useBriefs(
+  listed: number[],
+  provider: ModelProvider | null,
+  onEnded: () => void,
+): Briefs {
+  return useWritings(BRIEF, listed, provider, onEnded)
 }

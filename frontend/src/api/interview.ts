@@ -78,6 +78,8 @@ const FAILURES: Record<FailureCode, true> = {
   rejected: true,
   'not-permitted': true,
   'model-not-found': true,
+  'country-refused': true,
+  'billing-or-country': true,
   'no-credit': true,
   'rate-limited': true,
   'server-error': true,

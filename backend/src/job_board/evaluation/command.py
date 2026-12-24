@@ -28,6 +28,8 @@ import argparse
 import asyncio
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
@@ -121,10 +123,17 @@ def _make_tables(database_url: str) -> None:
         engine.dispose()
 
 
+@dataclass(frozen=True)
+class _Opening:
+    """A run's two models, each opened and closed in the event loop that asks it."""
+
+    interviewer: AbstractAsyncContextManager[BaseChatModel]
+    chooser: AbstractAsyncContextManager[Chooser]
+
+
 async def _interview_everyone(
     database_url: str,
-    interviewer: BaseChatModel,
-    choose: Chooser,
+    opening: _Opening,
     client: Client | None,
     cases: list[Case],
 ) -> bool:
@@ -136,7 +145,11 @@ async def _interview_everyone(
     failed = False
     begun: set[str] = set()
     measured: dict[str, Measured] = {}
-    async with interviews(database_url) as made:
+    async with (
+        opening.interviewer as interviewer,
+        opening.chooser as choose,
+        interviews(database_url) as made,
+    ):
 
         async def measure(slug: str) -> Measured:
             nonlocal failed
@@ -186,8 +199,7 @@ def _tell(cases: Sequence[Case], refusals: Sequence[str]) -> list[str]:
 
 def _run(
     settings: EvaluationSettings,
-    interviewer: BaseChatModel,
-    choose: Chooser,
+    opening: _Opening,
     client: Client | None,
     refusals: list[str],
 ) -> int:
@@ -202,9 +214,7 @@ def _run(
             if client is not None:
                 rows = [as_row(person) for person in PEOPLE]
                 update_data_set(client, DATA_SET, DATA_SET_DESCRIPTION, rows)
-            failed = asyncio.run(
-                _interview_everyone(database_url, interviewer, choose, client, cases)
-            )
+            failed = asyncio.run(_interview_everyone(database_url, opening, client, cases))
         except LangSmithError as error:
             refusals.append(_kind(error))
         finally:  # what was paid for is printed, whatever ended the run
@@ -222,17 +232,17 @@ def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory 
     settings = _settings(AnthropicSettings)
     if settings is None:
         return EXIT_REFUSED
-    model = (model_factory or partial(rating_model, MEASURED))(
+    opening = (model_factory or partial(rating_model, MEASURED))(
         settings.anthropic_api_key.get_secret_value()
     )
-    return EXIT_FINISHED if measure(plan, model) else EXIT_STOPPED
+    return EXIT_FINISHED if measure(plan, opening) else EXIT_STOPPED
 
 
 def main(
     argv: Sequence[str] | None = None,
     *,
     interviewer_factory: InterviewModelFactory | None = None,
-    chooser_factory: Callable[[str], Chooser] | None = None,
+    chooser_factory: Callable[[str], AbstractAsyncContextManager[Chooser]] | None = None,
     rating_model_factory: ModelFactory | None = None,
 ) -> int:
     """Interview everyone once, or measure the ratings, and give the exit code.
@@ -263,9 +273,11 @@ def main(
         )
     key = settings.anthropic_api_key.get_secret_value()
     try:
-        interviewer = (interviewer_factory or partial(interview_model, MEASURED))(key)
-        choose = (chooser_factory or partial(model_chooser, MEASURED))(key)
-        return _run(settings, interviewer, choose, client, refusals)
+        opening = _Opening(
+            (interviewer_factory or partial(interview_model, MEASURED))(key),
+            (chooser_factory or partial(model_chooser, MEASURED))(key),
+        )
+        return _run(settings, opening, client, refusals)
     except NoDatabase as error:
         log.error("refusing to start: %s", error)
         return EXIT_REFUSED

@@ -8,6 +8,7 @@ import {
   readLeads,
 } from '../api/leads.ts'
 import type { Mark, MarkToMake } from '../api/marks.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadBrief } from './LeadBrief.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
@@ -103,6 +104,7 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
  * that says it. `onAsk` hears of a lead the person wants to ask about, and
  * `onBriefEnded` of each brief asked for here that is written or was not.
+ * `provider` is whose key is saved, which a brief names as the one it is asked of.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -123,11 +125,13 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  */
 export function LeadsPanel({
   changes = 0,
+  provider = null,
   onMarked = () => {},
   onAsk,
   onBriefEnded = () => {},
 }: {
   changes?: number
+  provider?: ModelProvider | null
   onMarked?: () => void
   onAsk?: (lead: ListedLead) => void
   onBriefEnded?: () => void
@@ -169,7 +173,7 @@ export function LeadsPanel({
     listShown,
   )
   const changing = useLeadChanges()
-  const briefs = useBriefs(shown?.items.map(postingId) ?? [], onBriefEnded)
+  const briefs = useBriefs(shown?.items.map(postingId) ?? [], provider, onBriefEnded)
   const headingId = useId()
 
   function forgetSaid(): void {

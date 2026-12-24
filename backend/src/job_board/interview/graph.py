@@ -7,7 +7,9 @@ key itself, still sealed. The context is never part of the state, so none of it
 is saved with a step.
 
 Invariant: within one interview, every request is the previous one with
-messages added at the end (see ``prompt``), and the tool list never changes.
+messages added at the end (see ``prompt``), and the tool list never changes. Only
+another saved key may change how the replies before it are sent: each goes as the
+key's provider can read it, and stays saved as it was written.
 
 Invariant: no database connection is held while the model answers. Each read
 and write opens its own short session.
@@ -58,6 +60,7 @@ from job_board.interview.tools import FINISH, TOOLS, finished, save
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.profiles import profile_of
+from job_board.providers.history import noted
 from job_board.providers.provider import Provider
 from job_board.usage.counting import counted
 
@@ -155,7 +158,12 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
         return {"messages": [notice(SAY_IT_AGAIN)]}
     await _look_for_the_key(context)
-    request = [system_message(context.provider, state["resume_text"]), *state["messages"]]
+    # Who wrote the replies so far may be another provider, or this one for another key.
+    saved_key = "" if context.key is None else context.key.mark
+    request = [
+        system_message(context.provider, state["resume_text"]),
+        *context.provider.history(state["messages"], saved_key),
+    ]
     asked = context.provider.with_tools(context.model, TOOLS)
     async with counted(context.sessionmaker, context.person_id, "interview", context.provider):
         reply = await asked.ainvoke(request)
@@ -172,7 +180,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
             raise EmptyReply
         return {"model_calls": calls + 1, "calls_since_answer": state["calls_since_answer"] + 1}
     return {
-        "messages": [reply],
+        "messages": [noted(reply, saved_key)],
         "model_calls": calls + 1,
         "calls_since_answer": state["calls_since_answer"] + 1,
     }

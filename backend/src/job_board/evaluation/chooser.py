@@ -9,7 +9,8 @@ The key goes where scoring and the interviewer send it, and in the same way
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -18,13 +19,10 @@ from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser, NoChoice
 from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import ChatLimits, Effort, Provider
-from job_board.scoring.model import INPUT_READING_SECONDS, SLOWEST_TOKENS_PER_SECOND
 
 EFFORT: Effort = "low"  # matching a question to one of about a dozen topics is a small judgement
 # Thinking counts toward the limit: room for short thinking at that effort and one word.
 MAX_TOKENS = 2048
-# Sized, as scoring's is, to let the whole token limit arrive.
-TIMEOUT_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
 NONE_FITS = "none of these"
 
 as_data = tag_breaker("question")
@@ -75,18 +73,23 @@ def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
     return str(topic)
 
 
-def model_chooser(provider: Provider, key: str, *, base_url: str | None = None) -> Chooser:
+@asynccontextmanager
+async def model_chooser(
+    provider: Provider, key: str, *, base_url: str | None = None
+) -> AsyncIterator[Chooser]:
     """The provider's model picking each answer's topic. No retries, as everywhere a key is used.
 
     ``base_url`` is for the tests, which point it at a local server.
     """
-    limits = ChatLimits(max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=TIMEOUT_SECONDS)
-    chat = provider.chat_model(key, limits, base_url)
+    limits = ChatLimits(
+        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=provider.longest_reply(MAX_TOKENS)
+    )
+    async with provider.opened(key, limits, base_url) as chat:
 
-    async def choose(question: str, answers: Sequence[Answer]) -> str | None:
-        answering = provider.answering(chat, _schema(answers))
-        answer = await answering.ainvoke(_prompt(question, answers))
-        # The raw text, since the parser beside it mends a reply cut short.
-        return _topic(answer["raw"].text, answers)
+        async def choose(question: str, answers: Sequence[Answer]) -> str | None:
+            answering = provider.answering(chat, _schema(answers))
+            answer = await answering.ainvoke(_prompt(question, answers))
+            # The raw text, since the parser beside it mends a reply cut short.
+            return _topic(answer["raw"].text, answers)
 
-    return choose
+        yield choose

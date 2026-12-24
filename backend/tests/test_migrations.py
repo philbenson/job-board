@@ -213,7 +213,7 @@ def test_going_back_drops_the_tailored_resumes_and_their_counts_and_keeps_the_br
         )
     engine.dispose()
 
-    command.downgrade(config, "5e92c4d81f3a")
+    command.downgrade(config, "4b7f0c92d6e1")
 
     theirs = "JOIN people ON people.id = person_id WHERE clerk_user_id = 'user_3'"
     purposes = query(database_url, f"SELECT purpose FROM model_usage {theirs}")
@@ -251,3 +251,52 @@ def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
 
     kept = query(database_url, "SELECT thread_id || ' ' || failure FROM interviews ORDER BY 1")
     assert kept == ["key-gone interrupted", "rejected rejected"]
+
+
+def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failures_as_it_can(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The version before can open no key of theirs, and has no names for two of the failures."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "4b7f0c92d6e1")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE people CASCADE"))
+        connection.execute(
+            text(
+                "WITH had AS (SELECT * FROM (VALUES ('anthropic', 'key-gone'), "
+                "('openai', 'country-refused'), ('google', 'billing-or-country')) "
+                "AS had (provider, failure)), "
+                "person AS (INSERT INTO people (clerk_user_id) SELECT provider FROM had "
+                "RETURNING id, clerk_user_id), "
+                "failed AS (SELECT * FROM person JOIN had ON provider = clerk_user_id), "
+                "key AS (INSERT INTO model_keys (person_id, provider, sealed_key, last_four, "
+                "checked_at) SELECT id, provider, 'sealed', 'abcd', now() FROM failed), "
+                "interview AS (INSERT INTO interviews (person_id, thread_id, failure) "
+                "SELECT id, provider, failure FROM failed), "
+                "question AS (INSERT INTO lead_questions (person_id, question, failure, "
+                "finished_at) SELECT id, provider, failure, now() FROM failed), "
+                "posting AS (INSERT INTO postings (source, board, external_id, title, url, "
+                "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
+                "'quillfeather', '1', 'Harbour Engineer', 'https://boards.example.com/1', now(), "
+                "now(), now()) RETURNING id) "
+                "INSERT INTO lead_writings (person_id, posting_id, kind, failure, finished_at) "
+                "SELECT failed.id, posting.id, 'brief', failure, now() FROM failed, posting"
+            )
+        )
+    engine.dispose()
+
+    command.downgrade(config, "5e92c4d81f3a")
+
+    assert query(database_url, "SELECT provider FROM model_keys") == ["anthropic"]
+    kept = ["anthropic key-gone", "google refused", "openai refused"]
+    interviews = "SELECT thread_id || ' ' || failure FROM interviews ORDER BY 1"
+    assert query(database_url, interviews) == kept
+    questions = "SELECT question || ' ' || failure FROM lead_questions ORDER BY 1"
+    assert query(database_url, questions) == kept
+    writings = (
+        "SELECT clerk_user_id || ' ' || failure FROM lead_writings "
+        "JOIN people ON people.id = person_id ORDER BY 1"
+    )
+    assert query(database_url, writings) == kept

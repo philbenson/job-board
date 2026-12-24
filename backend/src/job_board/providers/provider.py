@@ -30,7 +30,8 @@ The form the callers write in is one a provider turns into its own:
   sent.
 """
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -38,7 +39,7 @@ from typing import Any, Literal
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
@@ -46,7 +47,7 @@ from pydantic import BaseModel
 from job_board.model_key.failure import KeyFailure
 
 # As the seal binds it and the table and the routes name it: never change one.
-ProviderCode = Literal["anthropic"]
+ProviderCode = Literal["anthropic", "openai", "google"]
 # How a reply ended: at the token limit, by the model declining to go on, or neither.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
@@ -54,6 +55,12 @@ Ending = Literal["whole", "cut-off", "declined"]
 KeyRefusal = Literal["rejected", "not-permitted", "model-not-found"]
 # How hard the model is asked to think.
 Effort = Literal["low", "medium"]
+
+# For reading a whole prompt before the first word of the reply, at any provider.
+INPUT_READING_SECONDS = 30
+# A host that cannot be reached fails the run in seconds rather than after the
+# whole reply's timeout; one that can connects in well under a second.
+CONNECT_SECONDS = 5.0
 
 type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
@@ -74,9 +81,10 @@ class ChatLimits:
     max_tokens: int  # what the model thinks and what it writes, together
     effort: Effort
     timeout_seconds: float  # the longest wait for the reply; connecting has a short one of its own
-    # For a process whose event loops come and go: LangChain keeps one set of
-    # connections for the whole process, and one left open by a loop that has
-    # ended would be handed to the next, which cannot use it.
+    # For a process whose event loops come and go, at a provider whose package keeps
+    # one set of connections for the whole process: one left open by a loop that has
+    # ended would be handed to the next, which cannot use it. A chat model with
+    # connections of its own has no need of it, being closed in the loop that used it.
     closes_connection: bool = False
 
 
@@ -117,12 +125,16 @@ class Provider:
     name: str  # as a sentence names it
     api_key_words: str  # a key of its own, with the article the name takes
     console: str  # where a person manages their account, as a sentence names it
-    keys_page: Page
+    keys_page: Page  # where a person makes a key
+    turn_off_page: Page  # where one is turned off, by the provider's documentation
     limits_page: Page
     usage_page: Page
 
     # The one model asked for everything, which a key is checked against.
     model: str
+    model_name: str  # as its own page calls it, for people
+    # In tokens a second, what it thinks included: a speed it is sure to beat.
+    slowest_tokens_per_second: int
 
     # Loads the client, once in a process. Whatever here needs it loads it as well,
     # so this is for a caller who would rather wait for that at a time of its own:
@@ -138,6 +150,9 @@ class Provider:
 
     # The model on a person's key. The last is the address of a test's server, or None.
     chat_model: Callable[[str, ChatLimits, str | None], BaseChatModel]
+    # Ends the connections of a chat model that has some of its own, in the event loop
+    # that used it: see ``opened``, which is how the rest of the service asks for one.
+    close: Callable[[BaseChatModel], Awaitable[None]]
     # That model answering in a set form. A reply gives ``raw``, the message as it
     # came, ``parsed``, and ``parsing_error`` where it could not be read, or was declined.
     answering: Callable[[BaseChatModel, AnswerForm], Runnable[LanguageModelInput, dict[str, Any]]]
@@ -147,6 +162,9 @@ class Provider:
     with_tools_not_to_call: Callable[
         [BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]
     ]
+    # The conversation so far, whoever wrote its replies, as this provider takes it from
+    # the saved key of the second: see ``history``.
+    history: Callable[[Sequence[BaseMessage], str], list[BaseMessage]]
     # A system message that later requests opening with the same text read from the cache.
     cached_system: Callable[[str], SystemMessage]
     ending: Callable[[AIMessage], Ending]
@@ -157,7 +175,13 @@ class Provider:
     # no longer asked for stays while the usage answers still reach back to a day
     # it was used on.
     prices: Mapping[str, Price]
+    prices_page: Page
     prices_read_on: date
+    # For what a key is likely to be billed, before it is used: see ``usage.estimates``.
+    characters_a_token: Decimal  # of English
+    tool_tokens: int  # what the provider adds to a request that shows tools
+    # Whether it promises to read back, at its lower price, an opening it was just sent.
+    reads_an_opening_back: bool
 
     # What the client raises for a request that failed, a lost connection included.
     # Asked for, not held, since the classes come with the client.
@@ -167,3 +191,23 @@ class Provider:
     failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]
 
     refused_settings: tuple[RefusedSetting, ...]
+
+    @asynccontextmanager
+    async def opened(
+        self, key: str, limits: ChatLimits, base_url: str | None = None
+    ) -> AsyncIterator[BaseChatModel]:
+        """The model on a person's key for as long as the caller needs it, then closed.
+
+        Whoever opens one uses it and leaves it in one event loop. ``base_url`` is the
+        address of a test's server.
+        """
+        chat = self.chat_model(key, limits, base_url)
+        del key  # or an error raised while the model is used would carry it in this frame
+        try:
+            yield chat
+        finally:
+            await self.close(chat)
+
+    def longest_reply(self, max_tokens: int) -> float:
+        """The seconds within which a reply of all these tokens is sure to have arrived."""
+        return max_tokens / self.slowest_tokens_per_second + INPUT_READING_SECONDS

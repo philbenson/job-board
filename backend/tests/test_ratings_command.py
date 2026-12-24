@@ -6,6 +6,7 @@ import os
 import secrets
 import signal
 from collections.abc import Callable, Iterator
+from contextlib import AbstractAsyncContextManager, nullcontext
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -18,7 +19,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableLambda
 from langsmith import Client, tracing_context
 from scripted_interviews import by_name, good_interview
-from scripted_model import scripted
+from scripted_model import Openings, scripted
 from with_anthropic import anthropic_model, prompt_messages
 
 from job_board.environment_refusal import TRACING_VARIABLES
@@ -65,6 +66,7 @@ def refused(*arguments: str) -> bool:
 def run(*arguments: str, answer: Callable[[int], object]) -> tuple[int, list[list[BaseMessage]]]:
     """The exit code and every request, the first answered by ``answer(1)`` and so on."""
     requests: list[list[BaseMessage]] = []
+    openings = Openings()
 
     async def reply(messages: LanguageModelInput) -> object:
         assert isinstance(messages, list)
@@ -73,11 +75,13 @@ def run(*arguments: str, answer: Callable[[int], object]) -> tuple[int, list[lis
         await asyncio.sleep(0)  # where an interrupt sent by the answer lands
         return answered
 
-    def factory(key: str) -> RatingModel:
+    def factory(key: str) -> AbstractAsyncContextManager[RatingModel]:
         assert key == KEY
-        return RunnableLambda(reply)
+        return openings.of(RunnableLambda(reply))
 
-    return main(["ratings", *arguments], rating_model_factory=factory), requests
+    code = main(["ratings", *arguments], rating_model_factory=factory)
+    assert openings.still_open == 0
+    return code, requests
 
 
 def three(_: int) -> Rating:
@@ -244,7 +248,7 @@ def test_a_failed_request_leaves_the_next_posting_to_be_rated_and_exits_1(
 def test_a_rating_longer_than_the_service_allows_one_is_a_failed_request(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(graph, "TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(graph, "reply_seconds", lambda provider: 0.2)
     asked: list[LanguageModelInput] = []
 
     async def slow_at_first(messages: LanguageModelInput) -> Rating:
@@ -254,7 +258,8 @@ def test_a_rating_longer_than_the_service_allows_one_is_a_failed_request(
         return three(len(asked))
 
     path = labels_file(tmp_path, 3, 3)
-    code = main(["ratings", path], rating_model_factory=lambda key: RunnableLambda(slow_at_first))
+    model = nullcontext(RunnableLambda(slow_at_first))
+    code = main(["ratings", path], rating_model_factory=lambda key: model)
     assert (code, len(asked)) == (EXIT_STOPPED, 2)
     printed = " ".join(capsys.readouterr().out.split())
     assert "2 calls planned, 1 rated" in printed
@@ -269,7 +274,7 @@ def test_a_connection_that_never_completes_is_told_from_a_slow_reply(
 ) -> None:
     monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
     url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
-    factory = partial(anthropic_model, base_url=url, timeout=1.0)
+    factory = partial(anthropic_model, base_url=url, timeout_seconds=1.0)
     assert main(["ratings", labels_file(tmp_path, 3)], rating_model_factory=factory) == EXIT_STOPPED
     assert "request failed: 1 (1 connection-error)" in " ".join(capsys.readouterr().out.split())
 
@@ -358,10 +363,12 @@ def test_interviews_kept_in_langsmith_leave_the_ratings_after_them_untraced(
     environment.setenv("LANGSMITH_ENDPOINT", langsmith.url)
     model = scripted()
     model.script.extend(reply for person in PEOPLE for reply in good_interview(person))
-    assert (
-        main([], interviewer_factory=lambda key: model, chooser_factory=lambda key: by_name)
-        == EXIT_FINISHED
+    ended = main(
+        [],
+        interviewer_factory=lambda key: nullcontext(model),
+        chooser_factory=lambda key: nullcontext(by_name),
     )
+    assert ended == EXIT_FINISHED
     sent = len(langsmith.received)
     assert sent > 0  # the interviews were traced, so the server would have seen a rating's
     code, _ = canned_run(

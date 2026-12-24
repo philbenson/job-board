@@ -1,7 +1,7 @@
 """``/leads/{posting_id}/brief``: write one, read it, throw it away, and what is refused."""
 
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -23,7 +23,7 @@ from planted_briefs import (
 )
 from planted_leads import Planted, Reader
 from planted_questions import KEY, save_key
-from scripted_model import Hold
+from scripted_model import Hold, Openings
 from settings_for_tests import make_settings
 
 from job_board.app import create_app
@@ -89,10 +89,11 @@ class Service:
 async def brief_service(database_url: str, reader: Reader) -> AsyncIterator[Service]:
     app = create_app(make_settings(database_url=database_url))
     model = writing()
+    openings = Openings()
 
-    def built_on(key: str) -> BriefModel:
+    def built_on(key: str) -> AbstractAsyncContextManager[BriefModel]:
         assert key == KEY
-        return model
+        return openings.of(model)
 
     app.dependency_overrides[brief_model_factory] = lambda: built_on
     app.state.model_runs = ModelRuns(grace_seconds=0.1)
@@ -100,6 +101,7 @@ async def brief_service(database_url: str, reader: Reader) -> AsyncIterator[Serv
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield Service(app, client, model, reader)
+    assert openings.still_open == 0
 
 
 @pytest.fixture

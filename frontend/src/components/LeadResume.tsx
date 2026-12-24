@@ -16,8 +16,8 @@ const WORDS: Words = {
   offer: 'Tailor my resume',
   of: 'for',
   heading: 'Your resume, tailored for this job',
-  before:
-    'A model puts what matters for this job first, leaves out what does not, and rewords lines. It is told to add nothing, and each line is checked against the lines of your resume that it came from. It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting and the text of your resume as you checked it.',
+  is: 'A model puts what matters for this job first, leaves out what does not, and rewords lines. It is told to add nothing, and each line is checked against the lines of your resume that it came from.',
+  sends: 'the posting and the text of your resume as you checked it.',
 }
 
 /**

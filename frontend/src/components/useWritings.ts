@@ -1,6 +1,7 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Lead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
 import {
   type Failure,
@@ -9,7 +10,7 @@ import {
   type ThrownAway,
   WRITING_TIMEOUT_MS,
 } from '../api/writings.ts'
-import { FAILURE_SENTENCES } from './interviewFailures.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { usePoll } from './usePoll.ts'
 
@@ -92,6 +93,8 @@ export type Change<Of> = {
 export type Writings<Of extends Standing, Written extends { id: number }> = {
   kind: Kind<Of, Written>
   held: ReadonlyMap<number, Held<Of>>
+  /** Whose key is saved, for each to name as the one it is asked of. */
+  provider: ModelProvider | null
   left: Left | null
   /** What to say of those out of sight, in the list's own two lines. */
   said: string
@@ -116,16 +119,20 @@ export function isHeld(one: Held<Standing> | undefined): boolean {
 }
 
 /** Why the last one asked for was not written, or nothing when it was. */
-export function whyNotWritten(of: Standing | null, noun: string): string {
+export function whyNotWritten(
+  of: Standing | null,
+  noun: string,
+  provider: ModelProvider | null,
+): string {
   return of === null || of.failure === null
     ? ''
-    : `Your ${noun} was not written. ${FAILURE_SENTENCES[of.failure]}`
+    : `Your ${noun} was not written. ${failureSentence(of.failure, provider)}`
 }
 
 /**
  * Those of one kind opened in one list of jobs, by the posting shown; `listed`
- * holds those the list shows now. Kept by the list and not by the job on it, so
- * that one stays as it was when the list is read again, and one being written is
+ * holds those the list shows now, and `provider` is whose key is saved. Kept by
+ * the list and not by the job on it, so that one stays as it was when the list is read again, and one being written is
  * followed to its end when its job leaves the list or the person closes it. What
  * came of such a one is said by the job's name in `said` and `problem`, for the
  * list to show in its own lines until `forget`, or until it is opened.
@@ -141,6 +148,7 @@ export function whyNotWritten(of: Standing | null, noun: string): string {
 export function useWritings<Of extends Standing, Written extends { id: number }>(
   kind: Kind<Of, Written>,
   listed: number[],
+  provider: ModelProvider | null,
   onEnded: () => void,
 ): Writings<Of, Written> {
   const { getToken } = useAuth()
@@ -399,8 +407,9 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     kind,
     held,
     left,
+    provider,
     said: byName(({ said }) => (said === null ? '' : saidElsewhere(said, kind.noun))),
-    problem: byName(({ of, problem }) => problem || whyNotWritten(of, kind.noun)),
+    problem: byName(({ of, problem }) => problem || whyNotWritten(of, kind.noun, provider)),
     open,
     close,
     write,

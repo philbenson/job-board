@@ -16,11 +16,23 @@ SERVICE_KEY = os.urandom(32)
 KEY = "sk-ant-api03-placeholder-key-for-tests-only-abcd"
 PERSON = 41
 PROVIDER = "anthropic"
+# ``KEY``, for the same person, under the service key that counts from 0 to 31.
+SEALED_BEFORE = """
+01bdeebf 8de8d910 f828dc47 46d2b735 d0e3a1f1 f99915fd 3c1a4cd5
+7fc0f44a 5770c389 c3042757 04c46483 92347931 5005d3ad c6abebc4
+8f415d22 279a7c0a e13038f6 1ce2c0d0 844f85d1 fc01725e 86
+"""
 
 
 def test_opens_what_it_sealed() -> None:
     sealed = seal(KEY, PERSON, PROVIDER, service_key=SERVICE_KEY)
     assert open_sealed(sealed, PERSON, PROVIDER, service_key=SERVICE_KEY) == KEY
+
+
+def test_opens_a_key_sealed_before_there_was_a_second_provider() -> None:
+    """Sealed by the version that knew Anthropic alone: one nobody can open is a key lost."""
+    sealed = bytes.fromhex(SEALED_BEFORE)
+    assert open_sealed(sealed, PERSON, PROVIDER, service_key=bytes(range(32))) == KEY
 
 
 def key_id(service_key: bytes) -> bytes:

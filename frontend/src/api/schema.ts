@@ -400,6 +400,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/model-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Model Providers
+         * @description The providers a person can save a key of, and about what a key of each would cost.
+         */
+        get: operations["read_model_providers_model_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile": {
         parameters: {
             query?: never;
@@ -900,7 +920,7 @@ export interface components {
              * Failure
              * @description Why the last one asked for was not written; the one before it stays.
              */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
             /**
              * Left
              * @description How many may still be asked for, of those in any 24 hours.
@@ -1115,7 +1135,7 @@ export interface components {
             /** Missing */
             missing: ("working-key" | "checked-resume-text")[];
             /** Failure */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
             /** Question */
             question: string | null;
             /** Entries */
@@ -1143,7 +1163,7 @@ export interface components {
             /** Answer */
             answer: components["schemas"]["AnswerPart"][] | null;
             /** Failure */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
         };
         /**
          * Lead
@@ -1284,6 +1304,47 @@ export interface components {
             leads: components["schemas"]["ListedLead"][];
             /** Total */
             total: number;
+        };
+        /**
+         * LikelyCosts
+         * @description What each is likely to be billed to a person's key: see ``usage.estimates``.
+         */
+        LikelyCosts: {
+            /**
+             * Hundred Ratings
+             * @description US cents, an estimate.
+             */
+            hundred_ratings: number;
+            /**
+             * Interview
+             * @description US cents, an estimate.
+             */
+            interview: number;
+            /**
+             * Question
+             * @description US cents, an estimate, as most questions are.
+             */
+            question: number;
+            /**
+             * Longest Question
+             * @description US cents, an estimate.
+             */
+            longest_question: number;
+            /**
+             * Brief
+             * @description US cents, an estimate, as most briefs are.
+             */
+            brief: number;
+            /**
+             * Longest Brief
+             * @description US cents, an estimate.
+             */
+            longest_brief: number;
+            /**
+             * Longest Day
+             * @description US cents, an estimate of a day's ratings with everything at its longest.
+             */
+            longest_day: number;
         };
         /**
          * Link
@@ -1513,9 +1574,9 @@ export interface components {
         ModelKeyToSave: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "google";
             /**
              * Key
              * Format: password
@@ -1641,6 +1702,24 @@ export interface components {
              */
             relocate_for: string[];
         };
+        /**
+         * PricedBy
+         * @description A provider whose published prices some of the costs were worked out from.
+         */
+        PricedBy: {
+            /** Name */
+            name: string;
+            /**
+             * Prices Read On
+             * Format: date
+             */
+            prices_read_on: string;
+            /**
+             * Usage Page
+             * @description Where it shows a person what it counted itself.
+             */
+            usage_page: string;
+        };
         /** Problem */
         Problem: {
             /** Type */
@@ -1678,6 +1757,56 @@ export interface components {
             pace: components["schemas"]["Pace"] | null;
             /** @description Null until the person saves this section. */
             own_rules: components["schemas"]["OwnRules"] | null;
+        };
+        /** ProviderToChoose */
+        ProviderToChoose: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "anthropic" | "openai" | "google";
+            /** Name */
+            name: string;
+            /**
+             * Model
+             * @description The one model asked for everything, as its own page calls it.
+             */
+            model: string;
+            keys_page: components["schemas"]["ProvidersPage"];
+            turn_off_page: components["schemas"]["ProvidersPage"];
+            limits_page: components["schemas"]["ProvidersPage"];
+            usage_page: components["schemas"]["ProvidersPage"];
+            prices_page: components["schemas"]["ProvidersPage"];
+            /**
+             * Prices Read On
+             * Format: date
+             */
+            prices_read_on: string;
+            costs: components["schemas"]["LikelyCosts"];
+        };
+        /**
+         * ProvidersPage
+         * @description A page of the provider's own.
+         */
+        ProvidersPage: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+        };
+        /**
+         * ProvidersToChoose
+         * @description The providers in the order a person is shown them, and the most a day can ask of one.
+         */
+        ProvidersToChoose: {
+            /** Providers */
+            providers: components["schemas"]["ProviderToChoose"][];
+            /** Ratings A Day */
+            ratings_a_day: number;
+            /** Questions A Day */
+            questions_a_day: number;
+            /** Briefs A Day */
+            briefs_a_day: number;
         };
         /** QuestionToAsk */
         QuestionToAsk: {
@@ -1735,7 +1864,7 @@ export interface components {
              * Failure
              * @description Why the last one asked for was not written; the one before it stays.
              */
-            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
+            failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
             /**
              * Left
              * @description How many may still be asked for, of those in any 24 hours.
@@ -1802,9 +1931,9 @@ export interface components {
         SavedModelKey: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "google";
             /** Last Four */
             last_four: string;
             /**
@@ -2033,11 +2162,8 @@ export interface components {
              * @description Whether a line has no estimated cost.
              */
             some_costs_missing: boolean;
-            /**
-             * Prices Read On
-             * Format: date
-             */
-            prices_read_on: string;
+            /** Priced By */
+            priced_by: components["schemas"]["PricedBy"][];
             /**
              * Counted Since
              * @description The first day anything was counted for the person, in UTC, or null.
@@ -3564,6 +3690,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_model_providers_model_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvidersToChoose"];
+                };
             };
             /** @description No valid session token */
             401: {

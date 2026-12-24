@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,7 +15,7 @@ from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY
 from planted_resumes import AS_TEXT, OWN, drafted_resume, kept_resumes, one_line
 from profile_requests import run
-from scripted_model import Hold
+from scripted_model import Hold, Openings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
@@ -24,6 +25,7 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.on_request.runs import RunServices
 from job_board.providers.anthropic import MODEL
+from job_board.providers.named import PROVIDERS
 from job_board.tailoring import runs
 from job_board.tailoring.asking import (
     AskedResume,
@@ -34,7 +36,7 @@ from job_board.tailoring.asking import (
 )
 from job_board.tailoring.draft import Draft
 from job_board.tailoring.limits import RUN_SECONDS, STALE_AFTER
-from job_board.tailoring.model import REPLY_SECONDS
+from job_board.tailoring.model import reply_seconds
 from job_board.tailoring.runs import write_resume
 
 
@@ -64,11 +66,12 @@ class Tailoring:
     sessions: async_sessionmaker[AsyncSession]
     model: BriefModel = field(default_factory=writing)
     keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    openings: Openings = field(default_factory=Openings)
 
     def services(self) -> RunServices:
-        def built_on(key: str) -> BriefModel:
+        def built_on(key: str) -> AbstractAsyncContextManager[BriefModel]:
             self.keys.append(key)
-            return self.model
+            return self.openings.of(self.model)
 
         return RunServices(self.sessions, SERVICE_KEY, built_on)
 
@@ -105,7 +108,9 @@ class Tailoring:
 @pytest.fixture
 async def resumes(planted: Planted, reader: Reader) -> AsyncIterator[Tailoring]:
     engine = make_engine(planted.database_url)
-    yield Tailoring(planted, reader, make_sessionmaker(engine))
+    tailoring = Tailoring(planted, reader, make_sessionmaker(engine))
+    yield tailoring
+    assert tailoring.openings.still_open == 0
     await engine.dispose()
 
 
@@ -206,7 +211,8 @@ async def test_a_run_past_its_time_is_ended_as_timed_out(
 
 
 def test_a_dead_run_lets_go_of_its_person_in_eleven_minutes() -> None:
-    assert REPLY_SECONDS < RUN_SECONDS  # the client's own limit ends it first, and says so
+    # The client's own limit ends a slow reply first, and says so, whoever is asked.
+    assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
     assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 11 * 60
 
 

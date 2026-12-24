@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -15,7 +15,7 @@ from planted_leads import Planted, Reader
 from planted_questions import KEY, save_key
 from planted_resumes import AS_TEXT, DRAFT, OWN, drafted_resume, kept_resumes
 from profile_requests import run
-from scripted_model import Hold
+from scripted_model import Hold, Openings
 from settings_for_tests import make_settings
 from sqlalchemy import text
 from waiting_sessions import another_connection, until_waiting
@@ -103,10 +103,11 @@ def named(resume: Any) -> dict[str, int]:
 async def resume_service(database_url: str, reader: Reader) -> AsyncIterator[Service]:
     app = create_app(make_settings(database_url=database_url))
     model = writing()
+    openings = Openings()
 
-    def built_on(key: str) -> BriefModel:
+    def built_on(key: str) -> AbstractAsyncContextManager[BriefModel]:
         assert key == KEY
-        return model
+        return openings.of(model)
 
     app.dependency_overrides[tailoring_model_factory] = lambda: built_on
     app.state.model_runs = ModelRuns(grace_seconds=0.1)
@@ -114,6 +115,7 @@ async def resume_service(database_url: str, reader: Reader) -> AsyncIterator[Ser
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield Service(app, client, model, reader)
+    assert openings.still_open == 0
 
 
 @pytest.fixture

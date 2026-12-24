@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   type ModelKeyRead,
   type ModelKeyRemoval,
@@ -9,14 +9,24 @@ import {
   type SavedModelKeyBody,
   saveModelKey,
 } from '../api/modelKey.ts'
+import {
+  type ModelProvider,
+  type ModelProvidersBody,
+  type ModelProvidersRead,
+  type ProviderCode,
+  providerOf,
+  readModelProviders,
+} from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
+import { Outside } from './Outside.tsx'
+import { ProviderChoice } from './ProviderChoice.tsx'
 
 // Reading and removing touch one row, so a reply slower than this is no reply.
 const READ_TIMEOUT_MS = 5_000
 const REMOVE_TIMEOUT_MS = 5_000
-// A save waits on Anthropic's check, which the backend gives up on after 25
+// A save waits on the provider's check, which the backend gives up on after 25
 // seconds, so the panel waits a little longer than that.
 const SAVE_TIMEOUT_MS = 30_000
 
@@ -28,16 +38,11 @@ const SAVE_FAILED = 'Could not save the key. Try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
 
 const LOADING = 'Loading your model key…'
-const CHECKING = 'Checking the key with Anthropic…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
 
-// What a key is used for and how much, said before one is given. The 100 is
-// DAILY_LIMIT in the backend's scoring/daily_limit.py. It counts ratings: a
-// request that got no answer is outside it and may be billed too, so this
-// promises neither a number of requests nor an amount of money.
-const DAILY_LIMIT =
-  'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview and the questions you ask about your leads.'
+// Whose key the steps and the form are for until a saved one says.
+const FIRST_CHOSEN: ProviderCode = 'anthropic'
 
 type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 
@@ -47,36 +52,45 @@ type FocusTarget = 'input' | 'replace'
 
 const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
-// Why scoring stopped using the saved key, shown until a new key is saved.
-const FAILURE_SENTENCES: Record<NonNullable<SavedModelKeyBody['failure']>, string> = {
-  rejected: 'Anthropic stopped accepting this key. Save a new one to keep scoring.',
-  'not-permitted':
-    'This key can no longer use the model this app runs. Save a new one to keep scoring.',
-  'no-credit':
-    "This key's account has run out of credit. Add credit, then save the key again to keep scoring.",
-}
+// What both reads found, the key and the providers it can be of.
+type PanelRead = { key: ModelKeyRead; providers: ModelProvidersRead }
+
+const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
 
 /**
- * The signed-in person's own Anthropic key: whether one is saved, by its last
- * four characters only, with a form to save, replace or remove it. The key is
- * read from the input only when it is sent and is never kept in the browser:
- * not in state and not in storage. After a save the form leaves the page,
- * taking the key with it; removing the saved key empties a form that stays.
+ * The signed-in person's own model key: whose it is and whether one is saved, by
+ * its last four characters only, with a form to save, replace or remove it. The
+ * form asks whose key it is, since the key is sent to that company to be
+ * checked and nothing in it says for certain. The key is read from the input
+ * only when it is sent and is never kept in the browser: not in state and not in
+ * storage. After a save the form leaves the page, taking the key with it;
+ * removing the saved key empties a form that stays.
  * The steps to a key open when scoring waits for the person to save one: none
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
  * `onChange` hears of each key saved or removed, which can change what the
- * interview is missing.
+ * interview is missing. `onProvider` hears whose key is saved, for the page to
+ * name it, and null while none is or it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
  * runs the buttons are held with aria-disabled rather than disabled, which
  * would drop keyboard focus to the page, and their handlers do nothing.
  */
-export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
+export function ModelKeyPanel({
+  onChange,
+  onProvider,
+}: {
+  onChange?: () => void
+  onProvider?: (provider: ModelProvider | null) => void
+}) {
   const { getToken } = useAuth()
+  const replacesId = useId()
   const [saved, setSaved] = useState<Saved>('loading')
+  // Null until it is read, and then never again: the form needs it.
+  const [offered, setOffered] = useState<ModelProvidersBody | null>(null)
+  const [chosen, setChosen] = useState<ProviderCode>(FIRST_CHOSEN)
   const [replacing, setReplacing] = useState(false)
   const [busy, setBusy] = useState<'reading' | 'checking' | 'removing' | null>(null)
   const [status, setStatus] = useState('')
@@ -103,26 +117,39 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
     element?.focus()
   })
 
-  const showRead = useCallback((read: ModelKeyRead | 'aborted'): void => {
-    if (read === 'aborted') {
-      return
+  const owner =
+    offered !== null && typeof saved === 'object' ? providerOf(offered, saved.provider) : null
+  useEffect(() => {
+    onProvider?.(owner)
+  }, [owner, onProvider])
+
+  const showRead = useCallback(({ key, providers }: PanelRead): void => {
+    if (providers !== 'unavailable') {
+      setOffered(providers.offered)
     }
-    if (read === 'unavailable') {
+    if (key === 'unavailable' || providers === 'unavailable') {
       setSaved('unreadable')
       setProblem(READ_FAILED)
-    } else {
-      setSaved(read === 'none' ? 'none' : read.saved)
-      // A working key leaves the steps as they are, open if they are being read.
-      if (read === 'none' || !read.saved.usable || read.saved.failure !== null) {
-        setGuideOpen(true)
-      }
+      return
+    }
+    setSaved(key === 'none' ? 'none' : key.saved)
+    if (key !== 'none') {
+      setChosen(key.saved.provider)
+    }
+    // A working key leaves the steps as they are, open if they are being read.
+    if (key === 'none' || !key.saved.usable || key.saved.failure !== null) {
+      setGuideOpen(true)
     }
   }, [])
 
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
-    void readSaved(getToken, controller.signal).then(showRead)
+    void readBoth(getToken, controller.signal).then((read) => {
+      if (read !== 'aborted') {
+        showRead(read)
+      }
+    })
     return () => {
       controller.abort()
     }
@@ -138,19 +165,20 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
     setBusy('reading')
     setStatus(LOADING)
     setProblem('')
-    const read = await readSaved(getToken, signal)
+    const read = await readBoth(getToken, signal)
     if (read === 'aborted') {
       return
     }
     setBusy(null)
     setStatus('')
-    if (read !== 'unavailable') {
-      focusNext.current = read !== 'none' && read.saved.usable ? 'replace' : 'input'
+    const { key, providers } = read
+    if (key !== 'unavailable' && providers !== 'unavailable') {
+      focusNext.current = key !== 'none' && key.saved.usable ? 'replace' : 'input'
     }
     showRead(read)
   }
 
-  const save = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+  const save = async (event: FormEvent<HTMLFormElement>, to: ModelProvider): Promise<void> => {
     event.preventDefault()
     const signal = lifetime.current?.signal
     const key = keyInput.current?.value ?? ''
@@ -158,13 +186,13 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
       return
     }
     setBusy('checking')
-    setStatus(CHECKING)
+    setStatus(`Checking the key with ${to.name}…`)
     setProblem('')
     const outcome: ModelKeySave | 'aborted' = await withToken(
       getToken,
       SAVE_TIMEOUT_MS,
       signal,
-      (token, requestSignal) => saveModelKey(token, key, requestSignal),
+      (token, requestSignal) => saveModelKey(token, to.code, key, requestSignal),
       NO_ANSWER,
     )
     if (outcome === 'aborted') {
@@ -239,6 +267,9 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
     }
     setReplacing(false)
     setProblem('')
+    if (typeof saved === 'object') {
+      setChosen(saved.provider)
+    }
     focusNext.current = 'replace'
   }
 
@@ -246,15 +277,22 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
   const usable = typeof saved === 'object' && saved.usable
   const formOpen = saved === 'none' || (typeof saved === 'object' && (replacing || !usable))
   const held = busy !== null
+  const choice = offered === null ? null : providerOf(offered, chosen)
 
   return (
     <section ref={section} aria-label="Model key">
       {saved === 'loading' && <p>{LOADING}</p>}
       {saved === 'none' && <p>No key saved</p>}
-      {typeof saved === 'object' && (
+      {typeof saved === 'object' && owner !== null && (
         <>
-          {saved.failure !== null && <p>{FAILURE_SENTENCES[saved.failure]}</p>}
-          <p>{savedLine(saved)}</p>
+          {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
+          <p>{savedLine(saved, owner)}</p>
+          {owner.code === 'google' && (
+            <p>
+              This app cannot see whether the project of this key has billing set up. Without
+              billing Google refuses what this app asks: see step 2 of How to get a key, below.
+            </p>
+          )}
           {!formOpen && (
             <button
               ref={replaceButton}
@@ -276,21 +314,33 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
           </button>
         </>
       )}
-      {(saved === 'none' || typeof saved === 'object') && <p>{DAILY_LIMIT}</p>}
-      {formOpen && (
+      {(saved === 'none' || typeof saved === 'object') && offered !== null && choice !== null && (
+        <p>{dailyLimit(offered.ratings_a_day, owner ?? choice)}</p>
+      )}
+      {formOpen && offered !== null && choice !== null && (
         <form
           onSubmit={(event) => {
-            void save(event)
+            void save(event, choice)
           }}
         >
+          <ProviderChoice offered={offered} chosen={chosen} held={held} onChoose={setChosen} />
+          {owner !== null && (
+            <p id={replacesId}>
+              The key you save here replaces the one saved now. If you stop using that one, turn it
+              off on {owner.name}’s{' '}
+              <Outside to={owner.turn_off_page.address}>{owner.turn_off_page.name}</Outside>: it
+              goes on working until you do.
+            </p>
+          )}
           <label>
-            Anthropic API key{' '}
+            {choice.name} API key{' '}
             <input
               ref={keyInput}
               type="password"
               name="key"
               autoComplete="off"
               readOnly={busy === 'checking'}
+              aria-describedby={owner === null ? undefined : replacesId}
             />
           </label>{' '}
           <button type="submit" aria-disabled={held}>
@@ -319,7 +369,15 @@ export function ModelKeyPanel({ onChange }: { onChange?: () => void }) {
           Try again <span className="visually-hidden">to load your model key</span>
         </button>
       )}
-      <KeySetup ref={guide} open={guideOpen} onToggle={setGuideOpen} />
+      {offered !== null && (
+        <KeySetup
+          ref={guide}
+          open={guideOpen}
+          onToggle={setGuideOpen}
+          offered={offered}
+          chosen={chosen}
+        />
+      )}
     </section>
   )
 }
@@ -328,21 +386,56 @@ function focusIn(area: Element | null): boolean {
   return area?.contains(document.activeElement) ?? false
 }
 
-function readSaved(
+// The key and what it can be of, together: neither is any use here alone.
+async function readBoth(
   getToken: () => Promise<string | null>,
   signal: AbortSignal,
-): Promise<ModelKeyRead | 'aborted'> {
-  return withToken(getToken, READ_TIMEOUT_MS, signal, readModelKey, NO_ANSWER)
+): Promise<PanelRead | 'aborted'> {
+  const read = await withToken(
+    getToken,
+    READ_TIMEOUT_MS,
+    signal,
+    async (token, requestSignal): Promise<PanelRead> => {
+      const [key, providers] = await Promise.all([
+        readModelKey(token, requestSignal),
+        readModelProviders(token, requestSignal),
+      ])
+      return { key, providers }
+    },
+    NO_ANSWER,
+  )
+  return read === 'unavailable' ? NOTHING_READ : read
 }
 
-function savedLine(saved: SavedModelKeyBody): string {
+type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
+
+// Why scoring stopped using the saved key, shown until a new key is saved.
+function stoppedSentence(failure: KeyFailure, { name }: ModelProvider): string {
+  const sentences: Record<KeyFailure, string> = {
+    rejected: `${name} stopped accepting this key. Save a new one to keep scoring.`,
+    'not-permitted':
+      'This key can no longer use the model this app runs. Save a new one to keep scoring.',
+    'no-credit':
+      "This key's account has run out of credit. Add credit, then save the key again to keep scoring.",
+  }
+  return sentences[failure]
+}
+
+// What a key is used for and how much, said before one is given. The number
+// counts ratings: a request that got no answer is outside it and may be billed
+// too, so this promises neither a number of requests nor an amount of money.
+function dailyLimit(ratings: number, { name }: ModelProvider): string {
+  return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads and the briefs you ask for.`
+}
+
+function savedLine(saved: SavedModelKeyBody, { name }: ModelProvider): string {
   if (!saved.usable) {
     return `Your saved key ending in ${saved.last_four} can no longer be used. Enter it again.`
   }
   if (saved.failure !== null && saved.failed_at !== null) {
     const stopped = CHECKED_DATE.format(new Date(saved.failed_at))
-    return `Anthropic key ending in ${saved.last_four}, stopped working ${stopped}`
+    return `${name} key ending in ${saved.last_four}, stopped working ${stopped}`
   }
   const checked = CHECKED_DATE.format(new Date(saved.checked_at))
-  return `Anthropic key ending in ${saved.last_four}, checked ${checked}`
+  return `${name} key ending in ${saved.last_four}, checked ${checked}`
 }

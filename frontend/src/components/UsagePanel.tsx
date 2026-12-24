@@ -1,8 +1,9 @@
 import { useAuth } from '@clerk/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import {
   fetchUsage,
   USAGE_TIMEOUT_MS,
+  type PricedBy,
   type Purpose,
   type UsageBody,
   type UsageLine,
@@ -12,8 +13,7 @@ import { withToken } from '../api/withToken.ts'
 import { dayText, todayHere } from './day.ts'
 import { Outside } from './Outside.tsx'
 
-// Where Anthropic's documentation says a person sees what their account used.
-const USAGE_PAGE = 'https://platform.claude.com/spending/api-usage'
+const ALL = new Intl.ListFormat('en', { type: 'conjunction' })
 
 // Keyed by the backend's own purposes, so one it adds fails the type check here
 // until the page can say what it is.
@@ -125,7 +125,7 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
 
 /** The total, each use, what the words mean, and how far the figures can be trusted. */
 function Usage({ usage }: { usage: UsageBody }) {
-  const { days, lines, prices_read_on, counted_since } = usage
+  const { days, lines, priced_by, counted_since } = usage
   if (lines.length === 0) {
     return (
       <p>
@@ -146,20 +146,50 @@ function Usage({ usage }: { usage: UsageBody }) {
           </li>
         ))}
       </ul>
-      {/* Half a word: CHARACTERS_A_TOKEN in keyCosts.ts, of the six or so that an
-          English word takes with its space. */}
+      {/* The backend's providers say how many characters a token of theirs is, 2.7 to 4, of
+          the six or so that an English word takes with its space. */}
       <p>
         Read is what was sent to the model, and written is what it answered, with its thinking. A
-        token is a piece of a word, about half of one in English.
+        token is a piece of a word, in English between half and three quarters of one.
       </p>
       <p>
-        This is an estimate, from Anthropic’s prices on {dayText(prices_read_on)}. It counts only
-        what this app asked for{counted_since !== null && `, since ${beganText(counted_since)}`}. A
-        request that got no answer is not in it, though Anthropic may charge for it. What you pay
-        goes by Anthropic’s own count, on its <Outside to={USAGE_PAGE}>Usage page</Outside>.
+        {priced_by.length === 0 ? 'This' : `This is an estimate, from ${pricesText(priced_by)}. It`}{' '}
+        counts only what this app asked for
+        {counted_since !== null && `, since ${beganText(counted_since)}`}. A request that got no
+        answer is not in it, though it may be charged for. What you pay goes by the provider’s own
+        count
+        {priced_by.length > 0 && (
+          <>
+            , on <UsagePages of={priced_by} />
+          </>
+        )}
+        .
       </p>
     </>
   )
+}
+
+function pricesText(providers: PricedBy[]): string {
+  return ALL.format(
+    providers.map(
+      ({ name, prices_read_on }, place) =>
+        `${name}’s ${place === 0 ? 'prices ' : ''}on ${dayText(prices_read_on)}`,
+    ),
+  )
+}
+
+/** Where each provider shows a person what it counted itself. */
+function UsagePages({ of: providers }: { of: PricedBy[] }) {
+  const pages = new Map(providers.map((provider) => [provider.name, provider.usage_page]))
+  return ALL.formatToParts(pages.keys()).map(({ type, value }, place) => (
+    <Fragment key={place}>
+      {type === 'element' ? (
+        <Outside to={pages.get(value) ?? ''}>{value}’s Usage page</Outside>
+      ) : (
+        value
+      )}
+    </Fragment>
+  ))
 }
 
 function totalText(usage: UsageBody): string {

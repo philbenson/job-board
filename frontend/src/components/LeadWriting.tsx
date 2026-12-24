@@ -4,6 +4,7 @@ import type { Lead } from '../api/leads.ts'
 import type { Standing } from '../api/writings.ts'
 import { Confirm } from './Confirm.tsx'
 import { focusHere } from './focusHere.ts'
+import { isSentOnYourKey } from './providerWords.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
 import { LOST_TOUCH } from './usePoll.ts'
@@ -35,8 +36,10 @@ export type Words = {
   /** Between what one is called and its job's name: "about" or "for". */
   of: string
   heading: string
-  /** Before the first one: what one is, and who is sent what and pays. */
-  before: string
+  /** What one is, said before the first. */
+  is: string
+  /** What the provider is sent, to end a sentence that names it. */
+  sends: string
 }
 
 /** What is asked before one that was paid for, or changed by hand, is lost. */
@@ -216,7 +219,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
       : null
   const writes = written === null ? 'Write it now' : 'Write it again'
   const askedAbout = asking !== null || change !== null
-  const problem = one?.problem || (held || askedAbout ? '' : whyNotWritten(of, noun))
+  const problem = one?.problem || (held || askedAbout ? '' : whyNotWritten(of, noun, writings.provider))
   const fromBefore =
     one?.problem === '' && problem !== '' && written !== null
       ? ' The one below is from before.'
@@ -235,7 +238,11 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
           <p role="status">{statusOf(one, noun)}</p>
           <p role="alert">{askedAbout ? '' : problem + fromBefore}</p>
           {written !== null && body(written, part)}
-          {of !== null && written === null && change === null && <p>{words.before}</p>}
+          {of !== null && written === null && change === null && (
+            <p>
+              {words.is} {isSentOnYourKey(writings.provider)} {words.sends}
+            </p>
+          )}
           {change}
           {of !== null && change === null && (
             <p>

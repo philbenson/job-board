@@ -7,8 +7,9 @@ const WORDS: Words = {
   offer: 'Write a brief',
   of: 'about',
   heading: 'Brief about this job',
-  before:
-    'It says what the job is, where you fit and by which words of your resume or of the skills in your profile, where you do not and how to speak of it, what to ask, and what the posting leaves out. It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting, your profile, and the text of your resume as you checked it. It looks nothing up on the web.',
+  is: 'It says what the job is, where you fit and by which words of your resume or of the skills in your profile, where you do not and how to speak of it, what to ask, and what the posting leaves out.',
+  sends:
+    'the posting, your profile, and the text of your resume as you checked it. It looks nothing up on the web.',
 }
 
 /** The brief about a job, which `LeadWriting` shows as it does anything written about one. */

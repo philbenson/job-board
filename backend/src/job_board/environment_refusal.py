@@ -1,10 +1,15 @@
 """The settings under which neither the web service nor the scoring command runs.
 
-Each one could carry a person's text out: a LangSmith trace would hold each
-resume, profile, answer and posting the model reads and every reply it gives.
-LangSmith's are here; each provider's module names those its own client reads,
-and all of them are refused, whichever providers the keys saved are of. Each is
-refused by name, never by its value, which may be a credential.
+The rule: a setting is refused if, whatever the code passes, it could send a
+person's text or key elsewhere, add a credential or a header to a request, or
+write a request to a log or a file. The others that a client reads are shown to
+change nothing, in the tests of its provider.
+
+LangSmith's are here: a trace would hold each resume, profile, answer and posting
+the model reads and every reply it gives, and its gateway stands between a client
+and the provider. Each provider's module names those its own client reads, and all
+of them are refused, whichever providers the keys saved are of. Each is refused by
+name, never by its value, which may be a credential.
 
 LangSmith turns tracing on from any of ``TRACING_VARIABLES``, read as
 ``TRACING_V2`` first and ``TRACING`` second under either prefix; it takes only
@@ -24,6 +29,11 @@ TRACING_VARIABLES = (
     "LANGCHAIN_TRACING",
 )
 _TRUE = frozenset({"true", "1", "yes"})
+# Read by LangChain for every provider: any value but these four sends each request that
+# names no address of its own, with its key, to LangSmith's gateway or to an address the
+# value holds. Every model here names its address, and one that forgot to would not show it.
+GATEWAY_VARIABLE = "LANGSMITH_GATEWAY"
+_NO_GATEWAY = frozenset({"", "false", "0", "no"})
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +66,13 @@ def refused_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
             variable,
         )
         refused.append(variable)
+    if environment.get(GATEWAY_VARIABLE, "").lower() not in _NO_GATEWAY:
+        log.error(
+            "refusing to start: %s could send each person's own key, with their resume, profile "
+            "and answers, to LangSmith's gateway or another address; unset it or set it to false",
+            GATEWAY_VARIABLE,
+        )
+        refused.append(GATEWAY_VARIABLE)
     for provider in PROVIDERS.values():
         for setting in provider.refused_settings:
             value = environment.get(setting.name)

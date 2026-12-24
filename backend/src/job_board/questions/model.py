@@ -4,10 +4,11 @@ Invariant: the person's key goes only to its provider's API, as the request's
 only credential (see ``job_board.providers``).
 """
 
+from contextlib import AbstractAsyncContextManager
+
 from langchain_core.language_models import BaseChatModel
 
 from job_board.providers.provider import ChatLimits, Effort, Provider
-from job_board.scoring.model import INPUT_READING_SECONDS, SLOWEST_TOKENS_PER_SECOND
 
 # Picking what to read and saying what it says is a rating's worth of judgement, and
 # a question may take MODEL_CALLS (job_board.questions.limits) of these.
@@ -16,18 +17,26 @@ EFFORT: Effort = "low"
 # the rest is room to weigh twenty-five leads; every token more is time and money a
 # runaway reply may take, MODEL_CALLS times over.
 MAX_TOKENS = 3000
-# Sized as the interviewer's is: the whole limit at a speed this model is sure to
-# beat, and the time to read the input. 3,000 tokens at 25 a second and 30 seconds
-# more make 150 seconds.
-REPLY_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
 
 
-def question_model(provider: Provider, key: str, *, base_url: str | None = None) -> BaseChatModel:
-    """The provider's model on the person's own key, to be shown the question's tools.
+def reply_seconds(provider: Provider) -> float:
+    """The longest one reply is waited for, sized as the interviewer's is.
+
+    3,000 tokens at 25 a second and 30 seconds more make 150 seconds.
+    """
+    return provider.longest_reply(MAX_TOKENS)
+
+
+def question_model(
+    provider: Provider, key: str, *, base_url: str | None = None
+) -> AbstractAsyncContextManager[BaseChatModel]:
+    """Opens the provider's model on the person's own key, to be shown the question's tools.
 
     No retries: a retried call costs the person twice, and a question that failed
     is asked again by the person. ``base_url`` is for the tests, which point it at
     a local server.
     """
-    limits = ChatLimits(max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=REPLY_SECONDS)
-    return provider.chat_model(key, limits, base_url)
+    limits = ChatLimits(
+        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=reply_seconds(provider)
+    )
+    return provider.opened(key, limits, base_url)

@@ -16,8 +16,18 @@ REFUSED = [
     ("LANGCHAIN_TRACING_V2", "Yes"),
     ("LANGSMITH_TRACING", " True "),
     ("LANGCHAIN_TRACING", "YES"),
+    ("LANGSMITH_GATEWAY", "https://sentinel.example.com"),
     ("ANTHROPIC_CUSTOM_HEADERS", "x-sentinel: someone-elses-credential"),
     ("ANTHROPIC_LOG", "debug-sentinel"),
+    ("OPENAI_CUSTOM_HEADERS", "x-sentinel: someone-elses-credential"),
+    ("OPENAI_PROXY", "http://sentinel.example.com"),
+    ("OPENAI_LOG", "debug-sentinel"),
+    ("GOOGLE_GENAI_CLIENT_MODE", "record-sentinel"),
+    ("GOOGLE_GENAI_DEFAULT_HEADERS", "x-sentinel: someone-elses-credential"),
+    ("GOOGLE_GENAI_DEBUG", "on-sentinel"),
+    ("GOOGLE_GENAI_HTTP_CLIENT", "httpx-sentinel"),
+    ("GOOGLE_GENAI_USE_VERTEXAI", "true-sentinel"),
+    ("GOOGLE_GENAI_USE_ENTERPRISE", "true-sentinel"),
 ]
 
 
@@ -44,16 +54,14 @@ def test_the_service_names_every_setting_it_refuses(monkeypatch: pytest.MonkeyPa
     with pytest.raises(RefusedEnvironment) as refused:
         create_app(make_settings())
     # Tracing is named once, by the variable LangSmith reads first.
-    assert refused.value.names == [
-        "LANGSMITH_TRACING_V2",
-        "ANTHROPIC_CUSTOM_HEADERS",
-        "ANTHROPIC_LOG",
-    ]
+    of_tracing, others = REFUSED[:4], REFUSED[4:]
+    assert refused.value.names == [of_tracing[0][0], *(name for name, _ in others)]
 
 
 def test_the_service_starts_under_settings_that_turn_nothing_on(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.setenv("LANGSMITH_GATEWAY", "False")
     monkeypatch.setenv("ANTHROPIC_LOG", "")
     create_app(make_settings())

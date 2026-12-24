@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListedLead } from '../api/leads.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
+import { ANTHROPIC, OPENAI } from '../test/providerAnswers.ts'
 import {
   resumeAnswer,
   resumeOfJobWith,
@@ -34,8 +36,8 @@ const NOT_AS_SHOWN =
   'This resume was changed, written again or thrown away since this page read it, so nothing was saved'
 
 /** Leads with their resumes, and what a list says in its own lines of those out of sight. */
-function List({ leads }: { leads: ListedLead[] }) {
-  const resumes = useResumes(leads.map((lead) => lead.posting_id), () => {})
+function List({ leads, provider }: { leads: ListedLead[]; provider: ModelProvider | null }) {
+  const resumes = useResumes(leads.map((lead) => lead.posting_id), provider, () => {})
   return (
     <>
       <p aria-label="What the list says">{resumes.said}</p>
@@ -50,12 +52,12 @@ function List({ leads }: { leads: ListedLead[] }) {
   )
 }
 
-function mount(leads: ListedLead[] = [HARBOUR]) {
-  const { rerender } = render(<List leads={leads} />)
+function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null = ANTHROPIC) {
+  const { rerender } = render(<List leads={leads} provider={provider} />)
   return {
     /** The list read again, with these leads on it. */
     list: (now: ListedLead[]) => {
-      rerender(<List leads={now} />)
+      rerender(<List leads={now} provider={provider} />)
     },
   }
 }
@@ -118,7 +120,7 @@ describe('a tailored resume, below its lead', () => {
 
   it('says before the first one what it does, what is sent, who pays, and how many are left', async () => {
     stubResumeService({ read: [none], write: [taken] })
-    mount([{ ...HARBOUR, has_resume: false }])
+    mount([{ ...HARBOUR, has_resume: false }], OPENAI)
 
     await press(`Tailor my resume for ${OF_HARBOUR}`)
 
@@ -127,9 +129,9 @@ describe('a tailored resume, below its lead', () => {
     )
     expect(job()).toHaveTextContent('It is told to add nothing')
     expect(job()).toHaveTextContent(
-      'Anthropic is sent the posting and the text of your resume as you checked it.',
+      'OpenAI is sent the posting and the text of your resume as you checked it.',
     )
-    expect(job()).toHaveTextContent('It runs on your own Anthropic key, which pays for it.')
+    expect(job()).toHaveTextContent('It runs on your own OpenAI key, which pays for it.')
     expect(job()).toHaveTextContent('10 of 10 tailored resumes left.')
 
     await press(/^Write it now/)
@@ -413,8 +415,8 @@ describe('a tailored resume, below its lead', () => {
     stubResumeService({ read: [stands()], save: [() => saving] })
     function Lists({ applied }: { applied: boolean }) {
       const typing = useTyping()
-      const leads = useResumes(applied ? [] : [7], () => {}, typing)
-      const marked = useResumes(applied ? [7] : [], () => {}, typing)
+      const leads = useResumes(applied ? [] : [7], null, () => {}, typing)
+      const marked = useResumes(applied ? [7] : [], null, () => {}, typing)
       return (
         <LeadResume
           key={String(applied)}

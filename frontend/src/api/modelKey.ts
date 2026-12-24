@@ -1,4 +1,5 @@
 import { fieldsOf } from './checks.ts'
+import { isProviderCode, type ProviderCode } from './modelProviders.ts'
 import type { paths } from './schema.ts'
 
 type ModelKeyRoute = paths['/model-key']
@@ -70,17 +71,18 @@ export async function readModelKey(
 }
 
 /**
- * Sends a key to be checked and saved. The backend's 422, 429 and 503 refusals
- * come back with their sentence; any other answer, a body outside the
- * contract, or a failed request is "unavailable". The key goes only into this
- * request's body. Never rejects; the caller sets the time limit.
+ * Sends a key to be checked with its provider and saved. The backend's 422, 429
+ * and 503 refusals come back with their sentence; any other answer, a body
+ * outside the contract, or a failed request is "unavailable". The key goes only
+ * into this request's body. Never rejects; the caller sets the time limit.
  */
 export async function saveModelKey(
   token: string,
+  provider: ProviderCode,
   key: string,
   signal: AbortSignal,
 ): Promise<ModelKeySave> {
-  const toSave = { provider: 'anthropic', key } satisfies ModelKeyToSaveBody
+  const toSave = { provider, key } satisfies ModelKeyToSaveBody
   try {
     const response = await fetch(MODEL_KEY_URL, {
       method: 'PUT',
@@ -130,7 +132,7 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
   const fields = fieldsOf<SavedModelKeyBody>(body)
   return (
     fields !== null &&
-    fields.provider === 'anthropic' &&
+    isProviderCode(fields.provider) &&
     typeof fields.last_four === 'string' &&
     typeof fields.checked_at === 'string' &&
     !Number.isNaN(Date.parse(fields.checked_at)) &&

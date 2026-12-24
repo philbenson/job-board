@@ -86,10 +86,15 @@ async def _converse(services: RunServices, turn: Turn) -> None:
     key = open_sealed(
         turn.key.sealed, turn.person_id, provider.code, service_key=services.service_key
     )
-    model = (services.model_factory or partial(interview_model, provider))(key)
+    opening = (services.model_factory or partial(interview_model, provider))(key)
     del key
-    context = Context(turn.person_id, turn.run_id, model, services.sessionmaker, provider, turn.key)
-    async with marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key):
+    async with (
+        marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key),
+        opening as model,
+    ):
+        context = Context(
+            turn.person_id, turn.run_id, model, services.sessionmaker, provider, turn.key
+        )
         await services.graph.ainvoke(
             turn.graph_input, thread_config(turn.thread_id), context=context
         )

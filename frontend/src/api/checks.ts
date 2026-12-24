@@ -31,6 +31,11 @@ export function isDay(value: unknown): boolean {
   return !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(value)
 }
 
+/** The address of a provider's own page, which the page makes a link of: never `javascript:`. */
+export function isPageAddress(value: unknown): boolean {
+  return typeof value === 'string' && value.startsWith('https://')
+}
+
 export function orNull(check: Check): Check {
   return (value) => value === null || check(value)
 }

@@ -19,8 +19,6 @@ A_MILLION = 1_000_000
 PRICES: Mapping[str, Price] = {
     model: price for provider in PROVIDERS.values() for model, price in provider.prices.items()
 }
-# One day is shown for them all: the day the oldest of them was read.
-PRICES_READ_ON = min(provider.prices_read_on for provider in PROVIDERS.values())
 
 
 def cost_in_cents(

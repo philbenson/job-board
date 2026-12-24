@@ -52,7 +52,7 @@ Invariants:
 
 import logging
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
@@ -66,10 +66,17 @@ from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
 from job_board.profile_sections import Pay
+from job_board.providers.provider import Provider
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
-from job_board.scoring.model import TIMEOUT_SECONDS, ModelFactory, Rating, rating_model
-from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.model import (
+    ModelFactory,
+    Rating,
+    RatingModel,
+    rating_model,
+    reply_seconds,
+)
+from job_board.scoring.people import Candidate, candidate, eligible_people
 from job_board.scoring.posting_text import posting_text
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
@@ -82,8 +89,7 @@ BATCH_SIZE = 25
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
-# The limit on one whole request, and a margin to record the answer and let go of the lock.
-TIME_FOR_ONE_RATING = TIMEOUT_SECONDS + 15
+MARGIN_SECONDS = 15  # to record an answer and let go of the lock
 # The reasons that may be one posting's alone, which only the next request tells.
 UNANSWERED = frozenset({"timed-out", "server-error"})
 
@@ -171,12 +177,19 @@ class _Stopped(Exception):
         self.end: End = end
 
 
+def time_for_one_rating(provider: Provider) -> float:
+    """The limit on one whole request, and the margin after it."""
+    return reply_seconds(provider) + MARGIN_SECONDS
+
+
 def _of_the_posting(reason: str) -> bool:
     """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
 
-    Only of a bad or too large request: any other answer would meet every posting.
+    Only of a bad or too large request, or of what it asked for, which OpenAI says
+    with a 403 or in a reply that came as a success: any other answer would meet
+    every posting.
     """
-    return reason.startswith(("refused-400", "refused-413"))
+    return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
 
 
 def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:
@@ -312,16 +325,29 @@ async def _rate_batch(
         raise _Stopped(NOT_SEALED_HERE, end="skipped") from None
     except SealBroken:
         raise _Stopped("unopenable") from None
-    # Before the time left is first read: a process's first model of a provider waits
-    # here for its client to load, which takes nothing from the time a rating is given.
-    model = (model_factory or partial(rating_model, provider))(key)
+    opening = (model_factory or partial(rating_model, provider))(key)
     del key
+    # Opened before the time left is first read: a process's first model of a provider
+    # waits here for its client to load, which takes nothing from the time a rating is given.
+    async with opening as model:
+        await _rate_each(lock, sessionmaker, found, selection.postings, model, tally, time_left)
 
+
+async def _rate_each(
+    lock: AsyncConnection,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    found: Candidate,
+    postings: Sequence[ChosenPosting],
+    model: RatingModel,
+    tally: _Tally,
+    time_left: Callable[[], float] | None,
+) -> None:
+    person_id, provider = found.person_id, found.key.provider
     # Rendered once, from the profile read above, so every posting in the batch
     # is sent the same system block and all but the first can read it cached.
     profile = profile_text(found.profile)
-    for posting in selection.postings:
-        if time_left is not None and time_left() < TIME_FOR_ONE_RATING:
+    for posting in postings:
+        if time_left is not None and time_left() < time_for_one_rating(provider):
             raise _Stopped(None, end="out of time")
         if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")

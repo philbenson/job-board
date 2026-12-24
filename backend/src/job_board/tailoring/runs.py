@@ -24,11 +24,12 @@ from job_board.usage.counting import counted
 
 async def _resume(services: RunServices, asked: AskedResume, _ends: float) -> Tailored:
     provider = asked.key.provider
-    model = provider.answering(model_for(services, asked, tailoring_model), Draft)
     messages = prompt_messages(provider, own=asked.own, posting=asked.posting)
-    await check_still_asked(services, RESUMES, asked)
-    async with counted(services.sessionmaker, asked.person_id, "resumes", provider):
-        answer = await model.ainvoke(messages)
+    async with model_for(services, asked, tailoring_model) as chat:
+        model = provider.answering(chat, Draft)
+        await check_still_asked(services, RESUMES, asked)
+        async with counted(services.sessionmaker, asked.person_id, "resumes", provider):
+            answer = await model.ainvoke(messages)
     # In a thread: the event loop has everybody else's requests to answer meanwhile.
     return await asyncio.to_thread(tailored, sent_in(provider, answer), asked.own)
 

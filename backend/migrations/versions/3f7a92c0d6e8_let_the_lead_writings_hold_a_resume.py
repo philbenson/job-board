@@ -5,7 +5,7 @@ ordered for the job. Going back deletes them, their person's changes to them too
 since the version before has no name for them.
 
 Revision ID: 3f7a92c0d6e8
-Revises: 5e92c4d81f3a
+Revises: 4b7f0c92d6e1
 Create Date: 2026-12-24 17:42:10.318264
 """
 
@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "3f7a92c0d6e8"
-down_revision: str | Sequence[str] | None = "5e92c4d81f3a"
+down_revision: str | Sequence[str] | None = "4b7f0c92d6e1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

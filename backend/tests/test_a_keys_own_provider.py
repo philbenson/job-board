@@ -1,9 +1,9 @@
 """A key is opened, used, counted and marked as its own row's provider says.
 
-The table lets in one provider's keys alone, which would hide a place that takes
-every key for Anthropic's. Its check is taken away here, in this module's own
-database, and a person's key is of a provider made up for these tests, whose
-model is a scripted one.
+A person's key is of a provider made up for these tests, whose model is a
+scripted one, so a place that knows one provider by its name is found whichever
+it is. The table's check lets in no such key: it is taken away here, in this
+module's own database.
 """
 
 import base64
@@ -394,15 +394,7 @@ async def test_removing_the_key_takes_one_of_a_provider_this_build_does_not_know
 
 
 async def test_a_saved_key_takes_the_place_of_one_of_another_provider(someone: Someone) -> None:
-    """In a table that lets a person have one row, so the old key has to go before the new comes."""
-    run(
-        someone.database_url,
-        "ALTER TABLE model_keys ADD CONSTRAINT one_row_a_person UNIQUE (person_id)",
-    )
-    try:
-        assert await save_anthropics_key(someone, checked="accepted") == 200
-    finally:
-        run(someone.database_url, "ALTER TABLE model_keys DROP CONSTRAINT one_row_a_person")
+    assert await save_anthropics_key(someone, checked="accepted") == 200
     assert keys_of(someone) == [(ANTHROPIC.code, "1234")]
 
 

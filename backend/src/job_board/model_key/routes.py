@@ -11,10 +11,12 @@ check is committed first.
 Nothing is written unless the check accepts the key; a refused key leaves an
 earlier one in place.
 
-Invariant: a person has one key at a time, and Remove leaves them none. Both
-hold for a key of a provider this build does not name, which another build may
-have saved: left there, that build would go on spending on a key its owner had
-replaced or removed.
+Invariant: a person has one key at a time, whichever provider it is of, and
+Remove leaves them none. A saved key takes the earlier one's place in one
+statement, so there is no moment with neither, and of two saved at the same
+instant the later one stays. All of it holds for a key of a provider this build
+does not name, which another build may have saved: left there, that build would go
+on spending on a key its owner had replaced or removed.
 """
 
 from datetime import datetime
@@ -84,7 +86,12 @@ def get_check_limits(request: Request) -> CheckLimits:
 def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
     return {
         "malformed": (422, f"That does not look like {provider.api_key_words}."),
-        "rejected": (422, f"{provider.name} did not accept that key."),
+        # A provider refuses another's key as it does a bad one of its own, so this asks.
+        "rejected": (
+            422,
+            f"{provider.name} did not accept that key. Is {provider.name} the company that made "
+            "it? If not, choose the company that did, and save the key again.",
+        ),
         "not-permitted": (
             422,
             f"That key cannot use {provider.model}, the model this app runs.",
@@ -183,34 +190,38 @@ async def save_model_key(
     try:
         await session.commit()  # hold nothing open while the provider answers
         outcome = await (check or partial(check_key, provider))(key)
+        if outcome != "accepted":
+            return refused(outcome, provider)
+        row = await _written(key, to_save.provider, person.id, session, settings)
+        return saved(row, settings)
     finally:
+        # Not before the key is written: of two first saves that write at once, one can meet
+        # the constraint on a person and a provider, which the write does not answer for.
         limits.done(person.clerk_user_id)
-    if outcome != "accepted":
-        return refused(outcome, provider)
 
+
+async def _written(
+    key: str, code: ProviderCode, person_id: int, session: AsyncSession, settings: Settings
+) -> ModelKey:
+    """Keep this key, sealed, as the person's one key, in place of any other."""
     sealed = seal(
         key,
-        person.id,
-        to_save.provider,
+        person_id,
+        code,
         service_key=settings.model_key_encryption_key.get_secret_value(),
     )
     upsert = insert(ModelKey).values(
-        person_id=person.id,
-        provider=to_save.provider,
+        person_id=person_id,
+        provider=code,
         sealed_key=sealed,
         last_four=key[-4:],
         checked_at=func.now(),
     )
-    # Before the insert, for a table that lets a person have one row alone.
-    await session.execute(
-        delete(ModelKey).where(
-            ModelKey.person_id == person.id, ModelKey.provider != to_save.provider
-        )
-    )
     upserted = await session.scalars(
         upsert.on_conflict_do_update(
-            index_elements=[ModelKey.person_id, ModelKey.provider],
+            index_elements=[ModelKey.person_id],
             set_={
+                "provider": upsert.excluded.provider,
                 "sealed_key": upsert.excluded.sealed_key,
                 "last_four": upsert.excluded.last_four,
                 "checked_at": upsert.excluded.checked_at,
@@ -222,7 +233,7 @@ async def save_model_key(
     )
     row = upserted.one()  # an upsert always returns its row
     await session.commit()
-    return saved(row, settings)
+    return row
 
 
 @router.delete("/model-key", status_code=status.HTTP_204_NO_CONTENT, responses={**SIGN_IN_REQUIRED})

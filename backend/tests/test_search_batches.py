@@ -9,6 +9,7 @@ import json
 import logging
 import secrets
 from collections.abc import AsyncIterator, Iterable
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -100,12 +101,12 @@ class Listener:
     def __init__(self) -> None:
         self.calls = 0
 
-    def __call__(self, key: str) -> RatingModel:
+    def __call__(self, key: str) -> nullcontext[RatingModel]:
         async def answer(messages: LanguageModelInput) -> object:
             self.calls += 1
             return Rating(score=4, reason="A close match.")
 
-        return RunnableLambda(answer)
+        return nullcontext(RunnableLambda(answer))
 
 
 async def run(engine: AsyncEngine, person: int, model: Listener) -> BatchResult:

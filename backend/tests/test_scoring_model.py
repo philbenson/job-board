@@ -1,6 +1,7 @@
 """The rating's rules, and the real model factory against a canned local server."""
 
 import secrets
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -14,17 +15,16 @@ from pydantic import ValidationError
 from with_anthropic import anthropic_model
 
 from job_board.profile_sections import MAX_PAY_USD, Pay
+from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.scoring.model import (
-    INPUT_READING_SECONDS,
     MAX_LINE_LENGTH,
     MAX_LINES,
     MAX_REASON_LENGTH,
-    MAX_TOKENS,
-    SLOWEST_TOKENS_PER_SECOND,
-    TIMEOUT_SECONDS,
     Rating,
     ReplyCutOff,
+    rating_model,
+    reply_seconds,
 )
 
 
@@ -282,7 +282,8 @@ async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_
 ):
     key = fake_key()
     with canned_anthropic(rating(4, "A close match for the profile.", **DETAILS)) as server:
-        result = await anthropic_model(key, base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(key, base_url=server.url) as model:
+            result = await model.ainvoke("Rate this.")
 
     assert result == Rating(score=4, reason="A close match for the profile.", **DETAILS)
     [request] = server.received
@@ -316,7 +317,8 @@ def keywords(schema: object) -> set[str]:
 
 async def test_the_schema_asks_for_every_field_in_a_form_the_api_takes() -> None:
     with canned_anthropic(rating(4, "A close match.")) as server:
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
 
     schema = server.received[0].body["output_config"]["format"]["schema"]
     fields = schema["properties"]
@@ -346,7 +348,8 @@ async def test_the_real_model_ignores_environment_variables_that_would_send_the_
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("ANTHROPIC_API_URL", "http://127.0.0.1:9")
     with canned_anthropic(rating(2, "A different field.")) as server:
-        await anthropic_model(key, base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(key, base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
 
     [request] = server.received
     assert request.headers["authorization"] == f"Bearer {key}"
@@ -358,13 +361,15 @@ async def test_the_real_model_ignores_environment_variables_that_would_send_the_
 )
 async def test_the_real_model_refuses_a_reply_that_is_not_a_valid_rating(reply: str) -> None:
     with canned_anthropic(message(reply)) as server, pytest.raises(OutputParserException):
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
 
 
 async def test_the_real_model_lets_a_refusal_through_as_a_refusal() -> None:
     refused = message(None, stop_reason="refusal")
     with canned_anthropic(refused) as server, pytest.raises(ModelRefusalError):
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
 
 
 # The parser mends unclosed JSON, so the first of these would read as a rating
@@ -379,7 +384,8 @@ async def test_the_real_model_tells_a_reply_cut_off_at_the_limit_from_an_unreada
 ) -> None:
     cut_off = message(text, stop_reason="max_tokens")
     with canned_anthropic(cut_off) as server, pytest.raises(ReplyCutOff) as raised:
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
     assert str(raised.value) == ""  # it carries none of the reply
     assert raised.value.__cause__ is None and raised.value.__context__ is None
 
@@ -387,7 +393,8 @@ async def test_the_real_model_tells_a_reply_cut_off_at_the_limit_from_an_unreada
 async def test_the_real_model_takes_a_whole_rating_that_stopped_at_the_limit() -> None:
     whole = message('{"score": 4, "reason": "A close match."}', stop_reason="max_tokens")
     with canned_anthropic(whole) as server:
-        result = await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            result = await model.ainvoke("Rate this.")
     assert result == Rating(score=4, reason="A close match.")
 
 
@@ -396,7 +403,8 @@ async def test_the_real_model_refuses_a_whole_but_invalid_reply_at_the_limit_as_
 ):
     invalid = message('{"score": 9, "reason": "Off the scale."}', stop_reason="max_tokens")
     with canned_anthropic(invalid) as server, pytest.raises(OutputParserException):
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
 
 
 @pytest.mark.parametrize(
@@ -408,7 +416,8 @@ async def test_the_real_model_refuses_a_reply_that_is_not_whole_json_as_unreadab
     # The parser would mend this into a rating with half a sentence for its reason.
     broken = message('{"score": 4, "reason": "A close ma', stop_reason=stop_reason)
     with canned_anthropic(broken) as server, pytest.raises(OutputParserException) as raised:
-        await anthropic_model(fake_key(), base_url=server.url).ainvoke("Rate this.")
+        async with anthropic_model(fake_key(), base_url=server.url) as model:
+            await model.ainvoke("Rate this.")
     assert "A close ma" not in str(raised.value)  # it quotes none of the reply
 
 
@@ -422,23 +431,22 @@ def chat_model_of(model: object) -> BaseChatModel:
     return binding.bound
 
 
-def test_the_real_model_shows_the_key_in_none_of_its_text_or_serialized_forms() -> None:
+async def test_the_real_model_shows_the_key_in_none_of_its_text_or_serialized_forms() -> None:
     key = fake_key()
-    model = anthropic_model(key, base_url="http://127.0.0.1:9")
-    chat = chat_model_of(model)
-    forms = [repr(model), str(model), repr(chat), str(chat), str(dumpd(model)), str(dumpd(chat))]
+    async with anthropic_model(key, base_url="http://127.0.0.1:9") as model:
+        both = (model, chat_model_of(model))
+        forms = [form for one in both for form in (repr(one), str(one), str(dumpd(one)))]
     assert [form for form in forms if key in form] == []
 
 
-def test_the_timeout_covers_the_whole_token_limit_at_the_slowest_speed_and_reading_the_input() -> (
-    None
-):
+async def test_the_timeout_covers_every_token_at_the_slowest_speed_and_reading_the_input() -> None:
     # A rating that times out is passed over, or stops the batch, and records
     # nothing, so a limit raised without the timeout would ask for, and charge
     # for, the same posting on every run.
-    assert SLOWEST_TOKENS_PER_SECOND == 25
-    assert INPUT_READING_SECONDS == 30
-    assert TIMEOUT_SECONDS >= MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
-    chat = chat_model_of(anthropic_model(fake_key(), base_url="http://127.0.0.1:9"))
-    assert isinstance(chat, ChatAnthropic)
-    assert chat.default_request_timeout == TIMEOUT_SECONDS
+    for tokens_per_second, seconds in ((25, 234.8), (10, 542.0)):
+        provider = replace(ANTHROPIC, slowest_tokens_per_second=tokens_per_second)
+        async with rating_model(provider, fake_key(), base_url="http://127.0.0.1:9") as model:
+            chat = chat_model_of(model)
+        assert isinstance(chat, ChatAnthropic)
+        assert chat.default_request_timeout == reply_seconds(provider) == seconds
+    assert ANTHROPIC.slowest_tokens_per_second == 25

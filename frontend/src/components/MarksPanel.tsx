@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
+import type { ModelProvider } from '../api/modelProviders.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
@@ -79,7 +80,8 @@ function leadId({ lead }: Mark): number {
  * read again. A job they applied to also has its updates, which are added,
  * corrected and removed here, with `onAsk` a button to ask about it, and the
  * brief written about it, if one is; `onBriefEnded` is called after each brief
- * asked for here is written or was not.
+ * asked for here is written or was not, and `provider` is whose key is saved,
+ * which a brief names as the one it is asked of.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
  * question is asked again with the number it gives. An undo whose answer was
@@ -98,12 +100,14 @@ function leadId({ lead }: Mark): number {
 export function MarksPanel({
   kind,
   changes = 0,
+  provider = null,
   onUndone = () => {},
   onAsk,
   onBriefEnded = () => {},
 }: {
   kind: MarkKind
   changes?: number
+  provider?: ModelProvider | null
   onUndone?: () => void
   onAsk?: (lead: Lead) => void
   onBriefEnded?: () => void
@@ -139,7 +143,7 @@ export function MarksPanel({
     listShown,
   )
   const changing = useLeadChanges()
-  const briefs = useBriefs(shown?.items.map(leadId) ?? [], onBriefEnded)
+  const briefs = useBriefs(shown?.items.map(leadId) ?? [], provider, onBriefEnded)
   const [status, setStatus] = useState('')
   const headingId = useId()
 
