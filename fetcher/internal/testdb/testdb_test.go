@@ -75,32 +75,107 @@ func TestCreatesADatabaseNamedAsTheBackendNamesItsOwn(t *testing.T) {
 	}
 }
 
-func TestDropsTestDatabasesOlderThanADayAndNothingElse(t *testing.T) {
+// plant makes databases by name for a test, which drops whatever is left of them.
+func plant(t *testing.T, conn *pgx.Conn, names ...string) {
+	t.Helper()
 	ctx := context.Background()
-	conn := adminConnection(t, testServer(t))
-	now := time.Now().UTC()
-	stale := "job_board_test_" + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ab"
-	recent := "job_board_test_" + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
-	unparsable := "job_board_test_0123456789ab"
-	planted := []string{stale, recent, unparsable}
-	for _, name := range planted {
+	t.Cleanup(func() {
+		for _, name := range names {
+			_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
+		}
+	})
+	for _, name := range names {
 		if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Cleanup(func() {
-		for _, name := range planted {
-			_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
-		}
-	})
+}
+
+// session is a connection to the named database, closed before it is dropped.
+func session(t *testing.T, server, name string) *pgx.Conn {
+	t.Helper()
+	address, err := withDatabase(server, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return adminConnection(t, address)
+}
+
+func TestDropsTestDatabasesOlderThanADayThatNothingIsConnectedTo(t *testing.T) {
+	ctx := context.Background()
+	server := testServer(t)
+	conn := adminConnection(t, server)
+	now := time.Now().UTC()
+	old := namePrefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout)
+	stale, inUse := old+"_0123456789ab", old+"_0123456789ac"
+	recent := namePrefix + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
+	alike := []string{namePrefix + "0123456789ab", stale + "_kept"}
+	planted := append([]string{stale, inUse, recent}, alike...)
+	plant(t, conn, planted...)
+	using := session(t, server, inUse)
 
 	if _, err := dropStale(ctx, conn, now); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{recent, unparsable}
+	want := append([]string{inUse, recent}, alike...)
+	got := existing(t, conn, planted)
 	slices.Sort(want)
-	if got := existing(t, conn, planted); !slices.Equal(got, want) {
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
 		t.Errorf("left %v, want %v", got, want)
+	}
+	if err := using.Ping(ctx); err != nil {
+		t.Errorf("the session on %s was ended: %v", inUse, err)
+	}
+}
+
+// beforeDrop calls itself just before a connection drops the database it names.
+type beforeDrop struct {
+	name string
+	call func()
+}
+
+func (hook beforeDrop) TraceQueryStart(ctx context.Context, _ *pgx.Conn, query pgx.TraceQueryStartData) context.Context {
+	if strings.HasPrefix(query.SQL, "DROP DATABASE") && strings.Contains(query.SQL, hook.name) {
+		hook.call()
+	}
+	return ctx
+}
+
+func (beforeDrop) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// PostgreSQL then refuses the drop, after waiting some seconds, and the run goes on.
+func TestASessionThatConnectsAsItsOldDatabaseIsDroppedKeepsIt(t *testing.T) {
+	ctx := context.Background()
+	server := testServer(t)
+	now := time.Now().UTC()
+	stale := namePrefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ad"
+	plant(t, adminConnection(t, server), stale)
+
+	config, err := pgx.ParseConfig(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var late *pgx.Conn
+	config.Tracer = beforeDrop{stale, func() { late = session(t, server, stale) }}
+	conn, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close(ctx) })
+
+	dropped, err := dropStale(ctx, conn, now)
+	if err != nil {
+		t.Fatalf("a drop that was refused failed the run: %v", err)
+	}
+	if late == nil {
+		t.Fatal("the old database was never to be dropped")
+	}
+	if slices.Contains(dropped, stale) {
+		t.Errorf("%s is named among the dropped", stale)
+	}
+	if err := late.Ping(ctx); err != nil {
+		t.Errorf("the session on %s was ended: %v", stale, err)
 	}
 }
 

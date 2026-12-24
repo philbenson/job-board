@@ -9,7 +9,16 @@ from dataclasses import dataclass
 
 import anthropic
 import pytest
-from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, canned_anthropic, error, rating
+from canned_anthropic import (
+    EMPTY_BALANCE,
+    OWN_LIMIT,
+    TIER_CAP,
+    TIER_CAP_CODE,
+    Reply,
+    canned_anthropic,
+    error,
+    rating,
+)
 from lambda_surroundings import Surroundings, off_the_loop
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import LanguageModelInput
@@ -253,14 +262,20 @@ async def test_a_connection_lost_midway_ends_the_run_well(
 
 
 @pytest.mark.parametrize(
-    ("said", "reason"), [(EMPTY_BALANCE, "no-credit"), (OWN_LIMIT, "spend-limit")]
+    ("refusal", "reason"),
+    [
+        (error(400, "invalid_request_error", EMPTY_BALANCE), "no-credit"),
+        (error(400, "invalid_request_error", OWN_LIMIT), "spend-limit"),
+        (error(429, "rate_limit_error", TIER_CAP, TIER_CAP_CODE), "spend-limit"),
+    ],
+    ids=["empty balance", "own limit", "tier's cap"],
 )
-async def test_an_empty_balance_and_the_persons_own_limit_end_the_run_well(
-    engine: AsyncEngine, caplog: pytest.LogCaptureFixture, said: str, reason: str
+async def test_an_empty_balance_and_a_spending_limit_end_the_run_well(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture, refusal: Reply, reason: str
 ) -> None:
     person = await add_person(engine)
     await add_posting(engine)
-    with canned_anthropic(error(400, "invalid_request_error", said)) as server:
+    with canned_anthropic(refusal) as server:
         await run(person, lambda key: anthropic_model(key, base_url=server.url, timeout=5.0))
     assert f"person {person}: 0 rated, 0 unreadable, stopped: {reason}" in caplog.messages
 

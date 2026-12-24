@@ -2330,6 +2330,83 @@
         ]
       }
     },
+    "/leads/{posting_id}/standing": {
+      "get": {
+        "summary": "Read Standing",
+        "description": "How one of the person's leads stands, once any mark or undo they are making is done.",
+        "operationId": "read_standing_leads__posting_id__standing_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Standing"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another change of theirs is still being made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stars/{posting_id}": {
       "put": {
         "summary": "Star",
@@ -4482,6 +4559,32 @@
           "newest",
           "pay"
         ]
+      },
+      "Standing": {
+        "properties": {
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their mark on the job, as the list of marks has it. Where two marks came to cover one job, the one on this posting."
+          },
+          "starred": {
+            "type": "boolean",
+            "title": "Starred"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mark",
+          "starred"
+        ],
+        "title": "Standing",
+        "description": "What the person did about one job, whichever board's posting they did it on."
       },
       "TargetTitles": {
         "properties": {

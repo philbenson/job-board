@@ -2,8 +2,9 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../api/leads.ts'
+import type { Mark, MarkToMake } from '../api/marks.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
-import { marksAnswer, markWith } from '../test/markAnswers.ts'
+import { marksAnswer, markWith, standingAnswer, undoneAnswer } from '../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -23,26 +24,44 @@ type Asked = LeadQuery & { offset: number }
 /**
  * The search route over `leads`, two to a page, which finds by the company
  * alone, turns the list about for any order but the best first, and puts the
- * starred leads first; the marks route, which takes the lead marked off them;
- * and the stars route. `fail` answers the next request a 500, `lose` has the
- * next star changed but its answer lost, and `hold` keeps the next search
- * waiting until the function it gives is called, as `holdChange` does the
- * answer to the next star or mark.
+ * starred leads first; the marks route, which takes the lead marked off them
+ * and puts it back; the stars route; and how a lead stands after those. `fail`
+ * answers the next request a 500, `lose` has the next star, mark or undo made
+ * but its answer lost,
+ * `loseStanding` answers the next read of how a lead stands a 500, and `hold`
+ * keeps the next search waiting until the function it gives is called, as
+ * `holdChange` does the answer to the next star or mark.
  */
 function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
   let losing = false
+  let losingStanding = false
+  const marks = new Map<number, Mark>()
   let holding: Promise<void> | null = null
   let holdingChange: Promise<void> | null = null
   const late = async (answer: Response): Promise<Response> => {
     const wait = holdingChange
+    const lost = losing
     holdingChange = null
+    losing = false
     await wait
+    if (lost) {
+      throw new TypeError('the answer was lost')
+    }
     return answer
   }
   const asked: Asked[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/standing')) {
+      const id = Number(url.split('/').at(-2))
+      const lost = losingStanding
+      losingStanding = false
+      const starred = kept.some((lead) => lead.posting_id === id && lead.starred)
+      return lost
+        ? new Response('{"detail": "down"}', { status: 500 })
+        : standingAnswer({ mark: marks.get(id) ?? null, starred })
+    }
     const fails = failing
     failing = false
     if (url.startsWith('/api/stars/')) {
@@ -50,22 +69,33 @@ function service(leads: ListedLead[]) {
         return late(new Response('{"detail": "down"}', { status: 500 }))
       }
       const id = Number(url.split('/').at(-1))
+      if (!kept.some(({ posting_id }) => posting_id === id)) {
+        return marksAnswer(404, { detail: 'no such lead' })
+      }
       const starred = init?.method === 'PUT'
       kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
-      if (losing) {
-        losing = false
-        throw new TypeError('the answer was lost')
-      }
       return late(new Response(null, { status: 204 }))
     }
-    if (init?.method === 'PUT') {
+    if (url.startsWith('/api/marks/')) {
       if (fails) {
         return late(await marksAnswer(500, { detail: 'down' }))
       }
       const id = Number(url.split('/').at(-1))
+      const undone = marks.get(id)
+      if (init?.method === 'DELETE' && undone !== undefined) {
+        marks.delete(id)
+        kept = [listedLeadWith({ ...undone.lead, posting_id: id }), ...kept]
+        return late(await undoneAnswer())
+      }
       const lead = kept.find(({ posting_id }) => posting_id === id)
+      if (lead === undefined) {
+        return marksAnswer(404, { detail: 'no such lead' })
+      }
       kept = kept.filter((other) => other !== lead)
-      return late(await marksAnswer(200, markWith({ lead })))
+      const { kind } = JSON.parse(String(init?.body)) as MarkToMake
+      const mark = markWith({ posting_id: id, kind, lead })
+      marks.set(id, mark)
+      return late(await marksAnswer(200, mark))
     }
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
@@ -96,6 +126,9 @@ function service(leads: ListedLead[]) {
     },
     lose: () => {
       losing = true
+    },
+    loseStanding: () => {
+      losingStanding = true
     },
     hold: () => {
       const { wait, go } = gate()
@@ -154,9 +187,10 @@ async function settle(): Promise<void> {
 async function shown(leads: ListedLead[]) {
   const user = userEvent.setup()
   const api = service(leads)
-  render(<LeadsPanel />)
+  const onMarked = vi.fn()
+  render(<LeadsPanel onMarked={onMarked} />)
   await settle()
-  return { user, api }
+  return { user, api, onMarked }
 }
 
 async function comeBack(): Promise<void> {
@@ -463,7 +497,7 @@ describe('finding a lead', () => {
     api.fail()
     await user.click(screen.getByRole('button', { name: /^I applied to Job 1,/ }))
     await settle()
-    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByText('That is not saved yet. Try again.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
@@ -573,7 +607,7 @@ describe('starring a lead while more are to be read', () => {
 
     await user.click(star('Job 5, Ottermere Example'))
     await settle()
-    expect(screen.getByText('Could not save that. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Star removed')
     await user.click(more())
     await settle()
 
@@ -658,9 +692,189 @@ describe('a list that loads after a lead was starred', () => {
   })
 })
 
+describe('a change of which nothing is known, its answer lost and how the lead stands not read', () => {
+  const UNSURE = 'We could not tell whether that was saved. Try again: it is safe to press twice.'
+  const applied = () =>
+    screen.getByRole('button', { name: 'I applied to Job 5, Ottermere Example, Remote' })
+
+  it.each([
+    ['a mark', applied, ['Job 4', 'Job 3', 'Job 2', 'Job 1']],
+    // It stays among the leads, further down than the pages that are read.
+    ['a star', () => star('Job 5, Ottermere Example'), ['Job 4', 'Job 3', 'Job 2', 'Job 1']],
+  ])('says so after %s, and reads the whole list again on Show more, so none is missed', async (_, button, all) => {
+    const { user, api } = await shown([{ ...job(5), starred: true }, ...fourJobs()].toReversed())
+    api.lose()
+    api.loseStanding()
+
+    await user.click(button())
+    await settle()
+    expect(screen.getByText(UNSURE)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(titles()).toEqual(['Job 5', 'Job 4'])
+
+    await user.click(more())
+    await settle()
+    expect(api.asked.map(({ offset }) => offset)).toEqual([0, 0, 2])
+    expect(titles()).toEqual(all)
+  })
+})
+
+describe('a list that loads after a change of which it was not known whether it was made', () => {
+  const JOB_1 = 'Job 1, Ottermere Example, Remote'
+  const UNSURE = /We could not tell whether that was (saved|undone)/
+  const job1 = (what: string) => screen.getByRole('button', { name: `${what} ${JOB_1}` })
+  const said = () => screen.queryByText(UNSURE)
+
+  it.each([
+    ['a star given', false, 'true'],
+    ['a star taken away', true, 'false'],
+  ])('no longer says to press again once it shows %s, which would undo it', async (_, before, pressed) => {
+    const { user, api } = await shown([{ ...job(1), starred: before }])
+    api.lose()
+    api.loseStanding()
+    await user.click(job1('Star'))
+    await settle()
+    expect(said()).toHaveTextContent('Try again: it is safe to press twice.')
+
+    await comeBack()
+
+    expect(job1('Star')).toHaveAttribute('aria-pressed', pressed)
+    expect(said()).not.toBeInTheDocument()
+
+    // Nor is it said again when the lead has left the list for another reason.
+    api.remove(1)
+    await comeBack()
+    expect(said()).not.toBeInTheDocument()
+  })
+
+  it('says nothing of a star that a list shows by the time its answer is lost', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.lose()
+    api.loseStanding()
+    const answerChange = api.holdChange()
+    await user.click(job1('Star'))
+    await comeBack()
+    expect(job1('Star')).toHaveAttribute('aria-pressed', 'true')
+
+    answerChange()
+    await settle()
+
+    expect(said()).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('still says that a star was not saved while the lead is shown without it', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.fail()
+    await user.click(job1('Star'))
+    await settle()
+
+    await comeBack()
+
+    expect(screen.getByText('That is not saved yet. Try again.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['applied to', () => job1('I applied to')],
+    ['passed on', () => job1('Pass on')],
+  ])('says where to look for a job perhaps %s that has gone, and not to press', async (where, button) => {
+    const { user, api, onMarked } = await shown(fourJobs())
+    api.lose()
+    api.loseStanding()
+    await user.click(button())
+    if (where === 'passed on') {
+      await user.click(button())
+    }
+    await settle()
+    expect(said()).toHaveTextContent('Try again')
+    expect(onMarked).toHaveBeenCalledTimes(1)
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3'])
+    expect(said()).toHaveTextContent(
+      new RegExp(
+        `^${JOB_1}: We could not tell whether that was saved. Look among the jobs you ${where}.$`,
+      ),
+    )
+  })
+
+  it('no longer says that an undo is not known to be made once the lead is back', async () => {
+    const { user, api, onMarked } = await shown(fourJobs())
+    await user.click(job1('I applied to'))
+    await settle()
+    api.lose()
+    api.loseStanding()
+    await user.click(job1('Undo applying to'))
+    await settle()
+    expect(said()).toHaveTextContent('Try again')
+    expect(onMarked).toHaveBeenCalledTimes(2)
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(said()).not.toBeInTheDocument()
+  })
+
+  it('says where to look for the job when an undo was not made and its lead has gone', async () => {
+    const { user, api } = await shown(fourJobs())
+    await user.click(job1('I applied to'))
+    await settle()
+    api.fail()
+    await user.click(job1('Undo applying to'))
+    await settle()
+    expect(screen.getByText('That is not undone yet. Try again.')).toBeInTheDocument()
+
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3'])
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `${JOB_1}: That had not been undone yet. Look among the jobs you applied to.`,
+    )
+  })
+
+  it('has the page read nothing else again after a star', async () => {
+    const { user, api, onMarked } = await shown(fourJobs())
+    api.lose()
+    api.loseStanding()
+
+    await user.click(job1('Star'))
+    await settle()
+
+    expect(said()).toBeInTheDocument()
+    expect(onMarked).not.toHaveBeenCalled()
+  })
+})
+
+describe('a change refused as the job is no longer among the leads', () => {
+  const JOB_5 = 'Job 5, Ottermere Example, Remote'
+
+  it.each([
+    ['a mark', () => screen.getByRole('button', { name: `I applied to ${JOB_5}` })],
+    ['a star', () => star('Job 5, Ottermere Example')],
+  ])('reads the whole list again on Show more after %s, so none is missed, and names the job', async (_, button) => {
+    const { user, api } = await shown([job(5), ...fourJobs()])
+    // Another tab lets the lead go as a new one comes, so the total says nothing.
+    api.remove(5)
+    api.add(job(6))
+    await user.click(button())
+    await settle()
+    expect(titles()).toEqual(['Job 5', 'Job 1'])
+
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 6', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `${JOB_5}: That was not saved: this job is no longer among your leads.`,
+    )
+  })
+})
+
 describe('a change answered after another list loaded', () => {
-  const NOT_SAVED = 'Could not save that. Try again.'
-  const JOB_1_NOT_SAVED = `Job 1, Ottermere Example, Remote: ${NOT_SAVED}`
+  const NOT_SAVED = 'That is not saved yet. Try again.'
+  const JOB_1_STAR = 'Job 1, Ottermere Example, Remote: That had not been saved yet.'
+  const JOB_1_MARK = `${JOB_1_STAR} Look among the jobs you applied to.`
   const applied = () =>
     screen.getByRole('button', { name: 'I applied to Job 1, Ottermere Example, Remote' })
 
@@ -668,9 +882,9 @@ describe('a change answered after another list loaded', () => {
   const alerts = () => screen.getAllByRole('alert').map((line) => line.textContent)
 
   it.each([
-    ['a mark', applied],
-    ['a star', () => star('Job 1, Ottermere Example')],
-  ])('names the job %s was not saved for when the list no longer holds it', async (_, button) => {
+    ['a mark', applied, JOB_1_MARK],
+    ['a star', () => star('Job 1, Ottermere Example'), JOB_1_STAR],
+  ])('names the job %s was not saved for when the list no longer holds it', async (_, button, gone) => {
     const { user, api } = await shown(fourJobs())
     api.fail()
     const answerChange = api.holdChange()
@@ -683,7 +897,7 @@ describe('a change answered after another list loaded', () => {
     answerChange()
     await settle()
 
-    expect(alerts()).toEqual([JOB_1_NOT_SAVED])
+    expect(alerts()).toEqual([gone])
     expect(screen.getByRole('status')).toHaveTextContent(/^2 leads found$/)
   })
 
@@ -692,8 +906,10 @@ describe('a change answered after another list loaded', () => {
     api.fail()
     const answerChange = api.holdChange()
     await user.click(applied())
-    const answerSearch = api.hold()
+    api.hold()
     await user.type(company(), 'Harbour{Enter}')
+    // The change may still be made, so the search is asked again after it.
+    const answerSearch = api.hold()
     answerChange()
     await settle()
     expect(titles()).toEqual(['Job 1', 'Job 2'])
@@ -703,7 +919,7 @@ describe('a change answered after another list loaded', () => {
     await settle()
 
     expect(titles()).toEqual(['Job 2', 'Job 4'])
-    expect(alerts()).toEqual([JOB_1_NOT_SAVED])
+    expect(alerts()).toEqual([JOB_1_MARK])
   })
 
   it('says both when the list could not be refreshed either', async () => {
@@ -719,7 +935,7 @@ describe('a change answered after another list loaded', () => {
     api.fail()
     await comeBack()
 
-    expect(alerts()).toEqual([`Could not refresh your leads. ${JOB_1_NOT_SAVED}`])
+    expect(alerts()).toEqual([`Could not refresh your leads. ${JOB_1_MARK}`])
   })
 
   it('says a star was saved, and not that the lead will move up', async () => {

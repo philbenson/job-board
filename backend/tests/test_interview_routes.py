@@ -25,7 +25,7 @@ import anthropic
 import httpx
 import httpx2
 import pytest
-from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT
+from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, TIER_CAP, TIER_CAP_CODE
 from fastapi import FastAPI
 from langchain_core.messages import AIMessage, BaseMessage
 from profile_requests import Someone, run
@@ -243,14 +243,17 @@ def steps_kept(who: Someone) -> int:
     return count
 
 
-def status_error(status: int, said: str = "refused") -> anthropic.APIStatusError:
+def status_error(
+    status: int, said: str = "refused", code: str | None = None
+) -> anthropic.APIStatusError:
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     response = httpx2.Response(status, request=request)
     kinds: dict[int, type[anthropic.APIStatusError]] = {
         401: anthropic.AuthenticationError,
         500: anthropic.InternalServerError,
     }
-    body = {"type": "error", "error": {"type": "api_error", "message": said}}
+    details = {} if code is None else {"details": {"error_code": code}}
+    body = {"type": "error", "error": {"type": "api_error", "message": said, **details}}
     return kinds.get(status, anthropic.APIStatusError)(said, response=response, body=body)
 
 
@@ -841,20 +844,24 @@ async def test_a_failed_run_records_why_leaves_the_key_and_can_be_retried(
 
 
 @pytest.mark.parametrize(
-    ("said", "marked"),
-    [(EMPTY_BALANCE, "no-credit"), (OWN_LIMIT, None)],
-    ids=["empty balance", "own limit"],
+    ("refusal", "marked"),
+    [
+        (status_error(400, EMPTY_BALANCE), "no-credit"),
+        (status_error(400, OWN_LIMIT), None),
+        (status_error(429, TIER_CAP, TIER_CAP_CODE), None),
+    ],
+    ids=["empty balance", "own limit", "tier's cap"],
 )
-async def test_an_empty_balance_and_the_persons_own_limit_stop_the_run_as_no_credit(
-    service: Service, ready: Someone, said: str, marked: str | None
+async def test_an_empty_balance_and_a_spending_limit_stop_the_run_as_no_credit(
+    service: Service, ready: Someone, refusal: anthropic.APIStatusError, marked: str | None
 ) -> None:
-    service.script(status_error(400, said))
+    service.script(refusal)
     await start(service, ready)
     await service.settled()
 
     failed = await read(service, ready)
     assert (failed["status"], failed["failure"]) == ("failed", "no-credit")
-    assert key_failure(ready) == marked  # the person's own limit lifts by itself
+    assert key_failure(ready) == marked  # a spending limit lifts by itself
 
 
 @pytest.mark.parametrize(
