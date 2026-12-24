@@ -515,7 +515,7 @@ def test_the_description_declares_each_answer() -> None:
 
     assert set(route) == {"get", "put", "delete"}
     assert set(route["get"]["responses"]) == {"200", "401", "404"}
-    assert set(route["put"]["responses"]) == {"200", "401", "422", "429", "503"}
+    assert set(route["put"]["responses"]) == {"200", "401", "409", "422", "429", "503"}
     assert set(route["delete"]["responses"]) == {"204", "401"}
     for status in ("422", "429", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]

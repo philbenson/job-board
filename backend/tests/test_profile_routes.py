@@ -263,6 +263,6 @@ def test_the_description_says_both_routes_need_a_bearer_token() -> None:
 
     assert read["security"] == save["security"] == [{"HTTPBearer": []}]
     assert set(read["responses"]) == {"200", "401"}
-    assert set(save["responses"]) == {"200", "401", "422"}
+    assert set(save["responses"]) == {"200", "401", "409", "422"}
     assert "parameters" not in read
     assert "parameters" not in save
