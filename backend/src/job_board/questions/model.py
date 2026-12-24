@@ -4,8 +4,6 @@ Invariant: the person's key goes only to its provider's API, as the request's
 only credential (see ``job_board.providers``).
 """
 
-from collections.abc import Callable
-
 from langchain_core.language_models import BaseChatModel
 
 from job_board.providers.provider import ChatLimits, Effort, Provider
@@ -22,10 +20,6 @@ MAX_TOKENS = 3000
 # beat, and the time to read the input. 3,000 tokens at 25 a second and 30 seconds
 # more make 150 seconds.
 REPLY_SECONDS = MAX_TOKENS / SLOWEST_TOKENS_PER_SECOND + INPUT_READING_SECONDS
-
-# Builds the chat model for one run from the person's key. Only the tests give one: None
-# in its place asks for the real model, ``question_model``.
-type QuestionModelFactory = Callable[[str], BaseChatModel]
 
 
 def question_model(provider: Provider, key: str, *, base_url: str | None = None) -> BaseChatModel:

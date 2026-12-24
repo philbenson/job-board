@@ -37,6 +37,7 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
     reason: null,
     marked_at: '2026-11-07T12:00:00Z',
     listed: true,
+    has_brief: false,
     updates: [],
     ...fields,
     lead,

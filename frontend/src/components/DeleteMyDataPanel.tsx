@@ -97,6 +97,7 @@ export function DeleteMyDataPanel({
           their updates
         </li>
         <li>the last question you asked about your leads, and its answer</li>
+        <li>the briefs written about your jobs</li>
         <li>the links you added</li>
         <li>your filter words, and the record of what was filtered out</li>
         <li>the weights your leads are ranked by</li>

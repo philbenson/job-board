@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from job_board import deletion, health, lead_weights, leads, me, profiles, standing, stars
 from job_board.body_limit import BodyLimit
+from job_board.briefs import routes as brief_routes
 from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)
+    app.include_router(brief_routes.router)
     app.include_router(deletion.router)
     app.include_router(filter_routes.router)
     app.include_router(health.router)

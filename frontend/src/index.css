@@ -47,6 +47,13 @@ h1 {
   font-size: 2rem;
 }
 
+/* The headings of a brief and its parts, which a browser would draw smaller
+   than the text under them. */
+h5,
+h6 {
+  font-size: 1em;
+}
+
 /* What was said in the interview, shown with its own line breaks. */
 .said {
   white-space: pre-wrap;

@@ -24,6 +24,7 @@ const LEAD = {
   rank: 87,
   starred: true,
   quick_apply: true,
+  has_brief: true,
 } satisfies ListedLead
 
 // A rating made before its details were asked for.
@@ -39,6 +40,7 @@ const OLD_LEAD = {
   rank: 41,
   starred: false,
   quick_apply: null,
+  has_brief: false,
 } satisfies ListedLead
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
@@ -134,6 +136,7 @@ describe('readLeads', () => {
     ['a star that is neither yes nor no', () => withLead({ starred: 1 })],
     ['a lead that says nothing of its form', () => withLead({ quick_apply: undefined })],
     ['a form that is neither quick, slow nor unknown', () => withLead({ quick_apply: 1 })],
+    ['a lead that does not say whether it has a brief', () => withLead({ has_brief: undefined })],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],
     ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],

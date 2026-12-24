@@ -22,6 +22,7 @@ import httpx2
 import pytest
 from canned_anthropic import CannedAnthropic, Reply, canned_anthropic, message, rating
 from canned_tool_use import tool_use
+from planted_briefs import DRAFT
 from planted_leads import Planted, Reader
 from profile_requests import Someone, run
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -37,16 +38,20 @@ from test_interview_routes import (
 from test_scoring_batch import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
 from with_anthropic import (
     anthropic_answerer,
+    anthropic_brief_writer,
     anthropic_chooser,
     anthropic_interviewer,
     anthropic_model,
     check_with_anthropic,
 )
 
+from job_board.briefs.asking import take_brief
+from job_board.briefs.runs import write_brief
 from job_board.database import make_sessionmaker
 from job_board.evaluation.people import PEOPLE
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.sealing import seal
+from job_board.on_request.runs import RunServices
 from job_board.questions import runs
 from job_board.questions.asking import take_question
 from job_board.scoring.batch import score_person
@@ -164,9 +169,30 @@ async def test_a_question_about_a_lead(
             keeps_open=True,
         ) as server:
             factory = partial(anthropic_answerer, base_url=server.url)
-            await runs.answer_question(runs.QuestionServices(sessions, SERVICE_KEY, factory), asked)
+            await runs.answer_question(RunServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 2
         held_to_the_file("question", received(server))
+    planted.remove()
+
+
+async def test_a_brief_about_a_lead(module_database_url: str, engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    planted = Planted(module_database_url)
+    for who in signed_up(module_database_url):
+        person = who.person_id()
+        save_key(who, sealed=seal(KEY, person, "anthropic", service_key=SERVICE_KEY))
+        save_resume_text(who)
+        profile = json.dumps(WHOLE_PROFILE)
+        run(module_database_url, "INSERT INTO profiles VALUES (:p, :d)", p=person, d=profile)
+        lead = planted.posting(workplace="remote")
+        planted.score(Reader(person, who.headers), lead)
+        async with sessions() as session:
+            asked = await take_brief(session, person, lead)
+        with canned_anthropic(message(json.dumps(DRAFT)), keeps_open=True) as server:
+            writer = partial(anthropic_brief_writer, base_url=server.url)
+            await write_brief(RunServices(sessions, SERVICE_KEY, writer), asked)
+        assert len(server.received) == 1
+        held_to_the_file("brief", received(server))
     planted.remove()
 
 

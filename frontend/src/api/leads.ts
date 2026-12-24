@@ -5,6 +5,7 @@ import {
   isFit,
   isScore,
   isText,
+  isYesOrNo,
   orNull,
   wholeFrom,
 } from './checks.ts'
@@ -17,7 +18,7 @@ export type LeadsBody =
 /** One posting scored for the signed-in person, as the list or a mark gives it. */
 export type Lead = components['schemas']['Lead']
 
-/** A lead on the list, open, which also says whether the person starred it. */
+/** A lead on the list, open, with whether the person starred it and has a brief about it. */
 export type ListedLead = LeadsBody['leads'][number]
 
 /** Where a posting says the work is done. */
@@ -90,6 +91,7 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
 const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   starred: isYesOrNo,
   quick_apply: orNull(isYesOrNo),
+  has_brief: isYesOrNo,
 }
 
 /**
@@ -151,10 +153,6 @@ function isListedLead(value: unknown): value is ListedLead {
       check(fields?.[name as keyof typeof LISTED_FIELDS]),
     )
   )
-}
-
-function isYesOrNo(value: unknown): boolean {
-  return typeof value === 'boolean'
 }
 
 function isLines(value: unknown): boolean {

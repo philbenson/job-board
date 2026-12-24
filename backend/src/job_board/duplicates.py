@@ -47,7 +47,8 @@ always take the mark back.
 
 Invariant: a star reaches as far as a mark does, so a starred job is starred
 whichever board's posting of it is shown, and unstarring it takes away the
-star on every board (``stars_of_job``).
+star on every board (``stars_of_job``). So does what a model wrote for them on a
+job (``writings_of_job``): it is read, replaced and thrown away on any of its boards.
 
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
@@ -86,7 +87,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
-from job_board.models import LeadMark, LeadStar, Posting, Score
+from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -210,6 +211,16 @@ def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
         select(LeadStar.posting_id)
         .join(starred, starred.id == LeadStar.posting_id)
         .where(LeadStar.person_id == person_id, starred.job_key == job_key)
+    )
+
+
+def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    """The ids of all this person asked to be written on a job, by its key, correlated likewise."""
+    written = aliased(Posting)
+    return (
+        select(LeadWriting.id)
+        .join(written, written.id == LeadWriting.posting_id)
+        .where(LeadWriting.person_id == person_id, written.job_key == job_key)
     )
 
 

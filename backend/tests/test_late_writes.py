@@ -18,6 +18,8 @@ from sqlalchemy.exc import IntegrityError
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
+from job_board.briefs.routes import REFUSALS as BRIEF_REFUSALS
+from job_board.briefs.routes import brief_model_factory
 from job_board.interview.routes import interview_model_factory
 from job_board.late_writes import NOT_SAVED
 from job_board.marks.routes import NO_SUCH_LEAD, NO_SUCH_MARK
@@ -47,6 +49,7 @@ FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     # What the page asks when the answer to a change of a lead was lost.
     "standing": (("GET", "/leads/{posting}/standing", None), 404, NO_SUCH_LEAD),
     "question": (("POST", "/questions", {"question": "Which first?"}), 409, NO_WORKING_KEY),
+    "brief": (("POST", "/leads/{posting}/brief", None), 409, BRIEF_REFUSALS.no_working_key),
 }
 # Each looks for a row of the person's before it writes, so for a person who is
 # gone it answers that there is none, as the two above do.
@@ -81,6 +84,7 @@ async def client(migrated_database_url: str) -> AsyncIterator[httpx.AsyncClient]
     app.dependency_overrides[get_key_checker] = lambda: accepts
     app.dependency_overrides[interview_model_factory] = lambda: no_model
     app.dependency_overrides[question_model_factory] = lambda: no_model
+    app.dependency_overrides[brief_model_factory] = lambda: no_model
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -89,7 +93,7 @@ async def client(migrated_database_url: str) -> AsyncIterator[httpx.AsyncClient]
 
 @pytest.fixture
 def lead(planted: Planted) -> tuple[Reader, int]:
-    """A person with one lead, and what an interview or a question needs before it starts."""
+    """A person with one lead, and what each run that asks a model needs before it starts."""
     reader, posting = planted.person(), planted.posting()
     planted.score(reader, posting)
     with planted.engine.begin() as connection:

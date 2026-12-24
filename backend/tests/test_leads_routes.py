@@ -470,6 +470,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "workplace": "hybrid",
             "starred": False,
             "quick_apply": None,
+            "has_brief": False,
         },
         {
             "posting_id": unnamed,
@@ -491,6 +492,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "workplace": None,
             "starred": False,
             "quick_apply": None,
+            "has_brief": False,
         },
     ]
     assert body["total"] == 2

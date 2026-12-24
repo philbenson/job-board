@@ -10,10 +10,10 @@ import base64
 import json
 import secrets
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from typing import cast
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -21,11 +21,13 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from profile_requests import Someone, run
+from pydantic import BaseModel
 from scripted_model import scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 from usage_rows import METADATA, counted_for
 
 from job_board.app import create_app
+from job_board.briefs.draft import Draft
 from job_board.database import make_engine, make_sessionmaker
 from job_board.interview.answers import readiness
 from job_board.model_key.check import CheckOutcome, get_key_checker
@@ -87,7 +89,7 @@ def other(monkeypatch: pytest.MonkeyPatch, closed_port: int) -> Other:
         model=MODEL,
         load_client=made.load_client,
         chat_model=made.chat_model,
-        answering=lambda chat, form: chat | RunnableLambda(as_rated),
+        answering=lambda chat, form: chat | RunnableLambda(read_as(form)),
         token_counts=lambda _: AS_COUNTED,
         errors=lambda: (OtherRefused,),
         failure_reason=refused,
@@ -96,8 +98,13 @@ def other(monkeypatch: pytest.MonkeyPatch, closed_port: int) -> Other:
     return made
 
 
-def as_rated(reply: AIMessage) -> dict[str, object]:
-    return {"raw": reply, "parsed": Rating.model_validate_json(reply.text), "parsing_error": None}
+def read_as(form: type[BaseModel] | dict[str, Any]) -> Callable[[AIMessage], dict[str, object]]:
+    assert isinstance(form, type)
+
+    def read(reply: AIMessage) -> dict[str, object]:
+        return {"raw": reply, "parsed": form.model_validate_json(reply.text), "parsing_error": None}
+
+    return read
 
 
 @pytest.fixture(scope="module")
@@ -211,6 +218,23 @@ async def questioned(who: Someone) -> dict[str, object]:
         return last
 
 
+async def briefed(who: Someone) -> dict[str, object]:
+    """What there is of a brief about their one lead, once its run has ended."""
+    (row,) = run(
+        who.database_url,
+        "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, scored_at) "
+        "SELECT :person, id, 'scored', 4, 'A close match.', 'a-model', now() FROM postings "
+        "RETURNING posting_id",
+        person=who.person_id(),
+    )
+    path = f"/leads/{row.posting_id}/brief"
+    async with a_service(who.database_url) as (client, runs):
+        assert (await client.post(path, headers=who.headers)).status_code == 202
+        await runs.settle()
+        found: dict[str, object] = (await client.get(path, headers=who.headers)).json()
+        return found
+
+
 async def test_a_rating_is_asked_for_kept_and_counted_as_the_keys_own_providers(
     other: Other, someone: Someone
 ) -> None:
@@ -291,6 +315,28 @@ async def test_a_key_its_own_provider_refuses_a_question_is_marked(
     other.replies.append(OtherRefused())
 
     assert (await questioned(someone))["failure"] == "rejected"
+    assert key_failure(someone) == "rejected"
+
+
+async def test_a_brief_is_written_by_the_keys_own_provider(other: Other, someone: Someone) -> None:
+    draft = Draft(job=["You would build it."], fits=[], gaps=[], questions=[], not_said=[])
+    other.replies.append(AIMessage(draft.model_dump_json(), usage_metadata=METADATA))
+
+    found = await briefed(someone)
+
+    assert found["brief"] is not None
+    assert (found["failure"], other.keys) == (None, [KEY])
+    assert len(other.loaded_in) == 1
+    assert other.loaded_in[0] is not threading.current_thread()
+    assert counted_for(someone.database_url, someone.person_id()) == {("briefs", MODEL): ONE_CALL}
+
+
+async def test_a_key_its_own_provider_refuses_a_brief_is_marked(
+    other: Other, someone: Someone
+) -> None:
+    other.replies.append(OtherRefused())
+
+    assert (await briefed(someone))["failure"] == "rejected"
     assert key_failure(someone) == "rejected"
 
 

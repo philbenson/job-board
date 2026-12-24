@@ -12,14 +12,12 @@ same after a posting changes or closes.
 """
 
 import re
-import unicodedata
 from collections.abc import Mapping
 
 from pydantic import BaseModel
 
 from job_board.leads import Lead
-from job_board.profile_rules import DIRECTION_CONTROLS
-from job_board.resumes.text_rules import is_refused_control, unified_line_breaks
+from job_board.model_words import keepable
 
 _ID = r"[0-9]+"
 # Ids one after another, as a model writes several in one marker.
@@ -67,20 +65,6 @@ class LeadPart(BaseModel):
 type AnswerPart = TextPart | LeadPart
 
 
-def _keepable(text: str) -> str:
-    """The text without what the database cannot hold or what breaks how a line shows.
-
-    Taken out and not refused: the answer has been paid for.
-    """
-    return "".join(
-        character
-        for character in unified_line_breaks(text)
-        if not is_refused_control(character)
-        and character not in DIRECTION_CONTROLS
-        and unicodedata.category(character) != "Cs"  # half of a surrogate pair is no character
-    )
-
-
 def _named(marker: re.Match[str], given: Mapping[int, NamedLead]) -> list[NamedLead]:
     ids = re.match(_IDS, marker["inside"] or marker["unclosed"] or "", re.IGNORECASE)
     written = re.findall(_ID, ids[0]) if ids else []
@@ -99,7 +83,7 @@ def answer_parts(text: str, given: Mapping[int, NamedLead]) -> list[AnswerPart]:
             parts.append(TextPart(text=words))
         words = ""
 
-    kept = _keepable(text)
+    kept = keepable(text)
     end = 0
     for marker in _MARKER.finditer(kept):
         words += kept[end : marker.start()]
