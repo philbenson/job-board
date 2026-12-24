@@ -162,6 +162,11 @@ export function MarksPanel({
       onUndone()
       return
     }
+    if (outcome !== 'undone' && !('updates' in outcome)) {
+      setStatus('')
+      setNotUndone({ mark, text: outcome.refused })
+      return
+    }
     if (outcome !== 'undone') {
       // Asked before the list is read again, so that the question has focus by
       // then, and not the button it replaces, whose loss sends it to the heading.

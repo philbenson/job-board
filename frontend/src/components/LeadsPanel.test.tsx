@@ -672,6 +672,8 @@ describe('LeadsPanel', () => {
 describe('marking a lead', () => {
   const REASON_NOT_SAVED =
   'You already passed on this job, and the reason you just typed was not saved.'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
+const NO_LONGER_A_LEAD = 'That was not saved: this job is no longer among your leads.'
 const WHY = { name: 'Why pass? (optional)' }
   const ON_PLATFORM = 'Platform Lead, Example Co, Remote'
   const APPLIED = 'You applied to this job. It leaves this list when the list next loads.'
@@ -1039,6 +1041,48 @@ const WHY = { name: 'Why pass? (optional)' }
     await settle()
     expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: `/api/marks/${mark.posting_id}` })
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  })
+
+  it.each([
+    ['a mark', 401, 'sign-in required', SIGN_IN_AGAIN, () => button(`I applied to ${ON_PLATFORM}`)],
+    ['a mark', 404, 'no such lead', NO_LONGER_A_LEAD, () => button(`I applied to ${ON_PLATFORM}`)],
+    ['a star', 401, 'sign-in required', SIGN_IN_AGAIN, () => button(`Star ${ON_PLATFORM}`)],
+    ['a star', 404, 'no such lead', NO_LONGER_A_LEAD, () => button(`Star ${ON_PLATFORM}`)],
+  ])('says why %s was refused with a %i, asks nothing after, and does not say to press again', async (_, status, detail, said, pressed) => {
+    const user = userEvent.setup()
+    const { asked } = marksService(() => marksAnswer(status, { detail }))
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(pressed())
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(said)
+    expect(first).not.toHaveTextContent('Try again')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(pressed()).toHaveFocus()
+    expect(asked).toHaveLength(1)
+  })
+
+  it('keeps a mark whose undo was refused as the session had ended, and says to sign in again', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService(
+      () => marked(),
+      () => marksAnswer(401, { detail: 'sign-in required' }),
+    )
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(APPLIED)
+    expect(first).toHaveTextContent(SIGN_IN_AGAIN)
+    expect(asked).toHaveLength(2)
   })
 
   it('gives the change five seconds to answer, and then how the lead stands as long again', async () => {

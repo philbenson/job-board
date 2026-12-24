@@ -42,8 +42,28 @@ describe('starLead', () => {
     })
   })
 
+  it.each<[string, () => Promise<Response>, string]>([
+    [
+      'a posting that is no lead of theirs',
+      text(404, '{"detail": "no such lead"}'),
+      'That was not saved: this job is no longer among your leads.',
+    ],
+    [
+      'a session that has ended',
+      text(401, '{"detail": "sign-in required"}'),
+      'The service did not accept your sign-in. Sign in again.',
+    ],
+    ['a 401 that is not JSON', text(401, '<html>'), 'The service did not accept your sign-in. Sign in again.'],
+  ])('is refused, and says why, on %s', async (_name, answer, refused) => {
+    reply(answer)
+
+    expect(await starLead(TOKEN, 7, true, signal())).toEqual({ refused })
+    expect(await starLead(TOKEN, 7, false, signal())).toEqual({ refused })
+  })
+
   it.each<[string, () => Promise<Response>]>([
-    ['a posting that is no lead of theirs', text(404, '{"detail": "no such lead"}')],
+    ['a route that is not there', text(404, '{"detail": "Not Found"}')],
+    ['a 404 that is not JSON', text(404, '<html>')],
     ['another answer that is no failure', text(200, '{}')],
     ['a failure', text(500, '{"detail": "down"}')],
     ['no connection', down],

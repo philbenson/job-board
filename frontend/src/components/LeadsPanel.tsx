@@ -244,6 +244,7 @@ export function LeadsPanel({
     }
     if ('refused' in made) {
       notChanged(lead, 'marked', made.refused)
+      changed()
       onMarked()
       return 'unmarked'
     }
@@ -268,15 +269,18 @@ export function LeadsPanel({
         notChanged(lead, 'unmarked', undone.refused)
       })
     } else if (undone !== null) {
-      // It has updates this list does not show: the marks below do, once read.
       notChanged(lead, 'unmarked', undone.refused)
-      onMarked()
+      if ('updates' in undone) {
+        // This list does not show them: the marks below do, once read.
+        onMarked()
+      }
     }
     return undone === 'undone'
   }
 
   async function star(lead: ListedLead, starred: boolean): Promise<void> {
     const id = lead.posting_id
+    const wanted = starred ? 'starred' : 'unstarred'
     startChange()
     const saved = await changing.star(id, starred)
     if (saved === 'saved') {
@@ -284,8 +288,11 @@ export function LeadsPanel({
       setStatus(starred ? given : UNSTARRED)
       setStars((before) => new Map(before).set(id, starred))
       changed()
+    } else if (saved !== null && 'refused' in saved) {
+      notChanged(lead, wanted, saved.refused)
+      changed()
     } else if (saved !== null) {
-      notKnownMade(lead, starred ? 'starred' : 'unstarred', saved)
+      notKnownMade(lead, wanted, saved)
     }
   }
 

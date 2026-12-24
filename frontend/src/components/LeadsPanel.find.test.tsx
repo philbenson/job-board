@@ -69,6 +69,9 @@ function service(leads: ListedLead[]) {
         return late(new Response('{"detail": "down"}', { status: 500 }))
       }
       const id = Number(url.split('/').at(-1))
+      if (!kept.some(({ posting_id }) => posting_id === id)) {
+        return marksAnswer(404, { detail: 'no such lead' })
+      }
       const starred = init?.method === 'PUT'
       kept = kept.map((lead) => (lead.posting_id === id ? { ...lead, starred } : lead))
       return late(new Response(null, { status: 204 }))
@@ -85,6 +88,9 @@ function service(leads: ListedLead[]) {
         return late(await undoneAnswer())
       }
       const lead = kept.find(({ posting_id }) => posting_id === id)
+      if (lead === undefined) {
+        return marksAnswer(404, { detail: 'no such lead' })
+      }
       kept = kept.filter((other) => other !== lead)
       const { kind } = JSON.parse(String(init?.body)) as MarkToMake
       const mark = markWith({ posting_id: id, kind, lead })
@@ -837,6 +843,31 @@ describe('a list that loads after a change of which it was not known whether it 
 
     expect(said()).toBeInTheDocument()
     expect(onMarked).not.toHaveBeenCalled()
+  })
+})
+
+describe('a change refused as the job is no longer among the leads', () => {
+  const JOB_5 = 'Job 5, Ottermere Example, Remote'
+
+  it.each([
+    ['a mark', () => screen.getByRole('button', { name: `I applied to ${JOB_5}` })],
+    ['a star', () => star('Job 5, Ottermere Example')],
+  ])('reads the whole list again on Show more after %s, so none is missed, and names the job', async (_, button) => {
+    const { user, api } = await shown([job(5), ...fourJobs()])
+    // Another tab lets the lead go as a new one comes, so the total says nothing.
+    api.remove(5)
+    api.add(job(6))
+    await user.click(button())
+    await settle()
+    expect(titles()).toEqual(['Job 5', 'Job 1'])
+
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 6', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `${JOB_5}: That was not saved: this job is no longer among your leads.`,
+    )
   })
 })
 

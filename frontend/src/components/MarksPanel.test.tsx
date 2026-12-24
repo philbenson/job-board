@@ -319,6 +319,23 @@ describe('MarksPanel', () => {
     expect(onUndone).toHaveBeenCalledTimes(1)
   })
 
+  it('says beside the job to sign in again when the session has ended, and asks nothing after', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(1))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 1 of 1.')
+    api.refuse(401, { detail: 'sign-in required' })
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(undoOf('Job 1').closest('li')).toHaveTextContent(
+      'The service did not accept your sign-in. Sign in again.',
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(api.asked.slice(1)).toEqual(['DELETE /1'])
+  })
+
   it('still says an undo is not known to be made while the job keeps that mark', async () => {
     const user = userEvent.setup()
     const api = service(numbered(2))

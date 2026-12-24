@@ -1,5 +1,6 @@
 import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, orNull } from './checks.ts'
+import { isNoSuchLead, NO_LONGER_A_LEAD, SIGN_IN_AGAIN } from './leadRefused.ts'
 import { isLead } from './leads.ts'
 import { refusedSentence } from './refusedSentence.ts'
 import type { paths } from './schema.ts'
@@ -31,8 +32,12 @@ export type UndoRefusedBody =
 
 export type MarkMade = { mark: Mark } | { refused: string } | 'unavailable'
 
-/** An undo the service refused also says how many updates it would lose. */
-export type MarkUndone = 'undone' | { refused: string; updates: number } | 'unavailable'
+/** An undo refused for the updates it would lose also says how many those are. */
+export type MarkUndone =
+  | 'undone'
+  | { refused: string; updates: number }
+  | { refused: string }
+  | 'unavailable'
 
 /** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
 export const MAX_REASON_LENGTH = 200
@@ -108,9 +113,15 @@ export async function markLead(
       body: JSON.stringify(toMake),
       signal,
     })
+    if (response.status === 401) {
+      return { refused: SIGN_IN_AGAIN }
+    }
     const body: unknown = await response.json()
     if (response.status === 200) {
       return isMark(body) ? { mark: body } : 'unavailable'
+    }
+    if (isNoSuchLead(response.status, body)) {
+      return { refused: NO_LONGER_A_LEAD }
     }
     const refused = refusedSentence(response.status, body)
     return refused === null ? 'unavailable' : { refused }
@@ -141,6 +152,9 @@ export async function undoMark(
     })
     if (response.status === 204) {
       return 'undone'
+    }
+    if (response.status === 401) {
+      return { refused: SIGN_IN_AGAIN }
     }
     const body: unknown = await response.json()
     if (response.status === 409) {
