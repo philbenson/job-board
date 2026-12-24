@@ -13,8 +13,9 @@ services:
     # sleeps after fifteen quiet minutes. Run under these limits the service held
     # 160 MB at rest, 205 MB once a key had it load Anthropic's client, and 250 MB
     # with OpenAI's and Google's loaded too, which it then keeps. Reading a resume, a
-    # file made to be as costly as one can be, took it from there to 475 MB, or to 520
-    # with what its two processes share counted in each. One resume is read at a time.
+    # file made to be as costly as one can be, took it from there to 427 MB, or to 478
+    # with what its two processes share counted in each. One resume is read at a time,
+    # by a process with a limit of its own (backend/src/job_board/resumes/text_reading.py).
     plan: 0.5c-512mb
     # In Virginia, as the database must be for the two to talk privately, and
     # near Amazon's us-east-1. Neither can be moved once it is made.
