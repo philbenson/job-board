@@ -20,13 +20,14 @@ from typing import TYPE_CHECKING, Any, cast
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
     AnswerForm,
@@ -235,6 +236,11 @@ def _with_tools_not_to_call(
     return chat.bind_tools(tools, strict=False, tool_choice="none")
 
 
+def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
+    """What the model thought comes sealed, for the organization alone whose key it answered."""
+    return prepared(messages, lambda reply: written_by(reply, "openai", saved_key))
+
+
 def _cached_system(text: str) -> SystemMessage:
     """As it is: OpenAI keeps the opening of a long prompt without being asked to."""
     return SystemMessage(text)
@@ -325,6 +331,7 @@ OPENAI = Provider(
     answering=_answering,
     with_tools=_with_tools,
     with_tools_not_to_call=_with_tools_not_to_call,
+    history=_history,
     cached_system=_cached_system,
     ending=_ending,
     token_counts=_token_counts,

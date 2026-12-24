@@ -18,12 +18,13 @@ from typing import Any, cast
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     AnswerForm,
     ChatLimits,
@@ -188,6 +189,11 @@ def _with_tools_not_to_call(
     return chat.bind_tools(tools, tool_choice=cast(Any, {"type": "none"}))
 
 
+def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
+    """Its own replies whole, whichever of its keys they were made for."""
+    return prepared(messages, lambda reply: written_by(reply, "anthropic"))
+
+
 def _cached_system(text: str) -> SystemMessage:
     """One block, marked: past the model's shortest length it is cached, below it nothing is."""
     return SystemMessage([{"type": "text", "text": text, "cache_control": CACHED}])
@@ -269,6 +275,7 @@ ANTHROPIC = Provider(
     answering=_answering,
     with_tools=_with_tools,
     with_tools_not_to_call=_with_tools_not_to_call,
+    history=_history,
     cached_system=_cached_system,
     ending=_ending,
     token_counts=_token_counts,

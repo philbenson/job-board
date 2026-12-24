@@ -23,13 +23,14 @@ from typing import TYPE_CHECKING, Any
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
     AnswerForm,
@@ -248,6 +249,15 @@ def _with_tools_not_to_call(
     return chat.bind(tools=_declared(tools), tool_choice="none")
 
 
+def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
+    """Google does not say whether another key's signatures are taken, so none is sent.
+
+    A call without one is refused in the turn that is going on, and LangChain's
+    package puts in its place the words that Google gives for that.
+    """
+    return prepared(messages, lambda reply: written_by(reply, "google_genai", saved_key))
+
+
 def _cached_system(text: str) -> SystemMessage:
     """As it is: Google keeps the opening of a long prompt without being asked to."""
     return SystemMessage(text)
@@ -328,6 +338,7 @@ GOOGLE = Provider(
     answering=_answering,
     with_tools=_with_tools,
     with_tools_not_to_call=_with_tools_not_to_call,
+    history=_history,
     cached_system=_cached_system,
     ending=_ending,
     token_counts=_token_counts,

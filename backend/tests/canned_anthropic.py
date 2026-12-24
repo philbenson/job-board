@@ -11,6 +11,8 @@ from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 __all__ = ["CannedAnthropic", "Reply", "canned_anthropic"]
 
+SIGNATURE = "c2lnbmVk"
+
 
 def message(text: str | None, *, stop_reason: str = "end_turn") -> Reply:
     """A reply that ends for ``stop_reason``, its text block ``text``, none when None.
@@ -18,7 +20,7 @@ def message(text: str | None, *, stop_reason: str = "end_turn") -> Reply:
     Thinking is always on for this model and its text is asked to be left out,
     so every reply opens with a thinking block holding only its signature.
     """
-    thinking = {"type": "thinking", "thinking": "", "signature": "c2lnbmVk"}
+    thinking = {"type": "thinking", "thinking": "", "signature": SIGNATURE}
     content = [thinking] if text is None else [thinking, {"type": "text", "text": text}]
     return Reply(
         200,

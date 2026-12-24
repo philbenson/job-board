@@ -38,7 +38,7 @@ from typing import Any, Literal
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
@@ -161,6 +161,9 @@ class Provider:
     with_tools_not_to_call: Callable[
         [BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]
     ]
+    # The conversation so far, whoever wrote its replies, as this provider takes it from
+    # the saved key of the second: see ``history``.
+    history: Callable[[Sequence[BaseMessage], str], list[BaseMessage]]
     # A system message that later requests opening with the same text read from the cache.
     cached_system: Callable[[str], SystemMessage]
     ending: Callable[[AIMessage], Ending]
