@@ -272,8 +272,8 @@ class PastedLink(Base):
     Invariant: at most one live row per person and posting. Removing a link
     marks the row and keeps it: the fetcher closes the postings of a board that
     only removed links name, and the cap on links pasted in a day counts them.
-    Rows go with the person, so a board only they named is closed by nobody
-    once they have gone.
+    Rows go with the person, and what the fetcher needs of them is then kept,
+    without the person, as ``LeftBoard``.
     """
 
     __tablename__ = "pasted_links"
@@ -300,6 +300,25 @@ Index(
     unique=True,
     postgresql_where=PastedLink.removed_at.is_(None),
 )
+
+
+class LeftBoard(Base):
+    """A board that links of someone who deleted their data named, and when those links went.
+
+    The fetcher reads a row as one more removed link to the board, so a board
+    only that person named is still closed once they have gone, and one that a
+    live link names stays open. It names no person and no job, so it says a
+    board was linked and never by whom.
+
+    A row is never deleted. If the settings name the board later, the readings
+    from then on tell the fetcher so, as they do for a removed link.
+    """
+
+    __tablename__ = "left_boards"
+
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    board: Mapped[str] = mapped_column(Text, primary_key=True)
+    left_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ProfileRow(Base):

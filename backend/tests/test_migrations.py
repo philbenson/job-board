@@ -22,6 +22,7 @@ HEAD_TABLES = [
     "lead_marks",
     "lead_stars",
     "lead_weights",
+    "left_boards",
     "model_keys",
     "pasted_links",
     "people",

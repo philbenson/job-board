@@ -319,7 +319,9 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 		{"nobody migrated it", "unmigrated", ""},
 		{"it is from before the newest table", "outdated", `
 			CREATE TABLE outdated.fetch_runs (LIKE public.fetch_runs);
-			CREATE TABLE outdated.postings (LIKE public.postings)`},
+			CREATE TABLE outdated.postings (LIKE public.postings);
+			CREATE TABLE outdated.pasted_links (LIKE public.pasted_links);
+			CREATE TABLE outdated.posting_forms (LIKE public.posting_forms)`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -60,6 +60,24 @@ func (l links) attempt(t *testing.T, source, board string, hour int, outcome Out
 	}
 }
 
+// leave records that a person whose links named the board deleted their data,
+// this many hours after the moment paste counts from.
+func (l links) leave(t *testing.T, source, board string, hour int) {
+	t.Helper()
+	ctx := context.Background()
+	at := time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC)
+	if _, err := l.s.conn.Exec(ctx,
+		"INSERT INTO left_boards (source, board, left_at) VALUES ($1, $2, $3)", source, board, at); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := l.s.conn.Exec(ctx,
+			"DELETE FROM left_boards WHERE source = $1 AND board = $2", source, board); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachTheOneTriedLongestAgoFirst(t *testing.T) {
 	s := open(t)
 	l := newLinks(t, s)
@@ -145,6 +163,50 @@ func TestABoardReadMoreThanADayAfterItsLastLinkWentIsNotLeftAndStaysOpen(t *test
 	for _, board := range []string{"read-since", "empty-since"} {
 		if closed := closeLeft(t, s, board); closed != 0 {
 			t.Errorf("%s: closed %d, want none", board, closed)
+		}
+	}
+}
+
+func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *testing.T) {
+	s := open(t)
+	l := newLinks(t, s) // someone else, who is still there
+	for _, board := range []string{
+		"theirs-alone", "still-linked", "read-since", "link-went-later", "person-went-later",
+		"read-since-both", "never-linked",
+	} {
+		write(t, s, board, sample("1", "Data Engineer"))
+	}
+	l.leave(t, "greenhouse", "theirs-alone", 10)
+	l.attempt(t, "greenhouse", "theirs-alone", 34, Succeeded) // within the day
+	l.leave(t, "greenhouse", "still-linked", 10)
+	l.paste(t, "greenhouse", "still-linked", "1", 1, false)
+	l.leave(t, "greenhouse", "read-since", 10)
+	l.attempt(t, "greenhouse", "read-since", 35, Succeeded)
+	l.leave(t, "greenhouse", "link-went-later", 10)
+	l.paste(t, "greenhouse", "link-went-later", "1", 40, true)
+	l.attempt(t, "greenhouse", "link-went-later", 39, Succeeded)
+	l.paste(t, "greenhouse", "person-went-later", "1", 10, true)
+	l.leave(t, "greenhouse", "person-went-later", 40)
+	l.attempt(t, "greenhouse", "person-went-later", 39, Succeeded)
+	l.paste(t, "greenhouse", "read-since-both", "1", 10, true)
+	l.leave(t, "greenhouse", "read-since-both", 12)
+	l.attempt(t, "greenhouse", "read-since-both", 37, Succeeded)
+	l.leave(t, "lever", "never-linked", 10) // another source's board of that name
+
+	left, err := s.LeftBoards(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []LinkedBoard{
+		{"greenhouse", "link-went-later"}, {"greenhouse", "person-went-later"}, {"greenhouse", "theirs-alone"},
+	}
+	if !reflect.DeepEqual(left, want) {
+		t.Errorf("boards %v, want %v", left, want)
+	}
+	for board, open := range map[string]int{"theirs-alone": 1, "still-linked": 0, "read-since": 0} {
+		if closed := closeLeft(t, s, board); closed != open {
+			t.Errorf("%s: closed %d, want %d", board, closed, open)
 		}
 	}
 }
