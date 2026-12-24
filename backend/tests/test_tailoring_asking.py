@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 
 import pytest
 from planted_briefs import lead, person_ready, save_resume
@@ -139,9 +140,12 @@ async def test_without_a_checked_resume_there_is_nothing_to_cut(
 
 
 async def test_what_was_written_is_read_with_the_lines_it_rests_on_and_as_text(
-    sessions: Sessions, reader: Reader, job: int
+    planted: Planted, sessions: Sessions, reader: Reader, job: int
 ) -> None:
     shown = await write(sessions, reader, job)
+    asked = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    earlier = "UPDATE lead_writings SET asked_at = :asked WHERE id = :id"
+    run(planted.database_url, earlier, asked=asked, id=shown.resume)
 
     resume = await standing(sessions, reader, job)
 
@@ -149,6 +153,7 @@ async def test_what_was_written_is_read_with_the_lines_it_rests_on_and_as_text(
     first = resume.sections[0].lines[0]
     assert (first.text, first.rests_on, first.own_words) == ("Led a team of eight.", [3], False)
     assert (resume.text, resume.edited, resume.edits) == (AS_TEXT, None, 0)
+    assert resume.resume_read_at == asked  # when it was read, not when it was written
 
 
 async def test_a_brief_and_a_resume_of_one_job_hold_neither_back_nor_empty_the_other(

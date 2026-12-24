@@ -219,6 +219,16 @@ def test_all_of_one_is_never_longer_than_a_resume_may_be_so_what_is_shown_can_be
     assert counts(written) == (1, 3, 0)
 
 
+def test_lines_are_kept_to_the_last_that_fits_and_a_section_that_goes_takes_no_room() -> None:
+    heading, line = "h" * 99, "x" * 90
+    gone = {"heading": heading, "lines": ["no line"]}
+    many = {"heading": "Skills", "lines": [{"text": line, "rests_on": [2]}] * MAX_LINES}
+
+    text = as_text(tailored({"sections": [gone, gone, many]}, [heading, line]))
+
+    assert MAX_CHARACTERS - len(line) - 3 <= len(text) <= MAX_CHARACTERS
+
+
 def test_a_section_with_nothing_to_show_goes_and_what_was_in_it_is_counted_once() -> None:
     whole = {"heading": "Experience", "lines": [KEPT]}
     written = of_sent(

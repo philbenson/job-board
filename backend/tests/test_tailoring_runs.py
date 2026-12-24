@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -38,6 +39,7 @@ from job_board.tailoring.draft import Draft
 from job_board.tailoring.limits import RUN_SECONDS, STALE_AFTER
 from job_board.tailoring.model import reply_seconds
 from job_board.tailoring.runs import write_resume
+from job_board.tailoring.tailored import Tailored, tailored
 
 
 @pytest.fixture
@@ -199,6 +201,24 @@ async def test_a_run_whose_key_goes_before_its_request_sends_nothing(
 
     assert (resumes.model.requests, (await resumes.of(job)).failure) == ([], "key-gone")
     assert warnings(caplog) == [f"person {reader.id}: a tailored resume's run failed: key-gone"]
+
+
+async def test_the_requests_of_others_are_answered_while_a_reply_is_held_to_the_resume(
+    resumes: Tailoring, job: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answered = threading.Event()
+
+    def held(sent: object, own: list[str]) -> Tailored:
+        asyncio.run_coroutine_threadsafe(asyncio.sleep(0), loop).add_done_callback(
+            lambda _: answered.set()
+        )
+        assert answered.wait(5)
+        return tailored(sent, own)
+
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(runs, "tailored", held)
+
+    assert (await resumes.write(job, drafted_resume())).failure is None
 
 
 async def test_a_run_past_its_time_is_ended_as_timed_out(
