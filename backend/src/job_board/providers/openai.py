@@ -56,12 +56,13 @@ PLATFORM_ADDRESS = "https://platform.openai.com"
 CHECK_TIMEOUT_SECONDS = 10.0  # one request; the metadata read answers in well under this
 CHECK_RETRIES = 1  # one more try for a rate limit, an overload or a dropped connection
 
-# https://developers.openai.com/api/docs/pricing, read on the day below, for the
-# standard service. A key whose project is set to priority processing pays more.
+# Read on the day below, on ``PRICES_PAGE``, for the standard service. A key whose
+# project is set to priority processing pays more.
 # Not in them: the tenth more that OpenAI asks where a project keeps its data in
 # one region, and the higher prices of a request whose input passes 272,000
 # tokens, which none here comes near: the most this service puts in one is a
 # resume, a profile, an interview's messages and a posting, each held to a length.
+PRICES_PAGE = Page("current prices", "https://developers.openai.com/api/docs/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     MODEL: Price(
@@ -336,6 +337,7 @@ OPENAI = Provider(
     limits_page=Page("Limits page", f"{PLATFORM_ADDRESS}/settings/organization/limits"),
     usage_page=Page("Usage page", f"{PLATFORM_ADDRESS}/settings/organization/usage"),
     model=MODEL,
+    model_name="GPT-6.2 Sol",
     slowest_tokens_per_second=25,  # assumed: OpenAI publishes no speed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
@@ -350,7 +352,12 @@ OPENAI = Provider(
     ending=_ending,
     token_counts=_token_counts,
     prices=PRICES,
+    prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
+    # "Approximately", says https://developers.openai.com/api/docs/concepts
+    characters_a_token=Decimal("4"),
+    tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
+    reads_an_opening_back=True,
     errors=_errors,
     failure_reason=_failure_reason,
     refused_settings=(

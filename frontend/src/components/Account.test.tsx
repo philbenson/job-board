@@ -57,7 +57,7 @@ const NOTHING_USED: UsageBody = {
   lines: [],
   estimated_cents: null,
   some_costs_missing: false,
-  prices_read_on: '2026-12-24',
+  priced_by: [],
   counted_since: null,
 }
 const ONE_QUESTION_USED: UsageBody = {

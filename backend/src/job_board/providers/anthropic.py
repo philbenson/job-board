@@ -56,11 +56,9 @@ CACHED = {"type": "ephemeral"}  # five minutes, renewed by each request that rea
 CUT_OFF = "max_tokens"  # the stop reason of a reply that reached the token limit
 DECLINED = "refusal"  # the stop reason of a reply the model declined to go on with
 
-# https://platform.claude.com/docs/en/about-claude/pricing, read on the day below.
-# ``frontend/src/components/keyCosts.ts`` has the same prices for what a key is
-# likely to cost, and its test, which reads this file, fails while the two differ.
-# Not in them: the tenth more that Anthropic asks for every token of a workspace
-# that keeps its requests in the United States.
+# Read on the day below, on ``PRICES_PAGE``. Not in them: the tenth more that Anthropic
+# asks for every token of a workspace that keeps its requests in the United States.
+PRICES_PAGE = Page("current prices", f"{CONSOLE_ADDRESS}/docs/en/about-claude/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     "claude-opus-5-5": Price(
@@ -266,6 +264,7 @@ ANTHROPIC = Provider(
     limits_page=Page("Spend limits page", f"{CONSOLE_ADDRESS}/spending/spend-limits"),
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,
+    model_name="Claude Opus 5.5",
     slowest_tokens_per_second=25,  # assumed: Anthropic publishes no speed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
@@ -280,7 +279,13 @@ ANTHROPIC = Provider(
     ending=_ending,
     token_counts=_token_counts,
     prices=PRICES,
+    prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
+    # From https://platform.claude.com/docs/en/about-claude/glossary: about 3.5 on models
+    # before 4.7, and about 30 percent more tokens for the same text since.
+    characters_a_token=Decimal("2.7"),
+    tool_tokens=286,  # from the same page as the prices
+    reads_an_opening_back=True,
     errors=_errors,
     failure_reason=_failure_reason,
     # The client's own OpenTelemetry spans do nothing while only opentelemetry-api is

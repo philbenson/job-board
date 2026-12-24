@@ -15,6 +15,7 @@ from job_board.links import routes as links_routes
 from job_board.logging_setup import configure_logging
 from job_board.marks import routes as marks_routes
 from job_board.marks import update_routes as mark_update_routes
+from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs import ModelRuns
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mark_update_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
+    app.include_router(model_providers_route.router)
     app.include_router(profiles.router)
     app.include_router(question_routes.router)
     app.include_router(resume_routes.router)

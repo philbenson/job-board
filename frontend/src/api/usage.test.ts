@@ -19,12 +19,17 @@ const UNPRICED: UsageLine = {
   model: 'some-other-model',
   estimated_cents: null,
 }
+const BY_ANTHROPIC: UsageBody['priced_by'][number] = {
+  name: 'Anthropic',
+  prices_read_on: '2026-12-24',
+  usage_page: 'https://platform.claude.com/spending/api-usage',
+}
 const ANSWER: UsageBody = {
   days: 30,
   lines: [RATING, UNPRICED],
   estimated_cents: 120,
   some_costs_missing: true,
-  prices_read_on: '2026-12-24',
+  priced_by: [BY_ANTHROPIC],
   counted_since: '2026-12-26',
 }
 const NOTHING: UsageBody = {
@@ -32,7 +37,7 @@ const NOTHING: UsageBody = {
   lines: [],
   estimated_cents: null,
   some_costs_missing: false,
-  prices_read_on: '2026-12-24',
+  priced_by: [],
   counted_since: null,
 }
 
@@ -83,7 +88,15 @@ describe('fetchUsage', () => {
     ['no total', { ...ANSWER, estimated_cents: undefined }],
     ['no word on whether costs are missing', { ...ANSWER, some_costs_missing: undefined }],
     ['no count of days', { ...ANSWER, days: undefined }],
-    ['prices read on no day', { ...ANSWER, prices_read_on: 'lately' }],
+    ['no word on whose prices they are', { ...ANSWER, priced_by: undefined }],
+    [
+      'prices read on no day',
+      { ...ANSWER, priced_by: [{ ...BY_ANTHROPIC, prices_read_on: 'lately' }] },
+    ],
+    [
+      'a page that is not on the web',
+      { ...ANSWER, priced_by: [{ ...BY_ANTHROPIC, usage_page: 'javascript:alert(1)' }] },
+    ],
     ['a first day that is no day', { ...ANSWER, counted_since: '2026-02-30' }],
   ])('is unavailable for a 200 with %s', async (_case, body) => {
     answers(200, body)

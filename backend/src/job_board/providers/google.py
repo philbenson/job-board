@@ -66,8 +66,9 @@ CHECK_TIMEOUT_SECONDS = 10.0  # one request; the metadata read answers in well u
 # Google's may quote the key. So a check is not tried again, as others are.
 ONE_ATTEMPT = 1
 
-# https://aistudio.google.com/docs/pricing, read on the day below, for paid use at
-# the standard service. A longer prompt costs no more for each token.
+# Read on the day below, on ``PRICES_PAGE``, for paid use at the standard service. A
+# longer prompt costs no more for each token.
+PRICES_PAGE = Page("current prices", f"{STUDIO_ADDRESS}/docs/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     MODEL: Price(
@@ -329,6 +330,7 @@ GOOGLE = Provider(
     limits_page=Page("Spend page", f"{STUDIO_ADDRESS}/spend"),
     usage_page=Page("Usage page", f"{STUDIO_ADDRESS}/usage"),
     model=MODEL,
+    model_name="Gemini Neon",
     slowest_tokens_per_second=25,  # assumed: Google publishes no speed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
@@ -343,7 +345,12 @@ GOOGLE = Provider(
     ending=_ending,
     token_counts=_token_counts,
     prices=PRICES,
+    prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
+    characters_a_token=Decimal("4"),  # from https://aistudio.google.com/docs/tokens
+    tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
+    # It keeps one where it can and promises none: https://aistudio.google.com/docs/caching
+    reads_an_opening_back=False,
     errors=_errors,
     failure_reason=_failure_reason,
     refused_settings=(

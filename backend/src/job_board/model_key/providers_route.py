@@ -1,0 +1,97 @@
+"""``GET /model-providers``: whose keys a person can save, where to get one, and about its cost."""
+
+from dataclasses import fields
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from job_board.models import Person
+from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.providers.named import PROVIDERS
+from job_board.providers.provider import Provider, ProviderCode
+from job_board.questions.limits import QUESTIONS_A_DAY
+from job_board.scoring.daily_limit import DAILY_LIMIT
+from job_board.usage.estimates import Estimates, estimates
+
+Cents = Annotated[int, Field(ge=0, description="US cents, an estimate.")]
+
+
+class ProvidersPage(BaseModel):
+    """A page of the provider's own."""
+
+    name: str
+    address: str
+
+
+class LikelyCosts(BaseModel):
+    """What each is likely to be billed to a person's key: see ``usage.estimates``."""
+
+    hundred_ratings: Cents
+    interview: Cents
+    question: Cents = Field(description="US cents, an estimate, as most questions are.")
+    longest_question: Cents
+    longest_day: Cents = Field(
+        description="US cents, an estimate of a day's ratings with everything at its longest."
+    )
+
+
+class ProviderToChoose(BaseModel):
+    code: ProviderCode
+    name: str
+    model: str = Field(description="The one model asked for everything, as its own page calls it.")
+    keys_page: ProvidersPage
+    limits_page: ProvidersPage
+    usage_page: ProvidersPage
+    prices_page: ProvidersPage
+    prices_read_on: date
+    costs: LikelyCosts
+
+
+class ProvidersToChoose(BaseModel):
+    """The providers in the order a person is shown them, and the most a day can ask of one."""
+
+    providers: list[ProviderToChoose]
+    ratings_a_day: int
+    questions_a_day: int
+
+
+router = APIRouter()
+
+
+@router.get("/model-providers", responses=SIGN_IN_REQUIRED)
+async def read_model_providers(
+    _person: Annotated[Person, Depends(current_person)],
+) -> ProvidersToChoose:
+    """The providers a person can save a key of, and about what a key of each would cost."""
+    return ProvidersToChoose(
+        providers=[_to_choose(provider) for provider in PROVIDERS.values()],
+        ratings_a_day=DAILY_LIMIT,
+        questions_a_day=QUESTIONS_A_DAY,
+    )
+
+
+def _to_choose(provider: Provider) -> ProviderToChoose:
+    def page(name: str) -> ProvidersPage:
+        return ProvidersPage.model_validate(getattr(provider, name), from_attributes=True)
+
+    costs = estimates(provider)
+    return ProviderToChoose(
+        code=provider.code,
+        name=provider.name,
+        model=provider.model_name,
+        keys_page=page("keys_page"),
+        limits_page=page("limits_page"),
+        usage_page=page("usage_page"),
+        prices_page=page("prices_page"),
+        prices_read_on=provider.prices_read_on,
+        costs=LikelyCosts(
+            **{kind.name: _whole_cents(getattr(costs, kind.name)) for kind in fields(Estimates)}
+        ),
+    )
+
+
+def _whole_cents(cents: Decimal) -> int:
+    return int(cents.quantize(Decimal(1), rounding=ROUND_HALF_UP))

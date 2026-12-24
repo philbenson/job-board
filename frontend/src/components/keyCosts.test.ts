@@ -136,6 +136,6 @@ describe("the page's copy of the prices the backend works out a cost from", () =
     const read = new Date(Number(year), Number(month) - 1, Number(day))
 
     expect(read.toLocaleDateString('en-US', { dateStyle: 'long' })).toBe(PRICES_READ)
-    expect(prices).toContain(PRICING_PAGE)
+    expect(prices).toContain(new URL(PRICING_PAGE).pathname)
   })
 })

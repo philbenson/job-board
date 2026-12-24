@@ -1523,6 +1523,40 @@
         ]
       }
     },
+    "/model-providers": {
+      "get": {
+        "summary": "Read Model Providers",
+        "description": "The providers a person can save a key of, and about what a key of each would cost.",
+        "operationId": "read_model_providers_model_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvidersToChoose"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/profile": {
       "get": {
         "summary": "Read Profile",
@@ -3754,6 +3788,50 @@
         "title": "Leads",
         "description": "A page of the leads asked for, the starred ones first, and how many there are in all."
       },
+      "LikelyCosts": {
+        "properties": {
+          "hundred_ratings": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Hundred Ratings",
+            "description": "US cents, an estimate."
+          },
+          "interview": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Interview",
+            "description": "US cents, an estimate."
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Question",
+            "description": "US cents, an estimate, as most questions are."
+          },
+          "longest_question": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Longest Question",
+            "description": "US cents, an estimate."
+          },
+          "longest_day": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Longest Day",
+            "description": "US cents, an estimate of a day's ratings with everything at its longest."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hundred_ratings",
+          "interview",
+          "question",
+          "longest_question",
+          "longest_day"
+        ],
+        "title": "LikelyCosts",
+        "description": "What each is likely to be billed to a person's key: see ``usage.estimates``."
+      },
       "Link": {
         "properties": {
           "id": {
@@ -4613,6 +4691,32 @@
         "title": "Places",
         "description": "Where a person will work: remote, offices in named cities, US states, and moving."
       },
+      "PricedBy": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "prices_read_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Prices Read On"
+          },
+          "usage_page": {
+            "type": "string",
+            "title": "Usage Page",
+            "description": "Where it shows a person what it counted itself."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "prices_read_on",
+          "usage_page"
+        ],
+        "title": "PricedBy",
+        "description": "A provider whose published prices some of the costs were worked out from."
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -4771,6 +4875,107 @@
         ],
         "title": "Profile",
         "description": "The whole profile, as stored and as answered."
+      },
+      "ProviderToChoose": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "google"
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The one model asked for everything, as its own page calls it."
+          },
+          "keys_page": {
+            "$ref": "#/components/schemas/ProvidersPage"
+          },
+          "limits_page": {
+            "$ref": "#/components/schemas/ProvidersPage"
+          },
+          "usage_page": {
+            "$ref": "#/components/schemas/ProvidersPage"
+          },
+          "prices_page": {
+            "$ref": "#/components/schemas/ProvidersPage"
+          },
+          "prices_read_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Prices Read On"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/LikelyCosts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "model",
+          "keys_page",
+          "limits_page",
+          "usage_page",
+          "prices_page",
+          "prices_read_on",
+          "costs"
+        ],
+        "title": "ProviderToChoose"
+      },
+      "ProvidersPage": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address"
+        ],
+        "title": "ProvidersPage",
+        "description": "A page of the provider's own."
+      },
+      "ProvidersToChoose": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderToChoose"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "ratings_a_day": {
+            "type": "integer",
+            "title": "Ratings A Day"
+          },
+          "questions_a_day": {
+            "type": "integer",
+            "title": "Questions A Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "ratings_a_day",
+          "questions_a_day"
+        ],
+        "title": "ProvidersToChoose",
+        "description": "The providers in the order a person is shown them, and the most a day can ask of one."
       },
       "QuestionToAsk": {
         "properties": {
@@ -5376,10 +5581,12 @@
             "title": "Some Costs Missing",
             "description": "Whether a line has no estimated cost."
           },
-          "prices_read_on": {
-            "type": "string",
-            "format": "date",
-            "title": "Prices Read On"
+          "priced_by": {
+            "items": {
+              "$ref": "#/components/schemas/PricedBy"
+            },
+            "type": "array",
+            "title": "Priced By"
           },
           "counted_since": {
             "anyOf": [
@@ -5401,7 +5608,7 @@
           "lines",
           "estimated_cents",
           "some_costs_missing",
-          "prices_read_on",
+          "priced_by",
           "counted_since"
         ],
         "title": "UsageAnswer",

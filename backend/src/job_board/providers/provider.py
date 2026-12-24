@@ -131,6 +131,7 @@ class Provider:
 
     # The one model asked for everything, which a key is checked against.
     model: str
+    model_name: str  # as its own page calls it, for people
     # In tokens a second, what it thinks included: a speed it is sure to beat.
     slowest_tokens_per_second: int
 
@@ -173,7 +174,13 @@ class Provider:
     # no longer asked for stays while the usage answers still reach back to a day
     # it was used on.
     prices: Mapping[str, Price]
+    prices_page: Page
     prices_read_on: date
+    # For what a key is likely to be billed, before it is used: see ``usage.estimates``.
+    characters_a_token: Decimal  # of English
+    tool_tokens: int  # what the provider adds to a request that shows tools
+    # Whether it promises to read back, at its lower price, an opening it was just sent.
+    reads_an_opening_back: bool
 
     # What the client raises for a request that failed, a lost connection included.
     # Asked for, not held, since the classes come with the client.
