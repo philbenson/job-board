@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
-import { type Mark, type MarkKind, readMarks, undoMark } from '../api/marks.ts'
+import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { Confirm } from './Confirm.tsx'
 import { dateText } from './dateText.ts'
@@ -11,8 +11,8 @@ import { LeadName, LeadRating } from './LeadParts.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
-import { useMarking } from './useMarking.ts'
-import { type PageRefs, usePages } from './usePages.ts'
+import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
+import { type Page, type PageRefs, usePages } from './usePages.ts'
 
 type Words = { heading: string; jobs: string; none: string }
 
@@ -35,7 +35,6 @@ const UNDONE = 'Undone'
 // a lead again.
 const UNDONE_UNLISTED =
   'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
-const NOT_UNDONE = 'Could not undo that. Try again.'
 
 type ChangeWords = { running: string; made: string; failed: string }
 
@@ -67,11 +66,16 @@ function postingId(mark: Mark): number {
  * first, each with its lead as it stood when they marked it and a button to
  * take the mark back. More are read as they are asked for; `changes` has the
  * list read again, as after a lead is marked, and `onUndone` is called after
- * each mark taken back, for the page to have the leads read again. A job they
- * applied to also has its updates, which are added, corrected and removed here.
+ * each mark taken back, or that may have been, for the page to have the leads
+ * read again. A job they applied to also has its updates, which are added,
+ * corrected and removed here.
  * Undoing one that has any asks first, with how many would go; the service is
  * told that number, and when there are more by then it undoes nothing and the
- * question is asked again with the number it gives.
+ * question is asked again with the number it gives. An undo whose answer was
+ * lost is looked up first, by `useLeadChanges`, and then goes as if answered;
+ * one that was not made, or of which that cannot be told, is said beside its job
+ * for as long as the list shows that same mark on it. When the job is found to
+ * have another mark by then, that is said, and the list is read again.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -99,6 +103,17 @@ export function MarksPanel({
       readMarks(token, kind, offset, signal),
     [kind],
   )
+  // The mark the last undo failed for, and what to say of it.
+  const [notUndone, setNotUndone] = useState<{ mark: Mark; text: string } | null>(null)
+  // The application whose undo is asked about, and how many updates would go.
+  const [asking, setAsking] = useState<{ mark: Mark; updates: number } | null>(null)
+  // A job can leave the list and come back marked anew, of which neither is true.
+  const listShown = useCallback(({ items }: Page<Mark>): void => {
+    const forgetGone = <Kept extends { mark: Mark }>(kept: Kept | null): Kept | null =>
+      kept !== null && items.some((mark) => isSameMark(mark, kept.mark)) ? kept : null
+    setNotUndone(forgetGone)
+    setAsking(forgetGone)
+  }, [])
   const { shown, reading, failed, retry, more, refresh, changed, change, drop } = usePages(
     readPage,
     postingId,
@@ -106,39 +121,50 @@ export function MarksPanel({
     refs,
     // There is nothing to search these by.
     null,
+    listShown,
   )
-  const marking = useMarking()
+  const changing = useLeadChanges()
   const [status, setStatus] = useState('')
-  // The mark the last undo failed for.
-  const [notUndone, setNotUndone] = useState<number | null>(null)
-  // The application whose undo is asked about, and how many updates would go.
-  const [asking, setAsking] = useState<{ postingId: number; updates: number } | null>(null)
   const headingId = useId()
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
-    if (marking.held) {
+    if (changing.held) {
       return
     }
     setNotUndone(null)
-    const told = asking?.postingId === mark.posting_id ? asking.updates : 0
+    const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
     if (told === 0) {
       // A question open on another job goes: there is one at a time.
       const updates = mark.updates.length
-      setAsking(updates > 0 ? { postingId: mark.posting_id, updates } : null)
+      setAsking(updates > 0 ? { mark, updates } : null)
       if (updates > 0) {
         return
       }
     }
     setStatus(UNDOING)
-    const outcome = await marking.ask((token, signal) =>
-      undoMark(token, mark.posting_id, signal, told),
-    )
+    const outcome = await changing.undo(mark, told)
     if (outcome === null) {
       return
     }
-    if (outcome === 'unavailable') {
+    if (outcome !== 'undone' && 'notMade' in outcome) {
       setStatus('')
-      setNotUndone(mark.posting_id)
+      setNotUndone({ mark, text: outcome.notMade })
+      // It may have gone all the same, or go yet: Show more would then miss one.
+      changed()
+      onUndone()
+      return
+    }
+    if (outcome !== 'undone' && 'marked' in outcome) {
+      // Said in the line that stays: a job marked as the other kind leaves this list.
+      // A question about the mark that went goes with the list that showed it.
+      setStatus(`${spokenPosting(mark.lead)}: ${outcome.refused}`)
+      refresh()
+      onUndone()
+      return
+    }
+    if (outcome !== 'undone' && !('updates' in outcome)) {
+      setStatus('')
+      setNotUndone({ mark, text: outcome.refused })
       return
     }
     if (outcome !== 'undone') {
@@ -146,7 +172,7 @@ export function MarksPanel({
       // then, and not the button it replaces, whose loss sends it to the heading.
       flushSync(() => {
         setStatus(`Nothing was undone: this application has ${updateCount(outcome.updates)}.`)
-        setAsking({ postingId: mark.posting_id, updates: outcome.updates })
+        setAsking({ mark, updates: outcome.updates })
       })
       refresh()
       return
@@ -165,13 +191,13 @@ export function MarksPanel({
   }
 
   const changeUpdate = async (id: number, wanted: UpdateChange): Promise<UpdateOutcome> => {
-    if (marking.held) {
+    if (changing.held) {
       return null
     }
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
-    const outcome = await marking.ask((token, signal) =>
+    const outcome = await changing.ask((token, signal) =>
       changeUpdates(token, id, wanted, signal),
     )
     if (outcome === null) {
@@ -234,9 +260,9 @@ export function MarksPanel({
                 <MarkItem
                   key={mark.posting_id}
                   mark={mark}
-                  held={marking.held}
-                  problem={notUndone === mark.posting_id ? NOT_UNDONE : ''}
-                  losing={asking?.postingId === mark.posting_id ? asking.updates : null}
+                  held={changing.held}
+                  problem={notUndone?.mark.posting_id === mark.posting_id ? notUndone.text : ''}
+                  losing={asking?.mark.posting_id === mark.posting_id ? asking.updates : null}
                   onUndo={(item) => {
                     void undo(mark, item)
                   }}

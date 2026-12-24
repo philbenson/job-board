@@ -22,6 +22,7 @@ import { listedLeadWith } from '../test/listedLeads.ts'
 import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
 import { Account } from './Account.tsx'
+import { API_KEYS } from './KeySetup.tsx'
 
 // Clerk replaced by a stand-in whose sign-in state each test sets, so no test
 // reaches Clerk's servers.
@@ -462,6 +463,10 @@ describe('Account', () => {
     render(<Account />)
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(screen.getByLabelText("Your resume's text")).toBeInTheDocument()
+    // A change whose answer never comes has the page ask how the lead stands.
+    fireEvent.click(screen.getByRole('button', { name: /^Star Platform Lead/ }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(asked(service)).toContain('PUT /api/stars/1')
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete my data' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything: your data' }))
@@ -474,6 +479,8 @@ describe('Account', () => {
     const said = screen.getByRole('heading', { name: 'Your data is deleted' })
     expect(headings()).toEqual(['Your data is deleted'])
     expect(said).toHaveFocus()
+    expect(screen.getByText(/Close any other tab that has this service open/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'API keys page' })).toHaveAttribute('href', API_KEYS)
     expect(screen.getByRole('button', { name: 'Open user menu' })).toBeInTheDocument()
     await comesBackLater()
     expect(asked(service)).toEqual(['DELETE /api/me'])
@@ -499,7 +506,7 @@ describe('Account', () => {
     service.mockClear()
     await service.answer(500)
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /^The service did not say that it was done, so your data may have been deleted or not\./,
+      /^The service did not say that it was done, so your data may have been deleted or not,/,
     )
     await comesBackLater()
     expect(asked(service)).toEqual([])

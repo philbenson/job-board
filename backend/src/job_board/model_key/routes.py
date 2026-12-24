@@ -160,14 +160,14 @@ async def save_model_key(
     if not well_formed(key):
         return refused("malformed")
 
-    limited = limits.admit(person.id)
+    limited = limits.admit(person.clerk_user_id)
     if limited is not None:
         return refused(limited)
     try:
         await session.commit()  # hold nothing open while Anthropic answers
         outcome = await check(key)
     finally:
-        limits.done(person.id)
+        limits.done(person.clerk_user_id)
     if outcome != "accepted":
         return refused(outcome)
 

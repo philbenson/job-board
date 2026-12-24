@@ -13,22 +13,36 @@ longer the same row the file goes again. Past that lock no upload can write its
 row: it waits for this to end, is refused by its foreign key, and takes its own
 file back.
 
+Work of theirs under way can hold rows this must delete while it waits for one
+this already has: the interview saver's pruning deletes from its tables in the
+reverse of the order the cascade does. PostgreSQL then ends one of the two with
+a deadlock. When that is this one nothing is lost, and it starts over.
+
 What can still outlive a person is the file of an upload under way at that very
 moment. If the store does not answer when that upload asks it to take the file
 back, one line in the log, at error level, names the person's id, and whoever
-runs the service removes ``resumes/<id>.pdf`` by hand. Nothing says so in two
-rarer cases: the service is stopped between that upload's file and its row, or
-the store keeps a file without answering for it after the file is deleted here
-and before the row is. Nobody reaches such a file through the service: the
-person comes back under a new id, and no id is used twice.
+runs the service removes ``resumes/<id>.pdf`` by hand. Nothing says so in three
+rarer cases: the service is stopped between that upload's file and its row; the
+store keeps a file without answering for it after the file is deleted here and
+before the row is; or an upload was cut off before its row on an earlier day,
+and no store is set up any more. That last person is answered 204 all the same:
+nothing tells them from anyone else with no resume, and to refuse all of those
+would leave a service that never had a store unable to delete anybody. Nobody
+reaches such a file through the service: the person comes back under a new id,
+and no id is used twice.
+
+One thing outlives the rows, in the service's memory alone: the times of the
+person's key checks in the last hour (see ``model_key/check_limits.py``).
 """
 
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from psycopg.errors import DeadlockDetected
 from sqlalchemy import delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -37,8 +51,9 @@ from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.resumes.routes import object_key
 from job_board.resumes.store import ResumeStore, StoreDidNotAnswer
 
-# How often the file is deleted because the resume changed meanwhile. A person
-# has one resume and uploads it by hand, so a second time is already rare.
+# How often this starts from the file again, because the resume changed meanwhile
+# or on a deadlock. A person uploads by hand and has one interview, which prunes
+# once a run, so a second time is already rare.
 TRIES = 3
 
 # None of these says the resume is still stored: the store may have dropped it.
@@ -50,8 +65,7 @@ NOT_SET_UP = (
     "cannot be reached"
 )
 KEPT_CHANGING = (
-    "Your data is not deleted yet: your resume kept changing meanwhile. "
-    "Try again, and that finishes it"
+    "Your data is not deleted yet: it kept changing meanwhile. Try again, and that finishes it"
 )
 
 router = APIRouter()
@@ -65,7 +79,7 @@ router = APIRouter()
         503: {
             "model": Refused,
             "description": "Not deleted yet: resume storage did not answer or is not set up, "
-            "or the resume kept changing",
+            "or the data kept changing",
         },
     },
 )
@@ -94,8 +108,16 @@ async def delete_my_data(
                 raise _not_deleted(DID_NOT_ANSWER) from None
         elif uploaded_at is not None:
             raise _not_deleted(NOT_SET_UP)
-        if await _remove_person(session, person_id, uploaded_at):
-            return Response(status_code=status.HTTP_204_NO_CONTENT)
+        try:
+            if await _remove_person(session, person_id, uploaded_at):
+                return Response(status_code=status.HTTP_204_NO_CONTENT)
+        except OperationalError as error:
+            # The one refusal of its kind that can happen here: a serialization
+            # failure needs a stricter isolation level than the engine's, and
+            # no lock here is waited for with a limit.
+            if not isinstance(error.orig, DeadlockDetected):
+                raise
+            await session.rollback()
     raise _not_deleted(KEPT_CHANGING)
 
 

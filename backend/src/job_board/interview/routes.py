@@ -37,6 +37,7 @@ from job_board.interview.claims import claim, live_claim, unclaimed
 from job_board.interview.graph import InterviewGraph, InterviewState, profile_json, start_input
 from job_board.interview.model import InterviewModelFactory, anthropic_interviewer
 from job_board.interview.runs import InterviewRuns, RunServices, Turn, run_interview
+from job_board.late_writes import DATA_DELETED
 from job_board.marks.passes import passed_lately
 from job_board.models import InterviewRow, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
@@ -165,8 +166,8 @@ async def read_interview(
         **SIGN_IN_REQUIRED,
         409: {
             "model": Refused,
-            "description": "The interview has already started, or a start still needs "
-            "a working key or the resume's checked text",
+            "description": f"{DATA_DELETED}, or the interview has already started, or a start "
+            "still needs a working key or the resume's checked text",
         },
     },
 )

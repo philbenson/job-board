@@ -129,7 +129,7 @@ describe('KeySetup', () => {
   it.each([
     [/refused, not confirmed, or stopped/, 4],
     [/run out of credit/, 2],
-    [/reached your monthly limit/, 3],
+    [/reached your own monthly limit/, 3],
   ])('sends %s to the step that fixes it', (trouble, number) => {
     show()
 
@@ -138,6 +138,15 @@ describe('KeySetup', () => {
       .filter((each) => !steps().includes(each))
       .find((each) => trouble.test(each.textContent))
     expect(line).toHaveTextContent(`step ${number}`)
+  })
+
+  it("names the monthly limit Anthropic sets, which the person cannot raise, beside their own", () => {
+    show()
+
+    const line = item(/reached your own monthly limit/)
+    expect(line).toHaveTextContent('the one Anthropic sets for your account’s usage tier')
+    expect(line).toHaveTextContent('you cannot raise in step 3')
+    expect(line).toHaveTextContent('lifts on the first of the month')
   })
 
   it('says when the steps were read, and that they may have changed since', () => {

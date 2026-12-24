@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from job_board import deletion, health, lead_weights, leads, me, profiles, stars
+from job_board import deletion, health, lead_weights, leads, me, profiles, standing, stars
 from job_board.body_limit import BodyLimit
 from job_board.database import make_engine, make_sessionmaker
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
@@ -95,5 +95,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profiles.router)
     app.include_router(resume_routes.router)
     app.include_router(resume_text_routes.router)
+    app.include_router(standing.router)
     app.include_router(stars.router)
     return app

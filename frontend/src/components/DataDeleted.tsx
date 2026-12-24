@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { focusHere } from './focusHere.ts'
+import { API_KEYS } from './KeySetup.tsx'
+import { Outside } from './Outside.tsx'
 
 /**
  * Stands where the signed-in page was once the person's data is deleted, with
@@ -23,12 +25,13 @@ export function DataDeleted({ onStartAgain }: { onStartAgain: () => void }) {
         Your data is deleted
       </h2>
       <p>
-        If you had saved an Anthropic key, delete it at Anthropic too: it goes on working until
-        you do.
+        If you had saved an Anthropic key, turn it off on Anthropic’s{' '}
+        <Outside to={API_KEYS}>API keys page</Outside> too: it goes on working until you do.
       </p>
       <p>
-        You are still signed in, and you can leave it at that. To use the service again, start
-        again from nothing.
+        You are still signed in, and you can leave it at that. Close any other tab that has this
+        service open: it may still show what was deleted, and would start a new, empty record. To
+        use the service again, start again from nothing.
       </p>
       <button type="button" onClick={onStartAgain}>
         Start again

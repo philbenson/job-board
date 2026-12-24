@@ -56,7 +56,7 @@
             }
           },
           "503": {
-            "description": "Not deleted yet: resume storage did not answer or is not set up, or the resume kept changing",
+            "description": "Not deleted yet: resume storage did not answer or is not set up, or the data kept changing",
             "content": {
               "application/json": {
                 "schema": {
@@ -147,6 +147,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -343,7 +353,7 @@
             }
           },
           "409": {
-            "description": "The interview has already started, or a start still needs a working key or the resume's checked text",
+            "description": "The person's data was deleted while this was on its way, or the interview has already started, or a start still needs a working key or the resume's checked text",
             "content": {
               "application/json": {
                 "schema": {
@@ -610,6 +620,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -752,11 +772,19 @@
             }
           },
           "409": {
-            "description": "As many links as one person can have",
+            "description": "The person's data was deleted while this was on its way, or they have as many links as one person can have",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkRefused"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LinkRefused"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refused"
+                    }
+                  ],
+                  "title": "Response 409 Add Pasted Link Links Post"
                 }
               }
             }
@@ -1452,6 +1480,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1564,6 +1602,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1615,6 +1663,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -1672,6 +1730,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1723,6 +1791,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -1780,6 +1858,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1831,6 +1919,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -1888,6 +1986,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1939,6 +2047,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -1996,6 +2114,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2047,6 +2175,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -2148,7 +2286,7 @@
             }
           },
           "409": {
-            "description": "Their data was deleted while the file was on its way",
+            "description": "The person's data was deleted while this was on its way",
             "content": {
               "application/json": {
                 "schema": {
@@ -2375,6 +2513,83 @@
         ]
       }
     },
+    "/leads/{posting_id}/standing": {
+      "get": {
+        "summary": "Read Standing",
+        "description": "How one of the person's leads stands, once any mark or undo they are making is done.",
+        "operationId": "read_standing_leads__posting_id__standing_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Standing"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another change of theirs is still being made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stars/{posting_id}": {
       "put": {
         "summary": "Star",
@@ -2428,6 +2643,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's data was deleted while this was on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -4527,6 +4752,32 @@
           "newest",
           "pay"
         ]
+      },
+      "Standing": {
+        "properties": {
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their mark on the job, as the list of marks has it. Where two marks came to cover one job, the one on this posting."
+          },
+          "starred": {
+            "type": "boolean",
+            "title": "Starred"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mark",
+          "starred"
+        ],
+        "title": "Standing",
+        "description": "What the person did about one job, whichever board's posting they did it on."
       },
       "TargetTitles": {
         "properties": {

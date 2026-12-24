@@ -1,4 +1,4 @@
-"""A save that reaches the database just as its person's data is deleted.
+"""A request that reaches the database just as its person's data is deleted.
 
 The deletion is held open on another connection, so each request finds its
 person, comes to its write and waits; then the deletion commits.
@@ -39,11 +39,24 @@ LATE: dict[str, Sent] = {
     "model key": ("PUT", "/model-key", A_KEY),
     "interview": ("POST", "/interview", None),
 }
-# Each waits its turn at the person's row, then looks for what it changes and finds nothing.
+# Each waits its turn at the person's row, then looks for what it is about and finds nothing.
 FOUND_GONE: dict[str, tuple[Sent, str]] = {
     "mark": (("PUT", "/marks/{posting}", {"kind": "applied"}), NO_SUCH_LEAD),
     "update": (("POST", "/marks/{posting}/updates", AN_UPDATE), NO_SUCH_MARK),
+    # What the page asks when the answer to a change of a lead was lost.
+    "standing": (("GET", "/leads/{posting}/standing", None), NO_SUCH_LEAD),
 }
+# Each looks for a row of the person's before it writes, so for a person who is
+# gone it answers that there is none, as the two above do.
+LOOK_FIRST = {
+    "/interview/answer",
+    "/interview/retry",
+    "/marks/{posting_id}",
+    "/marks/{posting_id}/updates",
+    "/marks/{posting_id}/updates/{update_id}",
+    "/resume/text",
+}
+ONLY_READ = {"/filters/words/preview", "/leads/search"}
 
 
 @pytest.fixture
@@ -113,16 +126,43 @@ async def sent_as_it_goes(
         return await answer
 
 
+def has_come_back(database_url: str, lead: tuple[Reader, int]) -> bool:
+    """Whether anyone has a row made after this person's, as a new one of theirs would be."""
+    with another_connection(database_url) as looking:
+        newest = text("SELECT count(*) FROM people WHERE id > :id")
+        return bool(looking.execute(newest, {"id": lead[0].id}).scalar_one())
+
+
 @pytest.mark.parametrize("sent", LATE.values(), ids=LATE)
 async def test_a_late_save_is_answered_that_nothing_was_saved(
     client: httpx.AsyncClient, lead: tuple[Reader, int], migrated_database_url: str, sent: Sent
 ) -> None:
     answer = await sent_as_it_goes(client, lead, sent, migrated_database_url, "people")
     assert (answer.status_code, answer.json()) == (409, {"detail": NOT_SAVED})
+    assert not has_come_back(migrated_database_url, lead)
+
+
+def test_every_route_that_can_answer_so_says_it() -> None:
+    declared = {
+        path: route["responses"].get("409")
+        for path, routes in create_app(make_settings()).openapi()["paths"].items()
+        for method, route in routes.items()
+        if method in ("put", "post") and "security" in route
+    }
+    says = {
+        path: answer
+        for path, answer in declared.items()
+        if answer is not None and "data was deleted" in answer["description"]
+    }
+    assert declared.keys() - says.keys() == LOOK_FIRST | ONLY_READ
+    refused = {"$ref": "#/components/schemas/Refused"}
+    for path, answer in says.items():
+        schema = answer["content"]["application/json"]["schema"]
+        assert refused in schema.get("anyOf", [schema]), path
 
 
 @pytest.mark.parametrize(("sent", "detail"), FOUND_GONE.values(), ids=FOUND_GONE)
-async def test_a_late_change_to_a_lead_finds_it_gone(
+async def test_a_late_request_about_a_lead_finds_it_gone(
     client: httpx.AsyncClient,
     lead: tuple[Reader, int],
     migrated_database_url: str,
@@ -131,6 +171,7 @@ async def test_a_late_change_to_a_lead_finds_it_gone(
 ) -> None:
     answer = await sent_as_it_goes(client, lead, sent, migrated_database_url, "people")
     assert (answer.status_code, answer.json()) == (404, {"detail": detail})
+    assert not has_come_back(migrated_database_url, lead)
 
 
 async def test_a_row_that_names_something_else_gone_is_still_a_fault(

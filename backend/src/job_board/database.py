@@ -33,8 +33,9 @@ def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     """A session for one request, closed when the request ends.
 
-    Nothing is committed here: the dependency that writes commits its own
-    work, so a request that only reads never opens a write.
+    Nothing is committed here: what writes commits its own work, so a request
+    that only reads writes nothing. It may still lock a row, as the read of how
+    a lead stands does, and the lock goes with the session.
     """
     sessionmaker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
     async with sessionmaker() as session:

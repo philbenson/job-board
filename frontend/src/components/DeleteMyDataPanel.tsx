@@ -4,14 +4,17 @@ import { flushSync } from 'react-dom'
 import { DELETE_TIMEOUT_MS, deleteMyData } from '../api/myData.ts'
 import { withToken } from '../api/withToken.ts'
 import { Confirm } from './Confirm.tsx'
+import { API_KEYS } from './KeySetup.tsx'
+import { Outside } from './Outside.tsx'
 
 // What is typed into another panel and not saved is known to that panel alone,
 // so the question warns of it always.
 const QUESTION =
   'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
 const NOT_SAID =
-  'The service did not say that it was done, so your data may have been deleted or not. ' +
-  'Pressing “Delete everything” again is safe, and finishes it.'
+  'The service did not say that it was done, so your data may have been deleted or not, and ' +
+  'the deletion may still be under way. Pressing “Delete everything” again is safe, and ' +
+  'finishes it.'
 
 /** Whether the question is asked, what became of the last try, and whether one is out. */
 type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 'deleting' }
@@ -101,11 +104,13 @@ export function DeleteMyDataPanel({
       <ul>
         <li>
           Your sign-in account, which Clerk keeps. If this service allows it, you can delete it
-          from the account menu at the top of this page.
+          from the account menu at the top of this page. Delete your data here first: without the
+          account you cannot sign in to do it.
         </li>
         <li>
-          The key itself, at Anthropic. It goes on working until you delete it there. What was
-          already sent to Anthropic cannot be called back.
+          The key itself, at Anthropic. It goes on working until you turn it off on Anthropic’s{' '}
+          <Outside to={API_KEYS}>API keys page</Outside>. What was already sent to Anthropic
+          cannot be called back.
         </li>
         <li>
           The job postings, and the job boards your links named, each with the day it was last

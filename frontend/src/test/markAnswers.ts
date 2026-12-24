@@ -1,6 +1,7 @@
 import type { Update } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
 import type { Mark, MarkRefusedBody, MarksBody, UndoRefusedBody } from '../api/marks.ts'
+import type { Standing } from '../api/standing.ts'
 
 /** A lead with every detail a rating can have, with any field replaced. */
 export function leadWith(fields: Partial<Lead> = {}): Lead {
@@ -65,6 +66,12 @@ export function marksAnswer(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
+}
+
+/** How a lead stands now: not marked and not starred, unless a field says so. */
+export function standingAnswer(fields: Partial<Standing> = {}): Promise<Response> {
+  const standing: Standing = { mark: null, starred: false, ...fields }
+  return Promise.resolve(Response.json(standing))
 }
 
 /** The answer to an undo that would lose more updates than it was told of. */

@@ -392,7 +392,7 @@ describe('InterviewPanel', () => {
     it.each([
       [
         'no-credit',
-        'Your Anthropic account is out of credit, or has reached a spending limit you set.',
+        'Your Anthropic account is out of credit, or has reached a spending limit: one you set, or the monthly one of its usage tier. See How to get a key, above.',
       ],
       [
         'not-permitted',

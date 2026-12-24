@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leads/{posting_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Standing
+         * @description How one of the person's leads stands, once any mark or undo they are making is done.
+         */
+        get: operations["read_standing_leads__posting_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stars/{posting_id}": {
         parameters: {
             query?: never;
@@ -1487,6 +1507,16 @@ export interface components {
         /** @enum {string} */
         Sort: "best" | "newest" | "pay";
         /**
+         * Standing
+         * @description What the person did about one job, whichever board's posting they did it on.
+         */
+        Standing: {
+            /** @description Their mark on the job, as the list of marks has it. Where two marks came to cover one job, the one on this posting. */
+            mark: components["schemas"]["Mark"] | null;
+            /** Starred */
+            starred: boolean;
+        };
+        /**
          * TargetTitles
          * @description The body that replaces the target titles. An empty list means none chosen.
          */
@@ -1648,7 +1678,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Not deleted yet: resume storage did not answer or is not set up, or the resume kept changing */
+            /** @description Not deleted yet: resume storage did not answer or is not set up, or the data kept changing */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1712,6 +1742,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1895,7 +1934,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description The interview has already started, or a start still needs a working key or the resume's checked text */
+            /** @description The person's data was deleted while this was on its way, or the interview has already started, or a start still needs a working key or the resume's checked text */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2118,6 +2157,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2240,13 +2288,13 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description As many links as one person can have */
+            /** @description The person's data was deleted while this was on its way, or they have as many links as one person can have */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LinkRefused"];
+                    "application/json": components["schemas"]["LinkRefused"] | components["schemas"]["Refused"];
                 };
             };
             /** @description Not the address of one job on a known source */
@@ -2711,6 +2759,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description A malformed key, or one Anthropic refused */
             422: {
                 headers: {
@@ -2827,6 +2884,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2862,6 +2928,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2911,6 +2986,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2946,6 +3030,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2995,6 +3088,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3030,6 +3132,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3079,6 +3190,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3114,6 +3234,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3163,6 +3292,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3198,6 +3336,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3294,7 +3441,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Their data was deleted while the file was on its way */
+            /** @description The person's data was deleted while this was on its way */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3493,6 +3640,64 @@ export interface operations {
             };
         };
     };
+    read_standing_leads__posting_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standing"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Another change of theirs is still being made */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
     star_stars__posting_id__put: {
         parameters: {
             query?: never;
@@ -3522,6 +3727,15 @@ export interface operations {
             };
             /** @description No such lead */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -110,9 +110,10 @@ class InterviewRuns:
 def _stored(reason: str) -> InterviewFailure:
     """The interview's code for a reason ``failure_reason`` gives, without its details.
 
-    A spending limit the person set is ``no-credit`` too, and the page's sentence
-    for it names both: either way their account will pay for no more just now.
-    Only the key differs, left unmarked because the limit lifts by itself.
+    A spending limit, one the person set or the monthly one of their usage tier,
+    is ``no-credit`` too, and the page's sentence for it names all three: each way
+    their account will pay for no more just now. Only the key differs, left
+    unmarked because a limit lifts by itself.
     """
     if reason == "spend-limit":
         return "no-credit"
@@ -124,9 +125,22 @@ def _stored(reason: str) -> InterviewFailure:
     return "unexpected"
 
 
-def _failed(turn: Turn, code: InterviewFailure, reason: str | None = None) -> InterviewFailure:
-    logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason or code)
-    return code
+def _failure(error: Exception) -> tuple[InterviewFailure, str]:
+    """The interview's code for what ended a run, and the reason the log gives."""
+    code: InterviewFailure
+    match error:
+        case SealedUnderAnotherKey():
+            code = "not-sealed-here"
+        case SealBroken():
+            code = "unopenable"
+        case ReplyCutOff() | ModelDeclined() | EmptyReply():
+            code = error.code
+        case anthropic.APIError():
+            reason, _ = failure_reason(error)
+            return _stored(reason), reason
+        case _:
+            return "unexpected", f"unexpected: {type(error).__name__}"
+    return code, code
 
 
 def _lost_its_claim(turn: Turn) -> None:
@@ -145,15 +159,8 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
         return False  # the failure that led here is the one to record
 
 
-async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
-    try:
-        key = open_sealed(
-            turn.sealed_key, turn.person_id, PROVIDER, service_key=services.service_key
-        )
-    except SealedUnderAnotherKey:
-        return _failed(turn, "not-sealed-here")
-    except SealBroken:
-        return _failed(turn, "unopenable")
+async def _converse(services: RunServices, turn: Turn) -> None:
+    key = open_sealed(turn.sealed_key, turn.person_id, PROVIDER, service_key=services.service_key)
     model = services.model_factory(key)
     del key
     context = Context(turn.person_id, turn.run_id, model, services.sessionmaker)
@@ -162,15 +169,33 @@ async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
             turn.graph_input, thread_config(turn.thread_id), context=context
         )
     except anthropic.APIError as error:
-        reason, key_failure = failure_reason(error)
+        _, key_failure = failure_reason(error)
         if key_failure is not None:
             await mark_key_failure(
                 services.sessionmaker, turn.person_id, turn.sealed_key, key_failure
             )
-        return _failed(turn, _stored(reason), reason)
-    except (ReplyCutOff, ModelDeclined, EmptyReply) as error:
-        return _failed(turn, error.code)
-    return None
+        raise
+
+
+async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
+    """Runs the graph. Gives the code of the failure that ended it, logged, or None.
+
+    Whatever fails, the claim is asked for before it is called a failure. Every
+    row of an interview goes with it and with its person, so between two
+    renewals a deletion can show as a write the database refuses, or go unseen
+    while the model fails on its own account.
+    """
+    try:
+        await _converse(services, turn)
+        return None
+    except LostClaim:
+        raise
+    except Exception as error:
+        code, reason = _failure(error)
+    if await _has_lost_its_claim(services, turn):
+        raise LostClaim
+    logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason)
+    return code
 
 
 async def _prune(services: RunServices, turn: Turn) -> None:
@@ -185,6 +210,9 @@ async def _prune(services: RunServices, turn: Turn) -> None:
         if await renew_claim(services.sessionmaker, turn.person_id, turn.run_id):
             await services.saver.aprune([turn.thread_id], strategy="keep_latest")
     except Exception as error:
+        if await _has_lost_its_claim(services, turn):
+            _lost_its_claim(turn)  # a deletion met it in the same rows
+            return
         logger.warning(
             "person %d: could not prune the interview's steps: %s",
             turn.person_id,
@@ -208,14 +236,6 @@ async def run_interview(services: RunServices, turn: Turn) -> None:
         failure = "interrupted"
         logger.warning("person %d: the interview's run was cut off by shutdown", turn.person_id)
         raise
-    except Exception as error:
-        # Between two renewals a deletion shows as a write the database refuses,
-        # since every row of an interview goes with it and with its person.
-        if await _has_lost_its_claim(services, turn):
-            _lost_its_claim(turn)
-        else:
-            failure = _failed(turn, "unexpected", f"unexpected: {type(error).__name__}")
-            ended = True
     finally:
         try:
             if ended:

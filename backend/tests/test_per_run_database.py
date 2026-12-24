@@ -1,17 +1,20 @@
 import re
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import per_run_database as module
 import pytest
 from per_run_database import START_COMMAND, per_run_database, server_url
-from sqlalchemy import URL, create_engine, make_url, text
+from sqlalchemy import URL, Connection, Engine, create_engine, event, make_url, text
 
-from job_board.evaluation.run_database import STALE_AFTER
+from job_board.evaluation.run_database import STALE_AFTER, run_database
 
 NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
+# A prefix of these tests' own, so that the start of another checkout's run on
+# the same server cannot drop what they plant.
+SWEPT = "job_board_sweep_test_"
 
 
 def existing(server: URL, names: list[str]) -> set[str]:
@@ -61,15 +64,54 @@ def test_two_runs_at_once_get_different_databases() -> None:
         assert make_url(first).database != make_url(second).database
 
 
-def test_drops_test_databases_older_than_a_day_and_nothing_else() -> None:
+def made(ago: timedelta, suffix: str) -> str:
+    return f"{SWEPT}{datetime.now(UTC) - ago:%Y%m%d%H%M%S}_{suffix}"
+
+
+@contextmanager
+def connected(server: URL, name: str) -> Iterator[Connection]:
+    engine = create_engine(server.set(database=name))
+    try:
+        with engine.connect() as connection:
+            yield connection
+    finally:
+        engine.dispose()
+
+
+def test_drops_databases_older_than_a_day_that_nothing_is_connected_to() -> None:
     server = server_url()
-    now = datetime.now(UTC)
-    stamp = "%Y%m%d%H%M%S"
-    stale = f"job_board_test_{(now - STALE_AFTER - timedelta(hours=1)):{stamp}}_0123456789ab"
-    recent = f"job_board_test_{(now - timedelta(hours=1)):{stamp}}_0123456789ab"
-    unparsable = "job_board_test_0123456789ab"
-    with databases(server, [stale, recent, unparsable]), per_run_database(server):
-        assert existing(server, [stale, recent, unparsable]) == {recent, unparsable}
+    old = STALE_AFTER + timedelta(hours=1)
+    stale, in_use = made(old, "0123456789ab"), made(old, "0123456789ac")
+    recent = made(timedelta(hours=1), "0123456789ab")
+    alike = [f"{SWEPT}0123456789ab", f"{stale}_kept"]
+    planted = [stale, in_use, recent, *alike]
+
+    with databases(server, planted), connected(server, in_use) as session:
+        with run_database(server, SWEPT):
+            assert existing(server, planted) == {in_use, recent, *alike}
+        assert session.execute(text("SELECT 1")).scalar_one() == 1
+
+
+def test_a_session_that_connects_as_its_old_database_is_dropped_keeps_it() -> None:
+    """PostgreSQL then refuses the drop, after waiting some seconds, and the run goes on."""
+    server = server_url()
+    stale = made(STALE_AFTER + timedelta(hours=1), "0123456789ad")
+    sessions = ExitStack()
+    late: list[Connection] = []
+
+    def connect_first(_connection: Connection, _cursor: object, statement: str, *_: object) -> None:
+        if statement.startswith("DROP DATABASE") and stale in statement and not late:
+            late.append(sessions.enter_context(connected(server, stale)))
+
+    with databases(server, [stale]), sessions:
+        event.listen(Engine, "before_cursor_execute", connect_first)
+        try:
+            with run_database(server, SWEPT) as url:
+                own = make_url(url).database or ""
+                assert existing(server, [stale, own]) == {stale, own}
+        finally:
+            event.remove(Engine, "before_cursor_execute", connect_first)
+        assert [session.execute(text("SELECT 1")).scalar_one() for session in late] == [1]
 
 
 def test_reads_the_example_file_when_no_url_is_set(

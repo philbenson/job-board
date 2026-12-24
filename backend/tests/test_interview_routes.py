@@ -25,10 +25,11 @@ import anthropic
 import httpx
 import httpx2
 import pytest
-from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT
+from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, TIER_CAP, TIER_CAP_CODE
 from fastapi import FastAPI
 from langchain_core.messages import AIMessage, BaseMessage
 from profile_requests import Someone, run
+from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
 from scripted_model import Hold, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
@@ -244,14 +245,17 @@ def steps_kept(who: Someone) -> int:
     return count
 
 
-def status_error(status: int, said: str = "refused") -> anthropic.APIStatusError:
+def status_error(
+    status: int, said: str = "refused", code: str | None = None
+) -> anthropic.APIStatusError:
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     response = httpx2.Response(status, request=request)
     kinds: dict[int, type[anthropic.APIStatusError]] = {
         401: anthropic.AuthenticationError,
         500: anthropic.InternalServerError,
     }
-    body = {"type": "error", "error": {"type": "api_error", "message": said}}
+    details = {} if code is None else {"details": {"error_code": code}}
+    body = {"type": "error", "error": {"type": "api_error", "message": said, **details}}
     return kinds.get(status, anthropic.APIStatusError)(said, response=response, body=body)
 
 
@@ -842,20 +846,24 @@ async def test_a_failed_run_records_why_leaves_the_key_and_can_be_retried(
 
 
 @pytest.mark.parametrize(
-    ("said", "marked"),
-    [(EMPTY_BALANCE, "no-credit"), (OWN_LIMIT, None)],
-    ids=["empty balance", "own limit"],
+    ("refusal", "marked"),
+    [
+        (status_error(400, EMPTY_BALANCE), "no-credit"),
+        (status_error(400, OWN_LIMIT), None),
+        (status_error(429, TIER_CAP, TIER_CAP_CODE), None),
+    ],
+    ids=["empty balance", "own limit", "tier's cap"],
 )
-async def test_an_empty_balance_and_the_persons_own_limit_stop_the_run_as_no_credit(
-    service: Service, ready: Someone, said: str, marked: str | None
+async def test_an_empty_balance_and_a_spending_limit_stop_the_run_as_no_credit(
+    service: Service, ready: Someone, refusal: anthropic.APIStatusError, marked: str | None
 ) -> None:
-    service.script(status_error(400, said))
+    service.script(refusal)
     await start(service, ready)
     await service.settled()
 
     failed = await read(service, ready)
     assert (failed["status"], failed["failure"]) == ("failed", "no-credit")
-    assert key_failure(ready) == marked  # the person's own limit lifts by itself
+    assert key_failure(ready) == marked  # a spending limit lifts by itself
 
 
 @pytest.mark.parametrize(
@@ -1042,13 +1050,26 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
 
 # The run renews its claim five times in the turn below: around each of its two
 # model calls, and before the tool's save. Nought is before the run does anything.
-@pytest.mark.parametrize("renewals", range(6))
+# The first call can fail as well, after the first renewal, or answer after the
+# second with a reply that fails the run.
+SAVES_AND_ASKS = calling(("save_pace", PACE), text="Saved.")
+
+
+@pytest.mark.parametrize(
+    ("renewals", "first_reply"),
+    [
+        *(pytest.param(renewals, SAVES_AND_ASKS, id=str(renewals)) for renewals in range(6)),
+        pytest.param(1, timed_out(), id="as the model times out"),
+        pytest.param(2, declined(), id="as the model declines"),
+    ],
+)
 async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_no_fault(
     service: Service,
     ready: Someone,
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     renewals: int,
+    first_reply: AIMessage | BaseException,
 ) -> None:
     person = ready.person_id()
     counted = itertools.count(1)
@@ -1074,7 +1095,7 @@ async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_
     monkeypatch.setattr(graph, "renew_claim", renewed_and_then_gone)
     if renewals == 0:
         monkeypatch.setattr(runs, "_run", gone_first)
-    service.script(calling(("save_pace", PACE), text="Saved."), AIMessage(NEXT_QUESTION))
+    service.script(first_reply, AIMessage(NEXT_QUESTION))
     await start(service, ready)
     await service.settled()
 
@@ -1083,12 +1104,57 @@ async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_
         for table in ("interviews", "profiles", *SAVER_TABLES)
     }
     assert set(left.values()) == {0}, left
+    assert_only_its_claim_was_lost(caplog, person)
+
+
+def assert_only_its_claim_was_lost(caplog: pytest.LogCaptureFixture, person_id: int) -> None:
     # psycopg now and then adds a warning of its own, closing a pipeline the refusal has ended.
     ours = [record for record in caplog.records if record.name.startswith(LOGGER_NAME)]
     assert [record.getMessage() for record in ours if record.levelname != "INFO"] == [
-        f"person {person}: the interview's run lost its claim and stopped: "
+        f"person {person_id}: the interview's run lost its claim and stopped: "
         "another run took it over, or the interview was deleted"
     ]
+
+
+async def test_a_person_deleted_before_a_key_that_will_not_open_is_tried_is_no_failed_run(
+    service: Service,
+    someone: Someone,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    person = someone.person_id()
+    save_key(someone, sealed=seal(KEY, person, "anthropic", service_key=secrets.token_bytes(32)))
+    save_resume_text(someone)
+    ran = runs._run
+
+    async def gone_first(*arguments: Any) -> Any:
+        run(someone.database_url, "DELETE FROM people WHERE id = :person", person=person)
+        return await ran(*arguments)
+
+    monkeypatch.setattr(runs, "_run", gone_first)
+    await start(service, someone)
+    await service.settled()
+
+    assert_only_its_claim_was_lost(caplog, person)
+
+
+async def test_a_prune_the_persons_deletion_ends_is_called_no_fault(
+    service: Service,
+    ready: Someone,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    person = ready.person_id()
+
+    async def ended_by_the_deletion(thread_ids: Any, *, strategy: str) -> None:
+        # Of the two that meet in the saver's tables, PostgreSQL ends the prune.
+        run(ready.database_url, "DELETE FROM people WHERE id = :person", person=person)
+        raise DeadlockDetected
+
+    monkeypatch.setattr(service.app.state.interview_saver, "aprune", ended_by_the_deletion)
+    await waiting_on_the_first_question(service, ready)
+
+    assert_only_its_claim_was_lost(caplog, person)
 
 
 async def test_shutdown_with_a_run_in_flight_releases_its_claim_and_records_it_interrupted(
