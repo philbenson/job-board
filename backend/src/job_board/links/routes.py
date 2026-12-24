@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
+from job_board.late_writes import DATA_DELETED
 from job_board.links.addresses import LONGEST_ADDRESS, AddressRefused, read_address
 from job_board.links.saving import (
     MOST_IN_A_DAY,
@@ -124,7 +125,10 @@ async def read_links(
     responses={
         **SIGN_IN_REQUIRED,
         200: {"model": Link, "description": "The link there already is to that posting"},
-        409: {"model": LinkRefused, "description": "As many links as one person can have"},
+        409: {
+            "model": LinkRefused | Refused,
+            "description": f"{DATA_DELETED}, or they have as many links as one person can have",
+        },
         422: {"model": LinkRefused, "description": "Not the address of one job on a known source"},
         429: {"model": LinkRefused, "description": "As many links as one person can add in a day"},
     },

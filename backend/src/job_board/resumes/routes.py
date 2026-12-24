@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.late_writes import person_is_gone
+from job_board.late_writes import DATA_DELETED, person_is_gone
 from job_board.models import Person, ResumeRow
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.resumes.store import ResumeStore, StoreDidNotAnswer
@@ -117,10 +117,7 @@ async def read_resume(
     responses={
         **SIGN_IN_REQUIRED,
         400: {"model": Refused, "description": "The file ended before its declared length"},
-        409: {
-            "model": Refused,
-            "description": "Their data was deleted while the file was on its way",
-        },
+        409: {"model": Refused, "description": DATA_DELETED},
         411: {"model": Refused, "description": "No declared length"},
         413: {"model": Refused, "description": "Over 5 MB, or longer than declared"},
         415: {"model": Refused, "description": "Not sent as a PDF, or not a PDF"},

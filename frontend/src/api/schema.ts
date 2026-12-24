@@ -1719,6 +1719,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1895,7 +1904,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description The interview has already started, or a start still needs a working key or the resume's checked text */
+            /** @description The person's data was deleted while this was on its way, or the interview has already started, or a start still needs a working key or the resume's checked text */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2118,6 +2127,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2240,13 +2258,13 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description As many links as one person can have */
+            /** @description The person's data was deleted while this was on its way, or they have as many links as one person can have */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LinkRefused"];
+                    "application/json": components["schemas"]["LinkRefused"] | components["schemas"]["Refused"];
                 };
             };
             /** @description Not the address of one job on a known source */
@@ -2711,6 +2729,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description A malformed key, or one Anthropic refused */
             422: {
                 headers: {
@@ -2827,6 +2854,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2862,6 +2898,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2911,6 +2956,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2946,6 +3000,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2995,6 +3058,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3030,6 +3102,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3079,6 +3160,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3114,6 +3204,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3163,6 +3262,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3198,6 +3306,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3294,7 +3411,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Their data was deleted while the file was on its way */
+            /** @description The person's data was deleted while this was on its way */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3522,6 +3639,15 @@ export interface operations {
             };
             /** @description No such lead */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
