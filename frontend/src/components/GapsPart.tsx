@@ -20,9 +20,9 @@ export function GapsPart({ stored, reads }: { stored: Gaps | null; reads: Profil
     show,
   )
 
-  function show(section: Gaps): void {
-    setApplyWith(section.apply_with)
-    setTradeOffs(section.trade_offs)
+  function show(section: Gaps | null): void {
+    setApplyWith(section?.apply_with ?? [])
+    setTradeOffs(section?.trade_offs ?? [])
   }
 
   return (

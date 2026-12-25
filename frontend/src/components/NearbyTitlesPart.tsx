@@ -29,9 +29,9 @@ export function NearbyTitlesPart({
     show,
   )
 
-  function show(section: TitleRange): void {
-    setTitles(section.nearby_titles)
-    setLowerOk(section.lower_level_ok)
+  function show(section: TitleRange | null): void {
+    setTitles(section?.nearby_titles ?? [])
+    setLowerOk(section?.lower_level_ok ?? false)
   }
 
   return (

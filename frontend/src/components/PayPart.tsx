@@ -12,10 +12,14 @@ type Pay = StoredSection<'/profile/pay'>
 const FLOOR = 'Lowest base pay you would take, in US dollars a year'
 const ASK = 'Base pay you would ask for, in US dollars a year'
 
+function shownPay(amount: number | undefined): string {
+  return amount === undefined ? '' : grouped(amount)
+}
+
 /** The lowest annual base pay the person would take, and what they ask. */
 export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileReads }) {
-  const [floor, setFloor] = useState(stored === null ? '' : grouped(stored.floor_usd))
-  const [ask, setAsk] = useState(stored === null ? '' : grouped(stored.ask_usd))
+  const [floor, setFloor] = useState(shownPay(stored?.floor_usd))
+  const [ask, setAsk] = useState(shownPay(stored?.ask_usd))
   const part = useProfilePart(
     '/profile/pay',
     stored,
@@ -24,9 +28,9 @@ export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileR
     show,
   )
 
-  function show(section: Pay): void {
-    setFloor(grouped(section.floor_usd))
-    setAsk(grouped(section.ask_usd))
+  function show(section: Pay | null): void {
+    setFloor(shownPay(section?.floor_usd))
+    setAsk(shownPay(section?.ask_usd))
   }
 
   function sendAll(): void {

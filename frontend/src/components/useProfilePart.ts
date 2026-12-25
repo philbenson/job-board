@@ -10,14 +10,16 @@ import {
 } from '../api/profile.ts'
 import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
+import { noticeAnd } from './notices.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
 
 /**
- * The notice line's words when a section being edited was saved elsewhere. The
- * page cannot tell who saved it: the interviewer may run on another page.
+ * The notice line's words when a section being edited was saved or deleted
+ * elsewhere. The page cannot tell who did it: the interviewer may run on
+ * another page.
  */
 export const KEPT_YOURS =
-  'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
+  'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
 
 /**
  * The profile panel's reads after its first: `version` numbers the read the
@@ -36,9 +38,9 @@ type SaveShown =
 export type ProfilePart<Route extends SectionRoute> = {
   /** A save is out: every control in the part changes nothing. */
   held: boolean
-  /** False until the section is first saved, by any visit. */
+  /** Whether the section is stored: false until it is first saved, by any visit, and once it is deleted. */
   answered: boolean
-  /** The editors' notice line, which also says a section was saved elsewhere. */
+  /** The editors' notice line, which also says a section was changed elsewhere. */
   notice: string
   /** The save's line. */
   saveLine: string
@@ -48,7 +50,8 @@ export type ProfilePart<Route extends SectionRoute> = {
   refuse: (message: string) => void
   /**
    * Applies an edit, unless held; an edit makes both lines out of date, so
-   * it clears them.
+   * it clears them, but not that the section was changed elsewhere: Save would
+   * still replace that change.
    */
   edit: (apply: () => void) => void
   /**
@@ -66,10 +69,13 @@ export type ProfilePart<Route extends SectionRoute> = {
  * comes back into view.
  * `take` shows a stored section in the part's editors: the one a save
  * answers, or one a later read brings, which it takes while rendering, so a
- * part declares the state `take` sets before it calls this hook.
+ * part declares the state `take` sets before it calls this hook. A later read
+ * may bring null, for a section deleted since, and the part is then empty.
  *
  * Invariant: what the part shows after "Saved" is what the database holds
- * for its section, and at most one of its saves is in flight. So the part
+ * for its section, unless an earlier save that had no answer lands after it:
+ * the service takes the last save to arrive, and the part shows that one at
+ * the next reading. At most one of its saves is in flight, so the part
  * is held while a save is out: nothing can change what the answer will
  * replace, and Save cannot send a second body. No later read shows a section
  * older than the part's own last save: a read sent before that save answered
@@ -77,21 +83,21 @@ export type ProfilePart<Route extends SectionRoute> = {
  * sent after. A read that answers while a save is out waits for the save's
  * answer, which settles whether it is older. Nor does a read replace what the
  * person has typed: a part with unsaved edits keeps them and says the section
- * was saved elsewhere.
+ * was changed elsewhere, until its own save is stored.
  *
  * A save that had no answer may have been made, so the part reads its section
  * before it says anything of it. When that read does not find it, a later one
  * may, and the save is then said to have been made, not to be somebody else's.
  * The backend may keep a body in other words than were sent, which the part
- * cannot tell from somebody else's: that alone is still said to have been saved
- * elsewhere.
+ * cannot tell from somebody else's: that alone is still said to have been
+ * changed elsewhere.
  */
 export function useProfilePart<Route extends SectionRoute>(
   route: Route,
   stored: StoredSection<Route> | null,
   notSaved: string,
   reads: ProfileReads,
-  take: (section: StoredSection<Route>) => void,
+  take: (section: StoredSection<Route> | null) => void,
 ): ProfilePart<Route> {
   const { getToken } = useAuth()
   const [answered, setAnswered] = useState(stored !== null)
@@ -99,6 +105,9 @@ export function useProfilePart<Route extends SectionRoute>(
   const [save, setSave] = useState<SaveShown>({ kind: 'idle' })
   // Edits made since the part last took a stored section.
   const [unsaved, setUnsaved] = useState(false)
+  // Whether the section was changed elsewhere under those edits, so that a
+  // save of them would replace what the person has not seen.
+  const [overtaken, setOvertaken] = useState(false)
   const controller = useRef<AbortController | null>(null)
   // The section as the part last heard it stored, by any read or save, so a
   // read that brings it unchanged changes nothing.
@@ -115,16 +124,17 @@ export function useProfilePart<Route extends SectionRoute>(
   // A newer read of the profile, taken in render as a prop change is, so the
   // part never shows the old section beside the new version. One that comes
   // while a save is out is judged once the save has answered. After a save that
-  // was stored the read is older and dropped, so a section saved elsewhere
+  // was stored the read is older and dropped, so a section changed elsewhere
   // just after that save landed is not shown until the next read. After one
   // that failed or was refused it counts as any other.
   if (!held && reads.version !== seenVersion) {
     setSeenVersion(reads.version)
-    if (reads.version > savedAfter && stored !== null && !sameSection(stored, known)) {
+    if (reads.version > savedAfter && !sameSection(stored, known)) {
       setKnown(stored)
-      setAnswered(true)
+      setAnswered(stored !== null)
       if (lost !== null && holdsSent(stored, lost.body)) {
         setLost(null)
+        setOvertaken(false)
         // Edits made since are unsaved, and nobody else's save is under them.
         if (!lost.edited) {
           take(stored)
@@ -134,9 +144,11 @@ export function useProfilePart<Route extends SectionRoute>(
         }
       } else if (unsaved) {
         // The save's line still holds: that the last save failed, say.
-        setNotice(KEPT_YOURS)
+        setNotice('')
+        setOvertaken(true)
       } else {
         take(stored)
+        setOvertaken(false)
         // Both lines spoke of what the part showed before.
         setNotice('')
         setSave({ kind: 'idle' })
@@ -201,6 +213,7 @@ export function useProfilePart<Route extends SectionRoute>(
         setSavedAfter(reads.newestSent())
         take(section)
         setUnsaved(false)
+        setOvertaken(false)
         setAnswered(true)
         setSave({ kind: 'said', message: 'Saved' })
       }
@@ -224,7 +237,7 @@ export function useProfilePart<Route extends SectionRoute>(
   return {
     held,
     answered,
-    notice,
+    notice: overtaken ? noticeAnd(KEPT_YOURS, notice) : notice,
     saveLine: held ? 'Saving…' : save.kind === 'said' ? save.message : '',
     say: setNotice,
     refuse,

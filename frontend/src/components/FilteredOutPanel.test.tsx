@@ -24,7 +24,7 @@ const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const KEPT_YOURS =
-  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
 const SAVE_UNSURE =
   'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
@@ -439,7 +439,7 @@ describe('the words', () => {
     expect(sent(SAVE)).toEqual([{ words: ['sales', 'recruiter', 'marketing'] }])
   })
 
-  it('keeps an unsaved change over a list saved elsewhere, and says so until the list is changed', async () => {
+  it('keeps an unsaved change over a list saved elsewhere, and says so until the list is the one saved', async () => {
     const sent = service({
       [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
       [DROPPED]: [() => postings(SALES), () => postings(RUBY)],
@@ -454,7 +454,38 @@ describe('the words', () => {
     expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
     expect(sent(WORDS)).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+    await add(user, 'director')
+    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+    await add(user, 'director')
+    expect(
+      within(wordsPart()).getByText(`director is already in your list. ${KEPT_YOURS}`),
+    ).toBeVisible()
+    await user.clear(screen.getByLabelText('Add a word or phrase'))
+    await user.click(screen.getByRole('button', { name: 'Remove director' }))
     await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+    await add(user, 'recruiter')
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    // The list is the one saved, so what is changed from here replaces nothing unseen.
+    await add(user, 'director')
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+  })
+
+  it('stops saying so once the unsaved change is saved', async () => {
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [SAVE]: [() => list('sales', 'manager')],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    showPage('visible')
+    await settle()
+    await user.click(save())
+    await settle()
+
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    await add(user, 'director')
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
   })
 

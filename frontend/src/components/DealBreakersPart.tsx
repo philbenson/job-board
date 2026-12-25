@@ -32,10 +32,10 @@ export function DealBreakersPart({
     show,
   )
 
-  function show(section: DealBreakers): void {
-    setIndustries(section.industries)
-    setSizes(section.company_sizes)
-    setNoAgencies(section.no_agencies)
+  function show(section: DealBreakers | null): void {
+    setIndustries(section?.industries ?? [])
+    setSizes(section?.company_sizes ?? [])
+    setNoAgencies(section?.no_agencies ?? false)
   }
 
   return (

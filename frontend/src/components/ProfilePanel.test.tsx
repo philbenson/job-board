@@ -632,7 +632,7 @@ describe('ProfilePanel, as parts', () => {
 
 describe('ProfilePanel, after a save made elsewhere', () => {
   const KEPT_YOURS =
-    'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
+    'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
   const NOT_REFRESHED =
     'Could not load the interviewer’s latest saves. Reload the page to see them.'
   const DEAL_BREAKERS = { industries: ['Gambling'], company_sizes: [], no_agencies: true }
@@ -737,6 +737,42 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     await vi.waitFor(shows)
   })
 
+  it.each(EACH_PART.filter(({ section }) => section !== 'target_titles'))(
+    'empties $heading when a later read finds its section deleted',
+    async ({ heading, section }) => {
+      reads({ ...profileWith([]), [section]: fullProfile()[section] }, profileWith([]))
+      const { rerender } = render(<ProfilePanel saves={0} />)
+      await loaded()
+      const shown = screen.getByRole('region', { name: heading })
+      expect(within(shown).queryByText('Not answered yet.')).not.toBeInTheDocument()
+
+      rerender(<ProfilePanel saves={1} />)
+
+      expect(await within(shown).findByText('Not answered yet.')).toBeInTheDocument()
+      for (const box of within(shown).getAllByRole('textbox')) {
+        expect(box).toHaveValue('')
+      }
+      expect(within(shown).queryByRole('checkbox', { checked: true })).not.toBeInTheDocument()
+      expect(within(shown).queryByRole('list')).not.toBeInTheDocument()
+      expect(lines(heading)).toEqual(['', ''])
+    },
+  )
+
+  it('keeps unsaved edits over a section deleted elsewhere, says so, and no longer calls it answered', async () => {
+    reads({ ...profileWith([]), own_rules: fullProfile().own_rules }, profileWith([]))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    const rules = part('Your own rules')
+    await user.type(rules.getByRole('textbox', { name: 'Add a rule' }), 'No travel{Enter}')
+
+    rerender(<ProfilePanel saves={1} />)
+
+    expect(await rules.findByText('Not answered yet.')).toBeInTheDocument()
+    expect(lines('Your own rules')).toEqual([KEPT_YOURS, ''])
+    expect(listed('Your own rules', 'Your rules')).toEqual(['No on-call rota', 'No travel'])
+  })
+
   it("keeps a part's unsaved edits over the interviewer's save, says so, and saves the person's version", async () => {
     const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
     const fetchMock = read.fetchMock
@@ -756,6 +792,43 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
     expect(await part('Target titles').findByText(SAVED)).toBe(saveLine('Target titles'))
     expect(sentTitles(fetchMock)).toEqual(['Designer', 'Writer'])
+  })
+
+  it('goes on saying so under every later edit and read, until the save is stored', async () => {
+    const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    await addTitle(user, 'Writer')
+    rerender(<ProfilePanel saves={1} />)
+    expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
+
+    await addTitle(user, 'Editor')
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+    rerender(<ProfilePanel saves={2} />)
+    await vi.waitFor(() => {
+      expect(read.count()).toBe(3)
+    })
+    await addTitle(user, 'Writer')
+    expect(lines('Target titles')).toEqual([`Writer is already in your list. ${KEPT_YOURS}`, ''])
+    await user.clear(screen.getByRole('textbox', { name: 'Add a target title' }))
+
+    read.fetchMock.mockImplementation((url: string) =>
+      url === '/api/profile'
+        ? answer(200, profileWith(['Designer', 'Analyst']))
+        : Promise.resolve(new Response('down', { status: 500 })),
+    )
+    const save = part('Target titles').getByRole('button', { name: 'Save target titles' })
+    await user.click(save)
+    expect(await part('Target titles').findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, NOT_SAVED])
+
+    read.fetchMock.mockImplementation(() => answer(200, profileWith(['Designer', 'Writer', 'Editor'])))
+    await user.click(save)
+    expect(await part('Target titles').findByText(SAVED)).toBeInTheDocument()
+    expect(lines('Target titles')).toEqual(['', SAVED])
+    await user.click(part('Target titles').getByRole('button', { name: 'Remove Editor' }))
+    expect(lines('Target titles')).toEqual(['', ''])
   })
 
   it('says nothing to a part with unsaved edits whose section the interviewer left alone', async () => {

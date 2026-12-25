@@ -10,6 +10,7 @@ import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import type { RefusedAt } from '../api/profile.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { isLost, lookedUp } from './lostSave.ts'
+import { noticeAnd } from './notices.ts'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
@@ -26,7 +27,7 @@ const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const KEPT_YOURS =
-  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
@@ -36,14 +37,15 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  *
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
- * the last answer off the page. After a save the list shown is the one stored.
- * A save that had no answer may have been made, so the words are read before
- * anything is said of it.
+ * the last answer off the page. After a save the list shown is the one stored,
+ * unless an earlier save that had no answer lands after it, and the next reading
+ * then shows that one. A save that had no answer may have been made, so the
+ * words are read before anything is said of it.
  *
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
  * otherwise save its old list over the new. An unsaved edit is kept, and the
- * page says so. Two pages in view at once, or a save pressed before this read
+ * page says so until the edit is saved or undone to the stored list. Two pages in view at once, or a save pressed before this read
  * has answered, can still replace a newer list, since the service takes the
  * last save without asking what it replaces.
  *
@@ -68,6 +70,9 @@ export function FilterWords() {
   // The list as last read or saved, to tell an unsaved edit by; null before
   // the first read.
   const [stored, setStored] = useState<readonly string[] | null>(null)
+  // Whether that list was changed elsewhere under an unsaved edit, so that a
+  // save would replace words the person has not seen.
+  const [overtaken, setOvertaken] = useState(false)
   // A list read and not yet taken.
   const [found, setFound] = useState<string[] | null>(null)
   const reading = useRef<AbortController | null>(null)
@@ -85,7 +90,8 @@ export function FilterWords() {
     if (stored === null || !sameWords(found, stored)) {
       const unsaved = stored !== null && !sameWords(words, stored) && !sameWords(words, found)
       setStored(found)
-      setNotice(unsaved ? KEPT_YOURS : '')
+      setNotice('')
+      setOvertaken(unsaved)
       // A check compares with the stored list, so its answer is out of date
       // either way. Any other line under an unsaved edit, that its save
       // failed say, still holds.
@@ -228,6 +234,7 @@ export function FilterWords() {
       setFound(null)
       setStored(saved.words)
       setWords(saved.words)
+      setOvertaken(false)
       setSaid(SAVED)
     }
   }
@@ -267,6 +274,9 @@ export function FilterWords() {
               items={words}
               onChange={(next) => {
                 setWords(next)
+                if (stored !== null && sameWords(next, stored)) {
+                  setOvertaken(false)
+                }
                 setNotice('')
                 setSaid('')
                 setPreview(null)
@@ -283,7 +293,7 @@ export function FilterWords() {
               emptyText="No words yet, so no title is ruled out by one."
             />
           </UnaddedContext>
-          <p role="status">{notice}</p>
+          <p role="status">{overtaken ? noticeAnd(KEPT_YOURS, notice) : notice}</p>
           {/* Named for the list, after the word each shows, as a profile part's Save is. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
             Check <span className="visually-hidden">words</span>

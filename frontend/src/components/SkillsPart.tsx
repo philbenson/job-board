@@ -30,7 +30,7 @@ export function SkillsPart({
     'Could not save your skills; your changes are still here',
     reads,
     (section) => {
-      setSkills(section.skills)
+      setSkills(section?.skills ?? [])
     },
   )
 

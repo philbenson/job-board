@@ -38,9 +38,9 @@ export function CompaniesPart({ stored, reads }: { stored: Companies | null; rea
     show,
   )
 
-  function show(section: Companies): void {
-    setWatch(section.watch)
-    setApplied(section.applied)
+  function show(section: Companies | null): void {
+    setWatch(section?.watch ?? [])
+    setApplied(section?.applied ?? [])
   }
 
   return (

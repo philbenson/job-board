@@ -13,7 +13,9 @@ export function TargetTitlesPart({ stored, reads }: { stored: string[]; reads: P
     stored,
     'Could not save your target titles; your changes are still here',
     reads,
-    setTitles,
+    (section) => {
+      setTitles(section ?? [])
+    },
   )
 
   return (

@@ -44,12 +44,12 @@ export function PlacesPart({ stored, reads }: { stored: Places | null; reads: Pr
     show,
   )
 
-  function show(section: Places): void {
-    setRemoteOk(section.remote_ok)
-    setOffices(section.offices)
-    setStates(section.states)
-    setWillRelocate(section.will_relocate)
-    setRelocateFor(section.relocate_for)
+  function show(section: Places | null): void {
+    setRemoteOk(section?.remote_ok ?? false)
+    setOffices(section?.offices ?? [])
+    setStates(section?.states ?? [])
+    setWillRelocate(section?.will_relocate ?? false)
+    setRelocateFor(section?.relocate_for ?? [])
   }
 
   return (

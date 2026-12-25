@@ -21,7 +21,7 @@ export function OwnRulesPart({
     'Could not save your own rules; your changes are still here',
     reads,
     (section) => {
-      setRules(section.rules)
+      setRules(section?.rules ?? [])
     },
   )
 
