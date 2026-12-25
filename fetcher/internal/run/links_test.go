@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/store"
@@ -17,21 +18,8 @@ import (
 // removed one was removed as soon as it was pasted.
 func (h *harness) paste(t *testing.T, board string, minutesAgo int, removed bool) {
 	t.Helper()
-	ctx := context.Background()
-	if _, err := h.conn.Exec(ctx, `
-		INSERT INTO people (clerk_user_id) VALUES ('user_links') ON CONFLICT DO NOTHING`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.conn.Exec(ctx, `
-		INSERT INTO pasted_links (person_id, source, board, external_id, pasted_at, removed_at)
-		SELECT id, 'greenhouse', $1, '1001', now() - make_interval(mins => $2), CASE WHEN $3 THEN now() - make_interval(mins => $2) END
-		FROM people WHERE clerk_user_id = 'user_links'`, board, minutesAgo, removed); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := h.conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
-			t.Error(err)
-		}
+	testdb.Paste(t, h.conn, testdb.Link{
+		Source: greenhouse.Source, Board: board, Pasted: time.Now().Add(-time.Duration(minutesAgo) * time.Minute), Removed: removed,
 	})
 }
 

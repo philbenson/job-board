@@ -6,44 +6,20 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
-// links adds pasted links as the backend does, all one person's, gone with
-// them when the test ends.
-type links struct {
-	s      *Store
-	person int64
-}
-
-func newLinks(t *testing.T, s *Store) links {
-	t.Helper()
-	ctx := context.Background()
-	l := links{s: s}
-	if err := s.conn.QueryRow(ctx,
-		"INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id").Scan(&l.person); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := s.conn.Exec(ctx, "DELETE FROM people WHERE id = $1", l.person); err != nil {
-			t.Error(err)
-		}
-	})
-	return l
-}
+// links adds what a person's links leave behind: the links themselves, the
+// record that a board was read, and the record that its person left.
+type links struct{ s *Store }
 
 // paste adds one link, pasted this many hours after a fixed moment.
 func (l links) paste(t *testing.T, source, board, externalID string, hour int, removed bool) {
 	t.Helper()
-	pasted := time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC)
-	var removedAt *time.Time
-	if removed {
-		removedAt = &pasted
-	}
-	if _, err := l.s.conn.Exec(context.Background(), `
-		INSERT INTO pasted_links (person_id, source, board, external_id, pasted_at, removed_at)
-		VALUES ($1, $2, $3, $4, $5, $6)`, l.person, source, board, externalID, pasted, removedAt); err != nil {
-		t.Fatal(err)
-	}
+	testdb.Paste(t, l.s.conn, testdb.Link{
+		Source: source, Board: board, ExternalID: externalID, Pasted: time.Date(2026, 10, 1, hour, 0, 0, 0, time.UTC), Removed: removed,
+	})
 }
 
 // attempt records a fetch of a board, this many hours after the moment paste
@@ -90,7 +66,7 @@ func (l links) leaveAt(t *testing.T, source, board string, at time.Time) {
 
 func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachTheOneTriedLongestAgoFirst(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	l.attempt(t, "greenhouse", "larkspur", 1, Succeeded)
 	l.attempt(t, "greenhouse", "larkspur", 9, Succeeded)
 	l.attempt(t, "greenhouse", "ottermere", 8, Failed)  // an attempt, whatever came of it
@@ -118,7 +94,7 @@ func TestLinkedBoardsAreTheLiveLinksBoardsOnceEachTheOneTriedLongestAgoFirst(t *
 
 func TestLeftBoardsAreThoseOnlyRemovedLinksNameWithPostingsStillOpen(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	for _, board := range []string{"left", "still-named", "never-linked"} {
 		write(t, s, board, sample("1", "Data Engineer"))
 	}
@@ -144,7 +120,7 @@ func TestLeftBoardsAreThoseOnlyRemovedLinksNameWithPostingsStillOpen(t *testing.
 
 func TestABoardReadMoreThanADayAfterItsLastLinkWentIsNotLeftAndStaysOpen(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	boards := []string{"read-within-a-day", "only-failed-since", "read-between-two-links", "other-source-read", "read-since", "empty-since"}
 	for _, board := range boards {
 		write(t, s, board, sample("1", "Data Engineer"))
@@ -179,7 +155,7 @@ func TestABoardReadMoreThanADayAfterItsLastLinkWentIsNotLeftAndStaysOpen(t *test
 
 func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s) // someone else, who is still there
+	l := links{s} // the links it pastes are someone else's, who is still there
 	for _, board := range []string{
 		"theirs-alone", "still-linked", "read-since", "link-went-later", "person-went-later",
 		"read-since-both", "never-linked",
@@ -225,7 +201,7 @@ func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *test
 // the person whose link named it has gone, and after midnight.
 func TestAReadingUnderWayAsAPersonLeavesLateInTheEveningDoesNotKeepTheirBoardOpen(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	write(t, s, "left-late", sample("1", "Data Engineer"))
 	left := time.Date(2026, 10, 1, 23, 59, 0, 0, time.UTC)
 	l.leaveAt(t, "greenhouse", "left-late", left)
@@ -238,7 +214,7 @@ func TestAReadingUnderWayAsAPersonLeavesLateInTheEveningDoesNotKeepTheirBoardOpe
 
 func TestCloseLeftBoardClosesItsOpenPostingsAndNoOthers(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	write(t, s, "left", sample("1", "Data Engineer"), sample("2", "Designer"))
 	write(t, s, "left", sample("1", "Data Engineer"))
 	write(t, s, "ottermere", sample("1", "Data Engineer"))
@@ -260,7 +236,7 @@ func TestCloseLeftBoardClosesItsOpenPostingsAndNoOthers(t *testing.T) {
 
 func TestCloseLeftBoardClosesNothingOnceALiveLinkNamesItOrWhenNoneEverDid(t *testing.T) {
 	s := open(t)
-	l := newLinks(t, s)
+	l := links{s}
 	for _, board := range []string{"pasted-again", "never-linked"} {
 		write(t, s, board, sample("1", "Data Engineer"))
 	}

@@ -66,10 +66,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
+	conn := testdb.Connect(t)
 	h := &harness{feeds: feeds{}, log: &bytes.Buffer{}, conn: conn}
 	server := httptest.NewServer(h.feeds)
 	h.client = greenhouse.Client{BaseURL: server.URL}
@@ -79,11 +76,8 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() {
 		server.Close()
-		if _, err := conn.Exec(ctx, "TRUNCATE postings, fetch_runs CASCADE"); err != nil {
-			t.Error(err)
-		}
+		testdb.EmptyTables(t, conn)
 		_ = s.Close(ctx)
-		_ = conn.Close(ctx)
 	})
 	return h
 }

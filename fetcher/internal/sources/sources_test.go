@@ -6,8 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
@@ -37,11 +35,7 @@ var quoted = regexp.MustCompile(`'([^']+)'`)
 // removed. The other way round is allowed: no link can name Jobicy.
 func TestEverySourceALinkMayNameIsOneTheFetcherReads(t *testing.T) {
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	var check string // as the server words it: CHECK ((source = ANY (ARRAY['greenhouse'::text, ...])))
 	if err := conn.QueryRow(ctx, `
 		SELECT pg_get_constraintdef(oid) FROM pg_constraint

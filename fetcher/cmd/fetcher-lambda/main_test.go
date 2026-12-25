@@ -97,15 +97,11 @@ func holding(value string) func() (string, error) {
 }
 
 // recorded is each attempt in fetch_runs as "board outcome failure", in order.
-// The tables are emptied when the test ends.
+// It empties the tables once it has read them.
 func recorded(t *testing.T) []string {
 	t.Helper()
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	rows, err := conn.Query(ctx, "SELECT concat_ws(' ', board, outcome, failure) FROM fetch_runs ORDER BY id")
 	if err != nil {
 		t.Fatal(err)
@@ -114,9 +110,7 @@ func recorded(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(ctx, "TRUNCATE postings, fetch_runs CASCADE"); err != nil {
-		t.Fatal(err)
-	}
+	testdb.EmptyTables(t, conn)
 	return runs
 }
 
@@ -154,36 +148,8 @@ func TestFetchesTheBoardsOfEverySource(t *testing.T) {
 	}
 }
 
-// paste adds one person's live link to a posting on this board, and takes the
-// person away when the test ends.
-func paste(t *testing.T, source, board string) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `
-		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
-		INSERT INTO pasted_links (person_id, source, board, external_id)
-		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		conn, err := pgx.Connect(ctx, testdb.URL())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close(ctx)
-		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
-			t.Error(err)
-		}
-	})
-}
-
 func TestFetchesTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
-	paste(t, "lever", "quillfeather")
+	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "lever", Board: "quillfeather"})
 	s := schedule(t, "ottermere", holding(encryptedDatabaseURL(t)))
 	if err := s.handle(context.Background()); err != nil {
 		t.Fatalf("%v; log:\n%s", err, &s.logs)
