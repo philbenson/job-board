@@ -43,10 +43,15 @@ PRIVATE_NAME_WORDS = 3
 BINARY_SNIFF_BYTES = 8192  # git's own heuristic: a NUL in the first 8 KB marks a binary file
 MASK = "***"
 
+# Letters, digits and the underscore, and an accent that is a character of its
+# own after its letter, which \w does not hold. Nor does \w hold the vowel signs
+# of Hindi, Thai and other scripts, so a name in one of those is read in part.
+_LETTER = r"\w\u0300-\u036f"
 EMAIL = re.compile(
-    r"(?<![A-Za-z0-9._%+-])"
-    r"(?P<local>[A-Za-z0-9._%+-]+)@"
-    r"(?P<domain>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})"
+    rf"(?<![{_LETTER}.%+-])"
+    rf"(?P<local>[{_LETTER}.%+-]+)@"
+    rf"(?P<domain>[{_LETTER}-]+(?:\.[{_LETTER}-]+)*"
+    r"\.(?:[xX][nN]--[A-Za-z0-9-]+|[^\W\d_]{2,}))"  # xn-- begins an ending written in ASCII
     r"(?![A-Za-z0-9-])"
 )
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
@@ -60,10 +65,18 @@ ALLOWED_EMAIL_ADDRESSES = frozenset({"noreply@github.com", "git@github.com"})
 # so runs such as 100-200-3000 are not numbers.
 _BEFORE = r"(?<![\w+])(?<!\d\.)"
 _AFTER = r"(?![\w])(?!\.\d)"
+# Word processors and web pages write a number with no-break and other
+# typographic spaces and dashes. None of these characters ends a line.
+_SEPARATOR = (
+    r"[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"  # spaces
+    r"\u2010-\u2015\u2212\uff0d./-]"  # dashes, the dot and the slash
+)
 PHONE = re.compile(
     _BEFORE
     + r"(?:"
-    + r"(?:\+1[ .-]?)?(?:\([2-9]\d\d\) ?|[2-9]\d\d[ .-])[2-9]\d\d[ .-]\d{4}"  # North American
+    # North American
+    + rf"(?:\+1{_SEPARATOR}?)?(?:\([2-9]\d\d\){_SEPARATOR}?|[2-9]\d\d{_SEPARATOR})"
+    + rf"[2-9]\d\d{_SEPARATOR}\d{{4}}"
     + r"|\+\d{10,15}"  # international, digits only
     + r")"
     + _AFTER
@@ -73,8 +86,11 @@ FICTIONAL_LINES = range(100, 200)  # 555-0100 to 555-0199 are reserved for ficti
 
 _WORD = re.compile(r"[A-Za-z0-9]+")
 _LINE = re.compile(r"[^\n]+")
-# git commit --verbose puts the diff below this line
-SCISSORS = "------------------------ >8 ------------------------"
+# git commit --verbose puts this line in the editor, above the diff, and leaves
+# it and everything below out of the commit. A note in the person's own language
+# follows it, so any comment line there counts as the note. The scissors line
+# alone is not enough, since a person may have typed or pasted it.
+VERBOSE_CUT = "# ------------------------ >8 ------------------------\n# "
 
 
 @dataclass(frozen=True)
@@ -134,6 +150,11 @@ def _name_matches_in_line(
 
 
 def _email_allowed(local: str, domain: str) -> bool:
+    # EMAIL reads a domain on through other alphabets and the underscore, so a
+    # private host with such a character after it can run on into an allowed one.
+    # Asked before lower(), which turns some characters into ASCII letters.
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", domain):
+        return False
     domain = domain.lower()
     if f"{local.lower()}@{domain}" in ALLOWED_EMAIL_ADDRESSES:
         return True
@@ -145,7 +166,11 @@ def _email_allowed(local: str, domain: str) -> bool:
 
 
 def _email_matches(text: str) -> Iterator[Match]:
-    for email in EMAIL.finditer(text):
+    position = 0
+    while email := EMAIL.search(text, position):
+        # A domain can also be the name before a second @, and finditer() would
+        # step over the address that starts there.
+        position = email.start("domain")
         local, domain = email.group("local"), email.group("domain")
         if not _email_allowed(local, domain):
             yield Match(
@@ -303,27 +328,28 @@ def check_tracked(tally: Tally) -> Iterator[Finding]:
         yield from _scan_file(path, content, tally)
 
 
-def message_text(raw: str) -> str:
-    """A commit message up to the scissors line, comment lines included.
+def message_text(raw: str, edited: bool) -> str:
+    """The part of a commit message to scan, comment lines included.
 
-    git strips lines starting with # only when it opens an editor; for
-    ``git commit -m`` and ``-F`` it keeps them, so they are scanned too.
+    git strips lines starting with # and cuts the diff of ``--verbose`` only when
+    it opened an editor. For ``git commit -m`` and ``-F`` it keeps every line, so
+    pass ``edited`` as False and nothing is left out.
     """
-    lines = []
-    for line in raw.splitlines():
-        if line.startswith("#") and line[1:].strip() == SCISSORS:
-            break
-        lines.append(line)
-    return "\n".join(lines)
+    if not edited:
+        return raw
+    kept, _, _ = ("\n" + raw).partition("\n" + VERBOSE_CUT)
+    return kept[1:]
 
 
 def check_message(path: str, tally: Tally) -> Iterator[Finding]:
     try:
-        raw = Path(path).read_text(encoding="utf-8", errors="replace")
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
     except OSError as error:
         raise UsageError(f"cannot read the message file: {error.strerror}") from error
     tally.commits += 1
-    yield from scan_text(message_text(raw), "commit message")
+    # git gives its commit hooks this value when it opens no editor
+    edited = os.environ.get("GIT_EDITOR") != ":"
+    yield from scan_text(message_text(raw, edited), "commit message")
 
 
 def _commit_exists(repository: Path, revision: str) -> bool:
@@ -454,8 +480,16 @@ def _check_commits(repository: Path, revisions: list[str], tally: Tally) -> Iter
 
 
 def check_history(tally: Tally) -> Iterator[Finding]:
-    """Every commit reachable from HEAD: messages, identities, and every path and file version."""
+    """Every commit reachable from HEAD: messages, identities, and every path and file version.
+
+    A shallow copy is refused: its missing commits would pass unread.
+    """
     repository = _top_level()
+    if _git(repository, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise UsageError(
+            "this copy holds only part of the history; "
+            "run `git fetch --unshallow` for the rest, then run the check again"
+        )
     if not _commit_exists(repository, "HEAD"):
         return
     yield from _check_commits(repository, ["HEAD"], tally)
