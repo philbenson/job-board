@@ -228,6 +228,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 - a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped". That is on purpose: a stricter check would refuse honest lines too, which was judged worse;
 - a name in small letters that it does not know;
 - a line that joins two true things into a false one;
+- a line made from half a sentence, where the "helped" or the "not" stands in the other half. In the text of a PDF a sentence often runs over several lines, and the model may name only one of them. The page looks for the rest of the sentence, and shows it with the line that was named;
 - a resume that leaves out something that matters.
 
 So the page asks the person to read each line against their own before they send it. They can change the text, and go back to what was written. Their own changes are not checked.

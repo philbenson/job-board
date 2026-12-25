@@ -21,7 +21,8 @@ for one doubt that ``said_of.py`` lets by on purpose.
 through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
 stronger; a claim held back that is made outright beside a "supported" of something else; a
 name written in small letters that no list here has; two true facts of the source joined into a
-false one, or its number given to something it does not count; and what else a line leaves out.
+false one, or its number given to something it does not count; a "helped" or a "not" that
+stands in the half of a sentence on a line that is not named; and what else a line leaves out.
 Only the person can tell those, which is why the page asks them to read each line against their
 own.
 ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.

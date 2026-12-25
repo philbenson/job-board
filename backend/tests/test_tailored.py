@@ -107,6 +107,22 @@ def test_a_line_that_is_refused_gives_way_to_the_persons_own_words_and_is_counte
     assert counts(written) == (1, 0, 0)
 
 
+def test_a_line_is_shown_with_the_whole_sentence_it_came_from() -> None:
+    half = {"text": "Scheduling service in Go.", "rests_on": [6]}
+
+    assert shown(of(half)) == [(half["text"], [5, 6], False)]
+    assert shown(of(KEPT)) == [(KEPT["text"], [7], False)]
+
+
+def test_a_sentence_of_the_persons_own_stands_whole_in_the_place_of_a_refused_line() -> None:
+    refused = {"text": "Harbour scheduling service in Rust.", "rests_on": [6]}
+
+    written = of(refused, refused)
+
+    assert shown(written) == [("\n".join(OWN[4:6]), [5, 6], True)]
+    assert counts(written) == (2, 0, 0)
+
+
 def test_a_line_that_names_more_lines_than_anyone_would_read_gives_way_to_them_all() -> None:
     written = of({"text": "Kept the tide tables.", "rests_on": [9, 4, 8, 7]})
 
@@ -220,7 +236,7 @@ def test_what_runs_past_the_most_is_left_out_and_counted() -> None:
 
 
 def test_all_of_one_is_never_longer_than_a_resume_may_be_so_what_is_shown_can_be_saved() -> None:
-    heading, sentence = "h" * 99, "x" * 990
+    heading, sentence = "h" * 99, "x" * 989 + "."
     own = own_lines(checked_resume_text("\n".join([heading, *[sentence] * 15])))
     refused = {"heading": heading, "lines": [{"text": "Rust", "rests_on": [2, 3, 4]}]}
     wide = {"heading": heading, "lines": [{"text": sentence, "rests_on": [2]}]}

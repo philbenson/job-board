@@ -1995,7 +1995,7 @@ export interface components {
             text: string;
             /**
              * Rests On
-             * @description The numbers of their lines, from 1, in order.
+             * @description The numbers of their lines, from 1, in order: those it was written from, and the rest of a sentence that runs over several.
              */
             rests_on: number[];
             /**

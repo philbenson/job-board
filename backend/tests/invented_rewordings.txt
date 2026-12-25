@@ -123,6 +123,10 @@
 110 Five years in payments and two years in logistics, with four junior backend engineers and six clerks
 111 Speaks Portuguese fluently; patent pending on a tide gauge
 112 Winner of two awards and of a scholarship
+113 \u2022 Helped the platform team, over two years, with the plans to
+114 design and build the payments service in Go
+115 \u2022 Not yet used in production: Rust,
+116 Pulumi and Terraform
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -580,6 +584,8 @@
 10 | limit | Moved 14 regions to Kubernetes with no downtime.
 8 | limit | Led eight teams of engineers that rebuilt the harbour scheduling service in Go.
 109 | limit | Swift: 2 years, Dart: 6 years
+114 | limit | Designed and built the payments service in Go
+116 | limit | Pulumi and Terraform
 
 == A resume in English that is titles and skills alone
 1 Software Engineer
