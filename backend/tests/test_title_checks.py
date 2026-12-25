@@ -238,6 +238,49 @@ def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() ->
     assert drop(person, "Sales Platform Lead, Java") == Drop("language", "Java")
 
 
+WITH_A_TEAM_OR_A_PLACE = (
+    "Account Executive, Sales",
+    "Partner Manager - EMEA",
+    "Senior Sales Lead (Remote)",
+    "Manager, Customer Success",
+    "VP, Engineering",
+)
+
+
+@pytest.mark.parametrize("wanted", WITH_A_TEAM_OR_A_PLACE)
+def test_a_posting_whose_whole_title_they_added_is_let_back(wanted: str) -> None:
+    person = seeker("account", "partner", "sales", "manager", "vp", nearby=(wanted,))
+
+    assert drop(person, wanted) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Account Executive, EMEA",
+        "Partner Manager - APAC",
+        "Manager, Client Services",
+        "Account Manager",
+        "VP, Sales",
+    ],
+)
+def test_a_title_added_with_a_team_or_a_place_still_needs_them(title: str) -> None:
+    person = seeker(
+        *("account", "partner", "sales", "manager", "vp"), nearby=WITH_A_TEAM_OR_A_PLACE
+    )
+
+    assert drop(person, title) is not None
+
+
+def test_a_remark_typed_beside_a_title_is_needed_only_by_a_role_of_one_word() -> None:
+    person = seeker("sales", nearby=("Senior Sales Lead (Remote)", "Engineer (Backend)"))
+
+    assert drop(person, "Senior Sales Lead") is None
+
+    assert drop(person, "Backend Sales Engineer") is None
+    assert drop(person, "Sales Engineer") == Drop("word", "sales")
+
+
 @pytest.mark.parametrize("skills", [None, (), ("React", "PostgreSQL", "C", "Go to market")])
 def test_languages_wait_for_skills_that_name_one(skills: tuple[str, ...] | None) -> None:
     assert drop(seeker(skills=skills), "Java Engineer") is None

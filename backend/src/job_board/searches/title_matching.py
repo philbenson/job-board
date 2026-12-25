@@ -84,11 +84,11 @@ _LEVELS = frozenset(
 # Words that say it only in front of a role or after it: "Associate Account
 # Manager" has a level, "Operations Associate" and "Chief of Staff" have none.
 _LEVELS_AT_AN_END = frozenset({"staff", "principal", "lead", "associate", "distinguished"})
-_SMALL_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "the", "to", "with"})
+SMALL_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "the", "to", "with"})
 
 
 # One never closed runs to the end.
-_REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
+REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
 _BETWEEN_TITLES = re.compile(r"[/|;]|\bor\b", re.IGNORECASE)
 
 
@@ -109,7 +109,7 @@ def _without_levels(title: str) -> frozenset[str]:
     beside = whole[len(role) :]
     if whole[: len(role)] == role and set(beside) <= _LEVELS | _LEVELS_AT_AN_END:
         whole = role  # "Software Engineer, Staff"
-    named = [word for word in whole if word not in _LEVELS | _SMALL_WORDS]
+    named = [word for word in whole if word not in _LEVELS | SMALL_WORDS]
     while len(named) > 1 and named[0] in _LEVELS_AT_AN_END:
         named.pop(0)
     return frozenset(named or whole)
@@ -117,7 +117,7 @@ def _without_levels(title: str) -> frozenset[str]:
 
 def _titles_in(typed: str) -> list[str]:
     """Each title in what a person typed as one."""
-    without_remarks = _REMARK.sub(" ", typed)
+    without_remarks = REMARK.sub(" ", typed)
     parts = _BETWEEN_TITLES.split(without_remarks if words(without_remarks) else typed)
     # "Mid / Senior Data Analyst" is one title: its first part alone would find every "Mid".
     named = [part for part in parts if not set(_spelled(part)) <= _LEVELS | _LEVELS_AT_AN_END]
