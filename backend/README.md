@@ -18,7 +18,7 @@ It serves on port 8000, and describes every route at `http://127.0.0.1:8000/docs
 
 ## Settings
 
-Settings come from the environment, or from `.env` in the folder a command runs in. `backend/.env.example` holds them all, with where to find each value: copy it to `.env`, which git ignores.
+Settings come from the environment, or from `.env` in the folder a command runs in. `backend/.env.example` holds those of the service and of the evaluation, with where to find each value: copy it to `.env`, which git ignores.
 
 **The service needs these five.** It refuses to start without one, or with one that is malformed, and names it, never its value.
 
