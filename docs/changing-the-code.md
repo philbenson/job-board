@@ -20,7 +20,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named in `updates.py`, in the table's check constraint, which needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
-**`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory.
+**`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
 **`duplicates.py`.** It says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). `lead_search.py` puts starred leads first in each order, and marking a job leaves its star, so an undone mark brings the lead back starred. A query that picks postings to rate or show goes through this module. One dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards.
 
@@ -74,11 +74,11 @@ Nothing notices when the third or the fifth is missing.
 
 This is also for a new route that writes (step 4) and a new panel for signed-in people (step 5).
 
-`DELETE /me` deletes the resume's file, then the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
+`DELETE /me` deletes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
 
 1. **The table** references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one.
 2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
-3. **A new kind of file** is deleted by name in `deletion.py`. Nothing notices data kept outside the database.
+3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion.py`. Nothing there is today, and nothing notices when it is missing.
 4. **A new route that writes** can find the person gone, and answers 409. `late_writes.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
 5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew.
 

@@ -9,15 +9,13 @@ The web service runs from one container image. It serves the web app at `/` and 
 | The web app and the API | a web service on Render |
 | The database | PostgreSQL 18 on Render, in the same region |
 | Sign-in | [Clerk](https://clerk.com/), which keeps the accounts |
-| Resumes | a bucket in any store that speaks Amazon S3's protocol, such as Cloudflare R2 or Amazon S3 itself |
 
 This does not start the fetcher or scoring, so no lead appears until you set those up too. Each is a command meant for a schedule, and [the scheduled functions](../infra/README.md) puts both on AWS once this is running. The database accepts encrypted connections from outside Render so that they can reach it.
 
 ## Before you start
 
 1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite the others once the service runs, since you have to send them its address.
-2. **The bucket**, kept private, with an access key allowed to write and delete objects in that bucket and nothing else. Leave its setting for keeping old versions off, or [a deletion cannot reach them](personal-data.md#what-a-deletion-does-not-reach). To run without resume upload, skip this.
-3. **The encryption key.** Make it on your own machine:
+2. **The encryption key.** Make it on your own machine:
 
    ```sh
    python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'
@@ -43,12 +41,8 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
    | `CLERK_JWT_KEY` | Clerk's JWT public key, on its lines as copied, without quotes |
    | `CLERK_AUTHORIZED_PARTIES` | the service's own address, `https://<name>.onrender.com` |
    | `MODEL_KEY_ENCRYPTION_KEY` | the key you made above |
-   | the five `S3_` values | the bucket's address, region, name and access key, as under [Settings](../backend/README.md#settings), or leave all five empty |
 
-   Two things about this form have not been seen on a real account:
-
-   - Whether it accepts empty `S3_` values. If it refuses them, type anything into all five and let the first deploy fail. Then delete the five on the service's Environment page and deploy again.
-   - Whether it keeps the line breaks in `CLERK_JWT_KEY`. If the service will not start and its log names `CLERK_JWT_KEY`, paste the key again on that page and deploy again.
+   One thing about this form has not been seen on a real account: whether it keeps the line breaks in `CLERK_JWT_KEY`. If the service will not start and its log names `CLERK_JWT_KEY`, paste the key again on the service's Environment page and deploy again.
 
 4. Deploy. Render builds the image, runs `alembic upgrade head` against the new database, starts the service, and sends it visitors once `/api/health` answers.
 5. Look at the address Render gave the service. If it added something to the name, put the real address in `CLERK_AUTHORIZED_PARTIES` and deploy again. While the two differ, the pages load but the service refuses everyone who signs in.
@@ -73,6 +67,8 @@ The first thing they need is an API key of their own from Anthropic, OpenAI or G
 **A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. One that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
 
 If you run the scheduled functions on AWS, a migration must suit them too. They use the same database and change only when their own workflow is run. So remove or rename a column, change its type or make it required only after the web service and the functions have both been deployed without needing the old form.
+
+**If your deployment has a bucket for resumes**, from when the service kept their files, empty it and delete it once this version is up and you are sure you will not go back to an earlier one, which needs the bucket and its settings. This version never reads it, and [a deletion does not reach it](personal-data.md#what-a-deletion-does-not-reach). Then turn off its access key, and remove the five `S3_` settings on the Environment page. The database still has the column that named each file, `object_key` in `resumes`: this version neither reads nor writes it, and a later one drops it.
 
 **A value changed** in `render.yaml` is applied on the next push. The ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages.
 
@@ -106,4 +102,4 @@ These are Render's prices as read on December 18, 2026, for the plans in `render
 | 5 GB of database storage, at $0.30 each | $1.50 |
 | **Total** | **$14.50** |
 
-Render also has a free web service and a free database. The first sleeps after fifteen quiet minutes, and the second expires after thirty days, so neither suits this. Clerk and the bucket are billed by their own providers, [the scheduled functions](../infra/README.md#what-it-costs) by AWS, and each person's use of a model goes to their own key.
+Render also has a free web service and a free database. The first sleeps after fifteen quiet minutes, and the second expires after thirty days, so neither suits this. Clerk bills for itself, [the scheduled functions](../infra/README.md#what-it-costs) by AWS, and each person's use of a model goes to their own key.

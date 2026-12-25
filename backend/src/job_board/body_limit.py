@@ -13,7 +13,8 @@ connection for as long as they like.
 
 The one exception is a method and path in ``READS_ITS_OWN_BODY``: its route
 takes a body larger than this cap, so it is passed through unread, and the
-route checks the sign-in before it reads a byte and caps the body itself.
+route checks the sign-in before it reads a byte, and caps the body and the time
+it may take itself.
 
 Render's documentation, read on 2026-12-24, gives no limit on a request's body,
 so this is the cap.

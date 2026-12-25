@@ -31,13 +31,13 @@ GIVES_UP = {
     [
         pytest.param("SELECT 1 / 0, :word", "SQLSTATE 22012", id="a parameter"),
         pytest.param(
-            "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text) "
-            "SELECT id, 'key', 1, 'no-such-state', :word FROM people",
+            "INSERT INTO resumes (person_id, size_bytes, text_state, text) "
+            "SELECT id, 1, 'no-such-state', :word FROM people",
             "SQLSTATE 23514, table resumes, constraint ck_resumes_text_state",
             id="a broken check",
         ),
         pytest.param(
-            "INSERT INTO resumes (person_id, object_key) SELECT id, :word FROM people",
+            "INSERT INTO resumes (person_id, text) SELECT id, :word FROM people",
             "SQLSTATE 23502, table resumes, column size_bytes",
             id="a missing value",
         ),

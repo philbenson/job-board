@@ -90,9 +90,6 @@ async def test_a_failure_leaks_nothing_about_why(
         assert leak not in response.text
     assert [
         record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING
-    ] == [
-        "resume storage is not set up: the resume routes answer 503",  # logged at start
-        "database health check failed: OperationalError",
-    ]
+    ] == ["database health check failed: OperationalError"]
     for leak in ("127.0.0.1", str(closed_port), "s3cret", "postgresql"):
         assert leak not in caplog.text

@@ -384,3 +384,42 @@ def test_a_migration_that_cannot_have_its_table_gives_up_and_changes_nothing(
     engine.dispose()
 
     assert recorded_revisions(database_url) == ["d2f6b8c41a97"]
+
+
+def test_going_back_names_a_file_for_each_resume_that_has_none(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "b60c2e7d1f94")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        people = connection.execute(
+            text("INSERT INTO people (clerk_user_id) VALUES ('user_a'), ('user_b') RETURNING id")
+        ).scalars()
+        kept, unnamed = people
+        connection.execute(
+            text(
+                "INSERT INTO resumes (person_id, object_key, size_bytes) "
+                "VALUES (:kept, 'resumes/a.pdf', 9), (:unnamed, NULL, 9)"
+            ),
+            {"kept": kept, "unnamed": unnamed},
+        )
+    engine.dispose()
+
+    command.downgrade(config, "8c3e5a90f2b7")
+
+    # The earlier version works the same name out for itself, and asks a store to drop it.
+    assert query(database_url, "SELECT object_key FROM resumes ORDER BY person_id") == [
+        "resumes/a.pdf",
+        f"resumes/{unnamed}.pdf",
+    ]
+    assert query(
+        database_url,
+        "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_name = 'resumes' AND column_name = 'object_key'",
+    ) == ["NO"]
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM people"))
+    engine.dispose()

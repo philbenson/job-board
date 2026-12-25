@@ -110,8 +110,8 @@ def lead(planted: Planted) -> tuple[Reader, int]:
         )
         connection.execute(
             text(
-                "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text, "
-                "text_checked_at) VALUES (:person, 'resumes/a.pdf', 9, 'found', 'Text', now())"
+                "INSERT INTO resumes (person_id, size_bytes, text_state, text, text_checked_at) "
+                "VALUES (:person, 9, 'found', 'Text', now())"
             ),
             {"person": reader.id},
         )

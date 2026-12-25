@@ -44,7 +44,7 @@ uv run alembic upgrade head
 uv run uvicorn job_board.app:create_app --factory --reload
 ```
 
-`alembic upgrade head` makes the tables. The last command keeps running. It warns that resume storage is not set up, which is expected here: resumes need [a bucket](../backend/README.md#settings), and the rest works without one. Then it says `Application startup complete`.
+`alembic upgrade head` makes the tables. The last command keeps running. It says `Application startup complete` once it is ready.
 
 **3. Start the web app**, in a second terminal, from the repository's folder:
 

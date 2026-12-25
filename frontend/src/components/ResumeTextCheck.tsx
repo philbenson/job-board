@@ -13,8 +13,6 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { timeOf } from './timeOf.ts'
 
-const NOT_SET_UP = 'Resume storage is not set up on this service yet'
-const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED =
@@ -74,7 +72,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
         return
       }
       if (typeof read === 'string') {
-        setAlerted(failure(read, 'Could not load your resume’s text'))
+        setAlerted('Could not load your resume’s text')
         return
       }
       setHeld(read.resumeText)
@@ -125,7 +123,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
         saved === 'replaced'
           ? REPLACED
           : typeof saved === 'string'
-            ? failure(saved, 'Could not save your resume’s text')
+            ? 'Could not save your resume’s text'
             : saved.message,
       )
       return
@@ -184,14 +182,4 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
       <p role="alert">{alerted}</p>
     </section>
   )
-}
-
-function failure(
-  outcome: 'no resume' | 'not set up' | 'storage down' | 'unavailable',
-  otherwise: string,
-): string {
-  if (outcome === 'not set up') {
-    return NOT_SET_UP
-  }
-  return outcome === 'storage down' ? STORAGE_DOWN : otherwise
 }
