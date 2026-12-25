@@ -564,6 +564,7 @@
 
 == What it cannot tell
 19 | claim | Led the migration from Oracle to PostgreSQL.
+79 | limit | Built the import service and supported customers
 17 | limit | Designed the rules that blocked over 90% of stolen-card orders.
 25 | limit | Worked in Spanish, with complete ease
 18 | limit | Added automated tests to the whole codebase, with none left out, reaching 80% coverage.
