@@ -1356,9 +1356,9 @@
     },
     "/marks/{posting_id}/updates": {
       "post": {
-        "summary": "Add",
+        "summary": "Add Update",
         "description": "Add an update to the person's application for this posting.",
-        "operationId": "add_marks__posting_id__updates_post",
+        "operationId": "add_update_marks__posting_id__updates_post",
         "security": [
           {
             "HTTPBearer": []
@@ -1443,9 +1443,9 @@
     },
     "/marks/{posting_id}/updates/{update_id}": {
       "put": {
-        "summary": "Correct",
+        "summary": "Correct Update",
         "description": "Replace what one update says: its day, its stage and its note.",
-        "operationId": "correct_marks__posting_id__updates__update_id__put",
+        "operationId": "correct_update_marks__posting_id__updates__update_id__put",
         "security": [
           {
             "HTTPBearer": []
@@ -1529,9 +1529,9 @@
         }
       },
       "delete": {
-        "summary": "Remove",
+        "summary": "Remove Update",
         "description": "Remove one update from the person's application for this posting.",
-        "operationId": "remove_marks__posting_id__updates__update_id__delete",
+        "operationId": "remove_update_marks__posting_id__updates__update_id__delete",
         "security": [
           {
             "HTTPBearer": []
@@ -3093,9 +3093,9 @@
         }
       },
       "get": {
-        "summary": "Read Resume",
+        "summary": "Read Tailored Resume",
         "description": "The resume tailored for the job as it stands, and how many more they may ask for.",
-        "operationId": "read_resume_leads__posting_id__resume_get",
+        "operationId": "read_tailored_resume_leads__posting_id__resume_get",
         "security": [
           {
             "HTTPBearer": []
@@ -3158,9 +3158,9 @@
         }
       },
       "delete": {
-        "summary": "Throw Away",
+        "summary": "Throw Tailored Resume Away",
         "description": "Throw away the resume named, for good; the same answer when it is gone already.",
-        "operationId": "throw_away_leads__posting_id__resume_delete",
+        "operationId": "throw_tailored_resume_away_leads__posting_id__resume_delete",
         "security": [
           {
             "HTTPBearer": []

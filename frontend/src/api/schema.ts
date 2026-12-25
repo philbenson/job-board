@@ -347,10 +347,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add
+         * Add Update
          * @description Add an update to the person's application for this posting.
          */
-        post: operations["add_marks__posting_id__updates_post"];
+        post: operations["add_update_marks__posting_id__updates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -366,16 +366,16 @@ export interface paths {
         };
         get?: never;
         /**
-         * Correct
+         * Correct Update
          * @description Replace what one update says: its day, its stage and its note.
          */
-        put: operations["correct_marks__posting_id__updates__update_id__put"];
+        put: operations["correct_update_marks__posting_id__updates__update_id__put"];
         post?: never;
         /**
-         * Remove
+         * Remove Update
          * @description Remove one update from the person's application for this posting.
          */
-        delete: operations["remove_marks__posting_id__updates__update_id__delete"];
+        delete: operations["remove_update_marks__posting_id__updates__update_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -763,10 +763,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Resume
+         * Read Tailored Resume
          * @description The resume tailored for the job as it stands, and how many more they may ask for.
          */
-        get: operations["read_resume_leads__posting_id__resume_get"];
+        get: operations["read_tailored_resume_leads__posting_id__resume_get"];
         put?: never;
         /**
          * Ask For Resume
@@ -776,10 +776,10 @@ export interface paths {
          */
         post: operations["ask_for_resume_leads__posting_id__resume_post"];
         /**
-         * Throw Away
+         * Throw Tailored Resume Away
          * @description Throw away the resume named, for good; the same answer when it is gone already.
          */
-        delete: operations["throw_away_leads__posting_id__resume_delete"];
+        delete: operations["throw_tailored_resume_away_leads__posting_id__resume_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3390,7 +3390,7 @@ export interface operations {
             };
         };
     };
-    add_marks__posting_id__updates_post: {
+    add_update_marks__posting_id__updates_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3452,7 +3452,7 @@ export interface operations {
             };
         };
     };
-    correct_marks__posting_id__updates__update_id__put: {
+    correct_update_marks__posting_id__updates__update_id__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -3506,7 +3506,7 @@ export interface operations {
             };
         };
     };
-    remove_marks__posting_id__updates__update_id__delete: {
+    remove_update_marks__posting_id__updates__update_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -4705,7 +4705,7 @@ export interface operations {
             };
         };
     };
-    read_resume_leads__posting_id__resume_get: {
+    read_tailored_resume_leads__posting_id__resume_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4825,7 +4825,7 @@ export interface operations {
             };
         };
     };
-    throw_away_leads__posting_id__resume_delete: {
+    throw_tailored_resume_away_leads__posting_id__resume_delete: {
         parameters: {
             query: {
                 /** @description Its id. */

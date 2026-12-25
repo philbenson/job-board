@@ -145,7 +145,7 @@ async def ask_for_resume(
 
 
 @router.get("/leads/{posting_id}/resume", responses={**SIGN_IN_REQUIRED, **NOT_A_LEAD})
-async def read_resume(
+async def read_tailored_resume(
     posting_id: PostingId,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -200,7 +200,7 @@ async def save_their_text(
         409: {"model": Refused, "description": "The one that stands is not as it was named"},
     },
 )
-async def throw_away(
+async def throw_tailored_resume_away(
     posting_id: PostingId,
     shown: Annotated[AsShown, Query()],
     person: Annotated[Person, Depends(current_person)],
