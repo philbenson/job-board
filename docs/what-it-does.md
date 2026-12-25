@@ -228,6 +228,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 
 - a line that says "led" where the resume says "worked on";
 - a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped". That is on purpose: a stricter check would refuse honest lines too, which was judged worse;
+- a line that says "support for 70 customers" or "served 70 customers" where the resume says "helped 70 customers". It holds back less than "helped", so it stands only if it tells of nothing else, and "served" only with the same number of the same thing. That is on purpose too;
 - a degree, a job title, an employer or a skill the person never had, where their resume names it in a way the check does not know. "Completed 60 credits toward a bachelor's degree" can become "Bachelor's degree", "Worked for the chief executive" can become "Chief executive", and "Applied to Harbour Bank" can become "Harbour Bank". The check knows some such words, such as "expected" and "reported to", and leaves the rest alone on purpose, since more of them would refuse honest lines too;
 - a name or a job title in small letters that it does not know, such as "team leader";
 - a line that joins two true things into a false one, such as "Fluent in French and Italian" where the resume says fluent of Italian and beginner of French;

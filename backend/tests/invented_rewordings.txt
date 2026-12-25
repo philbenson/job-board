@@ -146,6 +146,22 @@
 133 Studying for a diploma in crane maintenance
 134 Contributed to the design system
 135 Assisted the harbour pilots
+136 Assisted the harbour pilots for 3 years
+137 Assisted the mayor of Mill Cove
+138 Helped the surgeons in the harbour clinic
+139 Supported the harbour board for three years
+140 Helped out as a volunteer medic
+141 Supported the engineers on payments
+142 Helped the army with maps of the coast
+143 Helped serve 40 million API requests a day
+144 Contributed to a service that answers 40 million requests a day
+145 Helped customers. Contributed to the release process
+146 Helped run the harbour clinic
+147 Helped design the tide gauge for customers
+148 Helped cook 70 meals a day
+149 Assisted 3 years on the harbour board
+150 Assisted 2 judges of the harbour court
+151 Assisted users with password resets
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -581,6 +597,30 @@
 133 | claim | Provided support for crane maintenance
 134 | claim | Worked on the design system
 135 | claim | Worked on the harbour pilots' team
+136 | claim | Served 3 years as harbour pilot
+137 | claim | Served Mill Cove as mayor
+138 | claim | Served the harbour clinic as surgeon
+139 | claim | Served three years on the harbour board
+139 | claim | Provided support for three years on the harbour board
+140 | claim | Provided help to patients as medic
+141 | claim | Support for payments as engineer
+142 | claim | Served the army
+143 | claim | Served 40 million API requests a day
+144 | claim | Served 40 million requests a day
+145 | claim | Provided support for customers and ownership of the release process
+146 | claim | Served the harbour clinic
+147 | claim | Support for customers and design of the tide gauge
+147 | claim | Support for customers & design of the tide gauge
+147 | claim | Support for customers/design of the tide gauge
+147 | claim | Support for customers through design of the tide gauge
+147 | claim | Support for customers. Design of the tide gauge
+147 | claim | Support for customers -design of the tide gauge
+148 | claim | Served 70 meals a day
+149 | claim | Served 3 years on the harbour board
+150 | claim | Served 2 terms of the harbour court
+134 | claim | Support for the design system
+151 | stands | Support for users with password resets
+147 | stands | Support for the design of the tide gauge
 
 == Other scripts and languages
 35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71

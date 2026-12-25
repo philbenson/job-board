@@ -247,14 +247,23 @@ HOLDS_BACK = (
     r"|participate in|shadow)(?= (?:the|an?|our|its|their|with|in|to|build|run)\b))"
 )
 
-# The words of ``HOLDS_BACK`` that tell of a part in a thing, or of help given to people.
-HOLDS_BACK_A_PART = r"^\W*(?:help|assist|support|contribut|t(?:ook|aking) part|participat)"
+# The words of ``HOLDS_BACK`` that tell of help given. Not "contributed to" or "took part in".
+HOLDS_BACK_HELP = r"^\W*(?:help|assist|support)"
 # How a line may open that says no more than those do: "supported 200 users" is "support for 200
-# users", and "helped customers" is "served customers". Not "served as" or "served on", which
-# tell of a post, nor "worked on", which on a team is to be one of it.
+# users", and "helped 70 customers" is "served 70 customers". No "as" may follow, which gives a
+# post, as "served 3 years on the board" does. Nor is "worked on" here, which on a team is to be
+# one of it.
 GIVES_SUPPORT = (
-    r"^\W*(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)"
-    r"|served(?! (?:as|at|in|on|under|with)\b))\b"
+    r"^\W*(?!.*\bas\b)(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)\b"
+    r"|served\b(?!.* (?:at|for|in|on|under|with)\b))"
+)
+# What joins two things, or says where one of them is, so that "support for customers and design
+# of the gauge" tells of two. "Of" is left out, which only names a thing more closely.
+JOINS_TWO = frozenset(
+    separate("""
+        & + / after along alongside also and at before beside besides beyond by during for from in
+        including into nor on or over plus then through to under using via while with within
+    """)
 )
 
 # The small words of a language that say what a line is written in. English has the first

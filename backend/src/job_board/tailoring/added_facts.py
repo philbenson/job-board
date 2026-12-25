@@ -18,12 +18,13 @@ the words of its source, and a line with a link, an address or a telephone numbe
 as a whole copy. One with a handle, such as "@tidetools", needs the same handle in its source.
 
 When in doubt it refuses, and the person's own words are shown instead, but for what is let by
-on purpose: a doubt that ``said_of.py`` tells of, and the third kind below.
+on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
 - a claim made in ordinary words, such as "designed" for "worked on", or a meaning made stronger;
 - a claim held back that is made outright beside a "supported" of something else;
+- "served 70 customers" or "support for customers" where the source says "helped";
 - a degree, a title, an employer or a skill that the source names in words unknown here as one not
   held, somebody else's or only hoped for: "60 credits toward", "worked for the director" or
   "applied to". More words on the lists would refuse honest lines too, which was judged worse;
