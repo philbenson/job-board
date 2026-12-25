@@ -16,14 +16,20 @@ import type { ModelProvider } from '../api/modelProviders.ts'
  * that says itself whose keys it is for.
  */
 export function failureSentence(code: FailureCode, saved: ModelProvider | null): string {
+  const googles = saved?.code === 'google' ? GOOGLES_ADVICE[code] : undefined
+  return SENTENCES[code] + (googles === undefined ? '' : ` ${googles}`)
+}
+
+const GOOGLES_ADVICE: Partial<Record<FailureCode, string>> = {
   // Google's limits are lowest for a project with no billing
   // (https://aistudio.google.com/docs/rate-limits, read on 2026-12-25), so one may be
   // refused as if it asked too often.
-  const googles =
-    code === 'rate-limited' && saved?.code === 'google'
-      ? ' If that was a Google key and it goes on, check that its project has billing set up: Google may refuse one that has none in the same way.'
-      : ''
-  return SENTENCES[code] + googles
+  'rate-limited':
+    'If that was a Google key and it goes on, check that its project has billing set up: Google may refuse one that has none in the same way.',
+  // Google refuses a key whose project owes it money in the same way: see
+  // _KEY_OR_UNPAID in backend/src/job_board/providers/google.py.
+  'not-permitted':
+    'If that was a Google key, look at Google’s Billing page before you save another. If it shows a problem, such as an unpaid balance, put it right there and save the same key again: a new key of that project would be refused too.',
 }
 
 const SENTENCES: Record<FailureCode, string> = {

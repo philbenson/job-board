@@ -331,6 +331,16 @@ describe('KeySetup', () => {
       )
     })
 
+    it('sends a refused key to the Billing page before a new one, which would be refused too', () => {
+      show('google')
+
+      const line = trouble(/refused, not confirmed, or stopped/)
+      expect(line).toHaveTextContent(
+        'If it shows a problem, such as an unpaid balance, put it right there and save the same key again: a new key of that project would be refused too. If it shows none, make a new one: step 4.',
+      )
+      expectLink(line, 'Billing page', 'https://aistudio.google.com/billing')
+    })
+
     it.each([
       [/refused, not confirmed, or stopped/, 4],
       [/run out of credit/, 2],

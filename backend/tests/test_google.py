@@ -46,6 +46,8 @@ NAMED = {
 # turn the client that it builds, whatever it is told.
 TO_VERTEX_AI = ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE")
 NOT_A_KEY = error(400, "INVALID_ARGUMENT", "API_KEY_INVALID")
+# Words invented: Google documents none for an unpaid balance, and no code of its own.
+UNPAID = error(403, "PERMISSION_DENIED", said="The project's billing account has a balance to pay.")
 
 
 def new_key() -> str:
@@ -86,6 +88,7 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
         (NOT_A_KEY, "rejected"),
         (error(401, "UNAUTHENTICATED"), "rejected"),
         (error(403, "PERMISSION_DENIED"), "not-permitted"),
+        (UNPAID, "not-permitted"),
         (error(404, "NOT_FOUND"), "not-permitted"),
         # About billing, or about where this server stands: neither is the key's.
         (error(400, "FAILED_PRECONDITION"), "unavailable"),
@@ -96,7 +99,18 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
         (Reply(400, {"error": "API_KEY_INVALID"}), "unavailable"),
     ],
     ids=[
-        *("not a key", "401", "403", "404", "billing or country", "400", "402", "429", "500"),
+        *(
+            "not a key",
+            "401",
+            "403",
+            "403 unpaid",
+            "404",
+            "billing or country",
+            "400",
+            "402",
+            "429",
+            "500",
+        ),
         "no error in it",
     ],
 )
@@ -104,8 +118,9 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     reply: Reply, outcome: CheckOutcome, caplog: pytest.LogCaptureFixture
 ) -> None:
     key = new_key()
-    if isinstance(reply.body["error"], dict):
-        reply = Reply(reply.status, {"error": {**reply.body["error"], "message": f"Not {key}."}})
+    if isinstance(wrong := reply.body["error"], dict):
+        quoting = {**wrong, "message": f"{wrong['message']} Not {key}."}
+        reply = Reply(reply.status, {"error": quoting})
     answer = answers(reply)
     # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
     with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
@@ -131,6 +146,7 @@ FAILED_REQUESTS: list[tuple[Reply, str, str | None]] = [
     (error(401, "UNAUTHENTICATED"), "rejected", "rejected"),
     (error(402, "RESOURCE_EXHAUSTED"), "no-credit", "no-credit"),
     (error(403, "PERMISSION_DENIED"), "not-permitted", "not-permitted"),
+    (UNPAID, "not-permitted", "not-permitted"),
     (error(404, "NOT_FOUND"), "model-not-found", None),
     (error(400, "FAILED_PRECONDITION"), "billing-or-country", None),
     (error(408, "CANCELLED"), "timed-out", None),

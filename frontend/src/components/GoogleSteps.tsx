@@ -19,6 +19,7 @@ const STUDIO = 'https://aistudio.google.com'
 export function GoogleSteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
   const keysPage = <Outside to={keys_page.address}>{keys_page.name}</Outside>
+  const billing = <Outside to={`${STUDIO}/billing`}>Billing page</Outside>
   return (
     <>
       <WhatAKeyIs model="Google’s Gemini" />
@@ -69,16 +70,18 @@ export function GoogleSteps({ offered, provider }: StepsProps) {
       <ul>
         <li>
           If a key is refused, not confirmed, or stopped working, and you have only just made it,
-          wait a minute and save it again. Otherwise make a new one: step 4.
+          wait a minute and save it again. Otherwise look at Google’s {billing}. If it shows a
+          problem, such as an unpaid balance, put it right there and save the same key again: a new
+          key of that project would be refused too. If it shows none, make a new one: step 4. If you
+          kept no copy of the key, make a new one once the problem is put right.
         </li>
         <li>
           If Google limits requests on your key, check that its project has billing: step 2. This
           app cannot see whether it has.
         </li>
         <li>
-          If the account has run out of credit, buy more: step 2. On the{' '}
-          <Outside to={`${STUDIO}/billing`}>Billing page</Outside>, choose Buy credits. If you kept
-          no copy of the key, make a new one to save: step 4.
+          If the account has run out of credit, buy more: step 2. On the {billing}, choose Buy
+          credits. If you kept no copy of the key, make a new one to save: step 4.
         </li>
         <li>
           If scoring, the interview, a question about your leads, a brief or a tailored resume

@@ -128,6 +128,10 @@ class Provider:
     turn_off_page: Page  # where one is turned off, by the provider's documentation
     limits_page: Page
     usage_page: Page
+    # The sentences that follow, for a person, when a key may not use the model: empty
+    # unless this provider refuses a sound key in the same way. A check that found no
+    # such model ends in them too, so they claim no cause.
+    not_permitted_advice: str
 
     # The one model asked for everything, which a key is checked against.
     model: str

@@ -103,6 +103,18 @@ _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is
 # documents the first one's alone (https://aistudio.google.com/docs/api-errors,
 # read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
+# Google answers 403 for a key that may not use the model, and for a sound key whose
+# project has a billing problem, such as an unpaid balance: that key works again once
+# the balance is paid. It documents no code that tells the two apart, so a person is
+# told of both. The check of a key may not show the second, since what it reads is
+# answered without a look at billing.
+# https://aistudio.google.com/docs/api-errors and
+# https://aistudio.google.com/docs/troubleshooting#project-unavailable, read on 2026-12-25
+_KEY_OR_UNPAID = (
+    "The cause may be the key, or a billing problem of its project, such as an unpaid "
+    "balance. If Google's Billing page shows one, put it right there and save the same key "
+    "again: a new key of that project would be refused too. If it shows none, make another key."
+)
 
 
 def _load_client() -> None:
@@ -334,6 +346,7 @@ GOOGLE = Provider(
     turn_off_page=Page("credentials page", "https://console.cloud.google.com/apis/credentials"),
     limits_page=Page("Spend page", f"{STUDIO_ADDRESS}/spend"),
     usage_page=Page("Usage page", f"{STUDIO_ADDRESS}/usage"),
+    not_permitted_advice=_KEY_OR_UNPAID,
     model=MODEL,
     model_name="Gemini Neon",
     slowest_tokens_per_second=25,  # assumed

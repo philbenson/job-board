@@ -456,12 +456,16 @@ async function readBoth(
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
 
-// Why scoring stopped using the saved key, shown until a new key is saved.
-function stoppedSentence(failure: KeyFailure, { name }: ModelProvider): string {
+// Why scoring stopped using the saved key, shown until a key is saved again.
+function stoppedSentence(failure: KeyFailure, { code, name }: ModelProvider): string {
   const sentences: Record<KeyFailure, string> = {
     rejected: `${name} stopped accepting this key. Save a new one to keep scoring.`,
+    // Google refuses a key whose project owes it money in the same way: see
+    // _KEY_OR_UNPAID in backend/src/job_board/providers/google.py.
     'not-permitted':
-      'This key can no longer use the model this app runs. Save a new one to keep scoring.',
+      code === 'google'
+        ? 'This key can no longer use the model this app runs. The cause may be the key, or a billing problem of its project, such as an unpaid balance. If Google’s Billing page shows one, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows none, save another key.'
+        : 'This key can no longer use the model this app runs. Save a new one to keep scoring.',
     'no-credit':
       'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
   }

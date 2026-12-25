@@ -847,6 +847,24 @@ describe('ModelKeyPanel', () => {
       ).toBeInTheDocument()
     })
 
+    it('says of a Google key that may not use the model that its project may have a bill to pay', async () => {
+      service({
+        get: () =>
+          answer(200, {
+            ...GOOGLE_SAVED,
+            failure: 'not-permitted',
+            failed_at: '2026-11-09T12:00:00Z',
+          }),
+      })
+      render(<ModelKeyPanel />)
+
+      expect(
+        await screen.findByText(
+          'This key can no longer use the model this app runs. The cause may be the key, or a billing problem of its project, such as an unpaid balance. If Google’s Billing page shows one, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows none, save another key.',
+        ),
+      ).toBeInTheDocument()
+    })
+
     it('says how many postings a day are rated by the service’s own number', async () => {
       service({
         get: () => answer(404, NONE),

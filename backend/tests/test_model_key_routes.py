@@ -25,6 +25,8 @@ from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.sealing import open_sealed, seal
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
+from job_board.providers.named import provider_named
+from job_board.providers.provider import ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
@@ -418,6 +420,29 @@ async def test_a_refused_key_is_asked_after_by_the_provider_it_was_sent_to(
     )
 
     assert response.json() == {"detail": rejected_by(name), "reason": "rejected"}
+
+
+GOOGLES_ADVICE = (
+    " The cause may be the key, or a billing problem of its project, such as an unpaid balance. "
+    "If Google's Billing page shows one, put it right there and save the same key again: a new "
+    "key of that project would be refused too. If it shows none, make another key."
+)
+
+
+@pytest.mark.parametrize(
+    ("code", "advice"), [("anthropic", ""), ("openai", ""), ("google", GOOGLES_ADVICE)]
+)
+async def test_a_key_that_may_not_use_the_model_is_told_what_else_its_provider_may_mean(
+    code: ProviderCode, advice: str, service: Service
+) -> None:
+    service.checker.outcome = "not-permitted"
+
+    response = await service.client.put(
+        "/model-key", headers=new_person(), json=save(fake_key(), code)
+    )
+
+    said = f"That key cannot use {provider_named(code).model}, the model this app runs.{advice}"
+    assert response.json() == {"detail": said, "reason": "not-permitted"}
 
 
 MALFORMED_KEYS = {
