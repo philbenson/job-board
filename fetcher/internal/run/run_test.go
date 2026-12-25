@@ -3,12 +3,14 @@ package run
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -279,12 +281,14 @@ func TestOneBoardFailingNeverStopsAnother(t *testing.T) {
 	}
 }
 
-func TestASourceThatAnswersTooManyRequestsIsAskedForNothingMoreInThatRun(t *testing.T) {
+func TestASourceThatAnswersTooManyRequestsTwiceInARowIsAskedForNothingMoreInThatRun(t *testing.T) {
 	h := withForms(t)
 	var asked []string
-	h.feeds["larkspur"] = func(w http.ResponseWriter, _ *http.Request) {
-		asked = append(asked, "larkspur")
-		http.Error(w, "slow down", http.StatusTooManyRequests)
+	for _, board := range []string{"larkspur", "stillwater"} {
+		h.feeds[board] = func(w http.ResponseWriter, _ *http.Request) {
+			asked = append(asked, board)
+			http.Error(w, "slow down", http.StatusTooManyRequests)
+		}
 	}
 	for _, board := range []string{"ottermere", "quillfeather", "bramblewick"} {
 		h.feeds[board] = func(w http.ResponseWriter, r *http.Request) {
@@ -295,7 +299,7 @@ func TestASourceThatAnswersTooManyRequestsIsAskedForNothingMoreInThatRun(t *test
 	h.paste(t, "bramblewick", 5, false)
 	h.open(t, greenhouse.Source, 1)
 	forms := &reader{answer: shortForm}
-	refusing := h.greenhouse("larkspur", "ottermere")
+	refusing := h.greenhouse("larkspur", "stillwater", "ottermere")
 	refusing.Forms = forms
 	other := h.greenhouse("quillfeather")
 	other.Name = "lever"
@@ -304,13 +308,13 @@ func TestASourceThatAnswersTooManyRequestsIsAskedForNothingMoreInThatRun(t *test
 		t.Error("Boards reported success though a board of the settings was refused")
 	}
 
-	if want := []string{"larkspur", "quillfeather"}; !reflect.DeepEqual(asked, want) {
+	if want := []string{"larkspur", "stillwater", "quillfeather"}; !reflect.DeepEqual(asked, want) {
 		t.Errorf("asked for %q, want %q", asked, want)
 	}
 	if len(forms.asked) != 0 {
 		t.Errorf("asked for the forms of %q of a source that had said it was asked too much", forms.asked)
 	}
-	want := []string{"larkspur failed status 0/0/0", "quillfeather succeeded - 3/3/0"}
+	want := []string{"larkspur failed status 0/0/0", "stillwater failed status 0/0/0", "quillfeather succeeded - 3/3/0"}
 	if got := h.runs(t); !reflect.DeepEqual(got, want) {
 		t.Errorf("runs %q, want %q", got, want)
 	}
@@ -322,6 +326,56 @@ func TestASourceThatAnswersTooManyRequestsIsAskedForNothingMoreInThatRun(t *test
 	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
 	if want := []string{"ottermere", "bramblewick"}; !reflect.DeepEqual(asked, want) {
 		t.Errorf("the next run asked for %q, want %q", asked, want)
+	}
+}
+
+func TestOnlyTwoRefusalsInARowForTooManyRequestsEndASource(t *testing.T) {
+	refused := func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "slow down", http.StatusTooManyRequests) }
+	missing := http.NotFound
+	cutOff := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "10") // and then nothing, so the answer never comes whole
+	}
+	read := answer(fixture)
+	cases := []struct {
+		name     string
+		settings []http.HandlerFunc // what each board of the settings answers, in order
+		goesOn   bool               // to the board a link names and to the forms
+	}{
+		{"one board that is always refused", []http.HandlerFunc{refused, read}, true},
+		{"the last board of the settings", []http.HandlerFunc{read, refused}, true},
+		{"two with a board read between them", []http.HandlerFunc{refused, read, refused}, true},
+		{"two with another failure between them", []http.HandlerFunc{refused, missing, refused}, true},
+		{"two with no answer between them", []http.HandlerFunc{refused, cutOff, refused}, false},
+		{"two in a row", []http.HandlerFunc{read, refused, refused}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h := withForms(t)
+			var boards []string
+			for at, handler := range c.settings {
+				boards = append(boards, fmt.Sprintf("board%d", at))
+				h.feeds[boards[at]] = handler
+			}
+			want := slices.Clone(boards)
+			h.feeds["bramblewick"] = read
+			h.paste(t, "bramblewick", 5, false)
+			if c.goesOn {
+				want = append(want, "bramblewick")
+			}
+			h.open(t, greenhouse.Source, 1)
+			forms := &reader{answer: shortForm}
+			source := h.greenhouse(boards...)
+			source.Forms = forms
+
+			h.runner.Boards(context.Background(), source)
+
+			if got := h.boardsRead(t); !slices.Equal(got, want) {
+				t.Errorf("asked for %q, want %q", got, want)
+			}
+			if askedForForms := len(forms.asked) > 0; askedForForms != c.goesOn {
+				t.Errorf("asked for forms: %t, want %t", askedForForms, c.goesOn)
+			}
+		})
 	}
 }
 

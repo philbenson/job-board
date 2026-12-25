@@ -30,8 +30,10 @@ import (
 // These are no failure: a linked board that gives no usable answer, the linked
 // boards past the most one run reads, a board left alone because its source was
 // asked too recently or said it was asked too much, and an application form left
-// unread, whatever the source answered and however the run ended. The board of the
-// settings that got that answer is itself one that was not fetched. Any other error means no board was tried.
+// unread, whatever the source answered and however the run ended. A board of the
+// settings that got that answer is itself one that was not fetched.
+//
+// Any other error means no board was tried.
 var ErrRunFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
 // Once reads the settings through getenv, then fetches every configured board
