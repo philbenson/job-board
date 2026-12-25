@@ -23,6 +23,7 @@ from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs import ModelRuns
+from job_board.process_memory import close_own_memory
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        close_own_memory()  # before any program is started beside it
         engine = make_engine(resolved.database_url.get_secret_value())
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
