@@ -106,12 +106,14 @@ class Reader:
 
 
 @asynccontextmanager
-async def connected(server: uvicorn.Server, system_keeps: int = 65_536) -> AsyncIterator[Reader]:
-    """A connection of which the server's own system keeps about so many bytes not yet taken."""
+async def connected(
+    server: uvicorn.Server, system_keeps: int = 65_536, reader_keeps: int = 65_536
+) -> AsyncIterator[Reader]:
+    """A connection of which each end's own system keeps about so many bytes not yet taken."""
     [listening] = server.servers[0].sockets
     with socket.socket() as end:
         end.setblocking(False)
-        end.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 65_536)
+        end.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, reader_keeps)
         if sys.platform == "linux":
             # As on a network. Within one computer a packet holds 64 KB, and Linux
             # asks for more only once there is room for a whole one.
@@ -174,12 +176,12 @@ async def test_a_reader_who_stops_near_the_end_is_dropped_too(headers: tuple[str
 @pytest.mark.parametrize("system_keeps", [65_536, 400_000])
 async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
     # Bytes leave the service in steps, and each step has to take less than the limit.
-    # On macOS one is about 260 KB. On Linux the service's own part stays the same until
-    # a third of what the system keeps has been read, which with the larger amount and
-    # this speed takes longer than the limit, so there the system's part has to count.
-    each_time = 25_000 if sys.platform == "darwin" else 4_000
-    answer = 6_000_000
-    async with serving() as server, connected(server, system_keeps) as reader:
+    # On macOS one is about 260 KB, whatever the reader's system may keep. On Linux it is
+    # at most about that much, so little is kept. There the service's own part stays the
+    # same until a third of what its system keeps has been read, which with the larger
+    # amount and this speed takes longer than the limit, so the system's part has to count.
+    each_time, answer = (25_000, 6_000_000) if sys.platform == "darwin" else (4_000, 1_500_000)
+    async with serving() as server, connected(server, system_keeps, 16_384) as reader:
         await reader.ask(answer, "connection: close")
         size = await reader.read(1) + await reader.read_until_more_is_sent()
         started = time.monotonic()
