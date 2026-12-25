@@ -18,6 +18,8 @@ Both exit in the same way:
 | 1 | an interview or a request failed, or LangSmith did not take every trace and mark |
 | 2 | the command refused to start, and says why |
 
+Each report opens on a line that says what was measured: the model, its effort, the day, and eight characters that stand for the instructions it was given. Two saved reports with the same eight characters used the same instructions. A change to anything else the model is sent, such as the description of a tool, does not show in them.
+
 ## Measuring the interviewer
 
 ```sh

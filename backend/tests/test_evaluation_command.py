@@ -39,7 +39,8 @@ from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
-from job_board.evaluation.settings import LANGSMITH_API, LangSmithRunSettings
+from job_board.evaluation.settings import LANGSMITH_API, MEASURED, LangSmithRunSettings
+from job_board.interview.model import EFFORT
 from job_board.interview.tools import FINISH
 
 ANTHROPIC_KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
@@ -255,11 +256,23 @@ def test_without_langsmith_it_prints_the_marks_and_sends_langsmith_nothing(
     code, model = run(*ALONE, replies=good_run())
     assert code == EXIT_FINISHED
     assert model.script == []
-    lines = capsys.readouterr().out.splitlines()
+    measured, *lines = capsys.readouterr().out.splitlines()
+    assert measured.startswith(f"Measured: {MEASURED.model}, effort {EFFORT}, instructions ")
     assert [line.split("  ")[0] for line in lines[1:]] == [*SLUGS, "overall"]
     assert all("(100%)" in line for line in lines[1:])
     assert lines[-1].endswith("3 finished")
     assert langsmith.received == []
+
+
+def test_the_line_above_the_table_changes_when_the_interviewers_instructions_do(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    goodbyes = [GOODBYE] * len(PEOPLE)
+    run(*ALONE, replies=goodbyes)
+    before = capsys.readouterr().out.splitlines()[0]
+    monkeypatch.setattr("job_board.evaluation.command.INSTRUCTIONS", "Ask it another way.")
+    run(*ALONE, replies=goodbyes)
+    assert capsys.readouterr().out.splitlines()[0] != before
 
 
 def test_a_poor_mark_still_exits_zero_and_a_failed_interview_does_not(

@@ -200,7 +200,7 @@ def test_the_invented_set_is_sent_as_the_service_would_send_it(
     ]
     assert code == EXIT_FINISHED
     printed = " ".join(capsys.readouterr().out.split())
-    assert printed.startswith(labeled.about or "no words about it")
+    assert (labeled.about or "no words about it") in printed
     assert "27 postings in the file, 25 to rate: 25 calls planned, 25 rated" in printed
     assert "equal to the label: 6 of 25 (24%)" in printed
     assert "Left out before any rating, as the service leaves them out: 2, of which 0" in printed

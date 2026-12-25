@@ -1,12 +1,16 @@
 """The printed report, each figure in it worked out by hand from the ratings its test makes up."""
 
+import re
 from collections import Counter
 from typing import Any
+
+import pytest
 
 from job_board.evaluation.ratings.labeled_set import LabeledSet
 from job_board.evaluation.ratings.report import FURTHEST_SHOWN, agreement
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated, Tokens
-from job_board.scoring.model import Rating
+from job_board.evaluation.settings import MEASURED
+from job_board.scoring.model import EFFORT, Rating
 
 ORDER = "pairs with different labels that the fit puts in the same order, a rating of 1 last:"
 
@@ -57,6 +61,17 @@ def test_each_figure_stands_with_its_count() -> None:
         "1 rating has no fit, and stands in that order where its score does",
     ):
         assert line in printed
+
+
+def test_it_opens_on_what_was_measured_so_two_reports_can_be_told_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan, outcomes = Plan(labeled({"label": 3})), Outcomes(calls=1, rated=[rated(1, 3, 50)])
+    first = lines(plan, outcomes)[0]
+    measured = rf"Measured: {MEASURED.model}, effort {EFFORT}, instructions \w{{8}}, on [\d-]{{10}}"
+    assert re.fullmatch(measured, first)
+    monkeypatch.setattr("job_board.evaluation.ratings.report.INSTRUCTIONS", "Rate it another way.")
+    assert lines(plan, outcomes)[0] != first
 
 
 def test_a_percentage_is_cut_and_never_rounded_up_or_a_whole_one_short() -> None:
@@ -279,7 +294,7 @@ def test_the_tokens_are_those_the_answers_named() -> None:
     plan = Plan(labeled({"label": 3}, about="Made up."))
     outcomes = Outcomes(calls=1, rated=[rated(1, 3, 50)], tokens=Tokens(12_000, 9_000, 800))
     printed = lines(plan, outcomes)
-    assert printed[0] == "Made up."
+    assert printed[1] == "Made up."
     assert printed[-2] == "Tokens: 12,000 read (9,000 of them from the cache), 800 written"
     unknown = lines(plan, Outcomes(calls=1, rated=[rated(1, 3, 50)]))
     assert unknown[-2] == "Tokens: the answers named none"

@@ -30,6 +30,7 @@ import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
@@ -48,6 +49,7 @@ from job_board.evaluation.player import Chooser
 from job_board.evaluation.ratings.command import CannotStart, add_arguments, measure, planned
 from job_board.evaluation.report import Case, report
 from job_board.evaluation.run_database import NoDatabase, run_database
+from job_board.evaluation.run_line import run_line
 from job_board.evaluation.settings import (
     MEASURED,
     AnthropicSettings,
@@ -55,7 +57,8 @@ from job_board.evaluation.settings import (
     LangSmithRunSettings,
 )
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import InterviewModelFactory, interview_model
+from job_board.interview.model import EFFORT, InterviewModelFactory, interview_model
+from job_board.interview.prompt import INSTRUCTIONS
 from job_board.logging_setup import configure_logging
 from job_board.models import Base
 from job_board.scoring.model import ModelFactory, rating_model
@@ -187,6 +190,7 @@ async def _interview_everyone(
 def _tell(cases: Sequence[Case], refusals: Sequence[str]) -> list[str]:
     """Prints the marks there are and logs what is missing; gives the people with no marks."""
     if cases:
+        print(run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()))
         print(report(cases))
     if refusals:
         log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))

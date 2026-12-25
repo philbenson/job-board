@@ -1,4 +1,4 @@
-"""What a run says: each figure with its count, then the postings furthest from their label.
+"""What a run says: what it measured, each figure with its count, then the furthest postings.
 
 A workplace or a pay is marked only where the posting's own columns do not give
 it. Where they do, the model is shown the answer, and the service shows the
@@ -11,6 +11,7 @@ as private as the labels it quotes, and its last line says so.
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from datetime import date
 
 from job_board.evaluation.marking import Expected, Marks, mark
 from job_board.evaluation.ratings.figures import (
@@ -29,7 +30,10 @@ from job_board.evaluation.ratings.figures import (
 )
 from job_board.evaluation.ratings.labeled_set import STATES_NONE, LabeledPosting
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated
-from job_board.scoring.model import MAX_SCORE, MIN_SCORE, Rating
+from job_board.evaluation.run_line import run_line
+from job_board.evaluation.settings import MEASURED
+from job_board.scoring.model import EFFORT, MAX_SCORE, MIN_SCORE, Rating
+from job_board.scoring.prompt import INSTRUCTIONS
 
 FURTHEST_SHOWN = 10  # enough to see what they share; the count says how many more there are
 _GOOD = f"{GOOD} or {MAX_SCORE}"
@@ -260,6 +264,7 @@ def agreement(plan: Plan, outcomes: Outcomes) -> str:
     about = [_printable(plan.labeled.about), ""] if plan.labeled.about else []
     return "\n".join(
         [
+            run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()),
             *about,
             *_calls(plan, outcomes),
             "",
