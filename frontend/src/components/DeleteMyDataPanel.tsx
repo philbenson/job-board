@@ -116,7 +116,8 @@ export function DeleteMyDataPanel({
         <li>
           Your sign-in account, which Clerk keeps. If this service allows it, you can delete it
           from the account menu at the top of this page. Delete your data here first: without the
-          account you cannot sign in to do it.
+          account you cannot sign in to do it. Until whoever runs this service deletes it for you,
+          jobs then go on being rated on your key, which you pay for.
         </li>
         {provider === null ? (
           <li>
