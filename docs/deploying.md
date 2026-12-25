@@ -93,7 +93,7 @@ grep -h '^FROM .*@' Dockerfile backend/functions.Dockerfile
 
 The first three lines give the newest build of each image, and the lines after them give the builds in use. The image of uv is not in the first list, because uv only installs the libraries and is in neither finished image.
 
-Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
+Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --pull always --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --pull always --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
 
 ## What it costs
 
