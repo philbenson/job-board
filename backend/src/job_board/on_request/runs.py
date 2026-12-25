@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as NoConnectionToSpare
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.failures import InterviewFailure, KeyGone
@@ -39,9 +40,15 @@ from job_board.run_failures import marking_a_failed_key, run_failure
 logger = logging.getLogger(__name__)
 
 # The seconds before each further try at keeping what a run made, for a database that is
-# being restarted. A run has a minute past its time to write its end (``STALE_AFTER``
-# of each kind) and a shutdown waits 20 seconds for it, so they stay well inside both.
+# being restarted or whose every connection is taken.
 KEPT_AGAIN_AFTER = (2, 5)
+# How long all the tries may take together. The driver needs up to ten seconds more to let
+# go of a statement whose database has fallen silent, so the last try is over within 50,
+# inside the minute a run has past its time to write its end (``STALE_AFTER`` of each
+# kind). Later than that, the person may already have asked, and paid, again. The 20
+# seconds a shutdown waits for a run are enough only where the database refuses at once:
+# with a slower one, the shutdown ends the run and what it made is lost.
+KEPT_WITHIN_SECONDS = 40
 
 # Opens the chat model for one run on the person's key. Only the tests give one: None
 # in its place asks for the real model of the provider the key is of.
@@ -97,18 +104,19 @@ async def check_still_asked(services: RunServices, kind: Kind, taken: Taken) -> 
 
 
 async def _keep[Made](keep: Callable[[Made], Awaitable[object]], made: Made) -> None:
-    """Keeps what was made, or raises why the last try could not.
+    """Keeps what was made, or raises why the last try could not, or that time ran out.
 
-    A try whose answer was lost may have been kept all the same. The next then finds the
-    row ended and changes nothing.
+    A try whose answer was lost, or that was cut off, may have been kept all the same.
+    The row has then ended, and neither the next try nor a failure changes it.
     """
-    for wait in KEPT_AGAIN_AFTER:
-        try:
-            await keep(made)
-            return
-        except OperationalError, InterfaceError:
-            await asyncio.sleep(wait)
-    await keep(made)
+    async with asyncio.timeout(KEPT_WITHIN_SECONDS):
+        for wait in KEPT_AGAIN_AFTER:
+            try:
+                await keep(made)
+                return
+            except OperationalError, InterfaceError, NoConnectionToSpare:
+                await asyncio.sleep(wait)
+        await keep(made)
 
 
 async def _run[Made](
