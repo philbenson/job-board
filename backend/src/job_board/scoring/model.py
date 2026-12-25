@@ -68,7 +68,7 @@ type RatingModel = Runnable[LanguageModelInput, Any]
 type ModelFactory = Callable[[str], AbstractAsyncContextManager[RatingModel]]
 
 
-class ReplyCutOff(Exception):
+class RatingCutOff(Exception):
     """The reply stopped, mostly at the token limit, before it was a whole rating.
 
     It carries none of the reply, so it can be logged or raised anywhere.
@@ -284,7 +284,7 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
     reason would read as a rating with half a sentence: a reply counts only when
     its text is whole JSON on its own, however it ended. Structured output makes
     a finished reply whole, so this costs nothing. One that is not whole raises
-    ReplyCutOff when it stopped early, and is unreadable otherwise. A
+    RatingCutOff when it stopped early, and is unreadable otherwise. A
     refusal, which may hold part of a reply or none, is raised first, as it
     came. A reply that is whole but no rating raises the parser's own error as
     it came; it quotes the reply, so it is never logged.
@@ -295,7 +295,7 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
         raise error
     if not _is_whole_json(raw.text):
         if provider.ending(raw) == "cut-off":
-            raise ReplyCutOff
+            raise RatingCutOff
         raise OutputParserException("the reply is not whole JSON")
     if error is not None:
         raise error

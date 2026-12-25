@@ -22,7 +22,7 @@ from job_board.scoring.model import (
     MAX_LINES,
     MAX_REASON_LENGTH,
     Rating,
-    ReplyCutOff,
+    RatingCutOff,
     rating_model,
     reply_seconds,
 )
@@ -370,7 +370,7 @@ async def test_the_real_model_tells_a_reply_cut_off_at_the_limit_from_an_unreada
     text: str | None,
 ) -> None:
     cut_off = message(text, stop_reason="max_tokens")
-    with canned_anthropic(cut_off) as server, pytest.raises(ReplyCutOff) as raised:
+    with canned_anthropic(cut_off) as server, pytest.raises(RatingCutOff) as raised:
         async with anthropic_model(fake_key(), base_url=server.url) as model:
             await model.ainvoke("Rate this.")
     assert str(raised.value) == ""  # it carries none of the reply

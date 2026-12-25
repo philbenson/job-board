@@ -30,14 +30,14 @@ Invariants:
   and a failed request writes nothing, leaving the posting for the next run. A
   batch that fails between a reply and its row has paid for that one posting,
   and the next run pays for it again.
-- A posting the service itself refuses is passed over, once in a batch, so that
+- A posting the provider refuses is passed over, once in a batch, so that
   one it will never take cannot keep every other from being rated. Nothing is
   recorded of it and the log names it. A second refusal says something is wrong
   with more than the posting, and stops the batch as any other failure does.
 - What a reply came to is counted, by ``usage.counting``, before anything is done
   with it, so one that is unreadable or can no longer be kept is counted too.
 - A posting whose request gets no answer, for want of time or by a fault of the
-  service's own, is passed over once in a batch in the same way, and may have
+  provider's own, is passed over once in a batch in the same way, and may have
   been paid for. The next answer, a refusal too, shows that the fault was not
   everyone's. A second such request stops the batch, and a batch that ends with
   no answer after the first has stopped on it, whatever else ended it. A lost
@@ -160,12 +160,12 @@ class _Tally:
     unreadable: int = 0
     refused: int = 0
     outside: Counter[Outside] = field(default_factory=Counter)
-    unanswered: str | None = None  # why the one request passed over got no answer
+    why_unanswered: str | None = None  # of the one request passed over with no answer
     answered_since: bool = True  # whether a later request was answered
 
     def result(self, person_id: int, end: End, reason: str | None = None) -> BatchResult:
         if end != "stopped" and not self.answered_since:
-            end, reason = "stopped", self.unanswered
+            end, reason = "stopped", self.why_unanswered
         return BatchResult(
             person_id,
             self.rated,
@@ -205,8 +205,8 @@ def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> N
     if _of_the_posting(reason) and not tally.refused:
         tally.refused += 1
         tally.answered_since = True  # a refusal is an answer
-    elif reason in UNANSWERED and tally.unanswered is None:
-        tally.unanswered = reason
+    elif reason in UNANSWERED and tally.why_unanswered is None:
+        tally.why_unanswered = reason
         tally.answered_since = False
     else:
         raise _Stopped(reason) from None
