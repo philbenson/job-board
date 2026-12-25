@@ -14,8 +14,10 @@ less, or moves it to another thing: a no, the "assistant" of a title, or the "he
 common with its source.
 What it cannot read it does not trust. A line of a resume that is not in English may use only
 the words of its source, and a line with a link, an address or a telephone number stands only
-as a whole copy. When in doubt it refuses, and the person's own words are shown instead, but
-for what is let by on purpose: a doubt that ``said_of.py`` tells of, and the third kind below.
+as a whole copy. One with a handle, such as "@tidetools", needs the same handle in its source.
+
+When in doubt it refuses, and the person's own words are shown instead, but for what is let by
+on purpose: a doubt that ``said_of.py`` tells of, and the third kind below.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
@@ -66,6 +68,7 @@ type Added = Literal["contact", "number", "unread", "title", "name", "negation",
 _ADDRESS = re.compile(
     r"\S@\S|https?:|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|me|co|edu|gov|app|ai|info|uk|ca|de|fr)/\S"
 )
+_HANDLE = re.compile(r"(?<!\w)@(?=[\w.-]*[^\W\d_]{2})[\w.-]*\w")  # someone's name on a service
 _TELEPHONE = re.compile(r"(?<![\w.])\+?\(?\d(?:[ ().-]{0,3}\d){6,14}(?!\w)")
 _THOUSANDS = re.compile(r"\d{1,3}(?: \d{3})+")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
@@ -84,6 +87,8 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
     if _is_a_copy(line, own):
         return None
     if _holds_contact_details(line) or _holds_contact_details(own):
+        return "contact"
+    if not _handles(line) <= _handles(own):
         return "contact"
     source = _Source(own)
     said, rest = quantities(line)
@@ -177,6 +182,10 @@ def _holds_contact_details(text: str) -> bool:
         not _THOUSANDS.fullmatch(number) and not _YEAR.search(number)
         for number in _TELEPHONE.findall(text)
     )
+
+
+def _handles(text: str) -> set[str]:
+    return set(_HANDLE.findall(plain(text)))
 
 
 def _words_in_place(text: str) -> list[tuple[str, str]]:

@@ -133,6 +133,7 @@
 120 Applied to Harbour Bank in 2019
 121 Want to learn Kafka
 122 Nominated for the harbour design prize
+123 Engineer @TideTools, Larkspur Press, 2019 to 2021
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -193,6 +194,7 @@
 56 | stands | Languages: French, Spanish
 57 | stands | MSc Computer Science (2016)
 58 | stands | Machine Learning: ranked search results
+123 | stands | Engineer @TideTools, 2019 to 2021
 11 | stands | Cloud cost reduction: 35%, $1.2M per year
 
 == Honest lines it refuses, which is what the rules cost
@@ -466,6 +468,10 @@
 1 | contact | Mara Quill, mara@example.com
 1 | name | Mara J. Quill
 20 | contact | Wrote the public API guide, www.example.com/guide
+20 | contact | Wrote the public API guide; reach me on telegram at @harbourtalent
+20 | contact | Wrote the public API guide (@harbour.talent)
+123 | contact | Engineer @TideTool, Larkspur Press
+20 | name | Wrote the public API guide, harbour-talent.xyz/mara
 
 == What a line leaves out of a no
 31 | negation | Experience with Rust and Java
