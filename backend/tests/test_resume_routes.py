@@ -205,6 +205,23 @@ async def test_a_second_upload_while_a_persons_first_is_arriving_is_refused_unre
     assert not await refused_unread(service, someone)
 
 
+async def test_a_second_upload_while_a_persons_first_is_being_read_is_refused_unread(
+    service: Service, someone: Someone
+) -> None:
+    reader = HeldReader(turn_wait_seconds=0.2)
+    service.app.state.resume_text_reader = reader
+    first = asyncio.create_task(
+        service.client.put("/resume", headers=pdf_headers(someone), content=A_PDF)
+    )
+    await reader.reading_begins(1)
+
+    assert await refused_unread(service, someone)
+
+    reader.let_go.set()
+    assert (await first).status_code == 200
+    assert not await refused_unread(service, someone)
+
+
 async def test_a_fourth_upload_is_refused_unread_while_three_are_arriving(
     service: Service, migrated_database_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:

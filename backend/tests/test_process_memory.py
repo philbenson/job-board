@@ -4,9 +4,12 @@ Each case runs in processes of its own, since a process that has closed its
 memory cannot be told apart from the tests' own afterwards.
 """
 
+import ctypes
+import errno
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from settings_for_tests import make_settings
@@ -54,6 +57,26 @@ def test_closing_it_does_nothing_elsewhere(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr("job_board.process_memory.ctypes.CDLL", None)  # a call would raise
 
     close_own_memory()
+
+
+def test_a_refusal_is_logged_and_nothing_is_raised(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def refusing(_name: None, *, use_errno: bool) -> SimpleNamespace:
+        ctypes.set_errno(errno.EPERM)
+        return SimpleNamespace(prctl=lambda *_: -1)
+
+    monkeypatch.setattr("job_board.process_memory.sys.platform", "linux")
+    monkeypatch.setattr("job_board.process_memory.ctypes.CDLL", refusing)
+
+    close_own_memory()
+
+    assert [(entry.levelname, entry.getMessage()) for entry in caplog.records] == [
+        (
+            "WARNING",
+            f"the service's memory stays readable to its own user: {os.strerror(errno.EPERM)}",
+        )
+    ]
 
 
 async def test_the_service_closes_its_memory_as_it_starts(
