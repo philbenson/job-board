@@ -186,6 +186,7 @@ A person asks a question about their own leads, about one posting rated for them
 - It looks things up with four tools that only read, and that see one person's data: their leads, one lead with its posting, the jobs they marked, and their profile. It does not see their resume.
 - What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some.
 - An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link.
+- The model is told what day it is in UTC, since the service does not know where a person is. Late in their day, "today" in an answer may be their tomorrow.
 - Each question starts afresh. Only the last one is kept, and asking the next replaces it.
 
 ## Briefs

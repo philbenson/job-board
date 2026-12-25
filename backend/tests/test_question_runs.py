@@ -8,6 +8,7 @@ import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
+from datetime import date
 from typing import Any
 
 import psycopg
@@ -192,6 +193,21 @@ async def test_a_question_about_a_job_opens_with_that_job_and_may_name_it_unread
     assert opening.text.index("</job>") < opening.text.index("<question>")
     assert last.answer is not None
     assert "lead" in last.answer[-1].model_dump()
+
+
+async def test_a_run_says_the_day_it_started_and_keeps_to_it(
+    asking: Asking, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The answer to "what have I not heard from in two weeks" rests on it."""
+    days = iter([date(2026, 3, 1), date(2026, 3, 2)])
+    monkeypatch.setattr(runs, "today_in_utc", lambda: next(days))
+
+    await asking.ask(calling(("find_marked", {"kind": "applied"})), AIMessage("None."))
+
+    first, second = asking.model.requests
+    assert first[1].text.startswith("Today is 2026-03-01 in UTC.<question>")
+    assert second[: len(first)] == first
+    assert "2026-03-02" not in read_by_the_model(second)
 
 
 async def test_the_last_request_can_call_no_tool_and_asks_for_the_answer(asking: Asking) -> None:

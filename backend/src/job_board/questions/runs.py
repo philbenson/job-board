@@ -15,6 +15,7 @@ No log line or stored failure quotes the question, what the tools read, or a rep
 """
 
 import asyncio
+from datetime import UTC, date, datetime
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
@@ -30,6 +31,11 @@ from job_board.questions.model import question_model
 from job_board.questions.prompt import answer_now, opening_message, system_message
 from job_board.questions.tools import TOOLS, Reading
 from job_board.usage.counting import counted
+
+
+def today_in_utc() -> date:
+    """The service is not told where a person is, so the day of UTC stands for theirs."""
+    return datetime.now(UTC).date()
 
 
 async def _reply(
@@ -77,7 +83,8 @@ async def _worked_out(
         job = await read.job(asked.about)
         if job is None:  # rated no longer, and without it the question would be another one
             raise LookupError
-    messages: list[BaseMessage] = [system_message(provider), opening_message(asked.question, job)]
+    opening = opening_message(asked.question, job, today_in_utc())
+    messages: list[BaseMessage] = [system_message(provider), opening]
     calls = 0
     while True:
         calls += 1
