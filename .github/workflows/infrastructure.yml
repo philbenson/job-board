@@ -10,6 +10,11 @@ on:
       # Tests read this workflow: where it runs, which the deploy role expects, and
       # the settings it passes on.
       - ".github/workflows/deploy-aws.yml"
+      # Tests also look for the functions' settings in the code that reads them.
+      - "fetcher/internal/settings/settings.go"
+      - "fetcher/cmd/fetcher-lambda/main.go"
+      - "backend/src/job_board/functions/function_settings.py"
+      - "backend/src/job_board/functions/dispatch.py"
   workflow_dispatch:
 
 permissions:

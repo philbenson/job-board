@@ -5,7 +5,8 @@ on:
     branches-ignore: [main]
     paths:
       # What .dockerignore lets into the image, and the files that shape it. The
-      # same list is in render.yaml, where it decides which commits are deployed.
+      # same list is in render.yaml, where it decides which commits are deployed,
+      # and backend/tests/test_what_is_deployed.py compares the three.
       - "Dockerfile"
       - ".dockerignore"
       - "backend/.python-version"
@@ -14,7 +15,15 @@ on:
       - "backend/pyproject.toml"
       - "backend/src/**"
       - "backend/uv.lock"
-      - "frontend/**"
+      - "frontend/index.html"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/public/**"
+      - "frontend/src/**"
+      - "frontend/tsconfig.app.json"
+      - "frontend/tsconfig.json"
+      - "frontend/tsconfig.node.json"
+      - "frontend/vite.config.ts"
       # What only the check below uses.
       - "backend/tests/pdf_files.py"
       - ".github/workflows/image.yml"

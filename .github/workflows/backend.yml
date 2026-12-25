@@ -13,7 +13,9 @@ on:
       - "frontend/src/components/ModelKeyPanel.tsx"
       # Another reads how long this file waits for the answer about one lead.
       - "frontend/src/components/useMarking.ts"
-      - ".github/workflows/backend.yml"
+      # Another compares the lists of what the image is made of.
+      - ".dockerignore"
+      - ".github/workflows/**"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
@@ -56,6 +58,7 @@ jobs:
       # setup-uv publishes no moving major tag, so pin the release's commit.
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
         with:
+          version: "0.11.4"  # the images' own; backend/tests/test_what_is_deployed.py compares them
           working-directory: backend  # finds .python-version and uv.lock there
 
       - name: Install
