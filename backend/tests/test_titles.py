@@ -91,7 +91,7 @@ def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
         # With nothing else to read, what is there stands.
         ("(Contract Engineer", "Contract Engineer"),
         ("[Software Engineer]", "Software Engineer"),
-        ("(" * 5000 + "Engineer" + ")" * 5000, "Engineer"),  # any depth, without recursion
+        ("(" * 400 + "Engineer" + ")" * 400, "Engineer"),  # any depth
         ("  Engineer  ", "Engineer"),
         ("", ""),
     ],
@@ -125,6 +125,15 @@ def test_a_phrase_is_found_as_consecutive_whole_words(
     title: str, phrase: str, expected: bool
 ) -> None:
     assert contains(words(title), words(phrase)) is expected
+
+
+def test_no_reading_goes_past_the_first_characters_of_a_title() -> None:
+    title = "Engineer " * 500 + "- Intern"
+    read = " ".join(["Engineer"] * 55)  # and half a word: 500 characters
+
+    assert words(title) == words(f"{read} Engin")
+    assert role_part(title) == f"{read} Engin"
+    assert parts(title) == [f"{read} Engin"]
 
 
 def test_the_unseen_characters_are_none_that_a_person_sees() -> None:

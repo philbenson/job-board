@@ -6,10 +6,13 @@ Invariant: words are compared whole and folded as the profile folds its texts,
 so "unity" is not in "Opportunity", and case, a Latin letter's accents or a
 character that is drawn as nothing never matters. Both sides of a comparison go through ``words``.
 
+Every reading starts from ``shown``, so none reads more than ``LONGEST_TITLE``
+characters of a title. What is kept, shown and sent to a model is the whole of it.
+
 What this reading gets wrong: "front-end", "front end" and "frontend" are three
 different readings, a typing slip such as "Jr.Engineer" is one word, and a
 title that puts the place first ("Remote - Engineer") has the place for its
-role part.
+role part. A title longer than ``LONGEST_TITLE`` may end in half a word.
 """
 
 import re
@@ -17,6 +20,10 @@ import unicodedata
 
 from job_board.profile_rules import fold
 from job_board.unseen_characters import UNSEEN
+
+# A board may send a title of any length, and some readings compare each of its
+# words with every other. No job's title is as long as this.
+LONGEST_TITLE = 500
 
 # Other characters that show as a hyphen, an apostrophe or a dash, and the wide
 # signs that Japanese and Chinese boards write, each as the plain one.
@@ -52,9 +59,9 @@ _BETWEEN_PARTS = re.compile(rf"{_ROLE_END.pattern}|[)\]}}]", re.IGNORECASE)
 _BEFORE_A_ROLE = " \t\r\n\u00a0,:;|@-\u2013\u2014\u2022\u00b7)]}"
 
 
-def _shown(title: str) -> str:
-    """The title without the characters that are drawn as nothing, and with plain signs."""
-    return "".join(c for c in title if c not in UNSEEN).translate(_PLAIN)
+def shown(title: str) -> str:
+    """As much of the title as is read, with plain signs and nothing that is drawn as nothing."""
+    return "".join(c for c in title[:LONGEST_TITLE] if c not in UNSEEN).translate(_PLAIN)
 
 
 def _without_accents(text: str) -> str:
@@ -96,7 +103,7 @@ def words(title: str) -> tuple[str, ...]:
     ``c++``, ``c#``, ``.net``, ``node.js`` and hyphenated words are one word
     each, so "go-to-market" never holds the word "go". A slash separates.
     """
-    return tuple(_WORD.findall(_separated(_without_accents(fold(_shown(title))))))
+    return tuple(_WORD.findall(_separated(_without_accents(fold(shown(title))))))
 
 
 def role_part(title: str) -> str:
@@ -107,7 +114,7 @@ def role_part(title: str) -> str:
     Brackets a title starts with ("[Remote] Engineer") are passed over first.
     A title that is nothing but brackets is read from inside the first.
     """
-    rest = _shown(title).lstrip(_BEFORE_A_ROLE)
+    rest = shown(title).lstrip(_BEFORE_A_ROLE)
     inside = ""
     while rest and rest[0] in _BRACKETS:
         # The first closing bracket of its kind; one left over from brackets
@@ -124,7 +131,7 @@ def role_part(title: str) -> str:
 
 def parts(title: str) -> list[str]:
     """What stands between the signs that end a role part, in order, as it was written."""
-    return [part for part in _BETWEEN_PARTS.split(_shown(title)) if part.strip()]
+    return [part for part in _BETWEEN_PARTS.split(shown(title)) if part.strip()]
 
 
 def contains(title_words: tuple[str, ...], phrase_words: tuple[str, ...]) -> bool:

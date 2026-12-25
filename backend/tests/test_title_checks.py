@@ -140,6 +140,8 @@ def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
         ("Junior Engineer ", "or "),
         ("Junior ", "Engineer / "),
         ("Senior / ", "Engineer / Junior "),
+        ("", "Senior x / Junior x "),
+        ("", "Senior Engineer / Junior Engineer x / "),
     ],
 )
 def test_a_title_eight_times_as_long_takes_no_square_of_that(start: str, repeated: str) -> None:
@@ -156,6 +158,22 @@ def test_a_title_eight_times_as_long_takes_no_square_of_that(start: str, repeate
         return min(times)
 
     assert takes(24_000) < 30 * takes(3_000)  # its square would be 64
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Junior Engineer",
+        "Junior Engineer / Senior Engineer",
+        "Recruiter, Hiring Interns",
+        "Nurse, MLK Jr. Hospital",
+        "Data Scientist, Internship",
+    ],
+)
+def test_a_title_is_judged_as_before_whatever_is_written_after_it(title: str) -> None:
+    person = seeker(nearby=())
+
+    assert drop(person, title + ", our own team" * 2_000) == drop(person, title)
 
 
 def test_a_person_with_nothing_but_a_title_loses_only_training() -> None:
