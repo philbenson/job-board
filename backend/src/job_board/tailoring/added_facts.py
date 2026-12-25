@@ -29,7 +29,7 @@ import re
 from typing import Literal
 
 from job_board.plain_words import holds, on_one_line, plain, unbroken
-from job_board.tailoring.languages import english_over_others
+from job_board.tailoring.languages import is_in_another_language
 from job_board.tailoring.quantities import Quantity, counted, quantities
 from job_board.tailoring.ranks import raises_a_title, titles_of
 from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
@@ -95,7 +95,7 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return "negation"
     if says_outright(asked, source.plain):
         return "claim"
-    can_be_read = in_english and not _is_in_another_language(named, source)
+    can_be_read = in_english and not is_in_another_language(named, source.words)
     if not can_be_read and any(not source.holds(word) for word in words):
         return "unread"
     if not said and not any(source.shares(word) for word in words):
@@ -201,12 +201,3 @@ def _opens(word: str, before: str) -> bool:
     if _OPENS_A_SENTENCE.search(before):
         return may_open_a_line(word)
     return _OPENS_A_PART.search(before) is not None and may_open_a_part(word)
-
-
-def _is_in_another_language(words: list[str], source: _Source) -> bool:
-    """Whether the small words of the line, or where it has none, of its source, are not English.
-
-    This is for a line of another language in a resume in English. With no such word in either
-    it is held to the rules for English.
-    """
-    return (english_over_others(words) or english_over_others(source.words)) < 0

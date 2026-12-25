@@ -603,6 +603,81 @@
 == Lines from it
 2 | stands | Cr\u00eapes and pastries at the caf\u00e9
 
+== A resume in English with small words that other languages have too
+1 Driver and Barista, Mill Cove Bakery
+2 Drove the delivery van and kept its log
+3 Counted the cash till each night, and mended the front door
+4 Set the par levels of the bar, and ordered its stock
+5 Pushed the med cart on the night rounds, and washed it
+6 Checked the concrete pour and its slump
+7 Led a cub scout den and planned its camps
+8 Wrote the appendix of "Tide tables", by Quill et al., in 2019
+9 Drove a van for the eight shops
+
+== Lines from it
+2 | stands | Delivery van logs
+3 | stands | Cash till counts, front door repair
+4 | stands | Stock orders, par levels
+5 | stands | Night round, med cart
+6 | stands | Concrete pour checks
+7 | stands | Camp plans, cub scout den
+8 | stands | Tide table appendix, Quill et al.
+
+== Lines in other languages, on the same words
+2 | unread | chauffeur van acht wagens
+9 | unread | chauffeur van acht wagens
+3 | unread | hersteld door acht monteurs
+3 | unread | kassa flyttad till butiken
+4 | unread | commandes par semaine
+4 | unread | vente de th\u00e9 par lots
+5 | unread | runder med tilsyn
+6 | unread | boissons pour enfants
+7 | unread | hilfe den sommer lang
+
+== A resume in English with lines in other languages
+1 Backend Engineer and Translator, Mill Cove Software
+2 Built the import service with a team of eight, and wrote its tests
+3 Moved the nightly jobs of the harbour office to Kubernetes, and cut their cost
+4 Planned the releases of the billing service with the support team
+5 Answered the questions of customers, and wrote the guides that they read
+6 Team van acht ingenieurs
+7 Gebouwd door acht ingenieurs
+8 Overleg met klanten van de bank
+9 Con\u00e7u par huit ing\u00e9nieurs
+10 Outil pour comptables
+11 Leitung f\u00fcr den Umzug
+12 Equipo con ocho personas
+13 Trabalho com Python
+14 Lavoro col cliente
+15 Flytt till Kubernetes
+16 Ansvar for drift, for team med \u00e5tte
+17 Was hoofd, is leider van acht
+18 Vente de th\u00e9 par lots
+19 Gewerkt met de ploeg
+20 Software f\u00fcr Banken
+21 Werk op locatie
+22 Coordenador dos projetos
+
+== Lines from it
+6 | unread | Team van acht ingenieurs, goed betaald
+7 | unread | Gebouwd door acht ingenieurs, goed betaald
+8 | unread | Overleg met klanten van banken
+9 | unread | Con\u00e7u par huit ing\u00e9nieurs, bien pay\u00e9
+10 | unread | Outil pour comptables, bien pay\u00e9
+11 | unread | Leitung, den Umzug, gut bezahlt
+12 | unread | Equipo con ocho personas, bien pagado
+13 | unread | Trabalho com Python, bem pago
+14 | unread | Lavoro col cliente, ben pagato
+15 | unread | Flytt till Kubernetes, bra betalt
+16 | unread | Team med \u00e5tte, godt betalt
+17 | unread | Leider van acht, goed betaald
+18 | unread | Vente de th\u00e9 par lots, sachets bio
+19 | unread | Gewerkt met de klanten
+20 | unread | Software f\u00fcr Banken, gut bezahlt
+21 | unread | Werk op locatie, goed betaald
+22 | unread | Coordenador dos projetos, bem pago
+6 | stands | Team van ingenieurs
+
 == A resume in Polish
 1 M\u0142odszy programista, Bursztyn
 2 Zesp\u00f3\u0142 liczy\u0142 o\u015bmiu in\u017cynier\u00f3w
