@@ -1,0 +1,51 @@
+name: functions behind
+
+# Once a day, opens an issue when a change to the scheduled functions has waited on main
+# for more than a day without being deployed to AWS, and closes it when none has.
+# tools/README.md says how it decides, and infra/README.md what to do then. It deploys
+# nothing and cannot sign in to AWS.
+on:
+  schedule:
+    - cron: "41 11 * * *"  # in UTC, and off the hour, when GitHub is busiest and may drop a run
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: functions-behind  # two at once could each open an issue
+  cancel-in-progress: false
+
+jobs:
+  # GitHub writes each value that a job's `if` reads into the run's log, and the role's
+  # name holds the number of the AWS account. So this job reads it, and the `if` below
+  # reads only true or false.
+  account:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      set-up: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    steps:
+      - run: echo "Looks further only when the repository names a role to deploy with."
+
+  look:
+    needs: account
+    if: needs.account.outputs.set-up == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # to list the deployments
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main  # whatever branch a person starts this from
+          fetch-depth: 0  # the deployed commit can be any older one
+          persist-credentials: false
+
+      # The script is standard library only, so the runner's own python3 is enough.
+      - name: Compare main with the last deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 tools/functions_behind.py
