@@ -108,8 +108,8 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * `onWritingEnded` of each brief and tailored resume asked for here that is
  * written or was not, with why. `provider` is whose key is saved, which both name
  * as the one they are asked of. `typing` holds what the person types over a
- * tailored resume, for the list the lead goes to once it is marked to have it
- * too.
+ * tailored resume, for the list of jobs applied for to have it too once the lead
+ * goes there.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -457,8 +457,8 @@ function LeadList({
         Each lead was rated against your profile as it was when the lead was
         scored. A change to your profile applies to postings rated after it.
       </p>
-      {/* Scoring takes the newest unrated postings first, a capped number
-          each run; the cap is left out so it can change without the page. */}
+      {/* How many are rated in a day is said by `dailyLimit` in
+          ModelKeyPanel.tsx, from what the service sends. */}
       <p>
         Newer postings are rated first; older ones follow on later runs while
         there is room.

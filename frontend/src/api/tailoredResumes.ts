@@ -17,7 +17,7 @@ type TextRoute = paths['/leads/{posting_id}/resume/text']
 /** The person's resume tailored for a job as it stands, and how many more they may ask for. */
 export type ResumeOfJob = ResumeRoute['get']['responses'][200]['content']['application/json']
 
-/** A resume cut and ordered for a job, kept until the next for it is written. */
+/** A resume cut and ordered for a job, kept until the next for it is written or it is thrown away. */
 export type WrittenResume = NonNullable<ResumeOfJob['resume']>
 
 export type TailoredLine = WrittenResume['sections'][number]['lines'][number]

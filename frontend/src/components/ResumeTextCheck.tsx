@@ -150,9 +150,9 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
             value={text}
             rows={20}
             aria-describedby={countId}
-            // Held while a save is out, as ProfilePanel holds its inputs, so
-            // the saved text the answer brings never overwrites words typed
-            // since; readOnly keeps focus where it is.
+            // Held while a save is out, so the saved text the answer brings
+            // never overwrites words typed since; readOnly keeps focus where
+            // it is.
             readOnly={saving}
             aria-disabled={saving}
             onChange={(event) => {

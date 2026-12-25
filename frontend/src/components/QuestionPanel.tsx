@@ -24,7 +24,7 @@ import { timeOf } from './timeOf.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 import { WritingBox } from './WritingBox.tsx'
 
-// The backend holds the same cap and refuses past it.
+// The backend's cap, MAX_QUESTION_LENGTH in questions/limits.py, which refuses past it.
 const MAX_QUESTION_LENGTH = 500
 
 const LOADING = 'Loading your last question…'

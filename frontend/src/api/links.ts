@@ -9,7 +9,10 @@ export type LinksBody = LinksRoute['get']['responses'][200]['content']['applicat
 /** One job the person added by its address, and how it stands. */
 export type Link = LinksBody['links'][number]
 
-/** What the board says of a link's job, when it lists it or used to. */
+/**
+ * A link's job, when its board lists it or used to: what the board says of it,
+ * its rating and its mark.
+ */
 export type LinkedPosting = NonNullable<Link['posting']>
 
 /** What an add sends: the address as the person pasted it. */

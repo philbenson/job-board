@@ -98,8 +98,8 @@ function leadId({ lead }: Mark): number {
  * say, so a screen reader hears each change of their words. Buttons are held
  * with aria-disabled rather than disabled, which would drop keyboard focus to
  * the page, and their handlers do nothing meanwhile. An undone job leaves the
- * list with its button: focus goes to the next job's, or to the one before the
- * last, or to the heading once none is left.
+ * list with its button: focus goes to the next job's, or, when it was the last,
+ * to the one before it, or to the heading once none is left.
  */
 export function MarksPanel({
   kind,

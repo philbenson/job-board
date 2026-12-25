@@ -3,9 +3,9 @@ import { DroppedPostings } from './DroppedPostings.tsx'
 import { FilterWords } from './FilterWords.tsx'
 
 /**
- * What never reaches the model for the signed-in person: the words they rule
- * out of a title, and the postings dropped by those words, by a level below
- * theirs or by a language they lack. Each part reads and fails on its own.
+ * What the title checks keep from being rated for the signed-in person: the words
+ * they rule out of a title, and the postings dropped by those words, by a level
+ * below theirs or by a language they lack. Each part reads and fails on its own.
  */
 export function FilteredOutPanel() {
   const headingId = useId()

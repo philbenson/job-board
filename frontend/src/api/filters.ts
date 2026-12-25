@@ -40,8 +40,10 @@ export type DroppedRead = DroppedLoaded | NoAnswer
 // person's rows, so a reply slower than this is treated as no reply at all.
 export const FILTERS_TIMEOUT_MS = 5_000
 
-// A preview judges every open title twice, about a second at 10,000 of them
-// on an idle machine, so it is given longer.
+// A preview waits up to 5 seconds for its turn (`PreviewTurns` in
+// backend/src/job_board/title_filters/preview_turns.py), then puts every open title
+// still to be rated to the person's search and judges those inside it twice, most of a
+// second at 10,000 of them, so it is given longer.
 export const PREVIEW_TIMEOUT_MS = 15_000
 
 // Keyed by the backend's own kinds, so one it adds fails the type check here

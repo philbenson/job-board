@@ -75,7 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// The answers every route gives alike when storage is the reason it cannot.
+// The answers that every function here reads alike, whichever route gave them.
 const STORAGE_ANSWERS = [
   ['a 503 saying storage is not set up', 'not set up', () => answer(503, NOT_SET_UP)],
   ['a 503 saying storage did not answer', 'storage down', () => answer(503, DID_NOT_ANSWER)],

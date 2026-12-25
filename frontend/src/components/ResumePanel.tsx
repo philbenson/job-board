@@ -17,8 +17,9 @@ import { focusHere } from './focusHere.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { timeOf } from './timeOf.ts'
 
-// The backend holds the same cap and refuses past it; checking here first lets
-// the person hear it at once, before 5 MB goes up a slow line for nothing.
+// The backend's cap, MAX_RESUME_BYTES in resumes/upload.py, which refuses past it.
+// Checking here first lets the person hear it at once, before 5 MB goes up a slow
+// line for nothing.
 const MAX_RESUME_BYTES = 5 * 1024 * 1024
 // How every PDF file starts, which the backend checks too.
 const PDF_SIGNATURE = '%PDF-'
@@ -54,7 +55,7 @@ type Shown =
  * Invariant: at most one of the panel's own requests is out at a time, and
  * what is shown after one answers is what the backend recorded. While one is
  * out the buttons are held with aria-disabled and guarded handlers rather than
- * disabled, which would drop keyboard focus to the page, as ProfilePanel does.
+ * disabled, which would drop keyboard focus to the page.
  */
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()

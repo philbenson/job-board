@@ -16,7 +16,7 @@ type BriefRoute = paths['/leads/{posting_id}/brief']
 /** The person's brief about a job as it stands, and how many more they may ask for. */
 export type BriefOfJob = BriefRoute['get']['responses'][200]['content']['application/json']
 
-/** What a model wrote about a job, kept until the next about it is written. */
+/** What a model wrote about a job, kept until the next about it is written or it is thrown away. */
 export type WrittenBrief = NonNullable<BriefOfJob['brief']>
 
 const FIT_FIELDS: Record<keyof WrittenBrief['fits'][number], Check> = {

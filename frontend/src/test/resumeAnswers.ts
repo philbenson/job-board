@@ -16,7 +16,7 @@ export function resumeOfJobWith(fields: Partial<ResumeOfJob> = {}): ResumeOfJob 
 }
 
 /**
- * A resume of two sections, the second with a line in the person's own words,
+ * A resume of two sections, the first with a line in the person's own words,
  * with any field replaced.
  */
 export function writtenResumeWith(fields: Partial<WrittenResume> = {}): WrittenResume {

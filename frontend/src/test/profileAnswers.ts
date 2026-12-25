@@ -82,8 +82,8 @@ export function answerOnlyAbort(init?: RequestInit): Promise<Response> {
 }
 
 /**
- * A reply that holds its answer until the test gives it, with the body sent;
- * `finish` answers the latest request.
+ * A reply that holds its answer until the test gives it; `finish` answers the
+ * latest request.
  */
 export function heldReply() {
   let finish: (response: Response) => void = () => {}

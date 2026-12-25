@@ -69,9 +69,9 @@ const READING_BUSY_DETAIL = 'Resume reading is busy; try again in a minute'
  * Reads the signed-in person's resume. Resolves to it, or to null before the
  * first upload, only when the service answers exactly 200 with the contract's
  * shape; to "not set up" or "storage down" for the service's two storage
- * answers, which every resume route gives alike; to "unavailable" for any
- * other answer, a failed request or no answer within RESUME_READ_TIMEOUT_MS;
- * and to "aborted" for the caller's abort. Never rejects.
+ * answers; to "unavailable" for any other answer, a failed request or no answer
+ * within RESUME_READ_TIMEOUT_MS; and to "aborted" for the caller's abort. Never
+ * rejects.
  */
 export function fetchResume(token: string, signal?: AbortSignal): Promise<ResumeRead> {
   return askWithin(RESUME_READ_TIMEOUT_MS, signal, async (requestSignal) => {
