@@ -3,7 +3,8 @@
 When a body or a parameter fails validation, FastAPI's own 422 repeats what was
 sent: for a missing field, or a body that is not an object, that is the whole
 body, and a body can carry a secret such as a person's model key. This answer
-keeps only each problem's type, location and message.
+keeps only each problem's type, location and message, and of the location of a
+field nobody knows, only where it stood: its name is whatever the sender wrote.
 
 The answer is written in ASCII alone, with every other character escaped. JSON
 can spell half of a surrogate pair, and no UTF-8 text can hold one. The
@@ -27,11 +28,16 @@ class AsciiJSONResponse(JSONResponse):
         return json.dumps(content, allow_nan=False, separators=(",", ":")).encode("ascii")
 
 
+def _told(problem: dict[str, Any]) -> dict[str, Any]:
+    told = {name: problem[name] for name in KEPT if name in problem}
+    if problem["type"] == "extra_forbidden":
+        told["loc"] = problem["loc"][:-1]
+    return told
+
+
 async def answer_quietly(request: Request, refusal: Exception) -> AsciiJSONResponse:
     assert isinstance(refusal, RequestValidationError)  # registered for this class only
-    problems = [
-        {name: problem[name] for name in KEPT if name in problem} for problem in refusal.errors()
-    ]
+    problems = [_told(problem) for problem in refusal.errors()]
     return AsciiJSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={"detail": jsonable_encoder(problems)},

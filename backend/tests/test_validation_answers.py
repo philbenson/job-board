@@ -71,6 +71,17 @@ async def test_an_extra_key_named_half_a_surrogate_pair_is_still_refused_as_422(
     assert problem["loc"] == ["body"]
 
 
+async def test_a_field_nobody_knows_is_refused_without_its_name() -> None:
+    # A client that swaps a name and a value would get the value back.
+    body = json.dumps({"name": "x", "secret": "y", SECRET: 1}).encode()
+    response = await post("/strict", content=body)
+
+    assert response.status_code == 422
+    (problem,) = response.json()["detail"]
+    assert (problem["type"], problem["loc"]) == ("extra_forbidden", ["body"])
+    assert SECRET not in response.text
+
+
 async def test_the_answer_is_json_and_carries_any_message_intact() -> None:
     response = await post("/friendly", content=b'{"word":"bonjour"}')
 
