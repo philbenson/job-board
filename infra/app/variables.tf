@@ -83,7 +83,7 @@ variable "jobicy_geo" {
 variable "schedule_time_zone" {
   type        = string
   default     = "UTC"
-  description = "The time zone the schedules' hours are read in, such as America/New_York."
+  description = "The time zone the fetcher's hour is read in, such as America/New_York. Dispatch always runs in UTC."
 
   validation {
     condition     = var.schedule_time_zone != ""

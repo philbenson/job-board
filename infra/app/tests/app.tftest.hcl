@@ -383,7 +383,7 @@ run "schedules_run_in_utc_when_no_time_zone_is_set" {
   }
 }
 
-run "schedules_follow_the_time_zone_that_is_set" {
+run "only_the_fetcher_follows_the_time_zone_that_is_set" {
   command = plan
 
   variables {
@@ -391,8 +391,13 @@ run "schedules_follow_the_time_zone_that_is_set" {
   }
 
   assert {
-    condition     = alltrue([for schedule in aws_scheduler_schedule.function : schedule.schedule_expression_timezone == "America/New_York"])
-    error_message = "Every schedule must be read in the time zone that was set."
+    condition = {
+      for name, schedule in aws_scheduler_schedule.function : name => schedule.schedule_expression_timezone
+      } == {
+      fetcher  = "America/New_York"
+      dispatch = "UTC"
+    }
+    error_message = "The fetcher must start by the clock of the time zone that was set. Dispatch must stay in UTC, or it stops for an hour when the clocks go back."
   }
 
   # The workflow is the only way to set it. A repository variable that is not
