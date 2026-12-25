@@ -208,6 +208,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 **The check compares words, not meanings.** It lets through:
 
 - a line that says "led" where the resume says "worked on";
+- a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped". That is on purpose: a stricter check would refuse honest lines too, which was judged worse;
 - a name in small letters that it does not know;
 - a line that joins two true things into a false one;
 - a resume that leaves out something that matters.

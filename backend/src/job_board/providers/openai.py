@@ -337,6 +337,7 @@ OPENAI = Provider(
     turn_off_page=Page("API keys page", f"{PLATFORM_ADDRESS}/api-keys"),
     limits_page=Page("Limits page", f"{PLATFORM_ADDRESS}/settings/organization/limits"),
     usage_page=Page("Usage page", f"{PLATFORM_ADDRESS}/settings/organization/usage"),
+    not_permitted_advice="",
     model=MODEL,
     model_name="GPT-6.2 Sol",
     slowest_tokens_per_second=25,  # assumed

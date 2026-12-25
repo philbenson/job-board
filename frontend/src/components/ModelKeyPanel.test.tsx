@@ -504,6 +504,22 @@ describe('ModelKeyPanel', () => {
     },
   )
 
+  it('shows the backend sentence when the person’s data was deleted during the save', async () => {
+    const detail = 'Your data was deleted while this was on its way, so nothing was saved'
+    service({ get: () => answer(404, NONE), put: () => answer(409, { detail }) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+
+    await user.click(button('Save key'))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(detail)
+    })
+    expectFree('Save key')
+    expect(keyInput()).toHaveFocus()
+  })
+
   it.each([
     ['the service fails', () => answerText(500, '{"detail": "down"}')],
     ['the request fails', () => Promise.reject(new TypeError('Failed to fetch'))],
@@ -844,6 +860,24 @@ describe('ModelKeyPanel', () => {
       ).toBeInTheDocument()
       expect(
         screen.getByText('OpenAI key ending in abcd, stopped working Nov 9, 2026'),
+      ).toBeInTheDocument()
+    })
+
+    it('says of a Google key that may not use the model that the billing of its project may be the cause', async () => {
+      service({
+        get: () =>
+          answer(200, {
+            ...GOOGLE_SAVED,
+            failure: 'not-permitted',
+            failed_at: '2026-11-09T12:00:00Z',
+          }),
+      })
+      render(<ModelKeyPanel />)
+
+      expect(
+        await screen.findByText(
+          'This key can no longer use the model this app runs. The cause may be the key, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows neither, save another key.',
+        ),
       ).toBeInTheDocument()
     })
 

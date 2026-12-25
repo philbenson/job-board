@@ -4,8 +4,12 @@
 "helped build the import service" does not say that they built it. What follows such a word,
 up to the end of its sentence or to the next thing done, may be said again only with one of
 its kind, or not at all. A no has to stand before it. A word that holds a claim back is
-looked for anywhere in the line, so "Built the service and supported its users" passes for
-"Helped build the service".
+looked for anywhere in the line, so "Built the import service and supported customers" passes
+for "Helped build the import service".
+
+That is let by on purpose. A stricter reading would refuse honest lines too, which was judged
+the worse of the two, since the page asks the person to read each line against their own before
+they send it.
 """
 
 import re

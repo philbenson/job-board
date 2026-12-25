@@ -75,9 +75,6 @@ class ModelKey(Base):
     __tablename__ = "model_keys"
     __table_args__ = (
         UniqueConstraint("person_id"),
-        # Says nothing the one above does not, and no query relies on it, so a revision can
-        # drop it.
-        UniqueConstraint("person_id", "provider"),
         CheckConstraint("provider IN ('anthropic', 'openai', 'google')", name="provider_is_known"),
         CheckConstraint(
             "failure IN ('rejected', 'not-permitted', 'no-credit')", name="failure_is_known"

@@ -25,6 +25,8 @@ from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.sealing import open_sealed, seal
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
+from job_board.providers.named import provider_named
+from job_board.providers.provider import ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
@@ -312,26 +314,27 @@ async def a_save_held_at_its_write(
     engine.dispose()
 
 
-async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
-    service: Service, migrated_database_url: str
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+async def test_a_save_takes_the_place_of_a_key_of_any_provider_saved_at_the_same_instant(
+    provider: str, service: Service, migrated_database_url: str
 ) -> None:
     """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
     person = new_person()
     key = fake_key()
     async with a_save_held_at_its_write(
-        service, migrated_database_url, person, save(key, "openai")
+        service, migrated_database_url, person, save(key, provider)
     ) as saving:
         pass
 
     assert (await saving).status_code == 200
     (row,) = stored_rows(migrated_database_url, person)
-    assert (row.provider, row.last_four) == ("openai", key[-4:])
+    assert (row.provider, row.last_four) == (provider, key[-4:])
 
 
 async def test_refuses_a_second_save_until_the_first_is_written(
     service: Service, migrated_database_url: str
 ) -> None:
-    """Two that write at one instant can meet a constraint the write does not answer for."""
+    """Or the first, being slow, could be written after the second and take its place."""
     person = new_person()
     async with a_save_held_at_its_write(
         service, migrated_database_url, person, save(fake_key())
@@ -418,6 +421,29 @@ async def test_a_refused_key_is_asked_after_by_the_provider_it_was_sent_to(
     )
 
     assert response.json() == {"detail": rejected_by(name), "reason": "rejected"}
+
+
+GOOGLES_ADVICE = (
+    " The cause may be the key, or the billing of its project: none set up, or an unpaid balance. "
+    "If Google's Billing page shows either, put it right there and save the same key again: a new "
+    "key of that project would be refused too. If it shows neither, make another key."
+)
+
+
+@pytest.mark.parametrize(
+    ("code", "advice"), [("anthropic", ""), ("openai", ""), ("google", GOOGLES_ADVICE)]
+)
+async def test_a_key_that_may_not_use_the_model_is_told_what_else_its_provider_may_mean(
+    code: ProviderCode, advice: str, service: Service
+) -> None:
+    service.checker.outcome = "not-permitted"
+
+    response = await service.client.put(
+        "/model-key", headers=new_person(), json=save(fake_key(), code)
+    )
+
+    said = f"That key cannot use {provider_named(code).model}, the model this app runs.{advice}"
+    assert response.json() == {"detail": said, "reason": "not-permitted"}
 
 
 MALFORMED_KEYS = {

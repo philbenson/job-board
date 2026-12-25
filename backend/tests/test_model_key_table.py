@@ -67,6 +67,20 @@ def test_holds_one_key_per_person_whichever_provider_it_is_of(
         add_key(connection, person, another)
 
 
+def test_no_unique_index_but_the_one_a_save_answers_for_can_refuse_a_second_key(
+    connection: Connection,
+) -> None:
+    """A save names the constraint on the person alone: another would raise from its write.
+
+    A unique constraint has an index of its name, and an index may be unique with no constraint.
+    """
+    unique = text(
+        "SELECT indexrelid::regclass::text FROM pg_index "
+        "WHERE indrelid = 'model_keys'::regclass AND indisunique AND NOT indisprimary"
+    )
+    assert connection.execute(unique).scalars().all() == ["uq_model_keys_person_id"]
+
+
 def test_takes_only_a_known_provider(connection: Connection) -> None:
     with pytest.raises(IntegrityError, match="ck_model_keys_provider_is_known"):
         add_key(connection, new_person(connection), provider="another")

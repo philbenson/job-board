@@ -85,6 +85,9 @@ def get_check_limits(request: Request) -> CheckLimits:
 
 
 def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
+    not_permitted = f"That key cannot use {provider.model}, the model this app runs."
+    if provider.not_permitted_advice:
+        not_permitted += f" {provider.not_permitted_advice}"
     return {
         "malformed": (422, f"That does not look like {provider.api_key_words}."),
         # A provider refuses another's key as it does a bad one of its own, so this asks.
@@ -93,10 +96,7 @@ def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
             f"{provider.name} did not accept that key. Is {provider.name} the company that made "
             "it? If not, choose the company that did, and save the key again.",
         ),
-        "not-permitted": (
-            422,
-            f"That key cannot use {provider.model}, the model this app runs.",
-        ),
+        "not-permitted": (422, not_permitted),
         "unavailable": (
             503,
             f"{provider.name} did not confirm the key, so nothing was saved. Try again later; "
@@ -196,8 +196,8 @@ async def save_model_key(
         row = await _written(key, to_save.provider, person.id, session, settings)
         return saved(row, settings)
     finally:
-        # Not before the key is written: of two first saves that write at once, one can meet
-        # the constraint on a person and a provider, which the write does not answer for.
+        # Not before the key is written: a key sent later could be written first, and this
+        # one, though older, would then take its place.
         limits.done(person.clerk_user_id)
 
 

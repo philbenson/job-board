@@ -20,8 +20,8 @@ describe('failureSentence', () => {
     'does not lay a failure on $name for its key being the one saved now',
     (saved) => {
       for (const code of FAILURE_CODES) {
-        // Only one sentence differs at all by whose key is saved: the next test's.
-        if (code !== 'rate-limited') {
+        // Only these two differ at all by whose key is saved: the next tests'.
+        if (code !== 'rate-limited' && code !== 'not-permitted') {
           expect(failureSentence(code, saved)).toBe(failureSentence(code, null))
         }
         expect(failureSentence(code, null)).not.toMatch(/Anthropic|OpenAI|Google/)
@@ -37,6 +37,18 @@ describe('failureSentence', () => {
     expect(failureSentence('rate-limited', OPENAI)).toBe(limited)
     expect(failureSentence('rate-limited', GOOGLE)).toBe(
       `${limited} If that was a Google key and it goes on, check that its project has billing set up: Google may refuse one that has none in the same way.`,
+    )
+  })
+
+  it('sends the holder of a Google key to its Billing page before another key, and nobody else', () => {
+    const refused =
+      'The key this ran on is not allowed to use the model this needs. If it is still your key, save another above, or save it again to see which model that is.'
+
+    expect(failureSentence('not-permitted', null)).toBe(refused)
+    expect(failureSentence('not-permitted', ANTHROPIC)).toBe(refused)
+    expect(failureSentence('not-permitted', OPENAI)).toBe(refused)
+    expect(failureSentence('not-permitted', GOOGLE)).toBe(
+      'The key this ran on is not allowed to use the model this needs. If it is still your key, the cause may be the key itself, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again: a new key of that project would be refused too. If it shows neither, save another above.',
     )
   })
 })

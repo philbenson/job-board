@@ -14,14 +14,16 @@ less, or moves it to another thing: a no, the "assistant" of a title, or the "he
 common with its source.
 What it cannot read it does not trust. A line of a resume that is not in English may use only
 the words of its source, and a line with a link, an address or a telephone number stands only
-as a whole copy. When in doubt it refuses, and the person's own words are shown instead.
+as a whole copy. When in doubt it refuses, and the person's own words are shown instead, but
+for one doubt that ``said_of.py`` lets by on purpose.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets
 through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
-stronger; a name written in small letters that no list here has; two true facts of the source
-joined into a false one, or its number given to something it does not count; and what else a
-line leaves out. Only the person can tell those, which is why the page asks them to read each
-line against their own.
+stronger; a claim held back that is made outright beside a "supported" of something else; a
+name written in small letters that no list here has; two true facts of the source joined into a
+false one, or its number given to something it does not count; and what else a line leaves out.
+Only the person can tell those, which is why the page asks them to read each line against their
+own.
 ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
 """
 

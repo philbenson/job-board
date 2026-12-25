@@ -268,6 +268,7 @@ ANTHROPIC = Provider(
     turn_off_page=Page("API keys page", f"{CONSOLE_ADDRESS}/keys/api-keys"),
     limits_page=Page("Spend limits page", f"{CONSOLE_ADDRESS}/spending/spend-limits"),
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
+    not_permitted_advice="",
     model=MODEL,
     model_name="Claude Opus 5.5",
     # Assumed: its pages on models compare speeds in words alone (read on 2026-12-25).

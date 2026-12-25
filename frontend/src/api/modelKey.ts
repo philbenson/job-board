@@ -20,9 +20,15 @@ export type NoModelKeyBody =
 export type ModelKeyToSaveBody =
   ModelKeyRoute['put']['requestBody']['content']['application/json']
 
+// The answers to a save that hold a sentence for the person: what is wrong with the
+// key or the check, or, for a 409, that their data was deleted during the save.
+const REFUSAL_STATUSES = [409, 422, 429, 503] as const
+
+type RefusalStatus = (typeof REFUSAL_STATUSES)[number]
+
 /** A save the backend refused, with a sentence to show the person. */
 export type ModelKeyRefusedBody =
-  ModelKeyRoute['put']['responses'][422]['content']['application/json']
+  ModelKeyRoute['put']['responses'][RefusalStatus]['content']['application/json']
 
 export type ModelKeyRead = { saved: SavedModelKeyBody } | 'none' | 'unavailable'
 
@@ -34,9 +40,6 @@ export type ModelKeySave =
 export type ModelKeyRemoval = 'removed' | 'unavailable'
 
 const MODEL_KEY_URL = '/api/model-key'
-// The answers to a save that say what is wrong with the key or the check. The 409
-// for data deleted meanwhile is left out: a second press saves the key.
-const REFUSAL_STATUSES = new Set([422, 429, 503])
 // Every reason the service keeps on a key for no longer using it, which a key's
 // row is checked against as it is read, and the failure of a run that has ended.
 const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
@@ -81,8 +84,8 @@ export async function readModelKey(
 }
 
 /**
- * Sends a key to be checked with its provider and saved. The backend's 422, 429
- * and 503 refusals come back with their sentence; any other answer, a body
+ * Sends a key to be checked with its provider and saved. The backend's 409, 422,
+ * 429 and 503 refusals come back with their sentence; any other answer, a body
  * outside the contract, or a failed request is "unavailable". The key goes only
  * into this request's body. Never rejects; the caller sets the time limit.
  */
@@ -107,7 +110,7 @@ export async function saveModelKey(
     if (response.status === 200) {
       return isSavedKey(body) ? { saved: body } : 'unavailable'
     }
-    if (REFUSAL_STATUSES.has(response.status)) {
+    if (REFUSAL_STATUSES.some((status) => status === response.status)) {
       // A 422 for a body the backend could not read at all is a list of
       // problems, not a refusal with a sentence, and reads as no answer.
       return isRefusal(body) ? { refused: body.detail } : 'unavailable'
