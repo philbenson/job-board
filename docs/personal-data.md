@@ -18,7 +18,7 @@ Everything is in the database but the resume's file, which is in a storage bucke
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the job board, the employer's board and the job; never the address they pasted | until they delete their data, a removed link too |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
-| Briefs and tailored resumes | the last of each for each job; of an earlier one, when it was asked for and how it ended | until they delete their data; the rest goes when they next ask for one, once it is a day old |
+| Briefs and tailored resumes | the last of each for each job; of an earlier one, when it was asked for and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
 
 The interview keeps its own copy of the resume's text. Removing the resume leaves that copy, and deleting the interview takes it away.
