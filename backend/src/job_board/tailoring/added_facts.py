@@ -15,16 +15,23 @@ common with its source.
 What it cannot read it does not trust. A line of a resume that is not in English may use only
 the words of its source, and a line with a link, an address or a telephone number stands only
 as a whole copy. When in doubt it refuses, and the person's own words are shown instead, but
-for one doubt that ``said_of.py`` lets by on purpose.
+for what is let by on purpose: a doubt that ``said_of.py`` tells of, and the third kind below.
 
-**What it cannot catch.** It compares words and does not understand them. So it lets
-through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
-stronger; a claim held back that is made outright beside a "supported" of something else; a
-name written in small letters that no list here has; two true facts of the source joined into a
-false one, or its number given to something it does not count; a "helped" or a "not" that
-stands in the half of a sentence on a line that is not named; and what else a line leaves out.
+**What it cannot catch.** It compares words and does not understand them. So it lets through:
+
+- a claim made in ordinary words, such as "designed" for "worked on", or a meaning made stronger;
+- a claim held back that is made outright beside a "supported" of something else;
+- a degree, a title, an employer or a skill that the source names in words unknown here as one not
+  held, somebody else's or only hoped for: "60 credits toward", "worked for the director" or
+  "applied to". More words on the lists would refuse honest lines too, which was judged worse;
+- a name or a title written in small letters that no list here has, such as "team leader";
+- two true facts of the source joined into a false one, or its number given to something it does
+  not count;
+- a "helped" or a "not" that stands in the half of a sentence on a line that is not named;
+- and what else a line leaves out.
+
 Only the person can tell those, which is why the page asks them to read each line against their
-own.
+own, and to look for a degree, a title or an employer they never had.
 ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
 """
 
