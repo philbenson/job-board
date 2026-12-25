@@ -82,7 +82,7 @@ The pages and AWS's published price lists were read on 18 December 2026. Prices 
 
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. For a copy of your own you also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 3. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. You also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 2. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
@@ -102,13 +102,20 @@ If Terraform later says it finds no credentials, hand it the same ones: `eval "$
 
 ### 2. The budget, before anything that could cost money
 
-Put your own address in a file that git ignores, then create the budget alone:
+First ask GitHub how it names the repository that will deploy, with your own account's name and the repository's in place of `OWNER/REPOSITORY`:
+
+```sh
+gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
+It prints one line that starts with `repo:`. AWS will let that repository deploy, and no other. Put the line in a file that git ignores, together with your own email address, then create the budget alone:
 
 ```sh
 cd bootstrap
 cat > terraform.tfvars <<'END'
-aws_region  = "us-east-1"
-alarm_email = "owner@example.com"
+aws_region            = "us-east-1"
+alarm_email           = "owner@example.com"
+github_subject_prefix = "repo:OWNER@NUMBER/REPOSITORY@NUMBER"
 END
 terraform init
 terraform apply -target=aws_budgets_budget.monthly
@@ -120,24 +127,19 @@ A budget is a smoke alarm and not a fuse. AWS works the spending out up to three
 
 ### 3. The rest of bootstrap
 
-If this is your own copy of the repository, the role has to trust yours instead. Ask GitHub how it names your repository, and add its `sub_claim_prefix` to `terraform.tfvars` as `github_subject_prefix`:
-
-```sh
-gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub
-```
-
-Then create everything else, and keep a copy of what Terraform knows:
+Create everything else, and keep a copy of what Terraform knows and of what you told it:
 
 ```sh
 terraform apply
 aws s3 cp terraform.tfstate "s3://$(terraform output -raw state_bucket)/bootstrap/terraform.tfstate"
+aws s3 cp terraform.tfvars "s3://$(terraform output -raw state_bucket)/bootstrap/terraform.tfvars"
 terraform output
 cd ..
 ```
 
 **Follow the link in the email AWS sends you.** No alarm reaches you until you do.
 
-`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy that file again after each later change here. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
+`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
 
 ### 4. The two secrets
 
@@ -373,6 +375,21 @@ aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --q
 ```
 
 Left alone, a message is deleted fourteen days after it was first queued.
+
+## On another machine
+
+`bootstrap` works only where its two files are: `terraform.tfstate`, which lists what exists, and `terraform.tfvars`, which holds your answers. If you change machine or lose the folder, bring back the copies that step 3 made. [Sign in](#1-sign-in), then, from this folder:
+
+```sh
+cd bootstrap
+bucket="job-board-terraform-state-$(aws sts get-caller-identity --query Account --output text)"
+aws s3 cp "s3://$bucket/bootstrap/terraform.tfstate" .
+aws s3 cp "s3://$bucket/bootstrap/terraform.tfvars" .
+terraform init
+terraform plan
+```
+
+The plan must say that nothing changes. If it wants to create everything, the first file is missing, so do not apply it. If it wants to change who may deploy, the budget or an address, compare `terraform.tfvars` with [step 2](#2-the-budget-before-anything-that-could-cost-money).
 
 ## Taking it all down
 

@@ -35,8 +35,9 @@ mock_provider "aws" {
 }
 
 variables {
-  aws_region  = "us-east-1"
-  alarm_email = "owner@example.com"
+  aws_region            = "us-east-1"
+  alarm_email           = "owner@example.com"
+  github_subject_prefix = "repo:example-owner@1234567/job-board@7654321"
 }
 
 run "budget_warns_early_and_counts_what_credits_hide" {
@@ -105,7 +106,7 @@ run "deploy_role_trusts_one_environment_of_one_repository_on_main" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:philbenson@8495663/job-board@1447180778:environment:aws"
+            "token.actions.githubusercontent.com:sub" = "repo:example-owner@1234567/job-board@7654321:environment:aws"
             "token.actions.githubusercontent.com:ref" = "refs/heads/main"
           }
         }
@@ -125,10 +126,20 @@ run "subject_prefix_refuses_a_wildcard" {
   command = plan
 
   variables {
-    github_subject_prefix = "repo:philbenson@8495663/*"
+    github_subject_prefix = "repo:example-owner@1234567/*"
   }
 
   expect_failures = [var.github_subject_prefix]
+}
+
+# Read as text, since a test cannot expect the refusal of a variable left out.
+run "the_repository_that_may_deploy_has_to_be_named" {
+  command = plan
+
+  assert {
+    condition     = !strcontains(regex("(?s)variable \"github_subject_prefix\" \\{\n.*?\n\\}\n", file("${path.module}/variables.tf")), "default")
+    error_message = "With a default, a copy set up without this line would let another repository's workflows into its owner's account."
+  }
 }
 
 run "deploy_role_stays_inside_the_project" {

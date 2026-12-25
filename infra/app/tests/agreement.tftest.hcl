@@ -45,11 +45,12 @@ override_resource {
 }
 
 variables {
-  aws_region        = "us-east-1"
-  alarm_email       = "owner@example.com"
-  image_tag         = "0123456789abcdef0123456789abcdef01234567"
-  fetcher_package   = "versions.tf" # any file that exists: nothing is uploaded
-  greenhouse_boards = "example-one"
+  aws_region            = "us-east-1"
+  alarm_email           = "owner@example.com"
+  github_subject_prefix = "repo:example-owner@1234567/job-board@7654321"
+  image_tag             = "0123456789abcdef0123456789abcdef01234567"
+  fetcher_package       = "versions.tf" # any file that exists: nothing is uploaded
+  greenhouse_boards     = "example-one"
 }
 
 run "bootstrap" {
