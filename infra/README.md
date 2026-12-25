@@ -233,7 +233,7 @@ A change that removes or renames a column, changes its type or makes it required
 
 Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
 
-Nothing here deploys by itself. Running the workflow twice on one commit is safe. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
+Nothing here deploys by itself. Running the workflow twice on `main`'s newest commit is safe. It refuses any older one: running an old run again would put the functions back to that run's code. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
 
 A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
 

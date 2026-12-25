@@ -73,6 +73,22 @@ jobs:
       TF_VAR_jobicy_geo: ${{ vars.JOBICY_GEO }}
       TF_VAR_schedule_time_zone: ${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}
     steps:
+      # A run that is started again keeps its first commit, and an approval can
+      # wait while main moves on. Either would put older code on newer tables. This
+      # is here and not in the job above because "Re-run failed jobs" leaves out a
+      # job that has passed.
+      - name: Refuse any commit but main's newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(curl --fail --silent --show-error --retry 3 \
+            --header "Authorization: Bearer $GH_TOKEN" --header "Accept: application/vnd.github.sha" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/main")
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "::error::This run holds $GITHUB_SHA, and main's newest commit is $newest. Start a new run from the Actions page instead of running this one again."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -111,7 +127,7 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47  # v2.2.1
         id: registry
 
-      # A tag is never pushed twice, so a second run of the same commit uses the
+      # A tag is never pushed twice, so a second run of main's newest commit uses the
       # image the first one pushed.
       - name: Build and push the functions' image
         env:
