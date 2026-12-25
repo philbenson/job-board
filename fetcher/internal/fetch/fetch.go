@@ -24,7 +24,8 @@ import (
 //   - a board no link names any more was not closed;
 //   - a board only a link names was left unread, because the run was interrupted
 //     or its source is not one the fetcher knows;
-//   - the database failed, or the run was interrupted, on the way.
+//   - the database failed, or the run was interrupted, on the way;
+//   - the run did not hold a lock when it released it.
 //
 // These are no failure: a linked board that gives no usable answer, the linked
 // boards past the most one run reads, a board left alone because its source was

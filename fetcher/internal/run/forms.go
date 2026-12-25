@@ -189,10 +189,9 @@ func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 	r.Log.Log(ctx, level, "forms read", attributes...)
 }
 
-// unlockForms releases the lock on forms, after an interrupt too. Should it fail,
-// the lock ends with the run's connection.
+// unlockForms releases the lock on forms, after an interrupt too.
 func (r *Runner) unlockForms(ctx context.Context, lock *store.FormsLock) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
-	_ = r.Store.UnlockForms(unlockCtx, lock)
+	r.released(r.Store.UnlockForms(unlockCtx, lock), "lock", "forms")
 }

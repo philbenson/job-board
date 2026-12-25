@@ -6,8 +6,9 @@ Invariants:
   LOCK_CLASS and their id, on a connection kept for the batch. A batch that
   finds it held skips the person; that is not a failure. Two-key locks never
   collide with one-key ones, and the fetcher's take another first key.
-- A batch whose lock's connection has closed has lost the lock, and another
-  run may hold the person now: it stops before recording anything more.
+- A batch whose lock's connection has closed, or answers from a session without
+  the lock, has lost it, and another run may hold the person now: it stops
+  before recording anything more.
 - No transaction is open while the model answers. The lock's connection runs
   without one, the postings are read in one short transaction before the
   first request, and each result is written in its own afterwards.
@@ -57,7 +58,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
 
-from sqlalchemy import exists, func, literal, select
+from sqlalchemy import column, exists, func, select, table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -243,13 +244,25 @@ async def _record(
         )
 
 
-async def _still_locked(lock: AsyncConnection) -> bool:
-    """Whether the lock's connection still answers, and so still holds the session lock."""
+async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
+    """Whether the lock's connection still answers, from a session that holds the lock.
+
+    The lock itself is asked for, since behind a pooler that shares sessions
+    between its clients a connection can answer from another session than the one
+    that took it.
+    """
+    held = exists().where(
+        column("pid") == func.pg_backend_pid(),
+        column("locktype") == "advisory",
+        # A two-key lock's keys, and the mark that it has two.
+        column("classid") == LOCK_CLASS,
+        column("objid") == person_id,
+        column("objsubid") == 2,
+    )
     try:
-        await lock.scalar(select(literal(1)))
+        return bool(await lock.scalar(select(held.select_from(table("pg_locks")))))
     except Exception:  # a closed connection fails in the driver's own way
         return False
-    return True
 
 
 async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey) -> bool:
@@ -260,14 +273,21 @@ async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey)
     try:
         return await still_saved(lock, person_id, key)
     except Exception:
-        if await _still_locked(lock):
+        if await _still_locked(lock, person_id):
             raise
         raise _Stopped("lost-the-lock") from None
 
 
 async def _unlock(lock: AsyncConnection, person_id: int) -> None:
+    """Let go of the person's lock, or end a session that turns out not to hold it.
+
+    Ended rather than handed back to the pool, so that whatever else the session
+    holds ends with it.
+    """
     try:
-        await lock.scalar(select(func.pg_advisory_unlock(LOCK_CLASS, person_id)))
+        if not await lock.scalar(select(func.pg_advisory_unlock(LOCK_CLASS, person_id))):
+            log.error("person %d: the lock was not held at its release", person_id)
+            await lock.invalidate()
     except Exception as error:  # a lost connection took the lock with it
         log.warning("person %d: could not let go of the lock: %s", person_id, type(error).__name__)
 
@@ -368,7 +388,7 @@ async def _rate_each(
             log.warning(
                 "person %d, posting %d: reply cut off at the token limit", person_id, posting.id
             )
-        if not await _still_locked(lock):
+        if not await _still_locked(lock, person_id):
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
         await _record(

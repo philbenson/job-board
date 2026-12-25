@@ -319,6 +319,48 @@ func TestABoardLockIsHeldByOneSessionAtATime(t *testing.T) {
 	}
 }
 
+// A pooler that shares sessions between its clients can send the release to
+// another session than the one that took the lock.
+func TestAReleaseThatFreesNothingIsAnErrorAndEndsTheSession(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	board := func() error {
+		lock, err := s.LockBoard(ctx, "greenhouse", "ottermere")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.loseItsLocks(t)
+		return s.Unlock(ctx, lock)
+	}
+	forms := func() error {
+		lock, err := s.LockForms(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.loseItsLocks(t)
+		return s.UnlockForms(ctx, lock)
+	}
+	for name, release := range map[string]func() error{"Unlock": board, "UnlockForms": forms} {
+		if err := release(); !errors.Is(err, ErrNotHeld) {
+			t.Errorf("%s gave error %v for a lock its session did not hold, want ErrNotHeld", name, err)
+		}
+		if !s.conn.IsClosed() {
+			t.Errorf("after %s the session is still in use, with whatever else it holds", name)
+		}
+	}
+	if err := s.reconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// loseItsLocks lets go of every lock of the store's session, which stays open.
+func (s *Store) loseItsLocks(t *testing.T) {
+	t.Helper()
+	if _, err := s.conn.Exec(context.Background(), "SELECT pg_advisory_unlock_all()"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWriteBoardRefusesALockWhoseConnectionClosed(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)

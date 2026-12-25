@@ -341,7 +341,7 @@ async def test_the_locks_own_session_ends_by_itself_once_a_killed_run_leaves_it_
     await add_posting(engine)
     timeouts: list[object] = []
 
-    async def asked(lock: AsyncConnection) -> bool:
+    async def asked(lock: AsyncConnection, person_id: int) -> bool:
         held = text(
             "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND objid = :person"
         )

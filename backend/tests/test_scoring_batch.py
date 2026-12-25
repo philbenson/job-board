@@ -50,6 +50,7 @@ from job_board.model_key.sealing import seal
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.anthropic import MODEL as SCORING_MODEL
+from job_board.scoring import batch
 from job_board.scoring.batch import (
     BATCH_SIZE,
     LOCK_CLASS,
@@ -637,6 +638,26 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
 
     assert result.end == "finished"
     assert (LOCK_CLASS, person, 2) in seen
+
+
+async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A pooler that shares sessions between its clients can answer from another one."""
+    person = await add_person(engine)
+    async with engine.connect() as holder, engine.connect() as another:
+        await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        assert await batch._still_locked(holder, person)
+        assert not await batch._still_locked(another, person)
+
+        await batch._unlock(another, person)
+        assert another.invalidated
+        await batch._unlock(holder, person)
+        assert not holder.invalidated
+
+    assert [(record.levelname, record.message) for record in caplog.records] == [
+        ("ERROR", f"person {person}: the lock was not held at its release")
+    ]
 
 
 def end_the_locks_session(database_url: str, person: int) -> None:

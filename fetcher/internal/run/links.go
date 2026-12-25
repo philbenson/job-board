@@ -80,7 +80,7 @@ func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (i
 	if err != nil {
 		return 0, err
 	}
-	defer r.unlock(ctx, lock)
+	defer r.unlock(ctx, lock, board.Source, board.Board)
 	return r.Store.CloseLeftBoard(ctx, lock)
 }
 

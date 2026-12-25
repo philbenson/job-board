@@ -148,7 +148,7 @@ What the program's exit code says:
 | Code | When |
 | --- | --- |
 | 0 | every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently |
-| 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, or the run was interrupted |
+| 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run did not hold a lock it released, or it was interrupted |
 | 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
 
 `go run` does not pass the code on: it prints `exit status 2` and exits 1 itself. To see the code, build the program with `go build -o /tmp/fetcher ./cmd/fetcher` and run `/tmp/fetcher` with the same settings.
@@ -177,6 +177,8 @@ A row for Jobicy's feed is there from the start of the attempt, marked `interrup
 
 Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched: it is recorded as failed with the code `locked`, and logged as a warning. If the settings name it, it counts as a failure in the exit code, so a run that keeps finding its boards locked does not hide behind a clean exit.
 
+The lock belongs to the run's connection, so `DATABASE_URL` must reach PostgreSQL itself and not a pooler that shares connections between its clients. A run that finds, as it releases a lock, that its connection did not hold it logs `lock not held at its release` and fails.
+
 Lever's API can also answer a board in pages. The fetcher never asks for pages: the board could change between two of them, and a posting that slipped from one to the other would be closed while it is still open. One answer is one moment of the board.
 
 ## Running it on a schedule
@@ -192,7 +194,7 @@ It differs from the command in four ways:
 - **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it. The function reads it once, when AWS starts a new copy of the function (a cold start), and keeps it in memory only. A copy serves many runs, so a changed address is used only from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` and `JOBICY_GEO` are set as for the command.
 - **The address must demand encryption**, with `sslmode=require`, `verify-ca` or `verify-full` in its query part; any other is refused, by the parameter's name. `require` encrypts without checking whose certificate the server shows. `verify-full&sslrootcert=system` checks it, for a database whose certificate a public authority signed.
 - **It stops early.** Fifteen seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
-- **A failed run fails the invocation**: a board of the settings that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
+- **A failed run fails the invocation**: a board of the settings that failed, a lock the run turned out not to hold, refused settings or an unreachable database, each with an error that holds no address and no password.
 
 ## Testing it
 
