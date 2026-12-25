@@ -87,6 +87,16 @@ export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: Rea
   )
 }
 
+/** That a key the provider said nothing clear of may be a good one, so nobody makes another. */
+export function NotConfirmed({ provider }: { provider: ModelProvider }) {
+  return (
+    <li>
+      If a key is not confirmed, {provider.name} gave no clear answer about it: save the same key
+      again later.
+    </li>
+  )
+}
+
 /** That a key taken out of this app still works, and the provider's page that ends it. */
 export function NoLongerUsed({ provider }: { provider: ModelProvider }) {
   return (

@@ -25,6 +25,7 @@ const SAVE_FAILED = 'Could not save the key. Try again.'
 // seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
 const NOT_SAVED_YET =
   'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
+const NOTHING_PASTED = 'Paste a key first.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
 const SAVE_UNSURE =
   'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
@@ -62,7 +63,7 @@ type PanelRead = {
  * removing the saved key empties a form that stays.
  * A save or a removal that had no answer may have been made, so the panel reads
  * the key before it says anything of either.
- * The steps to a key open when scoring waits for the person to save one: none
+ * The steps to a key open when everything waits for the person to save one: none
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
@@ -232,6 +233,12 @@ export function ModelKeyPanel({
     const signal = lifetime.current?.signal
     const key = keyInput.current?.value ?? ''
     if (signal === undefined || busy !== null) {
+      return
+    }
+    if (key.trim() === '') {
+      setStatus('')
+      setProblem(NOTHING_PASTED)
+      keyInput.current?.focus()
       return
     }
     setBusy('checking')
@@ -488,21 +495,26 @@ async function removedAfterAll(
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
 
-// Why scoring stopped using the saved key, shown until a key is saved again.
-function stoppedSentence(failure: KeyFailure, { code, name }: ModelProvider): string {
+// Why the service stopped using the saved key, shown until a key is saved again.
+function stoppedSentence(
+  failure: KeyFailure,
+  { name, model, not_permitted_advice }: ModelProvider,
+): string {
+  const cannotUse = `This key can no longer use ${model}, the model this app runs.`
   const sentences: Record<KeyFailure, string> = {
-    rejected: `${name} stopped accepting this key. Save a new one to keep scoring.`,
-    // Google refuses a sound key in the same way for the billing of its project: see
-    // _KEY_OR_BILLING in backend/src/job_board/providers/google.py.
+    rejected: `${name} stopped accepting this key. ${UNTIL_A_NEW_ONE}`,
+    // With the advice, the same key may be the one to save.
     'not-permitted':
-      code === 'google'
-        ? 'This key can no longer use the model this app runs. The cause may be the key, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows neither, save another key.'
-        : 'This key can no longer use the model this app runs. Save a new one to keep scoring.',
+      not_permitted_advice === ''
+        ? `${cannotUse} ${UNTIL_A_NEW_ONE}`
+        : `${cannotUse} ${not_permitted_advice} Nothing more is asked of a model until you save a key again.`,
     'no-credit':
-      'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
+      'This key’s account has run out of credit. Add credit, then save the key again: nothing more is asked of a model until you do.',
   }
   return sentences[failure]
 }
+
+const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
 
 // What a key is used for and how much, said before one is given. The number
 // counts ratings: a request that got no answer is outside it and may be billed

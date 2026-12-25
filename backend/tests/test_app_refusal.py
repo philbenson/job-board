@@ -18,6 +18,7 @@ REFUSED = [
     ("LANGCHAIN_TRACING", "YES"),
     ("LANGSMITH_GATEWAY", "https://sentinel.example.com"),
     ("ANTHROPIC_CUSTOM_HEADERS", "x-sentinel: someone-elses-credential"),
+    ("ANTHROPIC_PROXY", "http://sentinel.example.com"),
     ("ANTHROPIC_LOG", "debug-sentinel"),
     ("OPENAI_CUSTOM_HEADERS", "x-sentinel: someone-elses-credential"),
     ("OPENAI_PROXY", "http://sentinel.example.com"),

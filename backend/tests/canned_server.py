@@ -27,6 +27,7 @@ class Reply:
     status: int
     body: dict[str, Any]
     headers: dict[str, str] = field(default_factory=dict)
+    raw: bytes | None = None  # sent in place of ``body``, by an answer that is not whole JSON
 
 
 @dataclass
@@ -77,9 +78,10 @@ def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedS
             reply = canned.answer(
                 Received(self.path, {name.lower(): v for name, v in self.headers.items()}, body)
             )
-            encoded = json.dumps(reply.body).encode()
+            encoded = json.dumps(reply.body).encode() if reply.raw is None else reply.raw
             self.send_response(reply.status)
-            self.send_header("Content-Type", "application/json")
+            if "Content-Type" not in reply.headers:
+                self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(encoded)))
             for name, value in reply.headers.items():
                 self.send_header(name, value)

@@ -32,6 +32,7 @@ from job_board.links.saving import (
 from job_board.links.standing import Link, link_from, links_statement
 from job_board.models import PastedLink, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.waits import in_words
 
 RefusalReason = Literal[
     "too-long",
@@ -75,7 +76,7 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
     "too-many-today": (
         429,
         f"You have added {MOST_IN_A_DAY} links in the last 24 hours, the most you can, counting "
-        "the ones you removed. Try again later.",
+        "the ones you removed. You can add the next in",  # the wait is named after it
     ),
 }
 
@@ -99,9 +100,11 @@ class LinkRefused(BaseModel):
     reason: RefusalReason
 
 
-def refused(reason: RefusalReason) -> JSONResponse:
-    status_code, detail = REFUSALS[reason]
-    body = LinkRefused(detail=detail, reason=reason)
+def refused(refusal: AddressRefused | CapReached) -> JSONResponse:
+    status_code, detail = REFUSALS[refusal.reason]
+    if isinstance(refusal, CapReached) and refusal.wait is not None:
+        detail = f"{detail} {in_words(refusal.wait)}."
+    body = LinkRefused(detail=detail, reason=refusal.reason)
     return JSONResponse(status_code=status_code, content=body.model_dump())
 
 
@@ -145,7 +148,7 @@ async def add_pasted_link(
         address = read_address(to_add.address)
         link_id, added = await add_link(session, person_id, address)
     except (AddressRefused, CapReached) as refusal:
-        return refused(refusal.reason)
+        return refused(refusal)
     if not added:
         response.status_code = status.HTTP_200_OK
     row = (

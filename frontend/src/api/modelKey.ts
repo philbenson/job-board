@@ -8,8 +8,8 @@ type ModelKeyRoute = paths['/model-key']
 
 /**
  * A saved key as the backend shows it: provider, last four characters, check
- * time, whether the service can still open it, and why scoring stopped using
- * it, with when, if it did.
+ * time, whether the service can still open it, and why the service stopped
+ * using it, with when, if it did.
  */
 export type SavedModelKeyBody =
   ModelKeyRoute['get']['responses'][200]['content']['application/json']
@@ -21,6 +21,10 @@ export type NoModelKeyBody =
 /** A save the backend refused, with a sentence to show the person. */
 export type ModelKeyRefusedBody =
   ModelKeyRoute['put']['responses'][409 | 422 | 429 | 503]['content']['application/json']
+
+/** A removal the backend refused, since a key was being checked. */
+export type RemovalRefusedBody =
+  ModelKeyRoute['delete']['responses'][409]['content']['application/json']
 
 /** What a save sends: the provider and the key itself. */
 export type ModelKeyToSaveBody =
@@ -90,13 +94,18 @@ export function saveModelKey(
 export function removeModelKey(
   getToken: GetToken,
   signal: AbortSignal,
-): Promise<Outcome<'removed'>> {
-  return request({
+): Promise<Outcome<'removed' | Refused>> {
+  return request<'removed' | Refused>({
     getToken,
     path: '/model-key',
     method: 'DELETE',
     signal,
-    read: (status) => (status === 204 ? 'removed' : null),
+    read: (status, body) => {
+      if (status === 409) {
+        return refusedFor(body)
+      }
+      return status === 204 ? 'removed' : null
+    },
   })
 }
 

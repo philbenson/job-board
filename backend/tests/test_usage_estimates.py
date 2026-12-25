@@ -5,20 +5,23 @@ from decimal import Decimal
 
 import pytest
 
+from job_board import profile_sections as limits
 from job_board.briefs.draft import Draft
 from job_board.briefs.prompt import INSTRUCTIONS as BRIEF_INSTRUCTIONS
 from job_board.interview.prompt import INSTRUCTIONS as INTERVIEW_INSTRUCTIONS
 from job_board.interview.tools import TOOLS as INTERVIEW_TOOLS
+from job_board.profiles import Profile
 from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import Provider
 from job_board.questions.prompt import INSTRUCTIONS as QUESTION_INSTRUCTIONS
 from job_board.questions.tools import TOOLS as QUESTION_TOOLS
 from job_board.scoring.model import Rating
 from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
+from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
-from job_board.usage.estimates import estimates
+from job_board.usage.estimates import LONGEST_PROFILE_CHARACTERS, estimates
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
 
@@ -55,6 +58,62 @@ class Bill:
 
     def writes(self, tokens: int) -> None:
         self._add(tokens, self.price.output)
+
+
+def _each(most: int, length: int) -> list[str]:
+    """As many texts as a list may hold, each as long as it may be and unlike the others."""
+    return [f"{number:x<{length}}" for number in range(most)]
+
+
+def test_the_longest_profile_is_one_with_every_section_at_its_limits() -> None:
+    longest = Profile(
+        target_titles=_each(limits.MAX_TARGET_TITLES, limits.MAX_TITLE_LENGTH),
+        title_range=limits.TitleRange(
+            nearby_titles=_each(limits.MAX_NEARBY_TITLES, limits.MAX_TITLE_LENGTH),
+            lower_level_ok=False,
+        ),
+        places=limits.Places(
+            remote_ok=False,
+            offices=[
+                limits.Office(city=city, days_a_week=2)  # more words than on site
+                for city in _each(limits.MAX_OFFICES, limits.MAX_CITY_LENGTH)
+            ],
+            states=sorted(limits.US_STATES),
+            will_relocate=False,
+            relocate_for=_each(limits.MAX_RELOCATE_FOR, limits.MAX_COMPANY_LENGTH),
+        ),
+        pay=limits.Pay(floor_usd=limits.MAX_PAY_USD, ask_usd=limits.MAX_PAY_USD),
+        skills=limits.Skills(
+            skills=[
+                limits.Skill(name=name, years=0)  # said as "under a year"
+                for name in _each(limits.MAX_SKILLS, limits.MAX_SKILL_LENGTH)
+            ]
+        ),
+        gaps=limits.Gaps(
+            apply_with=_each(limits.MAX_GAPS, limits.MAX_GAP_LENGTH),
+            trade_offs=_each(limits.MAX_GAPS, limits.MAX_GAP_LENGTH),
+        ),
+        deal_breakers=limits.DealBreakers(
+            industries=_each(limits.MAX_INDUSTRIES, limits.MAX_INDUSTRY_LENGTH),
+            company_sizes=list(limits.COMPANY_SIZES),
+            no_agencies=True,
+        ),
+        companies=limits.Companies(
+            watch=_each(limits.MAX_WATCHED, limits.MAX_COMPANY_LENGTH),
+            applied=[
+                limits.Application(company=company, title=title)
+                for company, title in zip(
+                    _each(limits.MAX_APPLIED, limits.MAX_COMPANY_LENGTH),
+                    _each(limits.MAX_APPLIED, limits.MAX_TITLE_LENGTH),
+                    strict=True,
+                )
+            ],
+        ),
+        own_rules=limits.OwnRules(rules=_each(limits.MAX_RULES, limits.MAX_RULE_LENGTH)),
+    )
+
+    assert longest.model_fields_set == Profile.model_fields.keys()  # a new section is set here too
+    assert len(profile_text(longest)) == LONGEST_PROFILE_CHARACTERS
 
 
 @EACH_PROVIDER
@@ -116,7 +175,7 @@ def test_a_brief_is_one_request_with_the_posting_the_profile_and_the_resume(
     figures = estimates(provider)
     assert figures.brief == pytest.approx(written(1_600, 7_500, MAX_POSTING_TEXT_CHARACTERS, 3_500))
     assert figures.longest_brief == pytest.approx(
-        written(47_959, 15_000, MAX_POSTING_TO_WRITE_FROM, 8_000)
+        written(48_547, 15_000, MAX_POSTING_TO_WRITE_FROM, 8_000)
     )
 
 
@@ -148,7 +207,7 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 ) -> None:
     bill = Bill(provider)
     for _ in range(100):
-        opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), 47_959)
+        opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), 48_547)
         bill.opening(opening, sent_before=False)
         bill.reads(bill.tokens(MAX_POSTING_TEXT_CHARACTERS))
         bill.writes(5_120)

@@ -3,12 +3,14 @@ import type { ModelProvider, ModelProvidersBody } from '../api/modelProviders.ts
 export const MODEL_PROVIDERS_URL = '/api/model-providers'
 
 // The addresses are the service's own, since what the page links to is tested.
+// The advice is not the service's own words, so that a test shows whose the page says.
 // The costs, in cents, are near the service's own and not held to them, and differ
 // from one provider to the next in every line.
 export const ANTHROPIC: ModelProvider = {
   code: 'anthropic',
   name: 'Anthropic',
   model: 'Claude Opus 5.5',
+  not_permitted_advice: '',
   keys_page: { name: 'API keys page', address: 'https://platform.claude.com/keys/api-keys' },
   turn_off_page: { name: 'API keys page', address: 'https://platform.claude.com/keys/api-keys' },
   limits_page: {
@@ -38,6 +40,7 @@ export const OPENAI: ModelProvider = {
   code: 'openai',
   name: 'OpenAI',
   model: 'GPT-6.2 Sol',
+  not_permitted_advice: '',
   keys_page: { name: 'API keys page', address: 'https://platform.openai.com/api-keys' },
   turn_off_page: { name: 'API keys page', address: 'https://platform.openai.com/api-keys' },
   limits_page: {
@@ -70,6 +73,7 @@ export const GOOGLE: ModelProvider = {
   code: 'google',
   name: 'Google',
   model: 'Gemini Neon',
+  not_permitted_advice: 'The cause may be the billing of its project. If it is not, make another key.',
   keys_page: { name: 'API keys page', address: 'https://aistudio.google.com/api-keys' },
   turn_off_page: {
     name: 'credentials page',

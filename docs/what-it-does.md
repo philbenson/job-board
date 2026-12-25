@@ -21,7 +21,7 @@ A person chooses whose model does all of their work: Anthropic's, OpenAI's or Go
 - The service tries the key with the company before it saves it, and keeps it sealed, so that only the service can open it. From then on it shows only the last four characters.
 - A person has one key. Saving another, of the same company or not, replaces it, and everything they had carries on with the new one.
 - The panel says about what each choice costs. For the one chosen it says how to get a key, step by step, and how to limit the spending.
-- When the company refuses a key later, scoring stops using it, and the panel says why until a new one is saved.
+- When the company refuses a key later, or its account runs out of credit, nothing more is asked of a model on it, and the panel says why until a key is saved again.
 
 How well each company's model judges a posting has not been compared.
 

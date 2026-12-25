@@ -15,13 +15,13 @@ from typing import Literal
 
 import httpx2
 
-from job_board.providers.provider import Provider
+from job_board.providers.provider import KeyRefusal, Provider
 
 # The whole check, retries included: a provider may ask the client to wait before
 # a retry, and the client would wait as long as it is told while the person waits.
 CHECK_CEILING_SECONDS = 25.0
 
-CheckOutcome = Literal["accepted", "rejected", "not-permitted", "unavailable"]
+CheckOutcome = Literal["accepted", "unavailable"] | KeyRefusal
 KeyChecker = Callable[[str], Awaitable[CheckOutcome]]
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 async def check_key(
     provider: Provider, key: str, *, http_client: httpx2.AsyncClient | None = None
 ) -> CheckOutcome:
-    """What the provider makes of a key: accepted, rejected, not permitted the model, or no answer.
+    """What the provider makes of a key: accepted, refused and why, or no answer.
 
     ``http_client`` is for the tests, which hand in a fake transport.
     """
@@ -52,7 +52,13 @@ async def check_key(
             # key when the model's name is wrong: the operator sees the second case
             # as every check warning alike. Only the status and class are logged.
             logger.warning("model key check answered 404: %s", type(failure).__name__)
-            return "not-permitted"
+        if refusal == "country-refused":
+            # Nobody can save a key of this provider's then, so no run will fail and say it.
+            logger.error(
+                "this service's country is not served by %s: %s",
+                provider.name,
+                type(failure).__name__,
+            )
         return refusal
     return "accepted"
 

@@ -43,6 +43,7 @@ const PROVIDER_FIELDS: Record<keyof ModelProvider, Check> = {
   code: isProviderCode,
   name: isText,
   model: isText,
+  not_permitted_advice: isText,
   keys_page: isPage,
   turn_off_page: isPage,
   limits_page: isPage,

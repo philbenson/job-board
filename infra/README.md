@@ -235,6 +235,10 @@ A change that removes or renames a column, changes its type or makes it required
 
 Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
 
+If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
+
+GitHub switches the daily look off when a public repository has had no activity for 60 days, and leaves it off in a new fork. To turn it on, choose **functions behind** on the **Actions** page, then **Enable workflow**. A run of it that fails could not look, and says nothing about the functions. Run it again from its own page, since it counts as a check on the commit too.
+
 Nothing here deploys by itself. Running the workflow twice on `main`'s newest commit is safe. It refuses any older one: running an old run again would put the functions back to that run's code. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
 
 A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
@@ -403,7 +407,7 @@ aws lambda update-event-source-mapping --uuid "$QUEUE_READER" --no-enabled --que
 
 A run under way can last fifteen minutes more. The silence alarms then ring, as they should.
 
-To start it again, run the last command with `--enabled` in place of `--no-enabled`, and switch the schedules on. The next deployment does both too, so deploy nothing while it has to stay stopped.
+To start it again, run the last command with `--enabled` in place of `--no-enabled`, and switch the schedules on. The next deployment does both too, so deploy nothing while it has to stay stopped, even if an issue says that the functions are behind.
 
 ## Taking it all down
 
@@ -433,7 +437,7 @@ cd bootstrap
 terraform destroy
 ```
 
-That removes the budget too. The last days' spending can still arrive on the bill afterwards. Finally, delete the `aws` environment and the variables on GitHub.
+That removes the budget too. The last days' spending can still arrive on the bill afterwards. Finally, delete the `aws` environment and the variables on GitHub. Until `AWS_DEPLOY_ROLE_ARN` is gone, the workflow **functions behind** goes on asking for a deployment. If its issue is open, close it yourself.
 
 ## Working on these files
 

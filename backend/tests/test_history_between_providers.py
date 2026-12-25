@@ -103,6 +103,29 @@ async def test_another_providers_replies_go_as_their_words_and_tool_calls_alone(
     assert [calling, asking] == kept  # what is saved of the conversation stays as it was
 
 
+@pytest.mark.parametrize("reader", [ANTHROPICS, GOOGLES], ids=lambda one: one.provider.code)
+async def test_a_reply_that_says_nothing_beside_its_call_sends_no_blank_words(
+    reader: Canned,
+) -> None:
+    """Anthropic refuses a text with nothing to see in it, and would at every attempt after."""
+    blank = canned_openai.said("\n").body["output"][-1]
+    canned = canned_openai.calling("save_gaps", json.dumps(GAPS))
+    canned.body["output"].insert(1, blank)
+    with canned_server(canned) as server:
+        async with interview_model(
+            OPENAIS.provider, "an invented key", base_url=server.url
+        ) as chat:
+            calling = noted(await chat.ainvoke("Go on."), FIRST)
+    assert calling.text == "\n"
+    (call,) = calling.tool_calls
+    saved = ToolMessage("Saved.", tool_call_id=call["id"], name=call["name"])
+
+    body = await sent(reader, [*OPENING, calling, saved], SECOND)
+
+    without_words = AIMessage("", tool_calls=calling.tool_calls)
+    assert body == await sent(reader, [*OPENING, without_words, saved], SECOND)
+
+
 @pytest.mark.parametrize("answered", [True, False], ids=["between questions", "after a tool"])
 @pytest.mark.parametrize("reader", EVERY, ids=[f"to {one.provider.code}" for one in EVERY])
 @pytest.mark.parametrize("maker", EVERY, ids=[one.provider.code for one in EVERY])

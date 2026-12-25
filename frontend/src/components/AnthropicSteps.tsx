@@ -3,6 +3,7 @@ import {
   EXAMPLE_LIMIT_USD,
   KeyCosts,
   NoLongerUsed,
+  NotConfirmed,
   type StepsProps,
   StepsReadOn,
   WhatAKeyIs,
@@ -82,9 +83,10 @@ export function AnthropicSteps({ offered, provider }: StepsProps) {
       <p>If something goes wrong:</p>
       <ul>
         <li>
-          If a key is refused, not confirmed, or stopped working, make a new one: step 4. Check its
-          Scope, and that it has not expired.
+          If a key is refused or stopped working, make a new one: step 4. Check its Scope, and that
+          it has not expired.
         </li>
+        <NotConfirmed provider={provider} />
         <li>
           If the account has run out of credit, buy more: step 2. If you kept no copy of the key,
           make a new one to save: step 4.
