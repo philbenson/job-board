@@ -23,7 +23,7 @@ it is unexpected, since an error's text may quote the request.
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -81,7 +81,20 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
 
 
 async def _converse(services: RunServices, turn: Turn) -> None:
+    """Runs the graph until it waits or ends.
+
+    An answer is saved first, by the ``ask`` step alone, before anything that can
+    fail for a reason of its own: the client, the sealed key, the model. The page
+    has let go of the words by now, so a run that failed without them would lose
+    them, and a retry goes on from the last saved step.
+    """
     provider = turn.key.provider
+    config = thread_config(turn.thread_id)
+    context = Context(turn.person_id, turn.run_id, None, services.sessionmaker, provider, turn.key)
+    graph_input = turn.graph_input
+    if isinstance(graph_input, Command):
+        await services.graph.ainvoke(graph_input, config, context=context, interrupt_after=["ask"])
+        graph_input = None
     # In a thread: the first turn with a provider waits for its client to load, and
     # the event loop has everybody else's requests to answer meanwhile.
     await asyncio.to_thread(provider.load_client)
@@ -94,12 +107,7 @@ async def _converse(services: RunServices, turn: Turn) -> None:
         marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key),
         opening as model,
     ):
-        context = Context(
-            turn.person_id, turn.run_id, model, services.sessionmaker, provider, turn.key
-        )
-        await services.graph.ainvoke(
-            turn.graph_input, thread_config(turn.thread_id), context=context
-        )
+        await services.graph.ainvoke(graph_input, config, context=replace(context, model=model))
 
 
 async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:

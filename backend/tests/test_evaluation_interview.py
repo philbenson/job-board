@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview, saving
-from scripted_model import ScriptedModel, calling, scripted
+from scripted_model import Hold, ScriptedModel, calling, scripted
 from sqlalchemy import func, select
 
 from job_board.evaluation.interview import Interviewed, Interviews, interviews, marked
@@ -239,6 +239,16 @@ async def test_a_failed_request_ends_the_interview_with_what_was_saved_still_mar
 async def test_a_reply_the_interviewer_cannot_use_ends_the_interview(made: Interviews) -> None:
     result, _, _ = await interviewed(made, ENGINEER, asking(""))
     assert result.ended == "failed: empty-reply"
+
+
+async def test_a_reply_that_takes_too_long_ends_the_interview(
+    made: Interviews, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("job_board.interview.graph.reply_seconds", lambda _: 0.01)
+    model = scripted()
+    model.script.append(Hold(asking("titles")))
+    result = await made.interview(ENGINEER, model, by_name)
+    assert result.ended == "failed: timed-out"
 
 
 async def test_a_question_nobody_picked_an_answer_to_ends_the_interview(made: Interviews) -> None:

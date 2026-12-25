@@ -42,7 +42,7 @@ The interviewer is a model on the person's own key, which fills in the profile b
 - What the person changes in the profile by hand meanwhile is shown to it with their next answer.
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
 - An answer goes only to the question it was written for. One sent from a page that still shows a question answered since is refused, and asks the model nothing.
-- A turn that failed can be tried again, and goes on from the last step saved.
+- A turn that failed can be tried again, and goes on from the last step saved. The person's answer is saved first, so a turn that fails after that does not ask for it twice.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.
 
 ## The profile

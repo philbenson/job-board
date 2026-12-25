@@ -22,17 +22,19 @@ anything is done with it, so one that is kept from the conversation is counted
 too.
 
 Invariant: the ``ask`` node does nothing before it waits. When an answer
-arrives, LangGraph runs the node again from its first line.
+arrives, LangGraph runs the node again from its first line. It asks no model
+either: a run adds the answer with this node alone, before it opens one.
 """
 
+import asyncio
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, TypedDict
 
-from langchain_core.language_models import BaseChatModel
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
-from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -48,7 +50,9 @@ from job_board.interview.failures import (
     LostClaim,
     ModelDeclined,
     ReplyCutOff,
+    ReplyTimedOut,
 )
+from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import (
     LIMIT_REACHED,
     SAY_IT_AGAIN,
@@ -97,7 +101,8 @@ class InterviewState(TypedDict, total=False):
 class Context:
     person_id: int
     run_id: str
-    model: BaseChatModel = field(repr=False)
+    # None while an answer is saved, before anything that could fail opens a model.
+    model: BaseChatModel | None = field(repr=False)
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     provider: Provider = field(repr=False)  # the model's
     # What the model asks on, or None for a key of the service's own, which nobody
@@ -149,6 +154,22 @@ def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
     return bool(calling.text.strip())
 
 
+async def _whole_reply(
+    asked: Runnable[LanguageModelInput, AIMessage], request: LanguageModelInput, seconds: float
+) -> AIMessage:
+    """The reply to ``request``, given up on once the whole of it has taken ``seconds``.
+
+    The client's own limit holds for each wait, so a reply that comes in small
+    pieces could outlast it, and outlast the claim: another run would then ask
+    again, at the person's cost, while this one still waited.
+    """
+    try:
+        async with asyncio.timeout(seconds):
+            return await asked.ainvoke(request)
+    except TimeoutError as error:
+        raise ReplyTimedOut from error
+
+
 async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
     """The model's next reply, or the service's own line when a limit is reached.
 
@@ -174,9 +195,11 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
         system_message(context.provider, state["resume_text"]),
         *context.provider.history(state["messages"], saved_key),
     ]
+    if context.model is None:
+        raise RuntimeError("the run was given no model to ask")
     asked = context.provider.with_tools(context.model, TOOLS)
     async with counted(context.sessionmaker, context.person_id, "interview", context.provider):
-        reply = await asked.ainvoke(request)
+        reply = await _whole_reply(asked, request, reply_seconds(context.provider))
     # Renewed again, so a run whose claim was taken while the model answered
     # keeps nothing of the reply and writes no step over the run that took it.
     await _renew_claim(context)

@@ -75,6 +75,12 @@ class EmptyReply(Exception):
     code: InterviewFailure = "empty-reply"
 
 
+class ReplyTimedOut(Exception):
+    """The model's reply was not whole within the time one is given; nothing of it is kept."""
+
+    code: InterviewFailure = "timed-out"
+
+
 class KeyGone(Exception):
     """The key the run holds is no longer the person's working key, so it asks no more on it."""
 

@@ -655,6 +655,48 @@ def held_after_the_read(monkeypatch: pytest.MonkeyPatch) -> HeldRoute:
     return held
 
 
+@pytest.mark.parametrize("sending", ["an answer", "a retry"])
+async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
+    service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch, sending: str
+) -> None:
+    if sending == "an answer":
+        await waiting_on_the_first_question(service, ready)
+        step = (await read(service, ready))["step"]
+        sent = [answer(service, ready, text, step) for text in (ANSWER, "Principal, then.")]
+    else:
+        service.script(status_error(500))
+        await start(service, ready)
+        await service.settled()
+        sent = [retry(service, ready), retry(service, ready)]
+    both_have_read, reading = asyncio.Barrier(2), answers.readiness
+    both_are_told = asyncio.Event()
+
+    async def readiness(session: Any, person_id: int) -> Any:
+        if not both_are_told.is_set():
+            await both_have_read.wait()
+        return await reading(session, person_id)
+
+    async def run_after_both_are_told(*arguments: Any) -> None:
+        # Until a run saves a step, each of the two has seen the last one there is.
+        await both_are_told.wait()
+        await runs.run_interview(*arguments)
+
+    monkeypatch.setattr("job_board.interview.routes.readiness", readiness)
+    monkeypatch.setattr("job_board.interview.routes.run_interview", run_after_both_are_told)
+    asked = len(service.model.requests)
+    service.script(AIMessage(NEXT_QUESTION))
+    told = await asyncio.gather(*sent)
+    both_are_told.set()
+    await service.settled()
+
+    assert sorted(response.status_code for response in told) == [202, 409]
+    [refused] = [response for response in told if response.status_code == 409]
+    assert refused.json() == {"detail": RUNNING}
+    assert len(service.model.requests) == asked + 1
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", NEXT_QUESTION)
+
+
 async def test_an_answer_read_before_another_turn_ran_is_refused_as_changed(
     service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -998,6 +1040,106 @@ async def test_a_failed_run_records_why_leaves_the_key_and_can_be_retried(
     await service.settled()
     interview = await read(service, ready)
     assert (interview["status"], interview["question"]) == ("waiting", FIRST_QUESTION)
+
+
+async def test_an_answer_given_under_a_key_that_will_not_open_is_kept_and_a_retry_goes_on_with_it(
+    service: Service, ready: Someone
+) -> None:
+    await waiting_on_the_first_question(service, ready)
+    person = ready.person_id()
+    run(ready.database_url, KEY_GOES["removed"], person=person)
+    save_key(ready, sealed=seal(KEY, person, "anthropic", service_key=secrets.token_bytes(32)))
+    assert (await answer(service, ready, ANSWER)).status_code == 202
+    await service.settled()
+
+    failed = await read(service, ready)
+    assert (failed["status"], failed["failure"]) == ("failed", "not-sealed-here")
+    assert failed["entries"][-1] == said("person", ANSWER)
+    assert len(service.model.requests) == 1
+
+    run(ready.database_url, KEY_GOES["removed"], person=person)
+    save_key(ready)
+    service.script(AIMessage(NEXT_QUESTION))
+    assert (await retry(service, ready)).status_code == 202
+    await service.settled()
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", NEXT_QUESTION)
+    assert interview["entries"][1:] == [
+        said("person", ANSWER),
+        said("interviewer", NEXT_QUESTION),
+    ]
+    assert len(service.model.requests) == 2
+
+
+async def test_an_answer_whose_run_could_record_nothing_is_not_asked_for_again(
+    service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await waiting_on_the_first_question(service, ready)
+
+    async def gone(*_: object) -> None:
+        raise ConnectionError("the database went away")
+
+    # The answer is saved with the pause it ends, then neither the step nor the claim's
+    # release can be.
+    monkeypatch.setattr(graph, "profile_json", gone)
+    monkeypatch.setattr(runs, "release_claim", gone)
+    await answer(service, ready, ANSWER)
+    await service.settled()
+    monkeypatch.undo()
+    make_stale(ready)
+
+    cut_short = await read(service, ready)
+    assert (cut_short["status"], cut_short["failure"], cut_short["question"]) == (
+        "failed",
+        "interrupted",
+        None,
+    )
+    service.script(AIMessage(NEXT_QUESTION))
+    assert (await retry(service, ready)).status_code == 202
+    await service.settled()
+    assert (await read(service, ready))["entries"] == [
+        said("interviewer", FIRST_QUESTION),
+        said("person", ANSWER),
+        said("interviewer", NEXT_QUESTION),
+    ]
+    assert len(service.model.requests) == 2
+
+
+async def test_a_run_that_ended_and_could_not_let_go_of_its_claim_is_put_right_at_no_cost(
+    service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def gone(*_: object) -> None:
+        raise ConnectionError("the database went away")
+
+    monkeypatch.setattr(runs, "release_claim", gone)
+    await waiting_on_the_first_question(service, ready)
+    monkeypatch.undo()
+    make_stale(ready)
+    assert (await read(service, ready))["failure"] == "interrupted"
+
+    await retry(service, ready)
+    await service.settled()
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", FIRST_QUESTION)
+    assert len(service.model.requests) == 1
+
+
+async def test_a_reply_that_never_ends_is_waited_for_no_longer_than_the_limit(
+    service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As a reply that trickles in does: each of the client's own waits is a short one.
+    monkeypatch.setattr(graph, "reply_seconds", lambda _: 0.01, raising=False)
+    trickling = Hold(AIMessage(FIRST_QUESTION))
+    service.script(trickling)
+    await start(service, ready)
+    try:
+        async with asyncio.timeout(5):
+            await service.settled()
+    finally:
+        trickling.released.set()
+
+    failed = await read(service, ready)
+    assert (failed["status"], failed["failure"]) == ("failed", "timed-out")
 
 
 @pytest.mark.parametrize(

@@ -60,7 +60,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **LangGraph's own store, on tables the migrations make.** The steps live in the one database, and removing an interview removes them. The library's own setup never runs, so the tables change only by a reviewed migration, and a test fails when a new version would build them differently. Pickle is off, and a saved step loads only into listed types, so a row cannot run code.
 
-**Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
+**Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. One reply is waited for about six minutes at most, so a turn that is only slow never loses its claim to a second, paid for as well. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
 
 **Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number: the worst a posting can do is spoil an answer's words. That gives up a conversation, since each question starts afresh.
 

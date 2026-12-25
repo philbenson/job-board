@@ -110,6 +110,7 @@ class Found:
 
     thread_id: str
     running: bool  # a live run holds the claim
+    abandoned: bool  # a run stopped without letting go of the claim, which has gone stale
     failure: InterviewFailure | None  # why the last run stopped short, when it did
     snapshot: StateSnapshot = field(repr=False)
 
@@ -147,16 +148,24 @@ async def found_interview(
     snapshot = await interview_graph.aget_state(thread_config(before.thread_id))
     after = (
         await session.execute(
-            select(InterviewRow.failure, live_claim().label("running")).where(
-                InterviewRow.person_id == person_id
-            )
+            select(
+                InterviewRow.failure,
+                live_claim().label("running"),
+                InterviewRow.run_id.is_not(None).label("held"),
+            ).where(InterviewRow.person_id == person_id)
         )
     ).one_or_none()
     if after is None:  # removed while its steps were read
         return None
     # The table's check holds the failure to the codes, or none.
     failure = cast("InterviewFailure | None", after.failure)
-    return Found(before.thread_id, before.running or after.running, failure, snapshot)
+    return Found(
+        before.thread_id,
+        running=before.running or after.running,
+        abandoned=after.held and not after.running,
+        failure=failure,
+        snapshot=snapshot,
+    )
 
 
 def _waiting_on(snapshot: StateSnapshot) -> str | None:
@@ -172,17 +181,20 @@ def status_of(found: Found) -> tuple[InterviewStatus, InterviewFailure | None, s
 
     A recorded failure comes before a pause at ``ask``: a run that failed in
     that node, after its answer arrived, leaves the thread paused there with
-    the answer saved. A retry goes on with that answer; a second answer would
-    be dropped for it, unseen. A thread neither paused nor ended, with no
-    failure recorded, belongs to a run that stopped without releasing its
-    claim.
+    the answer saved beside the pause, where no read of the steps shows it. A
+    retry goes on with that answer; a second answer would be dropped for it,
+    unseen. A claim nobody let go of may hide the same, from a run that could
+    not record its failure either, so it too is a failure. Where such a run had
+    taken no answer, a retry comes back to the same question and asks the model
+    nothing. A thread neither paused nor ended, with no failure recorded,
+    belongs to a run that stopped without releasing its claim.
     """
     if found.running:
         return "running", None, None
     if found.failure is not None:
         return "failed", found.failure, None
     question = _waiting_on(found.snapshot)
-    if question is not None:
+    if question is not None and not found.abandoned:
         return "waiting", None, question
     ended = found.snapshot.values.get("ended")
     if ended == "finished":
