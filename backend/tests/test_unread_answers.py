@@ -112,6 +112,10 @@ async def connected(server: uvicorn.Server, system_keeps: int = 65_536) -> Async
     with socket.socket() as end:
         end.setblocking(False)
         end.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 65_536)
+        if sys.platform == "linux":
+            # As on a network. Within one computer a packet holds 64 KB, and Linux
+            # asks for more only once there is room for a whole one.
+            end.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, 1460)
         await asyncio.get_running_loop().sock_connect(end, listening.getsockname())
         assert await comes_true(lambda: bool(server.server_state.connections), within=5)
         [connection] = server.server_state.connections
@@ -182,7 +186,7 @@ async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
         while time.monotonic() - started < 6 * LIMIT:
             size += await reader.read(each_time)
             await asyncio.sleep(0.025)
-        assert reader.left_in_the_service()
+        assert reader.left_in_the_service(), f"ended after {size} bytes"
         size += await reader.read_the_rest()
 
     assert size > answer  # the answer and its headers

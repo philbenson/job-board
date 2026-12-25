@@ -1,12 +1,12 @@
 """The end of a connection whose reader has stopped taking the answer it asked for.
 
 Invariant: a connection that owes its reader bytes, and waits for nothing else, is
-ended once the reader has taken none for ``LONGEST_STILL_SECONDS``, and within one
-and a half times that. The limit is on standing still, not on how long an answer
-takes: one whose bytes keep being taken, however slowly, goes out whole. uvicorn
-0.54 has no such limit. The unread answer would stay in the memory of the one
-process everybody uses, and so would the connection, for as long as a stranger
-liked.
+ended once the reader has taken none for ``LONGEST_STILL_SECONDS``, and within a
+quarter more than that. The limit is on standing still, not on how long an answer
+takes: a reader who goes on taking it, down to about 2 KB a second, is never cut
+off here. uvicorn 0.54 has no such limit. The unread answer would stay in the memory
+of the one process everybody uses, and so would the connection, for as long as a
+stranger liked.
 
 The connection is aborted and not closed. Closing waits until everything written
 has been taken, which is what the reader is not doing.
@@ -24,10 +24,10 @@ import termios
 
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
-# Bytes count as taken when the reader's system says it has room for more. For a
-# program that reads slowly, macOS says so only every 260 KB or so, which at 3 KB a
-# second is every 87 seconds.
-LONGEST_STILL_SECONDS = 120.0
+# Bytes count as taken once the reader's system says it has room for more, and for a
+# program that reads slowly it says so in steps. macOS 15.5 was the coarsest seen, at
+# 520 KB: at 2 KB a second, that is silence for four minutes and twenty seconds.
+LONGEST_STILL_SECONDS = 300.0
 
 
 class UnreadAnswerLimit(H11Protocol):
@@ -64,7 +64,7 @@ class UnreadAnswerLimit(H11Protocol):
         super().resume_writing()
 
     def _look_later(self) -> None:
-        self._next_look = self.loop.call_later(LONGEST_STILL_SECONDS / 4, self._look)
+        self._next_look = self.loop.call_later(LONGEST_STILL_SECONDS / 10, self._look)
 
     def _look(self) -> None:
         closing = self.transport.is_closing()
