@@ -62,6 +62,8 @@ npm run dev
 
 Open `http://localhost:5173`, and the page says "Service is up". [Getting started](docs/getting-started.md) goes on from there, to signing in and a first scored lead.
 
+To start both again later, run the last line of the first block in `backend/` and that of the second in `frontend/`. The first block pasted again would write a new `.env`, with another encryption key.
+
 ## Where to start
 
 | You want to | Read |

@@ -74,7 +74,7 @@ Sign-in is by [Clerk](https://clerk.com/), a service that keeps the accounts. A 
    - `CLERK_JWT_KEY` is the JWT public key, in PEM form. Keep it in double quotes, on its lines as copied, or on one line with `\n` between them.
 2. Leave `MODEL_KEY_ENCRYPTION_KEY` as it is: it was real from the start.
 3. Make `frontend/.env.local` with one line, `VITE_CLERK_PUBLISHABLE_KEY=` and the publishable key. This key is public by design.
-4. Stop both programs with Ctrl-C and start them again.
+4. Stop both programs with Ctrl-C and start them again: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. Start them this way from now on. The block above writes `.env` anew, with another encryption key, and a model key you saved would no longer open.
 5. Open `http://localhost:5173`, and not `127.0.0.1`. Every sign-in names the address of the page it came from, and the service accepts only those in `CLERK_AUTHORIZED_PARTIES`.
 
 Choose "Sign in" and make an account. The page says "Signed in" once the service has recognised you, and your panels appear below.
@@ -119,7 +119,7 @@ If it prints nothing, nobody has both a working key and a target title yet. If i
 
 **5. Read your leads.** Reload the page. Under "Your leads" are the postings that were rated, best first, each with its score and the reasons for it.
 
-Nothing runs by itself on your computer: run the fetcher and scoring again when you want new leads. [What the job board does](what-it-does.md) describes the other panels, and [Deploying](deploying.md) puts it on a server.
+Nothing runs by itself on your computer: run the fetcher and scoring again when you want new leads. The database's container goes on until you run `docker compose stop` in the repository's folder, which keeps what it holds. [What the job board does](what-it-does.md) describes the other panels, and [Deploying](deploying.md) puts it on a server.
 
 ## If something is wrong
 
