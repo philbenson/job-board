@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
 from job_board.interview.failures import InterviewFailure
+from job_board.marks.saving import take_turn
 from job_board.models import LeadWriting, Posting
 from job_board.on_request.taking import A_DAY, Kind, ended_in
 from job_board.writing_kinds import WritingKind
@@ -91,8 +92,13 @@ async def finish(
     """Ends one with what was written, in the place of the one before it.
 
     False, with nothing changed, when it had ended already or went with its person.
+
+    The person's row is taken first. A deletion of their data holds it and comes to the
+    earlier document before this one, the other way round from here: without that row
+    PostgreSQL would have to end one of the two.
     """
     async with sessionmaker() as session, session.begin():
+        await take_turn(session, person_id)
         if not await ended_in(session, kind, writing_id, document=content):
             return False
         await session.execute(

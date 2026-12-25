@@ -26,10 +26,12 @@ from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY
 from profile_requests import run
 from scripted_model import Hold, Openings
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
 from usage_rows import METADATA, counted_for, of_calls
+from waiting_sessions import another_connection, until_waiting
 
 from job_board.briefs import runs
 from job_board.briefs.asking import AskedBrief, BriefOfJob, brief_of, take_brief
@@ -287,6 +289,31 @@ async def test_a_run_whose_person_is_deleted_writes_nothing_and_is_no_fault(
 
     assert brief_rows(planted, reader) == []
     assert counted_for(planted.database_url, reader.id) == {}
+    assert warnings(caplog) == []
+
+
+async def test_a_brief_kept_as_its_person_is_deleted_waits_and_ends_neither(
+    briefs: Writing, planted: Planted, reader: Reader, job: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    await briefs.write(job, drafted())
+    ((earlier, *_),) = brief_rows(planted, reader)
+    task, held = await briefs.under_way(job, drafted())
+
+    with another_connection(planted.database_url) as deletion:
+        # In a deadlock it is the deletion that PostgreSQL ends, since it looks first.
+        deletion.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
+        for reached in (  # the order of a deletion, whose cascade comes to the earlier brief first
+            text("SELECT id FROM people WHERE id = :id FOR UPDATE").bindparams(id=reader.id),
+            text("SELECT id FROM lead_writings WHERE id = :id FOR UPDATE").bindparams(id=earlier),
+        ):
+            deletion.execute(reached)
+        held.released.set()
+        await until_waiting(planted.database_url, 1)
+        deletion.execute(text("DELETE FROM people WHERE id = :id").bindparams(id=reader.id))
+        deletion.commit()
+
+    await task
+    assert brief_rows(planted, reader) == []
     assert warnings(caplog) == []
 
 
