@@ -53,7 +53,7 @@ Each run takes one mode:
 
 A deletion sends nothing and is skipped.
 
-It exits 0 when clean, 1 with findings, and 2 when it could not run (no mode, an unreadable message file, a malformed line on standard input, not inside a git repository).
+It exits 0 when clean, 1 with findings, and 2 when it could not run (no mode, an unreadable message file, a malformed line on standard input, not inside a git repository, `--history` in a shallow copy, which holds only part of the history).
 
 The workflow `.github/workflows/public-check.yml` runs the tests, `--tracked`, `--history` and `--refs` on every push.
 

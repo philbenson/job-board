@@ -508,6 +508,15 @@ class HistoryModeTest(RepositoryTestCase):
         self.assertIn("*** (path): email-address: a***@m***", result.stdout)
         self.assertNotIn("jane", result.stdout)
 
+    def test_refuses_a_copy_that_holds_part_of_the_history(self) -> None:
+        self.add_and_commit("a.md", "a\n", joined("call 212", "-555-0234"))
+        self.add_and_commit("b.md", "b\n", "second commit")
+        shallow = self.folder / "shallow"
+        self.git("clone", "--quiet", "--depth=1", self.repository.as_uri(), str(shallow))
+        result = self.check("--history", folder=shallow)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("git fetch --unshallow", result.stderr)
+
     def test_an_empty_repository_has_no_history(self) -> None:
         result = self.check("--history")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

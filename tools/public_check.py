@@ -466,8 +466,16 @@ def _check_commits(repository: Path, revisions: list[str], tally: Tally) -> Iter
 
 
 def check_history(tally: Tally) -> Iterator[Finding]:
-    """Every commit reachable from HEAD: messages, identities, and every path and file version."""
+    """Every commit reachable from HEAD: messages, identities, and every path and file version.
+
+    A shallow copy is refused: its missing commits would pass unread.
+    """
     repository = _top_level()
+    if _git(repository, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise UsageError(
+            "this copy holds only part of the history; "
+            "run `git fetch --unshallow` for the rest, then run the check again"
+        )
     if not _commit_exists(repository, "HEAD"):
         return
     yield from _check_commits(repository, ["HEAD"], tally)
