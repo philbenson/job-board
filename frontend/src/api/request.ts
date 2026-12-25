@@ -17,8 +17,9 @@
  *     }
  *
  * The panel handles "aborted" by doing nothing. For a change that is "unknown"
- * it reads how things stand before it says anything, since the change may have
- * been made. Whatever else `failed` finds, `whyNot` words.
+ * it reads once how things stand before it says anything, since the change may
+ * have been made, and says "not yet" where the service can be at work for longer
+ * than that. Whatever else `failed` finds, `whyNot` words.
  */
 
 /** Clerk's session token, or null when nobody is signed in. */
