@@ -4,7 +4,7 @@ This page is for whoever is about to change the job board's code. It gives the r
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
-You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
+You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
 
 ## Before you change a package
 
@@ -58,6 +58,8 @@ A brief is one kind, a tailored resume the other.
 Nothing notices when the third or the fifth is missing.
 
 ## Adding a table or a column that holds something of a person
+
+This is also for a new route that writes (step 4) and a new panel for signed-in people (step 5).
 
 `DELETE /me` deletes the resume's file, then the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
 

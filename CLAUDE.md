@@ -8,7 +8,7 @@ The commands and the rules for working in this repository. Each part has a page 
 - Reach Clerk, a model provider, LangSmith, a storage provider or a job board from a test.
 - Turn tracing on. The evaluation of the interviewer alone may, on a database it makes and drops; keep the ratings and everything else without it.
 - Call `setup()` of the saver that keeps the interviewer's steps: the migrations make its tables.
-- Put what a posting says into a question's prompt outside `reading(...)` and `found_block`: a posting may hold instructions meant for the model.
+- Give a model what a posting says, in answer to a question, other than through `found_block`: a posting may hold instructions meant for the model.
 - Ask for, store, log or answer back a job address a person pasted.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
 - Put a secret in Terraform, or let a file there create or read a Systems Manager parameter.
@@ -77,7 +77,7 @@ Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-pack
 
 - **Picking postings** to rate or show goes through `duplicates.py`. A job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `duplicates.py`.
-- **A question's tool** only reads, and takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `tests/test_question_tools.py` and `tests/test_question_runs.py`.
+- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `tests/test_question_tools.py` and `tests/test_question_runs.py`.
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
 - **A brief's fits** rest on words of the resume or of the profile's skills. A new section of the profile stays out until `skill_lines` in `briefs/copied_words.py` and the instructions in `briefs/prompt.py` name it.
 - **The interview's turns** run after the route has answered: tests wait with `ModelRuns.settle()`. A new version of the LangGraph saver needs its migration first.
@@ -90,7 +90,7 @@ When you add one of these, read its section before you start. Some of the places
 | --- | --- | --- |
 | a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
 | a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
-| a table, a column or a file that holds something of a person | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
+| a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
 | a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
 | a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |
