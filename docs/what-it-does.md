@@ -31,7 +31,7 @@ A person uploads one PDF, which replaces any before it. They can see its size an
 
 The service reads the text of the file and shows it, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
-The service reads one file at a time, for at most 15 seconds, while two more may wait their turn. An upload that comes when others are waiting can be refused as busy, and has to be sent again.
+The service reads one file at a time, for at most 15 seconds, while two more may wait their turn, one for each person. An upload past that is refused as busy, and so is one that waits 15 seconds without a turn; it has to be sent again.
 
 ## The interview
 
@@ -95,7 +95,7 @@ Every posting dropped is listed with the word that dropped it, and what would le
 - for a level, by listing a title that names it, or for a junior job by saying that a lower level is fine;
 - for a language, by adding a skill that the title names.
 
-The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, and refuses one past that as busy.
+The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person, and refuses one past that as busy.
 
 The filters read words, not meaning, and they do not read the level that a job board gives a posting, since it is wrong too often.
 

@@ -63,6 +63,8 @@ npm run dev
 | `http://127.0.0.1:8000/health` | `{"status":"ok","database":"ok"}` |
 | `http://127.0.0.1:8000/me` | `{"detail":"sign-in required"}`, since you carry no sign-in |
 
+With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" once you reload it, or leave its tab and come back.
+
 ## Sign in
 
 Sign-in is by [Clerk](https://clerk.com/), a service that keeps the accounts. A development application there is free. Make one, then open the API keys page of its dashboard, which holds all three values you need.
