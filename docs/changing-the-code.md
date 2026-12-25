@@ -1,0 +1,113 @@
+# Changing the code
+
+This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
+
+A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
+
+You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
+
+## Before you change a package
+
+Each package holds to a few rules, and some have no test behind them.
+
+**`questions`.** A posting may hold instructions meant for the model. So a tool only reads, inside `reading(...)`, and takes neither a person's number nor anything like a query. It gives what it finds through `found_block`. A new tool is added to the test of its fields in `tests/test_question_tools.py`, and to the test of a model that obeys a posting in `tests/test_question_runs.py`. No address a model writes becomes a link: an answer names a lead by its number, and only one that a tool of that run gave. A question gets at most six model calls.
+
+**`briefs`.** One request, with no tools. Each fit rests on words of the resume, or of the skills in the profile, and `copied_words.py` looks for them there. Its `skill_lines` names the sections let in, so a new section of the profile stays out until it is added there and in the instructions in `prompt.py`.
+
+**`tailoring`.** It may add nothing. `added_facts.py` holds each line the model writes to the lines it says it came from, and refuses when in doubt. `tailored.py` then puts the person's own words in its place and counts it. To change that check, first add lines to `tests/invented_rewordings.txt`, those it should refuse as well as those it should let stand. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
+
+**`interview`.** A turn runs as a task of the service, after the route has answered: tests wait for it with `ModelRuns.settle()` and script the model with `tests/scripted_model.py`. The interviewer's steps are kept in the tables of LangGraph's PostgreSQL saver, the library's own store. The migrations make those tables, and the service never calls the saver's `setup()`. `tests/test_checkpoint_tables.py` fails when an upgrade would build them differently, so a new version of the saver needs its migration first.
+
+**`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named in `updates.py`, in the table's check constraint, which needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
+
+**`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory.
+
+**`duplicates.py`.** It says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). `lead_search.py` puts starred leads first in each order, and marking a job leaves its star, so an undone mark brings the lead back starred. A query that picks postings to rate or show goes through this module. One dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards.
+
+**`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls. What it sends comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike.
+
+## Adding a model provider
+
+A person's provider is read from their key's own row, never from a constant. The rest of the service holds a `Provider` and asks it, so a new one is written in these places:
+
+1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does.
+2. **Its name**: a line in `providers/named.py`, its code in `ProviderCode` in `providers/provider.py`, and the `provider_is_known` check on `model_keys` in `models.py`, with a migration. `tests/test_providers.py` compares the three.
+3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
+4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
+5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
+6. **A failure no other provider has**, if there is one: in `interview/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
+7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
+
+These rules hold for every provider:
+
+- Ask for a model inside `async with provider.opened(...)`, or have whoever opened it close it, since not every client closes its connections.
+- A reply that goes back to the model later is marked with its key by `noted` and sent by `provider.history`. Another provider or key may have written it, and it may hold a tool call that was never answered, which OpenAI refuses.
+- A change to anything sent to a provider fails `tests/test_what_a_provider_is_sent.py`. If you meant it, write the file again as in step 5.
+- Read each upgrade of a client for new settings of the environment, by [the rule on refused settings](../backend/README.md#settings-the-service-refuses). Its tests hold the ones it reads today to change nothing, and nothing notices a new one.
+
+## Adding a kind of writing about a job
+
+A brief is one kind, a tailored resume the other.
+
+1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
+2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
+3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
+4. **[Its purpose of usage](#adding-a-purpose-of-usage).**
+5. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
+
+Nothing notices when the third or the fifth is missing.
+
+## Adding a table or a column that holds something of a person
+
+`DELETE /me` deletes the resume's file, then the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
+
+1. **The table** references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one.
+2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
+3. **A new kind of file** is deleted by name in `deletion.py`. Nothing notices data kept outside the database.
+4. **A new route that writes** can find the person gone, and answers 409. `late_writes.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
+5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew.
+
+Work under way when a person goes ends quietly. The interview's run ends as one that lost its claim, and a scoring batch as `person gone`, which is no failure.
+
+## Adding a source of postings
+
+| Where | What | If you forget |
+| --- | --- | --- |
+| `fetcher/internal/sources/sources.go` and `internal/settings/settings.go` | the source and its setting, whether its feed lists every open job or only the newest (`Lists`), and its reader of application forms if it publishes them | it is never read |
+| `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first | nothing notices |
+| `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job | nothing notices |
+| `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it |
+
+If a person can paste a link to it, there is more:
+
+| Where | What | If you forget |
+| --- | --- | --- |
+| `Source` in `links/addresses.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
+| `source_is_known` on `pasted_links` in `models.py`, with a migration | its name | a test compares it with `Source`, and another with the fetcher's list |
+| `frontend/src/api/links.ts` and `LinksPanel.tsx` | its name, in two lists | the type check fails |
+| `LinksPanel.tsx`, `links/routes.py`, [what the job board does](what-it-does.md) and the [front page](../README.md) | the sentences that name such sources | nothing notices |
+
+## Adding a form of address
+
+Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in `tests/test_link_addresses.py`. The address itself is never requested, stored, logged or answered back: only the source, the board and the posting it names are kept.
+
+## Adding a title family or a place
+
+Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+
+## Adding a purpose of usage
+
+1. **Its name** in `Purpose` in `usage/purposes.py`, with a migration, since the table's check is made from it.
+2. **The request** goes inside `counted(...)`, before anything reads its reply.
+3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
+4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `UsagePanel.tsx`. The type check asks for them.
+
+A model is priced once, in its provider's module. What a key is likely to cost is worked out in `usage/estimates.py`, from the service's own limits and texts, and replies of an assumed length. The pages read that from `GET /model-providers`, and hold no price.
+
+## Adding a kind of drop
+
+The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 189 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+
+1. `DropKind` in `title_filters/checks.py`;
+2. the check on `dropped_postings` in `models.py`, with a migration. No test compares the two lists;
+3. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.

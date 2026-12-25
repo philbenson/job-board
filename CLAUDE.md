@@ -1,6 +1,6 @@
 # job-board
 
-The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you.
+The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you. [Changing the code](docs/changing-the-code.md) has the rules of each package, and every place to touch when you add something.
 
 ## Never
 
@@ -73,7 +73,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 ## Rules of the backend
 
-Read [the rules of a package](backend/README.md#before-you-change-a-package) before changing it. These hold even for a small change:
+Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
 - **Picking postings** to rate or show goes through `duplicates.py`. A job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `duplicates.py`.
@@ -88,13 +88,13 @@ When you add one of these, read its section before you start. Some of the places
 
 | What you add | Read it before changing anything | What no test notices |
 | --- | --- | --- |
-| a model provider, a client's upgrade, or a request to a model | [Adding a model provider](backend/README.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
-| a kind of writing about a job | [Adding a kind of writing](backend/README.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
-| a table, a column or a file that holds something of a person | [Adding a table or a column](backend/README.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
-| a form of address | [Adding a form of address](backend/README.md#adding-a-form-of-address) | |
-| a title family or a place | [Adding a title family or a place](backend/README.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
-| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](backend/README.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |
-| a kind of drop, or a change to how titles are read | [Adding a kind of drop](backend/README.md#adding-a-kind-of-drop) | that `DropKind` and the table's check differ; measure with `tests/invented_titles.txt` |
+| a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
+| a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
+| a table, a column or a file that holds something of a person | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
+| a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
+| a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
+| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |
+| a kind of drop, or a change to how titles are read | [Adding a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop) | that `DropKind` and the table's check differ; measure with `tests/invented_titles.txt` |
 
 Other facts have one home each:
 
@@ -104,7 +104,7 @@ Other facts have one home each:
 
 ## Where a new source of postings is written
 
-Read [Adding a source of postings](backend/README.md#adding-a-source-of-postings) first. It is written in each of these that applies:
+Read [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) first. It is written in each of these that applies:
 
 1. the fetcher's list, with its setting: `fetcher/internal/sources/sources.go` and `internal/settings/settings.go`
 2. `_LISTS_OTHERS_JOBS` in `backend/src/job_board/duplicates.py`, if it lists other employers' jobs; nothing notices it missing
