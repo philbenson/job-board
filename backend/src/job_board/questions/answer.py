@@ -24,10 +24,11 @@ _ID = r"[0-9]+"
 _IDS = rf"[\s#:]*(?:ids?[\s#:]*)?{_ID}(?:\s*(?:,|;|&|and)\s*(?:leads?\s*)?\#?{_ID})*"
 # A marker to its closing bracket, whatever it holds beside a number, or one never
 # closed, to the end of its ids. The spaces before it are matched too: they go with a
-# marker that is dropped.
+# marker that is dropped. They are tried from the first of them alone: tried from each, a
+# long run would take the square of its length, and stop the whole service meanwhile.
 _IN_BRACKETS = r"[^\[\]\n]*"
 _MARKER = re.compile(
-    r"(?P<before>[ \t]*)\[\s*leads?\b"
+    r"(?<![ \t])(?P<before>[ \t]*)\[\s*leads?\b"
     rf"(?:(?P<inside>(?={_IN_BRACKETS}\d){_IN_BRACKETS})\]|(?P<unclosed>{_IDS}))",
     re.IGNORECASE,
 )

@@ -42,12 +42,13 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 
 Only text that the person has checked and saved is sent as their resume; the PDF itself never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.
 
-The libraries that send these requests read settings of their own from the environment. The service will not start under one that could send any of this somewhere else, add a credential to a request, or write a request to a log or a file. [Settings the service refuses](../backend/README.md#settings-the-service-refuses) names each one.
+The libraries that send these requests read settings of their own from the environment. The service will not start under one that could send any of this somewhere else, add a credential to a request, or write a request to a log or a file. [Settings the service refuses](../backend/README.md#settings-the-service-refuses) names each one, and the settings of the whole machine that these requests follow.
 
 ## What is never kept or logged
 
 - **The address of a pasted link.** The service reads it for the job it names and drops it. It never asks for the page, and never stores, logs or repeats the address.
-- **What a person searches their leads for.** It goes in the body of the request, since an access log keeps addresses and not bodies.
+- **What a person searches their leads for.** It goes in the body of the request, since servers on the way may log a request's address, and seldom its body.
+- **What follows the question mark in an address.** The service's access log writes the path alone. With a development instance of Clerk, a sign-in that left the page, as one with Google does, comes back with a credential in that part, as [Clerk's page on its instances](https://clerk.com/docs/guides/development/managing-environments) says (read on December 25, 2026).
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.
 - **A person's words in the service's own log.** Its lines name a person by a number, and say what failed and how. They hold no resume, answer, question or key. That goes for a failure nobody expected too: when the database refuses a row, or something kept can no longer be read, the log names the table or the field and never what it held.
 

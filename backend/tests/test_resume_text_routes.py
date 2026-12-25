@@ -240,7 +240,7 @@ async def test_a_save_that_breaks_a_rule_is_refused_by_name_quoting_nothing(
         ),
         (
             {"text": CHECKED, "uploaded_at": "2026-11-07T15:04:05Z", "state": "found"},
-            [("extra_forbidden", ["body", "state"])],
+            [("extra_forbidden", ["body"])],
         ),
         ({"uploaded_at": "2026-11-07T15:04:05Z", "text": 7}, [("string_type", ["body", "text"])]),
     ],

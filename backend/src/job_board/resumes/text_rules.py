@@ -38,7 +38,9 @@ FEWEST_LETTERS = 50  # fewer than a short paragraph: page numbers and stray mark
 
 type ReadState = Literal["found", "cut", "none_found", "failed"]
 
-LINE_ENDS = re.compile(r"[ \t]+$", re.MULTILINE)
+# Tried from the first blank of a run alone. Tried from each, a long run inside a line
+# would take the square of its length, and stop the whole service while it is read.
+LINE_ENDS = re.compile(r"(?<![ \t])[ \t]+$", re.MULTILINE)
 BLANK_RUNS = re.compile(r"\n{3,}")
 
 

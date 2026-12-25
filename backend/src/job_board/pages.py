@@ -29,13 +29,20 @@ API_PREFIX = "/api"
 # changed file has a new name and an old one can be kept.
 HASHED_FILES = "assets/"
 KEEP_A_YEAR = "public, max-age=31536000, immutable"
-# Kept, but checked with the service before each use: every answer that does not
-# say otherwise, index.html above all, which names the hashed files.
+# Kept, but checked with the service before each use: every page that does not say
+# otherwise, index.html above all, which names the hashed files.
 CHECK_EACH_TIME = "no-cache"
+# The API's answers hold what a person wrote, and a shared computer's disk would
+# keep them after a sign-out.
+KEEP_NOWHERE = "no-store"
 SAFE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",  # no other site may show the pages inside its own
+    # A browser that has seen this over https asks over nothing else for a year,
+    # so a network in between cannot answer with a sign-in page of its own. Over
+    # plain http, as on this computer, browsers ignore it.
+    "Strict-Transport-Security": "max-age=31536000",
 }
 
 
@@ -54,12 +61,13 @@ class SafeAnswers:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        of_the_api = scope["path"].startswith(f"{API_PREFIX}/")
 
         async def send_safely(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers.update(SAFE_HEADERS)
-                headers.setdefault("Cache-Control", CHECK_EACH_TIME)
+                headers.setdefault("Cache-Control", KEEP_NOWHERE if of_the_api else CHECK_EACH_TIME)
             await send(message)
 
         await self.app(scope, receive, send_safely)
@@ -100,7 +108,8 @@ def create_site(settings: Settings | None = None) -> Site:
     resolved = settings if settings is not None else Settings()
     if resolved.pages_directory is None:
         raise ValueError(PAGES_REFUSAL)
-    api = create_app(resolved)
+    # A script on the pages' own origin could act as whoever is signed in there.
+    api = create_app(resolved, routes_page=False)
 
     @asynccontextmanager
     async def lifespan(_site: Starlette) -> AsyncIterator[None]:

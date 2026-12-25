@@ -67,6 +67,11 @@ def test_hands_sqlalchemy_the_psycopg_driver(scheme: str) -> None:
     assert sqlalchemy_url(f"{scheme}://reader:hunter2@db.example.com:5432/jobs") == DRIVER
 
 
+def test_takes_the_database_url_with_surrounding_whitespace() -> None:
+    # A line break kept at the end would become part of the database's name.
+    assert sqlalchemy_url(f"  {PLAIN}\n") == DRIVER
+
+
 @pytest.mark.parametrize(
     "url",
     [
@@ -74,6 +79,10 @@ def test_hands_sqlalchemy_the_psycopg_driver(scheme: str) -> None:
         "postgresql+asyncpg://reader:hunter2@db.example.com:5432/jobs",
         "reader:hunter2@db.example.com:5432/jobs",
         "postgresql://reader:hunter2@db.example.com:fivefour/jobs",
+        "postgresql://",
+        "postgresql:///jobs",
+        "postgresql://reader:hunter2@db.example.com",
+        "postgresql://reader:hunter2@db.example.com/",
     ],
 )
 def test_refuses_any_other_form_without_repeating_it(url: str) -> None:
@@ -178,6 +187,8 @@ def test_reads_the_permitted_origins_in_the_form_browsers_send() -> None:
         ("http://localhost:443", "http://localhost:443"),
         ("https://jobs.example.com:80", "https://jobs.example.com:80"),
         ("http://localhost:5173", "http://localhost:5173"),
+        ("http://[::1]:5173", "http://[::1]:5173"),
+        ("http://[::1]:80", "http://[::1]"),
     ],
 )
 def test_a_permitted_origin_drops_only_its_scheme_default_port(party: str, kept: str) -> None:
@@ -194,6 +205,8 @@ def test_a_permitted_origin_drops_only_its_scheme_default_port(party: str, kept:
         "ftp://files.example.com",
         "http://localhost:port",
         "http://localhost:5173,jobs.example.com",
+        "https://*.example.com",
+        "https://b\u00fccher.example.com",  # browsers send the name's xn-- form
     ],
 )
 def test_refuses_permitted_origins_that_are_not_origins(parties: str) -> None:
@@ -213,6 +226,7 @@ def encoded(raw: bytes) -> str:
         encoded(b"k" * 31),  # AES-256 takes exactly 32 bytes
         encoded(b"k" * 33),
         "not base64 at all!",
+        "\u201c" + encoded(b"k" * 32) + "\u201d",  # curly quotes, pasted from a document
         encoded(b"k" * 32).rstrip("="),  # a pasted key that lost its padding
     ],
 )

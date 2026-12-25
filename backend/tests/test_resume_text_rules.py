@@ -1,3 +1,4 @@
+import time
 import unicodedata
 
 import pytest
@@ -138,6 +139,15 @@ def test_a_save_is_cleaned_and_measured_once_cleaned() -> None:
     assert checked_resume_text(longest + " " * 100) == longest
     decomposed = "é" * MAX_RESUME_TEXT_LENGTH
     assert checked_resume_text(decomposed) == "é" * MAX_RESUME_TEXT_LENGTH
+
+
+@pytest.mark.parametrize("blank", [" ", "\t"], ids=["spaces", "tabs"])
+def test_a_long_run_of_blanks_inside_a_line_is_refused_at_once(blank: str) -> None:
+    # A save is checked on the event loop, where nobody else is answered meanwhile.
+    started = time.monotonic()
+    kind, _ = refusal(f"{WORDS}{blank * 60_000}end")
+    assert kind == "resume_text_too_long"
+    assert time.monotonic() - started < 1
 
 
 def test_text_with_fewer_than_fifty_letters_is_none_found() -> None:
