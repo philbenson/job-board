@@ -34,9 +34,9 @@ from job_board.briefs.routes import (
     REFUSALS,
     brief_model_factory,
 )
-from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
+from job_board.on_request.failures import INTERVIEW_FAILURES
 
 NONE_WRITTEN = {
     "brief": None,

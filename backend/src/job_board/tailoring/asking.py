@@ -14,9 +14,9 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.interview.answers import readiness
 from job_board.models import LeadWriting
 from job_board.on_request.checked_resume import checked_resume
+from job_board.on_request.readiness import readiness
 from job_board.on_request.runs import Taken
 from job_board.on_request.taking import turn_to_ask
 from job_board.scoring.batch import text_to_write_from

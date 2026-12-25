@@ -21,7 +21,7 @@ from functools import partial
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
+from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
 from job_board.providers.history import noted
 from job_board.questions.answer import AnswerPart, answer_parts

@@ -21,10 +21,10 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import rating_read
-from job_board.interview.answers import working_key
 from job_board.marks.saving import take_turn
 from job_board.model_key.saved_key import SavedKey
 from job_board.models import Posting
+from job_board.on_request.readiness import working_key
 from job_board.on_request.unfinished import AskedFor, left_by_a_dead_run
 
 A_DAY = timedelta(hours=24)

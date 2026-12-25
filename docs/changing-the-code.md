@@ -47,7 +47,7 @@ A person's provider is read from their key's own row, never from a constant. The
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `interview/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
+6. **A failure no other provider has**, if there is one: in `on_request/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 
 These rules hold for every provider:

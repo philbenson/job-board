@@ -31,17 +31,17 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import release_claim, renew_claim
-from job_board.interview.failures import (
+from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
+from job_board.interview.model import interview_model
+from job_board.model_key.saved_key import SavedKey
+from job_board.model_key.sealing import open_sealed
+from job_board.on_request.failures import (
     EmptyReply,
     InterviewFailure,
     LostClaim,
     ModelDeclined,
     ReplyCutOff,
 )
-from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
-from job_board.interview.model import interview_model
-from job_board.model_key.saved_key import SavedKey
-from job_board.model_key.sealing import open_sealed
 from job_board.on_request.runs import ChatModelFactory
 from job_board.run_failures import marking_a_failed_key, run_failure
 

@@ -45,14 +45,6 @@ from langgraph.types import interrupt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
-from job_board.interview.failures import (
-    EmptyReply,
-    KeyGone,
-    LostClaim,
-    ModelDeclined,
-    ReplyCutOff,
-    ReplyTimedOut,
-)
 from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import (
     ANSWER_UNREAD,
@@ -68,6 +60,14 @@ from job_board.interview.prompt import (
 from job_board.interview.tools import FINISH, TOOLS, finished, save, saved_section
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.on_request.failures import (
+    EmptyReply,
+    KeyGone,
+    LostClaim,
+    ModelDeclined,
+    ReplyCutOff,
+    ReplyTimedOut,
+)
 from job_board.profiles import profile_of, stored_profile
 from job_board.providers.history import noted
 from job_board.providers.provider import Provider
