@@ -19,7 +19,7 @@ from typing import Literal
 from job_board.profiles import Profile
 from job_board.title_filters.languages import known_from, languages_in, names_any
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
-from job_board.title_filters.wanted_titles import names_one_of, wanted_titles
+from job_board.title_filters.wanted_titles import wanted_titles
 from job_board.titles import contains, role_part, words
 
 # What dropped a posting: a word on the person's own list, a level below the
@@ -83,7 +83,7 @@ def by_own_words(seeker: Seeker) -> Check:
     def check(posting: PostingHead) -> Drop | None:
         role = posting.role_words
         found = next((entry for entry, phrase in phrases if contains(role, phrase)), None)
-        if found is None or names_one_of(posting.title, wanted):
+        if found is None or wanted.names(posting.title):
             return None
         return Drop("word", found)
 

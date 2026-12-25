@@ -7,6 +7,7 @@ import pytest
 
 from job_board.profiles import Profile
 from job_board.scoring.selection import drops_among
+from job_board.searches.search import search_for
 from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
 
 KINDS: dict[str, DropKind] = {kind: kind for kind in get_args(DropKind.__value__)}
@@ -236,6 +237,53 @@ def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() ->
     assert drop(person, "Sales Associate, Platform Lead") == Drop("word", "sales")
     assert drop(person, "Junior Sales Platform Lead") == Drop("level", "junior")
     assert drop(person, "Sales Platform Lead, Java") == Drop("language", "Java")
+
+
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title"),
+    [
+        ("sales", "Sales Engineer / Solutions Engineer", "Sales Engineer"),
+        ("sales", "Sales Engineer / Solutions Engineer", "Enterprise Sales Engineer"),
+        ("account", "Account Executive (B2B SaaS)", "Account Executive"),
+        ("staff", "Frontend Engineer", "Staff Front-End Engineer"),
+        ("staff", "Frontend Engineer", "Staff Front End Engineer"),
+        ("staff", "Frontend Engineer", "Staff Frontend Engineers"),
+        ("regional", "Operations Manager", "Regional Ops Manager"),
+        ("regional", "Operations Manager", "Regional Operations Mgr"),
+        ("litigation", "Paralegal/Legal Assistant", "Litigation Paralegal II"),
+        ("ai", "AI/ML Engineer", "AI Engineer"),
+    ],
+)
+def test_their_words_never_drop_a_title_the_search_reads_as_wanted(
+    own_word: str, wanted: str, title: str
+) -> None:
+    person = seeker(own_word, titles=(wanted,))
+
+    assert search_for(person.profile).outside(title, None, None, None) is None
+    assert drop(person, title) is None
+
+
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title"),
+    [
+        ("sales", "Sales Engineer / Solutions Engineer", "Sales Development Engineer"),
+        ("staff", "Frontend Engineer", "Staff Software Engineer"),
+        ("ai", "AI/ML Engineer", "AI Account Executive"),
+        ("ai", "AI/ML Engineer", "AI Research Scientist"),
+        ("associate", "Sales/Marketing Manager", "Sales Associate"),
+        ("account", "Operations Manager", "Account Manager, Operations"),
+    ],
+)
+def test_a_title_that_only_resembles_a_wanted_one_is_still_dropped(
+    own_word: str, wanted: str, title: str
+) -> None:
+    assert drop(seeker(own_word, titles=(wanted,)), title) == Drop("word", own_word)
+
+
+def test_a_remark_that_names_a_level_still_asks_for_it() -> None:
+    person = seeker(titles=("Software Engineer (New Grad)",), nearby=())
+
+    assert drop(person, "Junior Software Engineer") is None
 
 
 WITH_A_TEAM_OR_A_PLACE = (

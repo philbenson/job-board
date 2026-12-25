@@ -1,53 +1,61 @@
 """The titles a person asked for, as the check of their own words looks for them.
 
+They are read as the search reads them: the same titles in one entry, and one
+spelling for each word. Otherwise the search would find a posting as what the
+person asked for, and the check after it drop the same posting.
+
 A person adds a dropped job to their titles by copying it whole, with the team
 or the place that follows the role: "Account Executive, Sales". So a title they
 want is two things: its role, which must stand side by side in the role part of
 a posting's title, and its other words, which may stand anywhere in that title.
-
 Neither half would do alone. The role of "VP, Engineering" is every vice
 president, and the whole of it is in no role part.
+
+Levels are kept, unlike in the search: someone who wants a senior role may rule
+out the word that every such role has.
 """
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from job_board.searches.title_spelling import SMALL_WORDS
-from job_board.searches.typed_titles import REMARK
-from job_board.titles import contains, role_part, words
-
-_SHORTENED = {"sr": "senior", "jr": "junior"}
-
-
-def _in_full(title: str) -> tuple[str, ...]:
-    """The title's words with a shortened level written out."""
-    return tuple(_SHORTENED.get(word, word) for word in words(title))
+from job_board.searches.title_spelling import LEVELS, SMALL_WORDS, spelled
+from job_board.searches.typed_titles import REMARK, read_typed
+from job_board.titles import contains, role_part
 
 
 @dataclass(frozen=True)
-class WantedTitle:
-    """One title a person asked for."""
+class WantedTitles:
+    """What a person asked for: their own words, kept out of every repr."""
 
-    # Their own words, kept out of every repr and so out of every traceback.
-    role: tuple[str, ...] = field(repr=False)
-    beside: frozenset[str] = field(repr=False)  # its other words
+    # Each title's role, side by side, and its other words.
+    titles: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = field(repr=False)
+    # Roles of one word, wanted where a role part ends with one.
+    alone: frozenset[str] = field(repr=False)
 
-
-def _wanted(typed: str) -> WantedTitle:
-    role = _in_full(role_part(typed))
-    beside = {*_in_full(REMARK.sub(" ", typed))}
-    if len(role) == 1:
-        # "Engineer (Backend)" is not every engineer, so here a remark counts.
-        beside.update(_in_full(typed))
-    return WantedTitle(role, frozenset(beside - {*role} - SMALL_WORDS))
-
-
-def wanted_titles(typed: Iterable[str]) -> tuple[WantedTitle, ...]:
-    """What to look for, for each title a person typed."""
-    return tuple(_wanted(title) for title in typed)
+    def names(self, title: str) -> bool:
+        """Whether a posting's title is one of them, whatever else its role says."""
+        role, whole = spelled(role_part(title)), {*spelled(title)}
+        named = [word for word in role if word not in LEVELS]
+        return (bool(named) and named[-1] in self.alone) or any(
+            contains(role, wanted) and beside <= whole for wanted, beside in self.titles
+        )
 
 
-def names_one_of(title: str, wanted: tuple[WantedTitle, ...]) -> bool:
-    """Whether a posting's title is one a person asked for, whatever else its role says."""
-    role, whole = _in_full(role_part(title)), {*_in_full(title)}
-    return any(contains(role, each.role) and each.beside <= whole for each in wanted)
+def _role_and_the_rest(title: str, remarks: str) -> tuple[tuple[str, ...], frozenset[str]]:
+    role = spelled(role_part(title))
+    # "Engineer (Backend)" is not every engineer, so there a remark counts.
+    rest = {*spelled(title), *(spelled(remarks) if len(role) == 1 else ())}
+    return role, frozenset(rest - {*role} - SMALL_WORDS)
+
+
+def wanted_titles(typed: Iterable[str]) -> WantedTitles:
+    """What to look for, for everything a person typed as a title."""
+    entries = [(read_typed(entry), " ".join(REMARK.findall(entry))) for entry in typed]
+    return WantedTitles(
+        tuple(
+            _role_and_the_rest(title, remarks)
+            for entry, remarks in entries
+            for title in entry.titles
+        ),
+        frozenset[str]().union(*(entry.alone for entry, _ in entries)),
+    )
