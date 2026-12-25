@@ -27,7 +27,7 @@ How well each company's model judges a posting has not been compared.
 
 ## The resume
 
-A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume.
+A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume. Removing it leaves the copies that the interview and the tailored resumes keep, and what the briefs quote, and the page says that too. [Personal data](personal-data.md#copies-of-the-resumes-text) says what takes each away.
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
@@ -37,10 +37,14 @@ The service takes three files at once, one for each person, and reads one at a t
 
 The interviewer is a model on the person's own key, which fills in the profile by asking. It can start once the person has a working key and has checked their resume's text.
 
-- It reads the resume, the profile and the latest reasons the person gave for passing on a job.
-- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand.
+- It reads the resume, the profile and the latest reasons the person gave for passing on a job, each with the job's title and company.
+- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand, and nothing is saved before the person's first answer.
+- What the person changes in the profile by hand meanwhile is shown to it with their next answer.
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
-- A turn that failed can be tried again, and goes on from the last step saved.
+- An answer goes only to the question it was written for. One sent from a page that still shows a question answered since is refused, and asks the model nothing.
+- A turn that failed can be tried again, and goes on from the last step saved. The person's answer is saved first, so a turn that fails after that does not ask for it twice.
+- The interviewer has four replies for each answer, for saving, correcting a save and asking on. After the fourth the interview waits on its question. If the fourth asked none, or a save beside it was refused, the service says instead whether anything of the answer was saved.
+- An interview stops at [its limit](#limits), and says so. It does not wait on a question it could no longer read the answer to. An answer sent with no request left is said to be unused.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.
 
 ## The profile
@@ -215,7 +219,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 
 So the page asks the person to read each line against their own before they send it. They can change the text, and go back to what was written. Their own changes are not checked.
 
-The tailored resume stays with its job, with the lines it came from, until the person throws it away or has another written. It stays even if the resume itself is removed, and says when that has changed since. It is text to copy, and no file is made.
+The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 
 ## Usage
 
@@ -230,13 +234,14 @@ A person deletes everything the service keeps of them, once they have read what 
 - If something of theirs is still being saved, the service tries three times. If that is not enough it deletes nothing and says so, and asking again finishes it.
 - Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
 - Their account to sign in with is Clerk's, and stays. Their model key goes on working until they turn it off with the company it is from.
+- Closing that account deletes nothing here. After that, [only whoever runs the service can](personal-data.md#when-someone-closes-their-sign-in-account).
 - The page then asks the service for nothing until they start again. If they do, they start from nothing. Their limits start again too, but for the hourly one on trying a key.
 
 What stays, and what a deletion cannot reach, is in [Personal data](personal-data.md#what-a-deletion-does-not-reach).
 
 ## Limits
 
-A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for.
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none.
 
 | What | Limit |
 | --- | --- |

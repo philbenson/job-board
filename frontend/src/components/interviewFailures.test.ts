@@ -16,6 +16,12 @@ describe('failureSentence', () => {
     expect(new Set(sentences).size).toBe(sentences.length)
   })
 
+  it('does not say of an interrupted run that no reply came, since one may have', () => {
+    expect(failureSentence('interrupted', null)).toBe(
+      'The service stopped before this was finished.',
+    )
+  })
+
   it.each([ANTHROPIC, OPENAI, GOOGLE])(
     'does not lay a failure on $name for its key being the one saved now',
     (saved) => {

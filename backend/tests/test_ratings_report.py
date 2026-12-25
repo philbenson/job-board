@@ -120,7 +120,7 @@ def test_a_rating_that_never_came_is_counted_apart_and_is_no_disagreement() -> N
     printed = lines(plan, outcomes)
     assert "7 postings in the file, 7 to rate: 7 calls planned, 1 rated" in printed
     assert "no rating in the answer (refusals are here): 2" in printed
-    assert "answer cut off at the token limit: 1" in printed
+    assert "answer cut off: 1" in printed
     assert "request failed: 2 (1 server-error, 1 timed-out)" in printed
     assert "never answered: 1" in printed
     assert "equal to the label: 1 of 1 (100%); always answering 3 gives 1" in printed

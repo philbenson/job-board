@@ -16,7 +16,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`tailoring`.** It may add nothing. `added_facts.py` holds each line the model writes to the lines it says it came from, and refuses when in doubt, but for one case that the opening of `said_of.py` lets by on purpose. `tailored.py` then puts the person's own words in its place and counts it. To change that check, first add lines to `tests/invented_rewordings.txt`, those it should refuse as well as those it should let stand. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
 
-**`interview`.** A turn runs as a task of the service, after the route has answered: tests wait for it with `ModelRuns.settle()` and script the model with `tests/scripted_model.py`. The interviewer's steps are kept in the tables of LangGraph's PostgreSQL saver, the library's own store. The migrations make those tables, and the service never calls the saver's `setup()`. `tests/test_checkpoint_tables.py` fails when an upgrade would build them differently, so a new version of the saver needs its migration first.
+**`interview`.** This is the one model with tools that write, and it is given the titles and companies of jobs passed on, which are other people's words. So a save is refused until the person has answered once (`_tools` in `graph.py`), and a new tool that writes goes behind the same check. The titles stay in the conversation after that, so the check is a partial one. A turn runs as a task of the service, after the route has answered: tests wait for it with `ModelRuns.settle()` and script the model with `tests/scripted_model.py`. The interviewer's steps are kept in the tables of LangGraph's PostgreSQL saver, the library's own store. The migrations make those tables, and the service never calls the saver's `setup()`. `tests/test_checkpoint_tables.py` fails when an upgrade would build them differently, so a new version of the saver needs its migration first.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named in `updates.py`, in the table's check constraint, which needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
@@ -74,13 +74,14 @@ Nothing notices when the third or the fifth is missing.
 
 This is also for a new route that writes (step 4) and a new panel for signed-in people (step 5).
 
-`DELETE /me` deletes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
+A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
 
 1. **The table** references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one.
 2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
-3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion.py`. Nothing there is today, and nothing notices when it is missing.
+3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion/removal.py`. Nothing there is today, and nothing notices when it is missing.
 4. **A new route that writes** can find the person gone, and answers 409. `late_writes.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
 5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew.
+6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
 
 Work under way when a person goes ends quietly. The interview's run ends as one that lost its claim, and a scoring batch as `person gone`, which is no failure.
 

@@ -339,7 +339,9 @@ export function InterviewPanel({
 
   async function answer(): Promise<void> {
     const signal = lifetime.current?.signal
-    if (signal === undefined || busy !== null) {
+    // The step of the question on the page, which is the one the text answers.
+    const step = shown.kind === 'interview' ? shown.interview.step : null
+    if (signal === undefined || busy !== null || step === null) {
       return
     }
     const answered = text
@@ -351,7 +353,7 @@ export function InterviewPanel({
       getToken,
       INTERVIEW_TIMEOUT_MS,
       signal,
-      (token, requestSignal) => answerInterview(token, answered, requestSignal),
+      (token, requestSignal) => answerInterview(token, answered, step, requestSignal),
       'unavailable',
     )
     if (outcome === 'aborted') {

@@ -384,10 +384,8 @@ async def _rate_each(
             continue
         tally.answered_since = True
         if rating == "cut-off":
-            # One line each, quoting nothing: the sign that MAX_TOKENS is too low.
-            log.warning(
-                "person %d, posting %d: reply cut off at the token limit", person_id, posting.id
-            )
+            # One line each, quoting nothing: mostly the sign that MAX_TOKENS is too low.
+            log.warning("person %d, posting %d: reply cut off", person_id, posting.id)
         if not await _still_locked(lock, person_id):
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None

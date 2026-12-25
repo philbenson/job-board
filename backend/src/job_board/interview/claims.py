@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.interview.failures import InterviewFailure
 from job_board.models import Checkpoint, InterviewRow
 
-# Longer than the model's timeout and a tool step's few statements together,
-# the most a live run goes between two renewals.
+# Longer than the limit on a whole reply, which the graph sets, and a tool step's
+# few statements together, the most a live run goes between two renewals.
 STALE_AFTER = timedelta(minutes=10)
 
 

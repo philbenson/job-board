@@ -57,7 +57,10 @@ type ChatModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatMode
 
 @dataclass(frozen=True)
 class RunServices:
-    """What every run reaches the world through."""
+    """What the run of a question, a brief or a resume reaches the world through.
+
+    An interview's runs have ``interview.runs.InterviewServices``.
+    """
 
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     service_key: bytes = field(repr=False)  # opens the person's sealed key

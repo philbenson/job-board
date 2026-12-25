@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from job_board import deletion, health, lead_weights, leads, me, profiles, standing, stars
+from job_board import health, lead_weights, leads, me, profiles, standing, stars
 from job_board.body_limit import BodyLimit
 from job_board.briefs import routes as brief_routes
 from job_board.database import make_engine, make_sessionmaker
+from job_board.deletion import routes as deletion_routes
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
@@ -102,7 +103,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     answer_late_writes(app)
     log_unreadable_documents_without_their_words(app)
     app.include_router(brief_routes.router)
-    app.include_router(deletion.router)
+    app.include_router(deletion_routes.router)
     app.include_router(filter_routes.router)
     app.include_router(health.router)
     app.include_router(interview_routes.router)
