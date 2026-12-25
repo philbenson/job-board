@@ -83,7 +83,7 @@ class Lead(BaseModel):
 
     posting_id: int
     title: str
-    company: str  # the posting's company, or its board's token when the source names none
+    company: str  # the posting's company, or its board's name when the source names none
     location: str | None
     url: str
     source: str  # where the posting was read, such as "jobicy", which asks to be named beside it

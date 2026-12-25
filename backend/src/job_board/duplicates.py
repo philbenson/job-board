@@ -99,7 +99,8 @@ from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
 # run of the fetcher can be late, or miss a board, without the job changing.
 SLACK = timedelta(days=2)
 
-# The one source whose postings are not their employer's own. Nothing ties it to
+# The one source whose postings are not their employer's own. For a second, make it
+# a set, and change both ``_place`` and ``_place_of``. Nothing ties it to
 # the fetcher's list of sources (fetcher/internal/sources/sources.go) or to the
 # one the pages credit (frontend/src/components/SourceCredit.tsx); CLAUDE.md
 # names every place a new source is written.
