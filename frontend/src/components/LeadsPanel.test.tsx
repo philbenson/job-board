@@ -193,6 +193,42 @@ describe('LeadsPanel', () => {
     )
   })
 
+  describe('while the service works out a long list', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows the leads that come after eight seconds', async () => {
+      service(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(leads(PLATFORM_LEAD)), 8_000)
+          }),
+      )
+      render(<LeadsPanel />)
+
+      await act(() => vi.advanceTimersByTimeAsync(8_000))
+
+      expect(screen.getByRole('link', { name: 'Platform Lead' })).toBeInTheDocument()
+      expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
+    })
+
+    it('says after 15 seconds without an answer that they could not be loaded', async () => {
+      service(() => new Promise(() => {}))
+      render(<LeadsPanel />)
+
+      await act(() => vi.advanceTimersByTimeAsync(14_999))
+      expect(screen.getByRole('status')).toHaveTextContent(LOADING)
+
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText(NOT_LOADED)).toBeInTheDocument()
+    })
+  })
+
   it('shows each lead as text: a link to the posting, the company and location, the score, the reason and the dates', async () => {
     service(() => leads(PLATFORM_LEAD))
 

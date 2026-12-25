@@ -1,7 +1,7 @@
 import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
 import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
-import { isLead } from './leads.ts'
+import { isLead, LIST_LIMIT_MS } from './leads.ts'
 import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
@@ -71,6 +71,7 @@ export function readMarks(
     getToken,
     path: `/marks?kind=${kind}&offset=${offset}`,
     signal,
+    limitMs: LIST_LIMIT_MS,
     read: (status, body) => (status === 200 ? pageIn(body) : null),
   })
 }

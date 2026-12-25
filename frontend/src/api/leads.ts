@@ -53,6 +53,13 @@ export const MAX_SEARCH_LENGTH = 100
 /** Some of the leads a query finds, and how many it finds in all. */
 export type LeadsPage = { items: ListedLead[]; total: number }
 
+/**
+ * The longest wait for a page of the leads, and for one of the marks, which the
+ * page asks for at the same moment. For each page the service ranks all of a
+ * person's open leads, which on a small database takes seconds for a few thousand.
+ */
+export const LIST_LIMIT_MS = 15_000
+
 // The top of the backend's scale for a rank.
 const HIGHEST_RANK = 100
 
@@ -117,6 +124,7 @@ export function readLeads(
     onlyReads: true,
     json: { ...query, offset },
     signal,
+    limitMs: LIST_LIMIT_MS,
     read: (status, body) => (status === 200 ? pageIn(body) : refusalIn(status, body)),
   })
 }

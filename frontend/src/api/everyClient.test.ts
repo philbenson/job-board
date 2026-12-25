@@ -65,13 +65,19 @@ const CLIENTS: Record<string, Client> = {
   'leadWeights saveLeadWeights': changes((token, signal) =>
     leadWeights.saveLeadWeights(token, WEIGHTS, signal),
   ),
-  'leads readLeads': reads((token, signal) => readLeads(token, EVERY_LEAD, 0, signal)),
+  'leads readLeads': reads(
+    (token, signal) => readLeads(token, EVERY_LEAD, 0, signal),
+    15_000,
+  ),
   'links readLinks': reads(links.readLinks),
   'links addLink': changes((token, signal) =>
     links.addLink(token, 'https://jobs.example.com/1001', signal),
   ),
   'links removeLink': changes((token, signal) => links.removeLink(token, 7, signal)),
-  'marks readMarks': reads((token, signal) => marks.readMarks(token, 'applied', 0, signal)),
+  'marks readMarks': reads(
+    (token, signal) => marks.readMarks(token, 'applied', 0, signal),
+    15_000,
+  ),
   'marks markLead': changes((token, signal) =>
     marks.markLead(token, POSTING, { kind: 'applied' }, signal),
   ),
