@@ -14,7 +14,8 @@ import pytest
 from canned_providers import CLOSED_BY_WHOEVER_BUILT, EVERY, Canned
 from canned_server import Received, Reply, canned_server
 from langchain_core.load import dumpd
-from langchain_core.messages import AIMessage, HumanMessage, InvalidToolCall, ToolCall
+from langchain_core.messages import AIMessage, HumanMessage, ToolCall
+from langchain_core.messages.tool import invalid_tool_call
 
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
@@ -105,7 +106,7 @@ async def test_a_reply_says_how_it_ended(canned: Canned) -> None:
 @every_provider
 def test_a_reply_with_a_broken_call_and_no_whole_one_counts_as_cut_off(canned: Canned) -> None:
     """Its words alone would read as an answer, or as a question, that the model never gave."""
-    broken = InvalidToolCall(name="save_gaps", args='{"apply_with": ["Ku', id="call_1", error=None)
+    broken = invalid_tool_call(name="save_gaps", args='{"apply_with": ["Ku', id="call_1")
     whole = ToolCall(name="save_gaps", args=GAPS, id="call_2")
     for calls, ending in (([], "cut-off"), ([whole], "whole")):
         reply = AIMessage("Noted. What pay?", tool_calls=calls, invalid_tool_calls=[broken])

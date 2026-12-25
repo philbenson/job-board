@@ -54,7 +54,9 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **The interviewer as a graph, with LangGraph.** An interview asks, waits on a person and saves, over many turns, and LangGraph saves its state after every step. So nothing is held open while a person thinks, and a failed turn goes on from the last step.
 
-**The interviewer saves through the forms' own rules.** The model has one tool for each section of the profile, checked and written by the same code as a save by hand. It can store only what the person could have saved themselves, into their own profile. A refused save goes back to the model with the reasons.
+**The interviewer saves through the forms' own rules.** The model has one tool for each section of the profile, checked and written by the same code as a save by hand. It can store only what the person could have saved themselves, into their own profile. A refused save goes back to the model with the reasons, and an interview does not end on one.
+
+**Nothing saved before the person's first answer.** The interviewer is the one model here that can write, and it reads the titles and companies of jobs the person passed on. Those are other people's words, and one may hold instructions meant for the model. So a save before the first answer is refused. It is a partial guard: the titles stay in the conversation, and after that answer only the model's own instructions keep it from obeying one. The person sees which section each save changed, and can put it right by hand.
 
 **LangGraph's own store, on tables the migrations make.** The steps live in the one database, and removing an interview removes them. The library's own setup never runs, so the tables change only by a reviewed migration, and a test fails when a new version would build them differently. Pickle is off, and a saved step loads only into listed types, so a row cannot run code.
 

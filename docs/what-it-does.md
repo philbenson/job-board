@@ -37,8 +37,9 @@ The service reads one file at a time, for at most 15 seconds, while two more may
 
 The interviewer is a model on the person's own key, which fills in the profile by asking. It can start once the person has a working key and has checked their resume's text.
 
-- It reads the resume, the profile and the latest reasons the person gave for passing on a job.
-- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand.
+- It reads the resume, the profile and the latest reasons the person gave for passing on a job, each with the job's title and company.
+- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand, and nothing is saved before the person's first answer.
+- What the person changes in the profile by hand meanwhile is shown to it with their next answer.
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
 - A turn that failed can be tried again, and goes on from the last step saved.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.

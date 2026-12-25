@@ -15,7 +15,7 @@ import canned_openai
 import pytest
 from canned_providers import ANTHROPICS, EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import canned_server
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 
 from job_board.interview.model import interview_model
 from job_board.interview.prompt import LIMIT_REACHED, answer_message, notice, opening_message
@@ -134,8 +134,8 @@ async def test_anthropics_replies_go_back_whole_whichever_of_its_keys_made_them(
     assert [message for message in ready if message in (calling, asking)] == [asking, calling]
 
 
-async def test_a_call_whose_input_was_not_whole_is_left_out_of_what_goes_back() -> None:
-    """It got no result, and OpenAI refuses a conversation that holds a call without one."""
+async def with_an_unread_call() -> AIMessage:
+    """A reply whose first call can be read, and whose second one's input is not whole."""
     unread = canned_openai.calling("save_gaps", '{"apply_with": ["Kub')
     whole = canned_openai.calling("save_gaps", json.dumps(GAPS))
     unread.body["output"][-1]["call_id"] = "call_unread"
@@ -144,9 +144,30 @@ async def test_a_call_whose_input_was_not_whole_is_left_out_of_what_goes_back() 
         async with interview_model(
             OPENAIS.provider, "an invented key", base_url=server.url
         ) as chat:
-            reply = noted(await chat.ainvoke("Go on."), FIRST)
+            return noted(await chat.ainvoke("Go on."), FIRST)
+
+
+async def test_a_call_whose_input_was_not_whole_and_got_no_answer_is_left_out() -> None:
+    """OpenAI refuses a conversation that holds a call without a result."""
+    reply = await with_an_unread_call()
 
     body = await sent(OPENAIS, conversation(reply, AIMessage(QUESTION), answered=True), FIRST)
 
     assert "call_unread" not in json.dumps(body)
     assert canned_openai.CALL_ID in json.dumps(body)
+
+
+@pytest.mark.parametrize("reader", EVERY, ids=[f"to {one.provider.code}" for one in EVERY])
+async def test_a_call_whose_input_was_not_whole_goes_back_empty_with_the_answer_it_got(
+    reader: Canned,
+) -> None:
+    reply = await with_an_unread_call()
+    said = conversation(reply, AIMessage(QUESTION), answered=True)
+    said.insert(5, ToolMessage("Not read.", tool_call_id="call_unread", name="save_gaps"))
+
+    body = await sent(reader, said, FIRST)
+
+    as_if_empty = ToolCall(name="save_gaps", args={}, id="call_unread")
+    plain = AIMessage("", tool_calls=[*reply.tool_calls, as_if_empty])
+    assert body == await sent(reader, [*said[:3], plain, *said[4:]], FIRST)
+    assert "Not read." in json.dumps(body)

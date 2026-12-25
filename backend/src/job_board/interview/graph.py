@@ -25,12 +25,13 @@ Invariant: the ``ask`` node does nothing before it waits. When an answer
 arrives, LangGraph runs the node again from its first line.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
@@ -56,12 +57,13 @@ from job_board.interview.prompt import (
     opening_message,
     system_message,
 )
-from job_board.interview.tools import FINISH, TOOLS, finished, save
+from job_board.interview.tools import FINISH, TOOLS, finished, save, saved_section
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey, still_saved
-from job_board.profiles import profile_of
+from job_board.profiles import profile_of, stored_profile
 from job_board.providers.history import noted
 from job_board.providers.provider import Provider
+from job_board.tool_calls import refused
 from job_board.usage.counting import counted
 
 # Model calls in one interview: nine sections, a question, a save and a
@@ -70,6 +72,14 @@ INTERVIEW_MODEL_CALLS = 60
 # Model calls between two answers: a save, a correction and the next question,
 # with one to spare. More means the model is stuck on what it was told.
 ANSWER_MODEL_CALLS = 4
+
+# What the model hears of a call that saved or ended nothing.
+NOT_BEFORE_AN_ANSWER = "Nothing is saved before the person has answered. Ask first."
+NOT_WHOLE = (
+    "Refused, and nothing saved: the input was not whole JSON, so it is shown here as empty. "
+    "Call the tool again with the whole input."
+)
+NOT_ENDED = "Not ended: a save in this reply was refused. Correct it, then end."
 
 type Ended = Literal["finished", "stopped"]
 
@@ -193,8 +203,45 @@ def _after_interviewer(state: InterviewState) -> str:
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else "ask"
 
 
+def _has_answered(messages: Sequence[AnyMessage]) -> bool:
+    """Whether the person has said anything yet; the first message is the service's own."""
+    return any(isinstance(message, HumanMessage) for message in messages[1:])
+
+
+def _unread(reply: AIMessage) -> list[ToolMessage]:
+    """An answer to each of the reply's calls whose input was not whole.
+
+    ``providers.history`` shows such a call as one with an empty input. It is never
+    run as one: some saves take an empty input, and would empty their section.
+    """
+    return [
+        refused(ToolCall(name=call["name"], args={}, id=call["id"]), NOT_WHOLE)
+        for call in reply.invalid_tool_calls
+        if call["name"] is not None and call["id"] is not None
+    ]
+
+
+def _profile_after(shown: str, answers: Sequence[ToolMessage]) -> str:
+    """The profile as the model knows it: what it was ``shown``, with each section saved since."""
+    known = json.loads(shown)
+    for answer in answers:
+        section = saved_section(answer)
+        if section is not None:
+            known[section] = json.loads(answer.text)
+    return stored_profile(known).model_dump_json()
+
+
 async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
-    """Runs the reply's tool calls in order, then notes the profile the model now knows.
+    """Runs the reply's saves in order, answers every call, then ends the interview if asked to.
+
+    Before the person's first answer it saves nothing: all the model has read by
+    then is a resume, a profile and the titles and companies of jobs passed on,
+    which are other people's words. That holds back an instruction in a title for
+    the first reply alone, since the titles stay in the conversation.
+
+    A reply that ends the interview says goodbye before it hears what became of
+    its saves, so one with a refused call goes on instead, for the model to put
+    it right.
 
     Run again, it repeats the same saves, which store the same sections. The
     claim is renewed first: a step run again by a run whose claim was taken
@@ -202,21 +249,28 @@ async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewS
     """
     context = runtime.context
     await _renew_claim(context)
-    last = state["messages"][-1]
-    calls = last.tool_calls if isinstance(last, AIMessage) else []
-    answers: list[ToolMessage] = []
-    for call in calls:
-        if call["name"] == FINISH:
-            answers.append(finished(call))
-        else:
-            answers.append(await save(call, context.person_id, context.sessionmaker))
+    *before, last = state["messages"]
+    if not isinstance(last, AIMessage):
+        return {}
+    answered = _has_answered(before)
+    answers = [
+        await save(call, context.person_id, context.sessionmaker)
+        if answered
+        else refused(call, NOT_BEFORE_AN_ANSWER)
+        for call in last.tool_calls
+        if call["name"] != FINISH
+    ]
+    answers += _unread(last)
+    all_kept = all(answer.status == "success" for answer in answers)
+    ending = [call for call in last.tool_calls if call["name"] == FINISH]
+    answers += [finished(call) if all_kept else refused(call, NOT_ENDED) for call in ending]
     update: InterviewState = {
         "messages": list(answers),
-        # The model saw each save's result, so only a change made elsewhere
-        # is worth showing it again.
-        "profile_shown": await profile_json(context.sessionmaker, context.person_id),
+        # The sections this step saved and no others, so that a change made by
+        # hand while the model answered still goes with the next answer.
+        "profile_shown": _profile_after(state["profile_shown"], answers),
     }
-    if any(call["name"] == FINISH for call in calls):
+    if ending and all_kept:
         update["ended"] = "finished"
     return update
 
