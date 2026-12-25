@@ -42,8 +42,9 @@ def get_engine(request: Request) -> AsyncEngine:
 class DatabaseProbe:
     """Asks the database one question at a time, whose answer goes to all who wait for it.
 
-    An answer is given as soon as it is known, and is never older than the request:
-    one made after that puts a question of its own.
+    An answer is given as soon as it is known, and a request made after that puts a
+    question of its own, so a "yes" is never older than the request. A "no" can be of a
+    question put before it: a request that joins one shares what is left of its two seconds.
     """
 
     def __init__(self) -> None:

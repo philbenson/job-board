@@ -9,11 +9,10 @@ function packageFolder(moduleId: string): string | null {
   return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(moduleId)?.[0] ?? null
 }
 
-/** The lines of a package's own license that say whose work it is. */
-function copyrightLines(folder: string): string[] {
+/** The text of a package's own license file, or nothing if it has none. */
+function ownLicense(folder: string): string {
   const file = readdirSync(folder).find((name) => /^licen[sc]e/i.test(name))
-  const text = file ? readFileSync(`${folder}/${file}`, 'utf8') : ''
-  return text.split('\n').map((line) => line.trim()).filter((line) => /^copyright/i.test(line))
+  return file ? readFileSync(`${folder}/${file}`, 'utf8').trim() : ''
 }
 
 describe('the licenses the build writes for the pages to link to', () => {
@@ -34,7 +33,7 @@ describe('the licenses the build writes for the pages to link to', () => {
     licenses = file?.type === 'asset' ? String(file.source) : ''
   })
 
-  it('name every package in the bundle, with its copyright and what it permits', () => {
+  it('hold the whole license of every package in the bundle', () => {
     expect(packages.map((folder) => folder.split('/node_modules/').at(-1))).toContain('react-dom')
     for (const folder of packages) {
       const { name, version } = JSON.parse(
@@ -42,12 +41,9 @@ describe('the licenses the build writes for the pages to link to', () => {
       ) as { name: string; version: string }
       const [, section = ''] = licenses.split(`## ${name} - ${version} `)
       const [own = ''] = section.split('\n## ')
-      const copyright = copyrightLines(folder)
-      expect(copyright, name).not.toEqual([])
-      for (const line of copyright) {
-        expect(own, name).toContain(line)
-      }
-      expect(own, name).toContain('Permission is hereby granted')
+      const license = ownLicense(folder)
+      expect(license, name).not.toBe('')
+      expect(own, name).toContain(license)
     }
   })
 })
