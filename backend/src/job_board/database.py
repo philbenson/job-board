@@ -3,15 +3,21 @@
 The service's engine and its session maker live on the application's state,
 made and disposed of by the lifespan in ``app.py``.
 
-Invariant: the text of a statement that fails holds none of its values. An
-error nothing catches is written to the log, and the values may be what a
-person looks for, or what they ask to be paid.
+Invariant: the text of a statement that fails holds no value, neither one it
+was given nor one of the row it met. An error nothing catches is written to
+the log, and the values may be a person's resume, what they look for, or what
+they ask to be paid.
+
+The pool of the interview's steps, in ``interview/saver.py``, is the driver's
+own, and so are its errors: whoever logs one gives no more than its type.
 """
 
 from collections.abc import AsyncIterator
 
 from fastapi import Request
-from sqlalchemy import URL
+from psycopg import Error
+from sqlalchemy import URL, event
+from sqlalchemy.engine import ExceptionContext
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -38,11 +44,37 @@ CONNECTION_LIMITS = {
 }
 
 
+def _say_nothing_of_the_row(context: ExceptionContext) -> None:
+    """Puts what a refusal is and where it happened in the place of the server's words.
+
+    Those quote the values themselves: the row a check refuses, the key that is
+    there already, the text that is no number. The errors are changed as they
+    are, since a new one would be raised from the driver's, which a traceback
+    prints too. Their class, their SQLSTATE and ``diag`` stay for whoever asks.
+    """
+    error = context.original_exception
+    if not isinstance(error, Error) or error.sqlstate is None:
+        return  # no answer of the server's: a connection that failed, say
+    places = {
+        "table": error.diag.table_name,
+        "column": error.diag.column_name,
+        "constraint": error.diag.constraint_name,
+    }
+    said = ", ".join(
+        [f"SQLSTATE {error.sqlstate}", *(f"{of} {name}" for of, name in places.items() if name)]
+    )
+    if (raised := context.sqlalchemy_exception) is not None:
+        raised.args = tuple(str(part).replace(str(error), said) for part in raised.args)
+    error.args = (said,)
+
+
 def make_engine(address: str | URL) -> AsyncEngine:
     """The engine for a database that holds what people say of themselves."""
-    return create_async_engine(
+    engine = create_async_engine(
         address, pool_pre_ping=True, hide_parameters=True, connect_args=CONNECTION_LIMITS
     )
+    event.listen(engine.sync_engine, "handle_error", _say_nothing_of_the_row)
+    return engine
 
 
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
