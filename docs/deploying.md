@@ -1,6 +1,6 @@
 # Deploying
 
-This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it. It is for the person who will run it, and costs about $14.50 a month.
+This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it. It is for the person who will run it, and costs about $14.50 a month on Render. [What it costs](#what-it-costs) says what else is billed.
 
 The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](../render.yaml) describes that service and its database to Render, which builds the image from the [`Dockerfile`](../Dockerfile).
 
@@ -15,7 +15,7 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 ## Before you start
 
-1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite each person, as under [Inviting people](#inviting-people).
+1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite the others once the service runs, since you have to send them its address.
 2. **The bucket**, kept private, with an access key allowed to write and delete objects in that bucket and nothing else. Leave its setting for keeping old versions off, or [a deletion cannot reach them](personal-data.md#what-a-deletion-does-not-reach). To run without resume upload, skip this.
 3. **The encryption key.** Make it on your own machine:
 
