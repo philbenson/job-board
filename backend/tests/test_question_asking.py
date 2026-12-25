@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from planted_leads import Planted, Reader
@@ -93,6 +94,30 @@ async def test_a_question_ends_once_and_what_ended_it_first_stays(
     assert last is not None
     assert (last.running, last.failure) == (False, None)
     assert last.answer == [TextPart(text="Two of them.")]
+
+
+async def test_an_answer_kept_by_an_earlier_version_is_still_read(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    """Written out whole, so that a new field with no default, which it lacks, fails here."""
+    kept: list[dict[str, Any]] = [
+        {"text": "Look at "},
+        {
+            "lead": {
+                "posting_id": 12,
+                "title": "Engineer",
+                "company": "Example Co",
+                "url": "https://boards.example.com/jobs/12",
+                "source": "greenhouse",
+            }
+        },
+    ]
+    asked_before(planted, reader, seconds_ago=1, answer=kept)
+
+    last = (await shown(sessions, reader)).last
+
+    assert last is not None and last.answer is not None
+    assert [part.model_dump() for part in last.answer] == kept
 
 
 @pytest.mark.parametrize("refused", [False, True])

@@ -77,6 +77,33 @@ async def shown_brief(sessions: Sessions, reader: Reader, posting: int) -> Writt
     return brief
 
 
+async def test_a_brief_kept_by_an_earlier_version_is_still_read(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    """Written out whole, so that a new field with no default, which it lacks, fails here."""
+    kept = {
+        "job": ["You would build the platform."],
+        "fits": [
+            {
+                "asked": "Go",
+                "have": "You wrote Go for six years.",
+                "words": "six years of Go",
+                "found_in": "resume",
+            }
+        ],
+        "gaps": [{"asked": "Kubernetes", "say": "Say it is new to you."}],
+        "questions": ["Who is on call?"],
+        "not_said": ["The pay."],
+        "dropped": 1,
+    }
+    job = lead(planted, reader)
+    asked_for(planted, reader, job, seconds_ago=1, document={**kept, "posting_digest": "0" * 64})
+
+    shown = await shown_brief(sessions, reader, job)
+
+    assert shown.model_dump(include=set(kept)) == kept
+
+
 async def threw_away(sessions: Sessions, reader: Reader, posting: int, brief: int) -> bool:
     async with sessions() as session:
         done = await throw_away(session, BRIEFS, reader.id, posting, brief)

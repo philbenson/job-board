@@ -35,6 +35,9 @@ _MARKER = re.compile(
 _MOST_DIGITS = 19  # as many as the largest id the database can hold
 
 
+# Invariant: a lead in a kept answer (``LeadQuestion.answer``) is read back as this model
+# however old it is. A new field takes a default, and a field or one of its values goes
+# only with a migration of the kept ones.
 class NamedLead(BaseModel):
     """What the page shows of a lead that a question or its answer names: in an
     answer, as it was when the answer was written.

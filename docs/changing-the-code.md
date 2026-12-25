@@ -70,6 +70,8 @@ A brief is one kind, a tailored resume the other.
 
 Nothing notices when the third or the fifth is missing.
 
+What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
+
 ## Adding a table or a column that holds something of a person
 
 This is also for a new route that writes (step 4) and a new panel for signed-in people (step 5).
