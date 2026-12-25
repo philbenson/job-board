@@ -26,13 +26,13 @@ describe('a text of one character that shows nothing', () => {
 
   it('comes to nothing for no character that the backend takes', () => {
     // The backend refuses its list, white space, and the characters that Unicode
-    // calls a format, a mark over a letter or a mark around one.
+    // calls a control, a format, a mark over a letter or a mark around one.
     const wrong: string[] = []
     for (let code = 0; code <= 0x10ffff; code += 1) {
       const character = String.fromCodePoint(code)
       if (
         composed(character) === '' &&
-        !/[\s\u001C-\u001F\u0085\p{Cf}\p{Mn}\p{Me}]/u.test(character) &&
+        !/[\s\p{Cc}\p{Cf}\p{Mn}\p{Me}]/u.test(character) &&
         !unseen.some(([first, last]) => code >= first && code <= last)
       ) {
         wrong.push(hexadecimal(code))
