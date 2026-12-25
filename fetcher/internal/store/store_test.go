@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"math/rand/v2"
 	"reflect"
 	"testing"
 	"time"
@@ -168,6 +170,66 @@ func TestWriteBoardTwiceChangesNothingButLastSeen(t *testing.T) {
 		if !reflect.DeepEqual(after[i], before[i]) {
 			t.Errorf("posting %s changed:\n got %+v\nwant %+v", after[i].ExternalID, after[i], before[i])
 		}
+	}
+}
+
+// PostgreSQL keeps a long text apart from its row, under a number of its own, and
+// writes it again under a new number whenever a statement sets it.
+func TestWriteBoardLeavesAnUnchangedDescriptionWhereItIsStored(t *testing.T) {
+	s := open(t)
+	long := sample("1", "Data Engineer")
+	content := make([]byte, 20_000)
+	random := rand.NewChaCha8([32]byte{})
+	_, _ = random.Read(content)
+	long.ContentHTML = base64.StdEncoding.EncodeToString(content) // too random to shrink into the row
+	storedUnder := func() uint32 {
+		var number *uint32
+		if err := s.conn.QueryRow(context.Background(), `
+			SELECT pg_column_toast_chunk_id(content_html) FROM postings WHERE board = 'ottermere'`).Scan(&number); err != nil {
+			t.Fatal(err)
+		}
+		if number == nil {
+			t.Fatal("the description is stored in its row, so this test can tell nothing")
+		}
+		return *number
+	}
+	write(t, s, "ottermere", long)
+	before := storedUnder()
+
+	write(t, s, "ottermere", long)
+
+	if after := storedUnder(); after != before {
+		t.Errorf("the same description was written again, under %d and then %d", before, after)
+	}
+	long.ContentHTML += "changed"
+	write(t, s, "ottermere", long)
+	if after := *rows(t, s, "ottermere", 1)[0].ContentHTML; after != long.ContentHTML {
+		t.Error("a changed description was not stored")
+	}
+	long.ContentHTML = ""
+	write(t, s, "ottermere", long)
+	if after := rows(t, s, "ottermere", 1)[0].ContentHTML; after != nil {
+		t.Error("a description the source no longer gives was kept")
+	}
+}
+
+func TestWriteBoardStoresADateStillToComeAsWhenThePostingWasFirstSeen(t *testing.T) {
+	s := open(t)
+	early := sample("1", "Data Engineer")
+	inAYear := time.Now().AddDate(1, 0, 0)
+	early.FirstPublishedAt = &inAYear
+
+	write(t, s, "ottermere", early)
+
+	first := rows(t, s, "ottermere", 1)[0]
+	if first.FirstPublishedAt == nil || !first.FirstPublishedAt.Equal(first.FirstSeenAt) {
+		t.Fatalf("first_published_at %v, want first_seen_at, %v", first.FirstPublishedAt, first.FirstSeenAt)
+	}
+
+	write(t, s, "ottermere", early)
+
+	if second := rows(t, s, "ottermere", 1)[0]; !second.FirstPublishedAt.Equal(first.FirstSeenAt) {
+		t.Errorf("first_published_at moved to %v at the next write, want %v still", second.FirstPublishedAt, first.FirstSeenAt)
 	}
 }
 

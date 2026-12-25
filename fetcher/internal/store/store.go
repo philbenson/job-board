@@ -202,18 +202,25 @@ type Counts struct {
 // stamps all its rows alike and a row's first_seen_at or last_seen_at equal to
 // now() marks it as inserted or seen by this write.
 const (
+	// A description is set only when it changed, since PostgreSQL otherwise
+	// stores the whole of it again at every run: it compares nothing itself. A
+	// date of publishing still to come would put its posting above every other
+	// for as long as it lay ahead, so the day the posting was first seen stands
+	// in for it.
 	upsertPosting = `
 		INSERT INTO postings (source, board, external_id, title, company_name, location, url,
 		                      content_html, first_published_at, source_updated_at, pay_summary, workplace,
 		                      source_level, expires_at, first_seen_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now(), now())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+		        CASE WHEN $9::timestamptz > now() THEN now() ELSE $9 END, $10, $11, $12, $13, $14, now(), now())
 		ON CONFLICT (source, board, external_id) DO UPDATE SET
 			title = excluded.title,
 			company_name = excluded.company_name,
 			location = excluded.location,
 			url = excluded.url,
-			content_html = excluded.content_html,
-			first_published_at = excluded.first_published_at,
+			content_html = CASE WHEN postings.content_html IS DISTINCT FROM excluded.content_html
+			                    THEN excluded.content_html ELSE postings.content_html END,
+			first_published_at = CASE WHEN $9::timestamptz > now() THEN postings.first_seen_at ELSE $9 END,
 			source_updated_at = excluded.source_updated_at,
 			pay_summary = excluded.pay_summary,
 			workplace = excluded.workplace,
