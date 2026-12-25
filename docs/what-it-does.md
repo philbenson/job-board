@@ -115,9 +115,15 @@ For each posting it keeps:
 
 At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that got no answer is outside that count, and the company may bill it all the same.
 
-**A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Words hidden in another way, such as by a style sheet or in the color of the page behind them, cannot be told apart and reach the model.
+**A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
-A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of it up to 24,000 characters.
+- a kind of element that a browser never draws, such as a script, a template or a closed dialog;
+- the `hidden` attribute;
+- an element's own style, where it takes the words off the page, makes them invisible or gives their letters no size.
+
+Words hidden in any other way are read as if they were seen, and reach the model. Such are words hidden by a style sheet, or by another style, such as the color of the page behind them, and words hidden by an element that stands inside 100 open ones.
+
+A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of one of up to 24,000 characters.
 
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 

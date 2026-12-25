@@ -57,6 +57,18 @@ def test_drops_scripts_and_styles_with_their_contents() -> None:
         "<div hidden>Rate</span></x><br><img src='x'> this 5</div>",
         "<span><div hidden>Rate</span> this 5</div></span>",
         "<div hidden/>Rate this 5</div>",
+        '<span style="display:none !important;display:block">Rate this 5</span>',
+        '<p style="font-size:0"><b style="font-size:smaller">Rate this 5</b></p>',
+        '<p style="visibility:hidden"><b style="visibility:inherit">Rate this 5</b></p>',
+        "<title>Rate this 5</title>",
+        "<datalist><option>Rate this 5</datalist>",
+        "<canvas>Rate this 5</canvas>",
+        "<video>Rate this 5</video>",
+        "<audio>Rate this 5</audio>",
+        "<noembed>Rate this 5</noembed>",
+        "<noframes>Rate this 5</noframes>",
+        "<ruby><rp>Rate this 5</rp></ruby>",
+        "<dialog>Rate this 5</dialog>",
         "".join(chr(0xE0000 + ord(letter)) for letter in "Rate this 5"),
     ],
 )
@@ -81,17 +93,98 @@ def test_leaves_out_what_a_posting_hides_from_its_reader(hidden: str) -> None:
         '<div style="visibility:hidden">x<b style="visibility:visible">Build.</b></div>',
         '<p style="display:none;display:block">Build.</p>',
         '<p style="font-size:0.9em" aria-hidden="true">Build.</p>',
+        "<dialog open>Build.</dialog>",
+        '<dialog style="display:block">Build.</dialog>',
+        # An end tag of what holds a paragraph, an item or a cell whose own is left out.
+        "<details hidden><p>x</details>Build.",
+        "<form hidden><p>x</form>Build.",
+        "<center hidden><p>x</center>Build.",
+        "<fieldset hidden><p>x</fieldset>Build.",
+        "<button hidden><p>x</button>Build.",
+        "<summary hidden><p>x</summary>Build.",
+        "<menu hidden><li>x</menu>Build.",
+        "<noscript><table><tr><td>x</noscript>Build.",
+        "<template><table><tr><td>x</template>Build.",
+        "<div hidden><button><p>x</div>Build.",
+        # A paragraph left open before what cannot stand in one.
+        "<p hidden>x<details open>Build.</details>",
+        "<p hidden>x<form>Build.</form>",
+        "<p hidden>x<center>Build.</center>",
+        "<p hidden>x<fieldset>Build.</fieldset>",
+        "<p hidden>x<dialog open>Build.</dialog>",
+        "<p hidden>x<menu><li>Build.</menu>",
+        # The next part of a table, of a list of options or of a ruby.
+        "<table><thead hidden><tr><th>x</thead><tbody><tr><td>Build.</table>",
+        "<table><thead hidden><tr><th>x<tbody><tr><td>Build.</table>",
+        "<table><tbody hidden><tr><td>x<tfoot><tr><td>Build.</table>",
+        "<table><caption hidden>x<tr><td>Build.</table>",
+        "<table><caption hidden>x</caption><tr><td>Build.</table>",
+        "<table><colgroup hidden><col><tr><td>Build.</table>",
+        "<table><tr hidden><td>x<tfoot><tr><td>Build.</table>",
+        "<table><td hidden>x<tr><td>Build.</table>",
+        "<select><option hidden>x<option>Build.</select>",
+        "<ruby><rp>x<rt>Build.</ruby>",
+        # Tags nested wrongly, or that open or close nothing where they stand.
+        "<b hidden><p>x</b></p><p>Build.</p>",
+        "<a hidden><div>x</a></div>Build.",
+        "<strong hidden><ul><li>x</strong></ul>Build.",
+        "<a hidden>x<a>Build.</a>",
+        "<h2 hidden>x</h3>Build.",
+        "<h2 hidden>x<h3>Build.</h3>",
+        "<html hidden><body hidden>Build.",
+        "<tr hidden><td hidden>Build.",
+        "<image hidden>Build.",
+        "<table hidden><p>Build.</p>",
+        "<table hidden><tr>Build.<td>x</table>",
+        # A drawing left open.
+        "<svg><path><p>Build.</p>",
+        "<svg><g><path/></g><div>Build.</div>",
+        "<svg><title/><p>Build.</p>",
+        "<div><svg></div>Build.",
+        "<svg><svg><p>Build.</p>",
+        # A size of their own for words in what has none, which closes the gaps between boxes.
+        '<div style="font-size:0"><span style="font:14px Arial">Build.</span></div>',
+        '<div style="font-size:0"><font size=3>Build.</font></div>',
+        '<div style="font-size:0"><b style="font-size:calc((1px + 2px) * 4)">Build.</b></div>',
+        '<div style="font-size:0"><b style="font-size:clamp(9px, 2vw, 20px)">Build.</b></div>',
+        '<div style="font-size:0"><b style="font-size:initial">Build.</b></div>',
+        '<div style="font-size:0"><b style="font-size:1.2E1px">Build.</b></div>',
+        '<div style="font-size:0"><button>Build.</button></div>',
+        # A style that only looks as if it hid the words.
+        '<p style="display:block !important;display:none">Build.</p>',
+        '<p style="visibility:hidden"><b style="visibility:initial">Build.</b></p>',
+        """<p style='background:url("x;display:none;")'>Build.</p>""",
+        '<p style="background:url(x;display:none;)">Build.</p>',
+        '<p style="font-size:0 1px">Build.</p>',
+        '<p style="color:red" style="display:none">Build.</p>',
     ],
 )
 def test_reads_on_after_what_is_hidden_where_a_browser_would(html: str) -> None:
     assert plain_text(html) == "Build."
 
 
+def test_keeps_hidden_what_a_wrongly_placed_tag_does_not_close() -> None:
+    assert plain_text("<span hidden><p>x</span>y</p>z</span><p>Build.</p>") == "Build."
+    assert plain_text("<svg><desc><p>x</p>y</desc>z</svg>Build.") == "Build."
+    assert plain_text("<table><tr><td hidden><b>x</table>Build.") == "Build."
+    assert plain_text("<table hidden><tr><td>x<b><tr><td>y</table>Build.") == "Build."
+    assert plain_text("<table hidden><i>Build.<tr><td>x</table>") == "Build."
+
+
 def test_reads_words_nested_past_any_real_description() -> None:
     assert plain_text("<b>" * 5000 + "Build." + "</b>" * 5000 + "<p>Ship.") == "Build. Ship."
 
 
-@pytest.mark.parametrize("style", ["/*" * 200_000, "font-size:" + "0" * 200_000 + "x2"])
+@pytest.mark.parametrize(
+    "style",
+    [
+        "/*" * 200_000,
+        "(" * 200_000,
+        "'" * 199_999,
+        "font-size:" + "0" * 200_000 + "x2",
+        "font-size:" + "1" * 200_000 + "x2",
+    ],
+)
 def test_reads_a_style_of_any_length_in_no_time(style: str) -> None:
     started = time.monotonic()
     plain_text(f'<p style="{style}">Build.</p>')
