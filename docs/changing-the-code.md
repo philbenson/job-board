@@ -36,7 +36,7 @@ A comment is for the next person to change the code beside it. It gives what the
 - **A comment claims no more than the code does.** One on a check says what gets past it, where a reader would think nothing does. One on a test claims only what the test asserts.
 - **A changed fact changes every comment that states it**, in the same commit. Search for the old name, number or list first.
 
-Two kinds of docstring are read outside the code. That of a route, or of the body of a request or an answer, is published in the API description, so [that file is written again](../backend/README.md#the-api-description), and the types with it. That of the input of a model's tool, such as a section of the profile, is sent to the model, so change it as you would a prompt.
+Two kinds of docstring are read outside the code. That of a route, or of the body of a request or an answer, is published in the API description, so [that file is written again](../backend/README.md#the-api-description), and the types with it. That of what a model fills in is sent to the model, whether it is the input of a tool, such as a section of the profile, or a set form, such as a rating. Change it as you would a prompt.
 
 ## Adding a model provider
 

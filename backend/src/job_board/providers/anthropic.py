@@ -270,7 +270,8 @@ ANTHROPIC = Provider(
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,
     model_name="Claude Opus 5.5",
-    slowest_tokens_per_second=25,  # assumed
+    # Assumed: its pages on models compare speeds in words alone (read on 2026-12-25).
+    slowest_tokens_per_second=25,
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,

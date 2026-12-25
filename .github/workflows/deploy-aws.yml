@@ -124,7 +124,7 @@ jobs:
             echo "$found" >&2
             exit 1
           fi
-          # Lambda takes a plain image, and refuses one with build records attached.
+          # Without Docker's build records, as Lambda needs: backend/functions.Dockerfile says more.
           docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
             --file backend/functions.Dockerfile --tag "$IMAGE:$GITHUB_SHA" --load backend
           docker push "$IMAGE:$GITHUB_SHA"

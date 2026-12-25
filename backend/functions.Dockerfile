@@ -5,8 +5,8 @@
 #   docker buildx build --platform linux/arm64 --provenance=false \
 #     -f functions.Dockerfile -t job-board-functions .
 #
-# Lambda refuses an image with build records attached, which --provenance=false
-# leaves out.
+# --provenance=false leaves out Docker's build records. An image has to be built so
+# to work on Lambda, says AWS's page on Python images (read on 2026-12-25).
 
 # Both images are pinned by digest: the same commit builds on the same base. The
 # tag beside a digest is for people; the digest is what is fetched.
