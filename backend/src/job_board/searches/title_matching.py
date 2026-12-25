@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from job_board.searches.title_families import FAMILIES
 from job_board.titles import role_part, words
 
-# Spellings of one thing. The two-word ones are read before the single words.
+# Spellings of one thing. Those of several words are read before the single words.
 _PAIRS = {
     ("back", "end"): "backend",
     ("front", "end"): "frontend",
@@ -40,6 +40,8 @@ _PAIRS = {
     ("on", "boarding"): "onboarding",
     ("entry", "level"): "entry-level",
     ("mid", "level"): "mid-level",
+    ("go", "to"): "go-to",  # with the next, so that it names no language
+    ("go-to", "market"): "go-to-market",
 }
 _SPELLINGS = {
     "back-end": "backend",
@@ -55,6 +57,8 @@ _SPELLINGS = {
     "hr": "human resources",
     "ae": "account executive",
     "swe": "software engineer",
+    "sre": "site reliability engineer",
+    "golang": "go",
     "administrators": "administrator",
     "analysts": "analyst",
     "assistants": "assistant",

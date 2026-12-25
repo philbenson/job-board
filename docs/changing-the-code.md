@@ -108,7 +108,7 @@ Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in
 
 ## Adding a title family or a place
 
-Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language added to `title_filters/languages.py` joins the software titles too, so if it belongs to another trade, name it in `_OTHER_TRADES` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
 
 ## Adding a purpose of usage
 

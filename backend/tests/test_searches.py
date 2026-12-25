@@ -6,6 +6,7 @@ from search_examples import EXAMPLES, Example, Posting
 from job_board.profiles import Profile, stored_profile
 from job_board.searches.search import Outside, search_for
 from job_board.searches.title_families import FAMILIES
+from job_board.title_filters.languages import SPELLINGS
 
 
 def titles_only(*titles: str, nearby: tuple[str, ...] = ()) -> Profile:
@@ -44,6 +45,8 @@ def test_reaches_the_postings_each_made_up_person_wants(
         ("HR Generalist", "Generalist, Human Resources"),
         ("AE, Healthcare", "Account Executive - Healthcare"),
         ("SWE", "Software Engineer"),
+        ("SRE", "Site Reliability Engineer"),
+        ("Go To Market Lead", "Go-to-Market Lead"),
         ("Data Analyst", "Data Analysts"),
         ("Legal Associate", "Legal Associates"),
         ("Tax Consultant", "Tax Consultants"),
@@ -158,6 +161,17 @@ def test_searches_for_nearby_titles_as_for_target_titles() -> None:
     profile = titles_only("Data Analyst", nearby=("Onboarding Manager",))
     assert outside(profile, "Implementation Specialist") is None
     assert outside(titles_only("Data Analyst"), "Implementation Specialist") == "title"
+
+
+def test_software_work_is_found_by_every_language_but_those_of_other_trades() -> None:
+    search = search_for(titles_only("Software Engineer"))
+    missed = {
+        spelling
+        for spelling in SPELLINGS
+        if search.outside(f"{spelling} Engineer", None, None, None)
+        or search.outside(f"Senior {spelling} Developer", None, None, None)
+    }
+    assert missed == {"abap", "matlab"}
 
 
 @pytest.mark.parametrize("place", ["Remote - Germany", "Austin, TX", None])

@@ -14,7 +14,7 @@ from job_board.titles import contains
 
 # Each language as a person is told of it, with its spellings as whole words.
 # Node.js and .NET are not languages, but a title naming one asks for its language.
-_SPELLINGS: dict[str, tuple[str, ...]] = {
+_WRITTEN: dict[str, tuple[str, ...]] = {
     "ABAP": ("abap",),
     "C#": ("c#", "csharp"),
     "C++": ("c++", "cpp"),
@@ -46,7 +46,8 @@ _SPELLINGS: dict[str, tuple[str, ...]] = {
     "Swift": ("swift",),
     "TypeScript": ("typescript",),
 }
-_NAMED_BY = {spelling: name for name, spellings in _SPELLINGS.items() for spelling in spellings}
+_NAMED_BY = {spelling: name for name, spellings in _WRITTEN.items() for spelling in spellings}
+SPELLINGS = tuple(_NAMED_BY)  # every way a title writes one, for the search of software work
 
 # Knowing one of these is knowing the other, so both go by one name.
 _COUNTS_AS = {"TypeScript": "JavaScript", "Node.js": "JavaScript", ".NET": "C#"}
