@@ -43,7 +43,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * the last answer off the page. After a save the list shown is the one stored,
  * unless an earlier save that had no answer lands after it, and the next reading
  * then shows that one. A save that had no answer may have been made, so the
- * words are read before anything is said of it.
+ * words are read before anything is said of it. A later reading that brings the
+ * list it sent is known for that save, not taken for a change made elsewhere.
  *
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
@@ -77,6 +78,8 @@ export function FilterWords() {
   // Whether that list was changed elsewhere under an unsaved edit, so that a
   // save would replace words the person has not seen.
   const [overtaken, setOvertaken] = useState(false)
+  // The list of the last save, while it is not known whether it was made.
+  const [lost, setLost] = useState<readonly string[] | null>(null)
   // A list read and not yet taken.
   const [found, setFound] = useState<string[] | null>(null)
   const reading = useRef<AbortController | null>(null)
@@ -92,7 +95,20 @@ export function FilterWords() {
   // is already known to be stored changes nothing.
   if (found !== null && !held) {
     setFound(null)
-    if (stored === null || !sameWords(found, stored)) {
+    if (lost !== null && sameWords(found, lost)) {
+      // Edits made since are unsaved, and nobody else's list is under them.
+      setLost(null)
+      setStored(found)
+      setOvertaken(false)
+      if (sameWords(words, found)) {
+        setNotice('')
+        setSaid(SAVED)
+      } else if (preview !== null) {
+        // The check compared with the list stored before.
+        setSaid('')
+      }
+      setPreview(null)
+    } else if (stored === null || !sameWords(found, stored)) {
       const unsaved = stored !== null && !sameWords(words, stored) && !sameWords(words, found)
       setStored(found)
       setNotice('')
@@ -213,6 +229,7 @@ export function FilterWords() {
     if (held || refused('save')) {
       return
     }
+    setLost(null)
     const signal = start('save')
     const sent = await saveFilterWords(getToken, words, signal)
     const saved =
@@ -229,6 +246,7 @@ export function FilterWords() {
     }
     setOut(null)
     if (isLost(saved)) {
+      setLost(words)
       setSaid(saved.lost)
     } else if (failed(saved)) {
       setSaid(sentence(saved, NOT_SAVED))

@@ -549,7 +549,7 @@ describe('the words', () => {
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
   })
 
-  it('says nothing of a list saved elsewhere that is the one it shows', async () => {
+  it('says that a save which had no answer was made once a later read brings its list', async () => {
     service({
       [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
       [SAVE]: [down],
@@ -565,7 +565,44 @@ describe('the words', () => {
 
     expect(wordsShown()).toEqual(['sales', 'manager'])
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
-    expect(screen.queryByText(SAVE_UNSURE)).not.toBeInTheDocument()
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+  })
+
+  it('knows a save that had no answer for its own when a later read brings it under a new edit', async () => {
+    service({
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    await add(user, 'director')
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager', 'director'])
+    expect(within(wordsPart()).queryByText(KEPT_YOURS, { exact: false })).not.toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('keeps a list put back by hand when a later read brings the save it took back', async () => {
+    service({
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales'])
+    expect(asksBeforeLeaving()).toBe(true)
   })
 
   it('shows a first list that could not be read once a read on return brings it', async () => {
