@@ -28,6 +28,22 @@ mock_provider "aws" {
   }
 }
 
+# Named as AWS would name them, so that the boundary's patterns can be tried on them.
+override_resource {
+  target = aws_sqs_queue.scoring
+  values = { arn = "arn:aws:sqs:us-east-1:123456789012:job-board-scoring" }
+}
+
+override_resource {
+  target = aws_lambda_function.fetcher
+  values = { arn = "arn:aws:lambda:us-east-1:123456789012:function:job-board-fetcher" }
+}
+
+override_resource {
+  target = aws_lambda_function.dispatch
+  values = { arn = "arn:aws:lambda:us-east-1:123456789012:function:job-board-dispatch" }
+}
+
 variables {
   aws_region        = "us-east-1"
   alarm_email       = "owner@example.com"
@@ -71,16 +87,21 @@ run "app_uses_what_bootstrap_creates" {
 }
 
 run "the_boundary_allows_everything_a_function_needs" {
-  # A boundary only caps: an action it leaves out is refused however the
-  # function's own policy reads.
+  # A boundary only caps: an action it leaves out, or allows only on something
+  # else, is refused however the function's own policy reads.
   assert {
     condition = alltrue(flatten([
       for role in concat(values(aws_iam_role_policy.function), values(aws_iam_role_policy.schedule)) : [
         for s in jsondecode(role.policy).Statement : [
-          for action in flatten([s.Action]) : contains(flatten([for b in jsondecode(run.bootstrap.function_boundary_policy).Statement : b.Action]), action)
+          for pair in setproduct(flatten([s.Action]), flatten([s.Resource])) : anytrue(flatten([
+            for b in jsondecode(run.bootstrap.function_boundary_policy).Statement : [
+              for allowed in flatten([b.Resource]) :
+              contains(flatten([b.Action]), pair[0]) && can(regex("^${replace(allowed, "*", ".*")}$", pair[1]))
+            ]
+          ]))
         ]
       ]
     ]))
-    error_message = "A function's policy grants an action that the boundary would refuse."
+    error_message = "A function's policy grants an action, or a resource, that the boundary would refuse."
   }
 }
