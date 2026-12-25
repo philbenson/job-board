@@ -41,3 +41,24 @@ def test_the_image_is_checked_when_what_it_is_made_of_changes() -> None:
     listed = paths_listed_in(WORKFLOWS / "image.yml")
 
     assert sorted(listed) == sorted(let_into_the_image() | SHAPE_THE_IMAGE | ONLY_THE_CHECK)
+
+
+def test_every_check_installs_with_the_uv_that_the_images_do() -> None:
+    images = [REPOSITORY / "Dockerfile", REPOSITORY / "backend" / "functions.Dockerfile"]
+    [in_one, in_the_other] = [
+        re.findall(r"^FROM ghcr\.io/astral-sh/uv:(\S+)@(\S+) AS uv$", image.read_text(), re.M)
+        for image in images
+    ]
+    assert in_one == in_the_other
+    [(version, _digest)] = in_one
+
+    # Without a version, the action installs the newest there is that day.
+    in_checks = {
+        workflow.name: re.findall(
+            r'uses: astral-sh/setup-uv@.*\n(?: +with:\n +version: "([^"]+)")?', workflow.read_text()
+        )
+        for workflow in WORKFLOWS.glob("*.yml")
+    }
+    used = {name: versions for name, versions in in_checks.items() if versions}
+    assert "backend.yml" in used
+    assert all(set(versions) == {version} for versions in used.values()), used
