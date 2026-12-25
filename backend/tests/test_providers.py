@@ -1,4 +1,4 @@
-"""What holds of every provider, and the one thing a provider does that no use asks for yet."""
+"""What holds of every provider, and a request that shows the tools and lets none be called."""
 
 import secrets
 from typing import get_args

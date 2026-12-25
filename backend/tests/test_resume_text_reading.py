@@ -130,10 +130,10 @@ async def test_a_file_listing_one_page_twenty_thousand_times_reads_within_a_seco
 
 
 def text_before_the_page_cap(file: bytes) -> str:
-    """The text the reading gave before it capped its pages and cleaned each page once.
+    """The text of a file read the plain way: every page joined to those before it,
+    and the whole cleaned again after each.
 
-    It joined every page read so far and cleaned them all again after each
-    page. Kept here to check the reading still gives the same text.
+    The reading cleans each page once, and must give the same text.
     """
     reader = PdfReader(io.BytesIO(file))
     if reader.is_encrypted:

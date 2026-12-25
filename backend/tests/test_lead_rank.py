@@ -125,7 +125,7 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
         (3, 0, "0"),
         (3, 72, "72"),
         (3, 100, "100"),
-        # A rating made before the fit was asked for: its score stands in.
+        # A rating with no fit: its score stands in.
         (1, None, "0"),
         (2, None, "25"),
         (3, None, "50"),
@@ -361,7 +361,7 @@ FULL_MARKS = Posted(fit=100, pay=(None, 150_000), workplace="remote")
             WANTED,
             "64.17",
         ),
-        # An old rating of 4, undated, by someone who answered nothing:
+        # A rating of 4 with no fit, undated, by someone who answered nothing:
         # 35 x 0.75 + 25 x 0.35 + 15 x 0.4 + 15 x 0.5 = 48.5, over 90.
         (Posted(score=4, fit=None, published=None), Asker(), "53.89"),
         # 10 x 0.8 + 0 + 30 x 0.4 + 0 = 20, over 40.

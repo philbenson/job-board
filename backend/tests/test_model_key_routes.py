@@ -54,7 +54,7 @@ def fake_key() -> str:
 
 @dataclass
 class FakeChecker:
-    """Stands in for Anthropic: answers as told and keeps the keys it was asked about."""
+    """Stands in for the key's provider: answers as told and keeps the keys it was asked about."""
 
     outcome: CheckOutcome = "accepted"
     asked: list[str] = field(default_factory=list)
@@ -194,7 +194,7 @@ async def test_reads_a_key_sealed_under_another_service_key_as_unusable(
 
 
 def fail_the_key(database_url: str, person_id: int, failure: str) -> None:
-    """Record a failure on the key, as scoring does when Anthropic refuses it."""
+    """Record a failure on the key, as a request on it does when its provider refuses it."""
     engine = create_engine(database_url)
     with engine.begin() as connection:
         connection.execute(
@@ -575,7 +575,9 @@ def broken_bodies(key: str) -> list[Any]:
 
 
 def unreadable_bodies(key: str) -> list[tuple[bytes, str]]:
-    """Bodies that are not JSON objects at all, each carrying the key, with their content type."""
+    """Bodies that FastAPI cannot read as a JSON object, one broken off and one sent as
+    plain text, each carrying the key, with their content type.
+    """
     whole = f'{{"provider":"anthropic","key":"{key}"}}'.encode()
     return [(whole[:-1], "application/json"), (whole, "text/plain")]
 

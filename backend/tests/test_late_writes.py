@@ -55,7 +55,7 @@ FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "resume": (("POST", "/leads/{posting}/resume", None), 409, RESUME_REFUSALS.no_working_key),
 }
 # Each looks for a row of the person's before it writes, so for a person who is
-# gone it answers that there is none, as the two above do.
+# gone it answers that there is none, as the mark and the update above do.
 LOOK_FIRST = {
     "/interview/answer",
     "/interview/retry",

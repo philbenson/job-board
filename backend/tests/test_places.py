@@ -186,7 +186,7 @@ def test_keeps_a_place_that_suits_or_cannot_be_read(places: Places, location: st
 @pytest.mark.parametrize(("places", "location"), LEFT_OUT)
 def test_leaves_out_a_place_that_is_clearly_somewhere_else(places: Places, location: str) -> None:
     assert not place_suits(places, "Example Co", location)
-    # So no lead the search would leave out is ever marked as near.
+    # Nor is any of these marked as near, which would contradict the search.
     assert near_an_office(places, [location]) == []
 
 

@@ -319,7 +319,8 @@ async def test_only_the_brief_named_is_thrown_away_and_never_a_later_one(
     stands = brief_rows(planted, reader)
 
     assert not await threw_away(sessions, reader, job, first)
-    # A number that is of no brief of the job: said as of one that has gone, by the job's own alone.
+    # A number of no brief of the job is only compared with the one that stands: below it, it
+    # is answered as an earlier one, above it, as one that has gone.
     assert not await threw_away(sessions, reader, job, of_another)
     assert await threw_away(sessions, reader, another, second)
     assert await threw_away(sessions, reader, job, second + 1)

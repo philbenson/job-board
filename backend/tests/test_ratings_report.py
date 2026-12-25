@@ -1,4 +1,4 @@
-"""The printed report, each figure in it worked out by hand from one small table."""
+"""The printed report, each figure in it worked out by hand from the ratings its test makes up."""
 
 from collections import Counter
 from typing import Any

@@ -206,7 +206,7 @@ async def test_starred_leads_stand_first_in_every_order_and_in_that_order_among_
         planted.score(reader, posting_id, score=score, posted_pay_high=pay)
         return posting_id
 
-    # No date here earns any newness, so the rank is the same and the score decides.
+    # The dates here earn next to no newness, so the rating decides the rank.
     one = rated("Keeper", START, 5, 90_000)
     two = rated("Pilot", LATER, 4, 120_000)
     older = rated("Signaller", START - timedelta(days=9), 3, 60_000)

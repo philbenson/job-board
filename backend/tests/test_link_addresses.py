@@ -91,11 +91,11 @@ def test_reads_the_source_board_and_posting_from_a_job_s_address(
         "https://example.com\\@boards.greenhouse.io/ottermere/jobs/1001",
         "https://boards.greenhouse.io@example.com/ottermere/jobs/1001",
         f"https://{SIGNED_IN}boards.greenhouse.io/ottermere/jobs/1001",
-        # A source the fetcher reads, but not board by board.
-        "https://jobicy.com/jobs/1001-platform-engineer",
         "https://@boards.greenhouse.io/ottermere/jobs/1001",
         "https://boards.greenhouse.io:443/ottermere/jobs/1001",
         "https://boards.greenhouse.io:/ottermere/jobs/1001",
+        # A source the fetcher reads, but not board by board.
+        "https://jobicy.com/jobs/1001-platform-engineer",
         # Letters beyond ASCII that fold or look like the right ones.
         "https://job-board\u017f.greenhouse.io/ottermere/jobs/1001",
         f"https://jobs.a\u0455hbyhq.com/quillon/{ASHBY_ID}",

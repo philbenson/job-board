@@ -300,7 +300,8 @@ async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_
     assert "tool_choice" not in body
 
 
-# What the API refuses in a schema with a 400, which would stop every batch.
+# What Anthropic's API may refuse in a schema with a 400, which would stop every batch.
+# Its page names the bounds of numbers and of arrays (read on 2026-12-25).
 UNSUPPORTED = {"minimum", "maximum", "maxItems", "minLength", "maxLength", "default", "oneOf"}
 
 

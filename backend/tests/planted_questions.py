@@ -1,4 +1,6 @@
-"""A person's key and the questions they asked before, planted for the tests of the next one."""
+"""A person's key and the questions they asked before, planted for a test of what
+asks a model for them.
+"""
 
 import base64
 import secrets

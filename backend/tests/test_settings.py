@@ -25,7 +25,7 @@ SERVICE_SETTINGS = (*CLERK_SETTINGS, "MODEL_KEY_ENCRYPTION_KEY")
 
 @pytest.fixture
 def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    """Every setting in the environment, as the service is started."""
+    """Every setting the service cannot start without, in the environment."""
     monkeypatch.setenv("DATABASE_URL", PLAIN)
     monkeypatch.setenv("CLERK_ISSUER", ISSUER)
     monkeypatch.setenv("CLERK_JWT_KEY", PUBLIC_PEM)
