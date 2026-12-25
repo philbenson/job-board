@@ -1,0 +1,261 @@
+# What the job board does
+
+This page gives each feature's exact rules, in the order a person meets them, and what each one cannot see. It is for someone who wants to know what will happen in a given case; the [limits](#limits) are in one table at the end.
+
+Before the leads: [signing in](#signing-in), [the model key](#the-model-key), [the resume](#the-resume), [the interview](#the-interview), [the profile](#the-profile), [searches](#searches), [title filters](#title-filters), [scoring](#scoring).
+
+With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [marks](#marks), [updates on an application](#updates-on-an-application), [links](#links), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes), [usage](#usage), [deleting](#deleting).
+
+The service lists its own routes, with what each takes and answers, at `/docs`.
+
+## Signing in
+
+The web app signs a person in through Clerk. The service checks their sign-in on every request that needs a person, and keeps one row for each person, added at their first request.
+
+The page says whether the service answers, and once signed in, whether it recognised the person.
+
+## The model key
+
+A person chooses whose model does all of their work: Anthropic's, OpenAI's or Google's. They save one API key of their own from that company, and the company bills them for what it does.
+
+- The service tries the key with the company before it saves it, and keeps it sealed, so that only the service can open it. From then on it shows only the last four characters.
+- A person has one key. Saving another, of the same company or not, replaces it, and everything they had carries on with the new one.
+- The panel says about what each choice costs. For the one chosen it says how to get a key, step by step, and how to limit the spending.
+- When the company refuses a key later, scoring stops using it, and the panel says why until a new one is saved.
+
+How well each company's model judges a posting has not been compared.
+
+## The resume
+
+A person uploads one PDF, which replaces any before it. They can see its size and when it was uploaded, and remove it.
+
+The service reads the text of the file and shows it, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
+
+The service reads one file at a time, for at most 15 seconds, while two more may wait their turn, one for each person. An upload past that is refused as busy, and so is one that waits 15 seconds without a turn; it has to be sent again.
+
+## The interview
+
+The interviewer is a model on the person's own key, which fills in the profile by asking. It can start once the person has a working key and has checked their resume's text.
+
+- It reads the resume, the profile and the latest reasons the person gave for passing on a job.
+- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand.
+- A person can close the page and come back: the conversation is kept, and waits on their answer.
+- A turn that failed can be tried again, and goes on from the last step saved.
+- Deleting the interview removes the whole conversation. What it saved into the profile stays.
+
+## The profile
+
+The profile has ten sections. Each is saved on its own, replaces what that section held, and leaves the others as they were.
+
+| Section | What it holds |
+| --- | --- |
+| Target titles | the job titles they are looking for |
+| Nearby titles | other titles they would consider, and whether a role one level down is fine |
+| Places | remote work or not, offices by city with the days a week, US states, and whether or for whom they would move |
+| Pay | the least they would take and what they ask for: annual base pay in whole US dollars |
+| Skills | each with its years |
+| Gaps and trade-offs | requirements they lack but would apply without, and what they would give up |
+| Deal-breakers | industries, company sizes and recruiting agencies |
+| Companies | those to watch, and jobs already applied to |
+| Pace | how many leads a day they would like, and from what score a brief |
+| Rules | rules of their own, in their own words |
+
+Scoring reads every section but the pace. The pace is kept and not used yet: every lead is listed, and a brief is written only when a person asks for one.
+
+## Searches
+
+Of everything the boards list, only the postings that a person's titles and places reach are scored. The one exception is [a job they pasted the link of](#links), which is scored whatever its title and place.
+
+**Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering.
+
+**Places.** They narrow a search only once a person has said where they will work. A posting whose place is missing or cannot be read is kept.
+
+What a search cannot see:
+
+- a title that names the work in none of the words it knows, unless the person lists it among their nearby titles;
+- a limit that stands only in the description, or in words such as "Pacific time";
+- how far a city is: it knows cities and the areas around them from a list, and has no map.
+
+When in doubt it keeps the posting, since a posting kept wrongly costs one rating and one left out wrongly is a lead never seen.
+
+## Title filters
+
+The filters drop a posting by its title alone, before any model reads it. They judge only the postings inside a person's search, and never one whose link the person pasted.
+
+| Dropped for | When | Kept all the same |
+| --- | --- | --- |
+| A word | the part of the title that names the role holds a word or phrase the person ruled out | that part also holds one of their target or nearby titles |
+| A training level | the title names an internship or other training | one of their target or nearby titles names training too |
+| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or they said that a lower level is fine, or one of their titles names such a level |
+| A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or their skills name no language yet |
+
+Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list or their profile, never for one posting alone:
+
+- for a word, by taking it off the list, or by adding the job to their target or nearby titles;
+- for a level, by listing a title that names it, or for a junior job by saying that a lower level is fine;
+- for a language, by adding a skill that the title names.
+
+The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person, and refuses one past that as busy.
+
+The filters read words, not meaning, and they do not read the level that a job board gives a posting, since it is wrong too often.
+
+## Scoring
+
+Scoring rates each open posting left for a person against their profile, with a model on their own key. It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
+
+For each posting it keeps:
+
+- a score from 1 to 5 and a one-line reason;
+- how well the job fits, out of 100, with up to five matches and up to five gaps;
+- the pay, the kind of workplace and the days in the office that the posting states;
+- what to ask for within the posted pay.
+
+At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that got no answer is outside that count, and the company may bill it all the same.
+
+Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
+
+**A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city.
+
+## The leads and their order
+
+A lead is an open posting that was scored for the person and that they have not marked. The list shows each with its score, its fit, its total out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
+
+**The order.** The total adds four parts, and the person sets how much each counts, from 0 to 100:
+
+| Part | How it is judged | Weight at first |
+| --- | --- | --- |
+| Fit | the rating's fit out of 100 | 35 |
+| Newness | halves every 14 days from the day the job was posted | 25 |
+| Pay | the top of the posted range, against the least the person would take and what they ask for | 15 |
+| Place | remote, or an office in or around a city they named, with few days in it | 15 |
+
+Near a city means in its area, by the same list of cities that the search uses. A suburb on the list counts as the city does, and a smaller town that is not on it does not count as near.
+
+A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
+
+**Finding leads.** A person can ask for one place, company, kind of workplace or age. They can put the newest or the highest paid first, and keep each company's leads together. A posting that does not say its workplace is left out when one is asked for, and one that does not say its pay goes last when the highest paid is first, unless it is starred.
+
+**Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
+
+## Stars
+
+A starred lead stands above the others in every order, and first under its company when the leads are grouped. It keeps its star until the person takes it away. What they search for still applies to a starred lead, and a star changes no score.
+
+A star counts for the job, so it stays when the lead shown is another board's copy. Marking a job leaves the star where it is, so undoing the mark brings the lead back starred.
+
+## Marks
+
+A person says that they applied to a lead, or passes on it, with or without a reason.
+
+- The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it.
+- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting.
+- Undoing a mark makes a job that is still open a lead again.
+
+A reason for passing changes no score. The interviewer reads it, at the start of an interview.
+
+## Updates on an application
+
+A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
+
+Undoing the mark removes the updates too. So the service refuses an undo that would remove more of them than the person was told of.
+
+## Links
+
+A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
+
+1. The next run of the fetcher reads that job's board.
+2. The person's next run of scoring with room under the daily limit rates the job before any other. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
+
+Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
+
+A job whose link is removed keeps its score. It leaves the person's leads if nothing else reads its board.
+
+These are refused, and the page says why:
+
+- an employer's own page;
+- a job on Lever's European site, whose boards the fetcher cannot read;
+- a job on a board whose name the service cannot read yet.
+
+## Questions about leads
+
+A person asks a question about their own leads, about one posting rated for them, or about a job they applied to. A model answers it on their key.
+
+- It looks things up with four tools that only read, and that see one person's data: their leads, one lead with its posting, the jobs they marked, and their profile. It does not see their resume.
+- What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some.
+- An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link.
+- Each question starts afresh. Only the last one is kept, and asking the next replaces it.
+
+## Briefs
+
+A brief is a page about one posting rated for the person, written by a model on their key. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
+
+- It is written from the posting as it stood, the profile and the checked resume. Nothing is looked up on the web, and an address in what the model wrote never becomes a link.
+- Each place where they fit quotes the words it rests on, from their resume or from the skills in their profile. The service leaves out one whose words it does not find there, as it does one that is too long or lacks a part, and says how many it left out.
+- **That the quoted words mean what is made of them is not checked**, and the page says so.
+- It is kept with its job, on whichever board that is listed, until the next one about that job is written or the person throws it away. It says when the posting has changed since.
+
+## Tailored resumes
+
+A person has their checked resume cut and put in order for one posting rated for them, to send with their application. The model may leave lines out, move them and reword them, and is told to add nothing.
+
+**Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
+
+- it has a number, a date, a name or a job title that those lines do not have;
+- it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
+- the resume is not in English, and the line uses a word that its own lines do not.
+
+Where a line is refused, the person's own words stand in its place, marked and counted.
+
+**The check compares words, not meanings.** It lets through:
+
+- a line that says "led" where the resume says "worked on";
+- a name in small letters that it does not know;
+- a line that joins two true things into a false one;
+- a resume that leaves out something that matters.
+
+So the page asks the person to read each line against their own before they send it. They can change the text, and go back to what was written. Their own changes are not checked.
+
+The tailored resume stays with its job, with the lines it came from, until the person throws it away or has another written. It stays even if the resume itself is removed, and says when that has changed since. It is text to copy, and no file is made.
+
+## Usage
+
+For each reply that a person's key paid for, the service adds to that day's counts of requests and of tokens, the units in which a model's reading and writing are billed. It counts by purpose: scoring, the interview, questions, briefs and tailored resumes. It keeps nothing of what was asked or said.
+
+The page shows the last 30 days, with about what they cost. That is an estimate from the published prices of each company whose key was used, with the date they were read, and not what the person is billed. Other uses of the key are not counted, and neither is a request whose reply never came. The counts limit nothing.
+
+## Deleting
+
+A person deletes everything the service keeps of them, once they have read what goes and what stays and have said yes. The file of the resume goes first, then every row of theirs, down to the counts of what their key was used for.
+
+- If the bucket does not answer, no row goes. The service says so, and asking again finishes it.
+- Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
+- Their account to sign in with is Clerk's, and stays. Their model key goes on working until they turn it off with the company it is from.
+- The page then asks the service for nothing until they start again. If they do, they start from nothing. Their limits start again too, but for the hourly one on trying a key.
+
+What stays, and what a deletion cannot reach, is in [Personal data](personal-data.md#what-a-deletion-does-not-reach).
+
+## Limits
+
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for.
+
+| What | Limit |
+| --- | --- |
+| Tries of a model key | 10 an hour |
+| A resume's file | one PDF of 5 MB, read up to its 50th page |
+| A resume's text | 15,000 characters, and what is read past that is cut |
+| Requests to the model in one interview | 60 |
+| An answer in the interview | 4,000 characters |
+| Reasons for passing that the interviewer reads | the latest 20 |
+| Target titles, and nearby titles | 20 of each |
+| Words that a person rules out of titles | 50 |
+| Postings rated | 25 a run, and 100 a day |
+| Leads, marked jobs or filtered postings shown at once | 100 |
+| Updates on one application | 50, each with a note of 500 characters |
+| A reason for passing | 200 characters |
+| Links | 25 at once, and 50 added a day |
+| Questions | one at a time, 20 a day, each of 500 characters |
+| Requests to the model for one question | 6 |
+| Briefs | one at a time, 10 a day |
+| Tailored resumes | one at a time, 10 a day |
+
+The other sections of the profile have limits of their own, which the forms and `/docs` give.

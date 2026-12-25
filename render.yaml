@@ -1,6 +1,6 @@
 # The service and its database on Render (render.com), as one blueprint:
-# https://render.com/docs/blueprint-spec. README.md, under Deploying, says what
-# to have ready and what each value asked for should be.
+# https://render.com/docs/blueprint-spec. docs/deploying.md says what to have
+# ready and what each value asked for should be.
 #
 # No value of a secret is written here. `sync: false` makes Render ask for the
 # value once, when the blueprint is first created, and keep it.

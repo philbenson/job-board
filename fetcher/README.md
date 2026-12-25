@@ -37,7 +37,7 @@ A company that lists one job on two sources has two rows here: the fetcher merge
 
 ## Settings
 
-All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one of the lists; a source with no list of boards is read only for those that [links people pasted](#boards-that-only-links-name) name, and Jobicy with no list of places is not read at all:
+All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one of the lists. A source with no list of boards is read only for those that [links people pasted](#boards-that-only-links-name) name, and Jobicy with no list of places is not read at all.
 
 | Setting | What it holds |
 | --- | --- |
@@ -65,9 +65,9 @@ So a job is not closed because the feed no longer lists it. It is closed when:
 
 A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, Jobicy is not asked at all, so of these only the expiry still closes anything: a posting whose expiry has not passed, or that has none, stays open.
 
-A posting whose expiry has passed is closed at the end of every run that starts, whether or not that run read Jobicy: the closing asks nobody, so it happens with `JOBICY_GEO` left out, when Jobicy fails or is left alone for its hour, while another run holds the board, and when the run is interrupted. It is logged, and writes no row in `fetch_runs`. A run that stops before it tries any board closes nothing, and every run stops there when the settings hold no list of boards at all.
+A posting whose expiry has passed is closed at the end of every run that starts, whether or not that run read Jobicy, since the closing asks nobody. So it happens with `JOBICY_GEO` left out, when Jobicy fails or is left alone for its hour, while another run holds the board, and when the run is interrupted. It is logged, and writes no row in `fetch_runs`. A run that stops before it tries any board closes nothing, and every run stops there when the settings hold no list of boards at all.
 
-Jobicy allows one start an hour. The start is recorded before anything is asked, so it counts even if the run is then killed, and a run that comes sooner leaves Jobicy alone: it says so in the log with `outcome=skipped reason=too-soon`, writes no row in `fetch_runs`, and does not fail. This holds after a failed start too, so one that Jobicy refused is not repeated within the hour. Jobicy also asks not to be read at minute 00, which the fetcher leaves to the schedule that starts it.
+Jobicy allows one start an hour. The start is recorded before anything is asked, so it counts even if the run is then killed. A run that comes sooner leaves Jobicy alone: it says so in the log with `outcome=skipped reason=too-soon`, writes no row in `fetch_runs`, and does not fail. This holds after a failed start too, so one that Jobicy refused is not repeated within the hour. Jobicy also asks not to be read at minute 00, which the fetcher leaves to the schedule that starts it.
 
 Whatever shows one of these postings must name Jobicy beside it and link to the address stored with it.
 
@@ -77,9 +77,9 @@ In the web app a person can add a job by pasting its address. The backend keeps 
 
 - It is read like any other: the whole board is stored, not only the job pasted, so its other postings can reach other people whose searches they fit.
 - Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
-- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. The same happens when a person deletes their data and their links go with it: the backend keeps in `left_boards` which boards those named and the day the last of them went, without saying whose they were, and the fetcher reads each row there as one more removed link. The closing comes after the settings' boards and before any linked one. It is logged, and writes no row in `fetch_runs`.
+- Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. The same happens when a person deletes their data and their links go with it. The backend keeps in `left_boards` which boards those named and the day the last of them went, without saying whose they were. The fetcher reads each row there as one more removed link. The closing comes after the settings' boards and before any linked one. It is logged, and writes no row in `fetch_runs`.
 - A board dropped from the settings, perhaps by mistake, keeps its postings, even if links to it were removed long before. The fetcher tells the two apart by the readings: one that started more than a day after the last link was removed means the settings named the board as well. One case is left: a board dropped from the settings within a day of its last link's removal is closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
-- A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run: anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped.
+- A linked board that fails, or that another run holds, is recorded and logged as a warning, and does not fail the run. Anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped.
 - The run fails if the database does, if it is interrupted before the last linked board is done, or if another run holds a board that is to be closed.
 - Should the links themselves not be readable, the settings' boards are still read, nothing is closed on the links' account, and the run fails.
 
@@ -87,7 +87,17 @@ In the web app a person can add a job by pasting its address. The backend keeps 
 
 The last thing a run does is count how much writing each job's application form asks for, so that the web app can say which jobs are quick to apply to. Greenhouse alone publishes its forms, at a public address a job, so a job from another source has none read and its form stays unknown.
 
-A written answer is a required question that a person has to write the answer to, in a box or in a file. One that also takes a choice is not, and neither is one that asks for a name, a contact detail, an address, a link, a resume or a cover letter. A long one has a box of several lines or takes a file, such as a writing sample or a case study. Both counts go in `posting_forms`, one row a posting, and no question is kept. The counts err high: a question is passed over as a contact detail, a link, a resume or a cover letter only when every word of it is known, so one in another language counts as a written answer. Only a question made of those known words alone that asks for writing all the same is missed. An employer that takes applications on its own site can ask for more there than its board's form does, which nothing here can see.
+A form is stored as two counts in `posting_forms`, one row a posting, and no question is kept:
+
+- **Written answers**: the required questions that a person has to write the answer to, in a box or in a file. One that also takes a choice does not count, and neither does one that asks for a name, a contact detail, an address, a link, a resume or a cover letter.
+- **Long answers**: those of them that have a box of several lines, or that take a file, such as a writing sample or a case study.
+
+The counts err high. A question is passed over as a contact detail, a link, a resume or a cover letter only when every word of it is known, so one in another language counts as a written answer. Two things can still make a count too low:
+
+- a question made of those known words alone that asks for writing all the same;
+- an employer that takes applications on its own site, and asks for more there than its board's form does, which nothing here can see.
+
+How the forms are read:
 
 - A form is read once, and again only when the board says the job changed. So a change to what counts as a written answer comes with a database revision that empties `posting_forms`, or the forms already read keep the old counts. Jobs whose form was never asked for go first, those that have a rating before the others and the newest before the older. The rest follow, the one last asked for longest ago first, so that forms that fail every day cannot hold back the others.
 - A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
@@ -108,18 +118,17 @@ To stop reading forms, take the line that gives Greenhouse its reader out of `in
 
 ## Running it once by hand
 
-With the database running and migrated (see the [root README](../README.md)), from this folder:
+With the database running and migrated, as [getting started](../docs/getting-started.md) sets it up, this reads Jobicy's feed once, from this folder:
 
 ```sh
 DATABASE_URL=postgresql://job_board:job_board@127.0.0.1:55432/job_board \
-GREENHOUSE_BOARDS=<token>,<another token> \
-LEVER_BOARDS=<token> \
-ASHBY_BOARDS=<token> \
 JOBICY_GEO=usa,canada \
 go run ./cmd/fetcher
 ```
 
-It reads the Greenhouse boards first, then Lever's, then Ashby's, each list in the order given, then Jobicy's feed, then the boards only links name, and last the [application forms](#application-forms) that are due. It sends one request per board, and for Jobicy one per page or per hundred jobs asked about, each with a 30-second limit and a 64 MiB cap on the answer, and logs one line per board to standard error:
+To read companies' boards too, or instead, set any of the other three [settings](#settings) beside it, such as `GREENHOUSE_BOARDS`, to the tokens of the boards you want. A token is the last part of a board's address, so open a company's list of jobs and take it from there.
+
+A run reads in this order: the Greenhouse boards, Lever's, Ashby's, each list as given, then Jobicy's feed, then the boards only links name, and last the [application forms](#application-forms) that are due. It sends one request per board, and for Jobicy one per page or per hundred jobs asked about. Each has a 30-second limit and a 64 MiB cap on the answer. One line per board goes to standard error:
 
 ```text
 time=2026-11-07T12:00:00.000-05:00 level=INFO msg="board fetched" source=greenhouse board=<token> outcome=succeeded seen=42 new=42 closed=0
@@ -134,13 +143,39 @@ docker compose exec db psql -U job_board -d job_board \
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 
-It exits 0 when every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently, 1 when any of those failed, the links could not be read, the database failed or the run was interrupted, and 2 when the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated, before any board is tried. A server that answered is named by its PostgreSQL condition code (`28P01` a refused password, `3D000` no such database); one that did not is most likely not running. Ctrl-C or `SIGTERM` stops it: the board in hand is rolled back and recorded as `interrupted`, no other board is started, the postings that have expired are closed, and no form is read. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+What the program's exit code says:
 
-A failed run's code is one of `request` (no answer, or it timed out), `status` (an answer other than 200; a redirect is never followed, so a moved board's token must be corrected), `too-large`, `decode` (not the feed's JSON), `invalid-posting`, `too-many-pages`, `database`, `interrupted` (stopped while the board was fetched or written) and `locked`. The log line adds a detail beside some codes: the status the board answered for `status`, the posting's id and the field that failed its check for `invalid-posting` (or its place in the list when the id is what failed), the PostgreSQL condition code for `database`, and whether a `request` timed out. It never logs a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
+| Code | When |
+| --- | --- |
+| 0 | every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently |
+| 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, or the run was interrupted |
+| 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
+
+`go run` does not pass the code on: it prints `exit status 2` and exits 1 itself. To see the code, build the program with `go build -o /tmp/fetcher ./cmd/fetcher` and run `/tmp/fetcher` with the same settings.
+
+When the database refuses the connection, the log names it by its PostgreSQL condition code: `28P01` is a refused password, `3D000` no such database. One that gave no code did not answer, and is most likely not running.
+
+Ctrl-C or `SIGTERM` stops a run. The board in hand is rolled back and recorded as `interrupted`, no other board is started, the postings that have expired are closed, and no form is read. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
+
+A failed run's row in `fetch_runs` holds one of these codes, and its log line adds a detail beside some of them:
+
+| Code | What failed | What the log adds |
+| --- | --- | --- |
+| `request` | no answer, or it timed out | whether it timed out |
+| `status` | an answer other than 200; a redirect is never followed, so a moved board's token must be corrected | the status answered |
+| `too-large` | an answer past the cap | |
+| `decode` | the answer is not the feed's JSON | |
+| `invalid-posting` | a posting failed a check | its id and the field that failed, or its place in the list when the id is what failed |
+| `too-many-pages` | Jobicy's feed went past a hundred pages | |
+| `database` | the board could not be written | the PostgreSQL condition code |
+| `interrupted` | the run was stopped while the board was fetched or written | |
+| `locked` | another run holds the board | |
+
+The log never holds a URL, a server's message or a posting's text, and `fetch_runs` keeps the code alone.
 
 A row for Jobicy's feed is there from the start of the attempt, marked `interrupted` until it ends.
 
-Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched; it is recorded as failed with the code `locked`, logged as a warning, and, if the settings name it, counts as a failure in the exit status, so a run that keeps finding its boards locked shows in `fetch_runs` rather than behind a clean exit.
+Two runs never fetch the same board at once: each run holds a lock on a board, in PostgreSQL, from before its fetch until its record is written. A board another run holds is not fetched: it is recorded as failed with the code `locked`, and logged as a warning. If the settings name it, it counts as a failure in the exit code, so a run that keeps finding its boards locked does not hide behind a clean exit.
 
 Lever's API can also answer a board in pages. The fetcher never asks for pages: the board could change between two of them, and a posting that slipped from one to the other would be closed while it is still open. One answer is one moment of the board.
 
@@ -154,9 +189,9 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap .
 
 It differs from the command in four ways:
 
-- **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it, which the function reads once per cold start and keeps in memory only, so a changed address is used from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` and `JOBICY_GEO` are set as for the command.
+- **The database's address** is not in its environment. `DATABASE_URL_PARAMETER` names an encrypted Systems Manager parameter holding it. The function reads it once, when AWS starts a new copy of the function (a cold start), and keeps it in memory only. A copy serves many runs, so a changed address is used only from the next cold start. `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` and `JOBICY_GEO` are set as for the command.
 - **The address must demand encryption**, with `sslmode=require`, `verify-ca` or `verify-full` in its query part; any other is refused, by the parameter's name. `require` encrypts without checking whose certificate the server shows. `verify-full&sslrootcert=system` checks it, for a database whose certificate a public authority signed.
-- **It stops early.** Ten seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
+- **It stops early.** Fifteen seconds before the function's time limit the run is told to stop, so the board in hand is rolled back and recorded as `interrupted` rather than cut off without a record.
 - **A failed run fails the invocation**: a board of the settings that failed, refused settings or an unreachable database, each with an error that holds no address and no password.
 
 ## Testing it
@@ -170,4 +205,7 @@ test -z "$(gofmt -l .)"
 go vet ./...
 go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
 go test -race ./...
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o /dev/null ./cmd/fetcher-lambda
 ```
+
+The last builds the Lambda function and keeps nothing, since nothing else compiles it for the machine it runs on. The fetcher's workflow runs all five.

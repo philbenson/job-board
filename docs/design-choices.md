@@ -1,0 +1,92 @@
+# Design choices
+
+This page is for someone who reads the code and asks why it is that way. Each choice says what was chosen, why, and what it gives up where it gives something up.
+
+[How the parts fit together](architecture.md) comes first if you do not know the parts yet, and [What the job board does](what-it-does.md) has the rules of each feature.
+
+## The service and its data
+
+**FastAPI for the service.** Request and answer types are ordinary Python types, checked where a request comes in and published as a description of the API. The framework is asynchronous throughout, so one process serves many requests while others wait.
+
+**PostgreSQL, with Alembic for its migrations.** One dependable store holds everything but the resume files. Every change to a table is a versioned step that is reviewed and tested like code.
+
+**SQLAlchemy on psycopg 3, asynchronous.** The service waits on the database without holding up other requests, and the queries stay readable as the tables grow.
+
+**The profile as one document for each person.** The profile grows a section at a time, so each person's is one JSON document rather than a table for each section, and a new section needs no migration. A save changes its own section inside the stored document in one statement, so two saves of different sections never undo each other.
+
+**Clerk for sign-in, with its proofs checked here.** Accounts and their security are a product of their own, so Clerk runs them, and the service keeps one row for each person. The service checks every sign-in itself, against the public key, the issuer and the web addresses it was started with, so no request waits on a call to Clerk.
+
+**The leads searched on the server.** The list is cut into pages of 100, so a search in the browser would miss every lead past the page it holds. What is asked for goes in the request's body, since an address is written to access logs and a body is not. That gives up an address a person could bookmark for a search.
+
+**The order of the leads worked out at each read.** The model rates how well a posting fits once, and the database adds newness, pay and place under the person's own weights. A change of weights, pay or places therefore reorders the list with no call to a model.
+
+**A marked job kept with its lead as it stood.** A lead is worked out from a rating and a posting that can both change or close, so a mark copies it, and it reads the same months later. The copy never picks up a correction to the posting.
+
+**A mark read by the job, not by the posting.** A copy on another board, or a second listing, does not bring back a job already dealt with. A second opening written exactly alike leaves with the first, and undoing the mark brings both back.
+
+## Postings
+
+**Boards fetched whole, and searched for each person.** A board's feed offers no search, and knowing that a posting closed takes the whole list, so the fetcher stores every posting. Each person's search runs in plain code just before their postings are scored. It keeps whatever it cannot read, since a posting kept wrongly costs one rating and one left out wrongly is never seen.
+
+**Plain code drops a posting by its title before a model reads it.** A title is enough to rule many postings out, and reading one costs nothing, so the person's key is spent on the rest. Words are matched whole, and a person's own only in the part that names the role, because looser matches drop work they want. Every drop is kept with its word, so a rule that misfires can be seen.
+
+**Go, with pgx, for the fetcher.** Reading boards is a job that a schedule starts and stops, so it suits one compiled program that starts at once. The standard library brings HTTP and JSON. pgx writes a board's postings to the database as one batch in one transaction.
+
+**The scheduled work as AWS functions, described in Terraform.** Reading boards and scoring are short bursts with long gaps between them, so they run as functions, which are paid for only while they run. What little else is paid for is in [what it costs](../infra/README.md#what-it-costs). Terraform makes every permission reviewable and the deployment repeatable, its tests need no AWS account, and no secret passes through it.
+
+## Resumes
+
+**The file as the raw body of the request, read after the sign-in.** The service checks the sign-in, the declared type and the declared length before it reads a byte, and refuses a file over 5 MB unread. It stops at the first bytes that are not a PDF, and holds no database connection while the file arrives.
+
+**The text read in a child process with limits.** A PDF can unpack to gigabytes, nest until a parser fails, or loop, so the service never reads one itself. The child starts with an empty environment and limits on processor time and, where the system allows, memory, and is ended after 15 seconds. It reads the text with pypdf, and the service keeps its answer only if it meets the rules a save by hand is held to.
+
+**The text checked by the person.** Text read from a PDF can come out of order, or not at all. So the person corrects it before any model sees it, and the service keeps when they did.
+
+## Models and keys
+
+**Each person's own key, tried before it is saved.** Everything a model does for a person is on their own key, so they choose the company and pay it themselves. The service tries a key by reading about the model it will use, which generates nothing and costs nothing. An account that can read about a model but cannot pay for it is therefore found out only at the first real request.
+
+**Three companies behind one seam.** All that differs between them stands in one package, `providers/`, and the rest asks whichever one the person's key is of, so a key goes only to its own company. Each has one model for everything, and how well the three compare has not been measured. The cost is memory, since each company's library is large, so none is loaded until it is needed.
+
+**What one company's model wrote is told plainly to the next.** A reply holds parts that only its writer can read, such as sealed reasoning, and an interview outlives a change of key. So before each request, replies written under another key are turned into their plain words where they must be. The interview goes on where it was, without the earlier model's reasoning.
+
+**Scoring as a scheduled command.** A command that works through everyone once and exits keeps the work out of the web service, so a slow or failing model never holds up a page. A posting whose request fails is left for the next run. Each run takes a small batch for each person, the jobs they pasted first and then the newest.
+
+**The interviewer as a graph, with LangGraph.** An interview asks, waits on a person and saves, over many turns, and LangGraph saves its state after every step. So nothing is held open while a person thinks, and a failed turn goes on from the last step.
+
+**The interviewer saves through the forms' own rules.** The model has one tool for each section of the profile, checked and written by the same code as a save by hand. It can store only what the person could have saved themselves, into their own profile. A refused save goes back to the model with the reasons.
+
+**LangGraph's own store, on tables the migrations make.** The steps live in the one database, and removing an interview removes them. The library's own setup never runs, so the tables change only by a reviewed migration, and a test fails when a new version would build them differently. Pickle is off, and a saved step loads only into listed types, so a row cannot run code.
+
+**Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
+
+**Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number: the worst a posting can do is spoil an answer's words. That gives up a conversation, since each question starts afresh.
+
+**A brief in one request, held to the words it quotes.** All that it is written from is known before it starts, so the model has no tools, and a posting that gives it orders can change only the words of one page. Plain code looks for each quoted line in the resume and the skills, and leaves out a fit whose line it does not find, since a page that flatters is worth nothing. It gives up what the posting does not tell: the employer is not looked up.
+
+**A tailored resume refused when in doubt.** One made-up line can cost a person the job, so plain code has the last word on each line, and a wrong refusal costs little, since the person's own line stands there instead. A second model could judge meaning too, but it could be wrong in the same way, and the person would pay for it. This gives up some good lines:
+
+- About one in six of the honest rewordings written to try it are refused, most over a number or a name put another way, such as "Golang" for "Go" or the later of two years given alone.
+- In a resume that is not in English, each line can only be cut and moved.
+
+## Measuring
+
+**The interviewer measured on made-up people, marked by plain code.** The profile an interview saves is compared with the one expected, field by field, so the same profile always gets the same mark, at no cost. It cannot judge how well a question was asked.
+
+**The ratings measured against a person's own labels.** The person whose leads they are is the only judge of a good one, so a rating is compared with their label in plain arithmetic. Someone has to label each posting by hand, so the set is small: a few dozen labels can show a fault, but not settle a small change.
+
+## The web app and the tools
+
+**React and TypeScript, built with Vite.** Components are typed from the API to the screen. The development server passes requests to the service under its own address, so the service never has to allow requests from another one.
+
+**A committed description of the API.** The web app's types are made from the service's own description, so renaming a field fails a type check rather than the page.
+
+**uv, ruff and strict mypy for Python.** One tool and one lock file give every machine the same dependencies, and lint, format and types catch mistakes before the tests run.
+
+**oxlint for the web app.** It is fast, knows the rules of TypeScript and React, and does not tie the web app to an older TypeScript compiler.
+
+**Vitest with Testing Library.** The tests share Vite's configuration, run in a simulated browser, and check what a person sees rather than how a component is written.
+
+**GitHub Actions.** Every push that changes a part runs the checks a developer runs, and the tests of the service and the fetcher use a real PostgreSQL rather than a stand-in.
+
+**A check on what is public.** The repository is public, so a check reads every text file, path, commit and branch name for personal email addresses, phone numbers and private names, and prints only redacted findings. It runs over the whole history on GitHub, and before each commit and push in a clone where [its hooks are installed](../tools/README.md).

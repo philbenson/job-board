@@ -1,5 +1,7 @@
 # Repository tools
 
+This folder holds one tool, the check that keeps private details out of this public repository. Read this page before you commit: the check stops a commit or a push only once you have [turned its hooks on](#the-git-hooks).
+
 ## The public-content check
 
 This repository is public. `public_check.py` keeps three things out of it:
@@ -8,26 +10,48 @@ This repository is public. `public_check.py` keeps three things out of it:
 - email addresses, except documentation domains (`example.com`, `example.org`, `example.net` and their subdomains), GitHub's no-reply addresses (`…@users.noreply.github.com`), `noreply@github.com` and `git@github.com`. A URL with a user and password has the same shape as an address, so test and deployment URLs use `example.com` hosts;
 - phone numbers: North American numbers written with separators, whose area code and exchange start with 2 to 9, and `+` followed by 10 to 15 digits. Numbers in the fictional range `555-0100` to `555-0199` are allowed, so test data uses those.
 
-It looks at file contents, file paths, commit messages (comment lines included, since git keeps them for `git commit -m` and `-F`), commit authors and committers, branch and tag names, and what an annotated tag says: the name it was made under, its tagger and its message. A file with a NUL byte in its first 8 KB, or that is not UTF-8, is skipped as binary; its path is still checked.
+It looks at:
 
-Its output can end up in a public CI log, so a finding never repeats what it found. Each finding prints a location, a rule and a redacted form (an email as `j***@g***`, a phone number as its last two digits, the private name not at all), and a path holding a finding is printed with that part masked. The last line counts the files, commits, ref names, findings and binary files skipped.
+- the contents of every text file, and the path of every file;
+- commit messages, comment lines included, since git keeps them for `git commit -m` and `-F`;
+- commit authors and committers;
+- branch and tag names;
+- what an annotated tag says: the name it was made under, its tagger and its message.
+
+A file with a NUL byte in its first 8 KB, or that is not UTF-8, is skipped as binary; its path is still checked.
+
+Its output can end up in a public CI log, so a finding never repeats what it found. Each finding prints a location, a rule and a redacted form: an email as `j***@g***`, a phone number as its last two digits, the private name not at all. A path holding a finding is printed with that part masked. The last line counts the files, commits, ref names, findings and binary files skipped.
 
 It needs only Python 3.9 or newer and its standard library, since the git hooks run whatever `python3` is on the `PATH`.
 
 ### Running it
 
-From the repository root (the script itself works from any folder):
+From the repository root, though the script works from any folder:
 
 ```sh
-python3 tools/public_check.py --tracked              # every tracked file and its path
-python3 tools/public_check.py --history              # every commit reachable from HEAD: message, author, committer, and every path and file version it reaches
-python3 tools/public_check.py --refs                 # every branch, tag and remote ref name, and what each annotated tag says
-python3 tools/public_check.py --staged               # what the next commit would add (the pre-commit hook)
-python3 tools/public_check.py --message-file <path>  # a commit message (the commit-msg hook)
-python3 tools/public_check.py --pushed <remote>      # what a push sends, with git's ref lines on standard input (the pre-push hook)
+python3 tools/public_check.py --tracked
+python3 tools/public_check.py --history
+python3 tools/public_check.py --refs
 ```
 
-`--history` reads each file version once, however many commits share it, so a file added in one commit and deleted in the next is still read. `--pushed` reads only what the remote is not known to have: commits not reachable from the remote's tracking refs or from the commit the remote ref points at, the name of each ref being pushed, and what each annotated tag among them says. A deletion sends nothing and is skipped.
+Each run takes one mode:
+
+| Mode | What it reads | Who runs it |
+| --- | --- | --- |
+| `--tracked` | every tracked file and its path | you, and the workflow |
+| `--history` | every commit reachable from `HEAD`: message, author, committer, and every path and file version it reaches | you, and the workflow |
+| `--refs` | every branch, tag and remote ref name, and what each annotated tag says | you, and the workflow |
+| `--staged` | what the next commit would add | the pre-commit hook |
+| `--message-file`, then a file's path | a commit message | the commit-msg hook |
+| `--pushed`, then a remote's name | what a push sends, with git's ref lines on standard input | the pre-push hook |
+
+`--history` reads each file version once, however many commits share it, so a file added in one commit and deleted in the next is still read. `--pushed` reads only what the remote is not known to have:
+
+- commits not reachable from the remote's tracking refs, or from the commit the remote ref points at;
+- the name of each ref being pushed;
+- what each annotated tag among them says.
+
+A deletion sends nothing and is skipped.
 
 It exits 0 when clean, 1 with findings, and 2 when it could not run (no mode, an unreadable message file, a malformed line on standard input, not inside a git repository).
 
@@ -43,7 +67,9 @@ The tests build throwaway git repositories in a temporary folder, with git's use
 
 ### The git hooks
 
-`.githooks/pre-commit` runs the check with `--staged`, `.githooks/commit-msg` with `--message-file`, and `.githooks/pre-push` with `--pushed`. The pre-push hook is what catches a commit identity, such as a personal `user.email` in a fresh clone, before it is published. Turn them on once per clone:
+`.githooks/pre-commit` runs the check with `--staged`, `.githooks/commit-msg` with `--message-file`, and `.githooks/pre-push` with `--pushed`. The pre-push hook is what catches a commit identity, such as a personal `user.email` in a fresh clone, before it is published.
+
+Git does not turn on a repository's hooks by itself, so a fresh clone checks nothing until you run this in it, once:
 
 ```sh
 sh tools/install-hooks.sh

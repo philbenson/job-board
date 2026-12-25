@@ -1,0 +1,100 @@
+# Measuring the models
+
+The tests prove the code with stand-in models; how well a real model does its work is measured, by the two commands on this page. It is for whoever changes the interviewer or the ratings, or wants to know how good either is.
+
+| Command, from `backend/` | What it measures | What it needs |
+| --- | --- | --- |
+| `uv run python -m job_board.evaluation --without-langsmith` | what the interviewer learns from three made-up people | the database, and `ANTHROPIC_API_KEY` |
+| `uv run python -m job_board.evaluation` | the same, and keeps the run in LangSmith | `LANGSMITH_API_KEY` too |
+| `uv run python -m job_board.evaluation ratings` | how far the ratings agree with labels a person gave | `ANTHROPIC_API_KEY` |
+
+Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. [Getting started](getting-started.md) sets up `backend/` and the database. Both commands measure Anthropic's model alone. How the three companies' models compare has not been measured, and neither has how well any of them rates a posting for a real person.
+
+Both exit in the same way:
+
+| Exit code | What it means |
+| --- | --- |
+| 0 | the run finished, whatever it found |
+| 1 | an interview or a request failed, or LangSmith did not take every trace and mark |
+| 2 | the command refused to start, and says why |
+
+## Measuring the interviewer
+
+```sh
+uv run python -m job_board.evaluation --without-langsmith   # prints the marks alone
+uv run python -m job_board.evaluation                       # keeps the run as a LangSmith experiment too
+```
+
+One run makes at most 360 requests: three people, each with up to 60 replies of the interviewer's and as many small requests that pick the person's answers. `--help` says the same.
+
+**How it works.** Each made-up person has an invented resume, answers set by topic, and the profile that a good interview should leave behind. The same steps, tools and turn limit that the service uses interview them. A model plays the person, but only by picking which of their set answers fits the question, so the words are always the set ones.
+
+**What it prints.** Plain code compares the profile saved with the one expected, field by field, and marks each one:
+
+- right;
+- wrong;
+- missing;
+- a guess, at something the person never said.
+
+Beside those it counts early guesses. An early guess is a field that the interviewer filled before the person had said it, and that the person gave later; it keeps its mark all the same. The marks got so far are printed whatever ends the run.
+
+**What a mark is worth.** A mark is approximate, in two ways:
+
+- A text that a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite.
+- A list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the count of guesses is low.
+
+It cannot say how well a question was asked.
+
+**Where it works.** Each run makes a database of its own on the server that `DATABASE_URL` names, which its user must be allowed to do, and drops it at the end. It reads no table of the database that the address names, so it cannot read a real person's profile or send one to LangSmith.
+
+**What LangSmith gets.** [LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with that commit's author. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
+
+## Measuring the ratings
+
+```sh
+uv run python -m job_board.evaluation ratings                        # an invented person and 25 invented postings
+uv run python -m job_board.evaluation ratings ~/my-labels.json       # a file of your own
+uv run python -m job_board.evaluation ratings --times 3 --calls 69   # rates each three times, and says how much the ratings move
+```
+
+This opens no database and sends nothing to LangSmith. The invented set makes 23 requests, since two of its postings never reach the model. A run that would make more than 30 is refused until `--calls` allows it.
+
+**How it works.** A person labels postings from 1 to 5, and each posting is rated as the service would rate it. It passes the same search and title filters first, or neither for a posting the person pasted. Then it takes one request, with the same prompt and the same text of the posting.
+
+**What it prints:**
+
+- how many ratings equal the label, and how many stand within one of it;
+- how far the ratings stand from the labels on average, and to which side;
+- the good postings rated low, and the poor ones rated high;
+- how often the fit puts two postings in the order of their labels, with a rating of 1 last, as in the list of leads;
+- the postings furthest from their label, with the rating's own reason.
+
+A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
+
+A few dozen labels can show a fault, but cannot settle whether a small change helped.
+
+### A file of your own
+
+Keep the file outside the repository. One inside any copy of it is refused, so it cannot be committed by accident. The printed report quotes the file's titles, labels and reasons, so if you save the report, save it outside the repository too.
+
+Copy [`invented.json`](../backend/src/job_board/evaluation/ratings/invented.json) to begin. Its labels are invented too, and measure nothing about a real person. A file holds:
+
+| Name | What it is |
+| --- | --- |
+| `profile` | a profile, in the shape that `GET /profile` answers, with at least one target title |
+| `filter_words` | the words you rule out of a title, as `{"words": ["…"]}`; may be left out |
+| `postings` | the postings, each with the names below |
+
+Each posting holds what the job board gave, and what you think of it:
+
+| Name | What it is |
+| --- | --- |
+| `title` | the job's title |
+| `company_name` | the employer, or `board`, the name of its board, in its place |
+| `location` | the place, as the posting gives it; may be `null`, never left out |
+| `content_html` | the text of the posting; may be `null`, never left out |
+| `label` | your own rating, from 1 to 5 |
+| `workplace`, `pay_summary`, `source_level` | what the job board gave in fields of its own; may be left out |
+| `stated_workplace`, `stated_pay` | what you read in the text and want the rating held to; may be left out |
+| `pasted` | `true` for a job you would add by its link, which is rated whatever its title and place |
+| `why` | your reason, printed beside a rating that disagrees |
