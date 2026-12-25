@@ -1,5 +1,6 @@
-import { askWithin } from './askWithin.ts'
-import { refusedFrom, type Refused } from './profile.ts'
+import { fieldsOf, isText, passes } from './checks.ts'
+import { type RefusedAt, refusedAt } from './profile.ts'
+import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 /** The person's list of words, as the backend's OpenAPI description defines it. */
@@ -17,34 +18,19 @@ export type FilteredPostings =
 /** One open posting, with what about its title drops it. */
 export type FilteredPosting = FilteredPostings['postings'][number]
 
-export type WordsLoaded = { kind: 'loaded'; words: string[] }
-/** The list as the backend stored it, which may differ from what was sent. */
-export type WordsSaved = { kind: 'saved'; words: string[] }
-export type Previewed = { kind: 'previewed'; preview: FilterPreview }
 /** The service is checking as many lists as it can at once. */
 export type Busy = 'busy'
-export type DroppedLoaded = { kind: 'loaded'; dropped: FilteredPostings }
 
 // What the backend says with the preview's 503, as its own description types it.
 type BusyBody =
   paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
 const CHECKING_BUSY_DETAIL = 'Too many lists are being checked; try again in a moment'
 
-type NoAnswer = 'unavailable' | 'aborted'
-export type WordsRead = WordsLoaded | NoAnswer
-export type WordsSave = WordsSaved | Refused | NoAnswer
-export type WordsPreview = Previewed | Refused | Busy | NoAnswer
-export type DroppedRead = DroppedLoaded | NoAnswer
-
-// The backend checks a token without a network call and reads or writes one
-// person's rows, so a reply slower than this is treated as no reply at all.
-export const FILTERS_TIMEOUT_MS = 5_000
-
 // A preview waits up to 5 seconds for its turn (`PreviewTurns` in
 // backend/src/job_board/title_filters/preview_turns.py), then puts every open title
 // still to be rated to the person's search and judges those inside it twice, most of a
 // second at 10,000 of them, so it is given longer.
-export const PREVIEW_TIMEOUT_MS = 15_000
+const PREVIEW_LIMIT_MS = 15_000
 
 // Keyed by the backend's own kinds, so one it adds fails the type check here
 // until the page can say what it means.
@@ -62,128 +48,96 @@ const POSTING_FIELDS: Record<keyof FilteredPosting, (value: unknown) => boolean>
   word: isText,
 }
 
-/**
- * Reads the signed-in person's words. Like every exchange here, it resolves
- * to an answer only for a 200 of the described shape; any other answer, a
- * failed request, or none within its limit resolves to "unavailable", and the
- * caller's abort to "aborted". None ever rejects.
- */
-export function fetchFilterWords(token: string, signal?: AbortSignal): Promise<WordsRead> {
-  return exchange(token, '/filters/words', {}, FILTERS_TIMEOUT_MS, signal, (body) =>
-    isWords(body) ? { kind: 'loaded', words: body.words } : 'unavailable',
-  )
+/** Reads the signed-in person's words. */
+export function fetchFilterWords(
+  getToken: GetToken,
+  signal?: AbortSignal,
+): Promise<Outcome<FilterWordsBody>> {
+  return request({
+    getToken,
+    path: '/filters/words',
+    signal,
+    read: (status, body) => (status === 200 ? wordsIn(body) : null),
+  })
 }
 
-/** Replaces the person's words with `words`; a 422 resolves to the rule it names. */
+/** Replaces the person's words with `words`, which come back as the backend stored them. */
 export function saveFilterWords(
-  token: string,
+  getToken: GetToken,
   words: string[],
   signal?: AbortSignal,
-): Promise<WordsSave> {
-  return exchange(
-    token,
-    '/filters/words',
-    sending('PUT', words),
-    FILTERS_TIMEOUT_MS,
+): Promise<Outcome<FilterWordsBody | RefusedAt>> {
+  return request<FilterWordsBody | RefusedAt>({
+    getToken,
+    path: '/filters/words',
+    method: 'PUT',
+    json: { words } satisfies FilterWordsBody,
     signal,
-    (body): WordsSaved | 'unavailable' =>
-      isWords(body) ? { kind: 'saved', words: body.words } : 'unavailable',
-    refusedFrom,
-  )
+    read: (status, body) => {
+      if (status === 422) {
+        return refusedAt(body)
+      }
+      return status === 200 ? wordsIn(body) : null
+    },
+  })
 }
 
 /**
- * Asks what saving `words` would change, saving nothing; a 422 resolves as a
- * save's does, and the service's refusal for want of a turn to "busy".
+ * Asks what saving `words` would change, saving nothing: refused as a save is,
+ * and "busy" when the service has no turn for it.
  */
 export function previewFilterWords(
-  token: string,
+  getToken: GetToken,
   words: string[],
   signal?: AbortSignal,
-): Promise<WordsPreview> {
-  return exchange(
-    token,
-    '/filters/words/preview',
-    sending('POST', words),
-    PREVIEW_TIMEOUT_MS,
+): Promise<Outcome<FilterPreview | RefusedAt | Busy>> {
+  return request<FilterPreview | RefusedAt | Busy>({
+    getToken,
+    path: '/filters/words/preview',
+    method: 'POST',
+    onlyReads: true,
+    json: { words } satisfies FilterWordsBody,
     signal,
-    (body): Previewed | 'unavailable' =>
-      isPreview(body) ? { kind: 'previewed', preview: body } : 'unavailable',
-    refusedFrom,
-    (body) =>
-      fieldsOf<BusyBody>(body).detail === CHECKING_BUSY_DETAIL ? 'busy' : 'unavailable',
-  )
+    limitMs: PREVIEW_LIMIT_MS,
+    read: (status, body) => {
+      if (status === 422) {
+        return refusedAt(body)
+      }
+      if (status === 503) {
+        return fieldsOf<BusyBody>(body)?.detail === CHECKING_BUSY_DETAIL ? 'busy' : null
+      }
+      return status === 200 && isPreview(body) ? body : null
+    },
+  })
 }
 
 /** Reads the open postings the last scoring run dropped for the person. */
-export function fetchDropped(token: string, signal?: AbortSignal): Promise<DroppedRead> {
-  return exchange(token, '/filters/dropped', {}, FILTERS_TIMEOUT_MS, signal, (body) =>
-    isPostings(body) ? { kind: 'loaded', dropped: body } : 'unavailable',
-  )
-}
-
-function sending(method: string, words: string[]): RequestInit {
-  return {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ words } satisfies FilterWordsBody),
-  }
-}
-
-// `refused` reads a 422; a route that takes no body has none to read. `busy`
-// reads a 503, which only a preview's route gives of its own.
-function exchange<Answer, Refusal = never, Full = never>(
-  token: string,
-  route: Extract<keyof paths, `/filters/${string}`>,
-  request: RequestInit,
-  limitMs: number,
-  signal: AbortSignal | undefined,
-  read: (body: unknown) => Answer | 'unavailable',
-  refused?: (body: unknown) => Refusal | 'unavailable',
-  busy?: (body: unknown) => Full | 'unavailable',
-): Promise<Answer | Refusal | Full | NoAnswer> {
-  return askWithin(
-    limitMs,
+export function fetchDropped(
+  getToken: GetToken,
+  signal?: AbortSignal,
+): Promise<Outcome<FilteredPostings>> {
+  return request({
+    getToken,
+    path: '/filters/dropped',
     signal,
-    async (requestSignal): Promise<Answer | Refusal | Full | 'unavailable'> => {
-      try {
-        const response = await fetch(`/api${route}`, {
-          ...request,
-          headers: { ...request.headers, Authorization: `Bearer ${token}` },
-          signal: requestSignal,
-        })
-        if (response.status === 422 && refused !== undefined) {
-          return refused(await response.json())
-        }
-        if (response.status === 503 && busy !== undefined) {
-          return busy(await response.json())
-        }
-        return response.status === 200 ? read(await response.json()) : 'unavailable'
-      } catch {
-        return 'unavailable'
-      }
-    },
-  )
+    read: (status, body) => (status === 200 && isPostings(body) ? body : null),
+  })
 }
 
-// Every field may be missing or of any type until checked; naming the field
-// through its body's type ties it to the backend's name for it.
-function fieldsOf<Body>(value: unknown): Partial<Record<keyof Body, unknown>> {
-  return typeof value === 'object' && value !== null ? value : {}
-}
-
-function isWords(value: unknown): value is FilterWordsBody {
-  const { words } = fieldsOf<FilterWordsBody>(value)
-  return Array.isArray(words) && words.every(isText)
+function wordsIn(body: unknown): FilterWordsBody | null {
+  const words = fieldsOf<FilterWordsBody>(body)?.words
+  return Array.isArray(words) && words.every(isText) ? { words } : null
 }
 
 function isPreview(value: unknown): value is FilterPreview {
-  const { drops, lets_back } = fieldsOf<FilterPreview>(value)
-  return isPostings(drops) && isPostings(lets_back)
+  const fields = fieldsOf<FilterPreview>(value)
+  return isPostings(fields?.drops) && isPostings(fields?.lets_back)
 }
 
 function isPostings(value: unknown): value is FilteredPostings {
-  const { postings, total } = fieldsOf<FilteredPostings>(value)
+  const fields = fieldsOf<FilteredPostings>(value)
+  const postings = fields?.postings
+  const total = fields?.total
   return (
     Array.isArray(postings) &&
     postings.every(isPosting) &&
@@ -193,12 +147,5 @@ function isPostings(value: unknown): value is FilteredPostings {
 }
 
 function isPosting(value: unknown): boolean {
-  const fields = fieldsOf<FilteredPosting>(value)
-  return Object.entries(POSTING_FIELDS).every(([name, check]) =>
-    check(fields[name as keyof FilteredPosting]),
-  )
-}
-
-function isText(value: unknown): value is string {
-  return typeof value === 'string'
+  return passes(value, POSTING_FIELDS)
 }

@@ -120,17 +120,19 @@ describe('ProfilePanel', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('says the profile could not load when Clerk has no token, asking the service nothing', async () => {
+  it('says to sign in when Clerk has no token, asking the service nothing', async () => {
     clerk.getToken.mockResolvedValue(null)
     const fetchMock = service(['Designer'])
 
     render(<ProfilePanel />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_LOADED)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The service did not accept your sign-in. Sign in again.',
+    )
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('says a save failed when Clerk has no token, sending nothing and keeping the list', async () => {
+  it('says to sign in when Clerk has no token for a save, sending nothing and keeping the list', async () => {
     const fetchMock = service(['Designer'])
     render(<ProfilePanel />)
     await loaded()
@@ -139,7 +141,7 @@ describe('ProfilePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Designer' }))
     await userEvent.click(titlesPart().getByRole('button', { name: 'Save target titles' }))
 
-    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(await screen.findByText('The service did not accept your sign-in. Sign in again.')).toBeInTheDocument()
     expect(screen.getByText(NONE_YET)).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })

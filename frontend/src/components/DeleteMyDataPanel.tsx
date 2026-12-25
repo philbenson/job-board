@@ -1,9 +1,9 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { DELETE_TIMEOUT_MS, deleteMyData } from '../api/myData.ts'
+import { deleteMyData } from '../api/myData.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { withToken } from '../api/withToken.ts'
+import type { NoAnswer } from '../api/request.ts'
 import { Confirm } from './Confirm.tsx'
 import { Outside } from './Outside.tsx'
 
@@ -11,10 +11,15 @@ import { Outside } from './Outside.tsx'
 // so the question warns of it always.
 const QUESTION =
   'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
-const NOT_SAID =
-  'The service did not say that it was done, so your data may have been deleted or not, and ' +
-  'the deletion may still be under way. Pressing “Delete everything” again is safe, and ' +
-  'finishes it.'
+const NO_ANSWER: Record<NoAnswer, string> = {
+  'signed-out':
+    'Nothing was deleted: you are signed out. Sign in again, then delete your data.',
+  'not-sent': 'Nothing was deleted: the service could not be asked. Try again.',
+  unknown:
+    'The service did not say that it was done, so your data may have been deleted or not, and ' +
+    'the deletion may still be under way. Pressing “Delete everything” again is safe, and ' +
+    'finishes it.',
+}
 
 /** Whether the question is asked, what became of the last try, and whether one is out. */
 type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 'deleting' }
@@ -61,13 +66,7 @@ export function DeleteMyDataPanel({
     request.current = controller
     setShown({ kind: 'deleting' })
     onBegin()
-    const deletion = await withToken(
-      getToken,
-      DELETE_TIMEOUT_MS,
-      controller.signal,
-      deleteMyData,
-      'unavailable',
-    )
+    const deletion = await deleteMyData(getToken, controller.signal)
     if (deletion === 'aborted') {
       return
     }
@@ -75,7 +74,7 @@ export function DeleteMyDataPanel({
       onDeleted()
       return
     }
-    const problem = deletion === 'unavailable' ? NOT_SAID : `${deletion.notDeleted}.`
+    const problem = typeof deletion === 'string' ? NO_ANSWER[deletion] : `${deletion.notDeleted}.`
     setShown({ kind: 'asking', problem })
   }
 

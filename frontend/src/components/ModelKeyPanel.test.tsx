@@ -400,13 +400,13 @@ describe('ModelKeyPanel', () => {
     expect(button('Try again to load your model key')).toHaveFocus()
   })
 
-  it('says the key could not be loaded when Clerk has no session token', async () => {
+  it('says to sign in when Clerk has no session token, and asks nothing', async () => {
     clerk.getToken.mockResolvedValue(null)
     const fetchMock = service({ get: () => answer(404, NONE) })
 
     render(<ModelKeyPanel />)
 
-    expect(await screen.findByText(READ_FAILED)).toBeInTheDocument()
+    expect(await screen.findByText('The service did not accept your sign-in. Sign in again.')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

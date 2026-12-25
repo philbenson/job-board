@@ -406,6 +406,11 @@ describe('ResumeTextCheck', () => {
   it.each([
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_SAVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
+    [
+      'the sign-in has ended',
+      () => Promise.resolve(new Response('<html>', { status: 401 })),
+      'The service did not accept your sign-in. Sign in again.',
+    ],
   ])('says so when a save fails because %s', async (_case, reply, said) => {
     service(() => answer(200, read()), reply)
     const user = userEvent.setup()

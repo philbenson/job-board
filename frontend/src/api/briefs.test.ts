@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   briefAnswer,
   briefOfJobWith,
@@ -7,8 +8,8 @@ import {
   writtenBriefWith,
 } from '../test/briefAnswers.ts'
 import { type BriefOfJob, fetchBrief, throwBriefAway, writeBrief } from './briefs.ts'
+import type { GetToken } from './request.ts'
 
-const TOKEN = 'header.payload.signature'
 const NOT_RATED = 'This job is no longer among those rated for you.'
 
 describe('the routes of a brief', () => {
@@ -25,7 +26,7 @@ describe('the routes of a brief', () => {
     })
     const service = stubBriefService({ read: [() => briefAnswer(200, body)] })
 
-    expect(await fetchBrief(TOKEN, 7)).toEqual({ kind: 'stands', of: body })
+    expect(await fetchBrief(signedIn, 7)).toEqual({ stands: body })
     expect(service.asked).toEqual(['GET 7/brief'])
     expect([...service.tokens]).toEqual([`Bearer ${TOKEN}`])
   })
@@ -44,14 +45,14 @@ describe('the routes of a brief', () => {
     const body = { ...briefOfJobWith(), ...fields } as BriefOfJob
     stubBriefService({ read: [() => briefAnswer(200, body)] })
 
-    expect(await fetchBrief(TOKEN, 7)).toBe('unavailable')
+    expect(await fetchBrief(signedIn, 7)).toBe('not-sent')
   })
 
   it('asks for a brief about the job, and gives it as being written', async () => {
     const body = briefOfJobWith({ running: true, left: 9 })
     const service = stubBriefService({ write: [() => briefAnswer(202, body)] })
 
-    expect(await writeBrief(TOKEN, 7)).toEqual({ kind: 'stands', of: body })
+    expect(await writeBrief(signedIn, 7)).toEqual({ stands: body })
     expect(service.asked).toEqual(['POST 7/brief'])
   })
 
@@ -62,19 +63,19 @@ describe('the routes of a brief', () => {
   ])('says why a brief was refused with a %i', async (status, detail, message) => {
     stubBriefService({ write: [() => briefAnswer(status, { detail })] })
 
-    expect(await writeBrief(TOKEN, 7)).toEqual({ kind: 'refused', message })
+    expect(await writeBrief(signedIn, 7)).toEqual({ refused: message })
   })
 
   it('says of a job that is not rated any longer that it is not', async () => {
     stubBriefService({ read: [() => briefAnswer(404, { detail: 'no such lead' })] })
 
-    expect(await fetchBrief(TOKEN, 7)).toEqual({ kind: 'refused', message: NOT_RATED })
+    expect(await fetchBrief(signedIn, 7)).toEqual({ refused: NOT_RATED })
   })
 
   it('throws the brief that it names away', async () => {
     const service = stubBriefService({ remove: [thrownAway] })
 
-    expect(await throwBriefAway(TOKEN, 7, 12)).toBe('thrown-away')
+    expect(await throwBriefAway(signedIn, 7, 12)).toBe('thrown-away')
     expect(service.asked).toEqual(['DELETE 7/brief?brief=12'])
   })
 
@@ -82,14 +83,14 @@ describe('the routes of a brief', () => {
     const detail = 'A newer brief about this job was written since, so nothing was thrown away'
     stubBriefService({ remove: [() => briefAnswer(409, { detail })] })
 
-    expect(await throwBriefAway(TOKEN, 7, 12)).toEqual({ kind: 'refused', message: detail })
+    expect(await throwBriefAway(signedIn, 7, 12)).toEqual({ refused: detail })
   })
 
   it.each([
-    ['reading', fetchBrief],
-    ['asking for', writeBrief],
-    ['throwing away', (token: string, postingId: number) => throwBriefAway(token, postingId, 12)],
-  ])('takes any other answer to %s one, and a request that failed, as none', async (_what, ask) => {
+    ['reading', 'not-sent', fetchBrief],
+    ['asking for', 'unknown', writeBrief],
+    ['throwing away', 'unknown', (getToken: GetToken, postingId: number) => throwBriefAway(getToken, postingId, 12)],
+  ])('takes any other answer to %s one, and a request that failed, as none', async (_what, outcome, ask) => {
     const bad = [
       () => briefAnswer(500, { detail: 'Internal Server Error' }),
       () => briefAnswer(404, { detail: 'Not Found' }),
@@ -98,7 +99,7 @@ describe('the routes of a brief', () => {
     stubBriefService({ read: bad, write: bad, remove: bad })
 
     for (let time = 0; time < bad.length; time += 1) {
-      expect(await ask(TOKEN, 7)).toBe('unavailable')
+      expect(await ask(signedIn, 7)).toBe(outcome)
     }
   })
 })

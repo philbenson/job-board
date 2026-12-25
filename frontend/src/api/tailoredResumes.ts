@@ -1,4 +1,5 @@
 import { type Check, isDate, isText, isYesOrNo, orNull, passes, wholeFrom } from './checks.ts'
+import type { GetToken } from './request.ts'
 import type { components, paths } from './schema.ts'
 import {
   type Read,
@@ -82,11 +83,11 @@ const asShown = ({ id, edits }: WrittenResume): AsShown => ({ resume: id, edits 
 
 /** Reads the signed-in person's resume tailored for a job, as askHowItStands says. */
 export function fetchResume(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   signal?: AbortSignal,
 ): Promise<Read<ResumeOfJob>> {
-  return askHowItStands(token, { method: 'GET', path: `${postingId}/resume` }, isResumeOfJob, signal)
+  return askHowItStands(getToken, { method: 'GET', path: `${postingId}/resume` }, isResumeOfJob, signal)
 }
 
 /**
@@ -95,14 +96,14 @@ export function fetchResume(
  * page does not show. Resolves to it as being written, or as askHowItStands says.
  */
 export function writeResume(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   shown: WrittenResume | null,
   signal?: AbortSignal,
 ): Promise<Read<ResumeOfJob>> {
   const body = shown === null ? undefined : asShown(shown)
   const request = { method: 'POST', path: `${postingId}/resume`, body } as const
-  return askHowItStands(token, request, isResumeOfJob, signal)
+  return askHowItStands(getToken, request, isResumeOfJob, signal)
 }
 
 /**
@@ -110,7 +111,7 @@ export function writeResume(
  * was written. Resolves to it as the service kept it, or as askHowItStands says.
  */
 export function saveResumeEdit(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   shown: WrittenResume,
   text: string | null,
@@ -118,16 +119,16 @@ export function saveResumeEdit(
 ): Promise<Read<ResumeOfJob>> {
   const body: TheirText = { ...asShown(shown), text }
   const request = { method: 'PUT', path: `${postingId}/resume/text`, body } as const
-  return askHowItStands(token, request, isResumeOfJob, signal)
+  return askHowItStands(getToken, request, isResumeOfJob, signal)
 }
 
 /** Throws away the resume shown, and none written or changed since. */
 export function throwResumeAway(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   shown: WrittenResume,
   signal?: AbortSignal,
 ): Promise<ThrownAway> {
   const { resume, edits } = asShown(shown)
-  return askToThrowAway(token, `${postingId}/resume?resume=${resume}&edits=${edits}`, signal)
+  return askToThrowAway(getToken, `${postingId}/resume?resume=${resume}&edits=${edits}`, signal)
 }

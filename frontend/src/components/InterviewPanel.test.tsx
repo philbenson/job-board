@@ -163,13 +163,15 @@ describe('InterviewPanel', () => {
       expect(screen.queryByRole('button')).toBeNull()
     })
 
-    it('says the interview could not load when there is no session token, and asks nothing', async () => {
+    it('says to sign in when there is no session token, and asks nothing', async () => {
       clerk.getToken.mockResolvedValue(null)
       const fetchMock = stubInterviewService({})
 
       render(<InterviewPanel />)
 
-      expect(await screen.findByText(NOT_LOADED)).toBe(alertLine())
+      expect(await screen.findByText('The service did not accept your sign-in. Sign in again.')).toBe(
+        alertLine(),
+      )
       expect(fetchMock).not.toHaveBeenCalled()
     })
   })

@@ -40,6 +40,9 @@ const NOT_UPLOADED = 'Could not upload your resume'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 const NOT_REMOVED = 'Could not remove your resume'
 const NOT_READ = 'Could not read that file; choose it again'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
+const TOO_SLOW =
+  'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
 
 const EARLIER = '2026-11-01T09:30:00Z'
 const LATER = '2026-11-07T20:29:59.747970Z'
@@ -85,6 +88,11 @@ function answer(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
+}
+
+// The answer of what stands before the service, once the sign-in has ended.
+function signInEnded(): Promise<Response> {
+  return Promise.resolve(new Response('<html>', { status: 401 }))
 }
 
 // A request that never answers, and fails the way fetch does when aborted.
@@ -407,6 +415,8 @@ describe('ResumePanel', () => {
     ['reading is busy', () => answer(503, BUSY), READING_BUSY],
     ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_UPLOADED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_UPLOADED],
+    ['the sign-in has ended', signInEnded, SIGN_IN_AGAIN],
+    ['the file took too long to arrive', () => answer(408, { detail: 'too slow' }), TOO_SLOW],
   ])('says so when an upload fails because %s, keeping what was there', async (_case, reply, said) => {
     service(() => answer(200, held(2064, EARLIER)), { upload: reply })
     const user = userEvent.setup()
@@ -500,6 +510,7 @@ describe('ResumePanel', () => {
   it.each([
     ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_REMOVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_REMOVED],
+    ['the sign-in has ended', signInEnded, SIGN_IN_AGAIN],
   ])('says so when a removal fails because %s, keeping the resume', async (_case, reply, said) => {
     service(() => answer(200, held(2064, EARLIER)), { remove: reply })
     const user = userEvent.setup()

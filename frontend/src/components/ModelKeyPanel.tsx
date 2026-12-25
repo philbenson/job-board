@@ -1,9 +1,6 @@
 import { useAuth } from '@clerk/react'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
-  type ModelKeyRead,
-  type ModelKeyRemoval,
-  type ModelKeySave,
   readModelKey,
   removeModelKey,
   type SavedModelKeyBody,
@@ -12,26 +9,15 @@ import {
 import {
   type ModelProvider,
   type ModelProvidersBody,
-  type ModelProvidersRead,
   type ProviderCode,
   providerOf,
   readModelProviders,
 } from '../api/modelProviders.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type NoAnswer, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
-
-// Reading and removing touch one row, so a reply slower than this is no reply.
-const READ_TIMEOUT_MS = 5_000
-const REMOVE_TIMEOUT_MS = 5_000
-// A save waits on the provider's check, which the backend gives up on after 25
-// seconds, so the panel waits a little longer than that.
-const SAVE_TIMEOUT_MS = 30_000
-
-// Without a session token there is nobody to ask for, which is no answer.
-const NO_ANSWER = 'unavailable'
 
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
@@ -53,9 +39,10 @@ type FocusTarget = 'input' | 'replace'
 const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 // What both reads found, the key and the providers it can be of.
-type PanelRead = { key: ModelKeyRead; providers: ModelProvidersRead }
-
-const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
+type PanelRead = {
+  key: { saved: SavedModelKeyBody } | 'none' | NoAnswer
+  providers: { offered: ModelProvidersBody } | NoAnswer
+}
 
 /**
  * The signed-in person's own model key: whose it is and whether one is saved, by
@@ -136,12 +123,17 @@ export function ModelKeyPanel({
   }, [owner, onProvider])
 
   const showRead = useCallback(({ key, providers }: PanelRead): void => {
-    if (providers !== 'unavailable') {
-      setOffered(providers.offered)
-    }
-    if (key === 'unavailable' || providers === 'unavailable') {
+    const notRead = (why: NoAnswer): void => {
       setSaved('unreadable')
-      setProblem(READ_FAILED)
+      setProblem(whyNot(why, READ_FAILED))
+    }
+    if (failed(providers)) {
+      notRead(providers)
+      return
+    }
+    setOffered(providers.offered)
+    if (failed(key)) {
+      notRead(key)
       return
     }
     setSaved(key === 'none' ? 'none' : key.saved)
@@ -179,26 +171,24 @@ export function ModelKeyPanel({
       return
     }
     const controller = new AbortController()
-    void withToken(getToken, READ_TIMEOUT_MS, controller.signal, readModelKey, NO_ANSWER).then(
-      (read) => {
-        if (read === 'aborted' || read === 'unavailable' || (read === 'none' && replacing)) {
-          return
-        }
-        failuresRead.current = failures
-        if (read === 'none') {
-          setSaved('none')
-          onChange?.()
-          return
-        }
-        setSaved(read.saved)
-        if (!replacing) {
-          setChosen(read.saved.provider)
-        }
-        if (read.saved.failure !== null) {
-          onChange?.()
-        }
-      },
-    )
+    void readModelKey(getToken, controller.signal).then((read) => {
+      if (read === 'aborted' || failed(read) || (read === 'none' && replacing)) {
+        return
+      }
+      failuresRead.current = failures
+      if (read === 'none') {
+        setSaved('none')
+        onChange?.()
+        return
+      }
+      setSaved(read.saved)
+      if (!replacing) {
+        setChosen(read.saved.provider)
+      }
+      if (read.saved.failure !== null) {
+        onChange?.()
+      }
+    })
     return () => {
       controller.abort()
     }
@@ -221,7 +211,7 @@ export function ModelKeyPanel({
     setBusy(null)
     setStatus('')
     const { key, providers } = read
-    if (key !== 'unavailable' && providers !== 'unavailable') {
+    if (!failed(key) && !failed(providers)) {
       focusNext.current = key !== 'none' && key.saved.usable ? 'replace' : 'input'
     }
     showRead(read)
@@ -237,20 +227,14 @@ export function ModelKeyPanel({
     setBusy('checking')
     setStatus(`Checking the key with ${to.name}…`)
     setProblem('')
-    const outcome: ModelKeySave | 'aborted' = await withToken(
-      getToken,
-      SAVE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => saveModelKey(token, to.code, key, requestSignal),
-      NO_ANSWER,
-    )
+    const outcome = await saveModelKey(getToken, to.code, key, signal)
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
     setStatus('')
-    if (outcome === 'unavailable' || 'refused' in outcome) {
-      setProblem(outcome === 'unavailable' ? SAVE_FAILED : outcome.refused)
+    if (failed(outcome)) {
+      setProblem(whyNot(outcome, SAVE_FAILED))
       focusNext.current = 'input'
       return
     }
@@ -273,20 +257,14 @@ export function ModelKeyPanel({
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const outcome: ModelKeyRemoval | 'aborted' = await withToken(
-      getToken,
-      REMOVE_TIMEOUT_MS,
-      signal,
-      removeModelKey,
-      NO_ANSWER,
-    )
+    const outcome = await removeModelKey(getToken, signal)
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable') {
+    if (failed(outcome)) {
       setStatus('')
-      setProblem(REMOVE_FAILED)
+      setProblem(whyNot(outcome, REMOVE_FAILED))
       return
     }
     // A replace form open with a key typed in stays on the page: empty it.
@@ -435,23 +413,14 @@ function focusIn(area: Element | null): boolean {
 
 // The key and what it can be of, together: neither is any use here alone.
 async function readBoth(
-  getToken: () => Promise<string | null>,
+  getToken: GetToken,
   signal: AbortSignal,
 ): Promise<PanelRead | 'aborted'> {
-  const read = await withToken(
-    getToken,
-    READ_TIMEOUT_MS,
-    signal,
-    async (token, requestSignal): Promise<PanelRead> => {
-      const [key, providers] = await Promise.all([
-        readModelKey(token, requestSignal),
-        readModelProviders(token, requestSignal),
-      ])
-      return { key, providers }
-    },
-    NO_ANSWER,
-  )
-  return read === 'unavailable' ? NOTHING_READ : read
+  const [key, providers] = await Promise.all([
+    readModelKey(getToken, signal),
+    readModelProviders(getToken, signal),
+  ])
+  return key === 'aborted' || providers === 'aborted' ? 'aborted' : { key, providers }
 }
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>

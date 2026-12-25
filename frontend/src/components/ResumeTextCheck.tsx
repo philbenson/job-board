@@ -3,18 +3,17 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResumeText,
   MAX_RESUME_TEXT_LENGTH,
-  RESUME_TEXT_TIMEOUT_MS,
   saveResumeText,
   type ReadState,
   type ResumeText,
-  type TextRead,
-  type TextSave,
 } from '../api/resumeText.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, whyNot } from '../api/request.ts'
 import { timeOf } from './timeOf.ts'
 
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
+const NOT_LOADED = 'Could not load your resume’s text'
+const NOT_SAVED = 'Could not save your resume’s text'
 const REPLACED =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
 
@@ -59,20 +58,14 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    void withToken(
-      getToken,
-      RESUME_TEXT_TIMEOUT_MS,
-      controller.signal,
-      fetchResumeText,
-      'unavailable',
-    ).then((read: TextRead) => {
+    void fetchResumeText(getToken, controller.signal).then((read) => {
       // An aborted read belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
       if (read === 'aborted') {
         return
       }
-      if (typeof read === 'string') {
-        setAlerted('Could not load your resume’s text')
+      if (read === 'no resume' || failed(read)) {
+        setAlerted(read === 'no resume' ? NOT_LOADED : whyNot(read, NOT_LOADED))
         return
       }
       setHeld(read.resumeText)
@@ -106,26 +99,18 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     setSaid(SAVING)
     setAlerted('')
     const uploadedAt = held.uploadedAt
-    const saved: TextSave = await withToken(
-      getToken,
-      RESUME_TEXT_TIMEOUT_MS,
-      controller.signal,
-      (token, signal) => saveResumeText(token, text, uploadedAt, signal),
-      'unavailable',
-    )
+    const saved = await saveResumeText(getToken, text, uploadedAt, controller.signal)
     if (saved === 'aborted') {
       return
     }
     setSaving(false)
-    if (typeof saved === 'string' || saved.kind === 'refused') {
+    if (saved === 'replaced' || saved === 'no resume' || failed(saved)) {
       setSaid('')
-      setAlerted(
-        saved === 'replaced'
-          ? REPLACED
-          : typeof saved === 'string'
-            ? 'Could not save your resume’s text'
-            : saved.message,
-      )
+      if (saved === 'replaced') {
+        setAlerted(REPLACED)
+      } else {
+        setAlerted(saved === 'no resume' ? NOT_SAVED : whyNot(saved, NOT_SAVED))
+      }
       return
     }
     // What the backend kept, which it cleaned.

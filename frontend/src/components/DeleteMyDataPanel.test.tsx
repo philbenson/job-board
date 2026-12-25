@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DELETE_TIMEOUT_MS, type NotDeletedBody } from '../api/myData.ts'
+import type { NotDeletedBody } from '../api/myData.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { GOOGLE } from '../test/providerAnswers.ts'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
@@ -140,6 +140,25 @@ describe('DeleteMyDataPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['there is no session token', null, 0],
+    ['the service does not accept it', 'header.payload.signature', 1],
+  ])('says that nothing was deleted when the sign-in has ended: %s', async (_how, token, requests) => {
+    const user = userEvent.setup()
+    clerk.getToken.mockResolvedValue(token)
+    const fetchMock = stubService(() => Promise.resolve(new Response('<html>', { status: 401 })))
+    const heard = show()
+
+    await user.click(ask())
+    await user.click(yes())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Nothing was deleted: you are signed out\. Sign in again, then delete your data\.$/,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(requests)
+    expect(heard.onDeleted).not.toHaveBeenCalled()
+  })
+
   it('waits as long as a deletion may take, then says that it does not know', async () => {
     vi.useFakeTimers()
     const fetchMock = stubService()
@@ -147,7 +166,7 @@ describe('DeleteMyDataPanel', () => {
 
     fireEvent.click(ask())
     fireEvent.click(yes())
-    await act(() => vi.advanceTimersByTimeAsync(DELETE_TIMEOUT_MS - 1))
+    await act(() => vi.advanceTimersByTimeAsync(14_999))
     expect(screen.getByRole('status')).toHaveTextContent('Deleting your data…')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.click(yes())

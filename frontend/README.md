@@ -68,6 +68,10 @@ Open the dev server at `http://localhost:5173`: the backend accepts session toke
 | `npm run preview` | Serves the production build locally. |
 | `npm run api:types` | Regenerates `src/api/schema.ts`, the request and response types, from the backend's OpenAPI description in `../backend/openapi.json`. Run it after the backend rewrites that file, and commit both together. Install the generator first with `npm ci --prefix codegen`, and again after each change to `codegen/package-lock.json`, since an older install writes different output. |
 
+## Asking the service
+
+Every request goes through `request` in `src/api/request.ts`, whose comment shows how to write a new client. It adds the sign-in, stops waiting at a limit, and tells apart five ways to have no answer: the service refused, with its sentence; the sign-in has ended; nothing was changed; a change was sent and may have been made; and the page itself gave the request up. A panel says that a change did not happen only when that is known. After a change that may have been made, it first reads how things stand.
+
 ## The API types
 
 `src/api/schema.ts` is generated, never edited by hand: the API client and the tests' response bodies are typed from it, so a field the backend renames fails `npm run typecheck`. The generator, openapi-typescript, lives in `codegen/` with its own packages and lock file because it needs TypeScript 5 and cannot install beside the TypeScript 7 compiler the app uses; that folder goes once a generator release works with TypeScript 7.

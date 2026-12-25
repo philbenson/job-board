@@ -17,6 +17,7 @@ const NUMBERED = 'Job 1001 on the Greenhouse board ottermere'
 const REFUSAL = 'That is not the address of one job.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 
@@ -348,6 +349,28 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('heading', { name: NUMBERED })).toBeVisible()
     expect(button(`Remove ${NUMBERED}`)).toHaveFocus()
     expect(addressInput()).toHaveValue(ADDRESS)
+  })
+
+  it.each([
+    ['in the service’s own words', () => linksAnswer(401, { detail: 'Not authenticated' })],
+    ['by what stands before it', () => Promise.resolve(new Response('<html>', { status: 401 }))],
+  ])('says to sign in again when a change is refused for the sign-in, %s', async (_whose, ended) => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith())], post: [ended], delete: [ended] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+    expect(await screen.findByText(SIGN_IN_AGAIN)).toBeVisible()
+    expect(addressInput()).toHaveValue(ADDRESS)
+
+    await user.click(button(`Remove ${NUMBERED}`))
+    // The add's line went with the press, so this one is the removal's.
+    const [, removal] = screen.getAllByRole('alert')
+    await waitFor(() => {
+      expect(removal).toHaveTextContent(SIGN_IN_AGAIN)
+    })
+    expect(screen.getAllByText(SIGN_IN_AGAIN)).toHaveLength(1)
   })
 
   it('says a removal failed though the list could not be refreshed either, and goes on saying it', async () => {

@@ -1,3 +1,4 @@
+import { changeUpdates, type UpdateChange } from '../api/applicationUpdates.ts'
 import { type Mark, type MarkKind, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
 import type { Standing } from '../api/standing.ts'
 import { starLead } from '../api/stars.ts'
@@ -44,14 +45,15 @@ const LOOK_AMONG: Record<MarkKind, string> = {
  * holds another mark than the one asked for, or than the one undone; to `notMade`
  * when it was not made or that cannot be told; and to null when there is nothing
  * to say.
- * `held` and `ask` are those of `useMarking`.
+ * `update` changes an application's updates, whose answer the panel looks up itself.
+ * `held` is that of `useMarking`.
  */
 export function useLeadChanges() {
-  const { held, ask, askOrLook } = useMarking()
+  const { getToken, held, ask, askOrLook } = useMarking()
 
   async function mark(postingId: number, toMake: MarkToMake) {
-    const made = await askOrLook(postingId, (token, signal) =>
-      markLead(token, postingId, toMake, signal),
+    const made = await askOrLook(postingId, (signal) =>
+      markLead(getToken, postingId, toMake, signal),
     )
     return settled(made, 'saved', LOOK_AMONG[toMake.kind], (standing) =>
       markStands(standing, toMake),
@@ -60,8 +62,8 @@ export function useLeadChanges() {
 
   /** `told` is how many updates the person was told would go with the mark. */
   async function undo(made: Mark, told = 0) {
-    const undone = await askOrLook(made.posting_id, (token, signal) =>
-      undoMark(token, made.posting_id, signal, told),
+    const undone = await askOrLook(made.posting_id, (signal) =>
+      undoMark(getToken, made.posting_id, signal, told),
     )
     return settled(undone, 'undone', LOOK_AMONG[made.kind], (standing) =>
       undoStands(standing, made, told),
@@ -69,15 +71,19 @@ export function useLeadChanges() {
   }
 
   async function star(postingId: number, starred: boolean) {
-    const saved = await askOrLook(postingId, (token, signal) =>
-      starLead(token, postingId, starred, signal),
+    const saved = await askOrLook(postingId, (signal) =>
+      starLead(getToken, postingId, starred, signal),
     )
     return settled(saved, 'saved', '', (standing) =>
       standing.starred === starred ? 'saved' : null,
     )
   }
 
-  return { held, ask, mark, undo, star }
+  function update(postingId: number, wanted: UpdateChange) {
+    return ask((signal) => changeUpdates(getToken, postingId, wanted, signal))
+  }
+
+  return { held, mark, undo, star, update }
 }
 
 /**

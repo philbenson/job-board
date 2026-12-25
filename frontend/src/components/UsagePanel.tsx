@@ -1,15 +1,13 @@
 import { useAuth } from '@clerk/react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import {
   fetchUsage,
-  USAGE_TIMEOUT_MS,
   type PricedBy,
   type Purpose,
   type UsageBody,
   type UsageLine,
-  type UsageRead,
 } from '../api/usage.ts'
-import { withToken } from '../api/withToken.ts'
 import { dayText, todayHere } from './day.ts'
 import { Outside } from './Outside.tsx'
 import { whenVisible } from './whenVisible.ts'
@@ -41,8 +39,8 @@ const NOT_REFRESHED = 'Could not refresh what your key was used for.'
 export function UsagePanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   const [usage, setUsage] = useState<UsageBody | null>(null)
-  // Whether the newest answer was a failure.
-  const [failed, setFailed] = useState(false)
+  // Why the newest read failed, or null when it did not.
+  const [failure, setFailure] = useState<NoAnswer | null>(null)
   // What the person is waiting on; a refresh is not it.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   // Bumped by Retry, to run the loading effect again.
@@ -57,19 +55,13 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
     function load() {
       controller?.abort()
       controller = new AbortController()
-      void withToken(
-        getToken,
-        USAGE_TIMEOUT_MS,
-        controller.signal,
-        fetchUsage,
-        'unavailable',
-      ).then((read: UsageRead) => {
+      void fetchUsage(getToken, controller.signal).then((read) => {
         if (read === 'aborted') {
           return
         }
         setReading(null)
-        setFailed(read === 'unavailable')
-        if (read !== 'unavailable') {
+        setFailure(failed(read) ? read : null)
+        if (!failed(read)) {
           setUsage(read.usage)
           // The heading stays, so it can take focus now, before Retry goes.
           if (retryButton.current !== null && document.activeElement === retryButton.current) {
@@ -92,7 +84,7 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
       return
     }
     setReading('retry')
-    setFailed(false)
+    setFailure(null)
     setAttempt((count) => count + 1)
   }
 
@@ -102,8 +94,8 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
         What your key was used for
       </h2>
       <p role="status">{reading === null ? '' : LOADING}</p>
-      <p role="alert">{failed ? (usage === null ? NOT_LOADED : NOT_REFRESHED) : ''}</p>
-      {(failed || reading === 'retry') && (
+      <p role="alert">{failure === null ? '' : whyNot(failure, usage === null ? NOT_LOADED : NOT_REFRESHED)}</p>
+      {(failure !== null || reading === 'retry') && (
         <button
           ref={retryButton}
           type="button"

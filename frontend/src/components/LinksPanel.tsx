@@ -10,12 +10,10 @@ import {
 import {
   addLink,
   type Link,
-  type LinkAdd,
-  type LinkRemoval,
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
@@ -23,12 +21,6 @@ import { scoreFacts } from './scoreText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
 import { whenVisible } from './whenVisible.ts'
-
-// Each exchange touches a few rows, so a reply slower than this is no reply.
-const EXCHANGE_TIMEOUT_MS = 5_000
-
-// Without a session token there is nobody to ask for, which is no answer.
-const NO_ANSWER = 'unavailable'
 
 const LOADING = 'Loading your links…'
 const ADDING = 'Adding the job…'
@@ -87,17 +79,18 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   // The newest list the service gave, kept through any failure since.
   const [links, setLinks] = useState<Link[] | null>(null)
-  // Whether the newest read was a failure.
-  const [failed, setFailed] = useState(false)
+  // Why the newest read failed, if it did.
+  const [notRead, setNotRead] = useState<NoAnswer | null>(null)
   // The read the person is waiting on; a refresh keeps quiet.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   const [busy, setBusy] = useState<'adding' | 'removing' | null>(null)
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
   const [addProblem, setAddProblem] = useState('')
-  // The link the last removal failed for, said while that job is listed: a
-  // removal no answer came to may have been made, and a later list shows it.
-  const [notRemoved, setNotRemoved] = useState<number | null>(null)
+  // The link the last removal failed for, and what to say of it while that job
+  // is listed: a removal no answer came to may have been made, and a later list
+  // shows it.
+  const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
   const headingId = useId()
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -111,22 +104,16 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     newestRead.current?.abort()
     const controller = new AbortController()
     newestRead.current = controller
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      readLinks,
-      NO_ANSWER,
-    ).then((read) => {
+    void readLinks(getToken, controller.signal).then((read) => {
       if (read === 'aborted') {
         return
       }
       setReading(null)
-      if (read === 'unavailable') {
-        setFailed(true)
+      if (failed(read)) {
+        setNotRead(read)
         return
       }
-      setFailed(false)
+      setNotRead(null)
       setLinks(read.links)
       // Retry leaves the page with this answer; the heading stays.
       if (retryButton.current !== null && document.activeElement === retryButton.current) {
@@ -160,7 +147,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       return
     }
     setReading('retry')
-    setFailed(false)
+    setNotRead(null)
     load()
   }
 
@@ -181,20 +168,14 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setBusy('adding')
     setStatus(ADDING)
     setAddProblem('')
-    const outcome: LinkAdd | 'aborted' = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => addLink(token, address, requestSignal),
-      NO_ANSWER,
-    )
+    const outcome = await addLink(getToken, address, signal)
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable' || 'refused' in outcome) {
+    if (failed(outcome)) {
       setStatus('')
-      setAddProblem(outcome === 'unavailable' ? ADD_FAILED : outcome.refused)
+      setAddProblem(whyNot(outcome, ADD_FAILED))
       if (focusHere(form)) {
         addressInput.current?.focus()
       }
@@ -217,20 +198,14 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setAddProblem('')
     setNotRemoved(null)
     const button = document.activeElement
-    const outcome: LinkRemoval | 'aborted' = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => removeLink(token, link.id, requestSignal),
-      NO_ANSWER,
-    )
+    const outcome = await removeLink(getToken, link.id, signal)
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable') {
+    if (failed(outcome)) {
       setStatus('')
-      setNotRemoved(link.id)
+      setNotRemoved({ id: link.id, says: whyNot(outcome, REMOVE_FAILED) })
       return
     }
     setStatus(REMOVED)
@@ -243,10 +218,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   }
 
   const held = busy !== null
-  const removeFailed = links?.some(({ id }) => id === notRemoved) ?? false
+  const removeFailed = links?.some(({ id }) => id === notRemoved?.id) ?? false
   let readProblem = ''
-  if (failed) {
-    readProblem = links === null ? NOT_LOADED : NOT_REFRESHED
+  if (notRead !== null) {
+    readProblem = whyNot(notRead, links === null ? NOT_LOADED : NOT_REFRESHED)
   }
 
   return (
@@ -290,9 +265,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         </p>
       </form>
       <p role="status">{reading === null || busy !== null ? status : LOADING}</p>
-      <p role="alert">{removeFailed ? REMOVE_FAILED : ''}</p>
+      <p role="alert">{removeFailed ? notRemoved?.says : ''}</p>
       <p role="alert">{readProblem}</p>
-      {(failed || reading === 'retry') && (
+      {(notRead !== null || reading === 'retry') && (
         <button
           ref={retryButton}
           type="button"

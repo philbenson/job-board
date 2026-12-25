@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   leadWith,
   marksAnswer,
@@ -9,8 +10,6 @@ import {
 } from '../test/markAnswers.ts'
 import type { Update } from './applicationUpdates.ts'
 import { type Mark, markLead, readMarks, undoMark } from './marks.ts'
-
-const TOKEN = 'header.payload.signature'
 
 function reply(answer: () => Promise<Response>) {
   const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
@@ -50,7 +49,7 @@ describe('readMarks', () => {
     ]
     const fetchMock = reply(() => marksAnswer(200, { marks, total: 40 }))
 
-    expect(await readMarks(TOKEN, 'passed', 20, signal())).toEqual({ items: marks, total: 40 })
+    expect(await readMarks(signedIn, 'passed', 20, signal())).toEqual({ items: marks, total: 40 })
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/marks?kind=passed&offset=20')
     expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
@@ -80,10 +79,10 @@ describe('readMarks', () => {
     ['an update without its note', listingUpdate({ note: undefined })],
     ['an update without when it was written', listingUpdate({ written_at: undefined })],
     ['no connection', down],
-  ])('is unavailable on %s', async (_name, answer) => {
+  ])('has no answer for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await readMarks(TOKEN, 'applied', 0, signal())).toBe('unavailable')
+    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('not-sent')
   })
 })
 
@@ -93,7 +92,7 @@ describe('markLead', () => {
     const fetchMock = reply(() => marksAnswer(200, made))
     const toMake = { kind: 'passed', reason: 'Too junior.' } as const
 
-    expect(await markLead(TOKEN, 7, toMake, signal())).toEqual({ mark: made })
+    expect(await markLead(signedIn, 7, toMake, signal())).toEqual({ mark: made })
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/marks/7')
     expect(init?.method).toBe('PUT')
@@ -105,34 +104,24 @@ describe('markLead', () => {
     const detail = 'You already passed on this job. Undo that first to mark it as applied.'
     reply(() => marksAnswer(409, { detail, marked: 'passed' }))
 
-    expect(await markLead(TOKEN, 7, { kind: 'applied' }, signal())).toEqual({ refused: detail })
+    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({ refused: detail })
   })
 
   it("gives the service's rule, as a sentence, when it refuses the reason", async () => {
     const msg = 'A reason cannot contain control characters'
     reply(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'reason'] }] })))
 
-    expect(await markLead(TOKEN, 7, { kind: 'passed', reason: 'x' }, signal())).toEqual({
+    expect(await markLead(signedIn, 7, { kind: 'passed', reason: 'x' }, signal())).toEqual({
       refused: `${msg}.`,
     })
   })
 
-  it.each<[string, () => Promise<Response>, string]>([
-    [
-      'a lead that has gone',
-      () => marksAnswer(404, { detail: 'no such lead' }),
-      'That was not saved: this job is no longer among your leads.',
-    ],
-    [
-      'a session that has ended',
-      () => marksAnswer(401, { detail: 'sign-in required' }),
-      'The service did not accept your sign-in. Sign in again.',
-    ],
-    ['a 401 that is not JSON', text(401, '<html>'), 'The service did not accept your sign-in. Sign in again.'],
-  ])('is refused, and says why, on %s', async (_name, answer, refused) => {
-    reply(answer)
+  it('is refused, and says why, on a lead that has gone', async () => {
+    reply(() => marksAnswer(404, { detail: 'no such lead' }))
 
-    expect(await markLead(TOKEN, 7, { kind: 'applied' }, signal())).toEqual({ refused })
+    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({
+      refused: 'That was not saved: this job is no longer among your leads.',
+    })
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -142,10 +131,10 @@ describe('markLead', () => {
     ['a mark outside the contract', text(200, '{}')],
     ['a body that is not JSON', text(200, '<html>')],
     ['no connection', down],
-  ])('is unavailable on %s', async (_name, answer) => {
+  ])('has no answer for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await markLead(TOKEN, 7, { kind: 'applied' }, signal())).toBe('unavailable')
+    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toBe('unknown')
   })
 })
 
@@ -153,7 +142,7 @@ describe('undoMark', () => {
   it('takes back the mark on a posting', async () => {
     const fetchMock = reply(undoneAnswer)
 
-    expect(await undoMark(TOKEN, 7, signal())).toBe('undone')
+    expect(await undoMark(signedIn, 7, signal())).toBe('undone')
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/marks/7')
     expect(init?.method).toBe('DELETE')
@@ -163,34 +152,23 @@ describe('undoMark', () => {
   it('says how many updates the person was told would go, when there are any', async () => {
     const fetchMock = reply(undoneAnswer)
 
-    expect(await undoMark(TOKEN, 7, signal(), 2)).toBe('undone')
+    expect(await undoMark(signedIn, 7, signal(), 2)).toBe('undone')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/marks/7?losing=2')
   })
 
   it('gives the sentence and the count when more would go than that', async () => {
     reply(() => undoRefused(3))
 
-    expect(await undoMark(TOKEN, 7, signal(), 2)).toEqual({
+    expect(await undoMark(signedIn, 7, signal(), 2)).toEqual({
       refused: 'This application has 3 updates.',
       updates: 3,
-    })
-  })
-
-  it.each([
-    ['its body', () => marksAnswer(401, { detail: 'sign-in required' })],
-    ['one that is not JSON', text(401, '<html>')],
-  ])('is refused when the session has ended, whatever the body: %s', async (_name, answer) => {
-    reply(answer)
-
-    expect(await undoMark(TOKEN, 7, signal())).toEqual({
-      refused: 'The service did not accept your sign-in. Sign in again.',
     })
   })
 
   it('is undone when the mark had already gone', async () => {
     reply(() => marksAnswer(404, { detail: 'no such mark' }))
 
-    expect(await undoMark(TOKEN, 7, signal())).toBe('undone')
+    expect(await undoMark(signedIn, 7, signal())).toBe('undone')
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -200,9 +178,9 @@ describe('undoMark', () => {
     ['a refusal that does not say how many', () => marksAnswer(409, { detail: 'no' })],
     ['a refusal that is not JSON', text(409, '<html>')],
     ['no connection', down],
-  ])('is unavailable on %s', async (_name, answer) => {
+  ])('has no answer for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await undoMark(TOKEN, 7, signal())).toBe('unavailable')
+    expect(await undoMark(signedIn, 7, signal())).toBe('unknown')
   })
 })

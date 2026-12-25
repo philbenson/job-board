@@ -34,6 +34,7 @@ const TIDE = listedLeadWith({ posting_id: 8, title: 'Tide Clerk' })
 const OF_HARBOUR = 'Harbour Engineer, Ottermere Example, Remote'
 const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
 
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const WRITING = 'Writing your brief…'
 const WRITTEN = 'Your brief is written, below.'
 const WRITTEN_ELSEWHERE = `${OF_HARBOUR}: its brief is written, and is kept with the job.`
@@ -415,6 +416,21 @@ describe('a brief about a job, below its lead', () => {
     expect(statusLine()).toHaveTextContent(status)
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(onEnded).toHaveBeenCalledTimes(ended)
+  })
+
+  it('says to sign in again when the sign-in has ended, as it opens and as it asks', async () => {
+    const ended = () => Promise.resolve(new Response('<html>', { status: 401 }))
+    stubBriefService({ read: [ended, gives()], write: [ended] })
+    mount()
+
+    await open()
+    expect(screen.getByRole('alert')).toHaveTextContent(SIGN_IN_AGAIN)
+    await close()
+    await open()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    await press(/^Write it now/)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(SIGN_IN_AGAIN)
   })
 
   it('says that it lost touch while one is being written, and goes on asking', async () => {

@@ -87,6 +87,7 @@ async function fill(stage: string, day?: string, note?: string, at = form()) {
 
 const NOT_KNOWN =
   'Could not tell whether that was saved. Look at the updates before adding it again.'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const ADD = `Add an update on ${JOB}`
 const SCREEN_NAME = `Recruiter screen on ${dayText('2026-12-09')} for ${JOB}`
 const HEARD_NAME = `Heard back on ${dayText('2026-12-02')} for ${JOB}`
@@ -199,6 +200,7 @@ describe('adding an update', () => {
   it.each([
     ['a refusal', 409, 'An application can have at most 50 updates.', 'An application can have at most 50 updates.'],
     ['a failure', 500, 'down', NOT_KNOWN],
+    ['a sign-in that has ended', 401, 'Not authenticated', SIGN_IN_AGAIN],
   ])('keeps what was typed through %s, and says why beside it', async (_name, status, detail, sentence) => {
     const api = await open([job(1, [HEARD])])
     await fill('Interview', '2026-12-04', 'Two engineers')
@@ -361,7 +363,7 @@ describe('correcting an update', () => {
     expect(first()).toHaveTextContent('· Offer on Dec 2, 2026')
     const correcting = form(`Correct Offer on Dec 2, 2026 for ${JOB}`)
     expect(correcting.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
-      'Could not save that. Try again.',
+      'Could not tell whether that was saved. Try again: it is safe to press twice.',
     ])
   })
 
@@ -493,15 +495,22 @@ describe('removing an update', () => {
     expect(api.asked.slice(1)).toEqual(['DELETE /1/updates/2'])
   })
 
-  it('keeps the question open when it fails, and says so beside it', async () => {
+  it.each([
+    [
+      'its answer is lost',
+      500,
+      'Could not tell whether that was removed. Try again: it is safe to press twice.',
+    ],
+    ['the sign-in has ended', 401, SIGN_IN_AGAIN],
+  ])('keeps the question open when %s, and says so beside it', async (_why, status, sentence) => {
     const api = await open([job(1, [HEARD])])
     await user.click(button(`Remove ${HEARD_NAME}`))
-    api.fail()
+    api.refuse(status, { detail: 'no' })
 
     await user.click(button(`Remove it: ${HEARD_NAME}`))
     await settle()
 
-    expect(within(first()).getByRole('alert')).toHaveTextContent('Could not remove that. Try again.')
+    expect(within(first()).getByRole('alert')).toHaveTextContent(sentence)
     expect(button(`Remove it: ${HEARD_NAME}`)).toHaveFocus()
     expect(said()).toHaveLength(1)
   })

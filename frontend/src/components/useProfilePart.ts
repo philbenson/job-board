@@ -4,16 +4,10 @@ import {
   saveSection,
   type SectionBody,
   type SectionRoute,
-  type SectionSave,
   type StoredSection,
 } from '../api/profile.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, whyNot } from '../api/request.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
-
-// One limit for each exchange, Clerk's session token included, so a token
-// that never comes is no reply too. The request's own limit is as long and
-// starts later, so this one is always the one that gives up.
-export const EXCHANGE_TIMEOUT_MS = 5_000
 
 /**
  * The notice line's words when a section being edited was saved elsewhere. The
@@ -165,23 +159,16 @@ export function useProfilePart<Route extends SectionRoute>(
     // The notice was about the last edit; Save is a new act.
     setNotice('')
     setSave({ kind: 'saving' })
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      ask.signal,
-      (token, signal) => saveSection(token, route, body, signal),
-      'unavailable',
-    ).then((saved: SectionSave<Route>) => {
+    void saveSection(getToken, route, body, ask.signal).then((saved) => {
       if (saved === 'aborted') {
         return
       }
-      if (saved === 'unavailable') {
-        setSave({ kind: 'said', message: notSaved })
-      } else if (saved.kind === 'refused') {
-        setSave({
-          kind: 'said',
-          message: refusalSentence(saved.message, saved.at, named),
-        })
+      if (failed(saved)) {
+        const message =
+          typeof saved === 'object'
+            ? refusalSentence(saved.refused, saved.at, named)
+            : whyNot(saved, notSaved)
+        setSave({ kind: 'said', message })
       } else {
         setKnown(saved.section)
         setSavedAfter(reads.newestSent())

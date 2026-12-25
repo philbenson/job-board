@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   fetchProfile,
   saveSection,
@@ -9,8 +10,6 @@ import {
   type StoredSection,
 } from './profile.ts'
 import { fullProfile, profileWith } from '../test/profileAnswers.ts'
-
-const TOKEN = 'header.payload.signature'
 
 const FULL = fullProfile()
 const TOO_LONG = {
@@ -37,15 +36,6 @@ function answerText(status: number, text: string): Response {
   })
 }
 
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(_url: string, init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
 function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
   const fetchMock = vi.fn(reply)
   vi.stubGlobal('fetch', fetchMock)
@@ -61,7 +51,6 @@ function fullWith(change: (profile: Record<string, any>) => void): string {
 }
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -73,8 +62,7 @@ describe('fetchProfile', () => {
       return answer(200, FULL)
     })
 
-    await expect(fetchProfile(TOKEN)).resolves.toEqual({
-      kind: 'loaded',
+    await expect(fetchProfile(signedIn)).resolves.toEqual({
       profile: FULL,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/profile', expect.anything())
@@ -86,8 +74,7 @@ describe('fetchProfile', () => {
   it('reads a profile whose every section but the titles is unanswered', async () => {
     stubFetch(async () => answer(200, profileWith([])))
 
-    await expect(fetchProfile(TOKEN)).resolves.toEqual({
-      kind: 'loaded',
+    await expect(fetchProfile(signedIn)).resolves.toEqual({
       profile: profileWith([]),
     })
   })
@@ -108,55 +95,22 @@ describe('fetchProfile', () => {
     ['own rules with a key they do not name', (p: Record<string, any>) => (p.own_rules.notes = [])],
     ['a section that is missing', (p: Record<string, any>) => delete p.own_rules],
     ['a section that is a list', (p: Record<string, any>) => (p.pay = [1, 2])],
-  ])('reports unavailable for %s', async (_case, change) => {
+  ])('has no answer for %s', async (_case, change) => {
     stubFetch(async () => answerText(200, fullWith(change)))
 
-    await expect(fetchProfile(TOKEN)).resolves.toBe('unavailable')
+    await expect(fetchProfile(signedIn)).resolves.toBe('not-sent')
   })
 
   it.each([
-    ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
     ['a 503', () => answerText(503, '{"detail": "down"}')],
     ['a success code other than 200', () => answer(203, FULL)],
     ['a 200 that is empty', () => answerText(200, '{}')],
     ['a body that does not parse', () => answerText(200, 'Designer')],
     ['a body that is not an object', () => answerText(200, 'null')],
-  ])('reports unavailable for %s', async (_case, reply) => {
+  ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchProfile(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    stubFetch(async () => {
-      throw new TypeError('Failed to fetch')
-    })
-
-    await expect(fetchProfile(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable, not aborted', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    let result: unknown
-    void fetchProfile(TOKEN, new AbortController().signal).then((read) => {
-      result = read
-    })
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(result).toBe('unavailable')
-  })
-
-  it('reports aborted when the caller aborts', async () => {
-    stubFetch(answerOnlyAbort)
-    const controller = new AbortController()
-
-    const result = fetchProfile(TOKEN, controller.signal)
-    controller.abort()
-
-    await expect(result).resolves.toBe('aborted')
+    await expect(fetchProfile(signedIn)).resolves.toBe('not-sent')
   })
 })
 
@@ -166,7 +120,7 @@ function save<Route extends SectionRoute>(
   body: SectionBody<Route>,
   stored: StoredSection<Route>,
 ) {
-  return { route, body, stored, send: () => saveSection(TOKEN, route, body) }
+  return { route, body, stored, send: () => saveSection(signedIn, route, body) }
 }
 
 const SAVES = [
@@ -192,7 +146,6 @@ describe('saveSection', () => {
       })
 
       await expect(one.send()).resolves.toEqual({
-        kind: 'saved',
         section: one.stored,
       })
       expect(fetchMock).toHaveBeenCalledWith(`/api${route}`, expect.anything())
@@ -208,8 +161,8 @@ describe('saveSection', () => {
     stubFetch(async () => answer(200, profileWith(['Designer'])))
 
     await expect(
-      saveSection(TOKEN, '/profile/target-titles', { titles: ['Designer', ' designer '] }),
-    ).resolves.toEqual({ kind: 'saved', section: ['Designer'] })
+      saveSection(signedIn, '/profile/target-titles', { titles: ['Designer', ' designer '] }),
+    ).resolves.toEqual({ section: ['Designer'] })
   })
 
   // A deploy can add a field while a page is open: the save is stored all
@@ -221,8 +174,7 @@ describe('saveSection', () => {
   ])('reads back the saved section from an answer with %s', async (_case, change) => {
     stubFetch(async () => answerText(200, fullWith(change)))
 
-    await expect(saveSection(TOKEN, '/profile/places', FULL.places)).resolves.toEqual({
-      kind: 'saved',
+    await expect(saveSection(signedIn, '/profile/places', FULL.places)).resolves.toEqual({
       section: FULL.places,
     })
   })
@@ -231,28 +183,27 @@ describe('saveSection', () => {
     ['a key the saved section does not name', (p: Record<string, any>) => (p.places.country = 'US')],
     ['a key an office does not name', (p: Record<string, any>) => (p.places.offices[0].country = 'US')],
     ['the saved section in another shape', (p: Record<string, any>) => (p.places.remote_ok = 'yes')],
-  ])('reports unavailable for an answer with %s', async (_case, change) => {
+  ])('has no answer for an answer with %s', async (_case, change) => {
     stubFetch(async () => answerText(200, fullWith(change)))
 
-    await expect(saveSection(TOKEN, '/profile/places', FULL.places)).resolves.toBe('unavailable')
+    await expect(saveSection(signedIn, '/profile/places', FULL.places)).resolves.toBe('unknown')
   })
 
-  it('reports unavailable when the answer still holds the saved section as unanswered', async () => {
+  it('has no answer when the reply still holds the saved section as unanswered', async () => {
     stubFetch(async () => answer(200, profileWith(['Designer'])))
 
     await expect(
-      saveSection(TOKEN, '/profile/pay', { floor_usd: 1, ask_usd: 2 }),
-    ).resolves.toBe('unavailable')
+      saveSection(signedIn, '/profile/pay', { floor_usd: 1, ask_usd: 2 }),
+    ).resolves.toBe('unknown')
   })
 
   it("reports the backend's rule for a 422 and where in the body it points", async () => {
     stubFetch(async () => answer(422, TOO_LONG))
 
     await expect(
-      saveSection(TOKEN, '/profile/target-titles', { titles: ['x'.repeat(101)] }),
+      saveSection(signedIn, '/profile/target-titles', { titles: ['x'.repeat(101)] }),
     ).resolves.toEqual({
-      kind: 'refused',
-      message: 'A target title can be at most 100 characters',
+      refused: 'A target title can be at most 100 characters',
       at: ['titles', 0],
     })
   })
@@ -270,9 +221,8 @@ describe('saveSection', () => {
     } satisfies SaveRefusalBody
     stubFetch(async () => answer(422, refusal))
 
-    await expect(saveSection(TOKEN, '/profile/places', FULL.places)).resolves.toEqual({
-      kind: 'refused',
-      message: 'A city can be at most 100 characters',
+    await expect(saveSection(signedIn, '/profile/places', FULL.places)).resolves.toEqual({
+      refused: 'A city can be at most 100 characters',
       at: ['offices', 1, 'city'],
     })
   })
@@ -288,12 +238,11 @@ describe('saveSection', () => {
     )
 
     await expect(
-      saveSection(TOKEN, '/profile/target-titles', { titles: ['Designer'] }),
-    ).resolves.toEqual({ kind: 'refused', message: 'Refused', at })
+      saveSection(signedIn, '/profile/target-titles', { titles: ['Designer'] }),
+    ).resolves.toEqual({ refused: 'Refused', at })
   })
 
   it.each([
-    ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
     ['a 500', () => answerText(500, 'Internal Server Error')],
     ['a 200 without the titles', () => answerText(200, '{}')],
     ['a 200 that is not an object', () => answerText(200, 'null')],
@@ -301,37 +250,11 @@ describe('saveSection', () => {
     ['a 422 with an empty detail list', () => answerText(422, '{"detail": []}')],
     ['a 422 whose first entry has no message', () => answerText(422, '{"detail": [{"loc": []}]}')],
     ['a 422 that does not parse', () => answerText(422, 'Unprocessable')],
-  ])('reports unavailable for %s', async (_case, reply) => {
+  ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
     await expect(
-      saveSection(TOKEN, '/profile/target-titles', { titles: ['Designer'] }),
-    ).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    let result: unknown
-    void saveSection(TOKEN, '/profile/gaps', FULL.gaps).then((saved) => {
-      result = saved
-    })
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(result).toBe('unavailable')
-  })
-
-  it('reports aborted, not saved, for an answer that lands after the caller aborts', async () => {
-    const controller = new AbortController()
-    stubFetch(async () => {
-      controller.abort()
-      return answer(200, FULL)
-    })
-
-    await expect(
-      saveSection(TOKEN, '/profile/gaps', FULL.gaps, controller.signal),
-    ).resolves.toBe('aborted')
+      saveSection(signedIn, '/profile/target-titles', { titles: ['Designer'] }),
+    ).resolves.toBe('unknown')
   })
 })

@@ -3,21 +3,16 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 
 import {
   fetchLeadWeights,
   type LeadWeightsBody,
-  type LeadWeightsRead,
-  type LeadWeightsSave,
   type Part,
   saveLeadWeights,
   type Weights,
+  type WeightsRefused,
 } from '../api/leadWeights.ts'
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, whyNot } from '../api/request.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
 import { whenVisible } from './whenVisible.ts'
-
-// One limit for each exchange, Clerk's session token included, so a token
-// that never comes is no reply too.
-const EXCHANGE_TIMEOUT_MS = 5_000
 
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
@@ -113,20 +108,14 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      fetchLeadWeights,
-      'unavailable',
-    ).then((read: LeadWeightsRead) => {
+    void fetchLeadWeights(getToken, controller.signal).then((read) => {
       if (read === 'aborted') {
         return
       }
       setBusy(null)
-      if (read === 'unavailable') {
+      if (failed(read)) {
         setStatus('')
-        setProblem(NOT_LOADED)
+        setProblem(whyNot(read, NOT_LOADED))
         return
       }
       show(read)
@@ -145,15 +134,9 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     const stop = whenVisible(() => {
       controller?.abort()
       controller = new AbortController()
-      void withToken(
-        getToken,
-        EXCHANGE_TIMEOUT_MS,
-        controller.signal,
-        fetchLeadWeights,
-        'unavailable',
-      ).then((read: LeadWeightsRead) => {
+      void fetchLeadWeights(getToken, controller.signal).then((read) => {
         // Nobody asked for this read, so one that fails changes nothing.
-        if (read !== 'aborted' && read !== 'unavailable') {
+        if (read !== 'aborted' && !failed(read)) {
           show(read)
         }
       })
@@ -197,20 +180,14 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setBusy('saving')
     setStatus(SAVING)
     setProblem('')
-    const outcome: LeadWeightsSave = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => saveLeadWeights(token, weights, requestSignal),
-      'unavailable',
-    )
+    const outcome = await saveLeadWeights(getToken, weights, signal)
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable' || outcome.kind === 'refused') {
+    if (failed(outcome)) {
       setStatus('')
-      setProblem(outcome === 'unavailable' ? NOT_SAVED : refusal(outcome))
+      setProblem(typeof outcome === 'object' ? refusal(outcome) : whyNot(outcome, NOT_SAVED))
       return
     }
     show(outcome)
@@ -300,7 +277,7 @@ function shareWords(typed: Typed, part: Part): string {
   return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the total.`
 }
 
-function refusal({ message, part }: { message: string; part: Part | null }): string {
+function refusal({ refused, part }: WeightsRefused): string {
   const about = PARTS.find((known) => known.part === part)
-  return about === undefined ? message : `${message}: ${about.label}`
+  return about === undefined ? refused : `${refused}: ${about.label}`
 }

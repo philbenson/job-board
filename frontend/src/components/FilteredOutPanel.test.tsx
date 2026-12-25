@@ -751,7 +751,7 @@ describe('the postings filtered out', () => {
   })
 })
 
-it('asks nothing of the service without a session token, and says each part could not load', async () => {
+it('asks nothing of the service without a session token, and says in each part to sign in', async () => {
   clerk.getToken.mockResolvedValue(null)
   const sent = service({}).sent
 
@@ -759,6 +759,9 @@ it('asks nothing of the service without a session token, and says each part coul
 
   expect(sent(WORDS)).toEqual([])
   expect(sent(DROPPED)).toEqual([])
-  expect(within(wordsPart()).getByRole('alert')).toHaveTextContent(NO_WORDS_LOADED)
-  expect(within(droppedPart()).getByRole('alert')).toHaveTextContent(DROPPED_NOT_LOADED)
+  for (const part of [wordsPart(), droppedPart()]) {
+    expect(within(part).getByRole('alert')).toHaveTextContent(
+      'The service did not accept your sign-in. Sign in again.',
+    )
+  }
 })

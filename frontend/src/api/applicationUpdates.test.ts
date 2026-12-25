@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { marksAnswer, undoneAnswer, updateWith } from '../test/markAnswers.ts'
 import {
   changeUpdates,
@@ -7,7 +8,6 @@ import {
   type UpdateToWrite,
 } from './applicationUpdates.ts'
 
-const TOKEN = 'header.payload.signature'
 const SAYS: UpdateToWrite = { happened_on: '2026-12-18', stage: 'offer', note: 'By Friday.' }
 const ADD: UpdateChange = { do: 'add', says: SAYS }
 const CORRECT: UpdateChange = { do: 'correct', id: 3, says: SAYS }
@@ -26,7 +26,7 @@ function text(status: number, body: string): () => Promise<Response> {
 const down = () => Promise.reject(new TypeError('no connection'))
 
 function send(change: UpdateChange) {
-  return changeUpdates(TOKEN, 7, change, new AbortController().signal)
+  return changeUpdates(signedIn, 7, change, new AbortController().signal)
 }
 
 afterEach(() => {
@@ -98,10 +98,10 @@ describe('changeUpdates', () => {
     ['another status, removing', REMOVE, () => marksAnswer(500, { detail: 'no' })],
     ['a body that is not JSON', ADD, text(201, '<html>')],
     ['no connection', REMOVE, down],
-  ])('is unavailable on %s', async (_name, change, answer) => {
+  ])('has no answer for %s', async (_name, change, answer) => {
     reply(answer)
 
-    expect(await send(change)).toBe('unavailable')
+    expect(await send(change)).toBe('unknown')
   })
 })
 

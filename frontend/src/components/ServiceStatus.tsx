@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { fetchHealth, type ServiceHealth } from '../api/health.ts'
+import { fetchHealth } from '../api/health.ts'
 import { whenVisible } from './whenVisible.ts'
 
-type Shown = ServiceHealth | 'checking'
+type Shown = 'checking' | 'ok' | 'unavailable'
 
 const MESSAGES: Record<Shown, string> = {
   checking: 'Checking the service…',
@@ -29,7 +29,7 @@ export function ServiceStatus() {
         // remount keeps this component and its state, so showing that answer
         // would replace the live check's.
         if (health !== 'aborted') {
-          setShown(health)
+          setShown(health === 'ok' ? 'ok' : 'unavailable')
         }
       })
     }

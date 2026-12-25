@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { deleteMyData, type NotDeletedBody } from './myData.ts'
 
-const TOKEN = 'header.payload.signature'
 const NOT_YET =
   'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
 
@@ -16,7 +16,7 @@ function answers(status: number, body: string | null): () => Promise<Response> {
 }
 
 function deleting() {
-  return deleteMyData(TOKEN, new AbortController().signal)
+  return deleteMyData(signedIn, new AbortController().signal)
 }
 
 describe('deleteMyData', () => {
@@ -47,14 +47,13 @@ describe('deleteMyData', () => {
 
   it.each<[string, () => Promise<Response>]>([
     ['a 200, which the service never gives', answers(200, '{}')],
-    ['a refused sign-in', answers(401, '{"detail":"not signed in"}')],
     ['a fault of the service', answers(500, '{"detail":"Internal Server Error"}')],
     ["a host's page in the service's place", answers(503, '<html>')],
     ['a 503 with no sentence', answers(503, '{"detail":[]}')],
     ['a lost connection', () => Promise.reject(new TypeError('no connection'))],
-  ])('is unavailable for %s, since the data may be deleted or not', async (_name, answer) => {
+  ])('has no answer for %s, since the data may be deleted or not', async (_name, answer) => {
     reply(answer)
 
-    expect(await deleting()).toBe('unavailable')
+    expect(await deleting()).toBe('unknown')
   })
 })

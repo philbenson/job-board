@@ -1,7 +1,7 @@
 import { useAuth } from '@clerk/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { fetchProfile, type ProfileBody, type ProfileRead } from '../api/profile.ts'
-import { withToken } from '../api/withToken.ts'
+import { fetchProfile, type ProfileBody } from '../api/profile.ts'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { CompaniesPart } from './CompaniesPart.tsx'
 import { DealBreakersPart } from './DealBreakersPart.tsx'
 import { GapsPart } from './GapsPart.tsx'
@@ -11,12 +11,12 @@ import { PayPart } from './PayPart.tsx'
 import { PlacesPart } from './PlacesPart.tsx'
 import { SkillsPart } from './SkillsPart.tsx'
 import { TargetTitlesPart } from './TargetTitlesPart.tsx'
-import { EXCHANGE_TIMEOUT_MS, type ProfileReads } from './useProfilePart.ts'
+import type { ProfileReads } from './useProfilePart.ts'
 import { whenVisible } from './whenVisible.ts'
 
 type Loading =
   | { kind: 'loading' }
-  | { kind: 'unavailable' }
+  | { kind: 'failed'; why: NoAnswer }
   | { kind: 'loaded'; profile: ProfileBody }
 
 const NOT_REFRESHED = 'Could not load the interviewer’s latest saves. Reload the page to see them.'
@@ -63,20 +63,15 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   useEffect(() => {
     const controller = new AbortController()
     reading.current = controller
-    // No token to give is no answer either.
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      fetchProfile,
-      'unavailable',
-    ).then((read: ProfileRead) => {
+    void fetchProfile(getToken, controller.signal).then((read) => {
       // An aborted load belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
       if (read === 'aborted') {
         return
       }
-      setLoading(read === 'unavailable' ? { kind: 'unavailable' } : read)
+      setLoading(
+        failed(read) ? { kind: 'failed', why: read } : { kind: 'loaded', profile: read.profile },
+      )
     })
     return () => {
       reading.current?.abort()
@@ -89,19 +84,13 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
     reading.current?.abort()
     const controller = new AbortController()
     reading.current = controller
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      fetchProfile,
-      'unavailable',
-    ).then((read: ProfileRead) => {
+    void fetchProfile(getToken, controller.signal).then((read) => {
       if (read === 'aborted') {
         return
       }
-      if (read === 'unavailable') {
+      if (failed(read)) {
         // A first load this read replaced has failed with it.
-        setLoading((was) => (was.kind === 'loading' ? { kind: 'unavailable' } : was))
+        setLoading((was) => (was.kind === 'loading' ? { kind: 'failed', why: read } : was))
         // Nobody asked for a read on return, so its failure alone is not
         // worth saying.
         setMissed(owed.current)
@@ -109,7 +98,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       }
       owed.current = false
       setMissed(false)
-      setLoading(read)
+      setLoading({ kind: 'loaded', profile: read.profile })
       setVersion(number)
     })
   }, [getToken])
@@ -136,7 +125,11 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
             ? NOT_REFRESHED
             : ''}
       </p>
-      {loading.kind === 'unavailable' && <p role="alert">Could not load your profile. Reload the page to try again.</p>}
+      {loading.kind === 'failed' && (
+        <p role="alert">
+          {whyNot(loading.why, 'Could not load your profile. Reload the page to try again.')}
+        </p>
+      )}
       {loading.kind === 'loaded' && (
         <>
           <p>Scoring reads every section.</p>
