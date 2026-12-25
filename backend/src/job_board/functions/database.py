@@ -32,7 +32,9 @@ KEEPALIVES = "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_kee
 # 900 seconds: longer than any one rating, and as long as a function may run. That
 # limit does not count for a session inside a transaction, which has one of its own,
 # of 60 seconds. It can be short because no transaction here waits for a model or for
-# the queue. Both are in milliseconds.
+# the queue. The longest silence inside one is the search over the open postings, which
+# runs in Python while a batch is picked and takes some seconds at ten thousand of
+# them. Both limits are in milliseconds.
 SILENCE = "-c idle_session_timeout=900000 -c idle_in_transaction_session_timeout=60000"
 
 
