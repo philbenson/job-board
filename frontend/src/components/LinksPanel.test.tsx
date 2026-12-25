@@ -244,7 +244,7 @@ describe('LinksPanel', () => {
 
   it.each([
     ['a refusal, in its own words', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
-    ['no answer', broken, ADD_FAILED],
+    ['no answer', broken, ADD_UNSURE],
   ])('says %s beside the input and keeps what was typed', async (_name, reply, sentence) => {
     const user = userEvent.setup()
     service({ get: [listed()], post: [reply] })
@@ -300,7 +300,7 @@ describe('LinksPanel', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(5_000))
 
-    expect(screen.getByText(ADD_FAILED)).toBeVisible()
+    expect(screen.getByText(ADD_UNSURE)).toBeVisible()
     expect(addressInput()).toHaveValue(ADDRESS)
   })
 
@@ -436,6 +436,87 @@ describe('LinksPanel', () => {
     }
   })
 
+  const LEVER_JOB = '0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9'
+  it.each([
+    ['a Greenhouse one', ` ${ADDRESS.toUpperCase()}#apply `, linkWith()],
+    [
+      'a Lever one',
+      `https://jobs.lever.co/Fennimarsh/${LEVER_JOB}/apply?lever-source=example`,
+      linkWith({ source: 'lever', board: 'Fennimarsh', external_id: LEVER_JOB }),
+    ],
+    [
+      'an Ashby one',
+      `https://jobs.ashbyhq.com/Fennimarsh/${LEVER_JOB.toUpperCase()}/application`,
+      linkWith({ source: 'ashby', board: 'fennimarsh', external_id: LEVER_JOB }),
+    ],
+  ])('finds the job of an address after an add that had no answer: %s', async (_name, typed, link) => {
+    const user = userEvent.setup()
+    const newer = linkWith({ id: 9, external_id: '9009' })
+    service({ get: [listed(), listed(newer, link)], post: [broken] })
+    render(<LinksPanel />)
+
+    await add(user, typed)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Job added')
+    })
+    expect(addressInput()).toHaveValue('')
+  })
+
+  it.each([
+    ['a job of another number', linkWith({ external_id: '3003' })],
+    ['a job of that number on another board', linkWith({ board: 'fennimarsh' })],
+  ])('does not take %s for the one typed, and keeps what was typed', async (_name, other) => {
+    const user = userEvent.setup()
+    service({ get: [listed(), listed(other)], post: [broken] })
+    render(<LinksPanel />)
+
+    await add(user)
+
+    expect(await screen.findByText(ADD_UNSURE)).toBeVisible()
+    expect(addressInput()).toHaveValue(ADDRESS)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says that a job was in the list already when its add had no answer', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith())], post: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('That job is already in your links')
+    })
+    expect(addressInput()).toHaveValue('')
+  })
+
+  it('finds the job after an add that had no answer with no list shown before', async () => {
+    const user = userEvent.setup()
+    service({ get: [broken, listed(linkWith())], post: [broken] })
+    render(<LinksPanel />)
+    await screen.findByText(NOT_LOADED)
+
+    await add(user)
+
+    expect(await screen.findByRole('heading', { name: NUMBERED })).toBeVisible()
+    expect(addressInput()).toHaveValue('')
+  })
+
+  it('says that a job could not be added when its add was never sent', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+    await screen.findByText('No jobs added yet.')
+    clerk.getToken.mockRejectedValue(new Error('offline'))
+
+    await add(user)
+
+    expect(await screen.findByText(ADD_FAILED)).toBeVisible()
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
   it('goes on with a removal that had no answer once the list lacks its job', async () => {
     const user = userEvent.setup()
     service({ get: [listed(linkWith()), listed()], delete: [broken] })
@@ -452,12 +533,9 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
   })
 
-  it.each([
-    ['the read fails too', [listed(), broken]],
-    ['there was no list to compare', [broken, listed(linkWith())]],
-  ])('cannot tell whether a job was added when %s, and keeps what was typed', async (_name, get) => {
+  it('cannot tell whether a job was added when the read fails too, and keeps what was typed', async () => {
     const user = userEvent.setup()
-    const fetchMock = service({ get, post: [broken] })
+    const fetchMock = service({ get: [listed(), broken], post: [broken] })
     render(<LinksPanel />)
     await waitFor(() => {
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
@@ -472,7 +550,7 @@ describe('LinksPanel', () => {
 
   it.each([
     ['refused', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
-    ['not answered', broken, ADD_FAILED],
+    ['not answered', broken, ADD_UNSURE],
   ])('leaves focus where the person has moved it when an add is %s', async (_name, reply, sentence) => {
     const user = userEvent.setup()
     const post = heldReply()

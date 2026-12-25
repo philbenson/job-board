@@ -174,7 +174,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setStatus(ADDING)
     setAddProblem('')
     const sent = await addLink(getToken, address, signal)
-    const outcome = sent === 'unknown' ? await addedAfterAll(getToken, signal, links) : sent
+    const outcome = sent === 'unknown' ? await addedAfterAll(getToken, signal, address, links) : sent
     if (outcome === 'aborted') {
       return
     }
@@ -312,23 +312,34 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   )
 }
 
-// What an add that had no answer came to, by the list there is now: a job that
-// `shown` does not hold is the one added. With no list shown there is nothing to
-// tell it by.
+// What an add that had no answer came to, by whether the list there is now holds
+// the job of the address typed. Any other new job there may have been added from
+// another page, and an add whose job is not there may still land.
 async function addedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
+  address: string,
   shown: Link[] | null,
 ): Promise<{ link: Link; added: boolean } | Refused | 'aborted'> {
   const now = await readLinks(getToken, signal)
   if (now === 'aborted') {
     return now
   }
-  if (failed(now) || shown === null) {
-    return { refused: failed(now) ? whyNot(now, ADD_UNSURE) : ADD_UNSURE }
+  if (failed(now)) {
+    return { refused: whyNot(now, ADD_UNSURE) }
   }
-  const link = now.links.find(({ id }) => !shown.some((one) => one.id === id))
-  return link === undefined ? { refused: ADD_FAILED } : { link, added: true }
+  const link = now.links.find((one) => isJobOf(address, one))
+  return link === undefined
+    ? { refused: ADD_UNSURE }
+    : { link, added: !(shown?.some(({ id }) => id === link.id) ?? false) }
+}
+
+// Whether an address is that of a link's job. Each form the service takes has the
+// board's name and the job's number as whole parts of its path (FORMS in the
+// backend's links/addresses.py), in any letter case on some sources.
+function isJobOf(address: string, { board, external_id }: Link): boolean {
+  const parts = address.trim().toLowerCase().split(/[/?#]/)
+  return parts.includes(board.toLowerCase()) && parts.includes(external_id.toLowerCase())
 }
 
 // What a removal that had no answer came to.
