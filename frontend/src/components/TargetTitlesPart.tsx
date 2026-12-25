@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { holdsShown } from '../api/profile.ts'
 import { MAX_TARGET_TITLES, MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
@@ -16,6 +17,7 @@ export function TargetTitlesPart({ stored, reads }: { stored: string[]; reads: P
     (section) => {
       setTitles(section ?? [])
     },
+    (section) => holdsShown({ titles: section ?? [] }, { titles }),
   )
 
   return (

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { STATE_NAMES, type StateCode, type StoredSection } from '../api/profile.ts'
+import { holdsShown, STATE_NAMES, type StateCode, type StoredSection } from '../api/profile.ts'
 import { ChoiceSet } from './ChoiceSet.tsx'
 import { PairsEditor } from './PairsEditor.tsx'
 import { DAY_CHOICES, STATE_CHOICES } from './profileChoices.ts'
@@ -42,6 +42,7 @@ export function PlacesPart({ stored, reads }: { stored: Places | null; reads: Pr
     'Could not save your places; your changes are still here',
     reads,
     show,
+    shows,
   )
 
   function show(section: Places | null): void {
@@ -50,6 +51,26 @@ export function PlacesPart({ stored, reads }: { stored: Places | null; reads: Pr
     setStates(section?.states ?? [])
     setWillRelocate(section?.will_relocate ?? false)
     setRelocateFor(section?.relocate_for ?? [])
+  }
+
+  function shows(section: Places | null): boolean {
+    // A state unticked and ticked again goes to the end, and says the same there.
+    return holdsShown(
+      {
+        remote_ok: section?.remote_ok ?? false,
+        offices: section?.offices ?? [],
+        states: (section?.states ?? []).toSorted(),
+        will_relocate: section?.will_relocate ?? false,
+        relocate_for: section?.relocate_for ?? [],
+      },
+      {
+        remote_ok: remoteOk,
+        offices,
+        states: states.toSorted(),
+        will_relocate: willRelocate,
+        relocate_for: relocateFor,
+      },
+    )
   }
 
   return (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StoredSection } from '../api/profile.ts'
+import { holdsShown, type StoredSection } from '../api/profile.ts'
 import { MAX_RULE_LENGTH, MAX_RULES } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
@@ -23,6 +23,7 @@ export function OwnRulesPart({
     (section) => {
       setRules(section?.rules ?? [])
     },
+    (section) => holdsShown({ rules: section?.rules ?? [] }, { rules }),
   )
 
   return (

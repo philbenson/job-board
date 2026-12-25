@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StoredSection } from '../api/profile.ts'
+import { holdsShown, type StoredSection } from '../api/profile.ts'
 import { PairsEditor } from './PairsEditor.tsx'
 import { MAX_SKILL_LENGTH, MAX_SKILLS, MAX_YEARS } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
@@ -32,6 +32,7 @@ export function SkillsPart({
     (section) => {
       setSkills(section?.skills ?? [])
     },
+    (section) => holdsShown({ skills: section?.skills ?? [] }, { skills }),
   )
 
   return (

@@ -16,6 +16,14 @@ function shownPay(amount: number | undefined): string {
   return amount === undefined ? '' : grouped(amount)
 }
 
+// Whether a box's text is the amount, however its thousands are grouped, or is
+// blank for none.
+function isAmount(typed: string, amount: number | undefined): boolean {
+  return amount === undefined
+    ? typed.trim() === ''
+    : wholeNumberFrom(typed, 0, MAX_PAY_USD) === amount
+}
+
 /** The lowest annual base pay the person would take, and what they ask. */
 export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileReads }) {
   const [floor, setFloor] = useState(shownPay(stored?.floor_usd))
@@ -26,6 +34,7 @@ export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileR
     'Could not save your pay; your changes are still here',
     reads,
     show,
+    shows,
   )
 
   function show(section: Pay | null): void {
@@ -44,6 +53,10 @@ export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileR
     } else {
       part.send({ floor_usd: floorUsd, ask_usd: askUsd }, { floor_usd: FLOOR, ask_usd: ASK })
     }
+  }
+
+  function shows(section: Pay | null): boolean {
+    return isAmount(floor, section?.floor_usd) && isAmount(ask, section?.ask_usd)
   }
 
   return (

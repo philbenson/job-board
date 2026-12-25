@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StoredSection } from '../api/profile.ts'
+import { holdsShown, type StoredSection } from '../api/profile.ts'
 import { MAX_GAP_LENGTH, MAX_GAPS } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
@@ -18,11 +18,19 @@ export function GapsPart({ stored, reads }: { stored: Gaps | null; reads: Profil
     'Could not save your gaps and trade-offs; your changes are still here',
     reads,
     show,
+    shows,
   )
 
   function show(section: Gaps | null): void {
     setApplyWith(section?.apply_with ?? [])
     setTradeOffs(section?.trade_offs ?? [])
+  }
+
+  function shows(section: Gaps | null): boolean {
+    return holdsShown(section ?? { apply_with: [], trade_offs: [] }, {
+      apply_with: applyWith,
+      trade_offs: tradeOffs,
+    })
   }
 
   return (

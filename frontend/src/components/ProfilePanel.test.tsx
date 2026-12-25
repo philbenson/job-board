@@ -732,6 +732,54 @@ describe('ProfilePanel, as the page is left', () => {
   })
 
   it.each([
+    ['a stored profile', fullProfile],
+    ['one nobody has answered', () => profileWith([])],
+  ])('does not ask once a box ticked, or unticked, is put back by hand, in %s', async (_name, body) => {
+    stubProfileService(() => answer(200, body()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    for (const box of screen.getAllByRole('checkbox')) {
+      await user.click(box)
+      expect(asksBeforeLeaving()).toBe(true)
+      await user.click(box)
+      expect(asksBeforeLeaving()).toBe(false)
+    }
+  })
+
+  it.each([
+    ['a stored profile', fullProfile],
+    ['one nobody has answered', () => profileWith([])],
+  ])('does not ask once a digit typed in the pay is taken out again, in %s', async (_name, body) => {
+    stubProfileService(() => answer(200, body()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    for (const box of part('Pay').getAllByRole('textbox')) {
+      await user.type(box, '7')
+      expect(asksBeforeLeaving()).toBe(true)
+      await user.type(box, '{Backspace}')
+      expect(asksBeforeLeaving()).toBe(false)
+    }
+  })
+
+  it('does not ask once an item added to a list is removed', async () => {
+    stubProfileService(() => answer(200, fullProfile()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const rules = part('Your own rules')
+    await user.type(rules.getByRole('textbox', { name: 'Add a rule' }), 'No travel{Enter}')
+    expect(asksBeforeLeaving()).toBe(true)
+
+    await user.click(rules.getByRole('button', { name: 'Remove No travel' }))
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it.each([
     ['Target titles', 'Add a target title'],
     ['Skills', 'Skill'],
     ['Skills', 'Years'],
@@ -924,6 +972,25 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
     expect(await part('Target titles').findByText(SAVED)).toBe(saveLine('Target titles'))
     expect(sentTitles(fetchMock)).toEqual(['Designer', 'Writer'])
+  })
+
+  it('says so no more once the edits are undone by hand to the section now stored', async () => {
+    reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    await addTitle(user, 'Writer')
+    rerender(<ProfilePanel saves={1} />)
+    expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
+
+    await user.click(part('Target titles').getByRole('button', { name: 'Remove Writer' }))
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+    await addTitle(user, 'Analyst')
+    expect(lines('Target titles')).toEqual(['Analyst added', ''])
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await addTitle(user, 'Editor')
+    expect(lines('Target titles')).toEqual(['Editor added', ''])
   })
 
   it('goes on saying so under every later edit and read, until the save is stored', async () => {
@@ -1433,6 +1500,18 @@ describe('ProfilePanel, after a save made elsewhere', () => {
         // The edit is still unsaved, so what somebody else saves next is said.
         await showPage('visible')
         expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+      })
+
+      it('keeps a list put back by hand when a read brings the save it took back', async () => {
+        const { user } = await saveLost(holding('Designer'), down, holding('Designer', 'Writer'))
+        await user.click(part('Target titles').getByRole('button', { name: 'Remove Writer' }))
+        expect(asksBeforeLeaving()).toBe(false)
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual(['', ''])
+        expect(shownTitles()).toEqual(['Designer'])
+        expect(asksBeforeLeaving()).toBe(true)
       })
 
       it('still says that a section holding other words was saved elsewhere', async () => {
