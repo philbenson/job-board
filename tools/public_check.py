@@ -477,9 +477,10 @@ def check_pushed(remote: str, lines: Iterable[str], tally: Tally) -> Iterator[Fi
     repository = _top_level()
     sending, known = [], []
     for line in lines:
-        fields = line.split()
-        if not fields:
+        if not line:
             continue
+        # A ref's name may hold a space of another kind, where split() would cut it.
+        fields = line.split(" ")
         if len(fields) != 4:
             raise UsageError(
                 "each line on standard input must be "
@@ -552,7 +553,8 @@ def _findings(arguments: argparse.Namespace, tally: Tally) -> Iterable[Finding]:
     if arguments.tracked:
         return check_tracked(tally)
     if arguments.pushed is not None:
-        return check_pushed(arguments.pushed, sys.stdin.read().splitlines(), tally)
+        # splitlines() would cut a ref's name, as `check_refs` says.
+        return check_pushed(arguments.pushed, sys.stdin.read().split("\n"), tally)
     if arguments.refs:
         return check_refs(tally)
     return check_history(tally)
