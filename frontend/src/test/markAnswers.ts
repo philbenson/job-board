@@ -1,7 +1,15 @@
 import type { Update } from '../api/applicationUpdates.ts'
 import type { Lead } from '../api/leads.ts'
-import type { Mark, MarkRefusedBody, MarksBody, UndoRefusedBody } from '../api/marks.ts'
+import type { Mark, MarkKind, MarkRefusedBody, MarksBody, UndoRefusedBody } from '../api/marks.ts'
 import type { Standing } from '../api/standing.ts'
+
+/** What the backend says of each, NEWER_MARK in its marks/routes.py. */
+export const NEWER: Record<MarkKind, string> = {
+  applied:
+    'This job has a newer mark than the one shown: you applied to it. Nothing was undone.',
+  passed:
+    'This job has a newer mark than the one shown: you passed on it. Nothing was undone.',
+}
 
 /** A lead with every detail a rating can have, with any field replaced. */
 export function leadWith(fields: Partial<Lead> = {}): Lead {
@@ -79,6 +87,11 @@ export function standingAnswer(fields: Partial<Standing> = {}): Promise<Response
 /** The answer to an undo that would lose more updates than it was told of. */
 export function undoRefused(updates: number): Promise<Response> {
   return marksAnswer(409, { detail: `This application has ${updates} updates.`, updates })
+}
+
+/** The answer to an undo of a mark that another has replaced since. */
+export function newerMark(marked: MarkKind): Promise<Response> {
+  return marksAnswer(409, { detail: NEWER[marked], marked })
 }
 
 /** The answer to a mark taken back. */

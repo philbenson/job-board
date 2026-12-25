@@ -6,6 +6,8 @@ import type { Mark } from '../api/marks.ts'
 import {
   marksAnswer,
   markWith,
+  NEWER,
+  newerMark,
   standingAnswer,
   undoneAnswer,
   undoRefused,
@@ -27,11 +29,13 @@ const SESSION_TOKEN = 'header.payload.signature'
 
 const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
+const CHANGED_SINCE =
+  'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
   'No leads to show. Leads appear once your model key and at least one target title are saved and scoring next runs, and leave when you say you applied or pass. Only postings that match your titles and places are scored; if no new ones appear, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
-  'Each lead was rated against your profile as it was when the lead was scored. A change to your profile applies to postings rated after it.'
+  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =
@@ -60,6 +64,7 @@ const PLATFORM_LEAD = {
   quick_apply: false,
   has_brief: false,
   has_resume: false,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -86,6 +91,7 @@ const STAFF_ENGINEER = {
   quick_apply: null,
   has_brief: false,
   has_resume: false,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -189,6 +195,52 @@ describe('LeadsPanel', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${SESSION_TOKEN}`,
     )
+  })
+
+  it('says of a lead whose posting changed after it was rated that the rating is from before, and only of that one', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, changed_since_rated: true }, STAFF_ENGINEER))
+
+    render(<LeadsPanel />)
+
+    const [changed, other] = await shownLeads()
+    expect(changed).toHaveTextContent(CHANGED_SINCE)
+    expect(other).not.toHaveTextContent(CHANGED_SINCE)
+  })
+
+  describe('while the service works out a long list', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows the leads that come after eight seconds', async () => {
+      service(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(leads(PLATFORM_LEAD)), 8_000)
+          }),
+      )
+      render(<LeadsPanel />)
+
+      await act(() => vi.advanceTimersByTimeAsync(8_000))
+
+      expect(screen.getByRole('link', { name: 'Platform Lead' })).toBeInTheDocument()
+      expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
+    })
+
+    it('says after 15 seconds without an answer that they could not be loaded', async () => {
+      service(() => new Promise(() => {}))
+      render(<LeadsPanel />)
+
+      await act(() => vi.advanceTimersByTimeAsync(14_999))
+      expect(screen.getByRole('status')).toHaveTextContent(LOADING)
+
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText(NOT_LOADED)).toBeInTheDocument()
+    })
   })
 
   it('shows each lead as text: a link to the posting, the company and location, the score, the reason and the dates', async () => {
@@ -704,6 +756,10 @@ const WHY = { name: 'Why pass? (optional)' }
   const marked = (fields: Partial<Mark> = {}) =>
     marksAnswer(200, markWith({ lead: PLATFORM_LEAD, ...fields }))
 
+  // The address of an undo of the mark on a posting, which says when that was made.
+  const undoUrl = (postingId: number, markedAt = markWith().marked_at) =>
+    `/api/marks/${postingId}?marked_at=${encodeURIComponent(markedAt)}`
+
   const button = (name: string) => screen.getByRole('button', { name })
 
   beforeEach(() => {
@@ -801,7 +857,7 @@ const WHY = { name: 'Why pass? (optional)' }
     await user.click(button(`Undo applying to ${ON_PLATFORM}`))
     await settle()
 
-    expect(asked[1]).toEqual({ method: 'DELETE', url: '/api/marks/31', body: null })
+    expect(asked[1]).toEqual({ method: 'DELETE', url: undoUrl(31), body: null })
     expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
     expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
@@ -1045,8 +1101,60 @@ const WHY = { name: 'Why pass? (optional)' }
 
     await user.click(undo)
     await settle()
-    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: `/api/marks/${mark.posting_id}` })
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: undoUrl(mark.posting_id, mark.marked_at) })
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  })
+
+  it('shows the newer mark in place of the one an undo named, and says why nothing was undone', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const newer = { kind: 'passed', marked_at: '2026-12-20T12:00:00Z' } as const
+    const { asked } = marksService(
+      () => marked(),
+      () => newerMark('passed'),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, ...newer }) }),
+      undoneAnswer,
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(PASSED)
+    expect(first).not.toHaveTextContent(APPLIED)
+    expect(first).toHaveTextContent(NEWER.passed)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    const undo = button(`Undo passing on ${ON_PLATFORM}`)
+    expect(undo).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
+
+    await user.click(undo)
+    await settle()
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: undoUrl(7, newer.marked_at) })
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  })
+
+  it('is undone when the newer mark an undo met has gone too', async () => {
+    const user = userEvent.setup()
+    marksService(
+      () => marked(),
+      () => newerMark('passed'),
+      () => standingAnswer(),
+    )
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
   })
 
   it.each([

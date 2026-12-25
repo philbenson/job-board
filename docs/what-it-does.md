@@ -129,6 +129,8 @@ Scoring is a command that a schedule starts, so new leads appear after a run, no
 
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city.
 
+**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person marked is then a lead again, or is scored again, and a copy of one that they starred has no star.
+
 ## The leads and their order
 
 A lead is an open posting that was scored for the person and that they have not marked. The list shows each with its score, its fit, its total out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
@@ -160,9 +162,9 @@ A star counts for the job, so it stays when the lead shown is another board's co
 
 A person says that they applied to a lead, or passes on it, with or without a reason.
 
-- The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it.
+- The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
 - What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting.
-- Undoing a mark makes a job that is still open a lead again.
+- Undoing a mark makes a job that is still open a lead again. The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
 A reason for passing changes no score. The interviewer reads it, at the start of an interview.
 

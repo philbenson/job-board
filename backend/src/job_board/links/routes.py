@@ -62,9 +62,9 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
     "not-a-job-address": (
         422,
         "That is not the address of one job on Greenhouse, Lever or Ashby. Open the job there "
-        "and paste its whole address, such as "
-        "https://job-boards.greenhouse.io/company/jobs/1234567. If it is one already, its "
-        "board's name may be one this app cannot read yet.",
+        "and paste its whole address, which starts with https://, such as "
+        "https://job-boards.greenhouse.io/company/jobs/1234567. If you did, its board's name may "
+        "be one this app cannot read yet.",
     ),
     "too-many-links": (
         409,

@@ -10,12 +10,13 @@ after it was marked so that it reads like another marked one. Each is then
 listed and taken back on its own, and the job returns once both are gone.
 """
 
+from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import marks_of_job
+from job_board.duplicates import mark_to_answer_with, marks_of_job
 from job_board.leads import lead_now
 from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
 
@@ -28,6 +29,14 @@ class MarkedOtherwise(Exception):
     def __init__(self, kind: MarkKind) -> None:
         super().__init__(kind)
         self.kind: MarkKind = kind
+
+
+class MarkedSince(Exception):
+    """The mark there is not the one the undo named, but one made since, so nothing was changed."""
+
+    def __init__(self, kind: MarkKind) -> None:
+        super().__init__(kind)
+        self.kind: MarkKind = kind  # of the mark there now
 
 
 class WouldLoseUpdates(Exception):
@@ -52,16 +61,12 @@ async def take_turn(session: AsyncSession, person_id: int) -> None:
 
 
 async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) -> LeadMark | None:
-    """The person's mark on this posting's job, whichever board's posting they made it on.
-
-    Where two cover the job, the one on this posting, which is the one its undo
-    takes back; or else the first made.
-    """
+    """The person's mark on this posting's job, whichever board's posting they made it on."""
     found: LeadMark | None = await session.scalar(
         select(LeadMark)
         .join(Posting, Posting.id == posting_id)
         .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
-        .order_by((LeadMark.posting_id == posting_id).desc(), LeadMark.id)
+        .order_by(*mark_to_answer_with(posting_id))
         .limit(1)
     )
     return found
@@ -81,7 +86,7 @@ async def mark_lead(
     there = await mark_on_job(session, person_id, posting_id)
     if there is not None:
         if there.kind != kind:
-            raise MarkedOtherwise("applied" if there.kind == "applied" else "passed")
+            raise MarkedOtherwise(_kind(there))
         there.reason = reason or there.reason
         await session.commit()
         return there
@@ -100,8 +105,22 @@ async def mark_lead(
     return mark
 
 
-async def take_back(session: AsyncSession, person_id: int, posting_id: int, losing: int) -> bool:
+def _kind(mark: LeadMark) -> MarkKind:
+    return "applied" if mark.kind == "applied" else "passed"
+
+
+async def take_back(
+    session: AsyncSession,
+    person_id: int,
+    posting_id: int,
+    losing: int,
+    marked_at: datetime | None = None,
+) -> bool:
     """Remove the person's mark on this posting; False when there is none. Commits.
+
+    ``marked_at`` is when the mark they were shown was made, and it stays when
+    it is another. No two on one posting are made at one moment: the first is
+    taken back before the second is made. Without it, whichever is there goes.
 
     Its updates go with it, so it stays, and all of them, when there are more
     than ``losing``, how many the person was told of. Only the number is
@@ -110,17 +129,22 @@ async def take_back(session: AsyncSession, person_id: int, posting_id: int, losi
     """
     await take_turn(session, person_id)
     mark = await session.scalar(
-        select(LeadMark.id).where(
-            LeadMark.person_id == person_id, LeadMark.posting_id == posting_id
-        )
+        select(LeadMark).where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
     )
     if mark is None:
         return False
+    # The database answers in its session's zone, and in an hour that its clocks
+    # repeat, Python calls no time equal to one written another way. The page's
+    # has an offset and no such hour, and putting one of the year 1 in UTC can fail.
+    if marked_at is not None and mark.marked_at.astimezone(UTC) != marked_at:
+        raise MarkedSince(_kind(mark))
     updates = await session.scalar(
-        select(func.count()).select_from(ApplicationUpdate).where(ApplicationUpdate.mark_id == mark)
+        select(func.count())
+        .select_from(ApplicationUpdate)
+        .where(ApplicationUpdate.mark_id == mark.id)
     )
     if updates is not None and updates > losing:
         raise WouldLoseUpdates(updates)
-    await session.execute(delete(LeadMark).where(LeadMark.id == mark))
+    await session.execute(delete(LeadMark).where(LeadMark.id == mark.id))
     await session.commit()
     return True

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
+from job_board.marks import updates
 from job_board.marks.routes import LARGEST_ID, NO_SUCH_MARK, PostingId
 from job_board.marks.updates import (
     MAX_UPDATES,
@@ -24,9 +25,6 @@ from job_board.marks.updates import (
     TooManyUpdates,
     Update,
     UpdateToWrite,
-    add_update,
-    correct_update,
-    remove_update,
 )
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
@@ -64,7 +62,7 @@ def _answering_not_found() -> Iterator[None]:
         409: {"model": Refused, "description": "The application holds all the updates it can"},
     },
 )
-async def add(
+async def add_update(
     posting_id: PostingId,
     to_write: UpdateToWrite,
     person: Annotated[Person, Depends(current_person)],
@@ -73,13 +71,13 @@ async def add(
     """Add an update to the person's application for this posting."""
     with _answering_not_found():
         try:
-            return await add_update(session, person.id, posting_id, to_write)
+            return await updates.add_update(session, person.id, posting_id, to_write)
         except TooManyUpdates:
             raise HTTPException(status.HTTP_409_CONFLICT, TOO_MANY) from None
 
 
 @router.put("/{update_id}", responses={**SIGN_IN_REQUIRED, **NOT_THERE})
-async def correct(
+async def correct_update(
     posting_id: PostingId,
     update_id: UpdateId,
     to_write: UpdateToWrite,
@@ -88,7 +86,7 @@ async def correct(
 ) -> Update:
     """Replace what one update says: its day, its stage and its note."""
     with _answering_not_found():
-        return await correct_update(session, person.id, posting_id, update_id, to_write)
+        return await updates.correct_update(session, person.id, posting_id, update_id, to_write)
 
 
 @router.delete(
@@ -96,7 +94,7 @@ async def correct(
     status_code=status.HTTP_204_NO_CONTENT,
     responses={**SIGN_IN_REQUIRED, **NOT_THERE},
 )
-async def remove(
+async def remove_update(
     posting_id: PostingId,
     update_id: UpdateId,
     person: Annotated[Person, Depends(current_person)],
@@ -104,5 +102,5 @@ async def remove(
 ) -> Response:
     """Remove one update from the person's application for this posting."""
     with _answering_not_found():
-        await remove_update(session, person.id, posting_id, update_id)
+        await updates.remove_update(session, person.id, posting_id, update_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -13,13 +13,17 @@ from typing import NamedTuple
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.orm import aliased
 
 from job_board.database import make_sessionmaker
 from job_board.duplicates import (
+    SLACK,
     asked_for_first,
     one_board_each,
+    rating_read,
     shown_among,
     still_to_be_rated,
+    twins,
 )
 from job_board.lead_rank import lead_rank
 from job_board.lead_search import LeadSearch
@@ -140,6 +144,25 @@ class Jobs:
         given = select(Posting.id).where(Posting.id.in_(postings))
         async with self.engine.connect() as connection:
             return list(await connection.scalars(select(shown_among(given).c.posting_id)))
+
+    async def are_twins(self, one: int, other: int) -> bool:
+        """Whether two postings are one job on two boards, whichever is asked about first."""
+        this, that = aliased(Posting), aliased(Posting)
+        answers = (
+            select(twins(this, that), twins(that, this))
+            .join(that, that.id == other)
+            .where(this.id == one)
+        )
+        async with self.engine.connect() as connection:
+            [(there, back)] = (await connection.execute(answers)).all()
+        assert there == back
+        return bool(there)
+
+    async def reads_a_rating(self, person: int, posting: int) -> bool:
+        """Whether a posting has a rating of the person's to read, its own or a twin's."""
+        read = select(rating_read(Posting, person)).where(Posting.id == posting)
+        async with self.engine.connect() as connection:
+            return await connection.scalar(read) is not None
 
     async def leads(self, person: int) -> list[tuple[int, int]]:
         """Each lead's posting and score, best first."""
@@ -348,6 +371,61 @@ async def test_a_job_that_comes_back_past_two_days_later_is_another_opening(jobs
 
     assert await jobs.to_rate(person) == [after]
     assert await jobs.leads(person) == []
+
+
+CLOSED = START + timedelta(days=9)
+
+
+@pytest.mark.parametrize(
+    ("rated_on", "closed", "open_on", "seen", "one_job"),
+    [
+        (SECOND, CLOSED, FIRST, START, True),
+        (SECOND, CLOSED, FIRST, START - timedelta(days=90), True),
+        (SECOND, CLOSED, FIRST, CLOSED + SLACK, True),
+        (SECOND, CLOSED, FIRST, CLOSED + SLACK + A_MOMENT, False),
+        (SECOND, CLOSED, ("greenhouse", "harbour"), START, True),
+        (SECOND, CLOSED, ("lever", "ottermere"), START, True),
+        (SECOND, CLOSED, SECOND, START, False),
+        (SECOND, None, FIRST, START + timedelta(days=90), True),
+        (SECOND, None, FIRST, START - timedelta(days=90), True),
+        (SECOND, None, SECOND, START, False),
+    ],
+    ids=[
+        "seen while the rated one was open",
+        "seen long before the rated one",
+        "seen two days after the rated one closed",
+        "seen a moment past that",
+        "another board of the same source",
+        "a board of the same name on another source",
+        "the same board",
+        "both open, the rated one far older",
+        "both open, the rated one far newer",
+        "both open on one board",
+    ],
+)
+async def test_one_rule_says_what_is_rated_what_is_shown_and_whose_rating_is_read(
+    jobs: Jobs,
+    rated_on: tuple[str, str],
+    closed: datetime | None,
+    open_on: tuple[str, str],
+    seen: datetime,
+    one_job: bool,
+) -> None:
+    person = await jobs.person()
+    # Stale beside the other when it is open, so the lead is the other where that reads a rating.
+    long_ago = START - timedelta(days=100)
+    rated = await jobs.posting(rated_on, company="Ottermere", last_seen=long_ago)
+    await jobs.rate(person, rated, 4)
+    if closed is not None:
+        await jobs.close(rated, at=closed)
+    unrated = await jobs.posting(open_on, company="Ottermere", seen=seen)
+
+    assert await jobs.are_twins(unrated, rated) is one_job
+    assert await jobs.reads_a_rating(person, unrated) is one_job
+    left = [row.posting_id for row in await jobs.still_to_rate(person)]
+    assert left == ([] if one_job else [unrated])
+    shown = [unrated] if one_job else [] if closed else [rated]
+    assert await jobs.leads(person) == [(posting, 4) for posting in shown]
 
 
 async def test_an_answer_nobody_could_read_leaves_a_twin_to_be_rated(jobs: Jobs) -> None:

@@ -41,7 +41,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
+from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
@@ -83,7 +83,7 @@ class Lead(BaseModel):
 
     posting_id: int
     title: str
-    company: str  # the posting's company, or its board's token when the source names none
+    company: str  # the posting's company, or its board's name when the source names none
     location: str | None
     url: str
     source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
@@ -127,6 +127,15 @@ class ListedLead(Lead):
     has_resume: bool = Field(
         description="Whether the person has a resume tailored for it, or one is being written."
     )
+    changed_since_rated: bool = Field(
+        description=(
+            "Whether the job board dates a change of this posting later than the rating, which "
+            "was then made from what it said before. The change may be one that no reader would "
+            "notice. False says nothing of a job from any source but Greenhouse, which alone "
+            "gives such a date, nor of a posting listed after its rating, which was then made "
+            "from another posting of the job."
+        )
+    )
 
 
 class Leads(BaseModel):
@@ -168,6 +177,25 @@ def is_starred(person_id: int) -> ColumnElement[bool]:
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
 
 
+def _changed_since_rated() -> ColumnElement[bool]:
+    """Whether the posting's own date of change is later than its rating.
+
+    A change that its board made between the fetcher's last reading and the
+    rating is missed: the rating read the older text, and is the later of the two.
+
+    A posting listed after its rating reads one made from another board's. Its
+    date is then no change since, so nothing is said of it, even of a change
+    that it has later.
+    """
+    return func.coalesce(
+        and_(
+            Posting.first_seen_at <= Score.scored_at,
+            Posting.source_updated_at > Score.scored_at,
+        ),
+        False,
+    )
+
+
 def leads_statement(
     person_id: int,
     rank: ColumnElement[Decimal],
@@ -195,6 +223,7 @@ def leads_statement(
             PostingForm.quick_apply.label("quick_apply"),
             has_brief(person_id).label("has_brief"),
             has_resume(person_id).label("has_resume"),
+            _changed_since_rated().label("changed_since_rated"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )

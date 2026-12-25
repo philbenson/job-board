@@ -7,7 +7,7 @@ them:
 - ``open``: the posting is listed on its board, with its details.
 - ``closed``: a reading since the paste no longer lists it, with its details.
 - ``not_listed``: a reading since the paste, and the board never had it.
-- ``unreadable``: every attempt at the board since the paste has failed.
+- ``not_reached``: every attempt at the board since the paste has failed.
 - ``waiting``: the board has not been tried since the paste.
 
 Only readings since the paste count against a link. A posting closed earlier
@@ -27,13 +27,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.duplicates import marks_of_job, rating_read
+from job_board.duplicates import mark_to_answer_with, marks_of_job, rating_read
 from job_board.links.addresses import Source
 from job_board.links.postings import NAMED_BY_LINK
 from job_board.marks.saving import MarkKind
 from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
 
-LinkState = Literal["waiting", "open", "closed", "not_listed", "unreadable"]
+LinkState = Literal["waiting", "open", "closed", "not_listed", "not_reached"]
 # "scored" when the posting has a rating, or reads the one its twin on another board
 # has. "unreadable" when the answer about this posting could not be used: it is never
 # asked about again, though a twin still can be.
@@ -88,7 +88,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (and_(Posting.id.is_not(None), Posting.closed_at.is_(None)), "open"),
         (and_(read_since.exists(), Posting.id.is_not(None)), "closed"),
         (read_since.exists(), "not_listed"),
-        (tried_since.exists(), "unreadable"),
+        (tried_since.exists(), "not_reached"),
         else_="waiting",
     )
     # The answer about the posting itself, which may have been unreadable, and the
@@ -101,7 +101,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     marked = (
         select(LeadMark.kind)
         .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
-        .order_by(LeadMark.id)
+        .order_by(*mark_to_answer_with(Posting.id))
         .limit(1)
         .correlate(Posting)
         .scalar_subquery()
