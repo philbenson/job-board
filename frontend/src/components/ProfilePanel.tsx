@@ -19,7 +19,8 @@ type Loading =
   | { kind: 'failed'; why: NoAnswer }
   | { kind: 'loaded'; profile: ProfileBody }
 
-const NOT_REFRESHED = 'Could not load the interviewer’s latest saves. Reload the page to see them.'
+const NOT_REFRESHED =
+  'Could not load the interviewer’s latest saves. Reload the page to see them; that loses anything not yet saved on the page.'
 
 /**
  * The signed-in person's profile: loads it once on mount, then shows each

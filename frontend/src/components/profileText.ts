@@ -10,6 +10,19 @@ const ALSO_WHITESPACE = new Set(['\u001C', '\u001D', '\u001E', '\u001F', '\u0085
 // the rest of the text shows.
 const DIRECTION_CONTROL = /^[\u202A-\u202E\u2066-\u2069]$/u
 
+// The flags of England, Scotland and Wales are a black flag, then the region's
+// code in tag characters and one that ends it. Tags are format characters,
+// and the only ones that change what stands before them.
+const BLACK_FLAG = '\u{1F3F4}'
+const REGION_IN_TAGS = /^[\u{E0020}-\u{E007E}]+\u{E007F}/u
+
+// A character that is not drawn as nothing: none of the white space, of the
+// characters that Unicode has a program ignore, some of which it calls a letter, nor
+// the blank braille pattern. The backend refuses marks alone too, which the page
+// sends on: a browser may know a mark that the backend's Unicode does not have yet,
+// and takes.
+const SHOWS_SOMETHING = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u
+
 function trimsAway(character: string): boolean {
   return (
     ALSO_WHITESPACE.has(character) ||
@@ -19,10 +32,14 @@ function trimsAway(character: string): boolean {
 
 /**
  * The text as the backend stores it: trimmed of whitespace and invisible
- * format characters at both ends, then composed (NFC), so a letter and its
- * accent count as one character.
+ * format characters at both ends, but with a flag spelled in tags whole, then
+ * composed (NFC), so a letter and its accent count as one character. Empty for
+ * one drawn as nothing, which the backend refuses as blank.
  */
 export function composed(text: string): string {
+  if (!SHOWS_SOMETHING.test(text)) {
+    return ''
+  }
   const characters = [...text]
   let start = 0
   let end = characters.length
@@ -32,7 +49,11 @@ export function composed(text: string): string {
   while (end > start && trimsAway(characters[end - 1])) {
     end -= 1
   }
-  return characters.slice(start, end).join('').normalize('NFC')
+  const kept = characters.slice(start, end).join('')
+  const region = kept.endsWith(BLACK_FLAG)
+    ? REGION_IN_TAGS.exec(characters.slice(end).join(''))
+    : null
+  return `${kept}${region?.[0] ?? ''}`.normalize('NFC')
 }
 
 /** The length the backend counts: code points, not UTF-16 units. */
@@ -50,17 +71,22 @@ export function repeatKey(text: string): string {
   return text.normalize('NFC').toLowerCase()
 }
 
+// Digits alone, or with commas that group them in thousands.
+const WHOLE_NUMBER = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/
+
 /**
- * The whole number typed, with any commas dropped; null when it is blank, not
- * a whole number, or outside the range. The backend refuses one outside it
- * too, but in its library's words; checking here lets the page say the range.
+ * The whole number typed; null when it is blank, not a whole number, or outside
+ * the range. A comma is dropped only where it groups thousands: in many places
+ * "3,5" is three and a half, which must not be stored as 35. The backend refuses
+ * a number outside the range too, but in its library's words; checking here lets
+ * the page say the range.
  */
 export function wholeNumberFrom(typed: string, least: number, most: number): number | null {
-  const digits = typed.trim().replaceAll(',', '')
-  if (!/^\d+$/.test(digits)) {
+  const trimmed = typed.trim()
+  if (!WHOLE_NUMBER.test(trimmed)) {
     return null
   }
-  const number = Number(digits)
+  const number = Number(trimmed.replaceAll(',', ''))
   return number >= least && number <= most ? number : null
 }
 

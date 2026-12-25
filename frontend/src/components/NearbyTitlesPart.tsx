@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StoredSection } from '../api/profile.ts'
+import { holdsShown, type StoredSection } from '../api/profile.ts'
 import { YesNoField } from './ProfileFields.tsx'
 import { MAX_NEARBY_TITLES, MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { ProfilePart } from './ProfilePart.tsx'
@@ -27,11 +27,19 @@ export function NearbyTitlesPart({
     'Could not save your nearby titles; your changes are still here',
     reads,
     show,
+    shows,
   )
 
-  function show(section: TitleRange): void {
-    setTitles(section.nearby_titles)
-    setLowerOk(section.lower_level_ok)
+  function show(section: TitleRange | null): void {
+    setTitles(section?.nearby_titles ?? [])
+    setLowerOk(section?.lower_level_ok ?? false)
+  }
+
+  function shows(section: TitleRange | null): boolean {
+    return holdsShown(section ?? { nearby_titles: [], lower_level_ok: false }, {
+      nearby_titles: titles,
+      lower_level_ok: lowerOk,
+    })
   }
 
   return (

@@ -17,7 +17,9 @@ Once a person is signed in, the page says whether the service recognised them. B
 - **Filtered out.** It holds the words they rule out of a job title and shows what a change to them would drop or let back before it is saved. Under those it lists the open postings that were left out before scoring, each with why, and says what would let each kind back.
 - **Delete my data.** The page says what goes and what stays, and asks first. From that yes on every other panel is off the page, since any request would make the person's row anew. Once the service says it is done, a message stands in their place until the person starts again.
 
-The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so. The profile is read again in the same way as the page comes back into view.
+The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view.
+
+The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
 
 ## The leads
 

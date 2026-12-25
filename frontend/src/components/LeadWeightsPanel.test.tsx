@@ -2,6 +2,8 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadWeightsBody, Weights, WeightsRefusalBody } from '../api/leadWeights.ts'
+import { announces } from '../test/announcing.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -535,6 +537,36 @@ describe('LeadWeightsPanel', () => {
 
     expect(sentBodies(fetchMock)).toEqual([{ ...OWN, pay: 40 }])
     expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+  })
+
+  it('announces the same refusal again at the next press of Save', async () => {
+    const user = userEvent.setup()
+    service({ reads: [stored(OWN)] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '101')
+    await user.click(save())
+    const line = screen.getByRole('alert')
+    expect(line).toHaveTextContent('The weight for Pay must be a whole number from 0 to 100')
+
+    await announces(line, () => user.click(save()))
+
+    expect(line).toHaveTextContent('The weight for Pay must be a whole number from 0 to 100')
+  })
+
+  it('has the browser ask before the page is left with a weight not saved', async () => {
+    const user = userEvent.setup()
+    service({ reads: [stored(OWN)], saves: [stored({ ...OWN, pay: 40 })] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await type(user, 'Pay', '40')
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(save())
+    await screen.findByText('Weights saved')
+
+    expect(asksBeforeLeaving()).toBe(false)
   })
 
   it('keeps the defaults filled in but not saved as the page comes back into view', async () => {

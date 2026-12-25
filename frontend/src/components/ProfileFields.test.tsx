@@ -64,13 +64,22 @@ describe('ChoiceSet', () => {
 })
 
 describe('the single fields', () => {
-  it('reads a whole number with commas dropped, and nothing else as one', () => {
-    expect(wholeNumberFrom('120,000', 0, 200_000)).toBe(120_000)
-    expect(wholeNumberFrom(' 7 ', 0, 200_000)).toBe(7)
+  it('reads a whole number, its thousands grouped by commas or not, and nothing else as one', () => {
+    expect(wholeNumberFrom('120000', 0, 2_000_000)).toBe(120_000)
+    expect(wholeNumberFrom('120,000', 0, 2_000_000)).toBe(120_000)
+    expect(wholeNumberFrom('1,000,000', 0, 2_000_000)).toBe(1_000_000)
+    expect(wholeNumberFrom(' 7 ', 0, 2_000_000)).toBe(7)
     for (const typed of ['', '  ', '1.5', '-3', '1e5', '12 000', 'ten']) {
-      expect(wholeNumberFrom(typed, 0, 200_000), typed).toBeNull()
+      expect(wholeNumberFrom(typed, 0, 2_000_000), typed).toBeNull()
     }
   })
+
+  it.each(['3,5', '1,5', '120,00', '1200,000', '1,,000', ',7', '40,', ','])(
+    'reads no number from %s, whose comma groups no thousands',
+    (typed) => {
+      expect(wholeNumberFrom(typed, 0, 2_000_000)).toBeNull()
+    },
+  )
 
   it('reads a number at either end of the range asked for, and none outside it', () => {
     expect(wholeNumberFrom('1', 1, 50)).toBe(1)

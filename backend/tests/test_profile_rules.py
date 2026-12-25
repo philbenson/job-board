@@ -38,6 +38,46 @@ def test_a_text_rule_trims_composes_and_takes_its_limit() -> None:
     assert check("é" * 30) == "é" * 30
 
 
+@pytest.mark.parametrize(
+    "unseen",
+    ["\u115f", "\u1160", "\u2800", "\u3164", "\uffa0", "\u20dd"],
+    ids=[
+        "a leading letter filler",
+        "a vowel filler",
+        "a blank braille pattern",
+        "a letter filler",
+        "a half-width filler",
+        "an enclosing circle with nothing in it",
+    ],
+)
+def test_a_text_of_a_character_that_shows_nothing_alone_is_blank(unseen: str) -> None:
+    check = checked_text("a skill", 30)
+
+    assert broken_rule(check, f" {unseen}{unseen} ") == ("skill_blank", "A skill cannot be blank")
+    assert check(f"Py{unseen}thon") == f"Py{unseen}thon"
+
+
+def _flag_of(region: str) -> str:
+    return "\U0001f3f4" + "".join(chr(0xE0000 + ord(letter)) for letter in region) + "\U000e007f"
+
+
+@pytest.mark.parametrize("region", ["gbeng", "gbsct", "gbwls"])
+def test_a_flag_spelled_in_tags_is_kept_whole_at_the_end(region: str) -> None:
+    check = checked_text("a rule", 30)
+    flag = _flag_of(region)
+
+    assert check(f"Jobs in {flag}") == f"Jobs in {flag}"
+    assert check(f"{flag}\u200b ") == flag
+
+
+def test_tags_that_end_no_flag_are_trimmed() -> None:
+    check = checked_text("a rule", 30)
+    tags = _flag_of("gbsct")[1:]
+
+    assert check(f"No nights{tags}") == "No nights"
+    assert check(f"Black flag \U0001f3f4{tags[:-1]}") == "Black flag \U0001f3f4"
+
+
 def test_a_refusal_type_names_the_noun_without_its_article() -> None:
     assert broken_rule(checked_text("a trade-off", 10), "")[0] == "trade_off_blank"
     assert broken_rule(checked_text("a target title", 10), "")[0] == "target_title_blank"
