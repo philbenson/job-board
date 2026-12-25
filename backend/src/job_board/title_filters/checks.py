@@ -17,6 +17,7 @@ from functools import cached_property
 from typing import Literal
 
 from job_board.profiles import Profile
+from job_board.searches.title_spelling import one_spelling
 from job_board.title_filters.languages import known_from, languages_in, names_any
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
@@ -51,6 +52,10 @@ class PostingHead:
     def role_words(self) -> tuple[str, ...]:
         return words(role_part(self.title))
 
+    @cached_property
+    def role_in_one_spelling(self) -> tuple[str, ...]:
+        return one_spelling(role_part(self.title))
+
 
 @dataclass(frozen=True)
 class Seeker:
@@ -73,16 +78,24 @@ type Check = Callable[[PostingHead], Drop | None]
 def by_own_words(seeker: Seeker) -> Check:
     """Drops a title whose role part holds a word or phrase on the person's list.
 
+    "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
     Only the role part, so a team's name after it drops nothing. A posting
     that is one of their target or nearby titles is what they asked for,
     whatever else its role says, and is kept; ``wanted_titles`` says when it is.
     """
-    phrases = [(entry, words(entry)) for entry in seeker.own_words]
+    phrases = [(entry, words(entry), one_spelling(entry)) for entry in seeker.own_words]
     wanted = wanted_titles(seeker.typed_titles)
 
     def check(posting: PostingHead) -> Drop | None:
-        role = posting.role_words
-        found = next((entry for entry, phrase in phrases if contains(role, phrase)), None)
+        role, in_one_spelling = posting.role_words, posting.role_in_one_spelling
+        found = next(
+            (
+                entry
+                for entry, phrase, respelled in phrases
+                if contains(role, phrase) or contains(in_one_spelling, respelled)
+            ),
+            None,
+        )
         if found is None or wanted.names(posting.title):
             return None
         return Drop("word", found)

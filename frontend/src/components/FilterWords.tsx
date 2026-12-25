@@ -270,7 +270,8 @@ export function FilterWords() {
           <p>
             Each is matched as whole words against the part of a title that names the role, up to its
             first comma, colon, semicolon, bracket, dash, bullet, at sign or upright bar; a hyphen
-            inside a word ends nothing. A posting for one of your target or nearby titles is never
+            inside a word ends nothing. A plural and a common short form count as the word itself, so
+            “senior” drops “Sr.” too. A posting for one of your target or nearby titles is never
             dropped by these words.
           </p>
           <UnaddedContext value={unadded}>

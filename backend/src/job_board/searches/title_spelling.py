@@ -1,9 +1,10 @@
 """The words of a title with every spelling of one thing made the same, and which name a level.
 
 Both sides of a comparison go through ``spelled``: what a person typed, and
-what a posting says. A plural is read as one of them, by a rule, so what comes
-out may be no English word: "services" and "service" are both "service", and
-"series" is "sery" on both sides.
+what a posting says. A person's list of words to rule out goes through
+``one_spelling`` instead, which never makes one word another. A plural is read
+as one of them, by a rule, so what comes out may be no English word: "services"
+and "service" are both "service", and "series" is "sery" on both sides.
 
 What this gets wrong: "SDR" is always the sales role, so a firmware engineer for
 software-defined radio is sent to someone who sells.
@@ -48,6 +49,13 @@ _SPELLINGS = {
     "rep": "representative",
     "internship": "intern",
     "post-implementation": "implementation",
+}
+# The spellings that are one word for the same word. The three left out are near
+# enough to look for a job by, and not to drop one by: "go" is often no language.
+_SAME_WORD = {
+    short: whole
+    for short, whole in _SPELLINGS.items()
+    if " " not in whole and short not in {"golang", "internship", "post-implementation"}
 }
 # Words that say something else without their last letter: "Accounts Payable" is
 # no account manager's, and a securities analyst guards nothing.
@@ -99,6 +107,22 @@ def spelled(title: str) -> tuple[str, ...]:
             found.extend(map(_singular, _SPELLINGS.get(word, word).split()))
     if "intern" in found:
         found = [_WHO_WORKS_IN.get(word, word) for word in found]
+    return tuple(found)
+
+
+def one_spelling(text: str) -> tuple[str, ...]:
+    """The text's words, each in one spelling and in the number of one, and none made another.
+
+    "Sr." is "senior" and "Engineers" "engineer". "SDR" stays as it is: whoever
+    rules out "sales" has not said that they rule out what it stands for.
+    """
+    found: list[str] = []
+    for word in map(_singular, words(text)):
+        joined = _PAIRS.get((found[-1], word), " ") if found else " "
+        if " " in joined:
+            found.append(_SAME_WORD.get(word, word))
+        else:
+            found[-1] = joined
     return tuple(found)
 
 

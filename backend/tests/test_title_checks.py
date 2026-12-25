@@ -77,6 +77,42 @@ def invented_day() -> list[tuple[str, dict[str, Drop]]]:
     return day
 
 
+@pytest.mark.parametrize(
+    ("own_word", "title"),
+    [
+        ("senior", "Sr. Backend Engineer"),
+        ("sr", "Senior Backend Engineer"),
+        ("backend engineer", "Backend Engineers"),
+        ("backend engineers", "Back-End Engineer"),
+        ("front end", "Front-End Developer"),
+        ("operations manager", "Ops Mgr"),
+        ("entry-level", "Entry Level Technician"),
+    ],
+)
+def test_a_word_of_their_own_drops_its_other_spellings(own_word: str, title: str) -> None:
+    assert drop(seeker(own_word, lower_level_ok=True), title) == Drop("word", own_word)
+
+
+@pytest.mark.parametrize(
+    ("own_word", "title"),
+    [
+        ("sales", "SDR"),
+        ("president", "VP of Engineering"),
+        ("human", "HR Partner"),
+        ("engineer", "Engineering Manager"),
+        ("new", "News Editor"),
+        ("security", "Securities Analyst"),
+        ("account", "Accounts Payable Clerk"),
+        ("golang", "Grab and Go Attendant"),
+        ("intern", "Internship Coordinator"),
+        ("implementation", "Post-Implementation Consultant"),
+        ("end", "Backend Developer"),
+    ],
+)
+def test_a_word_of_their_own_drops_no_other_word(own_word: str, title: str) -> None:
+    assert drop(seeker(own_word, lower_level_ok=True), title) is None
+
+
 def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
     day = invented_day()
     assert len(day) >= 150
