@@ -485,7 +485,7 @@ describe('ProfilePanel, as parts', () => {
       'Your own rules',
     ])
     expect(
-      screen.getByText('Scoring reads every section except pace, which nothing reads yet.'),
+      screen.getByText('Scoring reads every section except pace.'),
     ).toBeInTheDocument()
   })
 
@@ -632,7 +632,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
   const KEPT_YOURS =
     'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
   const NOT_REFRESHED =
-    "Could not load the interviewer's latest saves. Reload the page to see them."
+    'Could not load the interviewer’s latest saves. Reload the page to see them.'
   const DEAL_BREAKERS = { industries: ['Gambling'], company_sizes: [], no_agencies: true }
 
   beforeEach(() => {

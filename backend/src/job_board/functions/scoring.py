@@ -43,6 +43,11 @@ from job_board.scoring.people import eligible_people
 # The reasons a batch stops that are the person's own key's or that pass by
 # themselves. Any other, one added later included, fails the run, but for a lost
 # connection, which ``_fails_the_run`` judges by how far the batch had got.
+#
+# ``billing-or-country`` is left out on purpose. Google gives one status for a
+# project with no billing, which is the person's, and for a country it does not
+# serve, which is judged by where this function runs and is the operator's. Until
+# the two can be told apart it fails the run, so that the operator hears of the second.
 LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
     {
         "rejected",

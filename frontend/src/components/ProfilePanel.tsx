@@ -19,7 +19,7 @@ type Loading =
   | { kind: 'unavailable' }
   | { kind: 'loaded'; profile: ProfileBody }
 
-const NOT_REFRESHED = "Could not load the interviewer's latest saves. Reload the page to see them."
+const NOT_REFRESHED = 'Could not load the interviewer’s latest saves. Reload the page to see them.'
 
 /**
  * The signed-in person's profile: loads it once on mount, then shows each
@@ -150,7 +150,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       {loading.kind === 'unavailable' && <p role="alert">Could not load your profile. Reload the page to try again.</p>}
       {loading.kind === 'loaded' && (
         <>
-          <p>Scoring reads every section except pace, which nothing reads yet.</p>
+          <p>Scoring reads every section except pace.</p>
           <TargetTitlesPart stored={loading.profile.target_titles} reads={reads} />
           <NearbyTitlesPart stored={loading.profile.title_range} reads={reads} />
           <PlacesPart stored={loading.profile.places} reads={reads} />

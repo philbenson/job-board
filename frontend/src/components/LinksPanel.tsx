@@ -39,7 +39,7 @@ const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
-const NOTHING_PASTED = "Paste the job's address first."
+const NOTHING_PASTED = 'Paste the job’s address first.'
 
 const SOURCE_NAMES: Record<Link['source'], string> = {
   greenhouse: 'Greenhouse',

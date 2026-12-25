@@ -36,12 +36,21 @@ export type ModelKeyRemoval = 'removed' | 'unavailable'
 const MODEL_KEY_URL = '/api/model-key'
 // The answers to a save that carry a sentence for the person.
 const REFUSAL_STATUSES = new Set([422, 429, 503])
-// Why scoring stopped using a key, as the backend names it.
-const KEY_FAILURES: ReadonlySet<string> = new Set<NonNullable<SavedModelKeyBody['failure']>>([
-  'rejected',
-  'not-permitted',
-  'no-credit',
-])
+// Every reason the service keeps on a key for no longer using it, which a key's
+// row is checked against as it is read, and the failure of a run that has ended.
+const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
+  rejected: true,
+  'not-permitted': true,
+  'no-credit': true,
+}
+
+/**
+ * Whether the service keeps this failure on a key, and so whether a run that
+ * ended in it can have had it stop using the key.
+ */
+export function isKeyFailure(failure: string | null): boolean {
+  return failure !== null && Object.hasOwn(KEY_FAILURES, failure)
+}
 
 /**
  * The signed-in person's saved key: "none" for the backend's 404, and
@@ -138,7 +147,7 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
     !Number.isNaN(Date.parse(fields.checked_at)) &&
     typeof fields.usable === 'boolean' &&
     (fields.failure === null ||
-      (typeof fields.failure === 'string' && KEY_FAILURES.has(fields.failure))) &&
+      (typeof fields.failure === 'string' && isKeyFailure(fields.failure))) &&
     (fields.failed_at === null ||
       (typeof fields.failed_at === 'string' && !Number.isNaN(Date.parse(fields.failed_at))))
   )

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilterWordsBody } from '../api/filters.ts'
+import type { FailureCode } from '../api/interview.ts'
 import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { LeadWeightsBody } from '../api/leadWeights.ts'
 import type { Mark } from '../api/marks.ts'
@@ -51,7 +52,7 @@ vi.mock('@clerk/react', () => ({
 }))
 
 const NEEDS_KEY = 'Save a working key above first'
-const NEEDS_TEXT = "Check your resume's text above first"
+const NEEDS_TEXT = 'Check your resume’s text above first'
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 
 const NOTHING_USED: UsageBody = {
@@ -431,7 +432,7 @@ describe('Account', () => {
     const interview = screen.getByRole('region', { name: 'Interview' })
     expect(await within(interview).findByText(NEEDS_TEXT)).toBeVisible()
     const check = await screen.findByRole('region', { name: 'Resume text' })
-    await within(check).findByLabelText("Your resume's text")
+    await within(check).findByLabelText('Your resume’s text')
 
     await user.click(within(check).getByRole('button', { name: 'Save text' }))
 
@@ -611,6 +612,235 @@ describe('Account', () => {
     },
   )
 
+  describe('when a run ends', () => {
+    const CHECKED = 'Anthropic key ending in wxyz, checked Nov 7, 2026'
+    const STOPPED = 'Anthropic key ending in wxyz, stopped working Dec 24, 2026'
+    const KEY = {
+      provider: 'anthropic',
+      last_four: 'wxyz',
+      checked_at: '2026-11-07T12:00:00Z',
+      usable: true,
+      failure: null,
+      failed_at: null,
+    } satisfies SavedModelKeyBody
+    const NO_KEY = new Response(JSON.stringify({ detail: 'no model key saved' }), { status: 404 })
+
+    function keyMarked(failure: NonNullable<SavedModelKeyBody['failure']>): SavedModelKeyBody {
+      return { ...KEY, failure, failed_at: '2026-12-24T15:00:00Z' }
+    }
+
+    /**
+     * The page while one run goes on, which ends in `failure`. By then the service
+     * holds `held`: the key as it was, marked where the failure is one it keeps on
+     * the key, another, or none.
+     */
+    async function pageWithRun(
+      run: Run,
+      failure: FailureCode | null,
+      held: SavedModelKeyBody | null,
+    ) {
+      let keyReads = 0
+      let interviewReads = 0
+      let over = false
+      const ends = () => {
+        over = true
+      }
+      const others: Record<string, () => Promise<Response>> = {
+        'GET /api/model-key': () => {
+          keyReads += 1
+          const now = over ? held : KEY
+          return now === null ? Promise.resolve(NO_KEY.clone()) : json(200, now)
+        },
+        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        ...run.routes(failure, ends),
+      }
+      stubInterviewService(
+        {
+          read: () => {
+            interviewReads += 1
+            if (run.name !== 'a turn of the interview') {
+              return interviewAnswer(200, interviewWith())
+            }
+            if (interviewReads === 1) {
+              return interviewAnswer(200, interviewWith({ status: 'running' }))
+            }
+            ends()
+            return interviewAnswer(
+              200,
+              interviewWith(failure === null ? { status: 'waiting' } : { status: 'failed', failure }),
+            )
+          },
+        },
+        (url, init) => {
+          if (url === MODEL_PROVIDERS_URL) {
+            return providersAnswer()
+          }
+          const reply = others[`${init?.method ?? 'GET'} ${url}`]
+          return reply === undefined ? new Promise<Response>(() => {}) : reply()
+        },
+      )
+      vi.useFakeTimers()
+      clerk.signedIn = true
+      clerk.getToken.mockResolvedValue('header.payload.signature')
+      render(<Account />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      if (run.press !== undefined) {
+        const leads = within(screen.getByRole('region', { name: 'Your leads' }))
+        fireEvent.click(leads.getByRole('button', { name: run.press }))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        fireEvent.click(leads.getByRole('button', { name: /^Write it now/ }))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+      }
+      const key = within(screen.getByRole('region', { name: 'Model key' }))
+      expect(key.getByText(CHECKED)).toBeVisible()
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      expect(over).toBe(true)
+      return { key, keyReads: () => keyReads, interviewReads: () => interviewReads }
+    }
+
+    type Run = {
+      name: string
+      /** The button that opens what is written about the lead, where it is one. */
+      press?: RegExp
+      routes: (
+        failure: FailureCode | null,
+        ends: () => void,
+      ) => Record<string, () => Promise<Response>>
+    }
+
+    const RUNS: Run[] = [
+      {
+        name: 'a question about the leads',
+        routes: (failure, ends) => {
+          let reads = 0
+          return {
+            'GET /api/questions/latest': () => {
+              reads += 1
+              if (reads === 1) {
+                return questionsAnswer(200, questionsWith({ last: runningQuestion() }))
+              }
+              ends()
+              const last = lastQuestionWith(failure === null ? {} : { answer: null, failure })
+              return questionsAnswer(200, questionsWith({ last }))
+            },
+          }
+        },
+      },
+      {
+        name: 'a brief',
+        press: /^Write a brief about/,
+        routes: (failure, ends) => {
+          let reads = 0
+          return {
+            'GET /api/leads/7/brief': () => {
+              reads += 1
+              if (reads === 1) {
+                return briefAnswer(200, briefOfJobWith())
+              }
+              ends()
+              const brief = failure === null ? writtenBriefWith() : null
+              return briefAnswer(200, briefOfJobWith({ brief, last_asked: 12, failure }))
+            },
+            'POST /api/leads/7/brief': () =>
+              briefAnswer(202, briefOfJobWith({ running: true, last_asked: 12 })),
+          }
+        },
+      },
+      {
+        name: 'a tailored resume',
+        press: /^Tailor my resume for/,
+        routes: (failure, ends) => {
+          let reads = 0
+          return {
+            'GET /api/leads/7/resume': () => {
+              reads += 1
+              if (reads === 1) {
+                return resumeAnswer(200, resumeOfJobWith())
+              }
+              ends()
+              const resume = failure === null ? writtenResumeWith() : null
+              return resumeAnswer(200, resumeOfJobWith({ resume, last_asked: 12, failure }))
+            },
+            'POST /api/leads/7/resume': () =>
+              resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 12 })),
+          }
+        },
+      },
+      { name: 'a turn of the interview', routes: () => ({}) },
+    ]
+
+    it.each(RUNS)('says that the key stopped working once $name failed on it', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'rejected', keyMarked('rejected'))
+
+      expect(
+        key.getByText('Anthropic stopped accepting this key. Save a new one to keep scoring.'),
+      ).toBeVisible()
+      expect(key.getByText(STOPPED)).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+    })
+
+    it.each(RUNS)('has the interview read again what it is missing once $name failed on the key', async (run) => {
+      const { interviewReads } = await pageWithRun(run, 'no-credit', keyMarked('no-credit'))
+
+      expect(interviewReads()).toBe(run.name === 'a turn of the interview' ? 3 : 2)
+    })
+
+    // The service ends a run so when it finds, before a request, that the key the
+    // run was started on is refused, replaced or removed.
+    it.each(RUNS)('says that the key stopped working once $name ended on one refused elsewhere', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'key-gone', keyMarked('rejected'))
+
+      expect(key.getByText(STOPPED)).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+    })
+
+    it.each(RUNS)('names the key that took the place of the one $name was asked on', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'key-gone', {
+        ...KEY,
+        provider: 'google',
+        last_four: 'efgh',
+      })
+
+      expect(key.getByText('Google key ending in efgh, checked Nov 7, 2026')).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+    })
+
+    it.each(RUNS)('says that no key is saved once $name ended on one removed elsewhere', async (run) => {
+      const { key, keyReads, interviewReads } = await pageWithRun(run, 'key-gone', null)
+
+      expect(key.getByText('No key saved')).toBeVisible()
+      expect(key.queryByText(CHECKED)).toBeNull()
+      expect(keyReads()).toBe(2)
+      expect(interviewReads()).toBe(run.name === 'a turn of the interview' ? 3 : 2)
+    })
+
+    it.each(RUNS)('leaves the key as it was read when $name ended for another reason', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, 'rate-limited', KEY)
+
+      expect(key.getByText(CHECKED)).toBeVisible()
+      expect(keyReads()).toBe(1)
+    })
+
+    it.each(RUNS)('leaves the key as it was read when $name ended well', async (run) => {
+      const { key, keyReads } = await pageWithRun(run, null, KEY)
+
+      expect(key.getByText(CHECKED)).toBeVisible()
+      expect(keyReads()).toBe(1)
+    })
+
+    it('says that the key is fine, and tells the interview nothing, when the service left it so', async () => {
+      const [question] = RUNS
+      const { key, keyReads, interviewReads } = await pageWithRun(question!, 'no-credit', KEY)
+
+      expect(key.getByText(CHECKED)).toBeVisible()
+      expect(keyReads()).toBe(2)
+      expect(interviewReads()).toBe(1)
+    })
+  })
+
   it('keeps what is typed over a tailored resume when its job is shown in the other list', async () => {
     vi.useFakeTimers()
     clerk.signedIn = true
@@ -762,7 +992,7 @@ describe('Account', () => {
         .toSorted()
     stubFullPage()
     const { unmount } = render(<Account />)
-    await screen.findByLabelText("Your resume's text")
+    await screen.findByLabelText('Your resume’s text')
     expect(names()).toEqual([...new Set(names())])
     unmount()
 
@@ -800,7 +1030,7 @@ describe('Account', () => {
     const service = stubDeletion()
     render(<Account />)
     await act(() => vi.advanceTimersByTimeAsync(0))
-    expect(screen.getByLabelText("Your resume's text")).toBeInTheDocument()
+    expect(screen.getByLabelText('Your resume’s text')).toBeInTheDocument()
     // A change whose answer never comes has the page ask how the lead stands.
     fireEvent.click(screen.getByRole('button', { name: /^Star Platform Lead/ }))
     await act(() => vi.advanceTimersByTimeAsync(0))

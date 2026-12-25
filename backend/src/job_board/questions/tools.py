@@ -299,8 +299,9 @@ _TOOLS = (
     _Tool(
         "read_profile",
         "Read the person's job-search profile: the titles, places, pay, skills, gaps, "
-        "deal-breakers, companies, pace and rules of their own that leads are rated against. "
-        "Their resume is not in it.",
+        "deal-breakers, companies and rules of their own that leads are rated against, and the "
+        "pace they would like, which is kept and not used yet: it changes no rating, and starts "
+        "no brief. Their resume is not in it.",
         ReadProfile,
         _read_profile,
     ),

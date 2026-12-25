@@ -15,7 +15,7 @@ import { timeOf } from './timeOf.ts'
 
 const NOT_SET_UP = 'Resume storage is not set up on this service yet'
 const STORAGE_DOWN = 'Could not reach resume storage; try again later'
-const SAVING = "Saving your resume's text…"
+const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
@@ -27,7 +27,7 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
   cut: 'Your resume is longer than 15,000 characters or 50 pages, so only its start is here. Check it and save.',
   none_found:
     'No text could be read from your resume; it may be a scanned image. Type or paste its text here and save it.',
-  failed: "Your resume's text could not be read. Type or paste its text here and save it.",
+  failed: 'Your resume’s text could not be read. Type or paste its text here and save it.',
   none: 'This resume was uploaded before its text was read. Upload it again to read its text, or type or paste it here and save it.',
 }
 
@@ -74,7 +74,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
         return
       }
       if (typeof read === 'string') {
-        setAlerted(failure(read, "Could not load your resume's text"))
+        setAlerted(failure(read, 'Could not load your resume’s text'))
         return
       }
       setHeld(read.resumeText)
@@ -125,7 +125,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
         saved === 'replaced'
           ? REPLACED
           : typeof saved === 'string'
-            ? failure(saved, "Could not save your resume's text")
+            ? failure(saved, 'Could not save your resume’s text')
             : saved.message,
       )
       return
@@ -144,7 +144,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
       {held?.checkedAt != null && <p>{`You checked this text on ${timeOf(held.checkedAt)}.`}</p>}
       {held !== null && (
         <>
-          <label htmlFor={boxId}>Your resume's text</label>
+          <label htmlFor={boxId}>Your resume’s text</label>
           <textarea
             id={boxId}
             value={text}

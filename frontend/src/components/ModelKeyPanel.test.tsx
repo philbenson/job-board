@@ -245,7 +245,7 @@ describe('ModelKeyPanel', () => {
     ],
     [
       'no-credit',
-      "This key's account has run out of credit. Add credit, then save the key again to keep scoring.",
+      'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
     ],
   ] as const)(
     'says above the saved key why scoring stopped when the key is %s',
@@ -1012,6 +1012,236 @@ describe('ModelKeyPanel', () => {
     expect(guide()).toBe(steps)
     expect(guide()).toHaveAttribute('open')
     expect(link).toHaveFocus()
+  })
+
+  describe('when a run has failed on the key', () => {
+    const FAILED = {
+      ...SAVED,
+      failure: 'rejected',
+      failed_at: '2026-11-09T12:00:00Z',
+    } satisfies SavedModelKeyBody
+
+    /** The panel with a working key on it, whose next reading answers as `next` says. */
+    async function shown(next: Reply, replies: Omit<KeyReplies, 'get'> = {}) {
+      let reads = 0
+      const keyRoute = service({
+        ...replies,
+        get: () => {
+          reads += 1
+          return reads === 1 ? answer(200, SAVED) : next()
+        },
+      })
+      const told = {
+        onChange: vi.fn<() => void>(),
+        onProvider: vi.fn<(provider: ModelProvider | null) => void>(),
+      }
+      const { rerender } = render(<ModelKeyPanel failures={0} {...told} />)
+      await screen.findByText(SAVED_LINE)
+      const fails = (failures = 1) => {
+        rerender(<ModelKeyPanel failures={failures} {...told} />)
+      }
+      return { keyRoute, ...told, fails }
+    }
+
+    it('keeps the key being typed, whose it is, and focus on it', async () => {
+      const { onChange, fails } = await shown(() => answer(200, FAILED))
+      const user = userEvent.setup()
+      await user.click(button('Replace key'))
+      await user.click(choice('OpenAI'))
+      await user.type(keyInput('OpenAI'), 'sk-half-typed')
+
+      fails()
+
+      expect(await screen.findByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(choice('OpenAI')).toBeChecked()
+      expect(keyInput('OpenAI')).toHaveValue('sk-half-typed')
+      expect(keyInput('OpenAI')).toHaveFocus()
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the company chosen while the reading is out', async () => {
+      const again = later()
+      const { fails } = await shown(again.reply)
+      const user = userEvent.setup()
+      fails()
+      await user.click(button('Replace key'))
+      await user.click(choice('OpenAI'))
+
+      again.give(await answer(200, FAILED))
+
+      expect(await screen.findByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(choice('OpenAI')).toBeChecked()
+    })
+
+    it.each(['Replace key', 'Remove key'])('leaves focus on %s', async (name) => {
+      const { fails } = await shown(() => answer(200, FAILED))
+      const focused = button(name)
+      focused.focus()
+
+      fails()
+
+      expect(await screen.findByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(focused).toHaveFocus()
+    })
+
+    it.each([true, false])('leaves the steps to a key as they were, open: %s', async (open) => {
+      const { fails } = await shown(() => answer(200, FAILED))
+      if (open) {
+        await userEvent.setup().click(guideLine())
+      }
+      const steps = guide()
+
+      fails()
+
+      expect(await screen.findByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(guide()).toBe(steps)
+      expect(guide().hasAttribute('open')).toBe(open)
+    })
+
+    it.each<[string, Reply]>([
+      ['does not come', () => Promise.reject(new TypeError('no network'))],
+      ['is a failure', () => answerText(500, 'down')],
+    ])('leaves the panel as it was when the reading %s', async (_how, next) => {
+      const { keyRoute, onChange, fails } = await shown(next)
+
+      fails()
+
+      await waitFor(() => {
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+      expect(button('Replace key')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it.each(['Replace key', 'Remove key'])(
+      'says that no key is saved when the reading finds none, moving no focus from %s to the form',
+      async (name) => {
+        const { keyRoute, onChange, onProvider, fails } = await shown(() => answer(404, NONE))
+        button(name).focus()
+
+        fails()
+
+        expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
+        expect(screen.queryByText(SAVED_LINE)).toBeNull()
+        expect(keyInput()).not.toHaveFocus()
+        expect(guide()).not.toHaveAttribute('open')
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+        expect(onChange).toHaveBeenCalledTimes(1)
+        expect(onProvider).toHaveBeenLastCalledWith(null)
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      },
+    )
+
+    it('leaves the form as it is when the reading finds no key, and says so once it is cancelled', async () => {
+      const { keyRoute, onChange, fails } = await shown(() => answer(404, NONE))
+      const user = userEvent.setup()
+      await user.click(button('Replace key'))
+      await user.click(choice('OpenAI'))
+      await user.type(keyInput('OpenAI'), 'sk-half-typed')
+
+      fails()
+      await waitFor(() => {
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+      expect(choice('OpenAI')).toBeChecked()
+      expect(keyInput('OpenAI')).toHaveValue('sk-half-typed')
+      expect(keyInput('OpenAI')).toHaveFocus()
+      expect(button('Cancel')).toBeInTheDocument()
+      expect(onChange).not.toHaveBeenCalled()
+
+      await user.click(button('Cancel'))
+
+      expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens the form on the company of the key that the reading found', async () => {
+      const { onProvider, fails } = await shown(() =>
+        answer(200, { ...FAILED, provider: 'openai', last_four: 'efgh' }),
+      )
+
+      fails()
+
+      const stopped = 'OpenAI key ending in efgh, stopped working Nov 9, 2026'
+      expect(await screen.findByText(stopped)).toBeInTheDocument()
+      expect(onProvider).toHaveBeenLastCalledWith(OPENAI)
+      await userEvent.setup().click(button('Replace key'))
+      expect(choice('OpenAI')).toBeChecked()
+      expect(keyInput('OpenAI')).toBeInTheDocument()
+    })
+
+    it('shows the key just saved, not the one that a reading found before it', async () => {
+      const again = later()
+      const check = later()
+      let reads = 0
+      const { fails } = await shown(
+        () => {
+          reads += 1
+          return reads === 1 ? again.reply() : answer(200, NEWLY_SAVED)
+        },
+        { put: check.reply },
+      )
+      const user = userEvent.setup()
+      fails()
+      await user.click(button('Replace key'))
+      await user.type(keyInput(), KEY)
+      await user.click(button('Save key'))
+      check.give(await answer(200, NEWLY_SAVED))
+      expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+
+      await act(async () => {
+        again.give(await answer(200, FAILED))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(STOPPED_LINE)).toBeNull()
+    })
+
+    it('reads the saved key once a new one being checked is refused, and keeps the refusal', async () => {
+      const check = later()
+      const { fails, keyRoute } = await shown(() => answer(200, FAILED), { put: check.reply })
+      const user = userEvent.setup()
+      await user.click(button('Replace key'))
+      await user.type(keyInput(), KEY)
+      await user.click(button('Save key'))
+      fails()
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(callsWith(keyRoute, 'GET')).toHaveLength(1)
+
+      check.give(await answer(422, { detail: REJECTED }))
+
+      expect(await screen.findByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(REJECTED)
+      expect(keyInput()).toHaveValue(KEY)
+      expect(keyInput()).toHaveFocus()
+    })
+
+    it('reads the key once for each failure, and not again when the form opens', async () => {
+      const { keyRoute, fails } = await shown(() => answer(200, FAILED))
+      fails()
+      await screen.findByText(STOPPED_LINE)
+
+      await userEvent.setup().click(button('Replace key'))
+      expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      fails(2)
+
+      await waitFor(() => {
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(3)
+      })
+    })
   })
 
   it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {

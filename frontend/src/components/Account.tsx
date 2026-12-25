@@ -7,7 +7,9 @@ import {
 } from '@clerk/react'
 import { useCallback, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
+import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
+import { isKeyFailure } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { AccountPanel } from './AccountPanel.tsx'
 import { DataDeleted } from './DataDeleted.tsx'
@@ -117,16 +119,17 @@ function SignedIn() {
  * the profile reads itself again for each, so they show beside the
  * conversation; the interviewer's turns, the questions about the leads, and the
  * briefs and resumes written for them, as they end, for what they came to on the
- * person's key to show; and the saves of the weights, for the leads to show in
- * their new order. It counts the marks made among the leads apart from those undone in the lists
- * of marked jobs, so each has the other read again and not itself, and either
- * has the jobs added by link say how they are marked. It holds the job the
- * person wants to ask about, which a lead or a job applied to sets, and which
- * stays until they take it off or its question is asked. It holds what they
- * type over a tailored resume, so that a lead they mark as applied to has it in
- * the list it goes to. `onProvider` hears from the key's panel whose key is
- * saved, which every panel that says what is sent, or why a run failed, is given
- * to name.
+ * person's key to show, and those of them that ended because of the key, for the
+ * key's panel to read it again and say how it stands; and the saves of the
+ * weights, for the leads to show in their new order. It counts the marks made
+ * among the leads apart from those undone in the lists of marked jobs, so each
+ * has the other read again and not itself, and either has the jobs added by
+ * link say how they are marked. It holds the job the person wants to ask about,
+ * which a lead or a job applied to sets, and which stays until they take it off
+ * or its question is asked. It holds what they type over a tailored resume, so
+ * that a lead they mark as applied to has it in the list it goes to.
+ * `onProvider` hears from the key's panel whose key is saved, which every panel
+ * that says what is sent, or why a run failed, is given to name.
  */
 function Panels({
   statusLine,
@@ -146,8 +149,14 @@ function Panels({
     setSaves((count) => count + 1)
   }, [])
   const [runs, setRuns] = useState(0)
-  const runEnded = useCallback(() => {
+  const [keyFailures, setKeyFailures] = useState(0)
+  const runEnded = useCallback((failure: FailureCode | null) => {
     setRuns((count) => count + 1)
+    // `key-gone` never stands on a key: the one the run was started on was
+    // refused, replaced or removed meanwhile, so what is shown of it is old.
+    if (isKeyFailure(failure) || failure === 'key-gone') {
+      setKeyFailures((count) => count + 1)
+    }
   }, [])
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
@@ -180,7 +189,7 @@ function Panels({
   return (
     <>
       <AccountPanel ref={statusLine} />
-      <ModelKeyPanel onChange={changed} onProvider={onProvider} />
+      <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
       <UsagePanel changes={runs} />
       <ResumePanel onChange={changed} />
       {/* Side by side on a wide window, the conversation first; see index.css. */}

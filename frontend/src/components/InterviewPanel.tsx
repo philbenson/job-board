@@ -7,6 +7,7 @@ import {
   INTERVIEW_TIMEOUT_MS,
   retryInterview,
   startInterview,
+  type FailureCode,
   type InterviewAnswer,
   type InterviewBody,
   type InterviewRead,
@@ -36,11 +37,11 @@ const NO_INTERVIEW = 'No interview started'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
 
 const INTRODUCTION =
-  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it."
+  'The interviewer reads your resume’s text, asks you one question at a time, and saves what it learns into your profile beside it.'
 
 const MISSING_LINES: Record<MissingItem, string> = {
   'working-key': 'Save a working key above first',
-  'checked-resume-text': "Check your resume's text above first",
+  'checked-resume-text': 'Check your resume’s text above first',
 }
 
 // What the status line says while a request the person made is out.
@@ -87,8 +88,9 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * of its own. `onSaved` hears when a read holds more saved entries than the
  * one before it; the first read does not count, since the profile's own load
  * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended. `provider` is whose key is saved, or null where none is
- * known: the introduction names it, and a failed turn's sentence never does.
+ * however it ended, with the failure it ended in, or null. `provider` is whose
+ * key is saved, or null where none is known: the introduction names it, and a
+ * failed turn's sentence never does.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -105,7 +107,7 @@ export function InterviewPanel({
   changes?: number
   provider?: ModelProvider | null
   onSaved?: () => void
-  onTurnEnded?: () => void
+  onTurnEnded?: (failure: FailureCode | null) => void
 }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
@@ -185,7 +187,7 @@ export function InterviewPanel({
     savedCount.current = saved
     // The poll reads only while a turn runs, so this is the read that saw it end.
     if (polled && !running) {
-      tellTurnEnded.current?.()
+      tellTurnEnded.current?.(interview.failure)
     }
     setShown({ kind: 'interview', interview })
     setLostTouch(false)

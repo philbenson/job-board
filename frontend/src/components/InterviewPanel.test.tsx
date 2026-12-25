@@ -27,9 +27,9 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LOADING = 'Loading your interview…'
 const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
 const INTRODUCTION =
-  "The interviewer reads your resume's text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own key."
+  'The interviewer reads your resume’s text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own key.'
 const NEEDS_KEY = 'Save a working key above first'
-const NEEDS_TEXT = "Check your resume's text above first"
+const NEEDS_TEXT = 'Check your resume’s text above first'
 const STARTING = 'Starting the interview…'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const FINISHED =
@@ -878,7 +878,7 @@ describe('InterviewPanel', () => {
       render(<InterviewPanel />)
 
       expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible()
-      expect(alertLine()).toHaveTextContent("Something went wrong on the service's side.")
+      expect(alertLine()).toHaveTextContent('Something went wrong on the service’s side.')
     })
 
     it('holds Try again while it runs, then shows the turn running with focus on the heading, and reads two seconds on', async () => {

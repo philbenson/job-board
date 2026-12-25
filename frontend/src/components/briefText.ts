@@ -7,18 +7,22 @@ export type BriefPart = { heading: string; notes: string[]; lines: string[] }
 // The service looks for the words, and cannot tell what they mean. Where it did
 // not find them it cannot say that they are not there, only that it did not.
 const WHAT_WAS_CHECKED =
-  'Each line gives the words it rests on. That they are in your resume or among the skills in your profile was checked. That they mean what the line says was not.'
+  'Each line gives the words it rests on. That they were in your resume or among the skills in your profile was checked. That they mean what the line says was not.'
 
 const NONE_GIVEN = 'This brief names none.'
 
 const SAID_IN: Record<WrittenBrief['fits'][number]['found_in'], string> = {
-  resume: 'Your resume says',
-  profile: 'Your profile says',
+  resume: 'Your resume said',
+  profile: 'Your profile said',
 }
 
-/** What a brief was written from and when, and that the posting changed since if it has. */
+/**
+ * What a brief was written from and when, and that the posting changed since if it
+ * has. Whether the profile or the resume has is not known, so a brief speaks of
+ * both in the past.
+ */
 export function writtenFrom({ posting_read_at, changed }: WrittenBrief): string {
-  const from = `Written from the posting alone, as it read on ${dateText(posting_read_at)}, by a model, and it may be wrong.`
+  const from = `Written by a model from the posting, your profile and your resume as they read on ${dateText(posting_read_at)}. Nothing was looked up, and it may be wrong.`
   return changed ? `${from} The posting has changed since then.` : from
 }
 

@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
+import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { withToken } from '../api/withToken.ts'
@@ -140,7 +141,8 @@ export function whyNotWritten(
  *
  * Nothing is asked of a job until one is opened on it, and then once, and again
  * as `usePoll` does while it is being written. `onEnded` hears once of each that
- * ended while the list was on the page, however it ended.
+ * ended while the list was on the page, however it ended, with why it was not
+ * written, or null.
  *
  * An ask whose answer was lost is followed by a read before anything is said of
  * it: asked twice, it is paid for twice. So is one the service refused, since
@@ -150,7 +152,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   kind: Kind<Of, Written>,
   listed: number[],
   provider: ModelProvider | null,
-  onEnded: () => void,
+  onEnded: (failure: FailureCode | null) => void,
 ): Writings<Of, Written> {
   const { getToken } = useAuth()
   const [held, setHeld] = useState<ReadonlyMap<number, Held<Of>>>(new Map())
@@ -203,7 +205,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   function ended(id: number, of: Of): void {
     show(id, of)
     tell(id, kind.writtenIn(of) !== null && of.failure === null ? 'written' : null, '')
-    onEnded()
+    onEnded(of.failure)
   }
 
   function send<T>(

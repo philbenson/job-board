@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import type { FailureCode } from '../api/interview.ts'
 import {
   EVERY_LEAD,
   type LeadQuery,
@@ -105,9 +106,10 @@ function readPage(token: string, offset: number, signal: AbortSignal, query: Lea
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
  * that says it. `onAsk` hears of a lead the person wants to ask about, and
  * `onWritingEnded` of each brief and tailored resume asked for here that is
- * written or was not. `provider` is whose key is saved, which both name as the
- * one they are asked of. `typing` holds what the person types over a tailored
- * resume, for the list the lead goes to once it is marked to have it too.
+ * written or was not, with why. `provider` is whose key is saved, which both name
+ * as the one they are asked of. `typing` holds what the person types over a
+ * tailored resume, for the list the lead goes to once it is marked to have it
+ * too.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -139,7 +141,7 @@ export function LeadsPanel({
   provider?: ModelProvider | null
   onMarked?: () => void
   onAsk?: (lead: ListedLead) => void
-  onWritingEnded?: () => void
+  onWritingEnded?: (failure: FailureCode | null) => void
   typing?: Typing
 }) {
   const heading = useRef<HTMLHeadingElement>(null)

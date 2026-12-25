@@ -172,7 +172,9 @@ describe('KeySetup', () => {
 
     expect(screen.getByText(/estimate/)).toHaveTextContent('OpenAI’s prices on Dec 23, 2026')
     expect(item(/100 postings/)).toHaveTextContent('About $1.50 to rate 100 postings.')
-    expect(item(/one interview/)).toHaveTextContent('About 85 cents for one interview.')
+    expect(item(/one interview/)).toHaveTextContent(
+      'About 85 cents for one interview. A long one costs more, since all that was said is sent again with each question. This app does not limit how many you start.',
+    )
     expect(item(/most questions/)).toHaveTextContent(
       'About 5 cents for most questions about your leads, and about 45 cents for the longest. You can ask 20 in any 24 hours.',
     )
