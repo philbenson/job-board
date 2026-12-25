@@ -131,14 +131,18 @@ def look(repository: Path, now: float) -> str:
     if deployed is None:
         return "No deployment has succeeded yet, so there is nothing to compare."
 
-    compared = (f"{deployed}..HEAD", "--", *MADE_OF, *LEFT_OUT)
-    listing = _git(repository, "diff", "--name-only", "--no-renames", "-z", *compared)
+    since = f"{deployed}..HEAD"
+    listing = _git(
+        repository, "diff", "--name-only", "--no-renames", "-z", since, "--", *MADE_OF, *LEFT_OUT
+    )
     files = listing.split("\0")[:-1]
     found = "Nothing that the functions are made of differs from main."
     late = False
     if files:
-        # Only merges into main are read, so a branch's own older commits do not count.
-        times = _git(repository, "log", "--first-parent", "--format=%ct", *compared)
+        # Of these files alone, so a change that was taken back does not count. Only
+        # merges into main are read, so neither do the older commits of a branch.
+        names = [f":(literal){file}" for file in files]
+        times = _git(repository, "log", "--first-parent", "--format=%ct", since, "--", *names)
         late = now - min(map(int, times.split())) > WAIT_SECONDS
         age = "more" if late else "less"
         found = f"Files that differ from main: {len(files)}, the oldest change {age} than a day old."

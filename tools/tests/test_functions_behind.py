@@ -222,6 +222,16 @@ change first. This issue closes by itself. The workflow **functions behind** com
         self.assertIn("less than a day", self.look())
         self.assertEqual(self.github.issues, [])
 
+    def test_a_change_that_was_taken_back_does_not_count(self) -> None:
+        self.change("fetcher/go.mod", 8 * DAY)
+        self.github.deployed(self.head())
+        self.change("fetcher/go.mod", 5 * DAY)
+        self.git("checkout", "HEAD~1", "--", "fetcher/go.mod")
+        self.commit("take it back", GIT_COMMITTER_DATE=f"{NOW - 4 * DAY} +0000")
+        self.change("backend/uv.lock", HOUR)
+        self.assertIn("less than a day", self.look())
+        self.assertEqual(self.github.issues, [])
+
     def test_a_branch_counts_from_its_merge(self) -> None:
         main = self.head()
         branch = self.change("backend/src/job_board/titles.py", 5 * DAY)
