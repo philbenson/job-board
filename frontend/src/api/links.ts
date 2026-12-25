@@ -56,7 +56,7 @@ const HAS_POSTING: Record<Link['state'], boolean> = {
   open: true,
   closed: true,
   not_listed: false,
-  unreadable: false,
+  not_reached: false,
 }
 
 /**

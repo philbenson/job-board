@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 APPLIED = {"kind": "applied"}
@@ -29,8 +29,12 @@ async def mark(
     return await client.put(f"/marks/{posting}", json=body, headers=reader.headers)
 
 
-async def undo(client: httpx.AsyncClient, reader: Reader, posting: int) -> httpx.Response:
-    return await client.delete(f"/marks/{posting}", headers=reader.headers)
+async def undo(
+    client: httpx.AsyncClient, reader: Reader, posting: int, marked_at: str | None = None
+) -> httpx.Response:
+    """Take a mark back, as a page that says which one it shows when ``marked_at`` is given."""
+    named = {} if marked_at is None else {"marked_at": marked_at}
+    return await client.delete(f"/marks/{posting}", params=named, headers=reader.headers)
 
 
 async def marks(
@@ -88,6 +92,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     assert before.pop("quick_apply") is True
     assert before.pop("has_brief") is False
     assert before.pop("has_resume") is False
+    assert before.pop("changed_since_rated") is False
     assert listed == {"marks": [made.json()], "total": 1}
     assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
     assert made.json() == {
@@ -271,6 +276,31 @@ async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Pla
     assert postings_of(listed) == [one]
 
 
+# A known limit, written in job_board.duplicates: a job is matched by the words its
+# postings have today, so an edit on one board parts the two.
+@pytest.mark.parametrize("edited", ["the marked posting", "its copy"])
+async def test_a_marked_job_is_a_lead_again_once_one_board_alone_rewords_it(
+    planted: Planted, edited: str
+) -> None:
+    reader = planted.person()
+    marked = planted.posting()
+    copy = planted.posting(board="example-two", source="lever")
+    planted.score(reader, marked)
+    planted.score(reader, copy)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, marked, APPLIED)
+        assert await leads(client, reader) == []
+
+        planted.change(marked if edited == "the marked posting" else copy, title="Principal")
+        assert await leads(client, reader) == [copy]
+        assert postings_of(await marks(client, reader, "applied")) == [marked]
+
+        planted.change(marked, title="Principal")
+        planted.change(copy, title="Principal")
+        assert await leads(client, reader) == []
+
+
 @pytest.mark.parametrize(
     ("first", "second", "detail"),
     [
@@ -381,6 +411,86 @@ async def test_a_body_that_does_not_fit_is_refused(planted: Planted, body: dict[
         assert await leads(client, reader) == [posting]
 
     assert refused.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("now", "says"),
+    [(APPLIED, "you applied to it"), (PASSED, "you passed on it")],
+)
+async def test_an_undo_that_names_an_earlier_mark_leaves_the_one_made_since(
+    planted: Planted, now: dict[str, Any], says: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        shown = (await mark(client, reader, posting, PASSED)).json()["marked_at"]
+        await undo(client, reader, posting)
+        gone = await undo(client, reader, posting, shown)
+        made = (await mark(client, reader, posting, now)).json()
+
+        refused = await undo(client, reader, posting, shown)
+        assert (await marks(client, reader, now["kind"]))["marks"] == [made]
+
+        assert (await undo(client, reader, posting, made["marked_at"])).status_code == 204
+        assert await leads(client, reader) == [posting]
+
+    assert (gone.status_code, gone.json()) == (404, {"detail": "no such mark"})
+    assert refused.status_code == 409
+    assert refused.json() == {
+        "detail": f"This job has a newer mark than the one shown: {says}. Nothing was undone.",
+        "marked": now["kind"],
+    }
+
+
+@pytest.mark.parametrize("made", ["2026-11-01T05:30:00Z", "2026-11-01T06:30:00.000001Z"])
+async def test_a_mark_made_in_an_hour_that_clocks_repeat_can_be_undone(
+    planted: Planted, made: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    # Clocks in New York show 01:30 at both of these moments.
+    in_new_york = make_url(planted.database_url).update_query_dict(
+        {"options": "-c timezone=America/New_York"}
+    )
+    async with client_for(in_new_york.render_as_string(hide_password=False)) as client:
+        await mark(client, reader, posting, APPLIED)
+        with planted.engine.begin() as connection:
+            connection.execute(
+                text("UPDATE lead_marks SET marked_at = :made WHERE person_id = :person"),
+                {"made": made, "person": reader.id},
+            )
+        [shown] = (await marks(client, reader, "applied"))["marks"]
+
+        assert (await undo(client, reader, posting, shown["marked_at"])).status_code == 204
+
+
+async def test_an_undo_that_names_the_first_moment_there_is_takes_nothing_back(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, APPLIED)
+
+        refused = await undo(client, reader, posting, "0001-01-01T00:00:00+05:00")
+
+    assert refused.status_code == 409
+
+
+@pytest.mark.parametrize("marked_at", ["yesterday", "2026-12-24T10:00:00"])
+async def test_an_undo_that_names_no_moment_is_refused(planted: Planted, marked_at: str) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, PASSED)
+        assert (await undo(client, reader, posting, marked_at)).status_code == 422
+        assert await leads(client, reader) == []
 
 
 @pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])

@@ -219,6 +219,25 @@ async def test_one_jobs_stars_given_at_once_on_two_boards_all_succeed(planted: P
     assert starred(planted, reader) == set()
 
 
+# The same known limit as of a mark, in job_board.duplicates.
+@pytest.mark.parametrize("edited", ["the starred posting", "its copy"])
+async def test_a_copy_loses_the_star_once_one_board_alone_rewords_the_job(
+    planted: Planted, edited: str
+) -> None:
+    reader = planted.person()
+    given = planted.posting()
+    copy = planted.posting(board="example-two", source="lever")
+    planted.score(reader, given, score=5)
+    planted.score(reader, copy, score=1)
+
+    async with client_for(planted.database_url) as client:
+        await star(client, reader, given)
+        assert await leads(client, reader) == [(given, True)]
+
+        planted.change(given if edited == "the starred posting" else copy, title="Principal")
+        assert await leads(client, reader) == [(given, True), (copy, False)]
+
+
 @pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])
 async def test_a_posting_number_no_posting_could_have_is_refused(
     planted: Planted, posting: int | str

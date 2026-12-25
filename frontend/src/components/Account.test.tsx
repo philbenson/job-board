@@ -22,7 +22,14 @@ import {
 } from '../test/interviewAnswers.ts'
 import { linksAnswer, openLink } from '../test/linkAnswers.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
-import { marksAnswer, markWith, undoneAnswer } from '../test/markAnswers.ts'
+import {
+  marksAnswer,
+  markWith,
+  NEWER,
+  newerMark,
+  standingAnswer,
+  undoneAnswer,
+} from '../test/markAnswers.ts'
 import { profileWith } from '../test/profileAnswers.ts'
 import {
   lastQuestionWith,
@@ -956,7 +963,7 @@ describe('Account', () => {
         marks = [markWith({ lead: harbour })]
         return marksAnswer(200, marks[0])
       },
-      'DELETE /api/marks/7': () => {
+      'DELETE /api/marks/7?marked_at=2026-11-07T12%3A00%3A00Z': () => {
         marks = []
         return undoneAnswer()
       },
@@ -980,6 +987,43 @@ describe('Account', () => {
     await vi.waitFor(() => {
       expect(links.queryByText('You applied to this job.')).not.toBeInTheDocument()
     })
+  })
+
+  it.each([
+    ['that can be read', true, NEWER.applied],
+    ['that cannot be read', false, `${NEWER.applied} Look among the jobs you applied to.`],
+  ])('shows an application made in another tab, %s, when the undo of an older pass is refused', async (_, readable, said) => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    let mark = markWith({ kind: 'passed', lead: lead(7, 'Harbour Engineer') })
+    const undo = `DELETE /api/marks/7?marked_at=${encodeURIComponent(mark.marked_at)}`
+    const marksOf = (kind: Mark['kind']) => () => {
+      const marks = mark.kind === kind ? [mark] : []
+      return marksAnswer(200, { marks, total: marks.length })
+    }
+    stubPage('working-key', {
+      'POST /api/leads/search': () => json(200, { leads: [], total: 0 }),
+      'GET /api/marks?kind=applied&offset=0': marksOf('applied'),
+      'GET /api/marks?kind=passed&offset=0': marksOf('passed'),
+      'GET /api/leads/7/standing': () =>
+        readable
+          ? standingAnswer({ mark })
+          : Promise.resolve(new Response(null, { status: 503 })),
+      [undo]: () => newerMark(mark.kind),
+    })
+    render(<Account />)
+    const passed = within(screen.getByRole('region', { name: 'Jobs you passed on' }))
+    const applied = within(screen.getByRole('region', { name: 'Jobs you applied to' }))
+    const undoButton = await passed.findByRole('button', { name: /^Undo the mark on/ })
+    expect(await applied.findByText(/^None yet\./)).toBeInTheDocument()
+    mark = { ...mark, kind: 'applied', marked_at: '2026-12-20T12:00:00Z' }
+
+    await user.click(undoButton)
+
+    expect(await applied.findByRole('link', { name: 'Harbour Engineer' })).toBeInTheDocument()
+    expect(await passed.findByText(/^None yet\./)).toBeInTheDocument()
+    expect(passed.getByRole('status')).toHaveTextContent(said)
   })
 
   it('gives no two buttons the same name, whether every part loaded or none did', async () => {

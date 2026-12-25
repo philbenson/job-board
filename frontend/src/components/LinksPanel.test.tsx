@@ -92,6 +92,9 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Add a job by its link' })).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Loading your links…')
     expect(screen.getByText(/Greenhouse, Lever or Ashby/)).toHaveTextContent('read once a day')
+    expect(screen.getByText(/^Paste the whole address/)).toHaveTextContent(
+      'Paste the whole address of a job on Greenhouse, Lever or Ashby, which starts with https://.',
+    )
     expect(screen.getByText(/working model key/)).toHaveTextContent(
       'Jobs are scored once you have saved a working model key and a target title; past the limit for 24 hours, they wait for a later run.',
     )
@@ -113,7 +116,7 @@ describe('LinksPanel', () => {
     [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
     [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
     [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
-    [linkWith({ state: 'unreadable' }), 'Its board could not be read. It is tried again each day. Check the address if this lasts.'],
+    [linkWith({ state: 'not_reached' }), 'Its board could not be read yet. It is tried again each day. Check the address if this lasts.'],
   ])('says how each link stands in a plain sentence (%#)', async (link, sentence) => {
     service({ get: [listed(link)] })
 

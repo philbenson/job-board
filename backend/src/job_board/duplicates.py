@@ -45,20 +45,26 @@ months later does not come back as new. The other side of that is a second
 opening, the same in all three, which leaves with the first. The person can
 always take the mark back.
 
+A mark has a limit. When one board alone rewords a job after it was marked, the
+marked posting or a copy of it, the two no longer match, and the copy is a lead,
+or left to be rated, again.
+
 Invariant: a star reaches as far as a mark does, so a starred job is starred
 whichever board's posting of it is shown, and unstarring it takes away the
 star on every board (``stars_of_job``). So does what a model wrote for them on a
 job (``writings_of_job``): it is read, replaced and thrown away on any of its boards.
+Both have the limit of a mark: a copy that no longer matches is without them.
 
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
 board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
-a title worded another way; a place written another way, or several places in
-another order; and a job that moves along three boards, never open on the
-first and the last at one time: the posting between reads the first one's
-rating, and has none of its own for the last to read. Jobicy's places are
-countries and regions, so its "Germany" and an employer's "Berlin, Germany"
-do not meet, and many jobs it shares with an employer's board appear twice.
+a title worded another way, from the start or by one board's later edit; a
+place written another way, or several places in another order; and a job that
+moves along three boards, never open on the first and the last at one time: the
+posting between reads the first one's rating, and has none of its own for the
+last to read. Jobicy's places are countries and regions, so its "Germany" and an
+employer's "Berlin, Germany" do not meet, and many jobs it shares with an
+employer's board appear twice.
 
 What it can wrongly merge: two openings of one company with the same title and
 place, each on its own board; two openings on a later board, while a twin on an
@@ -78,9 +84,9 @@ from sqlalchemy import (
     Select,
     Subquery,
     and_,
+    case,
     exists,
     func,
-    literal_column,
     or_,
     select,
 )
@@ -93,16 +99,16 @@ from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
 # run of the fetcher can be late, or miss a board, without the job changing.
 SLACK = timedelta(days=2)
 
-# The one source whose postings are not their employer's own. Nothing ties it to
+# The one source whose postings are not their employer's own. For a second, make it
+# a set, and change both ``_place`` and ``_place_of``. Nothing ties it to
 # the fetcher's list of sources (fetcher/internal/sources/sources.go) or to the
 # one the pages credit (frontend/src/components/SourceCredit.tsx); CLAUDE.md
 # names every place a new source is written.
 _LISTS_OTHERS_JOBS = "jobicy"
 
-# Later than every closing time.
-_STILL_OPEN: ColumnElement[datetime] = literal_column("'infinity'::timestamptz")
-
 type _Column[T] = ColumnElement[T] | InstrumentedAttribute[T]
+# The table of postings, or a subquery's columns, which have the same names.
+type _Listed = type[Posting] | ReadOnlyColumnCollection[str, Any]
 
 
 class Listing(Protocol):
@@ -154,22 +160,30 @@ def _on_the_board_shown(
     return and_(rows.source == shown(rows.source), rows.board == shown(rows.board))
 
 
-def _on_another_board(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
-    return or_(other.source != one.source, other.board != one.board)
-
-
-def _still_open_when_first_seen(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
+def _open_when_first_seen(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     """Whether ``other`` was open when ``one`` was first seen, or closed after."""
     return or_(other.closed_at.is_(None), other.closed_at >= one.first_seen_at - SLACK)
+
+
+def _twin_of_an_open_one(one: _Listed, other: _Listed) -> ColumnElement[bool]:
+    """Whether ``other`` is the twin of ``one``, which is open and has the same ``job_key``.
+
+    That is all ``twins`` asks of an open posting: one still open was open when
+    any other was first seen. The key is left to the caller, whose statement
+    asks for it on its own so that the index on it can answer.
+    """
+    return and_(
+        or_(other.source != one.source, other.board != one.board),
+        _open_when_first_seen(one, other),
+    )
 
 
 def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
     """Whether two postings, open or closed, are one job on two boards."""
     return and_(
         other.job_key == one.job_key,
-        _on_another_board(one, other),
-        _still_open_when_first_seen(one, other),
-        _still_open_when_first_seen(other, one),
+        _twin_of_an_open_one(one, other),
+        _open_when_first_seen(other, one),
     )
 
 
@@ -204,6 +218,15 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     )
 
 
+def mark_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
+    """The order that puts first, of the marks on a posting's job, the one to answer with.
+
+    That is the one on this posting, which is the one its undo takes back, or
+    else the first made. ``job_board.marks.saving`` says how a job gets two.
+    """
+    return ((LeadMark.posting_id == posting_id).desc(), LeadMark.id.asc())
+
+
 def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The postings of a job, by its key, that this person starred, correlated to its query."""
     starred = aliased(Posting)
@@ -232,15 +255,18 @@ def still_to_be_rated(person_id: int) -> Subquery:
     not. Several can be twins of one another: ``one_board_each`` picks.
     """
     rated = aliased(Posting)
-    # When each board last had a posting of the job that this person has a
-    # rating for. One row for each job and board keeps the search below short
-    # however many openings one board repeats.
+    # When each board closed the last of its postings of the job that this person
+    # has a rating for, or null while one is open. One row for each job and board
+    # keeps the search below short however many openings one board repeats.
     rating = (
         select(
             rated.job_key,
             rated.source,
             rated.board,
-            func.max(func.coalesce(rated.closed_at, _STILL_OPEN)).label("open_until"),
+            case(
+                (func.bool_or(rated.closed_at.is_(None)), None),
+                else_=func.max(rated.closed_at),
+            ).label("closed_at"),
         )
         .join(Score, Score.posting_id == rated.id)
         .where(Score.person_id == person_id, Score.outcome == "scored")
@@ -263,8 +289,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
     answered = exists().where(Score.person_id == person_id, Score.posting_id == open_one.posting_id)
     twin_rated = exists().where(
         rating.c.job_key == open_one.job_key,
-        or_(rating.c.source != open_one.source, rating.c.board != open_one.board),
-        rating.c.open_until >= open_one.first_seen_at - SLACK,
+        _twin_of_an_open_one(open_one, rating.c),
     )
     return (
         select(
@@ -323,8 +348,7 @@ def leads_of(person_id: int) -> Subquery:
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
-    # The rest of ``twins``, for a posting that is open.
-    twin = and_(_on_another_board(Posting, rated), _still_open_when_first_seen(Posting, rated))
+    twin = _twin_of_an_open_one(Posting, rated)
     # Each open posting with every rating it can read. The first is the one it
     # does: its own, or else the twin's on the first board.
     readable = (

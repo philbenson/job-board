@@ -22,7 +22,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **A marked job kept with its lead as it stood.** A lead is worked out from a rating and a posting that can both change or close, so a mark copies it, and it reads the same months later. The copy never picks up a correction to the posting.
 
-**A mark read by the job, not by the posting.** A copy on another board, or a second listing, does not bring back a job already dealt with. A second opening written exactly alike leaves with the first, and undoing the mark brings both back.
+**A mark read by the job, not by the posting.** A copy on another board, or a second listing, does not bring back a job already dealt with. A second opening written exactly alike leaves with the first, and undoing the mark brings both back. Jobs are matched by the words their postings have today, so when one board alone rewords a marked job, its copy on another board does come back.
 
 ## Postings
 

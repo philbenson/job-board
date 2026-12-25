@@ -238,9 +238,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         Add a job by its link
       </h2>
       <p>
-        Paste the address of a job on Greenhouse, Lever or Ashby. Boards are
-        read once a day, so a job you add shows its details after the next
-        reading. Jobs are scored once you have saved a working model key and a
+        Paste the whole address of a job on Greenhouse, Lever or Ashby, which
+        starts with https://. Boards are read once a day, so a job you add
+        shows its details after the next reading. Jobs are scored once you have saved a working model key and a
         target title; past the limit for 24 hours, they wait for a later run.
       </p>
       <form
@@ -426,8 +426,8 @@ function standing(link: Link): string {
       return 'Closed. Its board no longer lists it.'
     case 'not_listed':
       return 'Not found. Its board was read and does not list this job.'
-    case 'unreadable':
-      return 'Its board could not be read. It is tried again each day. Check the address if this lasts.'
+    case 'not_reached':
+      return 'Its board could not be read yet. It is tried again each day. Check the address if this lasts.'
   }
 }
 

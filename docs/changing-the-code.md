@@ -94,8 +94,8 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 | Where | What | If you forget |
 | --- | --- | --- |
 | `fetcher/internal/sources/sources.go` and `internal/settings/settings.go` | the source, the public address it is asked at and its setting, whether its feed lists every open job or only the newest (`Lists`), and its reader of application forms if it publishes them | it is never read |
-| `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first | nothing notices |
-| `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job | nothing notices |
+| `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
+| `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
 | `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it |
 
 If a person can paste a link to it, there is more:
