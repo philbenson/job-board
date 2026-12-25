@@ -9,6 +9,7 @@ import {
   type TextSave,
 } from '../api/resumeText.ts'
 import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
+import { sameWords } from './sameWords.ts'
 import { timeOf } from './timeOf.ts'
 
 const SAVING = 'Saving your resume’s text…'
@@ -106,7 +107,9 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     const uploadedAt = held.uploadedAt
     const sent = await saveResumeText(getToken, text, uploadedAt, controller.signal)
     const saved =
-      sent === 'unknown' ? await savedAfterAll(getToken, controller.signal, text, held) : sent
+      sent === 'unknown'
+        ? await savedAfterAll(getToken, controller.signal, text, uploadedAt)
+        : sent
     if (saved === 'aborted') {
       return
     }
@@ -176,13 +179,13 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   )
 }
 
-// What a save that had no answer came to, by the text there is now: a check of
-// it later than the one shown, with these words in it, is this save.
+// What a save that had no answer came to, by the text there is now: one that is
+// checked and has these words is as good as this save, whoever made it.
 async function savedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
   text: string,
-  shown: ResumeText,
+  uploadedAt: string,
 ): Promise<Outcome<TextSave>> {
   const now = await fetchResumeText(getToken, signal)
   if (now === 'aborted' || now === 'no resume') {
@@ -192,18 +195,11 @@ async function savedAfterAll(
     return { refused: whyNot(now, UNSURE) }
   }
   const { resumeText } = now
-  if (resumeText.uploadedAt !== shown.uploadedAt) {
+  if (resumeText.uploadedAt !== uploadedAt) {
     return 'replaced'
   }
   return resumeText.checkedAt !== null &&
-    resumeText.checkedAt.getTime() !== shown.checkedAt?.getTime() &&
-    wordsOf(resumeText.text ?? '') === wordsOf(text)
+    sameWords(resumeText.text ?? '', text)
     ? now
     : { refused: NOT_SAVED }
-}
-
-// A text without its spaces and line breaks: the service changes some of those
-// as it saves, and no word.
-function wordsOf(text: string): string {
-  return text.normalize('NFC').replace(/\s+/g, '')
 }

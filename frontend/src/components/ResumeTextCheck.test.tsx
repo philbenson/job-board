@@ -438,6 +438,20 @@ describe('ResumeTextCheck', () => {
     expect(onChange).toHaveBeenCalledTimes(said === SAVED ? 1 : 0)
   })
 
+  it('says that a text is saved when it was checked already, word for word, and its new save was lost', async () => {
+    service(
+      () => answer(200, read({ checked_at: CHECKED_AT })),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(/^You checked this text on /)
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(SAVED)).toBe(status())
+    expect(alertLine()).toHaveTextContent(/^$/)
+  })
+
   it.each([
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_SAVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
