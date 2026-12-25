@@ -242,6 +242,21 @@ describe('retryInterview', () => {
   })
 })
 
+describe('a well-shaped body under a status the contract does not give it', () => {
+  it.each([
+    ['a read', 202, () => fetchInterview(TOKEN)],
+    ['a read', 500, () => fetchInterview(TOKEN)],
+    ['an answer', 200, () => answerInterview(TOKEN, 'Hi', STEP)],
+    ['an answer', 500, () => answerInterview(TOKEN, 'Hi', STEP)],
+    ['a retry', 200, () => retryInterview(TOKEN)],
+    ['a retry', 500, () => retryInterview(TOKEN)],
+  ])('is unavailable to %s that answers %i', async (_request, status, send) => {
+    stubFetch(() => answer(status, RUNNING))
+
+    await expect(send()).resolves.toBe('unavailable')
+  })
+})
+
 describe('deleteInterview', () => {
   it('sends the delete and reads a 204, a 404 and a 409', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })))

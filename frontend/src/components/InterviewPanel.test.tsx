@@ -568,6 +568,37 @@ describe('InterviewPanel', () => {
       expect(focused === 'Send' ? sendButton() : heading()).toHaveFocus()
     })
 
+    it('shows the answer just sent, and the sentence of a refusal, as plain text and never as markup', async () => {
+      const user = userEvent.setup()
+      const said = '<b>not bold</b> **not bold either**'
+      const refusal = 'Not <i>now</i> <img src="x">'
+      let answers = 0
+      stubInterviewService({
+        read: always(WAITING),
+        answer: () => {
+          answers += 1
+          return answers === 1
+            ? interviewAnswer(409, { detail: refusal })
+            : interviewAnswer(202, { ...WAITING, status: 'running', question: null, step: null })
+        },
+      })
+      render(<InterviewPanel />)
+      await user.type(await screen.findByLabelText('Your answer'), said)
+
+      await user.click(sendButton())
+
+      await vi.waitFor(() => {
+        expect(alertLine().textContent).toBe(refusal)
+      })
+      expect(alertLine().childElementCount).toBe(0)
+
+      await user.click(sendButton())
+
+      const sent = (await screen.findByText('You (sent)')).nextElementSibling
+      expect(sent?.textContent).toBe(said)
+      expect(sent?.childElementCount).toBe(0)
+    })
+
     it('drops the sent line when a read finds the turn no longer running', async () => {
       vi.useFakeTimers()
       const read = heldInterviewReply()
@@ -1092,6 +1123,51 @@ describe('InterviewPanel', () => {
       expect(status()).toHaveTextContent('')
       expect(within(panel()).queryByRole('list', { name: 'Conversation' })).toBeNull()
       expect(within(panel()).queryByText(/model calls used/)).toBeNull()
+    })
+
+    it('holds Keep it while the delete runs, and lets the keyboard stay on it', async () => {
+      const user = userEvent.setup()
+      const remove = heldInterviewReply()
+      stubInterviewService({ read: always(FINISHED_INTERVIEW), remove: remove.reply })
+      render(<InterviewPanel />)
+      await user.click(await screen.findByRole('button', { name: 'Delete the conversation' }))
+      await user.click(deleteIt())
+
+      await user.tab()
+
+      expect(keepIt()).toHaveFocus()
+      expect(keepIt()).toHaveAttribute('aria-disabled', 'true')
+      await user.keyboard('{Enter}')
+      expect(screen.getByText(CONFIRM)).toBeVisible()
+      expect(keepIt()).toHaveFocus()
+
+      await act(() => remove.finish(500))
+
+      expect(keepIt()).toHaveAttribute('aria-disabled', 'false')
+      expect(keepIt()).toHaveFocus()
+    })
+
+    it('holds Delete the conversation while a failed turn is tried again, and lets the keyboard stay on it', async () => {
+      const user = userEvent.setup()
+      const retry = heldInterviewReply()
+      stubInterviewService({
+        read: always(interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION })),
+        retry: retry.reply,
+      })
+      render(<InterviewPanel />)
+      await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+      await user.tab()
+
+      expect(deleteButton()).toHaveFocus()
+      expect(deleteButton()).toHaveAttribute('aria-disabled', 'true')
+      await user.keyboard('{Enter}')
+      expect(screen.queryByText(CONFIRM)).toBeNull()
+
+      await act(() => retry.finish(500))
+
+      expect(deleteButton()).toHaveAttribute('aria-disabled', 'false')
+      expect(deleteButton()).toHaveFocus()
     })
 
     it('says the interview could not load when the read after the delete fails, focus on the heading', async () => {
