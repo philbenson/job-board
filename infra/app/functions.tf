@@ -43,10 +43,11 @@ resource "aws_lambda_function" "fetcher" {
   timeout = 900 # the longest a scheduled start of a function may take
 
   # The fetcher reads one board at a time, and accepts an answer of up to 64 MB.
-  # It then holds the answer and its decoded postings together, about 200 MB at
-  # worst for a board that is one answer, and Go lets that double before it clears
-  # up. Jobicy's feed is many answers, whose postings are held together, but they
-  # are one week of jobs, far less than that. The rest is room to spare, and buys a
+  # Reading one of that size took 680 MB when it listed the shortest jobs that
+  # pass the checks, the most of any that was measured, and about 200 MB when each
+  # job had a description of 7 kB. A list of jobs that fail ends at its first.
+  # Jobicy's feed is many answers, whose postings are held together, but they are
+  # one week of jobs, far less than that. The rest is room to spare, and buys a
   # faster processor, which AWS hands out with the memory.
   memory_size = 1024
 
