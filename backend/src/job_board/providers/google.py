@@ -75,8 +75,9 @@ PRICES: Mapping[str, Price] = {
         input=Decimal("3"),
         cache_read=Decimal("0.15"),
         # Google charges 1.25 times the input for these from 2027-01-12, and its
-        # client reports no count of them. So they are counted as plain input, and
-        # from that day what a key is said to have cost is a little low.
+        # client reports no count of them. So they are counted as plain input. From
+        # that day a brief and a tailored resume, which have none written, still cost
+        # what is said here, and an interview, a question or a long rating a little more.
         cache_write=Decimal("0"),
         output=Decimal("15"),
     ),
@@ -211,6 +212,7 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
         include_thoughts=False,  # nobody reads them
         # How many requests go out, and not how many more of them.
         max_retries=ONE_ATTEMPT,
+        keeps_what_it_reads=not limits.asked_once,
         timeout=limits.timeout_seconds,
         client_args={"follow_redirects": False, "event_hooks": {"request": [_connects_soon]}},
     )

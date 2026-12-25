@@ -6,7 +6,7 @@
         "accept": "*/*",
         "accept-encoding": "gzip, deflate, zstd",
         "connection": "keep-alive",
-        "content-length": "5353",
+        "content-length": "5386",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -33,6 +33,9 @@
           ]
         },
         "safetySettings": [],
+        "cacheControl": {
+          "mode": "OFF"
+        },
         "generationConfig": {
           "candidateCount": 1,
           "maxOutputTokens": 8000,
@@ -2503,7 +2506,7 @@
         "accept": "*/*",
         "accept-encoding": "gzip, deflate, zstd",
         "connection": "keep-alive",
-        "content-length": "4111",
+        "content-length": "4144",
         "content-type": "application/json",
         "host": "(this computer's)",
         "user-agent": "(this computer's)",
@@ -2530,6 +2533,9 @@
           ]
         },
         "safetySettings": [],
+        "cacheControl": {
+          "mode": "OFF"
+        },
         "generationConfig": {
           "candidateCount": 1,
           "maxOutputTokens": 12000,

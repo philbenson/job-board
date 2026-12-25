@@ -96,6 +96,9 @@ class ChatLimits:
     # ended would be handed to the next, which cannot use it. A chat model with
     # connections of its own has no need of it, being closed in the loop that used it.
     closes_connection: bool = False
+    # Whether no later request goes on from this one, so that a provider paid to keep
+    # what was read would keep it for nothing. Read where that can be declined.
+    asked_once: bool = False
 
 
 @dataclass(frozen=True)

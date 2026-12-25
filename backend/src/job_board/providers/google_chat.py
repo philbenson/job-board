@@ -25,6 +25,10 @@ ERRORS = (APIError, ChatGoogleGenerativeAIError, httpx2.RequestError)
 class NamesAnUnreadableReply(ChatGoogleGenerativeAI):
     """LangChain's Gemini, a reply that cannot be read raised as ``UnreadableReply``."""
 
+    # Whether Google may keep a prompt that is long enough, which it does without being
+    # asked and charges for: https://aistudio.google.com/docs/caching, read on 2026-12-25.
+    keeps_what_it_reads: bool = True
+
     async def _agenerate(
         self,
         messages: list[BaseMessage],
@@ -32,6 +36,8 @@ class NamesAnUnreadableReply(ChatGoogleGenerativeAI):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
+        if not self.keeps_what_it_reads:
+            kwargs["cache_control"] = {"mode": "off"}
         making = partial(self._prepare_request, messages, stop=stop, **kwargs)
         with naming_an_unreadable_reply(ERRORS, making):
             return await super()._agenerate(messages, stop, run_manager, **kwargs)

@@ -6,13 +6,18 @@ What every provider has to do the same is in ``test_every_provider.py``.
 import logging
 import os
 import secrets
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 import httpx2
 import pytest
 from canned_google import blocked, ended, error, said
 from canned_server import Received, Reply, canned_server
+from langchain_core.runnables import Runnable
 from test_model_key_check import FAILURES, Recorder
 
+from job_board.briefs.model import brief_model
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
 from job_board.logging_setup import LOGGER_NAME
@@ -20,8 +25,10 @@ from job_board.model_errors import failed_requests, failure_reason
 from job_board.model_key.check import CheckOutcome, check_key
 from job_board.providers import google
 from job_board.providers.google import GOOGLE, MODEL
+from job_board.questions.model import question_model
 from job_board.scoring.graph import rate
 from job_board.scoring.model import rating_model
+from job_board.tailoring.model import tailoring_model
 
 ENTRY = {"name": f"models/{MODEL}", "supportedGenerationMethods": ["generateContent"]}
 # What Google's client and LangChain's read, but for what this service will not run under.
@@ -274,6 +281,32 @@ async def test_what_the_environment_names_changes_nothing_of_a_request(
     what_it_is = plain.headers.pop("user-agent")
     assert named.headers.pop("user-agent") == f"{what_it_is}+remote_reasoning_engine"
     assert named == plain
+
+
+async def test_only_what_no_later_request_goes_on_from_is_kept_from_the_cache() -> None:
+    asking: dict[str, Callable[..., AbstractAsyncContextManager[Runnable[Any, Any]]]] = {
+        "brief": brief_model,
+        "tailored resume": tailoring_model,
+        "rating": rating_model,
+        "interview": interview_model,
+        "question": question_model,
+    }
+    kept = {}
+    for name, opened in asking.items():
+        whole = said('{"score": 4, "reason": "A close match."}')
+        with canned_server(whole) as server:
+            async with opened(GOOGLE, new_key(), base_url=server.url) as model:
+                await model.ainvoke("Go on.")
+        (sent,) = server.received
+        kept[name] = sent.body.get("cacheControl")
+    off = {"mode": "OFF"}
+    assert kept == {
+        "brief": off,
+        "tailored resume": off,
+        "rating": None,
+        "interview": None,
+        "question": None,
+    }
 
 
 async def test_no_temperature_is_sent_even_to_a_model_the_package_does_not_know(

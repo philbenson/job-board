@@ -35,6 +35,9 @@ def tailoring_model(
     again by the person. ``base_url`` is for the tests, which point it at a local server.
     """
     limits = ChatLimits(
-        max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=reply_seconds(provider)
+        max_tokens=MAX_TOKENS,
+        effort=EFFORT,
+        timeout_seconds=reply_seconds(provider),
+        asked_once=True,
     )
     return provider.opened(key, limits, base_url)
