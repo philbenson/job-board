@@ -49,7 +49,7 @@ The libraries that send these requests read settings of their own from the envir
 - **The address of a pasted link.** The service reads it for the job it names and drops it. It never asks for the page, and never stores, logs or repeats the address.
 - **What a person searches their leads for.** It goes in the body of the request, since an access log keeps addresses and not bodies.
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.
-- **A person's words in the service's own log.** Its lines name a person by a number, and say what failed and how. They hold no resume, answer, question or key.
+- **A person's words in the service's own log.** Its lines name a person by a number, and say what failed and how. They hold no resume, answer, question or key. That goes for a failure nobody expected too: when the database refuses a row, or something kept can no longer be read, the log names the table or the field and never what it held.
 
 ## What a deletion does not reach
 

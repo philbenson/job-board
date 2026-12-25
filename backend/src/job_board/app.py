@@ -32,6 +32,7 @@ from job_board.settings import Settings
 from job_board.tailoring import routes as tailoring_routes
 from job_board.title_filters import routes as filter_routes
 from job_board.title_filters.preview_turns import PreviewTurns
+from job_board.unreadable_documents import log_unreadable_documents_without_their_words
 from job_board.usage import routes as usage_routes
 from job_board.validation_answers import answer_refused_requests
 
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)
+    log_unreadable_documents_without_their_words(app)
     app.include_router(brief_routes.router)
     app.include_router(deletion.router)
     app.include_router(filter_routes.router)
