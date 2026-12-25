@@ -132,6 +132,11 @@ async def all_gone(server: uvicorn.Server, within: float) -> bool:
     return await comes_true(lambda: not server.server_state.connections, within)
 
 
+async def all_answered(server: uvicorn.Server, asked: int) -> bool:
+    state = server.server_state
+    return await comes_true(lambda: state.total_requests == asked and not state.tasks, within=5)
+
+
 @pytest.fixture(autouse=True)
 def short_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(unread_answers, "LONGEST_STILL_SECONDS", LIMIT)
@@ -180,8 +185,7 @@ async def test_small_answers_are_dropped_too_though_a_next_request_was_begun() -
         while reader.left_in_the_service() < asks_for_a_pause / 2:
             asked += 1
             await reader.ask(10_000)
-            assert await comes_true(lambda: server.server_state.total_requests == asked, within=5)
-            assert await comes_true(lambda: not server.server_state.tasks, within=5)
+            assert await all_answered(server, asked)
         assert reader.left_in_the_service() < asks_for_a_pause
         # Any byte ends uvicorn's own limit on an idle connection.
         await asyncio.get_running_loop().sock_sendall(reader.end, b"G")
