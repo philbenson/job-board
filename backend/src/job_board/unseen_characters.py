@@ -5,8 +5,9 @@ They are every character Unicode asks a program to ignore when it cannot show it
 which is drawn as an empty cell. Some do show at times: a soft hyphen at the end of a
 line, and a joiner or a variation selector in the shape of the emoji or the letter
 beside it. So a text that is kept or shown keeps them. The set is for a comparison, where a
-person would not know that the two texts differ, and ``as_seen`` is for a stranger's text that
-a model reads, where they could spell words that no person sees.
+person would not know that the two texts differ, and for refusing a text that a person sends
+with nothing to see in it. ``as_seen`` is for a stranger's text that a model reads, where they
+could spell words that no person sees.
 
 Not in it, though a person sees nothing of them either: control characters such as
 U+0008 and U+007F, the marks around a note between lines, U+FFF9 to U+FFFB, and white
