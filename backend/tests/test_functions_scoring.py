@@ -211,6 +211,29 @@ async def test_what_the_next_dispatch_will_try_again_ends_the_run_well(
     assert "stopped: " in line.getMessage() and line.levelno == logging.WARNING
 
 
+async def test_a_second_reply_that_cannot_be_read_fails_the_run_and_one_does_not(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    person = await add_person(engine)
+    for _ in range(3):
+        await add_posting(engine)
+    unknown = Reply(200, {"answer": "of an unknown shape"})
+
+    async def asked(*replies: Reply) -> int:
+        with canned_anthropic(*replies) as server:
+            await run(
+                person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
+            )
+            return len(server.received)
+
+    with pytest.raises(RunFailed, match=f"^person {person}: unreadable-reply$"):
+        await asked(unknown)
+    assert await scores_of(engine, person) == []  # so each is asked about again
+    assert "a reply that came could not be read: TypeError" in caplog.messages
+    assert await asked(unknown, rating(4, "Fits.")) == 3
+    assert caplog.messages[-1] == f"person {person}: 2 rated, 0 unreadable, finished"
+
+
 async def test_one_posting_passed_over_ends_the_run_well(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:

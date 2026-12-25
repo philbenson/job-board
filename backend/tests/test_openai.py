@@ -213,12 +213,12 @@ async def test_only_a_reply_that_says_it_is_completed_is_whole(status: str) -> N
 
 
 @pytest.mark.parametrize("arguments", ["null", "[1]"])
-async def test_a_call_whose_arguments_are_no_object_is_openais_failure(arguments: str) -> None:
+async def test_a_call_whose_arguments_are_no_object_cannot_be_read(arguments: str) -> None:
     with canned_server(calling("save_gaps", arguments)) as server:
         async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
             with pytest.raises(failed_requests(OPENAI)) as failure:
                 await chat.ainvoke("Go on.")
-    assert failure_reason(OPENAI, failure.value) == ("server-error", None)
+    assert failure_reason(OPENAI, failure.value) == ("unreadable-reply", None)
 
 
 async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> None:

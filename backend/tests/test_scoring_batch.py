@@ -50,6 +50,7 @@ from job_board.model_key.sealing import seal
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.anthropic import MODEL as SCORING_MODEL
+from job_board.providers.failed_requests import UnreadableReply
 from job_board.scoring import batch
 from job_board.scoring.batch import (
     BATCH_SIZE,
@@ -1011,8 +1012,9 @@ async def test_stops_at_a_second_posting_the_service_refuses(engine: AsyncEngine
     [
         (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
         (lambda: status_error(500), "server-error"),
+        (lambda: UnreadableReply("TypeError"), "unreadable-reply"),
     ],
-    ids=["timeout", "500"],
+    ids=["timeout", "500", "unreadable"],
 )
 async def test_passes_over_one_posting_with_no_answer_once_the_next_is_answered(
     engine: AsyncEngine,

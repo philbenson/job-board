@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from canned_google import blocked, ended, error, said
+from canned_google import blocked, ended, error, response, said
 from canned_server import Received, Reply, canned_server
 from langchain_core.runnables import Runnable
 from test_model_key_check import FAILURES, Recorder
@@ -230,6 +230,14 @@ async def test_a_reply_that_came_to_nothing_says_why(reply: Reply, ending: str) 
         async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
             answer = await model.ainvoke("Go on.")
     assert (answer.text, GOOGLE.ending(answer)) == ("", ending)
+
+
+async def test_a_reply_with_no_words_that_reports_its_tokens_is_judged_as_any_other() -> None:
+    for reply in (said(""), response(), ended("STOP")):
+        with canned_server(reply) as server:
+            async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
+                answer = await model.ainvoke("Go on.")
+        assert (answer.text, GOOGLE.ending(answer)) == ("", "whole"), reply
 
 
 @pytest.mark.parametrize(("reason", "ending"), [*ENDED.items(), ("STOP", "whole")])

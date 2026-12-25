@@ -96,8 +96,9 @@ LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
 MARGIN_SECONDS = 15  # to record an answer and let go of the lock
-# The reasons that may be one posting's alone, which only the next request tells.
-UNANSWERED = frozenset({"timed-out", "server-error"})
+# The reasons that may be one posting's alone, which only the next request tells. A reply
+# that cannot be read is no answer either.
+UNANSWERED = frozenset({"timed-out", "server-error", "unreadable-reply"})
 
 log = logging.getLogger(__name__)
 

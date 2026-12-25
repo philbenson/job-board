@@ -5,22 +5,41 @@ quote the request. So a reason is made here of a status and of codes that look
 like codes, and never of a message.
 """
 
+import logging
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from json import JSONDecodeError
 
 import httpx2
 
 # Named only when it looks like one.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
 
+log = logging.getLogger(__name__)
+
 
 class UnreadableReply(Exception):
     """A request answered as a success, with what its client could not read.
 
-    A page of a gateway's, half a reply or an empty one. Holds the class of the
-    client's own error alone, whose message may quote the reply.
+    Holds the class of the client's own error alone, whose message may quote the
+    reply. That reply may have been paid for, and the fault may be this service's
+    own: a client's package that does not know a new kind of reply trips on each
+    one. So it has a reason of its own, by which the operator hears of a repeat.
     """
+
+    reason = "unreadable-reply"
+
+
+class NotJson(UnreadableReply):
+    """Half a reply, or a gateway's page: no reply of the provider's, however it is read.
+
+    A page that says it is HTML is not among them for Anthropic and OpenAI. Their
+    clients hand it over as text, which their packages trip on with the same kinds
+    of error as on a reply they do not know, so it is an ``UnreadableReply``.
+    """
+
+    reason = "server-error"  # as that same page sent as a 502 is
 
 
 @contextmanager
@@ -40,7 +59,9 @@ def naming_an_unreadable_reply(
         raise
     except Exception as error:
         make_the_request()
-        raise UnreadableReply(type(error).__name__) from None
+        kind = type(error).__name__
+        log.warning("a reply that came could not be read: %s", kind)
+        raise (NotJson if isinstance(error, JSONDecodeError) else UnreadableReply)(kind) from None
 
 
 def never_connected(error: BaseException) -> bool:

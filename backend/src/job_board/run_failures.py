@@ -23,6 +23,7 @@ from job_board.on_request.failures import (
     ReplyCutOff,
     ReplyTimedOut,
 )
+from job_board.providers.failed_requests import UnreadableReply
 from job_board.providers.provider import Provider
 
 
@@ -33,9 +34,14 @@ def _stored(reason: str) -> InterviewFailure:
     is ``no-credit`` too, and the page's sentence for it names all three: each way
     their account will pay for no more just now. Only the key differs, left
     unmarked because a limit lifts by itself.
+
+    A reply that could not be read is ``server-error``: the page has nothing else to
+    say of it, and what the operator needs is in the log.
     """
     if reason == "spend-limit":
         return "no-credit"
+    if reason == UnreadableReply.reason:
+        return "server-error"
     if reason.startswith("refused-"):
         return "refused"
     for code in INTERVIEW_FAILURES:

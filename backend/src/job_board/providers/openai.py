@@ -303,8 +303,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error", None
     if isinstance(error, ReplyFailed):
         return _REPLY_FAILED.get(error.code) or refused(200, error.code), None
-    if isinstance(error, UnreadableReply):  # as a gateway's own page sent as a 502 is
-        return "server-error", None
+    if isinstance(error, UnreadableReply):
+        return error.reason, None
     if not isinstance(error, openai.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code

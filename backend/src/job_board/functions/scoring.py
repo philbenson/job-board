@@ -49,6 +49,9 @@ from job_board.scoring.people import eligible_people
 # function runs and is the operator's (``_BILLING_OR_COUNTRY`` in
 # providers/google.py). Until the two can be told apart it fails the run, so
 # that the operator hears of the second.
+#
+# ``unreadable-reply`` is left out too. Each one may have been paid for, and a client
+# that cannot read its provider's replies would ask for them again at every dispatch.
 LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
     {
         "rejected",

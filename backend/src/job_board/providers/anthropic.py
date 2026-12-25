@@ -232,8 +232,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
         return "connection-error", None
-    if isinstance(error, UnreadableReply):  # as a gateway's own page sent as a 502 is
-        return "server-error", None
+    if isinstance(error, UnreadableReply):
+        return error.reason, None
     if not isinstance(error, anthropic.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code

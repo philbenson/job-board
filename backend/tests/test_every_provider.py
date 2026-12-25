@@ -11,7 +11,7 @@ import logging
 import secrets
 
 import pytest
-from canned_providers import CLOSED_BY_WHOEVER_BUILT, EVERY, Canned
+from canned_providers import ANTHROPICS, CLOSED_BY_WHOEVER_BUILT, EVERY, OPENAIS, Canned
 from canned_server import Received, Reply, canned_server
 from langchain_core.load import dumpd
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolCall
@@ -157,19 +157,44 @@ async def test_a_failed_request_is_sent_once(canned: Canned) -> None:
 
 
 @every_provider
-async def test_a_success_that_cannot_be_read_is_the_providers_failure(canned: Canned) -> None:
+async def test_a_success_that_is_no_json_is_the_providers_failure(canned: Canned) -> None:
     """A gateway in front of a provider sends its own page, or half a reply, as a success."""
     whole = json.dumps(canned.said(WHOLE).body).encode()
-    page = b"<html>Try again later.</html>"
     for reply in (
         Reply(200, {}, raw=whole[: len(whole) // 2]),
-        Reply(200, {}, raw=page),
-        Reply(200, {}, {"Content-Type": "text/html"}, raw=page),
+        Reply(200, {}, raw=b"<html>Try again later.</html>"),
     ):
         with pytest.raises(failed_requests(canned.provider)) as failure:
             await rated(canned, reply)
         assert failure_reason(canned.provider, failure.value) == ("server-error", None), reply
         assert failure.value.__suppress_context__  # what could not be read may quote the reply
+
+
+@every_provider
+async def test_json_that_is_no_reply_has_a_reason_of_its_own_and_its_error_is_logged_by_kind(
+    canned: Canned, caplog: pytest.LogCaptureFixture
+) -> None:
+    """As a reply would be, were the client's package to stop knowing the shape of one."""
+    for raw in (b'{"answer": "of an unknown shape"}', b"{}", b"[]", b"null", b'"a text"'):
+        caplog.clear()
+        with pytest.raises(failed_requests(canned.provider)) as failure:
+            await rated(canned, Reply(200, {}, raw=raw))
+        assert failure_reason(canned.provider, failure.value) == ("unreadable-reply", None), raw
+        assert failure.value.__suppress_context__
+        (said,) = [r.getMessage() for r in caplog.records if r.name.startswith("job_board")]
+        assert said == f"a reply that came could not be read: {failure.value}"
+        assert str(failure.value).isidentifier()  # the kind of the error, and no word of it
+
+
+@pytest.mark.parametrize("canned", [ANTHROPICS, OPENAIS], ids=["anthropic", "openai"])
+async def test_a_page_that_says_it_is_one_cannot_be_told_from_an_unknown_reply(
+    canned: Canned,
+) -> None:
+    """The two clients hand it over as text, which their packages trip on as on anything else."""
+    page = Reply(200, {}, {"Content-Type": "text/html"}, raw=b"<html>Try again later.</html>")
+    with pytest.raises(failed_requests(canned.provider)) as failure:
+        await rated(canned, page)
+    assert failure_reason(canned.provider, failure.value) == ("unreadable-reply", None)
 
 
 class OfNoKnownKind(BaseMessage):
