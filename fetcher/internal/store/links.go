@@ -26,8 +26,8 @@ func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
 		         source, board`)
 }
 
-// leftByLinks holds for a row of a statement over postings when its board is
-// read no more because its last link went: a link that is gone named it, no live
+// leftByLinks holds for a row named candidate when the board it names is read
+// no more because its last link went: a link that is gone named it, no live
 // one does, and no reading of it started more than a day after the last went. A
 // later reading means the settings named the board too, so the link's going is
 // not why it stopped. The day is for a run under way as the link went. A board no
@@ -41,29 +41,35 @@ func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
 // in this way is between one day and two.
 const leftByLinks = `
 	(EXISTS (SELECT FROM pasted_links AS link
-	         WHERE link.source = postings.source AND link.board = postings.board)
+	         WHERE link.source = candidate.source AND link.board = candidate.board)
 	 OR EXISTS (SELECT FROM left_boards AS gone
-	            WHERE gone.source = postings.source AND gone.board = postings.board))
+	            WHERE gone.source = candidate.source AND gone.board = candidate.board))
 	AND NOT EXISTS (SELECT FROM pasted_links AS link
-	                WHERE link.source = postings.source AND link.board = postings.board
+	                WHERE link.source = candidate.source AND link.board = candidate.board
 	                  AND link.removed_at IS NULL)
 	AND NOT EXISTS (SELECT FROM fetch_runs AS reading
-	                WHERE reading.source = postings.source AND reading.board = postings.board
+	                WHERE reading.source = candidate.source AND reading.board = candidate.board
 	                  AND reading.outcome <> 'failed'
 	                  AND reading.started_at > greatest(
 	                      (SELECT max(link.removed_at) FROM pasted_links AS link
-	                       WHERE link.source = postings.source AND link.board = postings.board),
+	                       WHERE link.source = candidate.source AND link.board = candidate.board),
 	                      (SELECT gone.left_at FROM left_boards AS gone
-	                       WHERE gone.source = postings.source AND gone.board = postings.board)
+	                       WHERE gone.source = candidate.source AND gone.board = candidate.board)
 	                  ) + interval '1 day')`
 
 // LeftBoards is every board with open postings that is read no more because its
 // last link went. The settings may still name some of them, which only
-// the caller knows.
+// the caller knows. It starts from the boards that links named, which are few,
+// and not from the open postings.
 func (s *Store) LeftBoards(ctx context.Context) ([]LinkedBoard, error) {
 	return s.boards(ctx, `
-		SELECT DISTINCT source, board FROM postings
-		WHERE closed_at IS NULL AND `+leftByLinks+`
+		SELECT source, board
+		FROM (SELECT source, board FROM pasted_links
+		      UNION SELECT source, board FROM left_boards) AS candidate
+		WHERE EXISTS (SELECT FROM postings
+		              WHERE postings.source = candidate.source AND postings.board = candidate.board
+		                AND postings.closed_at IS NULL)
+		  AND `+leftByLinks+`
 		ORDER BY source, board`)
 }
 
@@ -88,7 +94,7 @@ func (s *Store) CloseLeftBoard(ctx context.Context, lock *BoardLock) (int, error
 		return 0, errLockLost
 	}
 	closed, err := lock.conn.Exec(ctx, `
-		UPDATE postings SET closed_at = now()
+		UPDATE postings AS candidate SET closed_at = now()
 		WHERE source = $1 AND board = $2 AND closed_at IS NULL AND `+leftByLinks,
 		lock.source, lock.board)
 	return int(closed.RowsAffected()), err
