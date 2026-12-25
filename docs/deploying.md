@@ -78,6 +78,8 @@ If you run the scheduled functions on AWS, a migration must suit them too. They 
 
 **With a domain of your own**, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
 
+**An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
+
 ## What it costs
 
 These are Render's prices as read on December 18, 2026, for the plans in `render.yaml`:
