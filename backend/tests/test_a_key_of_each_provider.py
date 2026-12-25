@@ -48,7 +48,7 @@ from job_board.tailoring.runs import write_resume
 
 KEY = "a-key-a-person-made-with-the-provider"
 RATED = '{"score": 4, "reason": "A close match."}'
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 # The one line of the resume that is checked here, given back word for word.
 TAILORED = {
     "contact": [],
@@ -89,7 +89,7 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
     code, model = canned.provider.code, canned.provider.model
     replies = [
         canned.said("The model's own entry, which says nothing that is read."),
-        canned.said("How many leads a day?"),
+        canned.said("What would you apply without?"),
         canned.said(RATED),
         canned.said("None of them is."),
         canned.said(json.dumps(DRAFT)),
@@ -115,7 +115,7 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
                 assert (saved.status_code, saved.json()["provider"]) == (200, code)
                 assert (await start(service, who)).status_code == 202
                 await service.settled()
-                assert (await read(service, who))["question"] == "How many leads a day?"
+                assert (await read(service, who))["question"] == "What would you apply without?"
 
             assert (await scored(engine, person)).rated == 1
             async with sessions() as session:
@@ -240,8 +240,8 @@ async def test_an_interview_goes_on_with_a_key_of_another_account_saved_after_a_
     entry = OPENAIS.said("The model's own entry.")
     replies = [
         entry,
-        OPENAIS.said("How many leads a day?"),
-        OPENAIS.calling("save_pace", PACE),
+        OPENAIS.said("What would you apply without?"),
+        OPENAIS.calling("save_gaps", GAPS),
         openai_error(401, "invalid_api_key"),
         entry,
         OPENAIS.said("Where will you work?"),
@@ -263,7 +263,7 @@ async def test_an_interview_goes_on_with_a_key_of_another_account_saved_after_a_
                         continue
                     assert (await start(service, who)).status_code == 202
                     await service.settled()
-                    assert (await answer(service, who, "Ten leads a day.")).status_code == 202
+                    assert (await answer(service, who, "Without Kubernetes.")).status_code == 202
                     await service.settled()
                     assert (await read(service, who))["failure"] == "rejected"
                     assert key_failure(who) == "rejected"

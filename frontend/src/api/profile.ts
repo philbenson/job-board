@@ -105,7 +105,6 @@ const SECTION_OF = {
   '/profile/gaps': 'gaps',
   '/profile/deal-breakers': 'deal_breakers',
   '/profile/companies': 'companies',
-  '/profile/pace': 'pace',
   '/profile/own-rules': 'own_rules',
 } as const satisfies Record<SectionRoute, keyof ProfileBody>
 
@@ -378,12 +377,6 @@ const SECTIONS: { [Key in keyof ProfileBody]: Check<ProfileBody[Key]> } = {
       applied: listOf(
         objectOf<Schemas['Application']>({ company: isText, title: isText }),
       ),
-    }),
-  ),
-  pace: orNull(
-    objectOf<Schemas['Pace']>({
-      leads_per_day: isWholeNumber,
-      brief_from_score: orNull(isWholeNumber),
     }),
   ),
   own_rules: orNull(

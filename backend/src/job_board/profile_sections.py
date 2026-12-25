@@ -361,34 +361,6 @@ class Companies(Section):
     ]
 
 
-MAX_LEADS_PER_DAY = 50  # more than anyone reads closely in a day
-TOP_SCORE = 5  # scores run from 1, a poor fit, to 5, a close one
-
-
-class Pace(Section):
-    """How many leads a person would like a day, and from what score a brief: kept, not used yet."""
-
-    leads_per_day: int = Field(
-        ge=1,
-        le=MAX_LEADS_PER_DAY,
-        description=(
-            f"How many leads they would like a day, from 1 to {MAX_LEADS_PER_DAY}. Kept, and not"
-            " used yet: every lead is listed, whatever is saved here."
-        ),
-    )
-    # Required even though it may be null, so a body that leaves it out is
-    # refused rather than read as never wanting a brief.
-    brief_from_score: int | None = Field(
-        ge=1,
-        le=TOP_SCORE,
-        description=(
-            f"The lowest score, from 1 to {TOP_SCORE}, they would like a written brief from; null"
-            " for no briefs. Kept, and not used yet: a brief is written only when they ask for one"
-            " under a lead, whatever is saved here."
-        ),
-    )
-
-
 MAX_RULES = 20  # a short list each posting is checked against
 MAX_RULE_LENGTH = 300  # a few sentences, enough to state one rule plainly
 

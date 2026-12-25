@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
-import { MAX_LEADS_PER_DAY, MAX_PAY_USD, MAX_YEARS } from './profileLimits.ts'
+import { MAX_PAY_USD, MAX_YEARS } from './profileLimits.ts'
 
 type Schema = { properties: Record<string, { maximum?: number }> }
 type Description = { components: { schemas: Record<string, Schema> } }
@@ -16,7 +16,6 @@ describe("the page's copies of the backend's number limits", () => {
     ['Pay', 'floor_usd', MAX_PAY_USD],
     ['Pay', 'ask_usd', MAX_PAY_USD],
     ['Skill', 'years', MAX_YEARS],
-    ['Pace', 'leads_per_day', MAX_LEADS_PER_DAY],
     ['LeadWeights', 'fit', MAX_WEIGHT],
     ['LeadWeights', 'newness', MAX_WEIGHT],
     ['LeadWeights', 'pay', MAX_WEIGHT],

@@ -105,7 +105,6 @@ describe('fetchProfile', () => {
     ['trade-offs that are not a list', (p: Record<string, any>) => (p.gaps.trade_offs = 'A longer commute')],
     ['a company size the backend does not offer', (p: Record<string, any>) => (p.deal_breakers.company_sizes = ['1-9'])],
     ['a job applied to with a key it does not name', (p: Record<string, any>) => (p.companies.applied[0].salary = 1)],
-    ['a brief score given as text', (p: Record<string, any>) => (p.pace.brief_from_score = '4')],
     ['own rules with a key they do not name', (p: Record<string, any>) => (p.own_rules.notes = [])],
     ['a section that is missing', (p: Record<string, any>) => delete p.own_rules],
     ['a section that is a list', (p: Record<string, any>) => (p.pay = [1, 2])],
@@ -179,7 +178,6 @@ const SAVES = [
   save('/profile/gaps', FULL.gaps, FULL.gaps),
   save('/profile/deal-breakers', FULL.deal_breakers, FULL.deal_breakers),
   save('/profile/companies', FULL.companies, FULL.companies),
-  save('/profile/pace', FULL.pace, FULL.pace),
   save('/profile/own-rules', FULL.own_rules, FULL.own_rules),
 ]
 
@@ -315,7 +313,7 @@ describe('saveSection', () => {
     vi.useFakeTimers()
     stubFetch(answerOnlyAbort)
     let result: unknown
-    void saveSection(TOKEN, '/profile/pace', FULL.pace).then((saved) => {
+    void saveSection(TOKEN, '/profile/gaps', FULL.gaps).then((saved) => {
       result = saved
     })
 
@@ -333,7 +331,7 @@ describe('saveSection', () => {
     })
 
     await expect(
-      saveSection(TOKEN, '/profile/pace', FULL.pace, controller.signal),
+      saveSection(TOKEN, '/profile/gaps', FULL.gaps, controller.signal),
     ).resolves.toBe('aborted')
   })
 })

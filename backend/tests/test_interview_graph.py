@@ -71,10 +71,11 @@ from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 from job_board.providers.history import written_by
 from job_board.providers.provider import Provider
+from job_board.tool_calls import NO_SUCH_TOOL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 SAVER_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 
 
@@ -477,10 +478,10 @@ async def test_an_input_the_route_would_refuse_comes_back_as_an_error_and_saves_
 async def test_a_save_writes_the_contexts_person_alone(
     interview: Run, engine: AsyncEngine, someone_else: Interviewee
 ) -> None:
-    script(interview, calling(("save_pace", PACE)), AIMessage("Ten a day it is."))
+    script(interview, calling(("save_gaps", GAPS)), AIMessage("Without Kubernetes, then."))
     await interview.start()
 
-    assert await document_of(engine, interview.who.person_id) == {"pace": PACE}
+    assert await document_of(engine, interview.who.person_id) == {"gaps": GAPS}
     assert await document_of(engine, someone_else.person_id) is None
 
 
@@ -492,6 +493,32 @@ async def test_an_unknown_tool_comes_back_as_an_error(interview: Run, engine: As
     assert isinstance(answer, ToolMessage)
     assert answer.status == "error"
     assert "save_salary" not in answer.text
+    assert await document_of(engine, interview.who.person_id) is None
+
+
+async def test_a_save_of_a_section_no_longer_there_waiting_to_run_is_refused_and_the_model_goes_on(
+    interview: Run, engine: AsyncEngine
+) -> None:
+    """The process ended between the reply and its tools, and the next one has no such section."""
+    shown = await profile_json(interview.sessionmaker, interview.who.person_id)
+    opened = start_input(RESUME, shown)
+    pace = calling(("save_pace", {"leads_per_day": 10, "brief_from_score": None}))
+    await interview.graph.aupdate_state(
+        interview.who.config,
+        {**opened, "messages": [*opened["messages"], pace]},
+        as_node="interviewer",
+    )
+    assert (await interview.snapshot()).next == ("tools",)
+
+    script(interview, AIMessage(FIRST_QUESTION), AIMessage("And your pay?"))
+    await interview.graph.ainvoke(None, interview.who.config, context=interview.context)
+
+    heard = interview.model.requests[0][-1]
+    assert isinstance(heard, ToolMessage)
+    assert (heard.status, heard.text) == ("error", NO_SUCH_TOOL)
+    assert await interview.question() == FIRST_QUESTION
+    await interview.answer("Staff engineer.")
+    assert await interview.question() == "And your pay?"
     assert await document_of(engine, interview.who.person_id) is None
 
 
@@ -515,7 +542,6 @@ def test_the_tools_are_one_save_per_section_and_the_finish_and_none_takes_a_pers
         "save_gaps",
         "save_deal_breakers",
         "save_companies",
-        "save_pace",
         "save_own_rules",
         FINISH,
     ]
@@ -535,12 +561,12 @@ async def test_the_profile_goes_with_an_answer_after_a_hand_edit_and_not_after_a
     script(
         interview,
         AIMessage(FIRST_QUESTION),
-        calling(("save_pace", PACE)),
-        AIMessage("Ten a day. Your pay?"),
+        calling(("save_gaps", GAPS)),
+        AIMessage("Without Kubernetes. Your pay?"),
         AIMessage("And your skills?"),
     )
     await interview.start()
-    await interview.answer("Ten leads a day.")
+    await interview.answer("Without Kubernetes, as I said.")
     after_save = interview.model.requests[1][-1]
     assert len(after_save.content) == 1
 
@@ -566,12 +592,12 @@ async def test_every_request_is_the_one_before_with_messages_added_at_the_end(
     script(
         interview,
         AIMessage(FIRST_QUESTION),
-        calling(("save_pace", PACE), ("save_pay", {"floor_usd": "x", "ask_usd": 1})),
-        AIMessage("Saved your pace. What pay?"),
+        calling(("save_gaps", GAPS), ("save_pay", {"floor_usd": "x", "ask_usd": 1})),
+        AIMessage("Saved your gaps. What pay?"),
         AIMessage("And your skills?"),
     )
     await interview.start()
-    await interview.answer("Ten a day.")
+    await interview.answer("Without Kubernetes.")
     async with interview.sessionmaker() as session:
         await save_section(session, interview.who.person_id, "own_rules", {"rules": ["No ads."]})
     await interview.answer("150,000.")
@@ -619,7 +645,7 @@ async def test_what_was_said_is_made_ready_for_the_key_that_asks_next_and_stays_
 
 async def test_four_calls_without_an_answer_give_the_notice_and_wait(interview: Run) -> None:
     assert ANSWER_MODEL_CALLS == 4  # a save, a correction and the next question, and one to spare
-    script(interview, *(calling(("save_pace", PACE)) for _ in range(ANSWER_MODEL_CALLS)))
+    script(interview, *(calling(("save_gaps", GAPS)) for _ in range(ANSWER_MODEL_CALLS)))
     await interview.start()
 
     assert len(interview.model.requests) == ANSWER_MODEL_CALLS
@@ -629,17 +655,17 @@ async def test_four_calls_without_an_answer_give_the_notice_and_wait(interview: 
     assert await interview.question() == SAY_IT_AGAIN
 
     script(interview, AIMessage("Thanks. Your pay?"))
-    await interview.answer("Ten a day.")
+    await interview.answer("Without Kubernetes.")
     assert await interview.question() == "Thanks. Your pay?"
 
 
 async def test_the_interview_stops_after_its_last_model_call(interview: Run) -> None:
     rounds = INTERVIEW_MODEL_CALLS // ANSWER_MODEL_CALLS
     for _ in range(INTERVIEW_MODEL_CALLS):
-        script(interview, calling(("save_pace", PACE)))
+        script(interview, calling(("save_gaps", GAPS)))
     await interview.start()
     for _ in range(rounds - 1):
-        await interview.answer("Ten a day.")
+        await interview.answer("Without Kubernetes.")
 
     snapshot = await interview.snapshot()
     assert len(interview.model.requests) == INTERVIEW_MODEL_CALLS
@@ -661,7 +687,7 @@ async def test_finishing_ends_the_interview_finished(interview: Run) -> None:
     assert len(interview.model.requests) == 1
 
 
-CUT_OFF_SAVE = calling(("save_pace", PACE), text="Saving")
+CUT_OFF_SAVE = calling(("save_gaps", GAPS), text="Saving")
 CUT_OFF_SAVE.response_metadata = {"stop_reason": "max_tokens"}
 # A reply the model stopped by declining, part way through a save.
 DECLINED_SAVE = calling(("save_target_titles", {"titles": ["Staff"]}), text="Saving")
@@ -691,7 +717,7 @@ async def test_a_reply_cut_off_declined_or_empty_fails_and_keeps_and_saves_nothi
     assert await document_of(engine, interview.who.person_id) is None
 
 
-SAVED_AND_ASKED = "Saved your pace. What pay are you after?"
+SAVED_AND_ASKED = "Saved your gaps. What pay are you after?"
 
 
 async def test_an_empty_reply_after_a_save_that_asked_waits_on_that_question(
@@ -700,19 +726,19 @@ async def test_an_empty_reply_after_a_save_that_asked_waits_on_that_question(
     script(
         interview,
         AIMessage(FIRST_QUESTION),
-        calling(("save_pace", PACE), text=SAVED_AND_ASKED),
+        calling(("save_gaps", GAPS), text=SAVED_AND_ASKED),
         AIMessage(""),  # the model had nothing to add after the save's result
         AIMessage("And your skills?"),
     )
     await interview.start()
-    await interview.answer("Ten a day.")
+    await interview.answer("Without Kubernetes.")
 
     assert await interview.question() == SAVED_AND_ASKED
     snapshot = await interview.snapshot()
     assert isinstance(snapshot.values["messages"][-1], ToolMessage)  # the empty reply is not kept
     # Counted as the call it was, toward the interview's and the answer's limits.
     assert (snapshot.values["model_calls"], snapshot.values["calls_since_answer"]) == (3, 2)
-    assert (await document_of(engine, interview.who.person_id))["pace"] == PACE
+    assert (await document_of(engine, interview.who.person_id))["gaps"] == GAPS
 
     await interview.answer("150,000.")
     earlier, later = interview.model.requests[-2:]
@@ -724,10 +750,10 @@ async def test_an_empty_reply_after_a_save_that_asked_waits_on_that_question(
 async def test_an_empty_reply_after_a_save_that_asked_nothing_fails_and_keeps_nothing(
     interview: Run,
 ) -> None:
-    script(interview, AIMessage(FIRST_QUESTION), calling(("save_pace", PACE)), AIMessage(""))
+    script(interview, AIMessage(FIRST_QUESTION), calling(("save_gaps", GAPS)), AIMessage(""))
     await interview.start()
     with pytest.raises(EmptyReply):
-        await interview.answer("Ten a day.")
+        await interview.answer("Without Kubernetes.")
 
     snapshot = await interview.snapshot()
     assert snapshot.next == ("interviewer",)
@@ -777,7 +803,7 @@ async def test_a_tool_step_run_again_after_its_claim_was_taken_over_saves_nothin
 ) -> None:
     shown = await profile_json(interview.sessionmaker, interview.who.person_id)
     opened = start_input(RESUME, shown)
-    saving = [*opened["messages"], calling(("save_pace", PACE))]
+    saving = [*opened["messages"], calling(("save_gaps", GAPS))]
     await interview.graph.aupdate_state(
         interview.who.config, {**opened, "messages": saving}, as_node="interviewer"
     )
@@ -799,7 +825,7 @@ async def test_a_tool_step_whose_interview_was_removed_under_a_stale_claim_saves
 ) -> None:
     shown = await profile_json(interview.sessionmaker, interview.who.person_id)
     opened = start_input(RESUME, shown)
-    saving = [*opened["messages"], calling(("save_pace", PACE))]
+    saving = [*opened["messages"], calling(("save_gaps", GAPS))]
     await interview.graph.aupdate_state(
         interview.who.config, {**opened, "messages": saving}, as_node="interviewer"
     )
@@ -840,10 +866,10 @@ async def test_no_saved_step_holds_the_models_key(interview: Run, engine: AsyncE
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
     answered = f"answer-sentinel-{secrets.token_hex(8)}"
     interview.model = scripted(
-        AIMessage(FIRST_QUESTION), calling(("save_pace", PACE)), AIMessage("Next?"), key=key
+        AIMessage(FIRST_QUESTION), calling(("save_gaps", GAPS)), AIMessage("Next?"), key=key
     )
     await interview.start()
-    await interview.answer(f"Ten a day, {answered}.")
+    await interview.answer(f"Without Kubernetes, {answered}.")
 
     saved = b"".join(
         value if isinstance(value, bytes) else json.dumps(value, default=str).encode()
@@ -872,14 +898,14 @@ async def test_the_saved_steps_name_exactly_the_types_the_saver_reads_back(
     script(
         interview,
         AIMessage(FIRST_QUESTION),
-        calling(("save_pace", PACE)),
+        calling(("save_gaps", GAPS)),
         AIMessage("Next?"),
     )
     blocked: list[Any] = []
     stop_listening = register_serde_event_listener(blocked.append)
     try:
         await interview.start()
-        await interview.answer("Ten a day.")
+        await interview.answer("Without Kubernetes.")
         await interview.snapshot()
     finally:
         stop_listening()
@@ -1012,7 +1038,7 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
 ) -> None:
     replies = [
         message(FIRST_QUESTION),
-        *(tool_use("save_pace", PACE) for _ in range(ANSWER_MODEL_CALLS)),  # then the notice
+        *(tool_use("save_gaps", GAPS) for _ in range(ANSWER_MODEL_CALLS)),  # then the notice
         message("Thanks. Your pay?"),
     ]
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
@@ -1021,8 +1047,12 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
             context = Context(someone.person_id, someone.run_id, model, sessionmaker, ANTHROPIC)
             shown = await profile_json(sessionmaker, someone.person_id)
             await graph.ainvoke(start_input(RESUME, shown), someone.config, context=context)
-            await graph.ainvoke(Command(resume="Ten a day."), someone.config, context=context)
-            await graph.ainvoke(Command(resume="Ten leads a day."), someone.config, context=context)
+            await graph.ainvoke(
+                Command(resume="Without Kubernetes."), someone.config, context=context
+            )
+            await graph.ainvoke(
+                Command(resume="Without Kubernetes, as I said."), someone.config, context=context
+            )
 
     bodies = [request.body for request in server.received]
     assert len(bodies) == len(replies)

@@ -41,7 +41,7 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
           is what a screen reader announces. */}
       <p role="status">{part.notice}</p>
       {/* Named for its part, after the word it shows, so a list of the
-          page's buttons tells the ten apart and a spoken "Save" still
+          page's buttons tells the nine apart and a spoken "Save" still
           matches. */}
       <button type="button" aria-disabled={part.held} onClick={save}>
         Save{' '}

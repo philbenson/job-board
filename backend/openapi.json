@@ -2326,70 +2326,6 @@
         ]
       }
     },
-    "/profile/pace": {
-      "put": {
-        "summary": "Save Pace",
-        "description": "Replaces the signed-in person's pace and answers the profile as stored.",
-        "operationId": "save_pace_profile_pace_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Pace"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The person's data was deleted while this was on its way",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/profile/own-rules": {
       "put": {
         "summary": "Save Own Rules",
@@ -5283,39 +5219,6 @@
         "title": "OwnRules",
         "description": "Rules of a person's own, in their words, that no other section covers."
       },
-      "Pace": {
-        "properties": {
-          "leads_per_day": {
-            "type": "integer",
-            "maximum": 50.0,
-            "minimum": 1.0,
-            "title": "Leads Per Day",
-            "description": "How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here."
-          },
-          "brief_from_score": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 5.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Brief From Score",
-            "description": "The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "leads_per_day",
-          "brief_from_score"
-        ],
-        "title": "Pace",
-        "description": "How many leads a person would like a day, and from what score a brief: kept, not used yet."
-      },
       "Passed": {
         "properties": {
           "kind": {
@@ -5620,17 +5523,6 @@
             ],
             "description": "Null until the person saves this section."
           },
-          "pace": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Pace"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null until the person saves this section."
-          },
           "own_rules": {
             "anyOf": [
               {
@@ -5653,7 +5545,6 @@
           "gaps",
           "deal_breakers",
           "companies",
-          "pace",
           "own_rules"
         ],
         "title": "Profile",
@@ -6079,7 +5970,6 @@
               "gaps",
               "deal_breakers",
               "companies",
-              "pace",
               "own_rules"
             ],
             "title": "Section"

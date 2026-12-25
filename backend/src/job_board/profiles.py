@@ -2,9 +2,9 @@
 
 The document grows by sections. Every section has a default, so a document
 written before a section existed still reads, and reading ignores keys it does
-not know, inside a section as at the top, so a document written by newer code
-still reads in older code. Requests are strict instead: a body with a key it
-does not name is refused.
+not know, inside a section as at the top, so a document written by newer code,
+or by older code with a section since taken out, still reads. Requests are
+strict instead: a body with a key it does not name is refused.
 
 Invariant: a section nobody has saved reads as unanswered, null, never as an
 empty answer; a saved section is an answer even when its lists are empty. The
@@ -36,7 +36,6 @@ from job_board.profile_sections import (
     DealBreakers,
     Gaps,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skills,
@@ -73,7 +72,6 @@ class Profile(BaseModel):
     gaps: Gaps | None = Field(default=None, description=UNANSWERED)
     deal_breakers: DealBreakers | None = Field(default=None, description=UNANSWERED)
     companies: Companies | None = Field(default=None, description=UNANSWERED)
-    pace: Pace | None = Field(default=None, description=UNANSWERED)
     own_rules: OwnRules | None = Field(default=None, description=UNANSWERED)
 
 
@@ -188,12 +186,6 @@ async def save_deal_breakers(body: DealBreakers, person: SignedIn, session: Data
 async def save_companies(body: Companies, person: SignedIn, session: Database) -> Profile:
     """Replaces the companies the signed-in person watches and answers the profile as stored."""
     return await save_section(session, person.id, "companies", body.model_dump(mode="json"))
-
-
-@router.put("/profile/pace", responses=SIGN_IN_REQUIRED)
-async def save_pace(body: Pace, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's pace and answers the profile as stored."""
-    return await save_section(session, person.id, "pace", body.model_dump(mode="json"))
 
 
 @router.put("/profile/own-rules", responses=SIGN_IN_REQUIRED)

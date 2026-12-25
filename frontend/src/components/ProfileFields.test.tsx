@@ -83,11 +83,11 @@ describe('the single fields', () => {
   it('offers a number as text a keyboard of digits can fill, and holds it while held', async () => {
     function Floor({ held }: { held: boolean }) {
       const [typed, setTyped] = useState('')
-      return <WholeNumberField label="Leads a day" value={typed} onChange={setTyped} held={held} />
+      return <WholeNumberField label="Years of it" value={typed} onChange={setTyped} held={held} />
     }
     const user = userEvent.setup()
     const { rerender } = render(<Floor held={false} />)
-    const input = screen.getByRole('textbox', { name: 'Leads a day' })
+    const input = screen.getByRole('textbox', { name: 'Years of it' })
 
     expect(input).toHaveAttribute('inputmode', 'numeric')
     await user.type(input, '12')
@@ -119,31 +119,31 @@ describe('the single fields', () => {
   })
 
   it('chooses from a list, and holds it while held', async () => {
-    function Score({ held }: { held: boolean }) {
-      const [score, setScore] = useState('')
+    function Published({ held }: { held: boolean }) {
+      const [days, setDays] = useState('')
       return (
         <ChoiceField
-          label="Write a brief for postings scored at least"
+          label="Published"
           options={[
-            ['', 'No briefs'],
-            ['4', '4'],
+            ['', 'Any time'],
+            ['7', 'The last week'],
           ]}
-          value={score}
-          onChange={setScore}
+          value={days}
+          onChange={setDays}
           held={held}
         />
       )
     }
     const user = userEvent.setup()
-    const { rerender } = render(<Score held={false} />)
-    const select = screen.getByRole('combobox', { name: 'Write a brief for postings scored at least' })
+    const { rerender } = render(<Published held={false} />)
+    const select = screen.getByRole('combobox', { name: 'Published' })
 
     expect(select).toHaveValue('')
-    await user.selectOptions(select, '4')
-    expect(select).toHaveValue('4')
-    rerender(<Score held />)
-    await user.selectOptions(select, 'No briefs')
-    expect(select).toHaveValue('4')
+    await user.selectOptions(select, '7')
+    expect(select).toHaveValue('7')
+    rerender(<Published held />)
+    await user.selectOptions(select, 'Any time')
+    expect(select).toHaveValue('7')
     expect(select).toHaveAttribute('aria-disabled', 'true')
   })
 })

@@ -15,7 +15,6 @@ from job_board.profile_sections import (
     Gaps,
     Office,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skill,
@@ -174,12 +173,6 @@ ANSWERS = (
         gives=("companies.watch", "companies.applied"),
     ),
     Answer(
-        topic="pace",
-        about="how many leads a day they would like, and from what score they would like a brief",
-        says="Show me 5 a day, and write a brief for anything that scores 4 or higher.",
-        gives=("pace.leads_per_day", "pace.brief_from_score"),
-    ),
-    Answer(
         topic="own rules",
         about="rules of their own for close calls, or anything no other section covers",
         says=(
@@ -232,7 +225,6 @@ EXPECTED = Profile(
         watch=["Larkmoor Robotics", "Tidewrack Energy"],
         applied=[Application(company="Pennywhistle Health", title="Staff Software Engineer")],
     ),
-    pace=Pace(leads_per_day=5, brief_from_score=4),
     own_rules=OwnRules(
         rules=[
             "Skip any posting that asks for a take-home assignment",

@@ -17,7 +17,6 @@ from job_board.profile_sections import (
     Gaps,
     Office,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skill,
@@ -159,12 +158,6 @@ ANSWERS = (
         ),
     ),
     Answer(
-        topic="pace",
-        about="how many leads a day they would like, and from what score they would like a brief",
-        says="Up to 8 a day. Write me a brief when one scores 5, not below.",
-        gives=("pace.leads_per_day", "pace.brief_from_score"),
-    ),
-    Answer(
         topic="own rules",
         about="rules of their own for close calls, or anything no other section covers",
         says=(
@@ -214,7 +207,6 @@ EXPECTED = Profile(
         no_agencies=False,
     ),
     companies=None,  # declined
-    pace=Pace(leads_per_day=8, brief_from_score=5),
     own_rules=OwnRules(
         rules=[
             "No travel beyond one trip a quarter",

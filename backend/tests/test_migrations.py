@@ -300,3 +300,48 @@ def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failur
         "JOIN people ON people.id = person_id ORDER BY 1"
     )
     assert query(database_url, writings) == kept
+
+
+def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "head")
+    command.downgrade(config, "a4c81e5b907d")
+    pace, pay = '"pace": {"leads_per_day": 5}', '"pay": {"floor_usd": 1, "ask_usd": 2}'
+    # A pace inside another section, or of someone's own words, is not the section.
+    rules = '"own_rules": {"rules": ["pace"], "pace": 1}'
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE people CASCADE"))
+        connection.execute(
+            text(
+                "WITH had AS (SELECT * FROM (VALUES ('both', :both), ('neither', :neither), "
+                "('only', :only)) AS had (name, document)), "
+                "person AS (INSERT INTO people (clerk_user_id) SELECT name FROM had "
+                "RETURNING id, clerk_user_id) "
+                "INSERT INTO profiles (person_id, document, updated_at) "
+                "SELECT id, CAST(document AS jsonb), '2026-12-01T09:00:00Z' "
+                "FROM person JOIN had ON name = clerk_user_id"
+            ),
+            {
+                "both": f"{{{pay}, {pace}, {rules}}}",
+                "neither": f"{{{pay}, {rules}}}",
+                "only": f"{{{pace}}}",
+            },
+        )
+    engine.dispose()
+    stored = (
+        "SELECT jsonb_build_array(clerk_user_id, document, "
+        "updated_at = '2026-12-01T09:00:00Z') FROM profiles "
+        "JOIN people ON people.id = person_id ORDER BY clerk_user_id"
+    )
+    rest = {"pay": {"floor_usd": 1, "ask_usd": 2}, "own_rules": {"rules": ["pace"], "pace": 1}}
+    without_it: list[object] = [["both", rest, True], ["neither", rest, True], ["only", {}, True]]
+
+    command.upgrade(config, "d2f6b8c41a97")
+    assert query(database_url, stored) == without_it
+
+    command.downgrade(config, "a4c81e5b907d")
+    assert query(database_url, stored) == without_it

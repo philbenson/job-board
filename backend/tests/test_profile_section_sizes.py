@@ -26,7 +26,6 @@ from job_board.profile_sections import (
     MAX_GAPS,
     MAX_INDUSTRIES,
     MAX_INDUSTRY_LENGTH,
-    MAX_LEADS_PER_DAY,
     MAX_NEARBY_TITLES,
     MAX_OFFICES,
     MAX_PAY_USD,
@@ -38,7 +37,6 @@ from job_board.profile_sections import (
     MAX_TITLE_LENGTH,
     MAX_WATCHED,
     MAX_YEARS,
-    TOP_SCORE,
     US_STATES,
 )
 from job_board.profiles import Profile
@@ -114,11 +112,6 @@ LARGEST = {
                 for n in range(MAX_APPLIED)
             ],
         },
-    ),
-    "pace": (
-        "/profile/pace",
-        "pace",
-        {"leads_per_day": MAX_LEADS_PER_DAY, "brief_from_score": TOP_SCORE},
     ),
     "own rules": ("/profile/own-rules", "own_rules", {"rules": texts(MAX_RULES, MAX_RULE_LENGTH)}),
 }

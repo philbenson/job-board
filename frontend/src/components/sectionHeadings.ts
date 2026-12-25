@@ -15,6 +15,5 @@ export const SECTION_HEADINGS: Record<SavedSection, string> = {
   gaps: 'Gaps and trade-offs',
   deal_breakers: 'Deal-breakers',
   companies: 'Companies',
-  pace: 'Pace',
   own_rules: 'Your own rules',
 }

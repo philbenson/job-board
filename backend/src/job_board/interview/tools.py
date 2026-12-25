@@ -24,7 +24,6 @@ from job_board.profile_sections import (
     DealBreakers,
     Gaps,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skills,
@@ -46,7 +45,6 @@ SectionName = Literal[
     "gaps",
     "deal_breakers",
     "companies",
-    "pace",
     "own_rules",
 ]
 
@@ -74,7 +72,6 @@ SECTION_TOOLS = (
     SectionTool("gaps", Gaps, "gaps they will apply with and trade-offs they will take"),
     SectionTool("deal_breakers", DealBreakers, "deal-breakers"),
     SectionTool("companies", Companies, "companies they watch and jobs they have applied to"),
-    SectionTool("pace", Pace, "pace of leads"),
     SectionTool("own_rules", OwnRules, "own rules for close calls"),
 )
 _BY_NAME = {tool.name: tool for tool in SECTION_TOOLS}
@@ -107,7 +104,11 @@ TOOLS: tuple[dict[str, Any], ...] = (
 
 
 def saved_section(answer: ToolMessage) -> SectionName | None:
-    """The section a save's answer says was stored, or None for a refusal or the end."""
+    """The section a save's answer says was stored, or None.
+
+    None for a refusal, for the end, and for a section the profile no longer
+    has, which the saved steps of an interview may still hold.
+    """
     tool = _BY_NAME.get(answer.name or "")
     return tool.section if tool is not None and answer.status == "success" else None
 

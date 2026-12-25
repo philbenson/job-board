@@ -19,7 +19,6 @@ export function profileWith(titles: string[]): ProfileBody {
     gaps: null,
     deal_breakers: null,
     companies: null,
-    pace: null,
     own_rules: null,
   }
 }
@@ -53,7 +52,6 @@ export function fullProfile(): FullProfile {
       watch: ['Example Corp'],
       applied: [{ company: 'Example Corp', title: 'Data Analyst' }],
     },
-    pace: { leads_per_day: 10, brief_from_score: 4 },
     own_rules: { rules: ['No on-call rota'] },
   }
 }
