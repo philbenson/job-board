@@ -54,6 +54,7 @@ These rules hold for every provider:
 
 - Ask for a model inside `async with provider.opened(...)`, or have whoever opened it close it, since not every client closes its connections.
 - A reply that goes back to the model later is marked with its key by `noted` and sent by `provider.history`. Another provider or key may have written it, and it may hold a tool call that was never answered, which OpenAI refuses.
+- A test gives the service a stand-in model. Without one it would ask the real company, so [the tests' guard](../backend/README.md#testing-it) refuses the connection and fails the test.
 - A change to anything sent to a provider fails `tests/test_what_a_provider_is_sent.py`. If you meant it, write the file again as in step 5.
 - Read each upgrade of a client for new settings of the environment, by [the rule on refused settings](../backend/README.md#settings-the-service-refuses). Its tests hold the ones it reads today to change nothing, and nothing notices a new one.
 
