@@ -1,5 +1,6 @@
 """What drops a posting by its title: the person's own words, its level, its languages."""
 
+import time
 from pathlib import Path
 from typing import Any, get_args
 
@@ -86,6 +87,7 @@ def invented_day() -> list[tuple[str, dict[str, Drop]]]:
         ("backend engineers", "Back-End Engineer"),
         ("front end", "Front-End Developer"),
         ("operations manager", "Ops Mgr"),
+        *(("contract", "Contract Recruiter"), ("contracts", "Contracts Manager")),
         ("entry-level", "Entry Level Technician"),
     ],
 )
@@ -101,6 +103,8 @@ def test_a_word_of_their_own_drops_its_other_spellings(own_word: str, title: str
         ("human", "HR Partner"),
         ("engineer", "Engineering Manager"),
         ("new", "News Editor"),
+        # Temporary work is ruled out, and work on contracts is not.
+        *(("contract", "Contracts Manager"), ("contract", "Commercial Contracts Counsel")),
         ("security", "Securities Analyst"),
         ("account", "Accounts Payable Clerk"),
         ("golang", "Grab and Go Attendant"),
@@ -125,6 +129,33 @@ def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
         if (judged := drop(person, title)) != expected.get(name)
     ]
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize(
+    ("start", "repeated"),
+    [
+        ("Recruiter, Hiring ", "Interns "),
+        ("Recruiter, Hiring ", "Jr. "),
+        ("Nurse, ", "MLK Jr. "),
+        ("Junior Engineer ", "or "),
+        ("Junior ", "Engineer / "),
+        ("Senior / ", "Engineer / Junior "),
+    ],
+)
+def test_a_title_eight_times_as_long_takes_no_square_of_that(start: str, repeated: str) -> None:
+    # A board may send one of any length, and a title is judged while others wait.
+    person = seeker(nearby=())
+
+    def takes(length: int) -> float:
+        title = start + repeated * (length // len(repeated))
+        times: list[float] = []
+        for _ in range(3):
+            began = time.thread_time()  # of this thread alone, so a busy machine adds little
+            drop(person, title)
+            times.append(time.thread_time() - began)
+        return min(times)
+
+    assert takes(24_000) < 30 * takes(3_000)  # its square would be 64
 
 
 def test_a_person_with_nothing_but_a_title_loses_only_training() -> None:

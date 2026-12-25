@@ -75,9 +75,11 @@ def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
 def training_in(title: str, title_words: Phrase) -> str | None:
     """The first of TRAINING the title names as its level, not as what the job runs."""
     for phrase in TRAINING:
+        # Asked once for a phrase, however often it stands there: a board may
+        # send a title of any length, and each asking reads the whole of it.
+        if not contains(title_words, phrase) or _is_who_it_hires(title, phrase):
+            continue
         for end in _ends(title_words, phrase):
-            if _is_who_it_hires(title, phrase):
-                continue
             after = title_words[end : end + 2]
             runs = after[1:] if after and after[0] in _PROGRAMME else after[:1]
             if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
@@ -135,13 +137,14 @@ def _is_who_it_hires(title: str, level: Phrase) -> bool:
 def _ends_a_name(title: str) -> bool:
     """Whether the title's "Jr" is somebody's: "Nurse, Martin Luther King Jr. Hospital".
 
-    It is a level first in the title, in its role, or alone after it.
+    It is a level in the title's role, alone in its part, or first in it: "Engineer
+    - Jr. Backend". So "King, Jr. Hospital", with a comma, is read as a level too.
     """
     level = ("jr",)
     return not (
-        words(title)[:1] == level
-        or contains(words(role_part(title)), level)
+        contains(words(role_part(title)), level)
         or _stands_alone(title, level)
+        or any(words(part)[:1] == level for part in parts(title))
     )
 
 
@@ -186,22 +189,17 @@ def _named_again_higher(before: Phrase, after: Phrase) -> bool:
     stand whole after both levels: "Junior Accountant, Lead Generation" is not
     open to a lead.
     """
-    earlier = _without_joins_first(before[::-1])[::-1]
-    joined_before = len(earlier) < len(before)
-    for length in range(1, len(after) + 1):
-        job, rest = after[:length], after[length:]
-        later = _without_joins_first(rest)
-        if len(later) < len(rest) and _is_higher(later[: length + 1], job):
-            return True
-        if joined_before and _is_higher(earlier[-length - 1 :], job):
-            return True
-    return False
+    for at, word in enumerate(after):
+        if word in _HIGHER and after[at - 1 : at] and after[at - 1] in _JOINS:
+            job = _without_joins_last(after[:at])
+            if job and after[at + 1 : at + 1 + len(job)] == job:
+                return True
+    earlier = _without_joins_last(before)
+    return len(earlier) < len(before) and any(
+        word in _HIGHER and earlier[at + 1 :] == after[: len(earlier) - at - 1] != ()
+        for at, word in enumerate(earlier)
+    )
 
 
-def _is_higher(named: Phrase, job: Phrase) -> bool:
-    """Whether these words are a higher level and then the job, and nothing else."""
-    return bool(named) and named[0] in _HIGHER and named[1:] == job
-
-
-def _without_joins_first(these: Phrase) -> Phrase:
-    return tuple(dropwhile(_JOINS.__contains__, these))
+def _without_joins_last(these: Phrase) -> Phrase:
+    return tuple(dropwhile(_JOINS.__contains__, reversed(these)))[::-1]

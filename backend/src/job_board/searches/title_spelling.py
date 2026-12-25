@@ -66,6 +66,10 @@ _NOT_A_PLURAL = frozenset(
     }
 )
 
+# To someone who rules out words "contract" is temporary work, and "Contracts
+# Manager" is not. In the search the two are one, as employers write either.
+_NOT_A_PLURAL_TO_RULE_OUT = "contracts"
+
 # An internship goes by its field as often as by who works in it: "Software
 # Engineering Intern", "Software Engineer Intern". Elsewhere the two differ, or
 # a software engineer would be sent every "Software Engineering Manager".
@@ -117,7 +121,8 @@ def one_spelling(text: str) -> tuple[str, ...]:
     rules out "sales" has not said that they rule out what it stands for.
     """
     found: list[str] = []
-    for word in map(_singular, words(text)):
+    for each in words(text):
+        word = each if each == _NOT_A_PLURAL_TO_RULE_OUT else _singular(each)
         joined = _PAIRS.get((found[-1], word), " ") if found else " "
         if " " in joined:
             found.append(_SAME_WORD.get(word, word))

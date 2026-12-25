@@ -179,6 +179,11 @@ Junior Recruiter (Interns) | ada: level junior
 Registered Nurse, MLK Jr. Community Hospital
 Registered Nurse (Jr.) | ada: level jr
 Software Engineer - Jr/Mid Level | ada: level jr
+Software Engineer - Jr. Full Stack | ada: level jr
+Software Engineer, Jr. Backend | ada: level jr
+Software Engineer - Jr Developer | ada: level jr
+Software Engineer (Jr. Position) | ada: level jr
+Nurse - Jr. Level Role | ada: level jr
 # Wrongly dropped, and known to be: the word after says nothing of it.
 Apprenticeship Training Manager | ada: word manager | ben: level apprenticeship | eli: level apprenticeship
 # Open from one level up to a higher one
