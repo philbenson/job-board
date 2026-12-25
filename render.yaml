@@ -27,8 +27,10 @@ services:
     # an earlier commit's fault fails too.
     autoDeployTrigger: checksPass
     # Only a commit that changes what the image is made of is deployed, since a deploy
-    # restarts the service. The same list is in .github/workflows/image.yml. A change
-    # to this file needs no line here: Render always acts on it.
+    # restarts the service. These are what .dockerignore lets in, and the two files that
+    # shape the image. The same list is in .github/workflows/image.yml, and
+    # backend/tests/test_what_is_deployed.py compares the three. A change to this file
+    # needs no line here: Render always acts on it.
     buildFilter:
       paths:
         - Dockerfile
@@ -39,7 +41,15 @@ services:
         - backend/pyproject.toml
         - backend/src/**
         - backend/uv.lock
-        - frontend/**
+        - frontend/index.html
+        - frontend/package.json
+        - frontend/package-lock.json
+        - frontend/public/**
+        - frontend/src/**
+        - frontend/tsconfig.app.json
+        - frontend/tsconfig.json
+        - frontend/tsconfig.node.json
+        - frontend/vite.config.ts
     # Runs in the new image while the old version still serves. A migration that
     # fails stops the deploy, and the old version stays up. One that succeeds is
     # under the old version at once, so it must suit both: add first, and remove in

@@ -13,7 +13,9 @@ on:
       - "frontend/src/components/ModelKeyPanel.tsx"
       # Another reads how long this file waits for the answer about one lead.
       - "frontend/src/components/useMarking.ts"
-      - ".github/workflows/backend.yml"
+      # Another compares the lists of what the image is made of.
+      - ".dockerignore"
+      - ".github/workflows/**"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
