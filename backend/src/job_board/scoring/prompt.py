@@ -10,9 +10,9 @@ is the posting alone, between ``<posting>`` tags.
 Invariant: neither the posting nor the person's text can close or open a
 block. The posting is copied from a job board, written by whoever posted it,
 and the profile holds the person's own words; any such tag inside either is
-broken first, in any case or spacing, and however hidden by an invisible format
-character or written in fullwidth forms (see ``job_board.prompt_data``). Text
-holding no such tag is sent as it was, byte for byte.
+broken first, in any case or spacing, and however hidden or written in fullwidth
+forms (see ``job_board.prompt_data``). Text holding no such tag is sent as it was,
+byte for byte.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage
