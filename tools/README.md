@@ -1,6 +1,15 @@
 # Repository tools
 
-This folder holds one tool, the check that keeps private details out of this public repository. Read this page before you commit: the check stops a commit or a push only once you have [turned its hooks on](#the-git-hooks).
+This folder holds two tools:
+
+- [the public-content check](#the-public-content-check), which keeps private details out of this public repository. Read its section before you commit: the check stops a commit or a push only once you have [turned its hooks on](#the-git-hooks);
+- [the notice about the scheduled functions](#the-notice-about-the-scheduled-functions), which a workflow runs once a day.
+
+The tests of both run with one command, from the repository root:
+
+```sh
+python3 -m unittest discover -s tools/tests
+```
 
 ## The public-content check
 
@@ -59,11 +68,7 @@ The workflow `.github/workflows/public-check.yml` runs the tests, `--tracked`, `
 
 ### Its tests
 
-```sh
-python3 -m unittest discover -s tools/tests
-```
-
-The tests build throwaway git repositories in a temporary folder, with git's user and system configuration ignored and `example.com` identities, and never run `git commit`. Every positive case is assembled from pieces at run time, so the test file passes the check itself.
+They build throwaway git repositories in a temporary folder, with git's user and system configuration ignored and `example.com` identities, and never run `git commit`. Every positive case is assembled from pieces at run time, so the test file passes the check itself.
 
 ### The git hooks
 
@@ -74,3 +79,24 @@ Git does not turn on a repository's hooks by itself, so a fresh clone checks not
 ```sh
 sh tools/install-hooks.sh
 ```
+
+## The notice about the scheduled functions
+
+The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while they have been behind for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
+
+It compares `main` with the commit of the last deployment that succeeded, over the files that the functions are made of: `MADE_OF` in the script names them, and `LEFT_OUT` the tests and pages among them. Then:
+
+| What it finds | What it does |
+| --- | --- |
+| no deployment has succeeded yet | nothing |
+| no file differs | closes its issue, if one is open |
+| a file differs, and the oldest change was merged less than a day ago | nothing |
+| a file differs, and the oldest change was merged more than a day ago | opens the issue, unless it is open already |
+
+It knows its own issue by the title and by who opened it, so an issue of the same title that somebody else opened is left alone. An open issue is never rewritten: it says what was true when it was opened. If you close it while the functions are still behind, the next look opens another.
+
+Anyone can read the issue and the workflow's log. The issue holds two short commit hashes, how many files differ in each of the places in `MADE_OF`, and how to start the deployment. It names no address, account, role, setting or person, and a test holds it to that.
+
+It exits 0 when it could look, whatever it found, and 2 when it could not. It refuses to run outside GitHub Actions, where it would open the issue under your own name. To have it look now, start **functions behind** from the Actions page.
+
+Its tests never ask GitHub anything. They put a stand-in in place of `github`, the one function that reaches it.
