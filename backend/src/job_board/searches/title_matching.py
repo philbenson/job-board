@@ -9,7 +9,8 @@ of a title that names the role or as the word a later part ends with, as in
 "Remote - Engineer", never in a team's name. With a level beside it
 ("Staff Engineer") it is software work, the family it names: to search for, and
 to find. A searched internship is one everywhere: it searches for its family's
-titles only where they say "intern" too.
+titles only where they say "intern" too, unless the title is of someone who
+runs internships.
 
 ``typed_titles`` says what is left out of an entry a person typed, and which
 titles stand in it.
@@ -36,7 +37,8 @@ from job_board.searches.title_spelling import (
     without_levels,
 )
 from job_board.searches.typed_titles import read_typed
-from job_board.titles import role_part
+from job_board.title_filters.levels import training_in
+from job_board.titles import role_part, words
 
 # Fields a person types for the work itself, though no posting's title is read so.
 _FIELDS = {
@@ -114,7 +116,8 @@ def title_search(typed: Iterable[str]) -> TitleSearch:
             continue
         work = without_levels(_FIELDS.get(named, title))
         families = [family for family in _FAMILIES if family.holds(title, work)]
-        if "intern" in named:
+        # Whoever runs internships is no intern: "Internship Program Coordinator".
+        if "intern" in named and training_in(title, words(title)):
             # Every software job there is would come with the family alone.
             searched.update(member | {"intern"} for family in families for member in family.titles)
             searched.add(named)

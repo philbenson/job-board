@@ -5,23 +5,29 @@ parts between its signs are read from the left, and each gives the word it ends
 with, up to the first whose word is a role. What follows that one is a team or
 a subject: "Recruiter, Security" names a recruiter and no guard.
 
-What this gets wrong: a role that ``_ROLES`` does not list ends nothing, so the
-subject after it is read as a role too.
+What this gets wrong:
+
+- A role that ``ROLES`` does not list ends nothing, so the subject after it is
+  read as a role too.
+- A later part gives its last word alone, so "ICU - Nurse Practitioner" is missed
+  by a search for "Nurse". Its other words are as often a team's: "Barista -
+  Marketing Floor".
 """
 
 from job_board.searches.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
 from job_board.titles import parts
 
 # The words that end the name of a role most often, singular.
-_ROLES = frozenset(
+ROLES = frozenset(
     {
-        *("accountant", "administrator", "advisor", "agent", "analyst", "architect", "assistant"),
-        *("associate", "attorney", "buyer", "chief", "clerk", "consultant", "coordinator"),
-        *("counsel", "designer", "developer", "director", "driver", "editor", "engineer"),
-        *("executive", "generalist", "head", "intern", "lead", "manager", "member", "nurse"),
-        *("officer", "operator", "partner", "planner", "president", "principal", "producer"),
-        *("recruiter", "representative", "researcher", "scientist", "specialist", "strategist"),
-        *("supervisor", "teacher", "technician", "therapist", "trainer", "writer"),
+        *("accountant", "administrator", "advisor", "agent", "aide", "analyst", "architect"),
+        *("assistant", "associate", "attorney", "buyer", "chief", "clerk", "consultant", "cook"),
+        *("coordinator", "counsel", "designer", "developer", "director", "driver", "editor"),
+        *("engineer", "executive", "generalist", "head", "intern", "lead", "manager", "member"),
+        *("nurse", "officer", "operator", "partner", "planner", "practitioner", "president"),
+        *("principal", "producer", "recruiter", "representative", "researcher", "scientist"),
+        *("specialist", "strategist", "supervisor", "teacher", "technician", "therapist"),
+        *("trainer", "writer"),
     }
 )
 
@@ -46,6 +52,6 @@ def roles_named(title: str) -> frozenset[str]:
             continue
         beside_the_level = [word for word in said if word not in LEVELS_AT_AN_END]
         found.add((beside_the_level or said)[-1])
-        if beside_the_level and not _ROLES.isdisjoint({said[-1], beside_the_level[-1]}):
+        if beside_the_level and not ROLES.isdisjoint({said[-1], beside_the_level[-1]}):
             break
     return frozenset(found)

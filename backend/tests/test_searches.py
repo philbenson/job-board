@@ -6,7 +6,7 @@ from search_examples import EXAMPLES, Example, Posting
 from job_board.profiles import Profile, stored_profile
 from job_board.searches.search import Outside, search_for
 from job_board.searches.title_families import FAMILIES
-from job_board.title_filters.languages import SPELLINGS
+from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
 
 
 def titles_only(*titles: str, nearby: tuple[str, ...] = ()) -> Profile:
@@ -214,6 +214,55 @@ def test_reads_a_remark_or_several_titles_in_what_a_person_typed(
         ("VP/Director of Sales", ["VP of Sales", "Director of Sales"], ["VP of Engineering"]),
         ("VP/Director, Sales", ["VP, Sales", "Director of Sales"], ["VP, Engineering"]),
         ("Mid/Senior AI/ML Engineer", ["AI Engineer", "ML Engineer"], ["Senior AI Recruiter"]),
+        # A rank is only of what the next part says, whichever comes first.
+        ("Director/VP of Sales", ["Director of Sales", "VP, Sales"], ["Director of Nursing"]),
+        # Short for a whole role, it is looked for as one too.
+        (
+            "RN/Case Manager",
+            ["RN", "RN - ICU", "ICU RN", "Registered Nurse", "Case Manager"],
+            ["Nurse Aide", "Store Manager"],
+        ),
+        ("RN/Director of Nursing", ["RN - ICU", "Director of Nursing"], ["Director of Sales"]),
+        ("SDR/Account Executive", ["SDR", "SDR - Remote"], ["Executive Assistant"]),
+        ("SDR/BDR Manager", ["SDR", "BDR Manager"], ["Store Manager"]),
+        (
+            "AE/Account Manager",
+            ["Account Executive", "Senior AE", "AE - Mid Market", "Enterprise Account Executive"],
+            ["Executive Assistant", "Store Manager"],
+        ),
+        # A level beside another is no title of its own.
+        (
+            "Lead/Senior Data Analyst",
+            ["Lead Data Analyst", "Senior Data Analyst", "Data Analyst"],
+            ["Financial Analyst", "Security Analyst"],
+        ),
+        (
+            "Staff/Senior Mechanical Engineer",
+            ["Staff Mechanical Engineer", "Mechanical Engineer"],
+            ["Backend Engineer", "Python Developer", "React Developer"],
+        ),
+        ("Principal/Staff Product Manager", ["Product Manager"], ["Store Manager"]),
+        ("Associate/Senior Account Manager", ["Account Manager"], ["Restaurant Manager"]),
+        ("Lead/Senior UX Designer", ["UX Designer"], ["Interior Designer"]),
+        # A role is one wherever the role part says it, as when it is typed alone.
+        (
+            "Nurse/Medical Assistant",
+            ["Nurse Practitioner", "Nurse Aide", "ICU Nurse", "Medical Assistant"],
+            ["Dental Assistant", "Recruiter, Nurse Staffing"],
+        ),
+        (
+            "Teacher/Teaching Assistant",
+            ["Teacher Grade 5", "Teacher Special Education"],
+            ["Dental Assistant"],
+        ),
+        ("Driver/Warehouse Associate", ["Driver CDL Class A"], ["Sales Associate"]),
+        ("Cook/Kitchen Assistant", ["Cook Full Time", "Line Cook"], ["Dental Assistant"]),
+        # Not one that as often says something of the role after it.
+        (
+            "Executive/Personal Assistant",
+            ["Executive Assistant", "Personal Assistant"],
+            ["Executive Chef", "Executive Recruiter"],
+        ),
         # Two whole titles, neither short of a word.
         (
             "Nurse Practitioner / Physician Assistant",
@@ -336,15 +385,26 @@ def test_the_field_typed_as_a_title_searches_for_who_works_in_it(typed: str) -> 
     assert outside(profile, "Engineering Recruiter") == "title"
 
 
-def test_software_work_is_found_by_every_language_but_those_of_other_trades() -> None:
+def test_whoever_runs_internships_is_no_intern() -> None:
+    profile = titles_only("Internship Program Coordinator")
+    assert outside(profile, "Program Coordinator") is None
+    assert outside(profile, "Project Coordinator") is None
+    assert outside(profile, "Internship Coordinator, Programs") is None
+    assert outside(profile, "Marketing Intern") == "title"
+
+
+def test_software_work_is_found_by_every_tool_but_those_that_are_other_words() -> None:
     search = search_for(titles_only("Software Engineer"))
     missed = {
         spelling
-        for spelling in SPELLINGS
+        for spelling in (*SPELLINGS, *FRAMEWORKS)
         if search.outside(f"{spelling} Engineer", None, None, None)
         or search.outside(f"Senior {spelling} Developer", None, None, None)
     }
-    assert missed == {"abap", "matlab"}
+    assert missed == {"abap", "matlab", "spring"}
+    for title in ("React.js Developer", "ReactJS Developer", "Senior React.js Engineer"):
+        assert search.outside(title, None, None, None) is None
+    assert search.outside("Mechanical Engineer, Spring 2027", None, None, None) == "title"
 
 
 @pytest.mark.parametrize("place", ["Remote - Germany", "Austin, TX", None])

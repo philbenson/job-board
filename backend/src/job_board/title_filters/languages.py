@@ -73,6 +73,8 @@ _WRITTEN_IN = {
     "spring": "Java",
     "laravel": "PHP",
 }
+# Every way a title or a skill writes one of those, and Node.js by its short name.
+FRAMEWORKS = (*_WRITTEN_IN, "node")
 
 
 def languages_in(title_words: tuple[str, ...]) -> list[str]:

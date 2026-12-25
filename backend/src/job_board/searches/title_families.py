@@ -13,16 +13,16 @@ Such a title is found all the same where it holds every word of a listed one, as
 
 from dataclasses import dataclass
 
-from job_board.title_filters.languages import SPELLINGS
+from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
 
-# Languages of other trades: consulting on SAP, and control engineering.
-_OTHER_TRADES = frozenset({"abap", "matlab"})
-_FRAMEWORKS = ("react", "node", "rails", "django", "angular", "vue")
+# Languages of other trades, consulting on SAP and control engineering, and a
+# framework that is a season: "Mechanical Engineer, Spring 2027".
+_OTHER_WORDS = frozenset({"abap", "matlab", "spring"})
 # "Rust Engineer", "React Developer": software work named by what it is written in.
 _NAMED_BY_A_TOOL = tuple(
     f"{tool} {role}"
-    for tool in (*SPELLINGS, *_FRAMEWORKS)
-    if tool not in _OTHER_TRADES
+    for tool in (*SPELLINGS, *FRAMEWORKS)
+    if tool not in _OTHER_WORDS
     for role in ("engineer", "developer")
 )
 
