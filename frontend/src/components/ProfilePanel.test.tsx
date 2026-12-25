@@ -5,6 +5,7 @@ import type { ProfileBody, SaveRefusalBody, TargetTitlesBody } from '../api/prof
 import { SAVED_SECTIONS } from '../api/interview.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
+import { announces } from '../test/announcing.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
 import {
   answer,
@@ -631,6 +632,69 @@ describe('ProfilePanel, as parts', () => {
   })
 })
 
+describe('ProfilePanel, on its lines', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function openedAt(...titles: string[]) {
+    stubProfileService(() => answer(200, profileWith(titles)), {
+      '/profile/target-titles': () => answer(200, profileWith(titles)),
+    })
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const titlesPart = part('Target titles')
+    const [notice, saveLine] = titlesPart.getAllByRole('status') as [HTMLElement, HTMLElement]
+    return {
+      user,
+      notice,
+      saveLine,
+      box: titlesPart.getByRole('textbox', { name: 'Add a target title' }),
+      save: titlesPart.getByRole('button', { name: 'Save target titles' }),
+    }
+  }
+
+  const HELD_BACK =
+    'Nothing was saved: “Add a target title” holds text that is not in your list. Press Add or clear it, then save again.'
+
+  it('announces the same refusal again when the person tries again', async () => {
+    const { user, notice, saveLine, box, save } = await openedAt('Designer')
+
+    await user.type(box, 'designer{Enter}')
+    expect(notice).toHaveTextContent('Designer is already in your list')
+    await announces(notice, () => user.type(box, '{Enter}'))
+    expect(notice).toHaveTextContent('Designer is already in your list')
+
+    await user.click(save)
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+    await announces(saveLine, () => user.click(save))
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+  })
+
+  it('takes a refusal for text not added off the line once the box is cleared, and brings no older line back', async () => {
+    const { user, saveLine, box, save } = await openedAt('Designer')
+    await user.click(save)
+    await vi.waitFor(() => {
+      expect(saveLine).toHaveTextContent(SAVED)
+    })
+    await user.type(box, 'Wri')
+    await user.click(save)
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+    await user.type(box, 'ter')
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+
+    await user.clear(box)
+
+    expect(saveLine).toHaveTextContent(/^$/)
+  })
+})
+
 describe('ProfilePanel, as the page is left', () => {
   beforeEach(() => {
     clerk.getToken.mockReset()
@@ -872,7 +936,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
 
     await addTitle(user, 'Editor')
-    expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+    expect(lines('Target titles')).toEqual([`Editor added. ${KEPT_YOURS}`, ''])
     rerender(<ProfilePanel saves={2} />)
     await vi.waitFor(() => {
       expect(read.count()).toBe(3)
@@ -909,7 +973,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(lines('Target titles')).toEqual(['', ''])
+    expect(lines('Target titles')).toEqual(['Writer added', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer'])
   })
 
@@ -948,7 +1012,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(lines('Target titles')).toEqual(['', ''])
+    expect(lines('Target titles')).toEqual(['Editor added', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
   })
 
@@ -1364,7 +1428,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
         await showPage('visible')
 
-        expect(lines('Target titles')).toEqual(['', ''])
+        expect(lines('Target titles')).toEqual(['Editor added', ''])
         expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
         // The edit is still unsaved, so what somebody else saves next is said.
         await showPage('visible')

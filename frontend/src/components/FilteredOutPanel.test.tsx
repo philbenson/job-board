@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
+import { announces } from '../test/announcing.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
@@ -456,7 +457,7 @@ describe('the words', () => {
     expect(sent(WORDS)).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
     await add(user, 'director')
-    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+    expect(within(wordsPart()).getByText(`director added. ${KEPT_YOURS}`)).toBeVisible()
     await add(user, 'director')
     expect(
       within(wordsPart()).getByText(`director is already in your list. ${KEPT_YOURS}`),
@@ -466,10 +467,25 @@ describe('the words', () => {
     await user.click(screen.getByRole('button', { name: 'Remove manager' }))
     expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
     await add(user, 'recruiter')
-    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    expect(within(wordsPart()).getByText('recruiter added')).toBeVisible()
     // The list is the one saved, so what is changed from here replaces nothing unseen.
     await add(user, 'director')
-    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    expect(within(wordsPart()).getByText('director added')).toBeVisible()
+  })
+
+  it('announces a refusal for a word not added at each press, and takes it off once the box is cleared', async () => {
+    service({ [WORDS]: [() => list('sales')] })
+    const user = await opened()
+    const box = screen.getByLabelText('Add a word or phrase')
+    await user.type(box, 'manager')
+    await user.click(check())
+    const line = within(wordsPart()).getByText(/^Nothing was checked: “Add a word or phrase” holds/)
+
+    await announces(line, () => user.click(check()))
+    expect(line).toHaveTextContent(/^Nothing was checked:/)
+    await user.clear(box)
+
+    expect(line).toHaveTextContent(/^$/)
   })
 
   it('has the browser ask before the page is left with a change not saved, or a word not added', async () => {
@@ -506,7 +522,7 @@ describe('the words', () => {
     expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
     await add(user, 'director')
-    expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    expect(within(wordsPart()).getByText('director added')).toBeVisible()
   })
 
   it('changes nothing, and says nothing, when a read on return fails or brings the list it has', async () => {

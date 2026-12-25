@@ -34,9 +34,6 @@ export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileR
   }
 
   function sendAll(): void {
-    if (part.held) {
-      return
-    }
     const floorUsd = wholeNumberFrom(floor, 0, MAX_PAY_USD)
     const askUsd = wholeNumberFrom(ask, 0, MAX_PAY_USD)
     const range = `a whole number from 0 to ${grouped(MAX_PAY_USD)}`

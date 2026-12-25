@@ -13,6 +13,7 @@ import { isLost, lookedUp } from './lostSave.ts'
 import { noticeAnd } from './notices.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
+import { type Said, useSaid } from './useSaid.ts'
 
 /**
  * The notice line's words when a section being edited was saved or deleted
@@ -42,13 +43,13 @@ export type ProfilePart<Route extends SectionRoute> = {
   /** Whether the section is stored: false until it is first saved, by any visit, and once it is deleted. */
   answered: boolean
   /** The editors' notice line, which also says a section was changed elsewhere. */
-  notice: string
+  notice: Said
   /** The save's line. */
   saveLine: string
-  /** Puts a notice on the editors' line, as an editor refuses an edit. */
+  /** Puts a notice on the editors' line, as an editor adds an item or refuses to. */
   say: (notice: string) => void
-  /** Says on the save's line why Save sent nothing, unless held. */
-  refuse: (message: string) => void
+  /** Clears both lines, for a Save that sends nothing and says why itself. */
+  clearLines: () => void
   /**
    * Applies an edit, unless held; an edit makes both lines out of date, so
    * it clears them, but not that the section was changed elsewhere: Save would
@@ -104,7 +105,7 @@ export function useProfilePart<Route extends SectionRoute>(
 ): ProfilePart<Route> {
   const { getToken } = useAuth()
   const [answered, setAnswered] = useState(stored !== null)
-  const [notice, setNotice] = useState('')
+  const [notice, say] = useSaid()
   const [save, setSave] = useState<SaveShown>({ kind: 'idle' })
   // Edits made since the part last took a stored section.
   const [unsaved, setUnsaved] = useState(false)
@@ -143,19 +144,18 @@ export function useProfilePart<Route extends SectionRoute>(
         if (!lost.edited) {
           take(stored)
           setUnsaved(false)
-          setNotice('')
+          say('')
           setSave({ kind: 'said', message: 'Saved' })
         }
       } else if (unsaved) {
         // The save's line still holds: that the last save failed, say.
-        setNotice('')
+        say('')
         setOvertaken(true)
       } else {
         take(stored)
         setOvertaken(false)
         // Both lines spoke of what the part showed before.
-        setNotice('')
-        setSave({ kind: 'idle' })
+        clearLines()
       }
     }
   }
@@ -175,16 +175,12 @@ export function useProfilePart<Route extends SectionRoute>(
     apply()
     setUnsaved(true)
     setLost((save) => save && { ...save, edited: true })
-    setNotice('')
-    setSave({ kind: 'idle' })
+    clearLines()
   }
 
-  function refuse(message: string): void {
-    if (held) {
-      return
-    }
-    setNotice('')
-    setSave({ kind: 'said', message })
+  function clearLines(): void {
+    say('')
+    setSave({ kind: 'idle' })
   }
 
   function send(body: SectionBody<Route>, named: Named<SectionBody<Route>>): void {
@@ -194,7 +190,7 @@ export function useProfilePart<Route extends SectionRoute>(
     const ask = new AbortController()
     controller.current = ask
     // The notice was about the last edit; Save is a new act.
-    setNotice('')
+    say('')
     setSave({ kind: 'saving' })
     setLost(null)
     void sentOrFound(body, ask.signal).then((saved) => {
@@ -241,10 +237,10 @@ export function useProfilePart<Route extends SectionRoute>(
   return {
     held,
     answered,
-    notice: overtaken ? noticeAnd(KEPT_YOURS, notice) : notice,
+    notice: overtaken ? { ...notice, words: noticeAnd(KEPT_YOURS, notice.words) } : notice,
     saveLine: held ? 'Saving…' : save.kind === 'said' ? save.message : '',
-    say: setNotice,
-    refuse,
+    say,
+    clearLines,
     edit,
     send,
   }

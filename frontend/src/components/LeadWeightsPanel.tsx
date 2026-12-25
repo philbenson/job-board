@@ -13,7 +13,9 @@ import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
+import { SaidLine } from './SaidLine.tsx'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
+import { useSaid } from './useSaid.ts'
 import { whenVisible } from './whenVisible.ts'
 
 const LOADING = 'Loading your weights…'
@@ -79,7 +81,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const [defaults, setDefaults] = useState<Weights | null>(null)
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
-  const [problem, setProblem] = useState('')
+  const [problem, setProblem] = useSaid()
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const headingId = useId()
@@ -107,7 +109,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     if (retryButton.current !== null && document.activeElement === retryButton.current) {
       heading.current?.focus()
     }
-  }, [])
+  }, [setProblem])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -127,7 +129,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     return () => {
       controller.abort()
     }
-  }, [getToken, attempt, show])
+  }, [getToken, attempt, show, setProblem])
 
   useEffect(() => {
     if (held || unsaved) {
@@ -258,7 +260,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
         </form>
       )}
       <p role="status">{status}</p>
-      <p role="alert">{problem}</p>
+      <SaidLine role="alert" {...problem} />
       {typed === null && busy !== 'loading' && (
         <button ref={retryButton} type="button" aria-disabled={held} onClick={retry}>
           Retry <span className="visually-hidden">weights</span>

@@ -58,7 +58,7 @@ describe('TextListEditor', () => {
     fireEvent.change(input, { target: { value: 'x'.repeat(12) } })
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual(['No travel', 'No nights', 'x'.repeat(12)])
-    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(screen.getByRole('status')).toHaveTextContent(`${'x'.repeat(12)} added`)
 
     await user.type(input, 'No weekends{Enter}')
     expect(shownRules()).toHaveLength(3)
@@ -116,12 +116,13 @@ describe('TextListEditor', () => {
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual([])
     expect(input).toHaveValue('')
+    expect(screen.getByRole('status')).toHaveTextContent('Type a rule first')
 
     // A zero-width space and a byte order mark at the ends do not count
     // towards the longest length.
     fireEvent.change(input, { target: { value: `\u200B${'x'.repeat(12)}\uFEFF ` } })
     await user.type(input, '{Enter}')
-    expect(screen.getByRole('status')).toHaveTextContent(/^$/)
+    expect(screen.getByRole('status')).toHaveTextContent(`${'x'.repeat(12)} added`)
 
     // A direction control stays, for the backend to refuse.
     fireEvent.change(input, { target: { value: '\u2066No nights' } })

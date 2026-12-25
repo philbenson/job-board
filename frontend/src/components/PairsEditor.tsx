@@ -19,8 +19,8 @@ export type SecondInput =
   | { kind: 'number'; label: string }
   | { kind: 'select'; label: string; options: readonly Choice<string>[] }
 
-/** The item two typed values make; why they make none; or nothing to add. */
-export type Made<Item> = { item: Item } | { notice: string } | null
+/** The item two typed values make, or why they make none. */
+export type Made<Item> = { item: Item } | { notice: string }
 
 type PairsEditorProps<Item> = {
   legend: string
@@ -28,7 +28,10 @@ type PairsEditorProps<Item> = {
   items: readonly Item[]
   /** The list after an Add or a Remove; never called while held. */
   onChange: (next: Item[]) => void
-  /** Why an Add was refused, for the part's notice line. */
+  /**
+   * What an Add came to, for the part's notice line: why it was refused or, after
+   * `onChange`, what it added.
+   */
   onNotice: (notice: string) => void
   held: boolean
   firstLabel: string
@@ -54,8 +57,9 @@ type PairsEditorProps<Item> = {
 /**
  * A list of pairs, such as a city and days a week: two labelled inputs and
  * Add, then each item shown as text with a Remove named for it. An Add is
- * refused, with a notice, for what `itemFrom` refuses, a repeat by `keyOf`,
- * or a list at its cap; an Add with the first part blank does nothing.
+ * refused, with a notice, for a blank first part, what `itemFrom` refuses, a
+ * repeat by `keyOf`, or a list at its cap. One that works says so, as in the
+ * list of texts.
  *
  * While held, every control keeps focus but changes nothing, as in the list
  * of texts.
@@ -123,12 +127,10 @@ export function PairsEditor<Item>({
     const text = composed(first)
     if (text === '') {
       setFirst('')
+      onNotice(`Fill in “${firstLabel}” first`)
       return
     }
     const made = itemFrom(text, secondValue)
-    if (made === null) {
-      return
-    }
     if ('notice' in made) {
       onNotice(made.notice)
       return
@@ -144,6 +146,7 @@ export function PairsEditor<Item>({
       return
     }
     onChange([...items, made.item])
+    onNotice(`${nameOf(made.item)} added`)
     setFirst('')
     setSecondValue(secondStart)
   }

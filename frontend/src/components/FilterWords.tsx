@@ -13,9 +13,11 @@ import { isLost, lookedUp } from './lostSave.ts'
 import { noticeAnd } from './notices.ts'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
+import { SaidLine } from './SaidLine.tsx'
 import { TextListEditor } from './TextListEditor.tsx'
-import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { UnaddedContext, useUnaddedRefusal } from './unadded.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
+import { useSaid } from './useSaid.ts'
 import { whenVisible } from './whenVisible.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
@@ -63,7 +65,7 @@ export function FilterWords() {
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
   // The editor's line, and the line under Check and Save.
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useSaid()
   const [said, setSaid] = useState('')
   const [out, setOut] = useState<'check' | 'save' | null>(null)
   const [preview, setPreview] = useState<FilterPreview | null>(null)
@@ -77,7 +79,7 @@ export function FilterWords() {
   // A list read and not yet taken.
   const [found, setFound] = useState<string[] | null>(null)
   const reading = useRef<AbortController | null>(null)
-  const [unadded] = useState<Unadded>(() => new Map())
+  const { unadded, refusal, refuses } = useUnaddedRefusal()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
@@ -162,12 +164,11 @@ export function FilterWords() {
    * in place of the last answer.
    */
   function refused(act: 'check' | 'save'): boolean {
-    const refusal = unaddedSentence(unadded, act)
-    if (refusal === null) {
+    if (!refuses(act)) {
       return false
     }
     setNotice('')
-    setSaid(refusal)
+    setSaid('')
     setPreview(null)
     return true
   }
@@ -295,7 +296,10 @@ export function FilterWords() {
               emptyText="No words yet, so no title is ruled out by one."
             />
           </UnaddedContext>
-          <p role="status">{overtaken ? noticeAnd(KEPT_YOURS, notice) : notice}</p>
+          <SaidLine
+            words={overtaken ? noticeAnd(KEPT_YOURS, notice.words) : notice.words}
+            times={notice.times}
+          />
           {/* Named for the list, after the word each shows, as a profile part's Save is. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
             Check <span className="visually-hidden">words</span>
@@ -303,9 +307,12 @@ export function FilterWords() {
           <button type="button" aria-disabled={held} onClick={() => void save()}>
             Save <span className="visually-hidden">words</span>
           </button>
-          <p role="status">
-            {out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : said}
-          </p>
+          <SaidLine
+            words={
+              out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : refusal.words || said
+            }
+            times={refusal.times}
+          />
           {preview !== null && <PreviewLists preview={preview} />}
         </>
       )}

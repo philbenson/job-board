@@ -949,7 +949,7 @@ describe('the profile parts, past the first visit', () => {
     const tooLong = `${'b'.repeat(row.longest)}😀`
 
     await row.add(longest)
-    expect(noticeOf(row.heading)).toHaveTextContent(/^$/)
+    expect(noticeOf(row.heading)).toHaveTextContent(/ added$/)
     await row.add(tooLong)
 
     expect(noticeOf(row.heading)).toHaveTextContent(row.tooLong(tooLong))
