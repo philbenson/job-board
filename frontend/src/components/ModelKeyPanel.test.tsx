@@ -504,6 +504,22 @@ describe('ModelKeyPanel', () => {
     },
   )
 
+  it('shows the backend sentence when the person’s data was deleted during the save', async () => {
+    const detail = 'Your data was deleted while this was on its way, so nothing was saved'
+    service({ get: () => answer(404, NONE), put: () => answer(409, { detail }) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+
+    await user.click(button('Save key'))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(detail)
+    })
+    expectFree('Save key')
+    expect(keyInput()).toHaveFocus()
+  })
+
   it.each([
     ['the service fails', () => answerText(500, '{"detail": "down"}')],
     ['the request fails', () => Promise.reject(new TypeError('Failed to fetch'))],

@@ -35,6 +35,9 @@ const TOO_MANY_CHECKS = {
   detail: 'You have checked a key 10 times in the last hour, the most allowed. Try again later.',
   reason: 'too-many-checks',
 } satisfies ModelKeyRefusedBody
+const DATA_DELETED = {
+  detail: 'Your data was deleted while this was on its way, so nothing was saved',
+} satisfies ModelKeyRefusedBody
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(
@@ -188,6 +191,7 @@ describe('saveModelKey', () => {
     ['a 422', 422, REJECTED],
     ['a 503', 503, UNREACHABLE],
     ['a 429', 429, TOO_MANY_CHECKS],
+    ['a 409', 409, DATA_DELETED],
   ])('passes on the sentence of %s refusal', async (_case, status, body) => {
     serviceAnswers(() => answer(status, body))
     await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toEqual({
