@@ -135,14 +135,15 @@ When this issue was opened, the functions ran `{self.short(deployed)}` and `main
 - `backend/src`: 1
 - `fetcher`: 2
 
-To bring the functions up to date, run the workflow **deploy to AWS** on `main`:
+To bring the functions up to date, first check that the web service already runs the newest \
+code: *Deploying a change* in `infra/README.md` says how. Then run the workflow **deploy to AWS** \
+on `main`:
 
 ```sh
 gh workflow run deploy-aws.yml --ref main
 ```
 
-Before you do, read *Deploying a change* in `infra/README.md`: the web service has to have the \
-change first. This issue closes by itself. The workflow **functions behind** compares the functions with \
+This issue closes by itself. The workflow **functions behind** compares the functions with \
 `main` once a day, and closes it when no change has been waiting for more than a day.
 """,
         )
