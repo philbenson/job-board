@@ -136,6 +136,9 @@ class EmailTest(unittest.TestCase):
             joined("someone", "@", "example.com.invalid"),
             joined("other", "@", "github.com"),
             joined("x", "@", "noreply.github.com"),
+            joined("jane", "@", "caf\u00e9.invalid"),
+            joined("jane", "@", "\u00e9cole.mail.invalid"),
+            joined("jane", "@", "mail.\u0440\u0444"),
         ]:
             with self.subTest(address=address):
                 self.assertEqual(rules("contact " + address + " today"), ["email-address"])
@@ -181,9 +184,23 @@ class PhoneTest(unittest.TestCase):
             joined("+1 212", " 555 0234"),
             joined("+4479", "11123456"),
             joined("call 212", "-555-0234."),
+            joined("212", "/555/0234"),
+            joined("212", "/555-0234"),
+            joined("(212)", "/555-0234"),
+            joined("+1/212", "/555/0234"),
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), ["phone-number"])
+
+    def test_finds_typographic_spaces_and_dashes(self) -> None:
+        for separator in "\u00a0\u2007\u2009\u202f\u2010\u2011\u2012\u2013\u2014\u2212\uff0d":
+            number = separator.join(("212", "555", "0234"))
+            with self.subTest(separator=ascii(separator)):
+                self.assertEqual(rules(number), ["phone-number"])
+                self.assertEqual(rules(f"+1{separator}{number}"), ["phone-number"])
+        for space in "\u00a0\u202f":
+            with self.subTest(space=ascii(space)):
+                self.assertEqual(rules(joined("(212)", space, "555\u20110234")), ["phone-number"])
 
     def test_allows_the_fictional_range(self) -> None:
         for number in [
@@ -191,6 +208,8 @@ class PhoneTest(unittest.TestCase):
             joined("212", "-555-0199"),
             joined("+1 212", " 555 0150"),
             joined("+1212", "5550142"),
+            "212\u00a0555\u20110199",
+            "212/555/0100",
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), [])
@@ -208,6 +227,13 @@ class PhoneTest(unittest.TestCase):
             "sizes: 100-200-3000",
             joined("(112)", " 555-0234"),
             joined("212", "-155-0234"),
+            "due 2026/12/25, or 12/25/2026",
+            "https://jobs.example.com/2026/555/0234",
+            "https://jobs.example.com/212/555/02345678",
+            "about 200/300/40 of 250/300",
+            "between 200\u2013300 and 2025\u20132026",
+            "sizes 212\u2013555",
+            "212\n555\n0234",
         ]:
             with self.subTest(text=text):
                 self.assertEqual(rules(text), [])

@@ -46,7 +46,7 @@ MASK = "***"
 EMAIL = re.compile(
     r"(?<![A-Za-z0-9._%+-])"
     r"(?P<local>[A-Za-z0-9._%+-]+)@"
-    r"(?P<domain>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})"
+    r"(?P<domain>[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,})"  # a domain may have accented letters
     r"(?![A-Za-z0-9-])"
 )
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
@@ -60,10 +60,16 @@ ALLOWED_EMAIL_ADDRESSES = frozenset({"noreply@github.com", "git@github.com"})
 # so runs such as 100-200-3000 are not numbers.
 _BEFORE = r"(?<![\w+])(?<!\d\.)"
 _AFTER = r"(?![\w])(?!\.\d)"
+# Word processors and web pages write a number with no-break and other
+# typographic spaces and dashes. None of these characters ends a line.
+_SPACE = r" \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"
+_SEPARATOR = rf"[{_SPACE}\u2010-\u2015\u2212\uff0d./-]"
 PHONE = re.compile(
     _BEFORE
     + r"(?:"
-    + r"(?:\+1[ .-]?)?(?:\([2-9]\d\d\) ?|[2-9]\d\d[ .-])[2-9]\d\d[ .-]\d{4}"  # North American
+    # North American
+    + rf"(?:\+1{_SEPARATOR}?)?(?:\([2-9]\d\d\)[{_SPACE}/]?|[2-9]\d\d{_SEPARATOR})"
+    + rf"[2-9]\d\d{_SEPARATOR}\d{{4}}"
     + r"|\+\d{10,15}"  # international, digits only
     + r")"
     + _AFTER
