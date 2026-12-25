@@ -1,8 +1,12 @@
+import asyncio
+import json
 from collections.abc import AsyncIterator
 
 import httpx
+import pytest
 from fastapi import FastAPI, Request
 from settings_for_tests import make_settings
+from starlette.types import Message, Receive, Scope, Send
 
 from job_board.app import create_app
 from job_board.body_limit import LARGEST_BODY_BYTES, BodyLimit
@@ -68,6 +72,54 @@ async def test_takes_a_body_of_exactly_the_cap() -> None:
     assert declared.status_code == 200
     assert streamed.status_code == 200
     assert received == [LARGEST_BODY_BYTES, LARGEST_BODY_BYTES]
+
+
+async def met_by(limit: BodyLimit, receive: Receive) -> list[Message]:
+    """What the limit itself answers to a body that arrives as ``receive`` gives it."""
+    sent: list[Message] = []
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    scope: Scope = {"type": "http", "method": "POST", "path": "/count", "headers": []}
+    await limit(scope, receive, send)
+    return sent
+
+
+async def never_called(_scope: Scope, _receive: Receive, _send: Send) -> None:
+    pytest.fail("a body that never arrived whole reached the route")
+
+
+async def test_drops_a_body_whose_sender_left_half_way() -> None:
+    arriving: list[Message] = [
+        {"type": "http.request", "body": b'{"half', "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def receive() -> Message:
+        return arriving.pop(0)
+
+    assert await met_by(BodyLimit(never_called), receive) == []
+
+
+@pytest.mark.parametrize("pause", [0.01, 60.0])
+async def test_ends_a_body_that_takes_too_long_to_arrive(pause: float) -> None:
+    # One sender adds a byte now and then, the other stops after the first.
+    pieces = 0
+
+    async def receive() -> Message:
+        nonlocal pieces
+        if pieces:
+            await asyncio.sleep(pause)
+        pieces += 1
+        return {"type": "http.request", "body": b"x", "more_body": True}
+
+    async with asyncio.timeout(5):
+        start, body = await met_by(BodyLimit(never_called, longest_arrival_seconds=0.05), receive)
+
+    assert start["status"] == 408
+    assert (b"connection", b"close") in start["headers"]
+    assert json.loads(body["body"]) == {"detail": "The request body took too long to arrive"}
 
 
 async def test_the_service_refuses_an_oversized_body_before_asking_who_sent_it() -> None:

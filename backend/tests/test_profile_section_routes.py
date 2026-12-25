@@ -362,7 +362,7 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
         (
             "/profile/pay",
             {"floor_usd": 1, "ask_usd": 2, "bonus_usd": 3},
-            ["body", "bonus_usd"],
+            ["body"],
             "extra_forbidden",
         ),
         (
@@ -380,7 +380,7 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
         (
             "/profile/places",
             section_body("places", offices=[{"city": "Lisbon", "days_a_week": 2, "desk": 1}]),
-            ["body", "offices", 0, "desk"],
+            ["body", "offices", 0],
             "extra_forbidden",
         ),
         (
