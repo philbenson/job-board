@@ -88,13 +88,16 @@ jobs:
           curl --silent --show-error --fail --retry 90 --retry-delay 1 --retry-all-errors \
             --output /dev/null "$SITE/api/health"
 
-      - name: Check the first page, the script it names, the API and the refusal of a stranger
+      - name: Check the first page, the script it names, the licenses, the API and the refusal of a stranger
         run: |
           curl --silent --show-error --fail "$SITE/" > page.html
           script="$(grep --only-matching --max-count=1 '/assets/[^"]*\.js' page.html)"
           curl --silent --show-error --fail --dump-header headers.txt --output script.js "$SITE$script"
           grep --ignore-case 'cache-control: public, max-age=31536000, immutable' headers.txt
           grep --quiet pk_test_check script.js
+          curl --silent --show-error --fail "$SITE/licenses.txt" > licenses.txt
+          grep --quiet '^## react-dom - ' licenses.txt
+          grep --quiet 'Permission is hereby granted' licenses.txt
           test "$(curl --silent --show-error --fail "$SITE/api/health")" = '{"status":"ok","database":"ok"}'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$SITE/api/me")" = 401
 
