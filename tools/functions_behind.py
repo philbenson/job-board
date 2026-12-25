@@ -150,7 +150,7 @@ def look(repository: Path, now: float) -> str:
         times = _git(repository, "log", "--first-parent", "--format=%ct", since, "--", *names)
         late = now - min(map(int, times.split())) > WAIT_SECONDS
         age = "more" if late else "less"
-        found = f"Files that differ from main: {len(files)}, the oldest change {age} than a day old."
+        found = f"Files that differ: {len(files)}, the oldest change {age} than a day old."
 
     ours = _our_open_issues()
     if not late:
