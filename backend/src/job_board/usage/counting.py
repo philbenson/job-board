@@ -10,6 +10,10 @@ right to keep it. It was paid for. So the count is written as the block ends,
 before anything its caller does next, and whether or not the block raised. A
 request that failed reports nothing, and writes nothing.
 
+A reply that the client itself could not read writes nothing either, though it may
+have been paid for: the client hands over none of it, its tokens included. What the
+person is shown is then too low.
+
 Invariant: counting changes nothing for its caller. A count that is not written
 in WRITE_SECONDS is given up, and one that cannot be is a warning, naming only the
 kind of the failure since an error's text may quote what was sent. The warning

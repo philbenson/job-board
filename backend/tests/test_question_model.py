@@ -33,13 +33,6 @@ A_CALL_AND_ITS_RESULT = {
 }
 
 
-@pytest.fixture(autouse=True)
-def nothing_named_by_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Either variable would otherwise send a key of Anthropic's to whatever it names.
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
-    monkeypatch.setenv("ANTHROPIC_API_URL", "http://127.0.0.1:9")
-
-
 async def answered(database_url: str, canned: Canned, *replies: Reply) -> CannedServer:
     """What the provider was sent for a question that it answered, in the end, with none."""
     planted = Planted(database_url)

@@ -28,7 +28,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
@@ -75,8 +75,9 @@ PRICES: Mapping[str, Price] = {
         input=Decimal("3"),
         cache_read=Decimal("0.15"),
         # Google charges 1.25 times the input for these from 2027-01-12, and its
-        # client reports no count of them. So they are counted as plain input, and
-        # from that day what a key is said to have cost is a little low.
+        # client reports no count of them. So they are counted as plain input. From
+        # that day a brief and a tailored resume, which have none written, still cost
+        # what is said here, and an interview, a question or a long rating a little more.
         cache_write=Decimal("0"),
         output=Decimal("15"),
     ),
@@ -104,6 +105,10 @@ _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is
 # documents the first one's alone (https://aistudio.google.com/docs/api-errors,
 # read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
+# As people have reported the message, since Google documents none (read on 2026-12-25).
+# Were it to change, the check of a key would say that Google did not confirm the key, and
+# a run that it may be the billing or the country.
+_COUNTRY_REFUSED_WORDS = "location is not supported"
 # Google answers 403 for a key that may not use the model, and for a sound key whose
 # project has an unpaid balance, or no billing set up where the free tier is not open to
 # it: that key works once its project's billing is put right. It documents no code that
@@ -121,15 +126,13 @@ _KEY_OR_BILLING = (
 
 def _load_client() -> None:
     """Both, though a check needs Google's alone: LangChain's adds little to it."""
-    import langchain_google_genai  # noqa: F401
+    import job_board.providers.google_chat  # noqa: F401
 
 
 def _errors() -> tuple[type[Exception], ...]:
-    """Google's client raises a lost connection as it comes, so httpx2's is among them."""
-    from google.genai.errors import APIError
-    from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
+    from job_board.providers.google_chat import ERRORS
 
-    return (APIError, ChatGoogleGenerativeAIError, httpx2.RequestError)
+    return (*ERRORS, UnreadableReply)
 
 
 async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient | None) -> None:
@@ -180,6 +183,15 @@ def _not_a_key(error: errors.APIError) -> bool:
     return error.code == 401 or (error.code == 400 and _NOT_A_KEY in _reasons(error))
 
 
+def _country_refused(error: errors.APIError) -> bool:
+    """Judged by the address of the server that asked, so it says nothing of the key."""
+    return (
+        error.code == 400
+        and error.status == _BILLING_OR_COUNTRY
+        and _COUNTRY_REFUSED_WORDS in (error.message or "").lower()
+    )
+
+
 def _key_refusal(error: Exception) -> KeyRefusal | None:
     answered = _answered(error)
     if answered is None:
@@ -188,6 +200,8 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
         return "rejected"
     if answered.code == 403:
         return "not-permitted"
+    if _country_refused(answered):
+        return "country-refused"
     return "model-not-found" if answered.code == 404 else None
 
 
@@ -198,9 +212,9 @@ async def _connects_soon(request: httpx2.Request) -> None:
 
 def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
     """The chat model, on connections of its own, which ``close`` ends."""
-    from langchain_google_genai import ChatGoogleGenerativeAI
+    from job_board.providers.google_chat import NamesAnUnreadableReply
 
-    return ChatGoogleGenerativeAI(
+    return NamesAnUnreadableReply(
         model=MODEL,
         api_key=key,
         vertexai=False,
@@ -213,15 +227,16 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
         include_thoughts=False,  # nobody reads them
         # How many requests go out, and not how many more of them.
         max_retries=ONE_ATTEMPT,
+        keeps_what_it_reads=not limits.asked_once,
         timeout=limits.timeout_seconds,
         client_args={"follow_redirects": False, "event_hooks": {"request": [_connects_soon]}},
     )
 
 
 async def _close(chat: BaseChatModel) -> None:
-    from langchain_google_genai import ChatGoogleGenerativeAI
+    from job_board.providers.google_chat import NamesAnUnreadableReply
 
-    assert isinstance(chat, ChatGoogleGenerativeAI)
+    assert isinstance(chat, NamesAnUnreadableReply)
     await chat.aclose()
 
 
@@ -312,12 +327,16 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, httpx2.RequestError):
         return "connection-error", None
+    if isinstance(error, UnreadableReply):
+        return error.reason, None
     answered = _answered(error)
     if answered is None:
         return f"unexpected: {type(error).__name__}", None
     status, named = answered.code, answered.status
     if _not_a_key(answered):
         return "rejected", "rejected"
+    if _country_refused(answered):
+        return "country-refused", None
     if status == 400 and named == _BILLING_OR_COUNTRY:
         return "billing-or-country", None
     if status == 402:

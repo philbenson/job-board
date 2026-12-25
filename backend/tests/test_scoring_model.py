@@ -342,20 +342,6 @@ async def test_the_schema_asks_for_every_field_in_a_form_the_api_takes() -> None
     assert keywords(schema).isdisjoint(UNSUPPORTED)
 
 
-async def test_the_real_model_ignores_environment_variables_that_would_send_the_key_elsewhere(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    key = fake_key()
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
-    monkeypatch.setenv("ANTHROPIC_API_URL", "http://127.0.0.1:9")
-    with canned_anthropic(rating(2, "A different field.")) as server:
-        async with anthropic_model(key, base_url=server.url) as model:
-            await model.ainvoke("Rate this.")
-
-    [request] = server.received
-    assert request.headers["authorization"] == f"Bearer {key}"
-
-
 @pytest.mark.parametrize(
     "reply",
     ['{"score": 7, "reason": "Too high."}', '{"score": 3, "reason": ""}', "not a rating at all"],

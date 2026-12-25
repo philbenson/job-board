@@ -35,11 +35,27 @@ UNAVAILABLE = (
     "Anthropic did not confirm the key, so nothing was saved. Try again later; "
     "if it keeps happening, check the key's limits in the Claude Console."
 )
-MALFORMED = "That does not look like an Anthropic API key."
+MALFORMED = (
+    "That does not look like an Anthropic API key. Copy the whole key again, with no spaces, "
+    "and check that Anthropic is the one chosen."
+)
+MODEL_NOT_FOUND = (
+    f"Anthropic did not find {CHECK_MODEL}, the model this app runs, for that key. Either the key "
+    "may not use it, or Anthropic no longer offers it. If a second key says the same, it is the "
+    "service that must change: tell whoever runs it."
+)
+COUNTRY_REFUSED = (
+    "Anthropic does not serve the place this service asks from, so nothing was saved. Your key "
+    "is not the cause, and waiting will not help: tell whoever runs this service."
+)
 CHECK_RUNNING = "A check of your key is already running. Wait for it to finish."
+REMOVED_DURING_A_CHECK = (
+    "A check of a key of yours is still running, so nothing was removed. "
+    "Wait half a minute, then press Remove again."
+)
 TOO_MANY_CHECKS = (
     f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
-    "Try again later."
+    "You can check the next in 50 minutes."
 )
 
 
@@ -368,6 +384,34 @@ async def test_removes_a_saved_key_and_answers_alike_when_there_is_none(
     assert (await service.client.get("/model-key", headers=person)).status_code == 404
 
 
+async def test_a_key_being_checked_is_never_saved_after_a_removal_said_it_was_done(
+    service: Service, migrated_database_url: str
+) -> None:
+    """The page was loaded again, or is open twice, while the provider was slow to answer."""
+    person, other = new_person(), new_person()
+    earlier, checked = fake_key(), fake_key()
+    await service.client.put("/model-key", headers=person, json=save(earlier))
+    service.checker.started.clear()
+    service.checker.hold = asyncio.Event()
+    saving = asyncio.create_task(
+        service.client.put("/model-key", headers=person, json=save(checked))
+    )
+    await service.checker.started.wait()
+
+    during = await service.client.delete("/model-key", headers=person)
+    anothers = await service.client.delete("/model-key", headers=other)
+    (kept,) = stored_rows(migrated_database_url, person) or [None]
+    service.checker.hold.set()
+    saved = await saving
+    after = await service.client.delete("/model-key", headers=person)
+
+    assert (during.status_code, during.json()) == (409, {"detail": REMOVED_DURING_A_CHECK})
+    assert kept is not None and kept.last_four == earlier[-4:]
+    assert anothers.status_code == 204
+    assert (saved.status_code, after.status_code) == (200, 204)
+    assert stored_rows(migrated_database_url, person) == []
+
+
 async def test_touches_only_the_signed_in_persons_own_key(
     service: Service, migrated_database_url: str
 ) -> None:
@@ -384,6 +428,8 @@ async def test_touches_only_the_signed_in_persons_own_key(
 REFUSALS: dict[str, tuple[CheckOutcome, int, str]] = {
     "rejected": ("rejected", 422, rejected_by("Anthropic")),
     "not permitted": ("not-permitted", 422, NOT_PERMITTED),
+    "model not found": ("model-not-found", 422, MODEL_NOT_FOUND),
+    "country refused": ("country-refused", 503, COUNTRY_REFUSED),
     "unavailable": ("unavailable", 503, UNAVAILABLE),
 }
 
@@ -534,7 +580,8 @@ async def test_refuses_an_eleventh_check_within_the_hour_and_not_one_an_hour_lat
         answers.append(
             await service.client.put("/model-key", headers=person, json=save(fake_key()))
         )
-    clock.now += 3600
+        clock.now += 60
+    clock.now += 3600 - 60 * len(answers)
     later = await service.client.put("/model-key", headers=person, json=save(fake_key()))
 
     assert [answer.status_code for answer in answers] == [200] * CHECKS_PER_HOUR + [429]
@@ -662,7 +709,7 @@ def test_the_description_declares_each_answer() -> None:
     assert set(route) == {"get", "put", "delete"}
     assert set(route["get"]["responses"]) == {"200", "401", "404"}
     assert set(route["put"]["responses"]) == {"200", "401", "409", "422", "429", "503"}
-    assert set(route["delete"]["responses"]) == {"204", "401"}
+    assert set(route["delete"]["responses"]) == {"204", "401", "409"}
     for status in ("422", "429", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
         assert refusal == {"$ref": "#/components/schemas/ModelKeyRefused"}
@@ -670,6 +717,8 @@ def test_the_description_declares_each_answer() -> None:
         "malformed",
         "rejected",
         "not-permitted",
+        "model-not-found",
+        "country-refused",
         "unavailable",
         "check-running",
         "too-many-checks",

@@ -51,8 +51,9 @@ ProviderCode = Literal["anthropic", "openai", "google"]
 # The first is at the token limit, or in a tool call that cannot be read.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
-# model, or there is no such model for it to see.
-KeyRefusal = Literal["rejected", "not-permitted", "model-not-found"]
+# model, or there is no such model for it to see. Or that nobody is served where
+# this service stands, whose key it is making no difference.
+KeyRefusal = Literal["rejected", "not-permitted", "model-not-found", "country-refused"]
 # How hard the model is asked to think.
 Effort = Literal["low", "medium"]
 
@@ -96,6 +97,9 @@ class ChatLimits:
     # ended would be handed to the next, which cannot use it. A chat model with
     # connections of its own has no need of it, being closed in the loop that used it.
     closes_connection: bool = False
+    # Whether no later request goes on from this one, so that a provider paid to keep
+    # what was read would keep it for nothing. Read where that can be declined.
+    asked_once: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,8 +144,8 @@ class Provider:
     limits_page: Page
     usage_page: Page
     # The sentences that follow, for a person, when a key may not use the model: empty
-    # unless this provider refuses a sound key in the same way. A check that found no
-    # such model ends in them too, so they say only what the cause may be.
+    # unless this provider refuses a sound key in the same way. The refusal at a save and
+    # the pages about a saved key and a failed run all end in them.
     not_permitted_advice: str
 
     # The one model asked for everything, which a key is checked against.
@@ -160,7 +164,8 @@ class Provider:
     # costs nothing. Returns when it is given, raises the client's error when it
     # is not. The tests hand in the client's transport.
     ask_whether_the_key_works: Callable[[str, httpx2.AsyncClient | None], Awaitable[None]]
-    # What an error raised there says of the key, or None when it says nothing of it.
+    # What an error raised there says of the key or of where this service stands, or
+    # None when it says nothing of either.
     key_refusal: Callable[[Exception], KeyRefusal | None]
 
     # The model on a person's key. The last is the address of a test's server, or None.

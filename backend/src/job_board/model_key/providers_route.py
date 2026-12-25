@@ -50,6 +50,10 @@ class ProviderToChoose(BaseModel):
     code: ProviderCode
     name: str
     model: str = Field(description="The one model asked for everything, as its own page calls it.")
+    not_permitted_advice: str = Field(
+        description="What it may mean by refusing a key the model, and what to do about it. "
+        "Empty where another key is the answer."
+    )
     keys_page: ProvidersPage
     turn_off_page: ProvidersPage
     limits_page: ProvidersPage
@@ -95,6 +99,7 @@ def _to_choose(provider: Provider) -> ProviderToChoose:
         code=provider.code,
         name=provider.name,
         model=provider.model_name,
+        not_permitted_advice=provider.not_permitted_advice,
         keys_page=page("keys_page"),
         turn_off_page=page("turn_off_page"),
         limits_page=page("limits_page"),

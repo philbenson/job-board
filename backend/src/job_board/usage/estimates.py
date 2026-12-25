@@ -44,7 +44,7 @@ TAILORING_OPENING = len(TAILORING_INSTRUCTIONS) + len(json.dumps(ResumeDraft.mod
 
 # A filled-in profile as a model is sent it, and one with every section as long as it can be.
 PROFILE_CHARACTERS = 1_600
-LONGEST_PROFILE_CHARACTERS = 47_959
+LONGEST_PROFILE_CHARACTERS = 48_547
 RATING_REPLY_TOKENS = 1_000  # a guess: its own words, and short thinking before them
 
 RESUME_CHARACTERS = 7_500  # a dense one of two pages, which an interview keeps with its opening

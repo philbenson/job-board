@@ -26,7 +26,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
@@ -89,6 +89,9 @@ _SPEND_LIMIT = frozenset(
 _COUNTRY_REFUSED = "unsupported_country_region_territory"
 _COUNTRY_REFUSED_WORDS = "country, region, or territory not supported"
 _REQUEST_REFUSED = "misalignment_policy_violation"
+# The status of a reply that ended as it should. Its others are of one that was cancelled,
+# that failed or that never finished, and may come with the half that was written.
+_WHOLE = "completed"
 # How a reply that came as a success can say that it failed for a while.
 _REPLY_FAILED = {"server_error": "server-error", "rate_limit_exceeded": "rate-limited"}
 
@@ -103,7 +106,7 @@ def _errors() -> tuple[type[Exception], ...]:
 
     from job_board.providers.openai_chat import ReplyFailed
 
-    return (openai.APIError, ReplyFailed)
+    return (openai.APIError, ReplyFailed, UnreadableReply)
 
 
 def _client(
@@ -157,7 +160,7 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
     if isinstance(error, openai.AuthenticationError):
         return "rejected"
     if isinstance(error, openai.PermissionDeniedError):
-        return None if _country_refused(error) else "not-permitted"
+        return "country-refused" if _country_refused(error) else "not-permitted"
     if isinstance(error, openai.NotFoundError):
         return "model-not-found"
     return None
@@ -266,7 +269,7 @@ def _ending(reply: AIMessage) -> Ending:
     content = reply.content if isinstance(reply.content, list) else []
     if any(isinstance(block, dict) and block.get("type") == "refusal" for block in content):
         return "declined"
-    if reply.response_metadata.get("status") != "incomplete":
+    if reply.response_metadata.get("status", _WHOLE) == _WHOLE:
         return "cut-off" if only_broken_calls(reply) else "whole"
     details = reply.response_metadata.get("incomplete_details") or {}
     return "declined" if details.get("reason") == "content_filter" else "cut-off"
@@ -300,6 +303,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error", None
     if isinstance(error, ReplyFailed):
         return _REPLY_FAILED.get(error.code) or refused(200, error.code), None
+    if isinstance(error, UnreadableReply):
+        return error.reason, None
     if not isinstance(error, openai.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code

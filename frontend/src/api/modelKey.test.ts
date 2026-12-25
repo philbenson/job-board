@@ -4,6 +4,7 @@ import {
   type ModelKeyRefusedBody,
   type NoModelKeyBody,
   readModelKey,
+  type RemovalRefusedBody,
   removeModelKey,
   type SavedModelKeyBody,
   saveModelKey,
@@ -32,7 +33,7 @@ const UNREACHABLE = {
 } satisfies ModelKeyRefusedBody
 
 const TOO_MANY_CHECKS = {
-  detail: 'You have checked a key 10 times in the last hour, the most allowed. Try again later.',
+  detail: 'You have checked a key 10 times in the last hour, the most allowed. You can check the next in 50 minutes.',
   reason: 'too-many-checks',
 } satisfies ModelKeyRefusedBody
 const DATA_DELETED = {
@@ -219,6 +220,14 @@ describe('removeModelKey', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${TOKEN}`,
     )
+  })
+
+  it('hears why a key is not removed', async () => {
+    const body: RemovalRefusedBody = { detail: 'A check is running.' }
+    serviceAnswers(() => answer(409, body))
+    await expect(removeModelKey(signedIn, signal())).resolves.toEqual({
+      refused: 'A check is running.',
+    })
   })
 
   it('has no answer for any other answer', async () => {
