@@ -432,9 +432,15 @@ run "every_list_reaches_the_fetcher" {
     error_message = "The fetcher must get each source's list under that source's own name."
   }
 
+  # A list this run gives no value is left out above, whatever became of it.
+  assert {
+    condition     = toset(keys(aws_lambda_function.fetcher.environment[0].variables)) == setunion(keys(local.every_list), ["DATABASE_URL_PARAMETER"])
+    error_message = "This run must give a value to every list there is. Add the new source to its variables and to the map above."
+  }
+
   assert {
     condition = [
-      for name in ["GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS", "JOBICY_GEO"] : name
+      for name in keys(local.every_list) : name
       if !strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_${lower(name)}: $${{ vars.${name} }}\n")
     ] == []
     error_message = "The deploy workflow must pass each list on from the repository variable of the same name."
@@ -446,16 +452,9 @@ run "every_list_reaches_the_fetcher" {
 run "the_code_reads_the_names_that_are_set" {
   command = plan
 
-  variables {
-    greenhouse_boards = "on-greenhouse"
-    lever_boards      = "on-lever"
-    ashby_boards      = "on-ashby"
-    jobicy_geo        = "usa"
-  }
-
   assert {
     condition = [
-      for name in keys(aws_lambda_function.fetcher.environment[0].variables) : name
+      for name in setunion(keys(aws_lambda_function.fetcher.environment[0].variables), keys(local.every_list)) : name
       if !strcontains(join("\n", [
         file("${path.module}/../../fetcher/internal/settings/settings.go"),
         file("${path.module}/../../fetcher/cmd/fetcher-lambda/main.go"),

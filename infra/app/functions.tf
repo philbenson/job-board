@@ -7,16 +7,18 @@
 locals {
   log_group_names = { for name in local.functions : name => "/aws/lambda/${local.name}-${name}" }
 
+  # Every list the fetcher can be given, under the name its code reads. The tests
+  # look for each name here in the deploy workflow and in the code.
+  every_list = {
+    GREENHOUSE_BOARDS = var.greenhouse_boards
+    LEVER_BOARDS      = var.lever_boards
+    ASHBY_BOARDS      = var.ashby_boards
+    JOBICY_GEO        = var.jobicy_geo
+  }
+
   # A list that is empty is left out. The fetcher would read it as no list in
   # either case, and the function below refuses to be made when none is left.
-  lists = {
-    for name, list in {
-      GREENHOUSE_BOARDS = var.greenhouse_boards
-      LEVER_BOARDS      = var.lever_boards
-      ASHBY_BOARDS      = var.ashby_boards
-      JOBICY_GEO        = var.jobicy_geo
-    } : name => list if list != ""
-  }
+  lists = { for name, list in local.every_list : name => list if list != "" }
 }
 
 resource "aws_cloudwatch_log_group" "function" {
