@@ -128,7 +128,9 @@ _LONGEST_SHORT_FORM = 3
 _NEW_YORK = "ny"
 # Read as a state, and all of it is one city: "Georgetown, DC" is in Washington.
 _DISTRICT = "DC"
-_COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
+# Tried from the first of a run of spaces and marks alone. Tried from each, a long run, which
+# a board may send, would take the square of its length.
+_COMPANY_ENDINGS = re.compile(rf"(?<![{company_names.BREAKS}]){company_names.ENDINGS}")
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
 
