@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -221,6 +222,9 @@ async def test_keeps_what_the_address_names_and_answers_the_link(planted: Plante
     [
         ("https://jobs.example.com/1", "not-a-job-address", "Greenhouse, Lever or Ashby"),
         ("https://jobs.example.com/1", "not-a-job-address", "cannot read yet"),
+        # A real job's address, but for its scheme.
+        ("http://jobs.lever.co/larkspur/1", "not-a-job-address", "starts with https://"),
+        ("jobs.lever.co/larkspur/1", "not-a-job-address", "starts with https://"),
         ("https://jobs.example.com/?gh_jid=1001", "employer-page", "which Greenhouse board"),
         ("https://jobs.eu.lever.co/larkspur/1", "european-lever", "not read yet"),
         ("https://" + "a" * 3000, "too-long", "too long"),
@@ -239,6 +243,27 @@ async def test_refuses_an_address_with_a_sentence_and_never_repeats_it(
     assert says in response.json()["detail"]
     assert address not in response.text
     assert listed == []
+
+
+async def test_a_pasted_address_is_kept_out_of_the_logs(
+    planted: Planted, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    reader = planted.person()
+    for number in range(1, MOST_LIVE_LINKS):
+        planted.link(reader, number, pasted=EARLIER - timedelta(days=3))
+
+    async with client_for(planted.database_url) as client:
+        # The service sets a level on its own loggers as it starts, which would hide their finest.
+        caplog.set_level(logging.DEBUG, logger="job_board")
+        answers = [
+            await add(client, reader, planted.address(501) + "?gh_src=a-private-code"),
+            await add(client, reader, "https://jobs.example.com/a-private-code"),
+            await add(client, reader, planted.address(502) + "?gh_src=a-private-code"),
+        ]
+
+    assert [answer.status_code for answer in answers] == [201, 422, 409]
+    assert "a-private-code" not in caplog.text
 
 
 async def test_refuses_a_body_with_anything_but_an_address(planted: Planted) -> None:
