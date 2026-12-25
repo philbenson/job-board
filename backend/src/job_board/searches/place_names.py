@@ -30,6 +30,10 @@ class Place:
 
 US = "US"
 
+# A city near Los Angeles, and the province of Canada, whose code is California's.
+# "Ontario" alone and "London, Ontario" are the province.
+ONTARIO_CA = "ontario ca"
+
 STATES: Mapping[str, str] = {
     "AL": "alabama",
     "AK": "alaska",
@@ -126,7 +130,7 @@ METROS = (
         {
             "CA": (
                 *("los angeles", "la", "santa monica", "culver city", "burbank", "pasadena"),
-                *("el segundo", "long beach", "glendale", "irvine"),
+                *("el segundo", "long beach", "glendale", "irvine", ONTARIO_CA),
                 *("west la", "east la", "south la"),
             )
         },
@@ -248,6 +252,7 @@ COUNTRIES = (
         (
             *("canada", "ontario", "on", "quebec", "qc", "british columbia", "bc", "alberta"),
             *("ab", "manitoba", "mb", "nova scotia", "ns", "new brunswick", "saskatchewan"),
+            ONTARIO_CA,
         ),
         (
             *("toronto", "montreal", "vancouver", "ottawa", "calgary", "edmonton", "waterloo"),

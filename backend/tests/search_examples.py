@@ -544,6 +544,13 @@ CITIES = (
         untold=("London", "Toronto, ON"),
         elsewhere=("London, UK",),
     ),
+    City(
+        "Toronto, ON",
+        near=("Toronto, Ontario, CA", "CA, Ontario, Toronto"),
+        untold=("Ontario", "Ontario, CA", "Ontario, Canada"),
+        elsewhere=("Ontario, CA, USA",),
+    ),
+    City("New York, NY", elsewhere=("Ontario, CA", "Ontario")),
     City("Vancouver", near=("Vancouver, BC",), untold=("Vancouver, WA",)),
     City("Vancouver, Canada", near=("Vancouver, BC",), elsewhere=("Vancouver, WA",)),
     City("Manchester, UK", near=("Manchester",), elsewhere=("Manchester, NH",)),
@@ -577,9 +584,17 @@ CITIES = (
     ),
     City(
         "Los Angeles, CA",
-        near=("Venice Beach, LA, CA", "West LA", "East LA", "South LA"),
+        near=(
+            *("Venice Beach, LA, CA", "West LA", "East LA", "South LA"),
+            # A city of its area with the name of a province of Canada, whose code is CA.
+            *("Ontario, CA", "Ontario CA", "CA - Ontario", "Ontario, CA 91761"),
+            "Ontario, CA, USA",
+        ),
         untold=("Baton Rouge, LA", "Hollywood, LA"),
-        elsewhere=("Lagos, LA", "Lagos, LA, Nigeria"),
+        elsewhere=(
+            *("Lagos, LA", "Lagos, LA, Nigeria"),
+            *("Ontario", "Toronto, Ontario, CA", "CA, Ontario, Toronto", "London, Ontario"),
+        ),
     ),
     City(
         "New York", near=("New York, NY",), untold=("Syracuse, New York", "Ithaca, New York, USA")

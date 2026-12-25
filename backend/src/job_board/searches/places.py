@@ -64,7 +64,15 @@ from itertools import chain
 
 from job_board import company_names
 from job_board.profile_sections import Places
-from job_board.searches.place_names import METRO_STATES, NAMES, REGION_CODES, US, Place, folded
+from job_board.searches.place_names import (
+    METRO_STATES,
+    NAMES,
+    ONTARIO_CA,
+    REGION_CODES,
+    US,
+    Place,
+    folded,
+)
 
 type Meanings = tuple[Place, ...]
 
@@ -302,19 +310,39 @@ def _in_its_own_region(city: str, code: str) -> Meanings:
     return tuple(place for place in NAMES[city] if code in REGION_CODES[place.country])
 
 
+def _is_the_us(name: str) -> bool:
+    return NAMES.get(name) == (Place(US),)
+
+
+def _with_ontario(names: list[str]) -> list[str]:
+    """The names with "Ontario, CA" as one, since it is two places.
+
+    Not where they name a city too: "CA, Ontario, Toronto" is in the province.
+    """
+    if set(names[:2]) == set(ONTARIO_CA.split()) and all(map(_is_the_us, names[2:])):
+        return [ONTARIO_CA, *names[2:]]
+    return names
+
+
 def _clocks_in(names: list[str]) -> frozenset[str]:
     """The names that are a time zone as likely as a place, of all those beside "remote".
 
     None when another place is among them: "Remote - NY, NJ, CT" lists states.
     """
-    if all(name in _CLOCKS or NAMES.get(name) == (Place(US),) for name in names):
+    if all(name in _CLOCKS or _is_the_us(name) for name in names):
         return _CLOCKS.intersection(names) & NAMES.keys()
     return frozenset()
 
 
 def _offer(text: str, *, typed: bool) -> Offer:
     parts = [
-        [name for step in _STEP.split(part) for name in _names(_without_noise(step), typed=typed)]
+        _with_ontario(
+            [
+                name
+                for step in _STEP.split(part)
+                for name in _names(_without_noise(step), typed=typed)
+            ]
+        )
         for part in _REMOTE.split(_HYPHENATED_NOISE.sub(" ", _NOT_REMOTE.sub(",", text)))
     ]
     remote = len(parts) > 1
