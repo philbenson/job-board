@@ -62,6 +62,7 @@ const SENTENCES: Record<FailureCode, string> = {
   unopenable: 'Your saved key could not be opened. Save it again above.',
   'key-gone':
     'The key this ran on was removed, replaced or refused while it ran, so it stopped. Nothing more was spent on that key.',
-  interrupted: 'The service restarted before the reply came.',
+  // The reply may have come all the same, and the run stopped before it could say so.
+  interrupted: 'The service stopped before this was finished.',
   unexpected: 'Something went wrong on the service’s side.',
 }

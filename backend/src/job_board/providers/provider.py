@@ -70,7 +70,9 @@ def only_broken_calls(reply: AIMessage) -> bool:
     """Whether a reply called tools and the input of none of its calls was whole.
 
     There is then no call to answer, so what it holds is no more than a reply cut
-    off. A broken call beside a whole one is told of in the answer it gets instead.
+    off. Of a broken call beside a whole one, the interview tells the model in the
+    answer it gives that call; a question's run leaves the call out, and the model
+    hears nothing of it.
     """
     return bool(reply.invalid_tool_calls) and not reply.tool_calls
 

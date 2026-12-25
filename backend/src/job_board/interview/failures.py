@@ -31,7 +31,8 @@ InterviewFailure = Literal[
     "unopenable",
     # The key was removed, replaced or refused while the run asked on it.
     "key-gone",
-    # The service stopped while the run was in flight.
+    # The service stopped while the run was in flight, or the run could not record how
+    # it ended. Its reply may have come, and an interview may have kept it.
     "interrupted",
     # Anything else, logged by its type's name.
     "unexpected",
