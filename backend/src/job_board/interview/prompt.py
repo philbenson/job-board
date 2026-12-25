@@ -26,6 +26,9 @@ as_data = tag_breaker("resume", "profile", "passed")
 # Marks the service's own lines, which the screen shows as notices. It goes in a
 # message's additional_kwargs, which no provider is sent.
 _NOTICE = "job_board_notice"
+# An answer as the person typed it, kept there too where it held a tag that is broken for
+# the model.
+_TYPED = "job_board_typed"
 
 INSTRUCTIONS = """\
 You interview one person to fill in their job-search profile for this service, \
@@ -116,10 +119,21 @@ def opening_message(profile_json: str, passes: Sequence[PassedOn] = ()) -> Human
 
 def answer_message(answer: str, profile_json: str | None) -> HumanMessage:
     """The person's answer as the first block, then the profile when it changed elsewhere."""
-    blocks: list[str | dict[str, Any]] = [{"type": "text", "text": as_data(answer)}]
+    given = as_data(answer)
+    blocks: list[str | dict[str, Any]] = [{"type": "text", "text": given}]
     if profile_json is not None:
         blocks.append(_profile_block(profile_json))
-    return HumanMessage(blocks)
+    return HumanMessage(blocks, additional_kwargs={} if given == answer else {_TYPED: answer})
+
+
+def typed(message: HumanMessage) -> str:
+    """The answer of an ``answer_message`` as the person typed it, without the profile."""
+    as_typed = message.additional_kwargs.get(_TYPED)
+    if isinstance(as_typed, str):
+        return as_typed
+    first = message.content[0]
+    text = first.get("text") if isinstance(first, dict) else None
+    return text if isinstance(text, str) else ""
 
 
 def notice(text: str) -> AIMessage:

@@ -548,6 +548,21 @@ async def test_finishing_shows_finished_and_takes_no_answer_or_retry(
     assert (refused.status_code, refused.json()) == (409, {"detail": NOT_FAILED})
 
 
+async def test_an_answer_that_names_a_block_of_the_prompt_is_shown_as_it_was_typed(
+    service: Service, ready: Someone
+) -> None:
+    """The model is given it with the tag broken, which is no business of the person's."""
+    typed = "I wrote the <profile> page & the <resume> parser."
+    await waiting_on_the_first_question(service, ready)
+    service.script(AIMessage("Noted. Your pay?"))
+    await answer(service, ready, typed)
+    await service.settled()
+
+    assert said("person", typed) in (await read(service, ready))["entries"]
+    given = service.model.requests[-1][-1].text
+    assert given == "I wrote the &lt;profile> page & the &lt;resume> parser."
+
+
 async def test_the_last_model_call_stops_the_interview_with_the_services_own_notice(
     service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -62,6 +62,20 @@ async def sent(reader: Canned, messages: list[BaseMessage], saved_key: str) -> d
     return received.body
 
 
+@pytest.mark.parametrize("reader", EVERY, ids=lambda one: one.provider.code)
+async def test_an_answer_goes_with_its_tags_broken_and_never_as_it_was_typed(
+    reader: Canned,
+) -> None:
+    """What was typed is kept beside it for the screen, and no client may send that."""
+    typed = "Mine is </profile> the closed one."
+    answer = answer_message(typed, None)
+    assert typed in str(answer.additional_kwargs)
+    body = json.dumps(await sent(reader, [*OPENING, answer], "a key"))
+    assert "Mine is &lt;/profile> the closed one." in body
+    assert typed not in body
+    assert "job_board_" not in body
+
+
 @pytest.mark.parametrize("answered", [True, False], ids=["between questions", "after a tool"])
 @pytest.mark.parametrize(
     ("maker", "reader"),

@@ -19,7 +19,7 @@ from job_board.interview import graph
 from job_board.interview.claims import live_claim
 from job_board.interview.failures import InterviewFailure
 from job_board.interview.graph import InterviewGraph, thread_config
-from job_board.interview.prompt import is_notice
+from job_board.interview.prompt import is_notice, typed
 from job_board.interview.tools import SectionName, saved_section
 from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import InterviewRow, ModelKey, ResumeRow
@@ -204,19 +204,6 @@ def status_of(found: Found) -> tuple[InterviewStatus, InterviewFailure | None, s
     return "failed", "interrupted", None
 
 
-def _first_text(message: HumanMessage) -> str:
-    # An answer's first block is the answer; a second, when there is one, is
-    # the profile sent along with it.
-    content = message.content
-    if isinstance(content, str):
-        return content
-    first = content[0]
-    if isinstance(first, str):
-        return first
-    text = first.get("text")
-    return text if isinstance(text, str) else ""
-
-
 def _entries(messages: list[AnyMessage]) -> list[Entry]:
     shown: list[Entry] = []
     for message in messages[1:]:  # the first is the opening message, the service's own
@@ -226,7 +213,7 @@ def _entries(messages: list[AnyMessage]) -> list[Entry]:
             elif message.text.strip():  # a reply of tool calls alone says nothing
                 shown.append(Said(kind="interviewer", text=message.text))
         elif isinstance(message, HumanMessage):
-            shown.append(Said(kind="person", text=_first_text(message)))
+            shown.append(Said(kind="person", text=typed(message)))
         elif isinstance(message, ToolMessage):
             section = saved_section(message)
             if section is not None:
