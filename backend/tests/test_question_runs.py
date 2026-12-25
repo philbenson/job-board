@@ -18,7 +18,8 @@ from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_ke
 from profile_requests import run
 from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from sqlalchemy import Connection, event
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.exc import TimeoutError as NoConnectionToSpare
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
 from usage_rows import METADATA, counted_for, of_calls
@@ -26,11 +27,17 @@ from usage_rows import METADATA, counted_for, of_calls
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.on_request import runs as on_request_runs
-from job_board.on_request.runs import RunServices
+from job_board.on_request.runs import KEPT_WITHIN_SECONDS, RunServices
 from job_board.providers.anthropic import ANTHROPIC, MODEL
 from job_board.providers.named import PROVIDERS
 from job_board.questions import runs
-from job_board.questions.asking import Asked, LastQuestion, questions_of, take_question
+from job_board.questions.asking import (
+    Asked,
+    LastQuestion,
+    end_question,
+    questions_of,
+    take_question,
+)
 from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, STALE_AFTER, call_seconds
 from job_board.questions.prompt import ANSWER_NOW
 from job_board.questions.runs import answer_question
@@ -236,7 +243,8 @@ def test_three_replies_at_their_slowest_fit_in_a_run_and_a_dead_one_lets_go_in_n
     for provider in PROVIDERS.values():
         # And some for what the tools read.
         assert 3 * call_seconds(provider) + 20 < RUN_SECONDS
-    assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 9 * 60
+    last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
+    assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 9 * 60
 
 
 # How a run fails
@@ -285,6 +293,68 @@ async def test_an_answer_outlives_a_connection_dropped_as_it_is_kept_twice_and_n
     assert (last.running, last.failure, left) == (False, failure, [])
     assert (last.answer is None) == (failure is not None)
     assert len(asking.model.requests) == 1
+
+
+async def test_an_answer_outlives_a_pool_with_no_connection_to_spare(
+    asking: Asking, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(on_request_runs, "KEPT_AGAIN_AFTER", (0, 0))
+    pool_of_one = create_async_engine(
+        asking.planted.database_url, pool_size=1, max_overflow=0, pool_timeout=0.1
+    )
+    asking.sessions = make_sessionmaker(pool_of_one)
+    refused = False
+
+    async def kept(*asked: Any, **answer: Any) -> bool:
+        """The last write, its first try while something else has the one connection."""
+        nonlocal refused
+        if refused:
+            return await end_question(*asked, **answer)
+        async with pool_of_one.connect():
+            with pytest.raises(NoConnectionToSpare) as refusal:
+                await end_question(*asked, **answer)
+        refused = True
+        raise refusal.value
+
+    monkeypatch.setattr(runs, "end_question", kept)
+
+    last = await asking.ask(AIMessage("Two of them."))
+    await pool_of_one.dispose()
+
+    assert refused
+    assert (last.running, last.answer is None, last.failure) == (False, False, None)
+
+
+@pytest.mark.parametrize(
+    ("was_kept", "failure"),
+    [
+        pytest.param(True, None, id="kept, though nobody was told"),
+        pytest.param(False, "unexpected", id="never kept"),
+    ],
+)
+async def test_a_last_write_that_hangs_is_given_up_and_fails_only_what_was_not_kept(
+    asking: Asking,
+    reader: Reader,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    was_kept: bool,
+    failure: str | None,
+) -> None:
+    monkeypatch.setattr(on_request_runs, "KEPT_WITHIN_SECONDS", 1)
+
+    async def hang(*asked: Any, **answer: Any) -> None:
+        if was_kept:
+            await end_question(*asked, **answer)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(runs, "end_question", hang)
+
+    async with asyncio.timeout(5):
+        last = await asking.ask(AIMessage("Two of them."))
+
+    assert (last.running, last.answer is None, last.failure) == (False, not was_kept, failure)
+    said = f"person {reader.id}: a question's run failed: unexpected: TimeoutError"
+    assert warnings(caplog) == ([] if was_kept else [said])
 
 
 async def test_a_key_anthropic_refuses_is_marked(

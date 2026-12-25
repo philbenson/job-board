@@ -35,9 +35,11 @@ POOL_MIN_SIZE = 0
 # one.
 POOL_MAX_SIZE = 4
 # How long the pool tries again to connect by itself, before it leaves the next
-# try to whoever asks next. Its pauses double, so with its own default of 300
-# seconds the next try may be two minutes away when the database is back.
-RECONNECT_SECONDS = 5
+# try to whoever asks next. As long as a request waits for one of its
+# connections, or whoever waits would wait on a pool that no longer tries. No
+# longer, since its pauses double: with its own default of 300 seconds the next
+# try may be two minutes away when the database is back.
+RECONNECT_SECONDS = 30
 POOL_NAME = "interview-saver"  # names the pool in psycopg's own log lines
 
 type SaverPool = AsyncConnectionPool[AsyncConnection[DictRow]]

@@ -50,7 +50,7 @@ The libraries that send these requests read settings of their own from the envir
 - **What a person searches their leads for.** It goes in the body of the request, since servers on the way may log a request's address, and seldom its body.
 - **What follows the question mark in an address.** The service's access log writes the path alone. With a development instance of Clerk, a sign-in that left the page, as one with Google does, comes back with a credential in that part, as [Clerk's page on its instances](https://clerk.com/docs/guides/development/managing-environments) says (read on December 25, 2026).
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.
-- **A person's words in the service's own log.** Its lines name a person by a number, and say what failed and how. They hold no resume, answer, question or key. That goes for a failure nobody expected too: when the database refuses a row, or something kept can no longer be read, the log names the table or the field and never what it held.
+- **A person's words in the service's own log.** Its lines name a person by a number, and say what failed and how. They hold no resume, answer, question or key. That goes for a failure nobody expected too: when the database refuses a row, or something kept can no longer be read, the log names the table or the field and never what it held. The database's host keeps a log of its own, which a deletion does not reach: by PostgreSQL's default it can quote a row that was refused, and nothing in this repository can change that.
 
 ## What a deletion does not reach
 

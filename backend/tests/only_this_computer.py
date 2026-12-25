@@ -8,6 +8,7 @@ It is an audit hook of Python's, which a test cannot take off, and which sees
 what a library written in C asks through Python's sockets. What it does not see:
 
 - a connection the PostgreSQL driver makes to a number, by its own C library;
+- a look-up by ``socket.gethostbyaddr`` or ``socket.getnameinfo``;
 - any program but Python, and a Python started with ``-I``, as the reader of
   resumes is. ``each_program/sitecustomize.py`` puts the others behind it.
 """

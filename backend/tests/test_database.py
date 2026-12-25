@@ -1,7 +1,10 @@
+import asyncio
 import traceback
 from pathlib import Path
 
 import pytest
+from psycopg_pool.base import AttemptWithBackoff
+from silent_database import database_that_can_fall_silent
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -80,6 +83,22 @@ async def test_each_pools_connection_gives_up_on_a_host_that_is_gone(database_ur
 
     for given in (limits, limits_of_the_saver):
         assert {name: given.get(name) for name in GIVES_UP} == GIVES_UP
+
+
+async def test_who_waits_for_the_interviews_steps_is_served_when_the_database_is_back(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ten times as fast as in the service, where this is eight seconds without a database.
+    monkeypatch.setattr(AttemptWithBackoff, "INITIAL_DELAY", AttemptWithBackoff.INITIAL_DELAY / 10)
+    async with database_that_can_fall_silent(database_url) as relay:
+        pool = saver_pool(relay.url.render_as_string(hide_password=False))
+        pool.timeout /= 10
+        pool.reconnect_timeout /= 10
+        relay.turn_away()
+        asyncio.get_running_loop().call_later(0.8, relay.let_in)
+
+        async with pool, pool.connection() as connection:
+            assert await (await connection.execute("SELECT 1 AS one")).fetchone() == {"one": 1}
 
 
 def test_no_other_engine_is_made_where_people_are_real() -> None:
