@@ -1,12 +1,16 @@
 """The printed report, each figure in it worked out by hand from the ratings its test makes up."""
 
+import re
 from collections import Counter
 from typing import Any
+
+import pytest
 
 from job_board.evaluation.ratings.labeled_set import LabeledSet
 from job_board.evaluation.ratings.report import FURTHEST_SHOWN, agreement
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated, Tokens
-from job_board.scoring.model import Rating
+from job_board.evaluation.settings import MEASURED
+from job_board.scoring.model import EFFORT, Rating
 
 ORDER = "pairs with different labels that the fit puts in the same order, a rating of 1 last:"
 
@@ -45,8 +49,9 @@ def test_each_figure_stands_with_its_count() -> None:
     printed = lines(plan, outcomes)
     for line in (
         "4 postings in the file, 4 to rate: 4 calls planned, 4 rated",
-        "equal to the label: 2 of 4 (50%)",
-        "within one of it: 3 of 4 (75%)",
+        "equal to the label: 2 of 4 (50%); always answering 1 gives 1",
+        # Always 4 is within one of 5 and 4, and always 2 of 2 and 1.
+        "within one of it: 3 of 4 (75%); always answering 1 gives 2",
         "distance from it: 0.75 on average over 4 ratings",
         # 0, -1, +2 and 0 add up to +1 over four.
         "lean: 0.25 too high on average over 4 ratings",
@@ -59,12 +64,23 @@ def test_each_figure_stands_with_its_count() -> None:
         assert line in printed
 
 
+def test_it_opens_on_what_was_measured_so_two_reports_can_be_told_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan, outcomes = Plan(labeled({"label": 3})), Outcomes(calls=1, rated=[rated(1, 3, 50)])
+    first = lines(plan, outcomes)[0]
+    measured = rf"Measured: {MEASURED.model}, effort {EFFORT}, instructions \w{{8}}, on [\d-]{{10}}"
+    assert re.fullmatch(measured, first)
+    monkeypatch.setattr("job_board.evaluation.ratings.report.INSTRUCTIONS", "Rate it another way.")
+    assert lines(plan, outcomes)[0] != first
+
+
 def test_a_percentage_is_cut_and_never_rounded_up_or_a_whole_one_short() -> None:
     plan = Plan(labeled(*[{"label": 3}] * 200))
     for equal, share in ((58, "58 of 200 (29%)"), (199, "199 of 200 (99%)")):
         ratings = [rated(each, 3 if each <= equal else 5) for each in range(1, 201)]
         printed = lines(plan, Outcomes(calls=200, rated=ratings))
-        assert f"equal to the label: {share}" in printed
+        assert f"equal to the label: {share}; always answering 3 gives 200" in printed
 
 
 def test_a_count_keeps_every_digit_and_its_half() -> None:
@@ -107,7 +123,7 @@ def test_a_rating_that_never_came_is_counted_apart_and_is_no_disagreement() -> N
     assert "answer cut off at the token limit: 1" in printed
     assert "request failed: 2 (1 server-error, 1 timed-out)" in printed
     assert "never answered: 1" in printed
-    assert "equal to the label: 1 of 1 (100%)" in printed
+    assert "equal to the label: 1 of 1 (100%); always answering 3 gives 1" in printed
 
 
 def test_with_nothing_to_count_it_says_so_instead_of_a_share() -> None:
@@ -147,6 +163,35 @@ def test_workplace_and_pay_are_marked_only_where_the_board_does_not_give_them() 
         "Where the job board gives them itself, nothing is marked: workplace of 1, pay of 1"
         in printed
     )
+
+
+def test_a_pay_or_a_workplace_the_text_does_not_state_is_counted_as_made_up() -> None:
+    silent = {"label": 3, "stated_workplace": "none", "stated_pay": "none"}
+    plan = Plan(
+        labeled(
+            silent,
+            silent,
+            {"label": 3, "stated_pay": {"low": 180_000, "high": 200_000}},
+            {**silent, "workplace": "remote", "pay_summary": "$180,000"},
+        )
+    )
+    invented: dict[str, Any] = {
+        "workplace": "on-site",
+        "posted_pay_low": 250_000,
+        "posted_pay_high": 300_000,
+    }
+    ratings = [rated(1, 3, **invented), rated(2, 3), rated(3, 3), rated(4, 3, **invented)]
+    printed = lines(plan, Outcomes(calls=4, rated=ratings))
+    assert "workplace: 1 of 2 (50%) right, 0 wrong, 0 missing, 1 made up" in printed
+    assert "pay: 1 of 3 (33%) right, 0 wrong, 1 missing, 1 made up" in printed
+
+
+def test_a_file_that_notes_no_silent_posting_never_says_nothing_was_made_up() -> None:
+    plan = Plan(labeled({"label": 3, "stated_workplace": "remote"}, {"label": 3}))
+    ratings = [rated(1, 3, workplace="remote"), rated(2, 3, workplace="on-site")]
+    printed = lines(plan, Outcomes(calls=2, rated=ratings))
+    assert "workplace: 1 of 1 (100%) right, 0 wrong, 0 missing" in printed
+    assert not any(line.startswith("pay:") or "made up" in line for line in printed)
 
 
 def test_postings_left_out_before_any_rating_are_named_with_their_labels() -> None:
@@ -250,7 +295,7 @@ def test_the_tokens_are_those_the_answers_named() -> None:
     plan = Plan(labeled({"label": 3}, about="Made up."))
     outcomes = Outcomes(calls=1, rated=[rated(1, 3, 50)], tokens=Tokens(12_000, 9_000, 800))
     printed = lines(plan, outcomes)
-    assert printed[0] == "Made up."
+    assert printed[1] == "Made up."
     assert printed[-2] == "Tokens: 12,000 read (9,000 of them from the cache), 800 written"
     unknown = lines(plan, Outcomes(calls=1, rated=[rated(1, 3, 50)]))
     assert unknown[-2] == "Tokens: the answers named none"

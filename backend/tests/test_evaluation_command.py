@@ -8,17 +8,20 @@ import signal
 import subprocess
 import sys
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 
+import langgraph.types
 import pytest
-from canned_anthropic import canned_anthropic, message
+from canned_anthropic import canned_anthropic, error, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
 from canned_tool_use import tool_use
 from langsmith import Client
+from langsmith.env import get_langchain_env_var_metadata
+from langsmith.utils import get_env_var
 from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
 from scripted_model import Openings, ScriptedModel, scripted
@@ -39,7 +42,8 @@ from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
-from job_board.evaluation.settings import LANGSMITH_API, LangSmithRunSettings
+from job_board.evaluation.settings import LANGSMITH_API, MEASURED, LangSmithRunSettings
+from job_board.interview.model import EFFORT
 from job_board.interview.tools import FINISH
 
 ANTHROPIC_KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
@@ -190,6 +194,40 @@ def test_it_refuses_while_the_whole_process_is_traced(
     assert langsmith.received == []
 
 
+# Each sends a trace, or part of one, elsewhere than the settings say.
+ELSEWHERE = [
+    "RUNS_ENDPOINTS",
+    "WORKSPACE_ID",
+    "FAILED_TRACES_DIR",
+    "TEST_CACHE",
+]
+
+
+@pytest.mark.parametrize("prefix", ["LANGSMITH_", "LANGCHAIN_"])
+@pytest.mark.parametrize("name", ELSEWHERE)
+def test_it_refuses_a_setting_that_would_send_traces_elsewhere_and_never_repeats_its_value(
+    environment: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    langsmith: CannedLangSmith,
+    prefix: str,
+    name: str,
+) -> None:
+    environment.setenv(prefix + name, "a-value-of-its-own")
+    assert refused()
+    assert f"refusing to start: {prefix}{name} " in caplog.text
+    assert "a-value-of-its-own" not in caplog.text
+    assert langsmith.received == []
+
+
+def test_a_setting_that_says_where_traces_go_stops_no_run_that_sends_none(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith
+) -> None:
+    environment.setenv("LANGSMITH_RUNS_ENDPOINTS", json.dumps({langsmith.url: "a-key"}))
+    code, _ = run(*ALONE, replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.received == []
+
+
 @pytest.mark.parametrize(
     "endpoint",
     ["http://langsmith.example.com", "https://langsmith.example.com/api", "langsmith.example.com"],
@@ -257,11 +295,23 @@ def test_without_langsmith_it_prints_the_marks_and_sends_langsmith_nothing(
     code, model = run(*ALONE, replies=good_run())
     assert code == EXIT_FINISHED
     assert model.script == []
-    lines = capsys.readouterr().out.splitlines()
+    measured, *lines = capsys.readouterr().out.splitlines()
+    assert measured.startswith(f"Measured: {MEASURED.model}, effort {EFFORT}, instructions ")
     assert [line.split("  ")[0] for line in lines[1:]] == [*SLUGS, "overall"]
     assert all("(100%)" in line for line in lines[1:])
     assert lines[-1].endswith("3 finished")
     assert langsmith.received == []
+
+
+def test_the_line_above_the_table_changes_when_the_interviewers_instructions_do(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    goodbyes = [GOODBYE] * len(PEOPLE)
+    run(*ALONE, replies=goodbyes)
+    before = capsys.readouterr().out.splitlines()[0]
+    monkeypatch.setattr("job_board.evaluation.command.INSTRUCTIONS", "Ask it another way.")
+    run(*ALONE, replies=goodbyes)
+    assert capsys.readouterr().out.splitlines()[0] != before
 
 
 def test_a_poor_mark_still_exits_zero_and_a_failed_interview_does_not(
@@ -289,12 +339,36 @@ def test_an_interview_that_breaks_is_named_by_its_kind_and_the_next_person_still
     code, model = run(*ALONE, replies=replies)
     assert code == EXIT_STOPPED
     assert model.script == []
-    assert named_rows(capsys) == [first.slug, third.slug, "overall"]
+    printed = capsys.readouterr().out
+    assert [line.split("  ")[0] for line in printed.splitlines()[2:]] == [
+        first.slug,
+        third.slug,
+        "overall",
+        f"no marks for {SLUGS[1]}: the overall line leaves them out",
+    ]
     assert caplog.messages[-2:] == [
         f"the interview of {SLUGS[1]} failed: RuntimeError",
         f"no marks for {SLUGS[1]}",
     ]
     assert "said in confidence" not in caplog.text
+
+
+@pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
+def test_a_refused_anthropic_key_leaves_nobody_else_to_be_interviewed(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, arguments: list[str]
+) -> None:
+    with canned_anthropic(error(401, "authentication_error")) as anthropic:
+        code = main(
+            arguments,
+            interviewer_factory=partial(anthropic_interviewer, base_url=anthropic.url),
+            chooser_factory=partial(anthropic_chooser, base_url=anthropic.url),
+        )
+        assert (code, len(anthropic.received)) == (EXIT_STOPPED, 1)
+    printed = capsys.readouterr().out
+    assert "failed: rejected" in printed
+    assert f"no marks for {', '.join(SLUGS[1:])}: " in printed
+    said = "the key itself failed (rejected), so nobody else is interviewed"
+    assert caplog.messages.count(said) == 1
 
 
 @pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
@@ -361,6 +435,80 @@ def test_it_makes_the_data_set_and_one_experiment_with_the_marks_on_each_trace(
             "ended": "finished",
         }
     assert all(each["session_id"] == experiment["id"] for each in langsmith.feedback)
+
+
+@pytest.fixture
+def environment_read_afresh() -> Iterator[None]:
+    """LangSmith's library keeps what it read of the environment for the life of the process."""
+    forget: Callable[[], None] = get_env_var.cache_clear  # type: ignore[attr-defined]
+    forget()
+    get_langchain_env_var_metadata.cache_clear()
+    yield
+    forget()
+    get_langchain_env_var_metadata.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("LANGSMITH_TRACING_SAMPLING_RATE", "0"),
+        ("LANGSMITH_HIDE_INPUTS", "true"),
+        ("LANGSMITH_HIDE_OUTPUTS", "true"),
+        ("LANGSMITH_HIDE_METADATA", "true"),
+        ("LANGSMITH_TRACING_MODE", "otel"),
+        ("LANGSMITH_OTEL_ENABLED", "true"),
+        ("LANGSMITH_OTEL_ONLY", "true"),
+    ],
+)
+@pytest.mark.usefixtures("environment_read_afresh")
+def test_settings_meant_for_another_project_leave_nothing_out_of_the_experiment(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith, variable: str, value: str
+) -> None:
+    environment.setenv(variable, value)
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert len(langsmith.feedback) == 5 * len(PEOPLE)
+    models = [each for each in langsmith.runs.values() if each.get("run_type") == "llm"]
+    assert len(models) == len(good_run())
+    assert all(each["inputs"] and each["outputs"] for each in models)
+    assert all(each["extra"]["metadata"] for each in models)
+
+
+@pytest.mark.usefixtures("environment_read_afresh")
+def test_no_variable_of_another_project_is_written_into_a_trace(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith
+) -> None:
+    environment.setenv("LANGCHAIN_CUSTOM_HEADERS", "Authorization: Bearer a-token-of-its-own")
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.runs
+    assert "a-token-of-its-own" not in langsmith.everything_sent()
+
+
+def test_a_langsmith_profile_on_this_computer_chooses_no_workspace(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith, tmp_path: Path
+) -> None:
+    profiles = {"other": {"workspace_id": str(uuid.uuid4())}}
+    file = tmp_path / "config.json"
+    file.write_text(json.dumps({"current_profile": "other", "profiles": profiles}))
+    environment.setenv("LANGSMITH_CONFIG_FILE", str(file))
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.received
+    assert not any("x-tenant-id" in each.headers for each in langsmith.received)
+
+
+def test_a_traceback_keeps_its_files_names_and_none_of_this_computers_folders(
+    langsmith: CannedLangSmith,
+) -> None:
+    run(replies=good_run())
+    # LangGraph raises an error to wait for each answer, so every interview has some.
+    errors = [each["error"] for each in langsmith.runs.values() if each.get("error")]
+    assert errors
+    assert all('File "graph.py", line ' in each for each in errors)
+    sent = langsmith.everything_sent()
+    for folder in (Path.home(), Path(__file__).parents[1], Path(langgraph.types.__file__).parent):
+        assert str(folder) not in sent
 
 
 def test_the_interviewers_own_steps_are_traced_under_each_person(

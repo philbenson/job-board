@@ -1,4 +1,4 @@
-"""What a run says: each figure with its count, then the postings furthest from their label.
+"""What a run says: what it measured, each figure with its count, then the furthest postings.
 
 A workplace or a pay is marked only where the posting's own columns do not give
 it. Where they do, the model is shown the answer, and the service shows the
@@ -10,13 +10,15 @@ as private as the labels it quotes, and its last line says so.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import date
 
 from job_board.evaluation.marking import Expected, Marks, mark
 from job_board.evaluation.ratings.figures import (
     GOOD,
     Compared,
     Share,
+    best_fixed_answer,
     equal,
     good_labels_found,
     good_ratings_deserved,
@@ -27,9 +29,12 @@ from job_board.evaluation.ratings.figures import (
     within_one,
     without_a_fit,
 )
-from job_board.evaluation.ratings.labeled_set import LabeledPosting
+from job_board.evaluation.ratings.labeled_set import STATES_NONE, LabeledPosting
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated
-from job_board.scoring.model import MAX_SCORE, MIN_SCORE, Rating
+from job_board.evaluation.run_line import run_line
+from job_board.evaluation.settings import MEASURED
+from job_board.scoring.model import EFFORT, MAX_SCORE, MIN_SCORE, Rating
+from job_board.scoring.prompt import INSTRUCTIONS
 
 FURTHEST_SHOWN = 10  # enough to see what they share; the count says how many more there are
 _GOOD = f"{GOOD} or {MAX_SCORE}"
@@ -53,6 +58,13 @@ def _percent(share: Share) -> str:
 
 def _share(share: Share) -> str:
     return _percent(share) if share.of else "nothing to count"
+
+
+def _beside_a_fixed_answer(
+    ratings: Sequence[Compared], share: Callable[[Sequence[Compared]], Share]
+) -> str:
+    answer, fixed = best_fixed_answer(ratings, share)
+    return f"{_share(share(ratings))}; always answering {answer} gives {int(fixed.count)}"
 
 
 def _lean(lean: float) -> str:
@@ -96,8 +108,8 @@ def _agreement(ratings: Sequence[Compared]) -> list[str]:
     found, deserved = good_labels_found(ratings), good_ratings_deserved(ratings)
     lines = [
         "How far the ratings agree with the labels",
-        f"  equal to the label:  {_share(equal(ratings))}",
-        f"  within one of it:    {_share(within_one(ratings))}",
+        f"  equal to the label:  {_beside_a_fixed_answer(ratings, equal)}",
+        f"  within one of it:    {_beside_a_fixed_answer(ratings, within_one)}",
         f"  distance from it:    {distance:.2f} on average over {len(ratings)} ratings",
         f"  lean:                {_lean(lean)} on average over {len(ratings)} ratings",
         f"  labeled {_GOOD} and rated so:  {_share(found)}"
@@ -143,13 +155,19 @@ def _board_gives_pay(posting: LabeledPosting) -> bool:
     return bool(posting.pay_summary and posting.pay_summary.strip())
 
 
-def _marks(posting: LabeledPosting, rating: Rating) -> Marks:
-    """What the rating read from the posting's text, against what the file says is there."""
+def _expected(posting: LabeledPosting) -> dict[str, Expected]:
+    """What the file says of the posting's text, with None for what the text does not state."""
     expected: dict[str, Expected] = {}
-    if posting.stated_workplace is not None and posting.workplace is None:
-        expected["workplace"] = posting.stated_workplace
-    if posting.stated_pay is not None and not _board_gives_pay(posting):
-        expected["pay"] = (posting.stated_pay.low, posting.stated_pay.high)
+    workplace, stated = posting.stated_workplace, posting.stated_pay
+    if workplace is not None and posting.workplace is None:
+        expected["workplace"] = None if workplace == STATES_NONE else workplace
+    if stated is not None and not _board_gives_pay(posting):
+        expected["pay"] = None if stated == STATES_NONE else (stated.low, stated.high)
+    return expected
+
+
+def _marks(expected: dict[str, Expected], rating: Rating) -> Marks:
+    """What the rating read in the posting, against what the file says of it."""
     pay = (rating.posted_pay_low, rating.posted_pay_high)
     found = {"workplace": rating.workplace, "pay": None if pay == (None, None) else pay}
     return mark(expected, {name: found[name] for name in expected}, given=expected)
@@ -158,12 +176,18 @@ def _marks(posting: LabeledPosting, rating: Rating) -> Marks:
 def _read_from_the_text(plan: Plan, outcomes: Outcomes) -> list[str]:
     postings = dict(plan.labeled.numbered)
     counts = {"workplace": Counter[str](), "pay": Counter[str]()}
+    # Only a posting that states none can show something made up. With none such, a count of 0
+    # would claim what nobody looked for.
+    could_be_made_up = set[str]()
     for each in outcomes.rated:
-        for name, outcome in _marks(postings[each.number], each.rating).outcomes.items():
+        expected = _expected(postings[each.number])
+        could_be_made_up.update(name for name, value in expected.items() if value is None)
+        for name, outcome in _marks(expected, each.rating).outcomes.items():
             counts[name][outcome] += 1
     lines = [
         f"  {name}:  {_percent(Share(count['right'], count.total()))} right,"
         f" {count['wrong']} wrong, {count['missing']} missing"
+        + (f", {count['guess']} made up" if name in could_be_made_up else "")
         for name, count in counts.items()
         if count
     ]
@@ -248,6 +272,7 @@ def agreement(plan: Plan, outcomes: Outcomes) -> str:
     about = [_printable(plan.labeled.about), ""] if plan.labeled.about else []
     return "\n".join(
         [
+            run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()),
             *about,
             *_calls(plan, outcomes),
             "",

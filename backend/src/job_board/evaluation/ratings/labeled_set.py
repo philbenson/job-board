@@ -16,9 +16,18 @@ refused unread. The one exception is the invented set the repository holds.
 """
 
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from job_board.profile_sections import MAX_PAY_USD, TargetTitles
 from job_board.profiles import Profile
@@ -30,6 +39,10 @@ from job_board.title_filters.own_words import FilterWords
 INVENTED = Path(__file__).with_name("invented.json")
 _PACKAGE = Path("backend/src/job_board")  # what a copy of the repository holds, wherever it is
 _RULE_PREFIX = "Value error, "  # what pydantic puts before a rule's own words
+
+# For a text that was read and does not say. A name left out only means that nobody noted it.
+STATES_NONE: Final = "none"
+_A_RANGE = "a range"  # pydantic puts it in a fault's place, where no name of the file stands
 
 
 class CannotStart(Exception):
@@ -65,8 +78,27 @@ class StatedPay(_Strict):
         return self
 
 
+def _which_pay(value: object) -> str | None:
+    """Which of the two a stated pay is meant as, so that only that one's faults are named."""
+    if value == STATES_NONE:
+        return STATES_NONE
+    return _A_RANGE if isinstance(value, dict | StatedPay) else None
+
+
+type StatedPayOrNone = Annotated[
+    Annotated[StatedPay, Tag(_A_RANGE)] | Annotated[Literal["none"], Tag(STATES_NONE)],
+    Discriminator(
+        _which_pay,
+        custom_error_type="neither",
+        custom_error_message=(
+            "must be a low and a high, or 'none' where the posting gives none in US dollars"
+        ),
+    ),
+]
+
+
 class LabeledPosting(_Strict):
-    """One posting's columns, the person's label, and what its text states, where it was noted."""
+    """One posting's columns, the person's label, and what it states, where that was noted."""
 
     title: str
     company_name: str | None = None
@@ -81,8 +113,8 @@ class LabeledPosting(_Strict):
     label: Annotated[int, Field(ge=MIN_SCORE, le=MAX_SCORE)]
     why: str | None = None
     # What a reader of the posting finds there, to hold the rating's own reading to.
-    stated_workplace: Workplace | None = None
-    stated_pay: StatedPay | None = None
+    stated_workplace: Literal[Workplace, "none"] | None = None
+    stated_pay: StatedPayOrNone | None = None
 
     @field_validator("title", "company_name", "board")
     @classmethod
@@ -173,7 +205,9 @@ def _where(place: tuple[int | str, ...]) -> str:
     if len(place) > 1 and place[0] == "postings" and isinstance(place[1], int):
         posting = f"posting {place[1] + 1}: "
         place = place[2:]
-    named = ".".join(str(part + 1) if isinstance(part, int) else part for part in place)
+    named = ".".join(
+        str(part + 1) if isinstance(part, int) else part for part in place if part != _A_RANGE
+    )
     return posting + (f"{named}: " if named else "")
 
 
