@@ -63,7 +63,7 @@ describe('DeleteMyDataPanel', () => {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [
-      /sign-in account.*Delete your data here first: without the account you cannot sign in to do it\./,
+      /sign-in account.*Delete your data here first: without the account you cannot sign in to do it\. Any key you saved here would go on being used, and you would go on paying, until whoever runs this service deletes your data\./,
       /goes on working until you turn it off there.*the model’s provider cannot be called back/,
       /job postings.*job boards.*each with the day it was last linked/,
       /backup copies/i,

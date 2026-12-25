@@ -27,7 +27,7 @@ How well each company's model judges a posting has not been compared.
 
 ## The resume
 
-A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume.
+A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume. Removing it leaves the copies that the interview and the tailored resumes keep, and what the briefs quote, and the page says that too. [Personal data](personal-data.md#copies-of-the-resumes-text) says what takes each away.
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
@@ -215,7 +215,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 
 So the page asks the person to read each line against their own before they send it. They can change the text, and go back to what was written. Their own changes are not checked.
 
-The tailored resume stays with its job, with the lines it came from, until the person throws it away or has another written. It stays even if the resume itself is removed, and says when that has changed since. It is text to copy, and no file is made.
+The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 
 ## Usage
 
@@ -230,6 +230,7 @@ A person deletes everything the service keeps of them, once they have read what 
 - If something of theirs is still being saved, the service tries three times. If that is not enough it deletes nothing and says so, and asking again finishes it.
 - Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
 - Their account to sign in with is Clerk's, and stays. Their model key goes on working until they turn it off with the company it is from.
+- Closing that account deletes nothing here. After that, [only whoever runs the service can](personal-data.md#when-someone-closes-their-sign-in-account).
 - The page then asks the service for nothing until they start again. If they do, they start from nothing. Their limits start again too, but for the hourly one on trying a key.
 
 What stays, and what a deletion cannot reach, is in [Personal data](personal-data.md#what-a-deletion-does-not-reach).

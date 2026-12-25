@@ -74,13 +74,14 @@ Nothing notices when the third or the fifth is missing.
 
 This is also for a new route that writes (step 4) and a new panel for signed-in people (step 5).
 
-`DELETE /me` deletes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
+A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
 
 1. **The table** references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one.
 2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
-3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion.py`. Nothing there is today, and nothing notices when it is missing.
+3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion/removal.py`. Nothing there is today, and nothing notices when it is missing.
 4. **A new route that writes** can find the person gone, and answers 409. `late_writes.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
 5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew.
+6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
 
 Work under way when a person goes ends quietly. The interview's run ends as one that lost its claim, and a scoring batch as `person gone`, which is no failure.
 

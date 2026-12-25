@@ -391,9 +391,21 @@ terraform plan
 
 The plan must say that nothing changes. If it wants to create everything, the first file is missing, so do not apply it. If it wants to change who may deploy, the budget or an address, compare `terraform.tfvars` with [step 2](#2-the-budget-before-anything-that-could-cost-money).
 
-## Taking it all down
+## Stopping it for a while
 
-To stop it for a while, switch off the two schedules in the AWS console, under **EventBridge**, **Schedules**. The silence alarms then ring, as they should, and the next deployment switches the schedules on again.
+Switch off the two schedules in the AWS console, under **EventBridge**, **Schedules**. Scoring goes on with the people already queued until you have its function leave the queue alone too:
+
+```sh
+QUEUE_READER=$(aws lambda list-event-source-mappings --function-name job-board-scoring \
+  --query 'EventSourceMappings[0].UUID' --output text)
+aws lambda update-event-source-mapping --uuid "$QUEUE_READER" --no-enabled --query State --output text
+```
+
+A run under way can last fifteen minutes more. The silence alarms then ring, as they should.
+
+To start it again, run the last command with `--enabled` in place of `--no-enabled`, and switch the schedules on. The next deployment does both too, so deploy nothing while it has to stay stopped.
+
+## Taking it all down
 
 To remove it for good, work backwards, from this folder:
 
