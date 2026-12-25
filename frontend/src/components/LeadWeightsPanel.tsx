@@ -13,6 +13,7 @@ import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { whenVisible } from './whenVisible.ts'
 
 const LOADING = 'Loading your weights…'
@@ -92,6 +93,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     typed !== null &&
     stored !== null &&
     PARTS.some(({ part }) => typed[part] !== String(stored[part]))
+  useAskBeforeLeaving(unsaved)
 
   // What the lines say is about the weights before these.
   const show = useCallback(({ weights, defaults }: LeadWeightsBody): void => {

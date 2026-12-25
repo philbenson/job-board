@@ -19,6 +19,8 @@ Once a person is signed in, the page says whether the service recognised them. B
 
 The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view.
 
+The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
+
 ## The leads
 
 The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says "Form unknown".

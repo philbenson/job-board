@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -24,7 +25,7 @@ const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const KEPT_YOURS =
-  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 const SAVE_UNSURE =
   'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
@@ -469,6 +470,25 @@ describe('the words', () => {
     // The list is the one saved, so what is changed from here replaces nothing unseen.
     await add(user, 'director')
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+  })
+
+  it('has the browser ask before the page is left with a change not saved, or a word not added', async () => {
+    service({ [WORDS]: [() => list('sales')], [SAVE]: [() => list('sales', 'manager')] })
+    const user = await opened()
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await user.type(screen.getByLabelText('Add a word or phrase'), 'manager')
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Add word' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(save())
+    await settle()
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await add(user, 'manager')
+    expect(asksBeforeLeaving()).toBe(false)
   })
 
   it('stops saying so once the unsaved change is saved', async () => {

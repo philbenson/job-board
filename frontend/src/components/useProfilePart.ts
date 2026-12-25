@@ -12,6 +12,7 @@ import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
 import { noticeAnd } from './notices.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 
 /**
  * The notice line's words when a section being edited was saved or deleted
@@ -19,7 +20,7 @@ import { refusalSentence, type Named } from './profileRefusals.ts'
  * another page.
  */
 export const KEPT_YOURS =
-  'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
+  'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 
 /**
  * The profile panel's reads after its first: `version` numbers the read the
@@ -83,7 +84,9 @@ export type ProfilePart<Route extends SectionRoute> = {
  * sent after. A read that answers while a save is out waits for the save's
  * answer, which settles whether it is older. Nor does a read replace what the
  * person has typed: a part with unsaved edits keeps them and says the section
- * was changed elsewhere, until its own save is stored.
+ * was changed elsewhere, until its own save is stored. Those edits are nowhere
+ * but on the page, so the browser asks before it is left with any, even one that
+ * put back what was stored, which the part does not tell from another.
  *
  * A save that had no answer may have been made, so the part reads its section
  * before it says anything of it. When that read does not find it, a later one
@@ -120,6 +123,7 @@ export function useProfilePart<Route extends SectionRoute>(
   // part has been edited since.
   const [lost, setLost] = useState<{ body: SectionBody<Route>; edited: boolean } | null>(null)
   const held = save.kind === 'saving'
+  useAskBeforeLeaving(unsaved)
 
   // A newer read of the profile, taken in render as a prop change is, so the
   // part never shows the old section beside the new version. One that comes

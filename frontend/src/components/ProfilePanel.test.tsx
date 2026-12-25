@@ -5,6 +5,7 @@ import type { ProfileBody, SaveRefusalBody, TargetTitlesBody } from '../api/prof
 import { SAVED_SECTIONS } from '../api/interview.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import {
   answer,
   fullProfile,
@@ -630,11 +631,78 @@ describe('ProfilePanel, as parts', () => {
   })
 })
 
+describe('ProfilePanel, as the page is left', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('has the browser ask while a section is edited and not saved, and no longer once it is', async () => {
+    let status = 500
+    stubProfileService(() => answer(200, profileWith(['Designer'])), {
+      '/profile/target-titles': () =>
+        status === 200
+          ? answer(200, profileWith([]))
+          : Promise.resolve(new Response('down', { status })),
+    })
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    expect(asksBeforeLeaving()).toBe(false)
+    const titles = part('Target titles')
+
+    await user.click(titles.getByRole('button', { name: 'Remove Designer' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(titles.getByRole('button', { name: 'Save target titles' }))
+    expect(await titles.findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(true)
+    status = 200
+    await user.click(titles.getByRole('button', { name: 'Save target titles' }))
+    expect(await titles.findByText(SAVED)).toBeInTheDocument()
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it.each([
+    ['Target titles', 'Add a target title'],
+    ['Skills', 'Skill'],
+    ['Skills', 'Years'],
+    ['Pay', 'Base pay you would ask for, in US dollars a year'],
+  ])('has the browser ask while there is text in a box of %s: %s', async (heading, name) => {
+    stubProfileService(() => answer(200, profileWith([])))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    await user.type(part(heading).getByRole('textbox', { name }), '7')
+
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('does not ask once text typed and not added is cleared', async () => {
+    stubProfileService(() => answer(200, profileWith([])))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const box = part('Target titles').getByRole('textbox', { name: 'Add a target title' })
+    await user.type(box, 'half a ti')
+    expect(asksBeforeLeaving()).toBe(true)
+
+    await user.clear(box)
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+})
+
 describe('ProfilePanel, after a save made elsewhere', () => {
   const KEPT_YOURS =
-    'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
+    'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
   const NOT_REFRESHED =
-    'Could not load the interviewer’s latest saves. Reload the page to see them.'
+    'Could not load the interviewer’s latest saves. Reload the page to see them; that loses anything not yet saved on the page.'
   const DEAL_BREAKERS = { industries: ['Gambling'], company_sizes: [], no_agencies: true }
 
   beforeEach(() => {

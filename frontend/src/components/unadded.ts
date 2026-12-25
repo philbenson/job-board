@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId } from 'react'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 
 /**
  * What each editor beside one Save says of text typed in it and not yet in
@@ -14,11 +15,13 @@ export const UnaddedContext = createContext<Unadded | null>(null)
 
 /**
  * Tells the part this editor stands in which of its boxes holds text not
- * added, or null for none.
+ * added, or null for none. While one does, the browser asks before the page is
+ * left, since the text is nowhere else.
  */
 export function useUnadded(box: string | null, missing?: string): void {
   const unadded = useContext(UnaddedContext)
   const id = useId()
+  useAskBeforeLeaving(box !== null)
   useEffect(() => {
     // Set to null, never deleted, as a box empties: the map keeps the order
     // its keys were first set in, which is the page's.

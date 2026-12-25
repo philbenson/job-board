@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UploadRefusalBody } from '../api/resume.ts'
 import type { ResumeTextBody, TextRefusalBody } from '../api/resumeText.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -30,7 +31,7 @@ const NO_STATE_LINE =
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED_LINE =
-  'Your resume was replaced since this text was read. Reload the page to check the new text.'
+  'Your resume was replaced since this text was read. Reload the page to check the new text; that loses anything not yet saved on the page.'
 const NOT_LOADED = 'Could not load your resume’s text'
 const NOT_SAVED = 'Could not save your resume’s text'
 const UNSURE =
@@ -337,6 +338,24 @@ describe('ResumeTextCheck', () => {
     await user.type(box(), '!')
 
     expect(status()).toHaveTextContent(/^$/)
+  })
+
+  it('has the browser ask before the page is left with corrections not saved, and not for the text as read', async () => {
+    service(
+      () => answer(200, read()),
+      () => answer(200, read({ text: CORRECTED, checked_at: CHECKED_AT })),
+    )
+    const user = userEvent.setup()
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(FOUND_LINE)
+    expect(asksBeforeLeaving()).toBe(false)
+
+    fireEvent.change(box(), { target: { value: CORRECTED } })
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(save())
+    await within(check()).findByText(SAVED)
+
+    expect(asksBeforeLeaving()).toBe(false)
   })
 
   it('says the resume was replaced for a 409, keeping the typed text', async () => {

@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { WritingBox } from './WritingBox.tsx'
 
 // The backend's cap, MAX_ANSWER_LENGTH in interview/answer_text.py, which refuses past it.
@@ -13,8 +14,13 @@ type Props = {
   onSend: () => void
 }
 
-/** The box the person answers the interviewer's question in, with Send. */
+/**
+ * The box the person answers the interviewer's question in, with Send. What it
+ * holds is nowhere else until it is taken, so the browser asks before the page is
+ * left with words in it.
+ */
 export function AnswerBox({ text, onText, held, questionId, onSend }: Props) {
+  useAskBeforeLeaving(/\S/.test(text))
   return (
     <WritingBox
       label="Your answer"

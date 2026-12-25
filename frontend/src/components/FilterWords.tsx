@@ -15,6 +15,7 @@ import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
 import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { whenVisible } from './whenVisible.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
@@ -27,7 +28,7 @@ const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const KEPT_YOURS =
-  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
@@ -81,6 +82,7 @@ export function FilterWords() {
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   const held = out !== null
+  useAskBeforeLeaving(stored !== null && !sameWords(words, stored))
 
   // A list read from the service is taken while rendering, once no check or
   // save is out, so it is judged against the list as it then stands. One that
