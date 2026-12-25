@@ -47,8 +47,9 @@ from job_board.scoring.people import eligible_people
 # ``billing-or-country`` is left out on purpose. It may be the person's own
 # billing, or a country Google does not serve, which is judged by where this
 # function runs and is the operator's (``_BILLING_OR_COUNTRY`` in
-# providers/google.py). Until the two can be told apart it fails the run, so
-# that the operator hears of the second.
+# providers/google.py). Google's message tells the second apart only while it is
+# worded as people have reported it, so this fails the run as ``country-refused``
+# does, and the operator hears of it.
 #
 # ``unreadable-reply`` is left out too. Each one may have been paid for, and a client
 # that cannot read its provider's replies would ask for them again at every dispatch.

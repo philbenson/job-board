@@ -106,7 +106,8 @@ _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is
 # read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
 # As people have reported the message, since Google documents none (read on 2026-12-25).
-# Were it to change, the check of a key would say that Google did not confirm the key.
+# Were it to change, the check of a key would say that Google did not confirm the key, and
+# a run that it may be the billing or the country.
 _COUNTRY_REFUSED_WORDS = "location is not supported"
 # Google answers 403 for a key that may not use the model, and for a sound key whose
 # project has an unpaid balance, or no billing set up where the free tier is not open to
@@ -334,6 +335,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     status, named = answered.code, answered.status
     if _not_a_key(answered):
         return "rejected", "rejected"
+    if _country_refused(answered):
+        return "country-refused", None
     if status == 400 and named == _BILLING_OR_COUNTRY:
         return "billing-or-country", None
     if status == 402:

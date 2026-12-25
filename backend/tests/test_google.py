@@ -164,6 +164,7 @@ FAILED_REQUESTS: list[tuple[Reply, str, str | None]] = [
     (UNPAID, "not-permitted", "not-permitted"),
     (error(404, "NOT_FOUND"), "model-not-found", None),
     (error(400, "FAILED_PRECONDITION"), "billing-or-country", None),
+    (error(400, "FAILED_PRECONDITION", said=REFUSED_LOCATION), "country-refused", None),
     (error(408, "CANCELLED"), "timed-out", None),
     (error(429, "RESOURCE_EXHAUSTED"), "rate-limited", None),
     (error(500, "INTERNAL"), "server-error", None),
