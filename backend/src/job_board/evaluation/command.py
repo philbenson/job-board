@@ -291,6 +291,13 @@ def main(
             api_url=settings.langsmith_endpoint,
             api_key=settings.langsmith_api_key.get_secret_value(),
             tracing_error_callback=lambda error: refusals.append(_kind(error)),
+            # Left out, each is read from a LANGSMITH_ variable, which may be set for another
+            # project. The client then drops traces or their words before it sends them, with
+            # nothing to call back about. The people are invented, so nothing needs hiding.
+            tracing_sampling_rate=1.0,
+            hide_inputs=False,
+            hide_outputs=False,
+            hide_metadata=False,
         )
     key = settings.anthropic_api_key.get_secret_value()
     try:

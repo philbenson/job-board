@@ -8,7 +8,7 @@ import signal
 import subprocess
 import sys
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from functools import partial
 from pathlib import Path
@@ -19,6 +19,7 @@ from canned_anthropic import canned_anthropic, error, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
 from canned_tool_use import tool_use
 from langsmith import Client
+from langsmith.utils import get_env_var
 from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
 from scripted_model import Openings, ScriptedModel, scripted
@@ -396,6 +397,38 @@ def test_it_makes_the_data_set_and_one_experiment_with_the_marks_on_each_trace(
             "ended": "finished",
         }
     assert all(each["session_id"] == experiment["id"] for each in langsmith.feedback)
+
+
+@pytest.fixture
+def environment_read_afresh() -> Iterator[None]:
+    """LangSmith's library keeps what it read of the environment for the life of the process."""
+    forget: Callable[[], None] = get_env_var.cache_clear  # type: ignore[attr-defined]
+    forget()
+    yield
+    forget()
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("LANGSMITH_TRACING_SAMPLING_RATE", "0"),
+        ("LANGSMITH_HIDE_INPUTS", "true"),
+        ("LANGSMITH_HIDE_OUTPUTS", "true"),
+        ("LANGSMITH_HIDE_METADATA", "true"),
+    ],
+)
+@pytest.mark.usefixtures("environment_read_afresh")
+def test_settings_meant_for_another_project_leave_nothing_out_of_the_experiment(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith, variable: str, value: str
+) -> None:
+    environment.setenv(variable, value)
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert len(langsmith.feedback) == 5 * len(PEOPLE)
+    models = [each for each in langsmith.runs.values() if each.get("run_type") == "llm"]
+    assert len(models) == len(good_run())
+    assert all(each["inputs"] and each["outputs"] for each in models)
+    assert all(each["extra"]["metadata"] for each in models)
 
 
 def test_the_interviewers_own_steps_are_traced_under_each_person(

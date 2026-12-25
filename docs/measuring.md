@@ -49,7 +49,7 @@ It cannot say how well a question was asked.
 
 **Where it works.** Each run makes a database of its own on the server that `DATABASE_URL` names, which its user must be allowed to do, and drops it at the end. It reads no table of the database that the address names, so it cannot read a real person's profile or send one to LangSmith.
 
-**What LangSmith gets.** [LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with that commit's author. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
+**What LangSmith gets.** [LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with that commit's author. The variables that make its library leave out some traces or hide their words, such as `LANGSMITH_TRACING_SAMPLING_RATE` and `LANGSMITH_HIDE_INPUTS`, change nothing here: every trace is sent whole. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
 ## Measuring the ratings
 
