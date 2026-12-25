@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Update, UpdateToWrite } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, standingAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
+import { marksAnswer, newerMark, standingAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
 
 const PAGE = 2
 
@@ -13,7 +13,8 @@ const PAGE = 2
  * it is given, with nothing changed; `lose` makes the next change and answers it
  * a 500 all the same; `hold` keeps the next waiting until the function it gives
  * is called. How a lead stands is read from the same marks, and `loseStanding`
- * answers the next such read a 500.
+ * answers the next such read a 500. An undo has to name the mark there is by when
+ * it was made, or it is refused, so `asked` leaves that out of each undo's address.
  */
 export function marksService(marks: Mark[]) {
   let kept = marks
@@ -46,7 +47,11 @@ export function marksService(marks: Mark[]) {
     const [postingId = 0, updateId = 0] = (url.pathname.match(/\d+/g) ?? []).map(Number)
     if (method === 'DELETE') {
       if (updateId === 0) {
-        const updates = kept.find((mark) => mark.posting_id === postingId)?.updates.length ?? 0
+        const mark = kept.find((one) => one.posting_id === postingId)
+        if (mark !== undefined && url.searchParams.get('marked_at') !== mark.marked_at) {
+          return newerMark(mark.kind)
+        }
+        const updates = mark?.updates.length ?? 0
         if (updates > Number(url.searchParams.get('losing'))) {
           return undoRefused(updates)
         }
@@ -72,7 +77,7 @@ export function marksService(marks: Mark[]) {
   }
 
   vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
-    asked.push(`${init?.method ?? 'GET'} ${address.replace('/api/marks', '')}`)
+    asked.push(`${init?.method ?? 'GET'} ${withoutTime(address).replace('/api/marks', '')}`)
     const refused = refusal
     refusal = null
     const lost = losing
@@ -123,6 +128,13 @@ export function marksService(marks: Mark[]) {
       }
     },
   }
+}
+
+function withoutTime(address: string): string {
+  const [path = '', query] = address.split('?')
+  const said = new URLSearchParams(query)
+  said.delete('marked_at')
+  return said.size === 0 ? path : `${path}?${said}`
 }
 
 /** Lets settled requests reach the component before the page is read. */

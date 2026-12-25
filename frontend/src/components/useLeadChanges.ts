@@ -1,6 +1,7 @@
 import { changeUpdates, type UpdateChange } from '../api/applicationUpdates.ts'
 import { type Mark, type MarkKind, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
-import type { Standing } from '../api/standing.ts'
+import { failed, type Outcome, type Refused } from '../api/request.ts'
+import { readStanding, type Standing } from '../api/standing.ts'
 import { starLead } from '../api/stars.ts'
 import { updateCount } from './updateText.ts'
 import { type Looked, useMarking } from './useMarking.ts'
@@ -42,7 +43,8 @@ const LOOK_AMONG: Record<MarkKind, string> = {
  * and a star, one at a time, for every panel that offers them. Each resolves
  * to what the service answered or, when its answer was lost, to what that
  * answer would have been, by how the lead then stands; to `marked` when the job
- * holds another mark than the one asked for, or than the one undone; to `notMade`
+ * holds another mark than the one asked for, or than the one undone, which is
+ * read when the service refuses an undo for that; to `notMade`
  * when it was not made or that cannot be told; and to null when there is nothing
  * to say.
  * `update` changes an application's updates, whose answer the panel looks up itself.
@@ -62,9 +64,12 @@ export function useLeadChanges() {
 
   /** `told` is how many updates the person was told would go with the mark. */
   async function undo(made: Mark, told = 0) {
-    const undone = await askOrLook(made.posting_id, (signal) =>
-      undoMark(getToken, made.posting_id, signal, told),
-    )
+    const undone = await askOrLook(made.posting_id, async (signal) => {
+      const outcome = await undoMark(getToken, made, signal, told)
+      return typeof outcome === 'object' && 'newer' in outcome
+        ? withNewerMark(outcome, await readStanding(getToken, made.posting_id, signal))
+        : outcome
+    })
     return settled(undone, 'undone', LOOK_AMONG[made.kind], (standing) =>
       undoStands(standing, made, told),
     )
@@ -114,6 +119,22 @@ function settled<T, Judged>(
       gone: `That had not been ${done} yet.${look}`,
     }
   )
+}
+
+/** What an undo came to that was refused for a newer mark, by how the job then stands. */
+function withNewerMark(
+  { refused, newer }: Refused & { newer: MarkKind },
+  standing: Outcome<Standing>,
+): 'undone' | 'aborted' | OtherMark | NotMade {
+  if (standing === 'aborted') {
+    return standing
+  }
+  if (failed(standing)) {
+    const said = refused + LOOK_AMONG[newer]
+    return { notMade: said, gone: said }
+  }
+  // That one can have been taken back meanwhile.
+  return standing.mark === null ? 'undone' : { refused, marked: standing.mark }
 }
 
 function wasLookedUp<T>(outcome: T | Looked | null): outcome is Looked {

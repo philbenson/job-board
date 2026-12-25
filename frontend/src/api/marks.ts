@@ -33,8 +33,14 @@ export type UndoRefusedBody = Extract<
   { updates: number }
 >
 
-/** An undo refused for the updates it would lose also says how many those are. */
-export type MarkUndone = 'undone' | (Refused & { updates: number }) | Refused
+/**
+ * An undo refused for the updates it would lose also says how many those are,
+ * and one refused as another mark has replaced the one named says its kind.
+ */
+export type MarkUndone =
+  | 'undone'
+  | (Refused & { updates: number })
+  | (Refused & { newer: MarkKind })
 
 /** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
 export const MAX_REASON_LENGTH = 200
@@ -47,7 +53,7 @@ const NO_SUCH_MARK = 'no such mark'
 const KINDS: Record<MarkKind, true> = { applied: true, passed: true }
 const MARK_FIELDS: Record<keyof Mark, Check> = {
   posting_id: Number.isInteger,
-  kind: (value) => typeof value === 'string' && Object.hasOwn(KINDS, value),
+  kind: isKind,
   reason: orNull(isText),
   marked_at: isDate,
   listed: isYesOrNo,
@@ -104,35 +110,54 @@ export function markLead(
 }
 
 /**
- * Takes back one of the person's marks; "undone" also when it had already
- * gone, as after an undo in another tab. `losing` is how many updates the
- * person was told would go with it: the service refuses to lose more, but does
- * not notice one swapped for another since.
+ * Takes back the mark the person was shown, and no other: it is named by when it
+ * was made, and the service refuses the undo when another has replaced it since.
+ * "undone" also when it had already gone, as after an undo in another tab.
+ * `losing` is how many updates the person was told would go with it: the service
+ * refuses to lose more, but does not notice one swapped for another since.
  */
 export function undoMark(
   getToken: GetToken,
-  postingId: number,
+  { posting_id, marked_at }: Pick<Mark, 'posting_id' | 'marked_at'>,
   signal: AbortSignal,
   losing = 0,
 ): Promise<Outcome<MarkUndone>> {
-  const told = losing > 0 ? `?losing=${losing}` : ''
+  const named = new URLSearchParams({ marked_at })
+  if (losing > 0) {
+    named.set('losing', String(losing))
+  }
   return request<MarkUndone>({
     getToken,
-    path: `/marks/${postingId}${told}`,
+    path: `/marks/${posting_id}?${named}`,
     method: 'DELETE',
     signal,
     read: (status, body) => {
       if (status === 409) {
-        const refusal = fieldsOf<UndoRefusedBody>(body)
-        return typeof refusal?.detail === 'string' && Number.isInteger(refusal.updates)
-          ? { refused: refusal.detail, updates: Number(refusal.updates) }
-          : null
+        return undoRefusal(body)
       }
       const gone =
         status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_MARK
       return status === 204 || gone ? 'undone' : null
     },
   })
+}
+
+function undoRefusal(body: unknown): MarkUndone | null {
+  const refusal = fieldsOf<UndoRefusedBody & MarkRefusedBody>(body)
+  if (typeof refusal?.detail !== 'string') {
+    return null
+  }
+  if (isKind(refusal.marked)) {
+    return { refused: refusal.detail, newer: refusal.marked }
+  }
+  return Number.isInteger(refusal.updates)
+    ? { refused: refusal.detail, updates: Number(refusal.updates) }
+    : null
+}
+
+// Its own names only, never one every object inherits.
+function isKind(value: unknown): value is MarkKind {
+  return typeof value === 'string' && Object.hasOwn(KINDS, value)
 }
 
 function pageIn(body: unknown): MarksPage | null {

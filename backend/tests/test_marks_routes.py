@@ -438,8 +438,10 @@ async def test_an_undo_that_names_an_earlier_mark_leaves_the_one_made_since(
 
     assert (gone.status_code, gone.json()) == (404, {"detail": "no such mark"})
     assert refused.status_code == 409
-    assert refused.json()["marked"] == now["kind"]
-    assert says in refused.json()["detail"]
+    assert refused.json() == {
+        "detail": f"This job has a newer mark than the one shown: {says}. Nothing was undone.",
+        "marked": now["kind"],
+    }
 
 
 @pytest.mark.parametrize("marked_at", ["yesterday", "2026-12-24T10:00:00"])

@@ -95,8 +95,9 @@ function leadId({ lead }: Mark): number {
  * undo whose answer was lost is looked up first, by `useLeadChanges`, and then
  * goes as if answered; one that was not made, or of which that cannot be told,
  * is said beside its job for as long as the list shows that same mark on it.
- * When the job is found to have another mark by then, that is said, and the
- * list is read again.
+ * When the job is found to have another mark by then, nothing of it is taken
+ * back: that is said, the list is read again, and `onOtherKind` is called if the
+ * mark is one for the other list, for the page to have that read too.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -110,6 +111,7 @@ export function MarksPanel({
   changes = 0,
   provider = null,
   onUndone = () => {},
+  onOtherKind = () => {},
   onAsk,
   onWritingEnded = () => {},
   typing,
@@ -118,6 +120,7 @@ export function MarksPanel({
   changes?: number
   provider?: ModelProvider | null
   onUndone?: () => void
+  onOtherKind?: () => void
   onAsk?: (lead: Lead) => void
   onWritingEnded?: (failure: FailureCode | null) => void
   typing?: Typing
@@ -196,6 +199,9 @@ export function MarksPanel({
       setStatus(`${spokenPosting(mark.lead)}: ${outcome.refused}`)
       refresh()
       onUndone()
+      if (outcome.marked.kind !== kind) {
+        onOtherKind()
+      }
       return
     }
     if (outcome !== 'undone' && !('updates' in outcome)) {

@@ -223,11 +223,17 @@ function Panels({
         changes={marksMade}
         provider={provider}
         onUndone={undone}
+        onOtherKind={marked}
         onAsk={askAbout}
         onWritingEnded={runEnded}
         typing={typing}
       />
-      <MarksPanel kind="passed" changes={marksMade} onUndone={undone} />
+      <MarksPanel
+        kind="passed"
+        changes={marksMade}
+        onUndone={undone}
+        onOtherKind={marked}
+      />
       <LinksPanel changes={marksMade + marksUndone} />
       <FilteredOutPanel />
     </>

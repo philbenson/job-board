@@ -154,7 +154,7 @@ A person says that they applied to a lead, or passes on it, with or without a re
 
 - The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
 - What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting.
-- Undoing a mark makes a job that is still open a lead again. An undo can say which mark it was shown, and the service then refuses it when that mark has been replaced since, as from another tab.
+- Undoing a mark makes a job that is still open a lead again. The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
 A reason for passing changes no score. The interviewer reads it, at the start of an interview.
 

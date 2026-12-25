@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../api/marks.ts'
-import { leadWith, markWith, updateWith } from '../test/markAnswers.ts'
+import { leadWith, markWith, NEWER, updateWith } from '../test/markAnswers.ts'
 import { comeBack, marksService as service, settle } from '../test/marksService.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
@@ -317,6 +317,52 @@ describe('MarksPanel', () => {
     expect(undoOf('Job 1')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
     expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the same kind', 'applied', 0],
+    ['the other kind', 'passed', 1],
+  ] as const)('takes nothing back when the job has a newer mark of %s, and says so', async (_, newer, told) => {
+    const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const onOtherKind = vi.fn()
+    const api = service(numbered(1))
+    render(<MarksPanel kind="applied" onUndone={onUndone} onOtherKind={onOtherKind} />)
+    await screen.findByText('Showing 1 of 1.')
+    // Undone and marked again in another tab.
+    api.remove(1)
+    api.add({ ...job(1), kind: newer, marked_at: '2026-12-20T12:00:00Z', reason: 'New.' })
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    expect(screen.getByRole('status').textContent).toBe(
+      `Job 1, Ottermere Example, Remote: ${NEWER[newer]}`,
+    )
+    // The list there is now.
+    expect(screen.getByText('Your reason: New.')).toBeInTheDocument()
+    expect(onUndone).toHaveBeenCalledTimes(1)
+    expect(onOtherKind).toHaveBeenCalledTimes(told)
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
+  })
+
+  it('says beside the job where to look when the newer mark cannot be read', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(1))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 1 of 1.')
+    api.remove(1)
+    api.add({ ...job(1), kind: 'passed', marked_at: '2026-12-20T12:00:00Z' })
+    api.loseStanding()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+
+    const [item] = screen.getAllByRole('listitem')
+    expect(item).toHaveTextContent(`${NEWER.passed} Look among the jobs you passed on.`)
   })
 
   it('says beside the job to sign in again when the session has ended, and asks nothing after', async () => {

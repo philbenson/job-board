@@ -45,10 +45,9 @@ OTHER_MARK: dict[MarkKind, str] = {
 }
 
 NEWER_MARK: dict[MarkKind, str] = {
-    "applied": "This job has a newer mark than the one shown: you applied to it. Nothing was "
-    "undone. Reload the page to see it.",
-    "passed": "This job has a newer mark than the one shown: you passed on it. Nothing was "
-    "undone. Reload the page to see it.",
+    "applied": "This job has a newer mark than the one shown: you applied to it. "
+    "Nothing was undone.",
+    "passed": "This job has a newer mark than the one shown: you passed on it. Nothing was undone.",
 }
 
 PostingId = Annotated[int, Path(ge=1, le=LARGEST_ID)]

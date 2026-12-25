@@ -6,6 +6,8 @@ import type { Mark } from '../api/marks.ts'
 import {
   marksAnswer,
   markWith,
+  NEWER,
+  newerMark,
   standingAnswer,
   undoneAnswer,
   undoRefused,
@@ -742,6 +744,10 @@ const WHY = { name: 'Why pass? (optional)' }
   const marked = (fields: Partial<Mark> = {}) =>
     marksAnswer(200, markWith({ lead: PLATFORM_LEAD, ...fields }))
 
+  // The address of an undo of the mark on a posting, which says when that was made.
+  const undoUrl = (postingId: number, markedAt = markWith().marked_at) =>
+    `/api/marks/${postingId}?marked_at=${encodeURIComponent(markedAt)}`
+
   const button = (name: string) => screen.getByRole('button', { name })
 
   beforeEach(() => {
@@ -839,7 +845,7 @@ const WHY = { name: 'Why pass? (optional)' }
     await user.click(button(`Undo applying to ${ON_PLATFORM}`))
     await settle()
 
-    expect(asked[1]).toEqual({ method: 'DELETE', url: '/api/marks/31', body: null })
+    expect(asked[1]).toEqual({ method: 'DELETE', url: undoUrl(31), body: null })
     expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
     expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
@@ -1083,8 +1089,60 @@ const WHY = { name: 'Why pass? (optional)' }
 
     await user.click(undo)
     await settle()
-    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: `/api/marks/${mark.posting_id}` })
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: undoUrl(mark.posting_id, mark.marked_at) })
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  })
+
+  it('shows the newer mark in place of the one an undo named, and says why nothing was undone', async () => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    const newer = { kind: 'passed', marked_at: '2026-12-20T12:00:00Z' } as const
+    const { asked } = marksService(
+      () => marked(),
+      () => newerMark('passed'),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, ...newer }) }),
+      undoneAnswer,
+    )
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(PASSED)
+    expect(first).not.toHaveTextContent(APPLIED)
+    expect(first).toHaveTextContent(NEWER.passed)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    const undo = button(`Undo passing on ${ON_PLATFORM}`)
+    expect(undo).toHaveFocus()
+    expect(onMarked).toHaveBeenCalledTimes(2)
+
+    await user.click(undo)
+    await settle()
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: undoUrl(7, newer.marked_at) })
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  })
+
+  it('is undone when the newer mark an undo met has gone too', async () => {
+    const user = userEvent.setup()
+    marksService(
+      () => marked(),
+      () => newerMark('passed'),
+      () => standingAnswer(),
+    )
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
+    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
   })
 
   it.each([

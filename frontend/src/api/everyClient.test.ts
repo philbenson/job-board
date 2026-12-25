@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markWith } from '../test/markAnswers.ts'
 import { writtenResumeWith } from '../test/resumeAnswers.ts'
 import { signedIn } from '../test/signedIn.ts'
 import { changeUpdates } from './applicationUpdates.ts'
@@ -81,7 +82,7 @@ const CLIENTS: Record<string, Client> = {
   'marks markLead': changes((token, signal) =>
     marks.markLead(token, POSTING, { kind: 'applied' }, signal),
   ),
-  'marks undoMark': changes((token, signal) => marks.undoMark(token, POSTING, signal)),
+  'marks undoMark': changes((token, signal) => marks.undoMark(token, markWith(), signal)),
   'me fetchMe': reads(fetchMe),
   'modelKey readModelKey': reads(modelKey.readModelKey),
   'modelKey saveModelKey': changes(
