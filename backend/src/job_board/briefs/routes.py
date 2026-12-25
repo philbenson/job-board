@@ -13,7 +13,7 @@ quotes nothing of it.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.asking import BRIEFS, BriefOfJob, brief_of, take_brief
@@ -27,9 +27,9 @@ from job_board.models import Person
 from job_board.on_request.checked_resume import NoCheckedResume
 from job_board.on_request.refusals import NOT_A_LEAD, Refusals, refused_as
 from job_board.on_request.runs import ChatModelFactory, RunServices
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.on_request.services import services_with
+from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
-from job_board.settings import Settings
 from job_board.writings import throw_away
 
 NO_CHECKED_RESUME = (
@@ -51,16 +51,7 @@ def brief_model_factory() -> ChatModelFactory | None:
     return None
 
 
-def brief_services(
-    request: Request,
-    settings: Annotated[Settings, Depends(get_settings)],
-    model_factory: Annotated[ChatModelFactory | None, Depends(brief_model_factory)],
-) -> RunServices:
-    return RunServices(
-        sessionmaker=request.app.state.sessionmaker,
-        service_key=settings.model_key_encryption_key.get_secret_value(),
-        model_factory=model_factory,
-    )
+brief_services = services_with(brief_model_factory)
 
 
 async def _brief_of(session: AsyncSession, person_id: int, posting_id: int) -> BriefOfJob:

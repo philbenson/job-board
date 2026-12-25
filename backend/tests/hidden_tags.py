@@ -5,12 +5,19 @@ from collections.abc import Iterator
 
 import pytest
 
-# Invisible format characters a board's HTML entities or a saved profile can carry.
+# Characters drawn as nothing, or as a blank or a box, that a board's HTML entities or a
+# saved profile can carry.
 HIDDEN = {
     "zero-width-space": "\u200b",
     "soft-hyphen": "\u00ad",
     "word-joiner": "\u2060",
     "byte-order-mark": "\ufeff",
+    "variation-selector": "\ufe0f",
+    "grapheme-joiner": "\u034f",
+    "hangul-filler": "\u3164",
+    "blank-braille": "\u2800",
+    "supplementary-variation-selector": "\U000e0100",
+    "private-use": "\ue000",
 }
 
 # Breaks and controls that a writer of JSON puts as an escape, a backslash and what
@@ -38,6 +45,6 @@ def hidden_tags(*names: str) -> Iterator[object]:
 
 
 def as_a_model_might_read(text: str) -> str:
-    """``text`` with fullwidth forms made plain and invisible format characters gone."""
-    folded = unicodedata.normalize("NFKC", text)
-    return "".join(character for character in folded if unicodedata.category(character) != "Cf")
+    """``text`` with what could hide a tag gone and fullwidth forms made plain."""
+    shown = text.translate(dict.fromkeys(map(ord, HIDDEN.values())))
+    return unicodedata.normalize("NFKC", shown)

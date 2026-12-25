@@ -120,8 +120,7 @@ async def test_every_call_that_goes_back_to_the_model_comes_with_its_result(
     calls, results = (
         sent.count(f'"{word}"') for word in A_CALL_AND_ITS_RESULT[canned.provider.code]
     )
-    read = 1 if canned is OPENAIS else 2  # an input that is no whole JSON is no call to run
-    assert (calls, results) == (read, read)
+    assert (calls, results) == (2, 2)
 
 
 async def test_the_model_gives_up_in_its_own_time_goes_to_anthropic_and_hides_the_key() -> None:

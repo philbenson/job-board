@@ -25,7 +25,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
-from job_board.interview.failures import EmptyReply
+from job_board.on_request.failures import EmptyReply
 from job_board.on_request.replies import line_in
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
 from job_board.tailoring.added_facts import added_fact

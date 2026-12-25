@@ -15,6 +15,7 @@ A change meant to alter what is sent rewrites its file, to be read in the diff:
 import json
 import os
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -180,6 +181,7 @@ async def test_a_question_about_a_lead(
 ) -> None:
     """The second request is made the last a question may make, which can call no tool."""
     monkeypatch.setattr(runs, "MODEL_CALLS", 2)
+    monkeypatch.setattr(runs, "today_in_utc", lambda: date(2026, 3, 1))
     # The id is sent, so it is the same one for each provider.
     run(module_database_url, "TRUNCATE postings CASCADE")
     run(module_database_url, "ALTER TABLE postings ALTER id RESTART WITH 4000")

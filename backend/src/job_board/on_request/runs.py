@@ -30,9 +30,9 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as NoConnectionToSpare
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.interview.failures import InterviewFailure, KeyGone
 from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.model_key.sealing import open_sealed
+from job_board.on_request.failures import InterviewFailure, KeyGone
 from job_board.on_request.taking import Kind, end, is_unfinished
 from job_board.providers.provider import Provider
 from job_board.run_failures import marking_a_failed_key, run_failure

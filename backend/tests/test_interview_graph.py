@@ -46,7 +46,6 @@ from with_anthropic import anthropic_interviewer, system_message
 from job_board.database import make_sessionmaker
 from job_board.interview import graph as interview_graph
 from job_board.interview.claims import renew_claim
-from job_board.interview.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
 from job_board.interview.graph import (
     ANSWER_MODEL_CALLS,
     INTERVIEW_MODEL_CALLS,
@@ -75,6 +74,7 @@ from job_board.interview.saver import STATE_TYPES, SaverPool, interview_saver, s
 from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey
+from job_board.on_request.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
 from job_board.profiles import save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL

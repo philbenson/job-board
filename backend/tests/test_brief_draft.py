@@ -17,7 +17,7 @@ from job_board.briefs.draft import (
     Draft,
     draft_in,
 )
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
+from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.providers.anthropic import ANTHROPIC
 
 FIT = {"asked": "Go", "have": "Six years of it.", "words": "Go, 6 years"}

@@ -44,9 +44,8 @@ from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 
 from job_board.app import create_app
-from job_board.interview import answers, graph, runs
+from job_board.interview import graph, runs
 from job_board.interview.claims import STALE_AFTER, release_claim, renew_claim
-from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.interview.graph import (
     INTERVIEW_MODEL_CALLS,
     Context,
@@ -74,6 +73,8 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
 from job_board.model_runs import SHUTDOWN_GRACE_SECONDS, ModelRuns
+from job_board.on_request.failures import INTERVIEW_FAILURES
+from job_board.on_request.readiness import readiness
 from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import WRITE_SECONDS
 
@@ -433,7 +434,7 @@ async def test_the_first_request_holds_the_latest_passes_that_say_why_newest_fir
     monkeypatch.setattr(passes, "PASSES_READ", 2)
     passed_on.add(ready, "Too Old to Read", "Too far.", hours_ago=9)
     passed_on.add(ready, "Harbour Engineer", "Too much travel.", hours_ago=2)
-    passed_on.add(ready, "E" * 300, "All nights.", hours_ago=1)
+    passed_on.add(ready, "\U000e0041" + "E" * 300, "All nights.", hours_ago=1)
     passed_on.add(ready, "Said Nothing", None)
     passed_on.add(someone_else, "Another's", "Not mine to read.")
     service.script(AIMessage(FIRST_QUESTION))
@@ -799,16 +800,16 @@ class HeldRoute:
 def held_after_the_read(monkeypatch: pytest.MonkeyPatch) -> HeldRoute:
     # Readiness is read between the interview and the claim, by the answer and
     # the retry alike.
-    held, reading = HeldRoute(), answers.readiness
+    held, reading = HeldRoute(), readiness
     calls = itertools.count()
 
-    async def readiness(session: Any, person_id: int) -> Any:
+    async def held_readiness(session: Any, person_id: int) -> Any:
         if next(calls) == 0:
             held.reached.set()
             await held.released.wait()
         return await reading(session, person_id)
 
-    monkeypatch.setattr("job_board.interview.routes.readiness", readiness)
+    monkeypatch.setattr("job_board.interview.routes.readiness", held_readiness)
     return held
 
 
@@ -825,10 +826,10 @@ async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
         await start(service, ready)
         await service.settled()
         sent = [retry(service, ready), retry(service, ready)]
-    both_have_read, reading = asyncio.Barrier(2), answers.readiness
+    both_have_read, reading = asyncio.Barrier(2), readiness
     both_are_told = asyncio.Event()
 
-    async def readiness(session: Any, person_id: int) -> Any:
+    async def held_readiness(session: Any, person_id: int) -> Any:
         if not both_are_told.is_set():
             await both_have_read.wait()
         return await reading(session, person_id)
@@ -838,7 +839,7 @@ async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
         await both_are_told.wait()
         await runs.run_interview(*arguments)
 
-    monkeypatch.setattr("job_board.interview.routes.readiness", readiness)
+    monkeypatch.setattr("job_board.interview.routes.readiness", held_readiness)
     monkeypatch.setattr("job_board.interview.routes.run_interview", run_after_both_are_told)
     asked = len(service.model.requests)
     service.script(AIMessage(NEXT_QUESTION))

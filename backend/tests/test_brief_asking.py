@@ -1,7 +1,9 @@
 """When a brief may be asked for, what it is written from, and what is kept of the one before."""
 
 import asyncio
+import threading
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -9,12 +11,14 @@ import pytest
 from planted_briefs import DRAFT, RESUME, asked_for, brief_rows, lead, person_ready, save_resume
 from planted_leads import Planted, Reader
 from planted_questions import KEY, SERVICE_KEY, asked_before, save_key
+from posting_readings import readings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.briefs.asking import (
     BRIEFS,
     AskedBrief,
     BriefOfJob,
+    WrittenBrief,
     brief_of,
     end_brief,
     take_brief,
@@ -25,6 +29,8 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
 from job_board.on_request.checked_resume import NoCheckedResume
 from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning, end
+from job_board.scoring.batch import text_to_rate
+from job_board.scoring.selection import whole_postings
 from job_board.writings import throw_away
 
 type Sessions = async_sessionmaker[AsyncSession]
@@ -32,6 +38,8 @@ type Sessions = async_sessionmaker[AsyncSession]
 STALE = STALE_AFTER.total_seconds() + 1
 A_DAY = timedelta(hours=24).total_seconds()
 EARLIER = "An earlier brief."
+ON_CALL = "On call one week in three."
+LONG = f"<p>{'We make maps. ' * 350}</p><p>{ON_CALL}</p><p>{'We ask for Go. ' * 280}</p>"
 
 
 @pytest.fixture
@@ -63,6 +71,39 @@ async def of_job(sessions: Sessions, reader: Reader, posting: int) -> BriefOfJob
         shown = await brief_of(session, reader.id, posting)
     assert shown is not None
     return shown
+
+
+async def shown_brief(sessions: Sessions, reader: Reader, posting: int) -> WrittenBrief:
+    brief = (await of_job(sessions, reader, posting)).brief
+    assert brief is not None
+    return brief
+
+
+async def test_a_brief_kept_by_an_earlier_version_is_still_read(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    """Written out whole, so that a new field with no default, which it lacks, fails here."""
+    kept = {
+        "job": ["You would build the platform."],
+        "fits": [
+            {
+                "asked": "Go",
+                "have": "You wrote Go for six years.",
+                "words": "six years of Go",
+                "found_in": "resume",
+            }
+        ],
+        "gaps": [{"asked": "Kubernetes", "say": "Say it is new to you."}],
+        "questions": ["Who is on call?"],
+        "not_said": ["The pay."],
+        "dropped": 1,
+    }
+    job = lead(planted, reader)
+    asked_for(planted, reader, job, seconds_ago=1, document={**kept, "posting_digest": "0" * 64})
+
+    shown = await shown_brief(sessions, reader, job)
+
+    assert shown.model_dump(include=set(kept)) == kept
 
 
 async def threw_away(sessions: Sessions, reader: Reader, posting: int, brief: int) -> bool:
@@ -457,6 +498,56 @@ async def test_the_last_asked_for_is_told_by_its_number_whatever_became_of_it(
 
     await threw_away(sessions, reader, job, first)
     assert (await of_job(sessions, reader, job)).last_asked == second.id
+
+
+async def test_a_change_in_the_middle_of_a_long_posting_is_one(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    job = lead(planted, reader, says=LONG)
+    asked = await take(sessions, reader, job)
+    assert ON_CALL in asked.posting
+    fields = {**DRAFT, "fits": [], "dropped": 0}
+    assert await end_brief(sessions, asked, Brief.model_validate(fields))
+    assert not (await shown_brief(sessions, reader, job)).changed
+
+    planted.change(job, content_html=LONG.replace(ON_CALL, "No on-call work."))
+
+    assert (await shown_brief(sessions, reader, job)).changed
+
+
+async def test_a_posting_is_read_once_and_out_of_the_way_of_everyone_else(
+    planted: Planted, sessions: Sessions, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = lead(planted, reader, says=LONG)
+    threads = readings(monkeypatch)
+    asked = await take(sessions, reader, job)
+    fields = {**DRAFT, "fits": [], "dropped": 0}
+    assert await end_brief(sessions, asked, Brief.model_validate(fields))
+    assert len(threads) == 1
+
+    planted.change(job, content_html=LONG.replace(ON_CALL, "No on-call work."))
+
+    assert (await shown_brief(sessions, reader, job)).changed
+    assert len(threads) == 2
+    assert threading.current_thread() not in threads
+
+
+async def test_a_brief_written_from_a_long_posting_cut_short_is_not_changed_for_that(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    """Briefs were once written from what a rating reads, and are kept with a mark of that."""
+    job = lead(planted, reader, says=LONG)
+    async with sessions() as session:
+        cut = text_to_rate((await whole_postings(session, [job]))[job])
+    assert ON_CALL not in cut
+    asked = await take(sessions, reader, job)
+    fields = {**DRAFT, "fits": [], "dropped": 0}
+    assert await end_brief(sessions, replace(asked, posting=cut), Brief.model_validate(fields))
+    assert not (await shown_brief(sessions, reader, job)).changed
+
+    planted.change(job, content_html=f"<p>Now we ask for Rust.</p>{LONG}")
+
+    assert (await shown_brief(sessions, reader, job)).changed
 
 
 @pytest.mark.parametrize(

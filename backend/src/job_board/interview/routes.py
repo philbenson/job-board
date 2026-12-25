@@ -35,7 +35,6 @@ from job_board.interview.answers import (
     Interview,
     found_interview,
     interview_answer,
-    readiness,
     status_of,
 )
 from job_board.interview.claims import claim, live_claim, unclaimed
@@ -45,6 +44,7 @@ from job_board.late_writes import DATA_DELETED
 from job_board.marks.passes import passed_lately
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import InterviewRow, Person
+from job_board.on_request.readiness import readiness
 from job_board.on_request.runs import ChatModelFactory
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.profiles import profile_of

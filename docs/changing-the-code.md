@@ -4,6 +4,8 @@ This page is for whoever is about to change the job board's code. It gives the r
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
+Before your first commit, turn on [the git hooks](../tools/README.md#the-git-hooks), once in each clone: `sh tools/install-hooks.sh`. They refuse a commit that holds a private name, a personal email address or a phone number, and a push of commits made under such an address. Without them, the check runs only on GitHub, when the commit is already public.
+
 You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
 
 ## Before you change a package
@@ -47,7 +49,7 @@ A person's provider is read from their key's own row, never from a constant. The
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `interview/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
+6. **A failure no other provider has**, if there is one: in `on_request/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 
 These rules hold for every provider:
@@ -69,6 +71,8 @@ A brief is one kind, a tailored resume the other.
 5. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
 
 Nothing notices when the third or the fifth is missing.
+
+What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
 ## Adding a table or a column that holds something of a person
 

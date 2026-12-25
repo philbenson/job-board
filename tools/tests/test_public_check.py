@@ -26,6 +26,11 @@ import public_check  # noqa: E402
 
 SCRIPT = TOOLS / "public_check.py"
 NO_COMMIT = "0" * 40
+# What git writes under the scissors line when the editor also shows the diff.
+CUT_NOTE = (
+    "# Do not modify or remove the line above.",
+    "# Everything below it will be ignored.",
+)
 
 MADE_UP_NAME = ("alpha", "bravo", "charlie")
 MADE_UP_HASHES = frozenset(
@@ -115,6 +120,12 @@ class MaskTest(unittest.TestCase):
             joined("fatal: path 'alpha-bravo-charlie.jane.doe", "@", "mail.invalid' is gone"): (
                 "fatal: path '***' is gone"
             ),
+            joined("write to jane.alpha-bravo-charlie.doe", "@", "mail.invalid end"): (
+                "write to *** end"
+            ),
+            joined("docs/jos\u00e9.silva", "@", "mail.invalid/x.md"): "docs/***/x.md",
+            joined("docs/\u00e9lise", "@", "mail.xn--p1ai/x.md"): "docs/***/x.md",
+            joined("docs/jane", "@", "mail.invalid", "@", "other.invalid/x.md"): "docs/***/x.md",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -133,6 +144,24 @@ class EmailTest(unittest.TestCase):
             joined("someone", "@", "example.com.invalid"),
             joined("other", "@", "github.com"),
             joined("x", "@", "noreply.github.com"),
+            joined("jane", "@", "caf\u00e9.invalid"),
+            joined("jane", "@", "\u00e9cole.mail.invalid"),
+            joined("jane", "@", "mail.\u0440\u0444"),
+            joined("jane", "@", "mail.xn--p1ai"),
+            joined("jane", "@", "example.com.XN--P1AI"),
+            joined("ren\u00e9", "@", "mail.invalid"),
+            joined("jos\u00e9.silva", "@", "mail.invalid"),
+            joined("\u00e9lise", "@", "mail.invalid"),
+            joined("rene\u0301", "@", "mail.invalid"),
+            joined("jane", "@", "cafe\u0301.invalid"),
+            joined("ren\u00e9", "@", "example.com", "@", "mail.invalid"),
+            joined("jane", "@", "example.com", "@", "mail.invalid"),
+            # What joins a private domain to an allowed one, with no space.
+            joined("jane", "@", "private.test\u6216www.example.com"),
+            joined("jane", "@", "private.test_www.example.com"),
+            joined("jane", "@", "x.invalid\u00e9.example.com"),
+            joined("jane", "@", "private.test\u212a.example.com"),  # lower() makes this sign a k
+            joined("jane", "@", "private.test_x.users.noreply.github.com"),
         ]:
             with self.subTest(address=address):
                 self.assertEqual(rules("contact " + address + " today"), ["email-address"])
@@ -142,6 +171,7 @@ class EmailTest(unittest.TestCase):
             joined("jane", "@", "example.com"),
             joined("jane", "@", "mail.example.org"),
             joined("jane", "@", "example.net"),
+            joined("ren\u00e9", "@", "example.com"),
             joined("12345+someone", "@", "users.noreply.github.com"),
             joined("noreply", "@", "github.com"),
             joined("git", "@", "github.com"),
@@ -156,10 +186,25 @@ class EmailTest(unittest.TestCase):
             "go run example/cmd/tool@v1.7.12",
             "@pytest.fixture",
             "a @ b.com",
+            "uses: actions/caf\u00e9@v7",
+            "@caf\u00e9.fixture",
+            "\u00e9 @ b.com",
+            "largeur_\u00e9@matrice.T",
+            "package@1.2.3-xn--p1ai",
+            "see mail.xn--p1ai",
+            joined("jane", "@", "mail.xn--"),
             joined("git clone git", "@", "github.com:someone/job-board.git"),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(rules(text), [])
+
+    def test_prints_the_first_letter_of_an_accented_name_and_domain(self) -> None:
+        for address, redacted in {
+            joined("ren\u00e9", "@", "mail.invalid"): "r***@m***",
+            joined("\u00e9lise.d", "@", "\u00e9cole.invalid"): "\u00e9***@\u00e9***",
+        }.items():
+            with self.subTest(address=address):
+                self.assertEqual([finding.redacted for finding in scan(address)], [redacted])
 
     def test_prints_only_a_redacted_form(self) -> None:
         findings = scan(joined("jane.doe", "@", "gmail.invalid"))
@@ -178,9 +223,25 @@ class PhoneTest(unittest.TestCase):
             joined("+1 212", " 555 0234"),
             joined("+4479", "11123456"),
             joined("call 212", "-555-0234."),
+            joined("212", "/555/0234"),
+            joined("212", "/555-0234"),
+            joined("(212)", "/555-0234"),
+            joined("+1/212", "/555/0234"),
+            joined("(212)", "-555-0234"),
+            joined("(212)", ".555.0234"),
+            joined("+1-(212)", "-555-0234"),
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), ["phone-number"])
+
+    def test_finds_typographic_spaces_and_dashes(self) -> None:
+        for separator in "\u00a0\u2007\u2009\u202f\u2010\u2011\u2012\u2013\u2014\u2212\uff0d":
+            number = separator.join(("212", "555", "0234"))
+            with self.subTest(separator=ascii(separator)):
+                self.assertEqual(rules(number), ["phone-number"])
+                self.assertEqual(rules(f"+1{separator}{number}"), ["phone-number"])
+                bracketed = separator.join(("(212)", "555", "0234"))
+                self.assertEqual(rules(bracketed), ["phone-number"])
 
     def test_allows_the_fictional_range(self) -> None:
         for number in [
@@ -188,6 +249,9 @@ class PhoneTest(unittest.TestCase):
             joined("212", "-555-0199"),
             joined("+1 212", " 555 0150"),
             joined("+1212", "5550142"),
+            "212\u00a0555\u20110199",
+            "212/555/0100",
+            "(212)-555-0100",
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), [])
@@ -205,6 +269,21 @@ class PhoneTest(unittest.TestCase):
             "sizes: 100-200-3000",
             joined("(112)", " 555-0234"),
             joined("212", "-155-0234"),
+            "due 2026/12/25, or 12/25/2026",
+            "https://jobs.example.com/2026/555/0234",
+            "https://jobs.example.com/212/555/02345678",
+            "about 200/300/40 of 250/300",
+            "between 200\u2013300 and 2025\u20132026",
+            "sizes 212\u2013555",
+            "212\n555\n0234",
+            "range(212)-555-0234",
+            "total(212).555.0234",
+            "width: Literal(212)-555-0234 = 1",
+            "sizes[2](212)-555-02",
+            "size = (212) - 555 - 1234",
+            "size = (212)-555",
+            "(212)-555-02345",
+            "(212)\n555-0234",
         ]:
             with self.subTest(text=text):
                 self.assertEqual(rules(text), [])
@@ -288,11 +367,13 @@ class RepositoryTestCase(unittest.TestCase):
         commit = self.git("commit-tree", tree, *parents, "-m", message, environment=environment)
         self.git("update-ref", "HEAD", commit)
 
-    def check(self, *arguments: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
+    def check(
+        self, *arguments: str, stdin: str = "", folder: Path | None = None, **variables: str
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(SCRIPT), *arguments],
-            cwd=self.repository,
-            env=self.environment,
+            cwd=folder or self.repository,
+            env=dict(self.environment, **variables),
             input=stdin,
             capture_output=True,
             text=True,
@@ -361,21 +442,54 @@ class MessageModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("commit message:1: email-address: j***@m***", result.stdout)
 
-    def test_scans_comment_lines_and_ignores_the_diff_below_the_scissors(self) -> None:
-        message = "\n".join(
+    def message_with_a_cut(self, *below: str) -> str:
+        """A message with a number in a comment, then the cut, then an address."""
+        return "\n".join(
             [
                 "add the health route",
                 joined("# call 212", "-555-0234"),
                 "# ------------------------ >8 ------------------------",
+                *below,
                 joined("+ contact jane", "@", "mail.invalid"),
                 "",
             ]
         )
-        self.write("message.txt", message)
+
+    def test_scans_comment_lines_and_ignores_the_diff_below_the_scissors(self) -> None:
+        self.write("message.txt", self.message_with_a_cut(*CUT_NOTE))
         result = self.check("--message-file", "message.txt")
         self.assertEqual(result.returncode, 1)
         self.assertIn("commit message:2: phone-number: ***34", result.stdout)
         self.assertIn("1 findings", result.stdout)
+
+    def test_ignores_the_diff_below_a_note_in_another_language(self) -> None:
+        note = "# \u00c4ndern oder entfernen Sie nicht die obige Zeile."
+        self.write("message.txt", self.message_with_a_cut(note).encode())
+        result = self.check("--message-file", "message.txt")
+        self.assertIn("commit message:2: phone-number: ***34", result.stdout)
+        self.assertIn("1 findings", result.stdout)
+
+    def test_scans_below_a_scissors_line_that_git_did_not_write(self) -> None:
+        self.write("message.txt", self.message_with_a_cut())
+        result = self.check("--message-file", "message.txt")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message:4: email-address: j***@m***", result.stdout)
+        self.assertIn("2 findings", result.stdout)
+
+    def test_scans_the_whole_message_when_no_editor_was_opened(self) -> None:
+        self.write("message.txt", self.message_with_a_cut(*CUT_NOTE))
+        result = self.check("--message-file", "message.txt", GIT_EDITOR=":")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message:6: email-address: j***@m***", result.stdout)
+        self.assertIn("2 findings", result.stdout)
+
+    def test_only_a_line_feed_starts_the_line_that_cuts_the_message(self) -> None:
+        for separator in ("\r", "\f", "\v", "\u0085", "\u2028"):
+            with self.subTest(separator=ascii(separator)):
+                message = self.message_with_a_cut(*CUT_NOTE).replace("\n# ---", separator + "# ---")
+                self.write("message.txt", message.encode())
+                result = self.check("--message-file", "message.txt")
+                self.assertIn("2 findings", result.stdout)
 
 
 class TrackedModeTest(RepositoryTestCase):
@@ -445,6 +559,15 @@ class HistoryModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("*** (path): email-address: a***@m***", result.stdout)
         self.assertNotIn("jane", result.stdout)
+
+    def test_refuses_a_copy_that_holds_part_of_the_history(self) -> None:
+        self.add_and_commit("a.md", "a\n", joined("call 212", "-555-0234"))
+        self.add_and_commit("b.md", "b\n", "second commit")
+        shallow = self.folder / "shallow"
+        self.git("clone", "--quiet", "--depth=1", self.repository.as_uri(), str(shallow))
+        result = self.check("--history", folder=shallow)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("git fetch --unshallow", result.stderr)
 
     def test_an_empty_repository_has_no_history(self) -> None:
         result = self.check("--history")

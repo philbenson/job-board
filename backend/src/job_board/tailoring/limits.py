@@ -1,9 +1,9 @@
 """What one tailored resume may take, and one person in a day: every limit, with its reason.
 
 About the most one can cost, for text in English, with the dearest of the providers,
-Anthropic, at 2.7 characters a token: 28 cents, so $2.80 for all of a day's. That takes a
+Anthropic, at 2.7 characters a token: 31 cents, so $3.10 for all of a day's. That takes a
 reply of MAX_TOKENS (24 cents), and a resume and a posting that each fill every limit they
-have, some 28,000 characters with the instructions (4 cents). For a resume of two pages,
+have, some 45,000 characters with the instructions (7 cents). For a resume of two pages,
 it is about 13 cents. ``usage.estimates`` works both out for each provider.
 """
 

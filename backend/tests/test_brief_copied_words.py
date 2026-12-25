@@ -164,6 +164,12 @@ def test_the_marks_a_resume_is_laid_out_with_hide_no_words(words: str, resume: s
         ("full-stack engineer", "Worked as a full-\nstack engineer"),
         ("scaled the platform to five regions", "\u2022 Scaled the plat-\nform to five regions"),
         ("harbour office, 2019\u20132021", "The harbour office, 2019\u2013\n2021"),
+        ("full-stack development of cranes", "Did full-\nstack develop-\nment of cranes"),
+        (
+            "cross-functional teams through migrations of data",
+            "Led cross-\nfunctional teams through migra-\ntions of data",
+        ),
+        ("front and back-end development", "Did front-\nand back-\nend develop-\nment"),
     ],
 )
 def test_words_broken_over_a_line_with_a_hyphen_are_found(words: str, resume: str) -> None:
@@ -173,6 +179,17 @@ def test_words_broken_over_a_line_with_a_hyphen_are_found(words: str, resume: st
 
 def test_two_numbers_on_two_lines_are_never_read_as_one() -> None:
     assert copied_from("35 cranes", "Ran 3-\n5 cranes", "") is None
+    assert copied_from("full-stack for 35 cranes", "Did full-\nstack for 3-\n5 cranes", "") is None
+
+
+def test_a_number_and_a_word_of_a_script_without_spaces_are_joined_over_a_break() -> None:
+    assert copied_from("第2期の開発", "第2-\n期の開発を担当", "") == "resume"
+
+
+def test_half_a_word_is_not_found_because_another_word_was_broken() -> None:
+    assert copied_from("stack develop", "Did full-\nstack development", "") is None
+    assert copied_from("fullstack develop", "Did full-\nstack development", "") is None
+    assert copied_from("a-b", "The ba-\nb and a-\nbc", "") is None
 
 
 @pytest.mark.parametrize(

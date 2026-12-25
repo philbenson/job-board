@@ -16,9 +16,9 @@ from scripted_model import Hold, ScriptedModel, scripted
 from settings_for_tests import make_settings
 
 from job_board.app import create_app
-from job_board.interview.failures import INTERVIEW_FAILURES
 from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
+from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.on_request.refusals import in_words
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.routes import (
@@ -181,6 +181,11 @@ async def test_a_question_about_another_persons_lead_is_not_found(
         refused = await service.ask(about=job)
         assert (refused.status_code, refused.json()) == (404, {"detail": NO_SUCH_LEAD})
     assert await service.latest() == NOTHING_ASKED
+
+
+def test_a_question_may_be_as_long_as_the_page_lets_one_be() -> None:
+    """The page has its own copy, which its tests hold to the same figure."""
+    assert MAX_QUESTION_LENGTH == 500
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 
 import pytest
 
-from job_board.interview.failures import EmptyReply
+from job_board.on_request.failures import EmptyReply
 from job_board.resumes.text_rules import checked_resume_text
 from job_board.tailoring.draft import Draft
 from job_board.tailoring.own_lines import own_lines
