@@ -127,7 +127,7 @@ def by_level(seeker: Seeker) -> Check:
     def check(posting: PostingHead) -> Drop | None:
         if wants_training:
             return None
-        found = training_in(posting.title_words)
+        found = training_in(posting.title, posting.title_words)
         if found is None and not (wants_junior or lower_ok):
             found = junior_in(posting.title, posting.title_words)
         return None if found is None else Drop("level", found)

@@ -168,6 +168,17 @@ Software Engineer - New Graduate (Remote) | ada: level new graduate
 Internship Program Coordinator
 Traineeships Manager | ada: word manager
 Junior High Math Teacher
+# Whom a recruiter hires, and where the level is the recruiter's own
+Recruiter (Interns & New Grads)
+University Recruiter, Interns
+Recruiter, Entry Level Hiring
+Recruiter (Internship) | ada: level internship | ben: level internship | eli: level internship
+Recruiter, Entry Level | ada: level entry level
+Junior Recruiter (Interns) | ada: level junior
+# Someone's name, and the level alone
+Registered Nurse, MLK Jr. Community Hospital
+Registered Nurse (Jr.) | ada: level jr
+Software Engineer - Jr/Mid Level | ada: level jr
 # Wrongly dropped, and known to be: the word after says nothing of it.
 Apprenticeship Training Manager | ada: word manager | ben: level apprenticeship | eli: level apprenticeship
 # Open from one level up to a higher one
@@ -237,6 +248,10 @@ Security Engineer, TS/SCI Clearance
 SQL Developer
 Series C Finance Analyst
 R&D Engineer
+# Wrongly dropped, and known to be: the name of a company, a game or a place.
+Software Engineer, Pokémon GO | ben: language Go
+Software Engineer, Swift Transportation | ada: language Swift | ben: language Swift
+Software Engineer, Rust Belt | ada: language Rust | ben: language Rust
 
 # Letters beyond ASCII, and odd spacing
 Café Operations Engineer

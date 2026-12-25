@@ -84,8 +84,8 @@ The filters drop a posting by its title alone, before any model reads it. They j
 | Dropped for | When | Kept all the same |
 | --- | --- | --- |
 | A word | the part of the title that names the role holds a word or phrase the person ruled out, its plural and its common short forms among them | that part also holds the role of one of their target or nearby titles, and the rest of that title, such as its team, is somewhere in the posting's |
-| A training level | the title names an internship or other training | one of their target or nearby titles names training too |
-| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or they said that a lower level is fine, or one of their titles names such a level |
+| A training level | the title names an internship or other training | one of their target or nearby titles names training too, or the title is a recruiter's and names whom they hire |
+| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or is a recruiter's and names whom they hire, or they said that a lower level is fine, or one of their titles names such a level |
 | A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or the language that a framework among them is written in, or their skills name no language yet |
 
 Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list or their profile, never for one posting alone:

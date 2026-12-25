@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 from itertools import dropwhile
 
-from job_board.titles import contains, words
+from job_board.titles import contains, parts, role_part, words
 
 type Phrase = tuple[str, ...]
 
@@ -43,6 +43,8 @@ _RUNS_IT = frozenset(
         *("administrator", "advisor", "recruiter", "officer"),
     }
 )
+# "Recruiter, Interns" hires them.
+_RECRUITER = frozenset({"recruiter", "recruiters"})
 _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
@@ -70,10 +72,12 @@ def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
     return any(contains(title_words, phrase) for phrase in level)
 
 
-def training_in(title_words: Phrase) -> str | None:
+def training_in(title: str, title_words: Phrase) -> str | None:
     """The first of TRAINING the title names as its level, not as what the job runs."""
     for phrase in TRAINING:
         for end in _ends(title_words, phrase):
+            if _is_who_it_hires(title, phrase):
+                continue
             after = title_words[end : end + 2]
             runs = after[1:] if after and after[0] in _PROGRAMME else after[:1]
             if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
@@ -84,14 +88,17 @@ def training_in(title_words: Phrase) -> str | None:
 def junior_in(title: str, title_words: Phrase) -> str | None:
     """The first of JUNIOR the title names as its level.
 
-    Not where it names a school, nor where the title is open up to a higher
-    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff", "Junior+", or
-    "Junior Engineer / Senior Engineer", one job named once at each level.
+    Not where it names a school, ends a person's name or says whom a recruiter
+    hires, nor where the title is open up to a higher level: "Junior/Senior",
+    "Junior, Mid or Senior", "Entry Level to Staff", "Junior+", or "Junior
+    Engineer / Senior Engineer", one job named once at each level.
     """
     if not names_a_level(title_words, JUNIOR):
         return None  # nearly every title, told without reading it a second time
     read = _with_joins(title)
     for phrase in JUNIOR:
+        if _is_who_it_hires(title, phrase) or (phrase == ("jr",) and _ends_a_name(title)):
+            continue
         for end in _ends(read, phrase):
             after, before = read[end:], read[: end - len(phrase)]
             if phrase == ("junior",) and after and after[0] in _JUNIOR_SCHOOL:
@@ -111,6 +118,39 @@ def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
     for end in range(len(phrase), len(title_words) + 1):
         if title_words[end - len(phrase) : end] == phrase:
             yield end
+
+
+def _is_who_it_hires(title: str, level: Phrase) -> bool:
+    """Whether this level, named beside a recruiter's role, is that of the people they hire.
+
+    "Recruiter (Interns)" and "Recruiter, Entry Level Hiring". Alone and of one
+    person it is the recruiter's own: "Recruiter (Internship)".
+    """
+    role = words(role_part(title))
+    if _RECRUITER.isdisjoint(role) or contains(role, level):
+        return False
+    return level[-1].endswith("s") or not _stands_alone(title, level)
+
+
+def _ends_a_name(title: str) -> bool:
+    """Whether the title's "Jr" is somebody's: "Nurse, Martin Luther King Jr. Hospital".
+
+    It is a level first in the title, in its role, or alone after it.
+    """
+    level = ("jr",)
+    return not (
+        words(title)[:1] == level
+        or contains(words(role_part(title)), level)
+        or _stands_alone(title, level)
+    )
+
+
+def _stands_alone(title: str, level: Phrase) -> bool:
+    """Whether a part of the title says this level and at most another beside it."""
+    return any(
+        contains(said, level) and {*said} <= {*level} | _JOINS | _BETWEEN
+        for said in map(_with_joins, parts(title))
+    )
 
 
 def _with_joins(title: str) -> Phrase:
