@@ -45,7 +45,7 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 - With some but not all, it refuses to start and names the ones missing.
 - It never reads an `AWS_` variable or `~/.aws`, so settings made for another project cannot send resumes elsewhere.
 
-**`PAGES_DIRECTORY`** is the folder of the built web app, for the program that serves the pages and the API together, `job_board.pages`. The container image sets it. Leave it out in development.
+**`PAGES_DIRECTORY`** is the folder of the built web app, for the program that serves the pages at `/` and the API under `/api`: `uvicorn job_board.pages:create_site --factory`. The container image runs that one and sets the folder. Leave it out in development, where `job_board.app` serves the API alone, at the root.
 
 Everything else you can run reads less, or settings of its own:
 
@@ -63,7 +63,7 @@ The service sends people's words and keys to the model providers, through librar
 
 | Setting | Refused | What it would do |
 | --- | --- | --- |
-| `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes` | send every request and reply to LangSmith |
+| `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes`, in capitals or not | send every request and reply to LangSmith |
 | `LANGSMITH_GATEWAY` | at anything but `false`, `0`, `no` or empty | send requests, with the person's key, to LangSmith's gateway or another address |
 | `ANTHROPIC_CUSTOM_HEADERS`, `OPENAI_CUSTOM_HEADERS` | even empty | add headers to each request |
 | `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
@@ -191,16 +191,17 @@ A person's provider is read from their key's own row, never from a constant. The
 
 1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does.
 2. **Its name**: a line in `providers/named.py`, its code in `ProviderCode` in `providers/provider.py`, and the `provider_is_known` check on `model_keys` in `models.py`, with a migration. `tests/test_providers.py` compares the three.
-3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library or its module.
+3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
 6. **A failure no other provider has**, if there is one: in `interview/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 
-Three rules hold for every provider:
+These rules hold for every provider:
 
 - Ask for a model inside `async with provider.opened(...)`, or have whoever opened it close it, since not every client closes its connections.
 - A reply that goes back to the model later is marked with its key by `noted` and sent by `provider.history`. Another provider or key may have written it, and it may hold a tool call that was never answered, which OpenAI refuses.
+- A change to anything sent to a provider fails `tests/test_what_a_provider_is_sent.py`. If you meant it, write the file again as in step 5.
 - Read each upgrade of a client for new settings of the environment, by [the rule above](#settings-the-service-refuses). Its tests hold the ones it reads today to change nothing, and nothing notices a new one.
 
 ## Adding a kind of writing about a job
@@ -231,7 +232,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 
 | Where | What | If you forget |
 | --- | --- | --- |
-| `fetcher/internal/sources/sources.go` and `internal/settings/settings.go` | the source and its setting, and its reader of application forms if it publishes them | it is never read |
+| `fetcher/internal/sources/sources.go` and `internal/settings/settings.go` | the source and its setting, whether its feed lists every open job or only the newest (`Lists`), and its reader of application forms if it publishes them | it is never read |
 | `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first | nothing notices |
 | `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job | nothing notices |
 | `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it |
