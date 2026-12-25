@@ -127,6 +127,71 @@ def test_reads_a_remark_or_several_titles_in_what_a_person_typed(
 
 
 @pytest.mark.parametrize(
+    ("typed", "titles", "other"),
+    [
+        (
+            "AI/ML Engineer",
+            ["AI Engineer", "ML Engineer", "AI/ML Engineer", "AI Platform Engineer"],
+            ["AI Account Executive", "AI Sales Manager", "AI Policy Counsel"],
+        ),
+        (
+            "AI/Machine Learning Engineer",
+            ["AI Engineer", "Machine Learning Engineer"],
+            ["AI Account Executive", "Learning Designer"],
+        ),
+        (
+            "Senior Sales/Marketing Manager",
+            ["Sales Manager", "Regional Sales Manager", "Marketing Manager"],
+            ["Sales Development Representative", "Sales Engineer"],
+        ),
+        (
+            "Paralegal/Legal Assistant",
+            ["Paralegal, Corporate", "Litigation Paralegal", "Senior Paralegal II"],
+            ["Paralegal Studies Instructor", "Executive Assistant"],
+        ),
+        (
+            "Civil/Structural Engineer",
+            ["Civil Engineer", "Structural Engineer"],
+            ["Civil Litigation Attorney", "Mechanical Engineer"],
+        ),
+        ("HR/People Partner", ["HR Business Partner", "People Partner"], ["HR Data Clerk"]),
+        ("Copy/Content Writer", ["Copy Writer", "Content Writer"], ["Copy Machine Operator"]),
+        ("UX / UI Designer", ["UX Designer", "UI Designer"], ["UX Researcher"]),
+        (
+            "Frontend/Backend/Data Engineer",
+            ["Frontend Engineer", "Backend Engineer", "Data Engineer"],
+            ["Data Analyst"],
+        ),
+        # A small word names nothing, so the title is read whole.
+        ("A/B Testing Specialist", ["A/B Testing Specialist"], ["Be a Driver", "Specialist"]),
+        # What a role is of belongs to both.
+        ("VP/Director of Sales", ["VP of Sales", "Director of Sales"], ["VP of Engineering"]),
+        ("VP/Director, Sales", ["VP, Sales", "Director of Sales"], ["VP, Engineering"]),
+        ("Mid/Senior AI/ML Engineer", ["AI Engineer", "ML Engineer"], ["Senior AI Recruiter"]),
+        # Two whole titles, neither short of a word.
+        (
+            "Nurse Practitioner / Physician Assistant",
+            ["Nurse Practitioner", "Physician Assistant"],
+            ["Nurse", "Dental Assistant"],
+        ),
+    ],
+)
+def test_a_word_before_a_slash_shares_the_role_that_follows(
+    typed: str, titles: list[str], other: list[str]
+) -> None:
+    profile = titles_only(typed)
+    assert [title for title in titles if outside(profile, title)] == []
+    assert [title for title in other if not outside(profile, title)] == []
+
+
+def test_a_level_before_a_slash_shares_it_too() -> None:
+    profile = titles_only("Staff/Principal Engineer")
+    assert outside(profile, "Backend Engineer") is None
+    assert outside(profile, "Warehouse Lead") == "title"
+    assert outside(profile, "Sales Engineer") == "title"
+
+
+@pytest.mark.parametrize(
     ("typed", "title"),
     [
         ("Product Manager, Growth", "Product Manager"),

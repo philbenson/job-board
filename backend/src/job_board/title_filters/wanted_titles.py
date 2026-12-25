@@ -12,8 +12,8 @@ president, and the whole of it is in no role part.
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from job_board.searches.title_matching import REMARK
 from job_board.searches.title_spelling import SMALL_WORDS
+from job_board.searches.typed_titles import REMARK
 from job_board.titles import contains, role_part, words
 
 _SHORTENED = {"sr": "senior", "jr": "junior"}

@@ -11,11 +11,8 @@ of a title that names the role or as the word a later part ends with, as in
 to find. A searched internship is one everywhere: it searches for its family's
 titles only where they say "intern" too.
 
-A person may type a remark, or several titles as one. Of what they typed, the
-text in brackets is left out, and what a slash, a bar, a semicolon or the word
-"or" separates is searched for title by title: "Data Analyst (Remote) / Data
-Scientist" is two searches. A comma and a dash separate nothing, since "VP,
-Engineering" is one title, so "Product Manager, Growth" needs all three words.
+``typed_titles`` says what is left out of an entry a person typed, and which
+titles stand in it.
 
 The preference, where the two pull apart: a posting wrongly kept costs one
 rating, one wrongly left out is a lead never seen, so in doubt it is kept. So
@@ -27,7 +24,6 @@ What this misses: a title that names the work in none of a family's words
 ("Happiness Hero"), unless the person lists such a title too.
 """
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -39,26 +35,14 @@ from job_board.searches.title_spelling import (
     spelled,
     without_levels,
 )
-from job_board.titles import role_part, words
+from job_board.searches.typed_titles import read_typed
+from job_board.titles import role_part
 
 # Fields a person types for the work itself, though no posting's title is read so.
 _FIELDS = {
     frozenset({"software", "engineering"}): "software engineer",
     frozenset({"software", "development"}): "software developer",
 }
-
-# One never closed runs to the end.
-REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
-_BETWEEN_TITLES = re.compile(r"[/|;]|\bor\b", re.IGNORECASE)
-
-
-def _titles_in(typed: str) -> list[str]:
-    """Each title in what a person typed as one."""
-    without_remarks = REMARK.sub(" ", typed)
-    parts = _BETWEEN_TITLES.split(without_remarks if words(without_remarks) else typed)
-    # "Mid / Senior Data Analyst" is one title: its first part alone would find every "Mid".
-    named = [part for part in parts if not set(spelled(part)) <= LEVELS | LEVELS_AT_AN_END]
-    return named or parts
 
 
 def _has_a_level(title: str) -> bool:
@@ -95,6 +79,8 @@ class TitleSearch:
     searched: frozenset[frozenset[str]]
     # Found only where they are all a title's role says beside its level.
     whole_roles: frozenset[frozenset[str]] = frozenset()
+    # Found only as the word that names a role.
+    alone: frozenset[str] = frozenset()
 
     def finds(self, title: str) -> bool:
         """Whether a posting's title is one of them.
@@ -105,17 +91,24 @@ class TitleSearch:
         anywhere = frozenset(spelled(title))
         if not self.searched or not anywhere:
             return True
-        alone = roles_named(title).union(spelled(role_part(title)))
-        return any(
-            searched <= (alone if len(searched) == 1 else anywhere) for searched in self.searched
-        ) or (bool(self.whole_roles) and without_levels(role_part(title)) in self.whole_roles)
+        roles = roles_named(title)
+        in_the_role = roles.union(spelled(role_part(title)))
+        return (
+            any(
+                searched <= (in_the_role if len(searched) == 1 else anywhere)
+                for searched in self.searched
+            )
+            or not self.alone.isdisjoint(roles)
+            or (bool(self.whole_roles) and without_levels(role_part(title)) in self.whole_roles)
+        )
 
 
 def title_search(typed: Iterable[str]) -> TitleSearch:
     """The search for the titles a person typed: each one, and the families they belong to."""
     searched: set[frozenset[str]] = set()
     whole_roles: set[frozenset[str]] = set()
-    for title in (title for each in typed for title in _titles_in(each)):
+    entries = [read_typed(each) for each in typed]
+    for title in (title for entry in entries for title in entry.titles):
         named = without_levels(title)
         if not named:  # nothing but signs: no word to look for
             continue
@@ -133,4 +126,5 @@ def title_search(typed: Iterable[str]) -> TitleSearch:
         # search for every engineer there is.
         if named not in whole_roles or not _has_a_level(title):
             searched.add(named)
-    return TitleSearch(frozenset(searched), frozenset(whole_roles))
+    alone = frozenset[str]().union(*(entry.alone for entry in entries))
+    return TitleSearch(frozenset(searched), frozenset(whole_roles), alone)

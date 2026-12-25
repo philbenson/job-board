@@ -26,7 +26,7 @@ _ROLES = frozenset(
 )
 
 
-def _said(part: str) -> list[str]:
+def role_words(part: str) -> list[str]:
     """The words of the role a part names, without what it is of: "Director of Sales"."""
     found: list[str] = []
     for word in spelled(part):
@@ -41,7 +41,7 @@ def roles_named(title: str) -> frozenset[str]:
     """The word that ends each part of a title, up to the first that names a role."""
     found: set[str] = set()
     for part in parts(title):
-        said = _said(part)
+        said = role_words(part)
         if not said:
             continue
         beside_the_level = [word for word in said if word not in LEVELS_AT_AN_END]
