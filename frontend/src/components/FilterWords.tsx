@@ -2,21 +2,19 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchFilterWords,
-  FILTERS_TIMEOUT_MS,
   previewFilterWords,
-  PREVIEW_TIMEOUT_MS,
   saveFilterWords,
   type FilterPreview,
-  type WordsPreview,
-  type WordsRead,
-  type WordsSave,
 } from '../api/filters.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import type { RefusedAt } from '../api/profile.ts'
 import { FilteredList } from './FilteredList.tsx'
+import { isLost, lookedUp } from './lostSave.ts'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
 import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { whenVisible } from './whenVisible.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
@@ -39,6 +37,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
  * the last answer off the page. After a save the list shown is the one stored.
+ * A save that had no answer may have been made, so the words are read before
+ * anything is said of it.
  *
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
@@ -54,9 +54,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  */
 export function FilterWords() {
   const { getToken } = useAuth()
-  const [loading, setLoading] = useState<'loading' | 'unavailable' | 'retrying' | 'loaded'>(
-    'loading',
-  )
+  // Why the words could not be read, when they could not.
+  const [loading, setLoading] = useState<'loading' | 'retrying' | 'loaded' | NoAnswer>('loading')
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
@@ -105,23 +104,16 @@ export function FilterWords() {
       reading.current?.abort()
       const controller = new AbortController()
       reading.current = controller
-      // No token to give is no answer either.
-      void withToken(
-        getToken,
-        FILTERS_TIMEOUT_MS,
-        controller.signal,
-        fetchFilterWords,
-        'unavailable',
-      ).then((answer: WordsRead) => {
+      void fetchFilterWords(getToken, controller.signal).then((answer) => {
         // An aborted read was replaced by a newer one or a save, or belongs to
         // an effect that has been cleaned up.
         if (answer === 'aborted') {
           return
         }
-        if (answer === 'unavailable') {
+        if (failed(answer)) {
           // Nobody asked for a read after the list loaded, so one that fails
           // says nothing.
-          setLoading((was) => (was === 'loaded' ? was : 'unavailable'))
+          setLoading((was) => (was === 'loaded' ? was : answer))
         } else {
           setLoading('loaded')
           setFound(answer.words)
@@ -133,22 +125,16 @@ export function FilterWords() {
       })
     }
 
-    function readWhenVisible(): void {
-      if (document.visibilityState === 'visible') {
-        read()
-      }
-    }
-
     read()
-    document.addEventListener('visibilitychange', readWhenVisible)
+    const stop = whenVisible(read)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       reading.current?.abort()
     }
   }, [getToken, attempt])
 
   function retry(): void {
-    if (loading !== 'unavailable') {
+    if (!failed(loading)) {
       return
     }
     setLoading('retrying')
@@ -178,6 +164,12 @@ export function FilterWords() {
     return true
   }
 
+  function sentence(failure: NoAnswer | RefusedAt, otherwise: string): string {
+    return typeof failure === 'object'
+      ? refusalSentence(failure.refused, failure.at, { words })
+      : whyNot(failure, otherwise)
+  }
+
   function start(what: 'check' | 'save'): AbortSignal {
     const controller = new AbortController()
     asking.current = controller
@@ -192,26 +184,18 @@ export function FilterWords() {
     if (held || refused('check')) {
       return
     }
-    const checked: WordsPreview = await withToken(
-      getToken,
-      PREVIEW_TIMEOUT_MS,
-      start('check'),
-      (token, signal) => previewFilterWords(token, words, signal),
-      'unavailable',
-    )
+    const checked = await previewFilterWords(getToken, words, start('check'))
     if (checked === 'aborted') {
       return
     }
     setOut(null)
-    if (checked === 'unavailable') {
-      setSaid(NOT_CHECKED)
-    } else if (checked === 'busy') {
+    if (checked === 'busy') {
       setSaid(CHECKS_BUSY)
-    } else if (checked.kind === 'refused') {
-      setSaid(refusalSentence(checked.message, checked.at, { words }))
+    } else if (failed(checked)) {
+      setSaid(sentence(checked, NOT_CHECKED))
     } else {
-      setPreview(checked.preview)
-      setSaid(foundLine(checked.preview))
+      setPreview(checked)
+      setSaid(foundLine(checked))
     }
   }
 
@@ -219,21 +203,25 @@ export function FilterWords() {
     if (held || refused('save')) {
       return
     }
-    const saved: WordsSave = await withToken(
-      getToken,
-      FILTERS_TIMEOUT_MS,
-      start('save'),
-      (token, signal) => saveFilterWords(token, words, signal),
-      'unavailable',
-    )
+    const signal = start('save')
+    const sent = await saveFilterWords(getToken, words, signal)
+    const saved =
+      sent === 'unknown'
+        ? await lookedUp(
+            fetchFilterWords(getToken, signal),
+            (now) => sameWords(now.words, words),
+            (now) => stored !== null && sameWords(now.words, stored),
+            NOT_SAVED,
+          )
+        : sent
     if (saved === 'aborted') {
       return
     }
     setOut(null)
-    if (saved === 'unavailable') {
-      setSaid(NOT_SAVED)
-    } else if (saved.kind === 'refused') {
-      setSaid(refusalSentence(saved.message, saved.at, { words }))
+    if (isLost(saved)) {
+      setSaid(saved.lost)
+    } else if (failed(saved)) {
+      setSaid(sentence(saved, NOT_SAVED))
     } else {
       // A list read while the save was out may be the one it replaced.
       reading.current?.abort()
@@ -254,8 +242,8 @@ export function FilterWords() {
       <p role="status">
         {loading === 'loading' || loading === 'retrying' ? 'Loading your words…' : ''}
       </p>
-      <p role="alert">{loading === 'unavailable' ? NOT_LOADED : ''}</p>
-      {(loading === 'unavailable' || loading === 'retrying') && (
+      <p role="alert">{failed(loading) ? whyNot(loading, NOT_LOADED) : ''}</p>
+      {(failed(loading) || loading === 'retrying') && (
         <button
           ref={retryButton}
           type="button"

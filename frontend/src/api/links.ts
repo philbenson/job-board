@@ -1,4 +1,6 @@
 import { type Check, fieldsOf, isDate, isFit, isScore, isText, orNull } from './checks.ts'
+import { refusedFor } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type LinksRoute = paths['/links']
@@ -21,14 +23,6 @@ export type LinkToAddBody = LinksRoute['post']['requestBody']['content']['applic
 /** An add the backend refused, with a sentence to show the person. */
 export type AddRefusedBody = LinksRoute['post']['responses'][422]['content']['application/json']
 
-export type LinksRead = { links: Link[] } | 'unavailable'
-
-/** `added` is false when the person already had a link to that job. */
-export type LinkAdd = { link: Link; added: boolean } | { refused: string } | 'unavailable'
-
-export type LinkRemoval = 'removed' | 'unavailable'
-
-const LINKS_URL = '/api/links'
 // The answers to an add that carry a sentence for the person.
 const REFUSAL_STATUSES = new Set([409, 422, 429])
 // What the backend says of a link that is not there, and not of a route that is not.
@@ -66,91 +60,68 @@ const HAS_POSTING: Record<Link['state'], boolean> = {
 }
 
 /**
- * The signed-in person's links; "unavailable" for any answer but a 200 with a
- * body inside the contract, and for a failed request. Never rejects; the
- * caller sets the time limit.
+ * The signed-in person's links.
  */
-export async function readLinks(token: string, signal: AbortSignal): Promise<LinksRead> {
-  try {
-    const response = await fetch(LINKS_URL, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status !== 200) {
-      return 'unavailable'
-    }
-    const links = fieldsOf<LinksBody>(await response.json())?.links
-    return Array.isArray(links) && links.every(isLink) ? { links } : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+export function readLinks(
+  getToken: GetToken,
+  signal: AbortSignal,
+): Promise<Outcome<{ links: Link[] }>> {
+  return request({
+    getToken,
+    path: '/links',
+    signal,
+    read: (status, body) => {
+      const links = status === 200 ? fieldsOf<LinksBody>(body)?.links : null
+      return Array.isArray(links) && links.every(isLink) ? { links } : null
+    },
+  })
 }
 
 /**
- * Sends an address to be added. The backend's 409, 422 and 429 refusals come
- * back with their sentence; any other answer, a body outside the contract, or
- * a failed request is "unavailable". Never rejects; the caller sets the time
- * limit.
+ * Sends an address to be added; `added` is false when the person already had a
+ * link to that job. A 422 for a body the backend could not read at all is a
+ * list of problems, which says nothing to a person, and not a refusal.
  */
-export async function addLink(
-  token: string,
+export function addLink(
+  getToken: GetToken,
   address: string,
   signal: AbortSignal,
-): Promise<LinkAdd> {
-  const toAdd = { address } satisfies LinkToAddBody
-  try {
-    const response = await fetch(LINKS_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(toAdd),
-      signal,
-    })
-    const body: unknown = await response.json()
-    if (response.status === 200 || response.status === 201) {
-      return isLink(body) ? { link: body, added: response.status === 201 } : 'unavailable'
-    }
-    if (REFUSAL_STATUSES.has(response.status)) {
-      // A 422 for a body the backend could not read at all is a list of
-      // problems, not a refusal with a sentence, and reads as no answer.
-      const detail = fieldsOf<AddRefusedBody>(body)?.detail
-      return typeof detail === 'string' ? { refused: detail } : 'unavailable'
-    }
-    return 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<{ link: Link; added: boolean } | Refused>> {
+  return request<{ link: Link; added: boolean } | Refused>({
+    getToken,
+    path: '/links',
+    method: 'POST',
+    json: { address } satisfies LinkToAddBody,
+    signal,
+    read: (status, body) => {
+      if (status === 200 || status === 201) {
+        return isLink(body) ? { link: body, added: status === 201 } : null
+      }
+      return REFUSAL_STATUSES.has(status) ? refusedFor(body) : null
+    },
+  })
 }
 
 /**
  * Removes one of the person's links; "removed" also when it had already gone,
- * as after a removal in another tab. Never rejects; the caller sets the time
- * limit.
+ * as after a removal in another tab.
  */
-export async function removeLink(
-  token: string,
+export function removeLink(
+  getToken: GetToken,
   id: number,
   signal: AbortSignal,
-): Promise<LinkRemoval> {
-  try {
-    const response = await fetch(`${LINKS_URL}/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status === 204) {
-      return 'removed'
-    }
-    if (response.status !== 404) {
-      return 'unavailable'
-    }
-    const gone = fieldsOf<{ detail: string }>(await response.json())?.detail === NO_SUCH_LINK
-    return gone ? 'removed' : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<'removed'>> {
+  return request({
+    getToken,
+    path: `/links/${id}`,
+    method: 'DELETE',
+    signal,
+    read: (status, body) => {
+      const gone =
+        status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_LINK
+      return status === 204 || gone ? 'removed' : null
+    },
+  })
 }
 
 function isOneOf(value: unknown, known: object): boolean {

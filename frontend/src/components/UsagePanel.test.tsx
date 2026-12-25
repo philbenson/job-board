@@ -367,13 +367,13 @@ describe('reading it', () => {
     expect(lines()).toEqual([expect.stringContaining('Your interview')])
   })
 
-  it('asks nothing of the service without a session token, and says it could not load', async () => {
+  it('asks nothing of the service without a session token, and says to sign in', async () => {
     clerk.getToken.mockResolvedValue(null)
     const asked = service()
 
     await opened()
 
     expect(asked).not.toHaveBeenCalled()
-    expect(alert()).toHaveTextContent(NOT_LOADED)
+    expect(alert()).toHaveTextContent('The service did not accept your sign-in. Sign in again.')
   })
 })

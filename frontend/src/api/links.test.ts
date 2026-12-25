@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { linkWith, linksAnswer, openLink } from '../test/linkAnswers.ts'
 import { type Link, addLink, readLinks, removeLink } from './links.ts'
 
-const TOKEN = 'header.payload.signature'
 const ADDRESS = 'https://job-boards.greenhouse.io/ottermere/jobs/1001'
 const BEARER = { Authorization: `Bearer ${TOKEN}` }
 
@@ -38,7 +38,7 @@ describe('readLinks', () => {
     const links = [openLink(), linkWith({ id: 3, source: 'lever', external_id: 'abc' })]
     const fetchMock = reply(() => linksAnswer(200, { links }))
 
-    expect(await readLinks(TOKEN, signal())).toEqual({ links })
+    expect(await readLinks(signedIn, signal())).toEqual({ links })
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/links')
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual(BEARER)
   })
@@ -51,7 +51,7 @@ describe('readLinks', () => {
     const links = [openLink(posting)]
     reply(() => linksAnswer(200, { links }))
 
-    expect(await readLinks(TOKEN, signal())).toEqual({ links })
+    expect(await readLinks(signedIn, signal())).toEqual({ links })
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -78,7 +78,7 @@ describe('readLinks', () => {
   ])('takes %s as no answer', async (_name, answer) => {
     reply(answer)
 
-    expect(await readLinks(TOKEN, signal())).toBe('unavailable')
+    expect(await readLinks(signedIn, signal())).toBe('not-sent')
   })
 })
 
@@ -90,7 +90,7 @@ describe('addLink', () => {
     const link: Link = linkWith()
     const fetchMock = reply(() => linksAnswer(status, link))
 
-    expect(await addLink(TOKEN, ADDRESS, signal())).toEqual({ link, added })
+    expect(await addLink(signedIn, ADDRESS, signal())).toEqual({ link, added })
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/links')
     expect(init?.method).toBe('POST')
@@ -105,7 +105,7 @@ describe('addLink', () => {
   ] as const)("gives the sentence of the service's %i", async (status, reason) => {
     reply(() => linksAnswer(status, { detail: 'A sentence.', reason }))
 
-    expect(await addLink(TOKEN, ADDRESS, signal())).toEqual({ refused: 'A sentence.' })
+    expect(await addLink(signedIn, ADDRESS, signal())).toEqual({ refused: 'A sentence.' })
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -116,7 +116,7 @@ describe('addLink', () => {
   ])('takes %s as no answer', async (_name, answer) => {
     reply(answer)
 
-    expect(await addLink(TOKEN, ADDRESS, signal())).toBe('unavailable')
+    expect(await addLink(signedIn, ADDRESS, signal())).toBe('unknown')
   })
 })
 
@@ -124,7 +124,7 @@ describe('removeLink', () => {
   it('asks for the one link by its id', async () => {
     const fetchMock = reply(() => Promise.resolve(new Response(null, { status: 204 })))
 
-    expect(await removeLink(TOKEN, 7, signal())).toBe('removed')
+    expect(await removeLink(signedIn, 7, signal())).toBe('removed')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/links/7')
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('DELETE')
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual(BEARER)
@@ -133,7 +133,7 @@ describe('removeLink', () => {
   it('takes a link that is already gone as removed', async () => {
     reply(() => linksAnswer(404, { detail: 'no such link' }))
 
-    expect(await removeLink(TOKEN, 7, signal())).toBe('removed')
+    expect(await removeLink(signedIn, 7, signal())).toBe('removed')
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -143,6 +143,6 @@ describe('removeLink', () => {
   ])('takes %s as no answer', async (_name, answer) => {
     reply(answer)
 
-    expect(await removeLink(TOKEN, 7, signal())).toBe('unavailable')
+    expect(await removeLink(signedIn, 7, signal())).toBe('unknown')
   })
 })

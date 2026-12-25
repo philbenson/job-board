@@ -1,9 +1,6 @@
 import { useAuth } from '@clerk/react'
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
-  type ModelKeyRead,
-  type ModelKeyRemoval,
-  type ModelKeySave,
   readModelKey,
   removeModelKey,
   type SavedModelKeyBody,
@@ -12,30 +9,27 @@ import {
 import {
   type ModelProvider,
   type ModelProvidersBody,
-  type ModelProvidersRead,
   type ProviderCode,
   providerOf,
   readModelProviders,
 } from '../api/modelProviders.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
 
-// Reading and removing touch one row, so a reply slower than this is no reply.
-const READ_TIMEOUT_MS = 5_000
-const REMOVE_TIMEOUT_MS = 5_000
-// A save waits on the provider's check, which the backend gives up on after 25
-// seconds, so the panel waits a little longer than that.
-const SAVE_TIMEOUT_MS = 30_000
-
-// Without a session token there is nobody to ask for, which is no answer.
-const NO_ANSWER = 'unavailable'
-
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
+// The service goes on checking a key after the connection has dropped, for up to 25
+// seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
+const NOT_SAVED_YET =
+  'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
+const SAVE_UNSURE =
+  'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the key was removed. Try again: it is safe to press twice.'
 
 const LOADING = 'Loading your model key…'
 const REMOVING = 'Removing the key…'
@@ -53,9 +47,10 @@ type FocusTarget = 'input' | 'replace'
 const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 // What both reads found, the key and the providers it can be of.
-type PanelRead = { key: ModelKeyRead; providers: ModelProvidersRead }
-
-const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
+type PanelRead = {
+  key: { saved: SavedModelKeyBody } | 'none' | NoAnswer
+  providers: { offered: ModelProvidersBody } | NoAnswer
+}
 
 /**
  * The signed-in person's own model key: whose it is and whether one is saved, by
@@ -65,6 +60,8 @@ const NOTHING_READ: PanelRead = { key: 'unavailable', providers: 'unavailable' }
  * only when it is sent and is never kept in the browser: not in state and not in
  * storage. After a save the form leaves the page, taking the key with it;
  * removing the saved key empties a form that stays.
+ * A save or a removal that had no answer may have been made, so the panel reads
+ * the key before it says anything of either.
  * The steps to a key open when scoring waits for the person to save one: none
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
@@ -136,12 +133,17 @@ export function ModelKeyPanel({
   }, [owner, onProvider])
 
   const showRead = useCallback(({ key, providers }: PanelRead): void => {
-    if (providers !== 'unavailable') {
-      setOffered(providers.offered)
-    }
-    if (key === 'unavailable' || providers === 'unavailable') {
+    const notRead = (why: NoAnswer): void => {
       setSaved('unreadable')
-      setProblem(READ_FAILED)
+      setProblem(whyNot(why, READ_FAILED))
+    }
+    if (failed(providers)) {
+      notRead(providers)
+      return
+    }
+    setOffered(providers.offered)
+    if (failed(key)) {
+      notRead(key)
       return
     }
     setSaved(key === 'none' ? 'none' : key.saved)
@@ -179,26 +181,24 @@ export function ModelKeyPanel({
       return
     }
     const controller = new AbortController()
-    void withToken(getToken, READ_TIMEOUT_MS, controller.signal, readModelKey, NO_ANSWER).then(
-      (read) => {
-        if (read === 'aborted' || read === 'unavailable' || (read === 'none' && replacing)) {
-          return
-        }
-        failuresRead.current = failures
-        if (read === 'none') {
-          setSaved('none')
-          onChange?.()
-          return
-        }
-        setSaved(read.saved)
-        if (!replacing) {
-          setChosen(read.saved.provider)
-        }
-        if (read.saved.failure !== null) {
-          onChange?.()
-        }
-      },
-    )
+    void readModelKey(getToken, controller.signal).then((read) => {
+      if (read === 'aborted' || failed(read) || (read === 'none' && replacing)) {
+        return
+      }
+      failuresRead.current = failures
+      if (read === 'none') {
+        setSaved('none')
+        onChange?.()
+        return
+      }
+      setSaved(read.saved)
+      if (!replacing) {
+        setChosen(read.saved.provider)
+      }
+      if (read.saved.failure !== null) {
+        onChange?.()
+      }
+    })
     return () => {
       controller.abort()
     }
@@ -221,7 +221,7 @@ export function ModelKeyPanel({
     setBusy(null)
     setStatus('')
     const { key, providers } = read
-    if (key !== 'unavailable' && providers !== 'unavailable') {
+    if (!failed(key) && !failed(providers)) {
       focusNext.current = key !== 'none' && key.saved.usable ? 'replace' : 'input'
     }
     showRead(read)
@@ -237,20 +237,18 @@ export function ModelKeyPanel({
     setBusy('checking')
     setStatus(`Checking the key with ${to.name}…`)
     setProblem('')
-    const outcome: ModelKeySave | 'aborted' = await withToken(
-      getToken,
-      SAVE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => saveModelKey(token, to.code, key, requestSignal),
-      NO_ANSWER,
-    )
+    const sent = await saveModelKey(getToken, to.code, key, signal)
+    const outcome =
+      sent === 'unknown'
+        ? await savedAfterAll(getToken, signal, (now) => isSentKey(now, to, key, saved))
+        : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
     setStatus('')
-    if (outcome === 'unavailable' || 'refused' in outcome) {
-      setProblem(outcome === 'unavailable' ? SAVE_FAILED : outcome.refused)
+    if (failed(outcome)) {
+      setProblem(whyNot(outcome, SAVE_FAILED))
       focusNext.current = 'input'
       return
     }
@@ -273,20 +271,15 @@ export function ModelKeyPanel({
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const outcome: ModelKeyRemoval | 'aborted' = await withToken(
-      getToken,
-      REMOVE_TIMEOUT_MS,
-      signal,
-      removeModelKey,
-      NO_ANSWER,
-    )
+    const sent = await removeModelKey(getToken, signal)
+    const outcome = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable') {
+    if (failed(outcome)) {
       setStatus('')
-      setProblem(REMOVE_FAILED)
+      setProblem(whyNot(outcome, REMOVE_FAILED))
       return
     }
     // A replace form open with a key typed in stays on the page: empty it.
@@ -322,6 +315,8 @@ export function ModelKeyPanel({
     focusNext.current = 'replace'
   }
 
+  // While it is not known whether a key was saved, the page does not say that none is.
+  const unsettled = problem === NOT_SAVED_YET || problem === SAVE_UNSURE
   const formOpen = saved === 'none' || (typeof saved === 'object' && (replacing || !usable))
   const held = busy !== null
   const choice = offered === null ? null : providerOf(offered, chosen)
@@ -329,7 +324,7 @@ export function ModelKeyPanel({
   return (
     <section ref={section} aria-label="Model key">
       {saved === 'loading' && <p>{LOADING}</p>}
-      {saved === 'none' && <p>No key saved</p>}
+      {saved === 'none' && !unsettled && <p>No key saved</p>}
       {typeof saved === 'object' && owner !== null && (
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
@@ -435,23 +430,60 @@ function focusIn(area: Element | null): boolean {
 
 // The key and what it can be of, together: neither is any use here alone.
 async function readBoth(
-  getToken: () => Promise<string | null>,
+  getToken: GetToken,
   signal: AbortSignal,
 ): Promise<PanelRead | 'aborted'> {
-  const read = await withToken(
-    getToken,
-    READ_TIMEOUT_MS,
-    signal,
-    async (token, requestSignal): Promise<PanelRead> => {
-      const [key, providers] = await Promise.all([
-        readModelKey(token, requestSignal),
-        readModelProviders(token, requestSignal),
-      ])
-      return { key, providers }
-    },
-    NO_ANSWER,
+  const [key, providers] = await Promise.all([
+    readModelKey(getToken, signal),
+    readModelProviders(getToken, signal),
+  ])
+  return key === 'aborted' || providers === 'aborted' ? 'aborted' : { key, providers }
+}
+
+// What a save that had no answer came to, by the key there is now.
+async function savedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  isIt: (now: SavedModelKeyBody) => boolean,
+): Promise<{ saved: SavedModelKeyBody } | Refused | 'aborted'> {
+  const now = await readModelKey(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, SAVE_UNSURE) }
+  }
+  return now !== 'none' && isIt(now.saved) ? now : { refused: NOT_SAVED_YET }
+}
+
+// The service checks a key each time it saves one, so the same key saved again
+// has another time.
+function isSentKey(
+  now: SavedModelKeyBody,
+  to: ModelProvider,
+  key: string,
+  shown: Saved,
+): boolean {
+  return (
+    now.provider === to.code &&
+    now.last_four === key.trim().slice(-4) &&
+    !(typeof shown === 'object' && shown.checked_at === now.checked_at)
   )
-  return read === 'unavailable' ? NOTHING_READ : read
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await readModelKey(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVE_UNSURE) }
+  }
+  return now === 'none' ? 'removed' : { refused: REMOVE_FAILED }
 }
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>

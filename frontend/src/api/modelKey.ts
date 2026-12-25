@@ -1,5 +1,7 @@
 import { fieldsOf } from './checks.ts'
 import { isProviderCode, type ProviderCode } from './modelProviders.ts'
+import { refusedFor } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type ModelKeyRoute = paths['/model-key']
@@ -16,30 +18,22 @@ export type SavedModelKeyBody =
 export type NoModelKeyBody =
   ModelKeyRoute['get']['responses'][404]['content']['application/json']
 
+/** A save the backend refused, with a sentence to show the person. */
+export type ModelKeyRefusedBody =
+  ModelKeyRoute['put']['responses'][409 | 422 | 429 | 503]['content']['application/json']
+
 /** What a save sends: the provider and the key itself. */
 export type ModelKeyToSaveBody =
   ModelKeyRoute['put']['requestBody']['content']['application/json']
 
 // The answers to a save that hold a sentence for the person: what is wrong with the
 // key or the check, or, for a 409, that their data was deleted during the save.
-const REFUSAL_STATUSES = [409, 422, 429, 503] as const
+const REFUSAL_STATUSES = new Set([409, 422, 429, 503])
 
-type RefusalStatus = (typeof REFUSAL_STATUSES)[number]
+// A save waits on the provider's check, which the backend gives up on after 25
+// seconds, so the page waits a little longer than that.
+const SAVE_LIMIT_MS = 30_000
 
-/** A save the backend refused, with a sentence to show the person. */
-export type ModelKeyRefusedBody =
-  ModelKeyRoute['put']['responses'][RefusalStatus]['content']['application/json']
-
-export type ModelKeyRead = { saved: SavedModelKeyBody } | 'none' | 'unavailable'
-
-export type ModelKeySave =
-  | { saved: SavedModelKeyBody }
-  | { refused: string }
-  | 'unavailable'
-
-export type ModelKeyRemoval = 'removed' | 'unavailable'
-
-const MODEL_KEY_URL = '/api/model-key'
 // Every reason the service keeps on a key for no longer using it, which a key's
 // row is checked against as it is read, and the failure of a run that has ended.
 const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
@@ -56,89 +50,58 @@ export function isKeyFailure(failure: string | null): boolean {
   return failure !== null && Object.hasOwn(KEY_FAILURES, failure)
 }
 
-/**
- * The signed-in person's saved key: "none" for the backend's 404, and
- * "unavailable" for any other answer, a body outside the contract, or a
- * failed request. Never rejects; the caller sets the time limit.
- */
-export async function readModelKey(
-  token: string,
+/** The signed-in person's saved key: "none" for the backend's 404. */
+export function readModelKey(
+  getToken: GetToken,
   signal: AbortSignal,
-): Promise<ModelKeyRead> {
-  try {
-    const response = await fetch(MODEL_KEY_URL, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status === 404) {
-      return 'none'
-    }
-    if (response.status !== 200) {
-      return 'unavailable'
-    }
-    const body: unknown = await response.json()
-    return isSavedKey(body) ? { saved: body } : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<{ saved: SavedModelKeyBody } | 'none'>> {
+  return request<{ saved: SavedModelKeyBody } | 'none'>({
+    getToken,
+    path: '/model-key',
+    signal,
+    read: (status, body) => (status === 404 ? 'none' : savedIn(status, body)),
+  })
 }
 
 /**
- * Sends a key to be checked with its provider and saved. The backend's 409, 422,
- * 429 and 503 refusals come back with their sentence; any other answer, a body
- * outside the contract, or a failed request is "unavailable". The key goes only
- * into this request's body. Never rejects; the caller sets the time limit.
+ * Sends a key to be checked with its provider and saved. The key goes only into
+ * this request's body. A 422 for a body the backend could not read at all is a
+ * list of problems, which says nothing to a person, and not a refusal.
  */
-export async function saveModelKey(
-  token: string,
+export function saveModelKey(
+  getToken: GetToken,
   provider: ProviderCode,
   key: string,
   signal: AbortSignal,
-): Promise<ModelKeySave> {
-  const toSave = { provider, key } satisfies ModelKeyToSaveBody
-  try {
-    const response = await fetch(MODEL_KEY_URL, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(toSave),
-      signal,
-    })
-    const body: unknown = await response.json()
-    if (response.status === 200) {
-      return isSavedKey(body) ? { saved: body } : 'unavailable'
-    }
-    if (REFUSAL_STATUSES.some((status) => status === response.status)) {
-      // A 422 for a body the backend could not read at all is a list of
-      // problems, not a refusal with a sentence, and reads as no answer.
-      return isRefusal(body) ? { refused: body.detail } : 'unavailable'
-    }
-    return 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<{ saved: SavedModelKeyBody } | Refused>> {
+  return request<{ saved: SavedModelKeyBody } | Refused>({
+    getToken,
+    path: '/model-key',
+    method: 'PUT',
+    json: { provider, key } satisfies ModelKeyToSaveBody,
+    signal,
+    limitMs: SAVE_LIMIT_MS,
+    read: (status, body) =>
+      REFUSAL_STATUSES.has(status) ? refusedFor(body) : savedIn(status, body),
+  })
 }
 
-/**
- * Removes the signed-in person's key; "removed" also when none was saved.
- * Never rejects; the caller sets the time limit.
- */
-export async function removeModelKey(
-  token: string,
+/** Removes the signed-in person's key; "removed" also when none was saved. */
+export function removeModelKey(
+  getToken: GetToken,
   signal: AbortSignal,
-): Promise<ModelKeyRemoval> {
-  try {
-    const response = await fetch(MODEL_KEY_URL, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    return response.status === 204 ? 'removed' : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<'removed'>> {
+  return request({
+    getToken,
+    path: '/model-key',
+    method: 'DELETE',
+    signal,
+    read: (status) => (status === 204 ? 'removed' : null),
+  })
+}
+
+function savedIn(status: number, body: unknown): { saved: SavedModelKeyBody } | null {
+  return status === 200 && isSavedKey(body) ? { saved: body } : null
 }
 
 function isSavedKey(body: unknown): body is SavedModelKeyBody {
@@ -155,9 +118,4 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
     (fields.failed_at === null ||
       (typeof fields.failed_at === 'string' && !Number.isNaN(Date.parse(fields.failed_at))))
   )
-}
-
-function isRefusal(body: unknown): body is ModelKeyRefusedBody {
-  const fields = fieldsOf<ModelKeyRefusedBody>(body)
-  return fields !== null && typeof fields.detail === 'string'
 }

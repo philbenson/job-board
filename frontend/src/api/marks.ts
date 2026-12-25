@@ -1,8 +1,9 @@
 import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
-import { isNoSuchLead, NO_LONGER_A_LEAD, SIGN_IN_AGAIN } from './leadRefused.ts'
+import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
 import { isLead } from './leads.ts'
-import { refusedSentence } from './refusedSentence.ts'
+import { refusalIn } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type MarksRoute = paths['/marks']['get']
@@ -30,19 +31,12 @@ export type MarksPage = { items: Mark[]; total: number }
 export type UndoRefusedBody =
   paths['/marks/{posting_id}']['delete']['responses'][409]['content']['application/json']
 
-export type MarkMade = { mark: Mark } | { refused: string } | 'unavailable'
-
 /** An undo refused for the updates it would lose also says how many those are. */
-export type MarkUndone =
-  | 'undone'
-  | { refused: string; updates: number }
-  | { refused: string }
-  | 'unavailable'
+export type MarkUndone = 'undone' | (Refused & { updates: number }) | Refused
 
 /** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
 export const MAX_REASON_LENGTH = 200
 
-const MARKS_URL = '/api/marks'
 // What the backend says of a mark that is not there, and not of a route that is not.
 const NO_SUCH_MARK = 'no such mark'
 
@@ -63,113 +57,88 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
 
 /**
  * The signed-in person's marks of one kind, newest first, from the
- * `offset`-th on. "unavailable" for any answer but a 200 with a body inside
- * the contract, and for a failed request. Never rejects; the caller sets the
- * time limit.
+ * `offset`-th on.
  */
-export async function readMarks(
-  token: string,
+export function readMarks(
+  getToken: GetToken,
   kind: MarkKind,
   offset: number,
   signal: AbortSignal,
-): Promise<MarksPage | 'unavailable'> {
-  try {
-    const response = await fetch(`${MARKS_URL}?kind=${kind}&offset=${offset}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status !== 200) {
-      return 'unavailable'
-    }
-    const body = fieldsOf<MarksBody>(await response.json())
-    const marks = body?.marks
-    const total = body?.total
-    return Array.isArray(marks) && marks.every(isMark) && Number.isInteger(total)
-      ? { items: marks, total: total as number }
-      : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<MarksPage>> {
+  return request({
+    getToken,
+    path: `/marks?kind=${kind}&offset=${offset}`,
+    signal,
+    read: (status, body) => (status === 200 ? pageIn(body) : null),
+  })
 }
 
 /**
  * Marks a lead as applied for or passed on. The job may hold a mark already,
- * made from another board's posting, and that mark is then the answer. A
- * refusal comes back with its sentence; anything else is "unavailable", and the
- * mark may have been made all the same. Never rejects; the caller sets the
- * time limit.
+ * made from another board's posting, and that mark is then the answer.
  */
-export async function markLead(
-  token: string,
+export function markLead(
+  getToken: GetToken,
   postingId: number,
   toMake: MarkToMake,
   signal: AbortSignal,
-): Promise<MarkMade> {
-  try {
-    const response = await fetch(`${MARKS_URL}/${postingId}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(toMake),
-      signal,
-    })
-    if (response.status === 401) {
-      return { refused: SIGN_IN_AGAIN }
-    }
-    const body: unknown = await response.json()
-    if (response.status === 200) {
-      return isMark(body) ? { mark: body } : 'unavailable'
-    }
-    if (isNoSuchLead(response.status, body)) {
-      return { refused: NO_LONGER_A_LEAD }
-    }
-    const refused = refusedSentence(response.status, body)
-    return refused === null ? 'unavailable' : { refused }
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<{ mark: Mark } | Refused>> {
+  return request({
+    getToken,
+    path: `/marks/${postingId}`,
+    method: 'PUT',
+    json: toMake,
+    signal,
+    read: (status, body) => {
+      if (status === 200) {
+        return isMark(body) ? { mark: body } : null
+      }
+      return isNoSuchLead(status, body)
+        ? { refused: NO_LONGER_A_LEAD }
+        : refusalIn(status, body)
+    },
+  })
 }
 
 /**
  * Takes back one of the person's marks; "undone" also when it had already
  * gone, as after an undo in another tab. `losing` is how many updates the
  * person was told would go with it: the service refuses to lose more, but does
- * not notice one swapped for another since. After "unavailable" the mark may
- * have gone all the same. Never rejects; the caller sets the time limit.
+ * not notice one swapped for another since.
  */
-export async function undoMark(
-  token: string,
+export function undoMark(
+  getToken: GetToken,
   postingId: number,
   signal: AbortSignal,
   losing = 0,
-): Promise<MarkUndone> {
-  try {
-    const told = losing > 0 ? `?losing=${losing}` : ''
-    const response = await fetch(`${MARKS_URL}/${postingId}${told}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status === 204) {
-      return 'undone'
-    }
-    if (response.status === 401) {
-      return { refused: SIGN_IN_AGAIN }
-    }
-    const body: unknown = await response.json()
-    if (response.status === 409) {
-      const refusal = fieldsOf<UndoRefusedBody>(body)
-      return typeof refusal?.detail === 'string' && Number.isInteger(refusal.updates)
-        ? { refused: refusal.detail, updates: Number(refusal.updates) }
-        : 'unavailable'
-    }
-    const gone = response.status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_MARK
-    return gone ? 'undone' : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<MarkUndone>> {
+  const told = losing > 0 ? `?losing=${losing}` : ''
+  return request<MarkUndone>({
+    getToken,
+    path: `/marks/${postingId}${told}`,
+    method: 'DELETE',
+    signal,
+    read: (status, body) => {
+      if (status === 409) {
+        const refusal = fieldsOf<UndoRefusedBody>(body)
+        return typeof refusal?.detail === 'string' && Number.isInteger(refusal.updates)
+          ? { refused: refusal.detail, updates: Number(refusal.updates) }
+          : null
+      }
+      const gone =
+        status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_MARK
+      return status === 204 || gone ? 'undone' : null
+    },
+  })
+}
+
+function pageIn(body: unknown): MarksPage | null {
+  const fields = fieldsOf<MarksBody>(body)
+  const marks = fields?.marks
+  const total = fields?.total
+  return Array.isArray(marks) && marks.every(isMark) && Number.isInteger(total)
+    ? { items: marks, total: total as number }
+    : null
 }
 
 export function isMark(body: unknown): body is Mark {

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { EVERY_LEAD, type LeadsBody, type ListedLead, readLeads } from './leads.ts'
-
-const TOKEN = 'header.payload.signature'
 
 const LEAD = {
   posting_id: 7,
@@ -67,15 +66,6 @@ function withLead(changes: Record<string, unknown>): Response {
   )
 }
 
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(_url: string, init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
 function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
   const fetchMock = vi.fn(reply)
   vi.stubGlobal('fetch', fetchMock)
@@ -83,7 +73,7 @@ function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>
 }
 
 function read() {
-  return readLeads(TOKEN, EVERY_LEAD, 0, new AbortController().signal)
+  return readLeads(signedIn, EVERY_LEAD, 0, new AbortController().signal)
 }
 
 afterEach(() => {
@@ -109,7 +99,6 @@ describe('readLeads', () => {
   })
 
   it.each([
-    ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
     ['a 503', () => answerText(503, '{"detail": "down"}')],
     ['a success code other than 200', () => answer(203, LEADS)],
     ['a body that does not parse', () => answerText(200, 'leads')],
@@ -146,18 +135,18 @@ describe('readLeads', () => {
     ['posted pay that is not a whole number', () => withLead({ posted_pay_low: 1.5 })],
     ['a workplace it does not know', () => withLead({ workplace: 'anywhere' })],
     ['a workplace every object inherits', () => withLead({ workplace: 'toString' })],
-  ])('reports unavailable for %s', async (_case, reply) => {
+  ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(read()).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('not-sent')
   })
 
-  it('reports unavailable when the request fails', async () => {
-    stubFetch(async () => {
-      throw new TypeError('Failed to fetch')
-    })
+  it('gives the rule that text it does not look for breaks', async () => {
+    const msg = 'The text to look for cannot contain control characters'
+    const detail = [{ type: 'control_character', loc: ['body', 'company'], msg }]
+    stubFetch(async () => answerText(422, JSON.stringify({ detail })))
 
-    await expect(read()).resolves.toBe('unavailable')
+    await expect(read()).resolves.toEqual({ refused: `${msg}.` })
   })
 
   it('sends what is looked for and where to start in the body, and nothing in the address', async () => {
@@ -168,18 +157,8 @@ describe('readLeads', () => {
     })
     const query = { ...EVERY_LEAD, company: 'Ottermere', workplaces: ['remote' as const] }
 
-    await readLeads(TOKEN, query, 100, new AbortController().signal)
+    await readLeads(signedIn, query, 100, new AbortController().signal)
 
     expect(sent).toEqual([{ url: '/api/leads/search', body: { ...query, offset: 100 } }])
-  })
-
-  it('reports unavailable when the caller gives the request up', async () => {
-    stubFetch(answerOnlyAbort)
-    const controller = new AbortController()
-
-    const result = readLeads(TOKEN, EVERY_LEAD, 0, controller.signal)
-    controller.abort()
-
-    await expect(result).resolves.toBe('unavailable')
   })
 })

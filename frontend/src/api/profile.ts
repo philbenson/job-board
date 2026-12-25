@@ -1,4 +1,5 @@
-import { askWithin } from './askWithin.ts'
+import { firstProblem } from './refusals.ts'
+import { failed, type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { components, paths } from './schema.ts'
 
 type Schemas = components['schemas']
@@ -113,108 +114,95 @@ export type StoredSection<Route extends SectionRoute> = NonNullable<
   ProfileBody[(typeof SECTION_OF)[Route]]
 >
 
-/** Every section the backend holds for the signed-in person. */
-export type Loaded = { kind: 'loaded'; profile: ProfileBody }
+/**
+ * A refusal that says where in the body the rule was broken: the field, then
+ * an item's place in a list and a field within that item, such as
+ * ["offices", 2, "city"]; empty when it names no place.
+ */
+export type RefusedAt = Refused & { at: (string | number)[] }
 
 /** The section as the backend stored it, which may differ from what was sent. */
-export type Saved<Route extends SectionRoute> = {
-  kind: 'saved'
-  section: StoredSection<Route>
-}
+export type SectionSave<Route extends SectionRoute> = { section: StoredSection<Route> } | RefusedAt
 
 /**
- * The backend refused the body, saying which rule it broke, and where in the
- * body: the field, then an item's place in a list and a field within that
- * item, such as ["offices", 2, "city"]; empty when it names no place.
- */
-export type Refused = {
-  kind: 'refused'
-  message: string
-  at: (string | number)[]
-}
-
-export type ProfileRead = Loaded | 'unavailable' | 'aborted'
-export type SectionSave<Route extends SectionRoute> =
-  | Saved<Route>
-  | Refused
-  | 'unavailable'
-  | 'aborted'
-
-// The backend checks a token without a network call and reads or writes one
-// row, so a reply slower than this is treated as no reply at all.
-const PROFILE_TIMEOUT_MS = 5_000
-
-/**
- * Reads the signed-in person's profile. Resolves to every section only when
- * the service answers exactly 200 with a profile of the described shape; any
- * other answer, a failed request, or no answer within PROFILE_TIMEOUT_MS
- * resolves to "unavailable", and the caller's abort to "aborted". Never
- * rejects.
+ * Reads the signed-in person's profile. It is read strictly: a field this page
+ * does not know means it is older than the backend, and only a reload brings
+ * the newer.
  */
 export function fetchProfile(
-  token: string,
+  getToken: GetToken,
   signal?: AbortSignal,
-): Promise<ProfileRead> {
-  return askWithin(PROFILE_TIMEOUT_MS, signal, async (requestSignal) => {
-    try {
-      const response = await fetch('/api/profile', {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: requestSignal,
-      })
-      const profile = await profileFrom(response)
-      return profile === null ? 'unavailable' : { kind: 'loaded', profile }
-    } catch {
-      return 'unavailable'
-    }
+): Promise<Outcome<{ profile: ProfileBody }>> {
+  return request({
+    getToken,
+    path: '/profile',
+    signal,
+    read: (status, body) => (status === 200 && isProfile(body) ? { profile: body } : null),
   })
+}
+
+/** Reads the profile for one section, null until it is first saved. */
+export async function fetchSection<Route extends SectionRoute>(
+  getToken: GetToken,
+  route: Route,
+  signal?: AbortSignal,
+): Promise<Outcome<{ section: StoredSection<Route> | null }>> {
+  const read = await fetchProfile(getToken, signal)
+  if (read === 'aborted' || failed(read)) {
+    return read
+  }
+  return { section: read.profile[SECTION_OF[route]] as StoredSection<Route> | null }
+}
+
+/**
+ * Whether a stored section is what `body` asks for, word for word: the backend
+ * may keep a body in other words, and this is then false of its own save.
+ */
+export function holdsSent<Route extends SectionRoute>(
+  section: StoredSection<Route> | null,
+  body: SectionBody<Route>,
+): boolean {
+  // Only the target titles are read back without the name they are sent under.
+  return inOneOrder(section) === inOneOrder('titles' in body ? body.titles : body)
+}
+
+// A value as text, the same whatever order its fields were written in.
+function inOneOrder(value: unknown): string {
+  return JSON.stringify(value, (_key, part: unknown) =>
+    typeof part === 'object' && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([one], [other]) => (one < other ? -1 : 1)))
+      : part,
+  )
 }
 
 /**
  * Replaces one section of the signed-in person's profile with `body`, sent
- * whole to its route. Resolves to the section as stored for a 200; to the
- * backend's rule for a 422, the first one it names, with where in the body it
- * points; and like fetchProfile otherwise. Never rejects.
+ * whole to its route.
  */
 export function saveSection<Route extends SectionRoute>(
-  token: string,
+  getToken: GetToken,
   route: Route,
   body: SectionBody<Route>,
   signal?: AbortSignal,
-): Promise<SectionSave<Route>> {
-  return askWithin(PROFILE_TIMEOUT_MS, signal, async (requestSignal) => {
-    try {
-      const response = await fetch(`/api${route}`, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: requestSignal,
-      })
-      if (response.status === 422) {
-        return refusedFrom(await response.json())
+): Promise<Outcome<SectionSave<Route>>> {
+  return request<SectionSave<Route>>({
+    getToken,
+    path: route,
+    method: 'PUT',
+    json: body,
+    signal,
+    read: (status, answer) => {
+      if (status === 422) {
+        return refusedAt(answer)
       }
-      const section = await sectionFrom(response, SECTION_OF[route])
+      const section = status === 200 ? sectionFrom(answer, SECTION_OF[route]) : null
       // A section just saved cannot read as unanswered: the answer is not
       // what the save stored.
       return section === null || section === undefined
-        ? 'unavailable'
-        : { kind: 'saved', section: section as StoredSection<Route> }
-    } catch {
-      return 'unavailable'
-    }
+        ? null
+        : { section: section as StoredSection<Route> }
+    },
   })
-}
-
-// The whole profile is read strictly: a field this page does not know
-// means it is older than the backend, and only a reload brings the newer.
-async function profileFrom(response: Response): Promise<ProfileBody | null> {
-  if (response.status !== 200) {
-    return null
-  }
-  const body: unknown = await response.json()
-  return isProfile(body) ? body : null
 }
 
 /**
@@ -223,14 +211,10 @@ async function profileFrom(response: Response): Promise<ProfileBody | null> {
  * rest of the answer is not checked: the save is stored whatever else the
  * backend has added since the page loaded, and the page says so.
  */
-async function sectionFrom<Key extends keyof ProfileBody>(
-  response: Response,
+function sectionFrom<Key extends keyof ProfileBody>(
+  body: unknown,
   key: Key,
-): Promise<ProfileBody[Key] | undefined> {
-  if (response.status !== 200) {
-    return undefined
-  }
-  const body: unknown = await response.json()
+): ProfileBody[Key] | undefined {
   if (typeof body !== 'object' || body === null || !Object.hasOwn(body, key)) {
     return undefined
   }
@@ -240,20 +224,9 @@ async function sectionFrom<Key extends keyof ProfileBody>(
 }
 
 /** The first rule a 422's body names, with where in the body sent it points. */
-export function refusedFrom(body: unknown): Refused | 'unavailable' {
-  if (typeof body !== 'object' || body === null) {
-    return 'unavailable'
-  }
-  const { detail } = body as Partial<Record<keyof SaveRefusalBody, unknown>>
-  const first: unknown = Array.isArray(detail) ? detail[0] : undefined
-  if (typeof first !== 'object' || first === null) {
-    return 'unavailable'
-  }
-  type Entry = NonNullable<SaveRefusalBody['detail']>[number]
-  const { msg, loc } = first as Partial<Record<keyof Entry, unknown>>
-  return typeof msg === 'string' && msg !== ''
-    ? { kind: 'refused', message: msg, at: placeIn(loc) }
-    : 'unavailable'
+export function refusedAt(body: unknown): RefusedAt | null {
+  const problem = firstProblem(body)
+  return problem && { refused: problem.says, at: placeIn(problem.at) }
 }
 
 // A rule about the body is placed at ["body", …the place within it]; any

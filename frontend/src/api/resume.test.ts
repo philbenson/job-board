@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   fetchResume,
   removeResume,
@@ -8,7 +9,6 @@ import {
   type UploadRefusalBody,
 } from './resume.ts'
 
-const TOKEN = 'header.payload.signature'
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 
 const HELD = {
@@ -75,7 +75,6 @@ afterEach(() => {
 const FAILURES = [
   ['a 503 saying something else', () => answerText(503, '{"detail": "down"}')],
   ['a 503 that does not parse', () => answerText(503, 'Service Unavailable')],
-  ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
   ['a 500', () => answerText(500, 'Internal Server Error')],
 ] as const
 
@@ -87,8 +86,7 @@ describe('fetchResume', () => {
       return answer(200, HELD)
     })
 
-    await expect(fetchResume(TOKEN)).resolves.toEqual({
-      kind: 'loaded',
+    await expect(fetchResume(signedIn)).resolves.toEqual({
       resume: { sizeBytes: 2064, uploadedAt: new Date(UPLOADED_AT) },
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/resume', expect.anything())
@@ -98,13 +96,13 @@ describe('fetchResume', () => {
   it('reads no resume from a 200 with none', async () => {
     stubFetch(async () => answer(200, NONE))
 
-    await expect(fetchResume(TOKEN)).resolves.toEqual({ kind: 'loaded', resume: null })
+    await expect(fetchResume(signedIn)).resolves.toEqual({ resume: null })
   })
 
-  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
+  it.each(FAILURES)('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchResume(TOKEN)).resolves.toBe('unavailable')
+    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
   })
 
   it.each([
@@ -125,39 +123,10 @@ describe('fetchResume', () => {
     ],
     ['a body that does not parse', () => answerText(200, 'resume')],
     ['a body that is not an object', () => answerText(200, 'null')],
-  ])('reports unavailable for %s', async (_case, reply) => {
+  ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchResume(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    stubFetch(async () => {
-      throw new TypeError('Failed to fetch')
-    })
-
-    await expect(fetchResume(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable, not aborted', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    const read = watched(() => fetchResume(TOKEN, new AbortController().signal))
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(read.result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(read.result).toBe('unavailable')
-  })
-
-  it('reports aborted when the caller aborts', async () => {
-    stubFetch(answerOnlyAbort)
-    const controller = new AbortController()
-
-    const result = fetchResume(TOKEN, controller.signal)
-    controller.abort()
-
-    await expect(result).resolves.toBe('aborted')
+    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
   })
 })
 
@@ -169,8 +138,7 @@ describe('uploadResume', () => {
       return answer(200, RECORDED)
     })
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toEqual({
-      kind: 'loaded',
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toEqual({
       resume: { sizeBytes: 2064, uploadedAt: new Date(UPLOADED_AT) },
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/resume', expect.anything())
@@ -181,59 +149,53 @@ describe('uploadResume', () => {
     expect(init?.body).toBe(A_PDF)
   })
 
-  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
+  it.each(FAILURES)('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe('unavailable')
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toBe('unknown')
   })
 
   it('reports a 503 saying reading is busy as busy', async () => {
     stubFetch(async () => answer(503, READING_BUSY))
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe('busy')
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toBe('busy')
   })
 
   it("gives the service's own sentence when the person's data went meanwhile", async () => {
     stubFetch(async () => answer(409, DATA_DELETED))
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toEqual({
-      kind: 'refused',
-      message: DATA_DELETED.detail,
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toEqual({
+      refused: DATA_DELETED.detail,
     })
+  })
+
+  it('says of a 408 that the file was too slow to arrive', async () => {
+    stubFetch(async () => answerText(408, '{"detail": "The file took too long to arrive"}'))
+
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toBe('too slow')
   })
 
   it.each([
     ['a 409 with no sentence', () => answerText(409, '{"detail": []}')],
     ['a 200 with no resume', () => answer(200, RECORDED_NONE)],
-    ['a 408', () => answerText(408, '{"detail": "The file took too long to arrive"}')],
     ['a 413', () => answerText(413, '{"detail": "A resume can be at most 5 MB"}')],
     ['a 415', () => answerText(415, '{"detail": "That file is not a PDF"}')],
     ['a 200 that does not parse', () => answerText(200, 'kept')],
-  ])('reports unavailable for %s', async (_case, reply) => {
+  ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe('unavailable')
+    await expect(uploadResume(signedIn, A_PDF)).resolves.toBe('unknown')
   })
 
   it('waits for a slow line, a turn to read and the reading before it gives up', async () => {
     vi.useFakeTimers()
     stubFetch(answerOnlyAbort)
-    const upload = watched(() => uploadResume(TOKEN, A_PDF))
+    const upload = watched(() => uploadResume(signedIn, A_PDF))
 
     await vi.advanceTimersByTimeAsync(104_999)
     expect(upload.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
-    expect(upload.result).toBe('unavailable')
-  })
-
-  it('reports aborted, not loaded, for an answer that lands after the caller aborts', async () => {
-    const controller = new AbortController()
-    stubFetch(async () => {
-      controller.abort()
-      return answer(200, RECORDED)
-    })
-
-    await expect(uploadResume(TOKEN, A_PDF, controller.signal)).resolves.toBe('aborted')
+    expect(upload.result).toBe('unknown')
   })
 })
 
@@ -245,32 +207,21 @@ describe('removeResume', () => {
       return new Response(null, { status: 204 })
     })
 
-    await expect(removeResume(TOKEN)).resolves.toBe('removed')
+    await expect(removeResume(signedIn)).resolves.toBe('removed')
     expect(fetchMock).toHaveBeenCalledWith('/api/resume', expect.anything())
     expect(init?.method).toBe('DELETE')
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`)
   })
 
-  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
+  it.each(FAILURES)('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(removeResume(TOKEN)).resolves.toBe('unavailable')
+    await expect(removeResume(signedIn)).resolves.toBe('unknown')
   })
 
-  it('reports unavailable for a 200, which is not what a removal answers', async () => {
+  it('has no answer for a 200, which is not what a removal answers', async () => {
     stubFetch(async () => answer(200, NONE))
 
-    await expect(removeResume(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    const removal = watched(() => removeResume(TOKEN))
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(removal.result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(removal.result).toBe('unavailable')
+    await expect(removeResume(signedIn)).resolves.toBe('unknown')
   })
 })

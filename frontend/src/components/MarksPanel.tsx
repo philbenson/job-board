@@ -1,10 +1,11 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { changeUpdates, type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
+import { type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, readMarks } from '../api/marks.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
+import { failed, type GetToken, whyNot } from '../api/request.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
@@ -44,24 +45,27 @@ const UNDONE = 'Undone'
 const UNDONE_UNLISTED =
   'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
 
-type ChangeWords = { running: string; made: string; failed: string }
+type ChangeWords = { running: string; made: string; failed: string; unsure: string }
 
 const CHANGE_WORDS: Record<UpdateChange['do'], ChangeWords> = {
   add: {
     running: 'Saving…',
     made: 'Saved',
+    failed: 'Could not save that. Try again.',
     // Sent twice it is two updates, where the others can be sent again.
-    failed: 'Could not tell whether that was saved. Look at the updates before adding it again.',
+    unsure: 'Could not tell whether that was saved. Look at the updates before adding it again.',
   },
   correct: {
     running: 'Saving…',
     made: 'Saved',
     failed: 'Could not save that. Try again.',
+    unsure: 'Could not tell whether that was saved. Try again: it is safe to press twice.',
   },
   remove: {
     running: 'Removing…',
     made: 'Removed',
     failed: 'Could not remove that. Try again.',
+    unsure: 'Could not tell whether that was removed. Try again: it is safe to press twice.',
   },
 }
 
@@ -124,8 +128,8 @@ export function MarksPanel({
   const moreButton = useRef<HTMLButtonElement>(null)
   const refs: PageRefs = { heading, countLine, moreButton }
   const readPage = useCallback(
-    (token: string, offset: number, signal: AbortSignal) =>
-      readMarks(token, kind, offset, signal),
+    (getToken: GetToken, offset: number, signal: AbortSignal) =>
+      readMarks(getToken, kind, offset, signal),
     [kind],
   )
   // The mark the last undo failed for, and what to say of it.
@@ -139,7 +143,7 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failed, retry, more, refresh, changed, change, drop } = usePages(
+  const { shown, reading, failure, retry, more, refresh, changed, change, drop } = usePages(
     readPage,
     postingId,
     changes,
@@ -230,20 +234,18 @@ export function MarksPanel({
     setStatus(words.running)
     setNotUndone(null)
     writings.forget()
-    const outcome = await changing.ask((token, signal) =>
-      changeUpdates(token, id, wanted, signal),
-    )
+    const outcome = await changing.update(id, wanted)
     if (outcome === null) {
       return null
     }
-    if (outcome === 'unavailable') {
+    if (outcome === 'unknown') {
       setStatus('')
-      // It may have been made all the same, so what there is now is shown.
+      // It may have been made, so what there is now is shown.
       refresh()
-      return { problem: words.failed }
+      return { problem: words.unsure }
     }
-    if ('refused' in outcome) {
-      if (wanted.do === 'remove') {
+    if (failed(outcome)) {
+      if (typeof outcome === 'object' && wanted.do === 'remove') {
         // The job is no longer marked: it leaves the list, and the question
         // with it, so this is said in the line that stays.
         setStatus(outcome.refused)
@@ -254,7 +256,7 @@ export function MarksPanel({
       // What is shown may be what did not fit. It is left until the next read,
       // which could take away the form that holds what was typed.
       changed()
-      return { problem: outcome.refused }
+      return { problem: whyNot(outcome, words.failed) }
     }
     // Shown before this resolves, for what asked to find its place for focus.
     flushSync(() => {
@@ -267,8 +269,9 @@ export function MarksPanel({
   }
 
   let problem = ''
-  if (failed === 'list') {
-    problem = `Could not ${shown === null ? 'load' : 'refresh'} ${words.jobs}.`
+  if (failure?.of === 'list') {
+    const act = shown === null ? 'load' : 'refresh'
+    problem = whyNot(failure.why, `Could not ${act} ${words.jobs}.`)
   }
 
   return (
@@ -280,7 +283,7 @@ export function MarksPanel({
         {reading === null ? joined(status, writings.said) : `Loading ${words.jobs}…`}
       </p>
       <p role="alert">{joined(problem, writings.problem)}</p>
-      {(failed === 'list' || reading === 'retry') && (
+      {(failure?.of === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={retry}>
           Retry <span className="visually-hidden">{words.jobs}</span>
         </button>
@@ -316,7 +319,9 @@ export function MarksPanel({
             <p ref={countLine} tabIndex={-1}>
               Showing {shown.items.length} of {shown.total}.
             </p>
-            {failed === 'more' && <p role="alert">Could not load more. Try again.</p>}
+            {failure?.of === 'more' && (
+              <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
+            )}
             {shown.items.length < shown.total && (
               <button
                 ref={moreButton}

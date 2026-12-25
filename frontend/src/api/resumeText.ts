@@ -1,4 +1,5 @@
-import { askWithin } from './askWithin.ts'
+import { firstProblem } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type ReadOperation = paths['/resume/text']['get']
@@ -28,113 +29,87 @@ export type ResumeText = {
   checkedAt: Date | null
 }
 
-/** The backend refused the text, with the first rule it broke, quoting none of it. */
-export type TextRefused = { kind: 'refused'; message: string }
-
 /** The person has no resume, so there is no text to read or save. */
 export type NoResume = 'no resume'
 
 /** A newer file replaced the one this text was read from. */
 export type Replaced = 'replaced'
 
-type Failure = NoResume | 'unavailable' | 'aborted'
+export type TextRead = { resumeText: ResumeText } | NoResume
 
-export type TextRead = { kind: 'loaded'; resumeText: ResumeText } | Failure
-export type TextSave = { kind: 'saved'; resumeText: ResumeText } | TextRefused | Replaced | Failure
+/** Refused, it comes with the first rule the text broke, quoting none of it. */
+export type TextSave = { resumeText: ResumeText } | Refused | Replaced | NoResume
 
 // The backend's cap, MAX_RESUME_TEXT_LENGTH in resumes/text_rules.py, on a tailored
 // resume too, which refuses past it.
 export const MAX_RESUME_TEXT_LENGTH = 15_000
 
-// Both routes read or write one row, as the profile's do.
-export const RESUME_TEXT_TIMEOUT_MS = 5_000
-
 const STATES: readonly ReadState[] = ['found', 'cut', 'none_found', 'failed', null]
 
 /**
  * Reads the text the upload read from the signed-in person's resume, and
- * their check of it. Resolves to it only for a 200 of the contract's shape;
- * to "no resume" for a 404; to "unavailable" for any other answer, a failed
- * request or no answer within RESUME_TEXT_TIMEOUT_MS; and to "aborted" for the
- * caller's abort. Never rejects.
+ * their check of it.
  */
-export function fetchResumeText(token: string, signal?: AbortSignal): Promise<TextRead> {
-  return askWithin(RESUME_TEXT_TIMEOUT_MS, signal, async (requestSignal) => {
-    try {
-      const response = await fetch('/api/resume/text', {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: requestSignal,
-      })
-      const refused = refusalOf(response)
-      if (refused !== null) {
-        return refused
+export function fetchResumeText(
+  getToken: GetToken,
+  signal?: AbortSignal,
+): Promise<Outcome<TextRead>> {
+  return request<TextRead>({
+    getToken,
+    path: '/resume/text',
+    signal,
+    read: (status, body) => {
+      if (status === 404) {
+        return 'no resume'
       }
-      const resumeText = await resumeTextFrom(response)
-      return resumeText === 'unavailable' ? resumeText : { kind: 'loaded', resumeText }
-    } catch {
-      return 'unavailable'
-    }
+      const resumeText = status === 200 ? resumeTextFrom(body) : null
+      return resumeText && { resumeText }
+    },
   })
 }
 
 /**
  * Saves `text` as the person's checked text for the upload made at
- * `uploadedAt`, the string fetchResumeText gave. Resolves to the text as the
- * backend kept it for a 200; to "replaced" for a 409, when a newer file came
- * since; to the first rule the text broke for a 422; and like fetchResumeText
- * otherwise. Never rejects.
+ * `uploadedAt`, the string fetchResumeText gave; "replaced" when a newer file
+ * came since. The text comes back as the backend kept it.
  */
 export function saveResumeText(
-  token: string,
+  getToken: GetToken,
   text: string,
   uploadedAt: string,
   signal?: AbortSignal,
-): Promise<TextSave> {
-  const body: CheckedTextBody = { text, uploaded_at: uploadedAt }
-  return askWithin(RESUME_TEXT_TIMEOUT_MS, signal, async (requestSignal) => {
-    try {
-      const response = await fetch('/api/resume/text', {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: requestSignal,
-      })
-      if (response.status === 409) {
-        return 'replaced'
+): Promise<Outcome<TextSave>> {
+  return request<TextSave>({
+    getToken,
+    path: '/resume/text',
+    method: 'PUT',
+    json: { text, uploaded_at: uploadedAt } satisfies CheckedTextBody,
+    signal,
+    read: (status, body) => {
+      switch (status) {
+        case 200: {
+          const resumeText = resumeTextFrom(body)
+          // A save always leaves text behind.
+          return resumeText === null || resumeText.text === null ? null : { resumeText }
+        }
+        case 404:
+          return 'no resume'
+        case 409:
+          return 'replaced'
+        case 422: {
+          const problem = firstProblem(body)
+          return problem && { refused: problem.says }
+        }
+        default:
+          return null
       }
-      if (response.status === 422) {
-        return refusedFrom(await response.json())
-      }
-      const refused = refusalOf(response)
-      if (refused !== null) {
-        return refused
-      }
-      const resumeText = await resumeTextFrom(response)
-      // A save always leaves text behind.
-      return resumeText === 'unavailable' || resumeText.text === null
-        ? 'unavailable'
-        : { kind: 'saved', resumeText }
-    } catch {
-      return 'unavailable'
-    }
+    },
   })
 }
 
-// The answers both routes give alike, or null for one to read further.
-function refusalOf(response: Response): NoResume | 'unavailable' | null {
-  if (response.status === 404) {
-    return 'no resume'
-  }
-  return response.status === 200 ? null : 'unavailable'
-}
-
-async function resumeTextFrom(response: Response): Promise<ResumeText | 'unavailable'> {
-  const body: unknown = await response.json()
+function resumeTextFrom(body: unknown): ResumeText | null {
   if (typeof body !== 'object' || body === null) {
-    return 'unavailable'
+    return null
   }
   // Every field may be missing or of any type until checked; naming the field
   // through the body's type ties it to the backend's name for it.
@@ -150,28 +125,14 @@ async function resumeTextFrom(response: Response): Promise<ResumeText | 'unavail
     !STATES.includes(state as ReadState) ||
     (text !== null && typeof text !== 'string')
   ) {
-    return 'unavailable'
+    return null
   }
   let checkedAt: Date | null = null
   if (checked !== null) {
     checkedAt = typeof checked === 'string' ? new Date(checked) : new Date(Number.NaN)
     if (Number.isNaN(checkedAt.getTime())) {
-      return 'unavailable'
+      return null
     }
   }
   return { uploadedAt, state: state as ReadState, text, checkedAt }
-}
-
-function refusedFrom(body: unknown): TextRefused | 'unavailable' {
-  if (typeof body !== 'object' || body === null) {
-    return 'unavailable'
-  }
-  const { detail } = body as Partial<Record<keyof TextRefusalBody, unknown>>
-  const first: unknown = Array.isArray(detail) ? detail[0] : undefined
-  if (typeof first !== 'object' || first === null) {
-    return 'unavailable'
-  }
-  type Problem = TextRefusalBody['detail'][number]
-  const { msg } = first as Partial<Record<keyof Problem, unknown>>
-  return typeof msg === 'string' && msg !== '' ? { kind: 'refused', message: msg } : 'unavailable'
 }

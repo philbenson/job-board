@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { fetchHealth, type ServiceHealth } from '../api/health.ts'
+import { fetchHealth } from '../api/health.ts'
+import { whenVisible } from './whenVisible.ts'
 
-type Shown = ServiceHealth | 'checking'
+type Shown = 'checking' | 'ok' | 'unavailable'
 
 const MESSAGES: Record<Shown, string> = {
   checking: 'Checking the service…',
@@ -28,24 +29,18 @@ export function ServiceStatus() {
         // remount keeps this component and its state, so showing that answer
         // would replace the live check's.
         if (health !== 'aborted') {
-          setShown(health)
+          setShown(health === 'ok' ? 'ok' : 'unavailable')
         }
       })
     }
 
-    // A page left open in a background tab would otherwise go on saying the
-    // service is up long after it stopped.
-    function checkWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        setShown('checking')
-        check()
-      }
-    }
-
     check()
-    document.addEventListener('visibilitychange', checkWhenVisible)
+    const stop = whenVisible(() => {
+      setShown('checking')
+      check()
+    })
     return () => {
-      document.removeEventListener('visibilitychange', checkWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [])

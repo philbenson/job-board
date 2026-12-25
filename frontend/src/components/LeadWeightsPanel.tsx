@@ -3,20 +3,17 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 
 import {
   fetchLeadWeights,
   type LeadWeightsBody,
-  type LeadWeightsRead,
-  type LeadWeightsSave,
   type Part,
   saveLeadWeights,
   type Weights,
+  type WeightsRefused,
 } from '../api/leadWeights.ts'
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, whyNot } from '../api/request.ts'
+import { isLost, lookedUp } from './lostSave.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
-
-// One limit for each exchange, Clerk's session token included, so a token
-// that never comes is no reply too.
-const EXCHANGE_TIMEOUT_MS = 5_000
+import { whenVisible } from './whenVisible.ts'
 
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
@@ -63,7 +60,8 @@ type Busy = 'loading' | 'retrying' | 'saving' | null
  * and never while a weight on the page is unsaved or a save is out: an edit or
  * a save abandons such a read, so no answer replaces an edit or undoes a save.
  *
- * A failed or refused save keeps what was typed. "Use the defaults" only fills
+ * A failed or refused save keeps what was typed, and one that had no answer is
+ * looked up before anything is said of it. "Use the defaults" only fills
  * the inputs in: the leads keep their order until Save. `onSaved` is called
  * after each save, for the page to have the leads read again.
  *
@@ -112,20 +110,14 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      fetchLeadWeights,
-      'unavailable',
-    ).then((read: LeadWeightsRead) => {
+    void fetchLeadWeights(getToken, controller.signal).then((read) => {
       if (read === 'aborted') {
         return
       }
       setBusy(null)
-      if (read === 'unavailable') {
+      if (failed(read)) {
         setStatus('')
-        setProblem(NOT_LOADED)
+        setProblem(whyNot(read, NOT_LOADED))
         return
       }
       show(read)
@@ -141,29 +133,19 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     }
     let controller: AbortController | null = null
 
-    function readWhenVisible(): void {
-      if (document.visibilityState !== 'visible') {
-        return
-      }
+    const stop = whenVisible(() => {
       controller?.abort()
       controller = new AbortController()
-      void withToken(
-        getToken,
-        EXCHANGE_TIMEOUT_MS,
-        controller.signal,
-        fetchLeadWeights,
-        'unavailable',
-      ).then((read: LeadWeightsRead) => {
+      void fetchLeadWeights(getToken, controller.signal).then((read) => {
         // Nobody asked for this read, so one that fails changes nothing.
-        if (read !== 'aborted' && read !== 'unavailable') {
+        if (read !== 'aborted' && !failed(read)) {
           show(read)
         }
       })
-    }
+    })
 
-    document.addEventListener('visibilitychange', readWhenVisible)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [getToken, held, unsaved, show])
@@ -200,20 +182,28 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setBusy('saving')
     setStatus(SAVING)
     setProblem('')
-    const outcome: LeadWeightsSave = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => saveLeadWeights(token, weights, requestSignal),
-      'unavailable',
-    )
+    const sent = await saveLeadWeights(getToken, weights, signal)
+    const outcome =
+      sent === 'unknown'
+        ? await lookedUp(
+            fetchLeadWeights(getToken, signal),
+            (now) => sameWeights(now.weights, weights),
+            (now) => stored !== null && sameWeights(now.weights, stored),
+            NOT_SAVED,
+          )
+        : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable' || outcome.kind === 'refused') {
+    if (isLost(outcome)) {
       setStatus('')
-      setProblem(outcome === 'unavailable' ? NOT_SAVED : refusal(outcome))
+      setProblem(outcome.lost)
+      return
+    }
+    if (failed(outcome)) {
+      setStatus('')
+      setProblem(typeof outcome === 'object' ? refusal(outcome) : whyNot(outcome, NOT_SAVED))
       return
     }
     show(outcome)
@@ -303,7 +293,11 @@ function shareWords(typed: Typed, part: Part): string {
   return total === 0 ? '' : `About ${Math.round((100 * weights[part]) / total)}% of the total.`
 }
 
-function refusal({ message, part }: { message: string; part: Part | null }): string {
+function refusal({ refused, part }: WeightsRefused): string {
   const about = PARTS.find((known) => known.part === part)
-  return about === undefined ? message : `${message}: ${about.label}`
+  return about === undefined ? refused : `${refused}: ${about.label}`
+}
+
+function sameWeights(one: Weights, other: Weights): boolean {
+  return PARTS.every(({ part }) => one[part] === other[part])
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { whenVisible } from './whenVisible.ts'
 
 // How long after a read answers the next one goes, while something runs.
 const POLL_INTERVAL_MS = 2_000
@@ -32,7 +33,6 @@ export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise
 
     function readNow(): void {
       clearTimeout(timer)
-      timer = undefined
       controller?.abort()
       controller = new AbortController()
       const { signal } = controller
@@ -44,24 +44,17 @@ export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise
     }
 
     function readLater(): void {
-      if (document.visibilityState === 'visible') {
-        timer = setTimeout(readNow, POLL_INTERVAL_MS)
-      }
-    }
-
-    function readWhenVisible(): void {
-      if (document.visibilityState === 'visible') {
-        readNow()
-      } else {
-        clearTimeout(timer)
-        timer = undefined
-      }
+      timer = setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          readNow()
+        }
+      }, POLL_INTERVAL_MS)
     }
 
     readLater()
-    document.addEventListener('visibilitychange', readWhenVisible)
+    const stop = whenVisible(readNow)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       clearTimeout(timer)
       controller?.abort()
     }

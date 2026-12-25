@@ -33,6 +33,8 @@ const NONE_YET = 'No target titles yet'
 const AT_MOST_TWENTY = 'You can list at most 20 target titles'
 const SAVED = 'Saved'
 const SAVING = 'Saving…'
+const SAVE_UNSURE =
+  'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_SAVED = 'Could not save your target titles; your changes are still here'
 
 // The profile route answers with `stored` titles and no other section; the
@@ -120,17 +122,19 @@ describe('ProfilePanel', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('says the profile could not load when Clerk has no token, asking the service nothing', async () => {
+  it('says to sign in when Clerk has no token, asking the service nothing', async () => {
     clerk.getToken.mockResolvedValue(null)
     const fetchMock = service(['Designer'])
 
     render(<ProfilePanel />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_LOADED)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The service did not accept your sign-in. Sign in again.',
+    )
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('says a save failed when Clerk has no token, sending nothing and keeping the list', async () => {
+  it('says to sign in when Clerk has no token for a save, sending nothing and keeping the list', async () => {
     const fetchMock = service(['Designer'])
     render(<ProfilePanel />)
     await loaded()
@@ -139,7 +143,7 @@ describe('ProfilePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Designer' }))
     await userEvent.click(titlesPart().getByRole('button', { name: 'Save target titles' }))
 
-    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(await screen.findByText('The service did not accept your sign-in. Sign in again.')).toBeInTheDocument()
     expect(screen.getByText(NONE_YET)).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -1123,7 +1127,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
       )
 
     it.each([
-      ['failed', failed, NOT_SAVED],
+      ['cannot be told of', failed, SAVE_UNSURE],
       ['was refused', refused, 'A target title cannot contain control characters: Writer'],
     ])('says both that a save %s and that the section was saved elsewhere while it was out', async (_, answered, said) => {
       await saveAcrossARead(['Analyst'], answered())
@@ -1151,6 +1155,89 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
       expect(lines('Target titles')).toEqual(['', SAVED])
       expect(shownTitles()).toEqual(['Designer', 'Writer'])
+    })
+
+    describe('after a save that had no answer', () => {
+      const LOST = () => Promise.reject(new TypeError('Failed to fetch'))
+
+      // Adds Writer to Designer and saves it, no answer coming back, with the
+      // profile's reads answering in turn: the first load, the look after the
+      // save, and those on return.
+      async function saveLost(...replies: Array<() => Promise<Response>>) {
+        let count = 0
+        stubProfileService(
+          () => {
+            count += 1
+            return (replies[Math.min(count, replies.length) - 1] as () => Promise<Response>)()
+          },
+          { '/profile/target-titles': LOST },
+        )
+        const user = userEvent.setup()
+        render(<ProfilePanel />)
+        await loaded()
+        await addTitle(user, 'Writer')
+        await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
+        await vi.waitFor(() => {
+          expect(lines('Target titles')[1]).not.toBe(SAVING)
+        })
+        return { user, count: () => count }
+      }
+
+      const holding = (...titles: string[]) => () => answer(200, profileWith(titles))
+
+      it('says it was saved when the section read is what was sent', async () => {
+        await saveLost(holding('Designer'), holding('Designer', 'Writer'))
+
+        expect(lines('Target titles')).toEqual(['', SAVED])
+        await showPage('visible')
+        expect(lines('Target titles')).toEqual(['', SAVED])
+        expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      })
+
+      it('says it was not saved when the section is as it was', async () => {
+        const read = await saveLost(holding('Designer'))
+
+        expect(read.count()).toBe(2)
+        expect(lines('Target titles')).toEqual(['', NOT_SAVED])
+        expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      })
+
+      it('says it cannot tell when the read fails too, and that it was saved once one on return brings it', async () => {
+        await saveLost(holding('Designer'), down, holding('Designer', 'Writer'))
+        expect(lines('Target titles')).toEqual(['', SAVE_UNSURE])
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual(['', SAVED])
+        expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      })
+
+      it('does not call it somebody else’s under an edit made since', async () => {
+        const { user } = await saveLost(
+          holding('Designer'),
+          down,
+          holding('Designer', 'Writer'),
+          holding('Analyst'),
+        )
+        await addTitle(user, 'Editor')
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual(['', ''])
+        expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
+        // The edit is still unsaved, so what somebody else saves next is said.
+        await showPage('visible')
+        expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+      })
+
+      it('still says that a section holding other words was saved elsewhere', async () => {
+        await saveLost(holding('Designer'), down, holding('Designer', 'writer'))
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual([KEPT_YOURS, SAVE_UNSURE])
+        expect(shownTitles()).toEqual(['Designer', 'Writer'])
+      })
     })
 
     it('shows a first profile that could not be read once a read on return brings it', async () => {

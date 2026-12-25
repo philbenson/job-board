@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { markWith } from '../test/markAnswers.ts'
 import { readStanding } from './standing.ts'
-
-const TOKEN = 'header.payload.signature'
 
 function reply(answer: () => Promise<Response>) {
   const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
@@ -27,27 +26,24 @@ afterEach(() => {
 describe('readStanding', () => {
   it('asks for one lead, and gives its mark and its star', async () => {
     const fetchMock = reply(json(200, { mark: MARK, starred: true }))
-    const asked = signal()
 
-    expect(await readStanding(TOKEN, 7, asked)).toEqual({ mark: MARK, starred: true })
-    expect(fetchMock.mock.calls).toEqual([
-      [
-        '/api/leads/7/standing',
-        { headers: { Authorization: `Bearer ${TOKEN}` }, signal: asked },
-      ],
-    ])
+    expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: MARK, starred: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe('/api/leads/7/standing')
+    expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
   })
 
   it('gives a lead with no mark and no star', async () => {
     reply(json(200, { mark: null, starred: false }))
 
-    expect(await readStanding(TOKEN, 7, signal())).toEqual({ mark: null, starred: false })
+    expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: null, starred: false })
   })
 
   it('takes a posting that is no lead of theirs as one with nothing on it', async () => {
     reply(json(404, { detail: 'no such lead' }))
 
-    expect(await readStanding(TOKEN, 7, signal())).toEqual({ mark: null, starred: false })
+    expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: null, starred: false })
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -58,9 +54,9 @@ describe('readStanding', () => {
     ['a failure with the right body', json(500, { mark: null, starred: false })],
     ['a body that is not JSON', () => Promise.resolve(new Response('<html>'))],
     ['no connection', () => Promise.reject(new TypeError('no connection'))],
-  ])('is unavailable on %s', async (_name, answer) => {
+  ])('has no answer for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await readStanding(TOKEN, 7, signal())).toBe('unavailable')
+    expect(await readStanding(signedIn, 7, signal())).toBe('not-sent')
   })
 })

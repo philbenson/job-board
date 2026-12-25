@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
-import type { MeBody, RefusedBody } from './api/me.ts'
+import type { MeBody } from './api/me.ts'
 
 // Clerk replaced by a stand-in whose sign-in state each test sets, so no test
 // reaches Clerk's servers.
@@ -68,12 +68,12 @@ function serviceAnswersMe(
 }
 
 const PERSON = { id: 7 } satisfies MeBody
-const REFUSAL = { detail: 'sign-in required' } satisfies RefusedBody
+const REFUSAL = { detail: 'sign-in required' }
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
-  body: MeBody | RefusedBody,
+  body: MeBody | typeof REFUSAL,
 ): Promise<Response> {
   return answerText(status, JSON.stringify(body))
 }

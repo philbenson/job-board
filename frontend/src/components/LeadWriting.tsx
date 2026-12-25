@@ -7,7 +7,6 @@ import { focusHere } from './focusHere.ts'
 import { isSentOnYourKey } from './providerWords.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { timeOf } from './timeOf.ts'
-import { LOST_TOUCH } from './usePoll.ts'
 import {
   type Held,
   type Left,
@@ -348,7 +347,7 @@ function statusOf({ of, doing, lostTouch, said }: Held<Standing>, noun: string):
     return doingText(doing, noun)
   }
   if (of?.running === true) {
-    return lostTouch ? LOST_TOUCH : `Writing your ${noun}…`
+    return lostTouch || `Writing your ${noun}…`
   }
   return said === null ? '' : saidText(said, noun)
 }

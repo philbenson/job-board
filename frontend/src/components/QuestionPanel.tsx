@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
@@ -9,12 +9,9 @@ import {
   fetchQuestions,
   type LastQuestion,
   type NamedLead,
-  type QuestionAsked,
   type QuestionsBody,
-  type QuestionsRead,
-  QUESTIONS_TIMEOUT_MS,
 } from '../api/questions.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
 import { isSentOnYourKey } from './providerWords.ts'
@@ -76,13 +73,13 @@ export function QuestionPanel({
 }) {
   const { getToken } = useAuth()
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
-  // The first read, until it answers or a question takes its place.
-  const [first, setFirst] = useState<'out' | 'failed' | 'over'>('out')
+  // The first read, or why it failed, until a read answers or a question takes its place.
+  const [first, setFirst] = useState<'out' | 'over' | NoAnswer>('out')
   const [asking, setAsking] = useState(false)
   // Whether the poll watched the last question be answered.
   const [answered, setAnswered] = useState(false)
-  // Whether the newest read of a question being answered failed.
-  const [lostTouch, setLostTouch] = useState(false)
+  // What to say while the newest read of a question being answered has failed.
+  const [lostTouch, setLostTouch] = useState('')
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
@@ -95,16 +92,10 @@ export function QuestionPanel({
   // A read outside the poll; a newer one, or a question, aborts it.
   const readOnce = useRef<AbortController | null>(null)
 
-  const read = useCallback(
-    (signal: AbortSignal): Promise<QuestionsRead> =>
-      withToken(getToken, QUESTIONS_TIMEOUT_MS, signal, fetchQuestions, 'unavailable'),
-    [getToken],
-  )
-
   function show(now: QuestionsBody): void {
     setQuestions(now)
     setFirst('over')
-    setLostTouch(false)
+    setLostTouch('')
   }
 
   /**
@@ -129,12 +120,12 @@ export function QuestionPanel({
   const readAgain = (): void => {
     readOnce.current?.abort()
     readOnce.current = new AbortController()
-    void read(readOnce.current.signal).then((got) => {
+    void fetchQuestions(getToken, readOnce.current.signal).then((got) => {
       if (got === 'aborted') {
         return
       }
-      if (got === 'unavailable') {
-        setFirst((was) => (was === 'out' ? 'failed' : was))
+      if (failed(got)) {
+        setFirst((was) => (was === 'out' ? got : was))
       } else {
         show(got.questions)
       }
@@ -162,12 +153,12 @@ export function QuestionPanel({
   const running = last?.running === true
 
   usePoll(running, async (signal) => {
-    const got = await read(signal)
+    const got = await fetchQuestions(getToken, signal)
     if (got === 'aborted') {
       return
     }
-    if (got === 'unavailable') {
-      setLostTouch(true)
+    if (failed(got)) {
+      setLostTouch(whyNot(got, LOST_TOUCH))
       return
     }
     show(got.questions)
@@ -186,32 +177,24 @@ export function QuestionPanel({
     setAsking(true)
     setAnswered(false)
     setProblem('')
-    const outcome: QuestionAsked = await withToken(
-      getToken,
-      QUESTIONS_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) =>
-        askQuestion(token, text, about?.posting_id ?? null, requestSignal),
-      'unavailable',
-    )
-    const now = outcome === 'unavailable' ? await read(signal) : outcome
+    const outcome = await askQuestion(getToken, text, about?.posting_id ?? null, signal)
+    const now = outcome === 'unknown' ? await fetchQuestions(getToken, signal) : outcome
     if (now === 'aborted') {
       return
     }
     setAsking(false)
-    if (now === 'unavailable') {
-      setFirst('over')
-      setProblem(NOT_KNOWN)
-      return
-    }
-    if (now.kind === 'refused') {
-      setProblem(now.message)
-      readAgain()
+    if (failed(now)) {
+      if (typeof now === 'object') {
+        readAgain()
+      } else {
+        setFirst('over')
+      }
+      setProblem(outcome === 'unknown' ? NOT_KNOWN : whyNot(now, NOT_ASKED))
       return
     }
     show(now.questions)
     const taken = now.questions.last
-    if (taken === null || (outcome === 'unavailable' && !wasAsked(text, taken, questions))) {
+    if (taken === null || (outcome === 'unknown' && !wasAsked(text, taken, questions))) {
       setProblem(NOT_ASKED)
       return
     }
@@ -226,7 +209,7 @@ export function QuestionPanel({
   if (asking) {
     statusLine = ASKING
   } else if (running) {
-    statusLine = lostTouch ? LOST_TOUCH : READING_LEADS
+    statusLine = lostTouch || READING_LEADS
   } else if (first === 'out') {
     statusLine = LOADING
   } else if (answered) {
@@ -234,8 +217,8 @@ export function QuestionPanel({
   }
 
   let alertLine = problem
-  if (alertLine === '' && first === 'failed') {
-    alertLine = NOT_LOADED
+  if (alertLine === '' && first !== 'out' && first !== 'over') {
+    alertLine = whyNot(first, NOT_LOADED)
   } else if (alertLine === '' && last?.answer === null && !running && !asking) {
     // Not while the next is being sent, or it would be heard as that one's failure.
     // The backend names why; without that, the fault is its own.

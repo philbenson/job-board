@@ -1,23 +1,19 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useState, type Ref } from 'react'
-import { fetchMe, type MeAnswer, type MeCheck } from '../api/me.ts'
-import { withToken } from '../api/withToken.ts'
+import { fetchMe } from '../api/me.ts'
+import type { NoAnswer } from '../api/request.ts'
 
-type Shown = MeAnswer | 'checking'
+type Shown = 'checking' | 'recognised' | NoAnswer
+
+const NOT_CONFIRMED = 'Could not confirm your sign-in with the service'
 
 const MESSAGES: Record<Shown, string> = {
   checking: 'Confirming your sign-in with the service…',
   recognised: 'Signed in',
-  refused: 'The service did not accept your sign-in',
-  unavailable: 'Could not confirm your sign-in with the service',
+  'signed-out': 'The service did not accept your sign-in',
+  'not-sent': NOT_CONFIRMED,
+  unknown: NOT_CONFIRMED,
 }
-
-type GetToken = ReturnType<typeof useAuth>['getToken']
-
-// One limit for the whole confirmation, Clerk's session token included, so a
-// token that never comes is no reply too. The me request's own limit is as
-// long and starts later, so this one is always the one that gives up.
-const CONFIRM_TIMEOUT_MS = 5_000
 
 /**
  * Sends the signed-in person's session token to the backend once on mount and
@@ -31,7 +27,7 @@ export function AccountPanel({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    void confirmSignIn(getToken, controller.signal).then((me) => {
+    void fetchMe(getToken, controller.signal).then((me) => {
       // An aborted check belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
       if (me !== 'aborted') {
@@ -48,12 +44,4 @@ export function AccountPanel({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
       {MESSAGES[shown]}
     </p>
   )
-}
-
-function confirmSignIn(
-  getToken: GetToken,
-  signal: AbortSignal,
-): Promise<MeCheck> {
-  // Clerk having no session token to give leaves nothing to recognise.
-  return withToken(getToken, CONFIRM_TIMEOUT_MS, signal, fetchMe, 'refused')
 }
