@@ -15,26 +15,40 @@ WORKFLOWS = REPOSITORY / ".github" / "workflows"
 SHAPE_THE_IMAGE = {"Dockerfile", ".dockerignore"}
 # These two only the image's own check uses.
 ONLY_THE_CHECK = {"backend/tests/pdf_files.py", ".github/workflows/image.yml"}
+# All that .dockerignore keeps out: everything at first, then these wherever they are.
+KEPT_OUT = ["*", "**/.env", "**/.env.*", "**/__pycache__/", "**/.DS_Store"]
 
 
 def let_into_the_image() -> set[str]:
     """The paths ``.dockerignore`` lets in, a folder written as ``folder/**``."""
     lines = (REPOSITORY / ".dockerignore").read_text().splitlines()
-    named = [line.removeprefix("!") for line in lines if line.startswith("!")]
+    rules = [line for line in lines if line.strip() and not line.startswith("#")]
+    # Any other could take back part of what a line above it lets in.
+    assert [rule for rule in rules if not rule.startswith("!")] == KEPT_OUT
+    named = [rule.removeprefix("!") for rule in rules if rule.startswith("!")]
     return {f"{path}**" if path.endswith("/") else path for path in named}
 
 
 def paths_listed_in(file: Path) -> list[str]:
     """The entries of the one ``paths:`` list of a YAML file, without its comments."""
-    lists = re.findall(r"^ *paths:\n((?: *(?:- |#).*\n)+)", file.read_text(), re.MULTILINE)
+    lists = re.findall(r"^ *paths:\n((?: *(?:[-#].*)?\n)+)", file.read_text(), re.MULTILINE)
     assert len(lists) == 1, f"{file.name} should hold one list of paths"
-    return re.findall(r'^ *- "?([^"\n]+)"?$', lists[0], re.MULTILINE)
+    lines = [line.strip() for line in lists[0].splitlines()]
+    entries = []
+    for line in lines:
+        if line.startswith("-"):
+            entry = re.fullmatch(r"""- (?:"([^"]+)"|([^\s"'#]+))(?: +#.*)?""", line)
+            assert entry, f"{file.name}: this test cannot read the entry {line}"
+            entries.append(entry[1] or entry[2])
+    return entries
 
 
 def test_render_deploys_a_commit_that_changes_what_the_image_is_made_of() -> None:
     listed = paths_listed_in(REPOSITORY / "render.yaml")
 
     assert sorted(listed) == sorted(let_into_the_image() | SHAPE_THE_IMAGE)
+    # Render leaves out a path named there even where the list above names it too.
+    assert "ignoredPaths" not in (REPOSITORY / "render.yaml").read_text()
 
 
 def test_the_image_is_checked_when_what_it_is_made_of_changes() -> None:
