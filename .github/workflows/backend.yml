@@ -11,6 +11,8 @@ on:
       - "render.yaml"
       # Another reads how many hours this page says the daily limit counts over.
       - "frontend/src/components/ModelKeyPanel.tsx"
+      # Another reads how long this file waits for the answer about one lead.
+      - "frontend/src/components/useMarking.ts"
       - ".github/workflows/backend.yml"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
