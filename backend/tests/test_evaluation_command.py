@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 
+import langgraph.types
 import pytest
 from canned_anthropic import canned_anthropic, error, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
@@ -479,6 +480,19 @@ def test_a_langsmith_profile_on_this_computer_chooses_no_workspace(
     assert code == EXIT_FINISHED
     assert langsmith.received
     assert not any("x-tenant-id" in each.headers for each in langsmith.received)
+
+
+def test_a_traceback_keeps_its_files_names_and_none_of_this_computers_folders(
+    langsmith: CannedLangSmith,
+) -> None:
+    run(replies=good_run())
+    # LangGraph raises an error to wait for each answer, so every interview has some.
+    errors = [each["error"] for each in langsmith.runs.values() if each.get("error")]
+    assert errors
+    assert all('File "graph.py", line ' in each for each in errors)
+    sent = langsmith.everything_sent()
+    for folder in (Path.home(), Path(__file__).parents[1], Path(langgraph.types.__file__).parent):
+        assert str(folder) not in sent
 
 
 def test_the_interviewers_own_steps_are_traced_under_each_person(

@@ -55,7 +55,7 @@ It cannot say how well a question was asked. Only a first interview is measured,
 GIT_DIR=/dev/null uv run python -m job_board.evaluation
 ```
 
-The variables that make its library leave out some traces or hide their words, such as `LANGSMITH_TRACING_SAMPLING_RATE` and `LANGSMITH_HIDE_INPUTS`, change nothing here: every trace is sent whole. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
+The variables that make its library leave out some traces or hide their words, such as `LANGSMITH_TRACING_SAMPLING_RATE` and `LANGSMITH_HIDE_INPUTS`, change nothing here: every trace is sent whole, but for the folders of this computer, which are taken out of the traceback of a failed step. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
 A run kept in LangSmith refuses to start under a variable that would send a trace, or part of one, anywhere else. Each is refused under the older prefix `LANGCHAIN_` too:
 

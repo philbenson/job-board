@@ -12,7 +12,9 @@ these to redirect.
 
 import logging
 import os
+import re
 from collections.abc import Callable, Mapping
+from typing import Any
 
 from langsmith import Client
 
@@ -29,6 +31,7 @@ _SENT_ELSEWHERE = {
     "FAILED_TRACES_DIR": "keeps in files the traces that LangSmith does not take",
     "TEST_CACHE": "keeps in files what LangSmith is sent",
 }
+_FOLDER_IN_TRACEBACK = re.compile(r'\bFile "[^"\n]*[/\\]')
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +45,18 @@ def refused_langsmith_settings(environment: Mapping[str, str] = os.environ) -> l
                 log.error("refusing to start: %s %s; unset it", variable, why)
                 refused.append(variable)
     return refused
+
+
+def _without_folders(part: dict[str, Any]) -> dict[str, Any]:
+    """Takes the folders of this computer, and so its user's name, out of a traceback.
+
+    The library passes each run's inputs, outputs and metadata here too, and its
+    error as ``{"error": <text>}``. A path in an error's own message stays.
+    """
+    error = part.get("error")
+    if not isinstance(error, str):
+        return part
+    return {**part, "error": _FOLDER_IN_TRACEBACK.sub('File "', error)}
 
 
 def langsmith_client(
@@ -63,4 +78,5 @@ def langsmith_client(
         hide_inputs=False,
         hide_outputs=False,
         hide_metadata=False,
+        anonymizer=_without_folders,
     )
