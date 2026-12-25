@@ -38,7 +38,7 @@ One run makes at most 360 requests: three people, each with up to 60 replies of 
 - missing;
 - a guess, at something the person never said.
 
-Beside those it counts early guesses. An early guess is a field that the interviewer filled before the person had said it, and that the person gave later; it keeps its mark all the same. The marks got so far are printed whatever ends the run. A person with no marks, because their interview broke or was never reached, is named under the table, and the overall line leaves them out.
+Beside those it counts early guesses. An early guess is a field that the interviewer filled before the person had said it, and that the person gave later; it keeps its mark all the same. The marks got so far are printed whatever ends the run. Once the key itself is refused, or its account has no credit left, nobody else is interviewed. A person with no marks, because their interview broke or was never reached, is named under the table, and the overall line leaves them out.
 
 **What a mark is worth.** A mark is approximate, in two ways:
 

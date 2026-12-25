@@ -12,8 +12,9 @@ nothing and traces nothing. Tracing is turned on in code for the interviews
 alone, so the settings that trace a whole process are refused here too.
 
 A person is interviewed at most once a run, however often the data set holds
-them, and an interview that breaks leaves the next person's to go on. The marks
-got so far are printed whatever ends the run, Ctrl-C included.
+them, and an interview that breaks leaves the next person's to go on. Once the
+key itself fails, nobody else is interviewed. The marks got so far are printed
+whatever ends the run, Ctrl-C included.
 
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
@@ -134,6 +135,10 @@ class _Opening:
     chooser: AbstractAsyncContextManager[Chooser]
 
 
+class _KeyFailed(Exception):
+    """The key failed earlier in the run, so another request on it would be refused too."""
+
+
 async def _interview_everyone(
     database_url: str,
     opening: _Opening,
@@ -142,10 +147,12 @@ async def _interview_everyone(
 ) -> bool:
     """Interviews each person, adding their marks to ``cases``; True when an interview failed.
 
-    One that breaks, for a reason no interview is meant to end for, adds none.
+    One that breaks, for a reason no interview is meant to end for, adds none,
+    and neither does anybody left when the key itself fails.
     """
     people = {person.slug: person for person in PEOPLE}
     failed = False
+    key_failed = False
     begun: set[str] = set()
     measured: dict[str, Measured] = {}
     async with (
@@ -155,17 +162,25 @@ async def _interview_everyone(
     ):
 
         async def measure(slug: str) -> Measured:
-            nonlocal failed
+            nonlocal failed, key_failed
             # A data set can hold a person twice, but what a run may cost counts them once.
             if slug in measured:
                 return measured[slug]
             if slug in begun:
                 raise RuntimeError(f"the interview of {slug} broke earlier in this run")
+            if key_failed:
+                raise _KeyFailed(f"{slug} is not interviewed: the key failed earlier in this run")
             begun.add(slug)
             interviewed = await made.interview(people[slug], interviewer, choose)
             case = marked(people[slug], interviewed)
             cases.append(case)
             failed = failed or interviewed.failed
+            if interviewed.key_failure is not None:
+                key_failed = True
+                log.error(
+                    "the key itself failed (%s), so nobody else is interviewed",
+                    interviewed.key_failure,
+                )
             profile = interviewed.profile.model_dump(mode="json")
             measured[slug] = Measured(case, {"profile": profile})
             return measured[slug]
@@ -174,6 +189,8 @@ async def _interview_everyone(
             for slug in people:
                 try:
                     await measure(slug)
+                except _KeyFailed:
+                    break
                 except Exception as error:  # LangSmith's own runner goes on to the next too
                     log.error("the interview of %s failed: %s", slug, _kind(error))
         else:

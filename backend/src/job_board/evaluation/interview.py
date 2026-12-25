@@ -37,6 +37,7 @@ from job_board.interview.graph import (
 from job_board.interview.prompt import is_notice
 from job_board.interview.saver import interview_saver, saver_pool
 from job_board.model_errors import failure_reason
+from job_board.model_key.failure import KeyFailure
 from job_board.models import InterviewRow, Person
 from job_board.profiles import Profile
 from job_board.resumes.text_rules import checked_resume_text
@@ -55,6 +56,7 @@ class Interviewed:
     filled_early: frozenset[str]  # those that held something before any answer gave them
     questions: int  # how often the person had to answer, the same question again included
     ended: str  # FINISHED, AT_THE_LIMIT, or FAILED and why
+    key_failure: KeyFailure | None = None  # set when the key itself failed, for everybody
 
     @property
     def failed(self) -> bool:
@@ -102,6 +104,7 @@ class Interviews:
         """
         player = Player(person, choose)
         questions = 0
+        key_failure: KeyFailure | None = None
         filled_early: set[str] = set()
         async with self._person() as (person_id, thread_id, run_id):
             config = thread_config(thread_id)
@@ -131,14 +134,15 @@ class Interviews:
                     await take_turn(Command(resume=answer))
                 ended = FINISHED if snapshot.values["ended"] == "finished" else AT_THE_LIMIT
             except MEASURED.errors() as error:
-                ended = FAILED + failure_reason(MEASURED, error)[0]
+                reason, key_failure = failure_reason(MEASURED, error)
+                ended = FAILED + reason
             except (ReplyCutOff, ModelDeclined, EmptyReply) as error:
                 ended = FAILED + error.code
             except NoChoice:
                 ended = FAILED + "no answer was picked"
             profile = await saved()
         return Interviewed(
-            profile, frozenset(player.given), frozenset(filled_early), questions, ended
+            profile, frozenset(player.given), frozenset(filled_early), questions, ended, key_failure
         )
 
 

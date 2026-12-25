@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
-from canned_anthropic import canned_anthropic, message
+from canned_anthropic import canned_anthropic, error, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
 from canned_tool_use import tool_use
 from langsmith import Client
@@ -312,6 +312,24 @@ def test_an_interview_that_breaks_is_named_by_its_kind_and_the_next_person_still
         f"no marks for {SLUGS[1]}",
     ]
     assert "said in confidence" not in caplog.text
+
+
+@pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
+def test_a_refused_anthropic_key_leaves_nobody_else_to_be_interviewed(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, arguments: list[str]
+) -> None:
+    with canned_anthropic(error(401, "authentication_error")) as anthropic:
+        code = main(
+            arguments,
+            interviewer_factory=partial(anthropic_interviewer, base_url=anthropic.url),
+            chooser_factory=partial(anthropic_chooser, base_url=anthropic.url),
+        )
+        assert (code, len(anthropic.received)) == (EXIT_STOPPED, 1)
+    printed = capsys.readouterr().out
+    assert "failed: rejected" in printed
+    assert f"no marks for {', '.join(SLUGS[1:])}: " in printed
+    said = "the key itself failed (rejected), so nobody else is interviewed"
+    assert caplog.messages.count(said) == 1
 
 
 @pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
