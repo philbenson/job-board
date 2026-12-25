@@ -60,10 +60,11 @@ from job_board.evaluation.settings import (
     LangSmithRunSettings,
 )
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import EFFORT, InterviewModelFactory, interview_model
+from job_board.interview.model import EFFORT, interview_model
 from job_board.interview.prompt import INSTRUCTIONS
 from job_board.logging_setup import configure_logging
 from job_board.models import Base
+from job_board.on_request.runs import ChatModelFactory
 from job_board.scoring.model import ModelFactory, rating_model
 
 EXIT_FINISHED = 0
@@ -264,7 +265,7 @@ def _measure_ratings(arguments: argparse.Namespace, model_factory: ModelFactory 
 def main(
     argv: Sequence[str] | None = None,
     *,
-    interviewer_factory: InterviewModelFactory | None = None,
+    interviewer_factory: ChatModelFactory | None = None,
     chooser_factory: Callable[[str], AbstractAsyncContextManager[Chooser]] | None = None,
     rating_model_factory: ModelFactory | None = None,
 ) -> int:

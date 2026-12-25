@@ -40,12 +40,12 @@ from job_board.interview.answers import (
 )
 from job_board.interview.claims import claim, live_claim, unclaimed
 from job_board.interview.graph import InterviewGraph, InterviewState, start_input
-from job_board.interview.model import InterviewModelFactory
-from job_board.interview.runs import RunServices, Turn, run_interview
+from job_board.interview.runs import InterviewServices, Turn, run_interview
 from job_board.late_writes import DATA_DELETED
 from job_board.marks.passes import passed_lately
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import InterviewRow, Person
+from job_board.on_request.runs import ChatModelFactory
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.profiles import profile_of
 from job_board.providers.named import ANY_NAME
@@ -92,7 +92,7 @@ class AnswerToSend(BaseModel):
         return body
 
 
-def interview_model_factory() -> InterviewModelFactory | None:
+def interview_model_factory() -> ChatModelFactory | None:
     """None, for the model of each key's own provider; the tests put a scripted one here."""
     return None
 
@@ -106,9 +106,9 @@ def run_services(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     graph: Annotated[InterviewGraph, Depends(interview_graph)],
-    model_factory: Annotated[InterviewModelFactory | None, Depends(interview_model_factory)],
-) -> RunServices:
-    return RunServices(
+    model_factory: Annotated[ChatModelFactory | None, Depends(interview_model_factory)],
+) -> InterviewServices:
+    return InterviewServices(
         graph=graph,
         saver=request.app.state.interview_saver,
         sessionmaker=request.app.state.sessionmaker,
@@ -149,7 +149,7 @@ async def _from_the_start(
 async def _claimed_run(
     session: AsyncSession,
     runs: ModelRuns,
-    services: RunServices,
+    services: InterviewServices,
     turn: Turn,
     found: Found,
 ) -> None:
@@ -199,7 +199,7 @@ async def read_interview(
 async def start_interview(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    services: Annotated[RunServices, Depends(run_services)],
+    services: Annotated[InterviewServices, Depends(run_services)],
     runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Starts the interview, whose run asks the first question; read it to see the run end."""
@@ -254,7 +254,7 @@ async def answer_interview(
     body: AnswerToSend,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    services: Annotated[RunServices, Depends(run_services)],
+    services: Annotated[InterviewServices, Depends(run_services)],
     runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Sends the answer to the question the interview waits on; its run asks the next."""
@@ -288,7 +288,7 @@ async def answer_interview(
 async def retry_interview(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    services: Annotated[RunServices, Depends(run_services)],
+    services: Annotated[InterviewServices, Depends(run_services)],
     runs: Annotated[ModelRuns, Depends(model_runs)],
 ) -> Interview:
     """Runs a failed interview again from its last saved step, asking the model again."""
