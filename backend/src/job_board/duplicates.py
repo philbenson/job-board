@@ -1,4 +1,4 @@
-"""One job listed on several boards: rated once for each person, and shown once.
+"""Which postings reach a person, and one job listed on several boards.
 
 Every posting stays as its board gives it; nothing is merged or deleted. Two
 postings are the same job when their company, title and place match once
@@ -6,12 +6,25 @@ capitals, spaces and punctuation are set aside (``Posting.job_key``), they are
 on different boards, and they were open at the same time. Such a posting is
 the other's twin. Two that match on one board are two openings, and stay two.
 
+Invariant: a posting counts for a person if the fetcher's settings name its
+board, or if the person holds a live link to a posting of that board
+(``_counts_for``). So a board that only links brought in reaches the people who
+linked it, and changes nothing of anyone else: neither what is rated on their
+key, nor how much, nor which copy of a job they see. The rule is asked where open
+postings are listed: to be rated, as leads, and among those that the checks
+dropped. What reads one posting by its id does not ask it. It goes by what the
+person already has on the posting, a rating or a link, so a job that they marked,
+starred, or had something written about stays theirs to read.
+
 Invariant: a person pays for one rating of a job that could be read, however
 many boards list it. The choice of what to rate has two steps:
 
-1. ``still_to_be_rated``: the open postings this person has no answer for, and
-   no twin of which, open or closed since, has a rating for them. An answer
-   that could not be read stops only the posting it was about.
+1. ``still_to_be_rated``: the open postings that count for this person and
+   that they have no answer for, and no twin of which, open or closed since,
+   has a rating for them. An answer that could not be read stops only the
+   posting it was about. A twin on a board that never was theirs stands for no
+   rating: a stranger's copy must not keep the real job from being rated. One on
+   a board that they linked once does, though the link is gone: they paid for it.
 2. Of those left for one job, the ones on the first board. Boards are in a
    fixed order, by source and then by name, with Jobicy's after every other:
    it lists other employers' jobs, so the employer's own posting goes first.
@@ -31,7 +44,9 @@ rating, or on the first board when several have; its two openings on that
 board are two leads. Once the rated posting closes, or goes stale while a
 twin does not, an open twin takes its place and reads the same rating, so the
 person keeps the lead and pays nothing more. The rating was then made from the
-other posting's words, which can differ from those of the one shown.
+other posting's words, which can differ from those of the one shown. The posting
+that has the rating may be on a board that does not count for them: the lead is
+still the open posting of a board that does.
 
 Invariant: a job a person's checks drop on several boards is counted once
 wherever the dropped are listed (``shown_among``).
@@ -89,11 +104,20 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    tuple_,
 )
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
-from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
+from job_board.models import (
+    LeadMark,
+    LeadStar,
+    LeadWriting,
+    PastedLink,
+    Posting,
+    Score,
+    SettingsBoard,
+)
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -122,6 +146,26 @@ class Listing(Protocol):
     def board(self) -> str: ...
     @property
     def fresh(self) -> bool: ...
+
+
+def _counts_for(
+    person_id: int, posting: type[Posting], *, or_did: bool = False
+) -> ColumnElement[bool]:
+    """Whether a posting's board is one the settings name, or one the person has a live link to.
+
+    A link to any posting of the board is enough. ``or_did`` counts a link that
+    they took back as well.
+
+    Two lookups joined by "or", never one over the union of the two: PostgreSQL
+    turns that into a join, and before it has counted a new table it can expect
+    so few rows of it that it then goes through every pair of a job's postings.
+    """
+    linked = select(PastedLink.source, PastedLink.board).where(PastedLink.person_id == person_id)
+    if not or_did:
+        linked = linked.where(PastedLink.removed_at.is_(None))
+    named = select(SettingsBoard.source, SettingsBoard.board)
+    board = tuple_(posting.source, posting.board)
+    return or_(board.in_(named), board.in_(linked))
 
 
 def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[Any], ...]:
@@ -248,11 +292,12 @@ def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 
 
 def still_to_be_rated(person_id: int) -> Subquery:
-    """The open postings this person has no answer for, no twin's rating and no mark on.
+    """The open postings that count for this person and that they have no answer for.
 
-    A row for each, with ``posting_id``, ``job_key``, ``source``, ``board`` and
-    ``fresh``, which is judged against every open posting of the job, rated or
-    not. Several can be twins of one another: ``one_board_each`` picks.
+    Nor is there a twin's rating or a mark. A row for each, with ``posting_id``,
+    ``job_key``, ``source``, ``board`` and ``fresh``, which is judged against
+    every open posting of the job that counts for them, rated or not. Several
+    can be twins of one another: ``one_board_each`` picks.
     """
     rated = aliased(Posting)
     # When each board closed the last of its postings of the job that this person
@@ -270,6 +315,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
         )
         .join(Score, Score.posting_id == rated.id)
         .where(Score.person_id == person_id, Score.outcome == "scored")
+        .where(_counts_for(person_id, rated, or_did=True))
         .group_by(rated.job_key, rated.source, rated.board)
         .subquery()
     )
@@ -282,7 +328,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
             Posting.first_seen_at,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.closed_at.is_(None))
+        .where(Posting.closed_at.is_(None), _counts_for(person_id, Posting))
         .subquery()
     )
     open_one = listed.c
@@ -343,8 +389,8 @@ def asked_for_first[Row: Listing](
 def leads_of(person_id: int) -> Subquery:
     """The person's leads: the id of each open posting to show, and of the score it reads.
 
-    Every score in it is this person's and was read, and no job in it is one
-    they marked.
+    Every score in it is this person's and was read, every posting counts for
+    them, and no job in it is one they marked.
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
@@ -372,6 +418,7 @@ def leads_of(person_id: int) -> Subquery:
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
+        .where(_counts_for(person_id, Posting))
         .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )
@@ -391,11 +438,12 @@ def leads_of(person_id: int) -> Subquery:
     return select(placed.c.posting_id, placed.c.score_id).where(placed.c.shown).subquery()
 
 
-def shown_among(postings: Select[int]) -> Subquery:
-    """Of these open postings, given by id, the ``posting_id`` of each to show.
+def shown_among(postings: Select[int], person_id: int) -> Subquery:
+    """Of these open postings, given by id, the ``posting_id`` of each to show the person.
 
     For a list of postings nobody rated: each job is in it once, from the board
-    ``leads_of`` would show it from, and two openings on that board are two.
+    ``leads_of`` would show it from, and two openings on that board are two. One
+    that counts for them no more, on a list kept from an earlier day, is left out.
     """
     given = (
         select(
@@ -405,7 +453,7 @@ def shown_among(postings: Select[int]) -> Subquery:
             Posting.board,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.id.in_(postings))
+        .where(Posting.id.in_(postings), _counts_for(person_id, Posting))
         .subquery()
     )
     placed = select(given.c.posting_id, _on_the_board_shown(given.c).label("shown")).subquery()

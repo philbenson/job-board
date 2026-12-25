@@ -145,6 +145,8 @@ def someone(database_url: str) -> Iterator[Someone]:
     )
     run(
         database_url,
+        "WITH named AS (INSERT INTO settings_boards (source, board) "
+        "VALUES ('greenhouse', 'example') ON CONFLICT DO NOTHING) "
         "INSERT INTO postings (source, board, external_id, title, company_name, url, "
         "content_html, source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
         "'example', '1', 'Staff Engineer', 'Example Co', 'https://boards.example.com/1', "

@@ -77,7 +77,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
-- **Picking postings** to rate or show goes through `duplicates.py`. A job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate`, and are in no count or record of what the search and the checks leave out.
+- **Picking postings** to rate or show goes through `duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `duplicates.py`.
 - **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `tests/test_question_tools.py` and `tests/test_question_runs.py`.
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.

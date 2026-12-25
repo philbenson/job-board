@@ -178,12 +178,14 @@ Undoing the mark removes the updates too. So the service refuses an undo that wo
 
 A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
 
-1. The next run of the fetcher reads that job's board.
+1. The next run of the fetcher reads that job's board, and stores every open job on it.
 2. The person's next run of scoring with room under the daily limit rates the job before any other. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
 
 Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
 
-A job whose link is removed keeps its score. It leaves the person's leads if nothing else reads its board.
+The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
+
+A job whose link is removed keeps its score, and any mark, star or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
 
 These are refused, and the page says why:
 

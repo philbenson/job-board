@@ -25,7 +25,9 @@ PROFILE = Profile(target_titles=["Staff Engineer"])
 async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(module_database_url)
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
+        await connection.execute(
+            text("TRUNCATE people, postings, settings_boards RESTART IDENTITY CASCADE")
+        )
     yield engine
     await engine.dispose()
 
@@ -68,10 +70,16 @@ async def add_posting(
     company: str | None = "Example Co",
     place: str = "Remote",
     workplace: str | None = None,
+    named: bool = True,
 ) -> int:
-    """An open posting, published this many days after the start."""
+    """An open posting, published this many days after the start.
+
+    ``named`` says whether the settings name its board.
+    """
     rows = await run(
         engine,
+        "WITH named AS (INSERT INTO settings_boards (source, board) "
+        "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
         "INSERT INTO postings (source, board, external_id, title, company_name, location, url, "
         "workplace, pay_summary, content_html, first_published_at, source_updated_at, "
         "first_seen_at, last_seen_at) VALUES (:source, :board, :external, :title, "
@@ -79,6 +87,7 @@ async def add_posting(
         ":content, :published, now(), now(), now()) RETURNING id",
         source=source,
         board=board,
+        named=named,
         company=company,
         external=str(secrets.randbelow(10**12)),
         title=title,
@@ -107,6 +116,16 @@ async def dropped(engine: AsyncEngine, person: int) -> dict[int, tuple[str, str]
         person=person,
     )
     return {row.posting_id: (row.kind, row.word) for row in rows}
+
+
+async def rate(engine: AsyncEngine, person: int, posting: int) -> None:
+    await run(
+        engine,
+        "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
+        "VALUES (:person, :posting, 'scored', 3, 'A fair match.', 'a-model')",
+        person=person,
+        posting=posting,
+    )
 
 
 async def paste(engine: AsyncEngine, person: int, posting: int, *, removed: bool = False) -> None:
@@ -465,6 +484,95 @@ async def test_a_pasted_posting_outside_the_search_is_rated_and_not_counted(
     assert await dropped(engine, person) == {}
 
 
+async def test_a_copy_on_a_board_only_someone_else_linked_is_not_rated_and_hides_nothing(
+    engine: AsyncEngine,
+) -> None:
+    linker, other = await add_person(engine), await add_person(engine)
+    # The linked board comes first in the fixed order, so its copy would be the one rated.
+    linked = await add_posting(engine, "Staff Engineer", source="ashby", named=False)
+    real = await add_posting(engine, "Staff Engineer", source="greenhouse")
+    # Nothing links this very posting: the link is to the board's other one.
+    beside = await add_posting(engine, "Backend Engineer", day=1, source="ashby", named=False)
+    await paste(engine, linker, linked)
+
+    assert await select(engine, other) == [real]
+    assert await select(engine, linker) == [linked, beside]
+
+
+async def test_a_flood_on_someone_elses_linked_board_changes_nobodys_batches(
+    engine: AsyncEngine,
+) -> None:
+    linker, other = await add_person(engine), await add_person(engine, "sales")
+    real = [
+        await add_posting(engine, "Staff Engineer", day=n, company=f"Example {n}")
+        for n in range(30)
+    ]
+    # Newer than every other, and one a word of the other person's would drop.
+    flood = [
+        await add_posting(
+            engine, title, day=90, source="lever", board="flood", company=f"Flood {n}", named=False
+        )
+        for n, title in enumerate(["Software Engineer, Sales"] + ["Backend Engineer"] * 119)
+    ]
+    await paste(engine, linker, flood[-1])
+
+    first = await select(engine, other)
+    for posting in first:
+        await rate(engine, other, posting)
+    second = await select(engine, other)
+
+    assert [*first, *second] == real[::-1]
+    assert await dropped(engine, other) == {}
+    assert set(await select(engine, linker)) <= set(flood)
+
+
+async def test_a_linked_board_that_the_settings_name_reaches_everybody(engine: AsyncEngine) -> None:
+    linker, other = await add_person(engine), await add_person(engine)
+    posting = await add_posting(engine, "Staff Engineer")
+    await paste(engine, linker, posting)
+
+    assert await select(engine, other) == [posting]
+    assert await select(engine, linker) == [posting]
+
+
+async def test_two_people_who_linked_one_board_each_keep_it_by_their_own_link(
+    engine: AsyncEngine,
+) -> None:
+    stays, leaves = await add_person(engine), await add_person(engine)
+    posting = await add_posting(engine, "Staff Engineer", named=False)
+    await paste(engine, stays, posting)
+    await paste(engine, leaves, posting, removed=True)
+
+    assert await select(engine, stays) == [posting]
+    assert await select(engine, leaves) == []
+
+
+async def test_a_rating_of_a_copy_someone_else_linked_does_not_stand_for_the_real_job(
+    engine: AsyncEngine,
+) -> None:
+    linker, other = await add_person(engine), await add_person(engine)
+    linked = await add_posting(engine, "Staff Engineer", source="ashby", named=False)
+    real = await add_posting(engine, "Staff Engineer", source="greenhouse")
+    await paste(engine, linker, linked)
+    for person in (linker, other):
+        await rate(engine, person, linked)
+
+    assert await select(engine, other) == [real]
+    assert await select(engine, linker) == []
+
+
+async def test_a_job_rated_by_a_link_taken_back_since_is_not_paid_for_again(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    linked = await add_posting(engine, "Staff Engineer", source="ashby", named=False)
+    await paste(engine, person, linked, removed=True)
+    await rate(engine, person, linked)
+    await add_posting(engine, "Staff Engineer", source="greenhouse")
+
+    assert await select(engine, person) == []
+
+
 async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     engine: AsyncEngine,
 ) -> None:
@@ -473,6 +581,7 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     person = await add_person(engine, "sales")
     await run(
         engine,
+        "WITH named AS (INSERT INTO settings_boards VALUES ('greenhouse', 'example')) "
         "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
         "first_seen_at, last_seen_at) SELECT 'greenhouse', 'example', number::text, "
         "'Sales Software Engineer', 'https://boards.example.com/1', now(), now(), now() "

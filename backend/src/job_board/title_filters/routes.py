@@ -113,10 +113,10 @@ _NEWEST_FIRST = (
 )
 
 
-def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, str, int]:
-    """What to show of these open postings, each row carrying the count of all shown."""
+def _each_job_once(postings: Select[int], person_id: int) -> Select[int, str, str, str, str, int]:
+    """What to show the person of these open postings, each row carrying the count of all shown."""
     # One statement for the rows and the count, so the two always agree.
-    shown = shown_among(postings)
+    shown = shown_among(postings, person_id)
     return select(
         Posting.id.label("posting_id"),
         Posting.title,
@@ -127,11 +127,11 @@ def _each_job_once(postings: Select[int]) -> Select[int, str, str, str, str, int
     ).join(shown, shown.c.posting_id == Posting.id)
 
 
-async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPostings:
+async def _first(session: AsyncSession, person_id: int, drops: dict[int, Drop]) -> FilteredPostings:
     """The newest MAX_PREVIEWED of the jobs ``drops`` names, and how many there are."""
     # One array, so no number of drops passes PostgreSQL's limit on parameters.
     named = select(Posting.id).where(Posting.id == any_(literal(list(drops), ARRAY(BigInteger))))
-    statement = _each_job_once(named).order_by(*_NEWEST_FIRST).limit(MAX_PREVIEWED)
+    statement = _each_job_once(named, person_id).order_by(*_NEWEST_FIRST).limit(MAX_PREVIEWED)
     found = (await session.execute(statement)).all()
     return FilteredPostings(
         postings=[
@@ -189,7 +189,8 @@ async def preview_filter_words(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=CHECKING_BUSY
         ) from None
     return FilterPreview(
-        drops=await _first(session, drops), lets_back=await _first(session, lets_back)
+        drops=await _first(session, person_id, drops),
+        lets_back=await _first(session, person_id, lets_back),
     )
 
 
@@ -202,7 +203,7 @@ def dropped_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         .where(mine, Posting.closed_at.is_(None))
     )
     return (
-        _each_job_once(still_open)
+        _each_job_once(still_open, person_id)
         .add_columns(DroppedPosting.kind, DroppedPosting.word)
         .join(DroppedPosting, and_(DroppedPosting.posting_id == Posting.id, mine))
         # One run drops many at once, so those follow the order scoring reads.

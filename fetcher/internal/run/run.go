@@ -107,9 +107,14 @@ type Runner struct {
 // A board that lists nothing succeeds, with the outcome empty. One left alone
 // was not attempted, so it has a line in the log and no row in fetch_runs.
 //
+// The boards of the settings are recorded before any is read, and a board that
+// only links name is taken off that record before it is read. The backend shows
+// and rates a board's postings for everybody while the record has it, and
+// otherwise only for the people whose links name it. A run that cannot take
+// boards off reads none that only links name, and either failure fails the run.
+//
 // A board a link names is read like any other, so every posting on it is
-// stored, not only the one pasted, and the others can reach other people
-// through their own searches. Once its last link is removed no run reads it
+// stored, not only the one pasted. Once its last link is removed no run reads it
 // again, so its open postings are closed here: before any linked board is read,
 // so that a run whose time ends among those has closed them already.
 //
@@ -135,7 +140,7 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 
 // everyBoard is Boards without its last two steps.
 func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
-	allSucceeded := true
+	allSucceeded := r.recordSettings(ctx, sources)
 	for _, source := range sources {
 		for _, board := range source.Boards {
 			if ended := r.boardOrSkip(ctx, source, board, false); ended != read && ended != heldBack {
@@ -155,6 +160,20 @@ func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 		allSucceeded = false
 	}
 	return allSucceeded
+}
+
+// recordSettings records the boards of the settings and reports whether it could.
+func (r *Runner) recordSettings(ctx context.Context, sources []Source) bool {
+	for _, source := range sources {
+		if len(source.Boards) == 0 {
+			continue
+		}
+		if err := r.Store.AddSettingsBoards(ctx, source.Name, source.Boards); err != nil {
+			r.problem(ctx, "boards of the settings not recorded", err, "source", source.Name)
+			return false
+		}
+	}
+	return true
 }
 
 // closeExpired closes what has expired and reports whether it could. Like a

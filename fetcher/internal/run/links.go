@@ -17,14 +17,22 @@ const mostLinkedBoards = 200
 // is recorded and logged as a warning, and one line counts them all. Past
 // mostLinkedBoards the rest are left for a later run, which takes them first,
 // with a warning that says how many.
+//
+// First all of them, those left for later too, are taken off the record of the
+// settings' boards. While that fails none is read, since its new postings would
+// be shown to people who never linked it.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
 	linked = notInSettings(linked, sources)
+	if len(linked) == 0 {
+		return true
+	}
+	if err := r.Store.RemoveSettingsBoards(ctx, linked); err != nil {
+		r.problem(ctx, "boards only links name not read", err)
+		return false
+	}
 	if over := len(linked) - mostLinkedBoards; over > 0 {
 		r.Log.Warn("boards of links left out", "read", mostLinkedBoards, "left_out", over)
 		linked = linked[:mostLinkedBoards]
-	}
-	if len(linked) == 0 {
-		return true
 	}
 	heldUp := true
 	count := map[result]int{}
