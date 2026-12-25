@@ -47,7 +47,8 @@ from job_board.model_key.failure import KeyFailure
 
 # As the seal binds it and the table and the routes name it, so a code never changes.
 ProviderCode = Literal["anthropic", "openai", "google"]
-# How a reply ended: at the token limit, by the model declining to go on, or neither.
+# How a reply ended: before it was whole, by the model declining to go on, or neither.
+# The first is at the token limit, or in a tool call that cannot be read.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
 # model, or there is no such model for it to see.
@@ -63,6 +64,15 @@ CONNECT_SECONDS = 5.0
 
 type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
+
+
+def only_broken_calls(reply: AIMessage) -> bool:
+    """Whether a reply called tools and the input of none of its calls was whole.
+
+    There is then no call to answer, so what it holds is no more than a reply cut
+    off. A broken call beside a whole one is told of in the answer it gets instead.
+    """
+    return bool(reply.invalid_tool_calls) and not reply.tool_calls
 
 
 @dataclass(frozen=True)

@@ -55,7 +55,7 @@ const SENTENCES: Record<FailureCode, string> = {
     'The model’s provider is limiting requests on the key this ran on. Wait a minute.',
   'server-error': 'The model’s provider had a problem on its side.',
   refused: 'The model’s provider refused the request.',
-  'cut-off': 'The reply ran past its length limit.',
+  'cut-off': 'The reply came unfinished.',
   'empty-reply': 'The model’s provider sent an empty reply.',
   declined: 'The model declined to reply.',
   'not-sealed-here': 'Your key was saved under another setup of this service. Save it again above.',

@@ -21,7 +21,7 @@ InterviewFailure = Literal[
     "rate-limited",
     "server-error",
     "refused",
-    # The reply reached the token limit, the model declined to give one, or
+    # The reply stopped before it was whole, the model declined to give one, or
     # nothing in it could be used.
     "cut-off",
     "declined",
@@ -46,7 +46,10 @@ def failure_is_known(column: str) -> str:
 
 
 class ReplyCutOff(Exception):
-    """The model's reply stopped at the token limit; nothing of it is kept."""
+    """The model's reply stopped before it was whole; nothing of it is kept.
+
+    It reached the token limit, or it called tools with nothing that can be read.
+    """
 
     code: InterviewFailure = "cut-off"
 
