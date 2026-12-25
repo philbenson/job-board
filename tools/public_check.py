@@ -79,8 +79,13 @@ FICTIONAL_LINES = range(100, 200)  # 555-0100 to 555-0199 are reserved for ficti
 
 _WORD = re.compile(r"[A-Za-z0-9]+")
 _LINE = re.compile(r"[^\n]+")
-# git commit --verbose puts the diff below this line
-SCISSORS = "------------------------ >8 ------------------------"
+# git commit --verbose puts these lines in the editor, above the diff, and
+# leaves them and everything below out of the commit. The scissors line alone
+# is not enough, since a person may have typed or pasted it.
+VERBOSE_CUT = (
+    "# ------------------------ >8 ------------------------\n"
+    "# Do not modify or remove the line above.\n"
+)
 
 
 @dataclass(frozen=True)
@@ -309,27 +314,28 @@ def check_tracked(tally: Tally) -> Iterator[Finding]:
         yield from _scan_file(path, content, tally)
 
 
-def message_text(raw: str) -> str:
-    """A commit message up to the scissors line, comment lines included.
+def message_text(raw: str, edited: bool) -> str:
+    """The part of a commit message to scan, comment lines included.
 
-    git strips lines starting with # only when it opens an editor; for
-    ``git commit -m`` and ``-F`` it keeps them, so they are scanned too.
+    git strips lines starting with # and cuts the diff of ``--verbose`` only when
+    it opened an editor. For ``git commit -m`` and ``-F`` it keeps every line, so
+    pass ``edited`` as False and nothing is left out.
     """
-    lines = []
-    for line in raw.splitlines():
-        if line.startswith("#") and line[1:].strip() == SCISSORS:
-            break
-        lines.append(line)
-    return "\n".join(lines)
+    if not edited:
+        return raw
+    kept, _, _ = ("\n" + raw).partition("\n" + VERBOSE_CUT)
+    return kept[1:]
 
 
 def check_message(path: str, tally: Tally) -> Iterator[Finding]:
     try:
-        raw = Path(path).read_text(encoding="utf-8", errors="replace")
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
     except OSError as error:
         raise UsageError(f"cannot read the message file: {error.strerror}") from error
     tally.commits += 1
-    yield from scan_text(message_text(raw), "commit message")
+    # git gives its commit hooks this value when it opens no editor
+    edited = os.environ.get("GIT_EDITOR") != ":"
+    yield from scan_text(message_text(raw, edited), "commit message")
 
 
 def _commit_exists(repository: Path, revision: str) -> bool:

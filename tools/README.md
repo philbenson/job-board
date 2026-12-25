@@ -13,7 +13,7 @@ This repository is public. `public_check.py` keeps three things out of it:
 It looks at:
 
 - the contents of every text file, and the path of every file;
-- commit messages, comment lines included, since git keeps them for `git commit -m` and `-F`;
+- commit messages, comment lines included, since git keeps them for `git commit -m` and `-F`. In a message written in an editor, what stands below the line that `git commit --verbose` puts above its diff is left out;
 - commit authors and committers;
 - branch and tag names;
 - what an annotated tag says: the name it was made under, its tagger and its message.

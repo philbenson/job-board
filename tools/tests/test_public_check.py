@@ -26,6 +26,11 @@ import public_check  # noqa: E402
 
 SCRIPT = TOOLS / "public_check.py"
 NO_COMMIT = "0" * 40
+# What git writes under the scissors line when the editor also shows the diff.
+CUT_NOTE = (
+    "# Do not modify or remove the line above.",
+    "# Everything below it will be ignored.",
+)
 
 MADE_UP_NAME = ("alpha", "bravo", "charlie")
 MADE_UP_HASHES = frozenset(
@@ -317,11 +322,13 @@ class RepositoryTestCase(unittest.TestCase):
         commit = self.git("commit-tree", tree, *parents, "-m", message, environment=environment)
         self.git("update-ref", "HEAD", commit)
 
-    def check(self, *arguments: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
+    def check(
+        self, *arguments: str, stdin: str = "", folder: Path | None = None, **variables: str
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(SCRIPT), *arguments],
-            cwd=self.repository,
-            env=self.environment,
+            cwd=folder or self.repository,
+            env=dict(self.environment, **variables),
             input=stdin,
             capture_output=True,
             text=True,
@@ -390,21 +397,47 @@ class MessageModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("commit message:1: email-address: j***@m***", result.stdout)
 
-    def test_scans_comment_lines_and_ignores_the_diff_below_the_scissors(self) -> None:
-        message = "\n".join(
+    def message_with_a_cut(self, *below: str) -> str:
+        """A message with a number in a comment, then the cut, then an address."""
+        return "\n".join(
             [
                 "add the health route",
                 joined("# call 212", "-555-0234"),
                 "# ------------------------ >8 ------------------------",
+                *below,
                 joined("+ contact jane", "@", "mail.invalid"),
                 "",
             ]
         )
-        self.write("message.txt", message)
+
+    def test_scans_comment_lines_and_ignores_the_diff_below_the_scissors(self) -> None:
+        self.write("message.txt", self.message_with_a_cut(*CUT_NOTE))
         result = self.check("--message-file", "message.txt")
         self.assertEqual(result.returncode, 1)
         self.assertIn("commit message:2: phone-number: ***34", result.stdout)
         self.assertIn("1 findings", result.stdout)
+
+    def test_scans_below_a_scissors_line_that_git_did_not_write(self) -> None:
+        self.write("message.txt", self.message_with_a_cut())
+        result = self.check("--message-file", "message.txt")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message:4: email-address: j***@m***", result.stdout)
+        self.assertIn("2 findings", result.stdout)
+
+    def test_scans_the_whole_message_when_no_editor_was_opened(self) -> None:
+        self.write("message.txt", self.message_with_a_cut(*CUT_NOTE))
+        result = self.check("--message-file", "message.txt", GIT_EDITOR=":")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message:6: email-address: j***@m***", result.stdout)
+        self.assertIn("2 findings", result.stdout)
+
+    def test_only_a_line_feed_starts_the_line_that_cuts_the_message(self) -> None:
+        for separator in ("\r", "\f", "\v", "\u0085", "\u2028"):
+            with self.subTest(separator=ascii(separator)):
+                message = self.message_with_a_cut(*CUT_NOTE).replace("\n# ---", separator + "# ---")
+                self.write("message.txt", message.encode())
+                result = self.check("--message-file", "message.txt")
+                self.assertIn("2 findings", result.stdout)
 
 
 class TrackedModeTest(RepositoryTestCase):
