@@ -126,6 +126,32 @@ async def test_finds_a_company_whatever_its_accents_and_apostrophes(planted: Pla
     assert await found(planted, reader, company="'") == []
 
 
+@pytest.mark.parametrize(
+    ("typed", "company"),
+    [
+        *(("orsted", "Ørsted"), ("maersk", "Mærsk"), ("ilovoda", "Iłovođa"), ("coeur", "Cœur")),
+        *(("Østerlund", "Osterlund"), ("o'reilly", "O\u2018Reilly"), ("o\u2019reilly", "O`Reilly")),
+    ],
+)
+async def test_finds_a_company_by_the_plain_letters_of_its_name(
+    planted: Planted, typed: str, company: str
+) -> None:
+    reader = planted.person()
+    named = lead(planted, reader, company=company, score=5)
+    lead(planted, reader, company="Otter Hill", score=4)
+
+    assert await found(planted, reader, company=typed) == [named]
+
+
+async def test_finds_a_place_by_the_plain_letters_of_its_name(planted: Planted) -> None:
+    reader = planted.person()
+    lodz = lead(planted, reader, location="Łódź, Poland", score=5)
+    wroclaw = lead(planted, reader, location="Wrocław, Poland", score=4)
+
+    assert await found(planted, reader, place="Lodz") == [lodz]
+    assert await found(planted, reader, place="wroclaw") == [wroclaw]
+
+
 async def test_a_search_that_fails_says_nothing_of_what_was_looked_for(
     planted: Planted, monkeypatch: pytest.MonkeyPatch
 ) -> None:

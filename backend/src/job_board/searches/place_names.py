@@ -418,7 +418,6 @@ OTHER_NAMES: Mapping[str, str] = {
     "milano": "milan",
     "roma": "rome",
     "warszawa": "warsaw",
-    "wrocław": "wroclaw",  # its stroked l is a letter of its own, not an accent
     "kiev": "kyiv",
     "bengaluru": "bangalore",
     "new delhi": "delhi",
@@ -454,14 +453,21 @@ AREAS: Mapping[str, tuple[str, ...]] = {
 }
 
 
+# Letters of their own to Unicode, which takes no accent off them, as a person
+# with a plain keyboard types them; and signs written for an apostrophe, left out.
+_PLAIN = str.maketrans(
+    {"ø": "o", "ł": "l", "đ": "d", "æ": "ae", "œ": "oe"} | dict.fromkeys(".'`\u2018\u2019")
+)
+
+
 def folded(text: str) -> str:
     """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces."""
     bare = "".join(
         character
         for character in unicodedata.normalize("NFKD", text.casefold())
-        if not unicodedata.combining(character) and character not in ".'\u2019"
+        if not unicodedata.combining(character)
     )
-    return " ".join(bare.split())
+    return " ".join(bare.translate(_PLAIN).split())
 
 
 def _meanings() -> dict[str, tuple[Place, ...]]:

@@ -559,7 +559,7 @@ def place_suits(
 
 @dataclass(frozen=True)
 class _City:
-    """One place typed as an office, or looked for among the leads, as ``_near`` looks for it.
+    """One place typed as an office, or looked for among the leads, as ``_is_near`` looks for it.
 
     ``names`` are what to look for in a name a posting gives that is not read;
     every name of one set must be there. ``regions`` is where it then may lie.
