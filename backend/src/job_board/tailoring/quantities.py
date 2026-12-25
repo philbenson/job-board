@@ -300,12 +300,12 @@ def quantities(text: str) -> tuple[set[Quantity], str]:
     return said, rest
 
 
-def counted(text: str) -> dict[str, set[str]]:
+def counted(text: str, *, parts: bool = True) -> dict[str, set[str]]:
     """Each thing the text counts, by the stem of its word, and every number it is given.
 
     In "8 senior engineers and 3 designers" the words straight after a number are counted by
     it, up to a small word or a mark. A year counts nothing, whatever stands after it. In "3 of
-    12 bids" there are 3 bids too.
+    12 bids" there are 3 bids too, unless parts are not asked for.
     """
     numbers: dict[str, set[str]] = {}
     for stretch in stretches(text):
@@ -321,7 +321,9 @@ def counted(text: str) -> dict[str, set[str]]:
                 if word is None or word[1].casefold() in SAID_ANYWHERE:
                     break
                 given = numbers.setdefault(stem(word[1].casefold()), set())
-                given.update({_value(one), part or _value(one)})
+                given.add(_value(one))
+                if parts and part:
+                    given.add(part)
                 at = word.end()
     return numbers
 

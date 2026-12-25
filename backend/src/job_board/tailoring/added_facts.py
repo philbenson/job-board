@@ -152,10 +152,14 @@ class _Source:
         self.may_be_said = {weaker for quantity in said for weaker in quantity.and_weaker()}
 
     def counts_otherwise(self, line: str) -> bool:
-        """Whether the line gives a thing the number that the text gives to another."""
+        """Whether the line gives a thing the number that the text gives to another.
+
+        The 3 in a line's "3 of 12 bids" is not read as a number of bids: the text may have it
+        apart, as in "bid 12 times and won 3".
+        """
         return any(
             word in self._counted and not numbers <= self._counted[word]
-            for word, numbers in counted(line).items()
+            for word, numbers in counted(line, parts=False).items()
         )
 
     def measures_otherwise(self, line: str, said: set[Quantity]) -> bool:
