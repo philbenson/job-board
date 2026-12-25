@@ -8,9 +8,11 @@ Invariant: once ``delete_everything_of`` has returned, no row of the person's is
 left, and none can be written after: a write that comes late waits for this to
 end and is refused by its foreign key (see ``late_writes.py``).
 
-Invariant: each deletion leaves one line in the log, with the person's number
-and nothing else of them. A database put back from a backup holds them again,
-and the line is then the one record of whom to delete once more.
+Invariant: each deletion whose commit was answered leaves one line in the log,
+with the person's number and nothing else of them. If the connection breaks
+before the answer, the person may be deleted with no line. A database put back
+from a backup holds them again: comparing it with the one it replaces shows whom
+to delete once more, and the line does where that one can no longer tell.
 
 Work of theirs under way can hold rows this must delete while it waits for one
 this already has: the interview saver's pruning deletes from its tables in the

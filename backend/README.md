@@ -98,15 +98,17 @@ One posting's failure does not always stop a batch:
 This deletes everything the service keeps of one person, as their own **Delete my data** does. It is for whoever runs the service, when the person cannot press that themselves. [Removing somebody](../docs/deploying.md#removing-somebody) has the steps that come before it. From `backend/`:
 
 ```sh
-uv run python -m job_board.deletion --person 12
+SSL_CERT_FILE="$(uv run python -m certifi)" uv run python -m job_board.deletion --person 12
 ```
+
+`SSL_CERT_FILE` says which certificates to trust for an encrypted connection, since Python's PostgreSQL library finds none by itself. A database on your own computer does not need it.
 
 It takes the person's number here, or the id Clerk gives their account, which begins with `user_`. It takes nothing else, such as an email address, and does not repeat what it refuses. It asks nothing before it deletes, and deletes in the database that `DATABASE_URL` names.
 
 | Code | When |
 | --- | --- |
 | 0 | the person was deleted, and the line it prints gives their number |
-| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; something of theirs was still being saved, so run it again; or the database did not answer |
+| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; something of theirs was still being saved, so run it again; or the database did not answer. If it breaks off with an error, they may be deleted all the same. Run it again: that nobody has that number or id then means they are |
 | 2 | it refused to start: it was not told whom, or `DATABASE_URL` is missing or malformed |
 
 ## Testing it
