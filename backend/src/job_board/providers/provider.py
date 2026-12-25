@@ -130,7 +130,7 @@ class Provider:
     usage_page: Page
     # The sentences that follow, for a person, when a key may not use the model: empty
     # unless this provider refuses a sound key in the same way. A check that found no
-    # such model ends in them too, so they claim no cause.
+    # such model ends in them too, so they say only what the cause may be.
     not_permitted_advice: str
 
     # The one model asked for everything, which a key is checked against.

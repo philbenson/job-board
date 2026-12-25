@@ -863,7 +863,7 @@ describe('ModelKeyPanel', () => {
       ).toBeInTheDocument()
     })
 
-    it('says of a Google key that may not use the model that its project may have a bill to pay', async () => {
+    it('says of a Google key that may not use the model that the billing of its project may be the cause', async () => {
       service({
         get: () =>
           answer(200, {
@@ -876,7 +876,7 @@ describe('ModelKeyPanel', () => {
 
       expect(
         await screen.findByText(
-          'This key can no longer use the model this app runs. The cause may be the key, or a billing problem of its project, such as an unpaid balance. If Google’s Billing page shows one, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows none, save another key.',
+          'This key can no longer use the model this app runs. The cause may be the key, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows neither, save another key.',
         ),
       ).toBeInTheDocument()
     })

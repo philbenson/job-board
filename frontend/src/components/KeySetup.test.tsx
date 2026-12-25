@@ -336,7 +336,7 @@ describe('KeySetup', () => {
 
       const line = trouble(/refused, not confirmed, or stopped/)
       expect(line).toHaveTextContent(
-        'If it shows a problem, such as an unpaid balance, put it right there and save the same key again: a new key of that project would be refused too. If it shows none, make a new one: step 4.',
+        'If the key’s project has no billing set up, or an unpaid balance, put that right there and save the same key again: a new key of that project would be refused too. If it has neither problem, make a new key: step 4.',
       )
       expectLink(line, 'Billing page', 'https://aistudio.google.com/billing')
     })

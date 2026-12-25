@@ -48,7 +48,7 @@ describe('failureSentence', () => {
     expect(failureSentence('not-permitted', ANTHROPIC)).toBe(refused)
     expect(failureSentence('not-permitted', OPENAI)).toBe(refused)
     expect(failureSentence('not-permitted', GOOGLE)).toBe(
-      `${refused} If that was a Google key, look at Google’s Billing page before you save another. If it shows a problem, such as an unpaid balance, put it right there and save the same key again: a new key of that project would be refused too.`,
+      'The key this ran on is not allowed to use the model this needs. If it is still your key, the cause may be the key itself, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again: a new key of that project would be refused too. If it shows neither, save another above.',
     )
   })
 })

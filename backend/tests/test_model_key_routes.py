@@ -424,9 +424,9 @@ async def test_a_refused_key_is_asked_after_by_the_provider_it_was_sent_to(
 
 
 GOOGLES_ADVICE = (
-    " The cause may be the key, or a billing problem of its project, such as an unpaid balance. "
-    "If Google's Billing page shows one, put it right there and save the same key again: a new "
-    "key of that project would be refused too. If it shows none, make another key."
+    " The cause may be the key, or the billing of its project: none set up, or an unpaid balance. "
+    "If Google's Billing page shows either, put it right there and save the same key again: a new "
+    "key of that project would be refused too. If it shows neither, make another key."
 )
 
 

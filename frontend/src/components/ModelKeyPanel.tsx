@@ -460,11 +460,11 @@ type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
 function stoppedSentence(failure: KeyFailure, { code, name }: ModelProvider): string {
   const sentences: Record<KeyFailure, string> = {
     rejected: `${name} stopped accepting this key. Save a new one to keep scoring.`,
-    // Google refuses a key whose project owes it money in the same way: see
-    // _KEY_OR_UNPAID in backend/src/job_board/providers/google.py.
+    // Google refuses a sound key in the same way for the billing of its project: see
+    // _KEY_OR_BILLING in backend/src/job_board/providers/google.py.
     'not-permitted':
       code === 'google'
-        ? 'This key can no longer use the model this app runs. The cause may be the key, or a billing problem of its project, such as an unpaid balance. If Google’s Billing page shows one, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows none, save another key.'
+        ? 'This key can no longer use the model this app runs. The cause may be the key, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows neither, save another key.'
         : 'This key can no longer use the model this app runs. Save a new one to keep scoring.',
     'no-credit':
       'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
