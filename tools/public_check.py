@@ -164,8 +164,8 @@ def _email_allowed(local: str, domain: str) -> bool:
 def _email_matches(text: str) -> Iterator[Match]:
     position = 0
     while email := EMAIL.search(text, position):
-        # In a@b.com@c.com the first domain is also the name of a second address,
-        # which finditer() would step over.
+        # A domain can also be the name before a second @, and finditer() would
+        # step over the address that starts there.
         position = email.start("domain")
         local, domain = email.group("local"), email.group("domain")
         if not _email_allowed(local, domain):
