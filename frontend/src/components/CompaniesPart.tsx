@@ -50,7 +50,7 @@ export function CompaniesPart({ stored, reads }: { stored: Companies | null; rea
       onSave={() => {
         part.send(
           { watch, applied },
-          { watch, applied: applied.map((job) => job.company) },
+          { watch, applied: applied.map(jobShown) },
         )
       }}
     >
