@@ -2,7 +2,8 @@
 
 import pytest
 
-from job_board.titles import contains, role_part, words
+from job_board.titles import contains, parts, role_part, words
+from job_board.unseen_characters import UNSEEN
 
 
 @pytest.mark.parametrize(
@@ -27,6 +28,9 @@ from job_board.titles import contains, role_part, words
         ("snake_case", ("snake", "case")),
         ("Engi\u00adneer", ("engineer",)),  # a soft hyphen shows nothing
         ("\U0001f3f3\ufe0f Pilot", ("pilot",)),  # an emoji's own mark is no word
+        ("Postgre\u200bSQL Engineer", ("postgresql", "engineer")),  # a zero-width space
+        ("Engi\u034fneer", ("engineer",)),  # a mark that joins, and shows nothing
+        ("\u3164 Engineer\u115f \u2800", ("engineer",)),  # blank letters, and a blank of braille
         ("", ()),
         ("-- / ++ ##", ()),
     ],
@@ -36,10 +40,12 @@ def test_words_are_whole_and_folded(title: str, expected: tuple[str, ...]) -> No
 
 
 def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
-    assert words("CAFE\u0301 Manager") == words("café manager") == ("café", "manager")
+    assert words("CAFE\u0301 Manager") == words("café manager") == ("cafe", "manager")
+    assert words("Ingénieur logiciel") == words("Ingenieur logiciel")
     assert words("STRASSE") == words("Straße")
     # A vowel sign is part of its word, though it is a mark and not a letter.
     assert words("हिन्दी Editor") == ("हिन्दी", "editor")
+    assert words("Русский Editor") == ("русский", "editor")  # й is a letter of its own
 
 
 @pytest.mark.parametrize(
@@ -57,6 +63,23 @@ def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
         ("Platform Engineer | Sales Tools", "Platform Engineer"),
         ("Platform Engineer|Sales Tools", "Platform Engineer"),
         ("[Remote] | Engineer", "Engineer"),
+        ("Engineer; Sales", "Engineer"),
+        ("Engineer @ Sales Hub", "Engineer"),
+        ("Engineer \u00b7 Sales", "Engineer"),
+        ("Engineer \u2022 Sales Platform", "Engineer"),
+        ("Engineer \u2015 Sales", "Engineer"),
+        # The wide signs of Japanese and Chinese boards.
+        ("Engineer\uff08Sales Platform\uff09", "Engineer"),
+        ("Engineer\uff3bSales Platform\uff3d", "Engineer"),
+        ("Engineer\uff0cSales", "Engineer"),
+        ("Engineer\uff1aSales", "Engineer"),
+        ("Engineer\uff1bSales", "Engineer"),
+        ("Engineer\uff5cSales", "Engineer"),
+        ("\uff08Remote\uff09Engineer", "Engineer"),
+        ("\u2022 Engineer", "Engineer"),
+        # An ampersand written for a web page ends nothing, nor does a Catalan word's own dot.
+        ("R&amp;D Engineer; Sales", "R&amp;D Engineer"),
+        ("Enginyer col\u00b7laborador, Vendes", "Enginyer col\u00b7laborador"),
         ("Full-Stack Engineer", "Full-Stack Engineer"),
         ("Front- and Back-End Engineer", "Front- and Back-End Engineer"),
         ("Backend/Platform Engineer", "Backend/Platform Engineer"),
@@ -68,13 +91,20 @@ def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
         # With nothing else to read, what is there stands.
         ("(Contract Engineer", "Contract Engineer"),
         ("[Software Engineer]", "Software Engineer"),
-        ("(" * 5000 + "Engineer" + ")" * 5000, "Engineer"),  # any depth, without recursion
+        ("(" * 400 + "Engineer" + ")" * 400, "Engineer"),  # any depth
         ("  Engineer  ", "Engineer"),
         ("", ""),
     ],
 )
 def test_the_role_part_ends_where_the_team_or_place_begins(title: str, expected: str) -> None:
     assert role_part(title) == expected
+
+
+def test_the_parts_of_a_title_are_what_stands_between_its_signs() -> None:
+    assert [
+        part.strip() for part in parts("[NYC] ICU - Front- and Back-End Nurse, Nights (II)")
+    ] == [*("NYC", "ICU", "Front- and Back-End Nurse", "Nights", "II")]
+    assert parts("(,)") == []
 
 
 @pytest.mark.parametrize(
@@ -95,3 +125,20 @@ def test_a_phrase_is_found_as_consecutive_whole_words(
     title: str, phrase: str, expected: bool
 ) -> None:
     assert contains(words(title), words(phrase)) is expected
+
+
+def test_no_reading_goes_past_the_first_characters_of_a_title() -> None:
+    title = "Engineer " * 500 + "- Intern"
+    read = " ".join(["Engineer"] * 55)  # and half a word: 500 characters
+
+    assert words(title) == words(f"{read} Engin")
+    assert role_part(title) == f"{read} Engin"
+    assert parts(title) == [f"{read} Engin"]
+
+
+def test_the_unseen_characters_are_none_that_a_person_sees() -> None:
+    # A sign that shows, a space and an accent are not among them.
+    assert UNSEEN.isdisjoint("a1 .-\t\n\u00a0\u0301\u3000\u0600\U0001f3f3")
+    assert not any(character.isspace() for character in UNSEEN)
+    # An end of a range mistyped by one shows here.
+    assert len(UNSEEN) == 4175

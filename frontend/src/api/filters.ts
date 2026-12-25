@@ -18,18 +18,18 @@ export type FilteredPostings =
 /** One open posting, with what about its title drops it. */
 export type FilteredPosting = FilteredPostings['postings'][number]
 
-/** The service is checking as many lists as it can at once. */
+/** A check is already running: this person's, perhaps in another tab, or as many as run at once. */
 export type Busy = 'busy'
 
 // What the backend says with the preview's 503, as its own description types it.
 type BusyBody =
   paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
-const CHECKING_BUSY_DETAIL = 'Too many lists are being checked; try again in a moment'
+const CHECKING_BUSY_DETAIL = 'A check is already running; try again in a moment'
 
 // A preview waits up to 5 seconds for its turn (`PreviewTurns` in
 // backend/src/job_board/title_filters/preview_turns.py), then puts every open title
-// still to be rated to the person's search and judges those inside it twice, most of a
-// second at 10,000 of them, so it is given longer.
+// still to be rated to the person's search and judges those inside it twice. That is
+// half a second at 10,000 of them, and under a second for a full profile, so it is given longer.
 const PREVIEW_LIMIT_MS = 15_000
 
 // Keyed by the backend's own kinds, so one it adds fails the type check here

@@ -8,10 +8,23 @@ can list it among their nearby titles.
 Left out on purpose, as other work: customer support from client services, and
 machine learning, data, sales and support engineers from software engineering.
 Such a title is found all the same where it holds every word of a listed one, as
-"Sales Engineer, Platform" does.
+"Sales Engineer, Platform" and "Firmware Engineer, C++" do.
 """
 
 from dataclasses import dataclass
+
+from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
+
+# Languages of other trades, consulting on SAP and control engineering, and a
+# framework that is a season: "Mechanical Engineer, Spring 2027".
+_OTHER_WORDS = frozenset({"abap", "matlab", "spring"})
+# "Rust Engineer", "React Developer": software work named by what it is written in.
+_NAMED_BY_A_TOOL = tuple(
+    f"{tool} {role}"
+    for tool in (*SPELLINGS, *FRAMEWORKS)
+    if tool not in _OTHER_WORDS
+    for role in ("engineer", "developer")
+)
 
 
 @dataclass(frozen=True)
@@ -30,7 +43,6 @@ FAMILIES = (
         "client services",
         (
             "client services",
-            "client service",
             "client success",
             "client relations",
             "client relationship manager",
@@ -101,14 +113,6 @@ FAMILIES = (
             "ios developer",
             "android engineer",
             "android developer",
-            "java engineer",
-            "java developer",
-            "python engineer",
-            "python developer",
-            "go engineer",
-            "go developer",
-            "ruby engineer",
-            "ruby developer",
             "product engineer",
             "platform engineer",
             "infrastructure engineer",
@@ -116,6 +120,7 @@ FAMILIES = (
             "site reliability engineer",
             "forward deployed engineer",
             "member of technical staff",
+            *_NAMED_BY_A_TOOL,
         ),
         with_a_level=("engineer", "developer"),
     ),

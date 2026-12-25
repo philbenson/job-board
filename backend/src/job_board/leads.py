@@ -56,7 +56,7 @@ from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
 from job_board.scoring.model import Workplace
 from job_board.search_turns import SearchTurns
-from job_board.searches.places import found_for
+from job_board.searches.places import FoundPlaces, found_for
 from job_board.tailoring.listed import has_resume
 
 log = logging.getLogger(__name__)
@@ -173,7 +173,7 @@ def leads_statement(
     rank: ColumnElement[Decimal],
     search: LeadSearch,
     *,
-    places: list[str] | None,
+    places: FoundPlaces | None,
     companies: list[str] | None,
     now: datetime,
     also: Sequence[ColumnElement[bool]] = (),
@@ -276,7 +276,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
 
 async def _names_for(
     session: AsyncSession, search: LeadSearch, named: Select[str | None, str]
-) -> tuple[list[str] | None, list[str] | None]:
+) -> tuple[FoundPlaces | None, list[str] | None]:
     """The locations and the companies, of those ``named`` gives, that the search names.
 
     None for the one it does not ask about.
@@ -285,10 +285,10 @@ async def _names_for(
     if place is None and company is None:
         return None, None
     rows = (await session.execute(named)).all()
-    locations = {location for location, _ in rows if location is not None}
+    locations = {location or "" for location, _ in rows}
     companies = {company for _, company in rows}
 
-    def read() -> tuple[list[str] | None, list[str] | None]:
+    def read() -> tuple[FoundPlaces | None, list[str] | None]:
         return (
             None if place is None else found_for(place, locations),
             None if company is None else companies_named(company, companies),

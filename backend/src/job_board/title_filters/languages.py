@@ -14,7 +14,7 @@ from job_board.titles import contains
 
 # Each language as a person is told of it, with its spellings as whole words.
 # Node.js and .NET are not languages, but a title naming one asks for its language.
-_SPELLINGS: dict[str, tuple[str, ...]] = {
+_WRITTEN: dict[str, tuple[str, ...]] = {
     "ABAP": ("abap",),
     "C#": ("c#", "csharp"),
     "C++": ("c++", "cpp"),
@@ -46,7 +46,8 @@ _SPELLINGS: dict[str, tuple[str, ...]] = {
     "Swift": ("swift",),
     "TypeScript": ("typescript",),
 }
-_NAMED_BY = {spelling: name for name, spellings in _SPELLINGS.items() for spelling in spellings}
+_NAMED_BY = {spelling: name for name, spellings in _WRITTEN.items() for spelling in spellings}
+SPELLINGS = tuple(_NAMED_BY)  # every way a title writes one, for the search of software work
 
 # Knowing one of these is knowing the other, so both go by one name.
 _COUNTS_AS = {"TypeScript": "JavaScript", "Node.js": "JavaScript", ".NET": "C#"}
@@ -61,6 +62,19 @@ _NOT_AFTER = {"go": frozenset({"and", "to", "no"})}
 
 # Spellings read only in a skill: in a title "node" may be a part of a network.
 _IN_A_SKILL = {("node",): "Node.js", ("objective", "c"): "Objective-C"}
+
+# What is written in a language, so that whoever knows it knows the language.
+_WRITTEN_IN = {
+    **dict.fromkeys(("react", "react.js", "reactjs"), "JavaScript"),
+    **dict.fromkeys(("angular", "angular.js", "angularjs"), "JavaScript"),
+    **dict.fromkeys(("vue", "vue.js", "vuejs", "next.js", "nextjs"), "JavaScript"),
+    **dict.fromkeys(("django", "flask"), "Python"),
+    "rails": "Ruby",
+    "spring": "Java",
+    "laravel": "PHP",
+}
+# Every way a title or a skill writes one of those, and Node.js by its short name.
+FRAMEWORKS = (*_WRITTEN_IN, "node")
 
 
 def languages_in(title_words: tuple[str, ...]) -> list[str]:
@@ -85,6 +99,15 @@ def known_from(skill_words: tuple[str, ...]) -> set[str]:
     }
     named |= {name for spelling, name in _IN_A_SKILL.items() if contains(skill_words, spelling)}
     return {counts_as(name) for name in named}
+
+
+def known_by_what_it_is_written_in(skill_words: tuple[str, ...]) -> set[str]:
+    """The languages of what a skill names, such as Python's for Django, as ``known_from`` has them.
+
+    Apart from ``known_from``, for a skill that names no language does not say
+    that the others are lacking.
+    """
+    return {counts_as(_WRITTEN_IN[word]) for word in skill_words if word in _WRITTEN_IN}
 
 
 def names_any(title_words: tuple[str, ...], known: set[str]) -> bool:

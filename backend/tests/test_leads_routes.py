@@ -246,10 +246,11 @@ async def test_one_persons_many_searches_wait_for_each_other_and_hold_up_nobody_
 ) -> None:
     searches = 20  # more than the 15 connections the service has for everybody
     entered: list[bool] = []
-    let_go = threading.Event()
+    first_entered, let_go = threading.Event(), threading.Event()
 
     def held(*values: Any) -> Any:
         entered.append(True)
+        first_entered.set()
         let_go.wait(timeout=10)
         return places_read(*values)
 
@@ -264,7 +265,8 @@ async def test_one_persons_many_searches_wait_for_each_other_and_hold_up_nobody_
             )
         )
         try:
-            await asyncio.sleep(0.5)  # as long as the twenty take to get as far as they can
+            await asyncio.to_thread(first_entered.wait, 5)
+            await asyncio.sleep(0.5)  # time for a second to enter, if nothing holds it back
             async with asyncio.timeout(1):
                 me = await client.get("/me", headers=other.headers)
                 health = await client.get("/health")

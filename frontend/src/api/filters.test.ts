@@ -140,8 +140,8 @@ describe.each([
 })
 
 describe('previewFilterWords', () => {
-  it('is busy for the 503 that says too many lists are being checked, and no other', async () => {
-    const busy = { detail: 'Too many lists are being checked; try again in a moment' }
+  it('is busy for the 503 that says a check is already running, and no other', async () => {
+    const busy = { detail: 'A check is already running; try again in a moment' }
     stubFetch(() => answer(503, busy))
     expect(await previewFilterWords(signedIn, ['sales'])).toBe('busy')
 

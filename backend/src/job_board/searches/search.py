@@ -10,9 +10,8 @@ will work. Someone who gave target titles alone is sent every place.
 from dataclasses import dataclass, field
 from typing import Literal
 
-from job_board.profile_sections import Places
 from job_board.profiles import Profile
-from job_board.searches.places import place_suits
+from job_board.searches.places import WantedPlaces, wanted_places
 from job_board.searches.title_matching import TitleSearch, title_search
 
 # What put a posting outside a search: its title, or else its place.
@@ -25,7 +24,7 @@ class Search:
 
     # The person's own words, kept out of every repr and so out of every traceback.
     titles: TitleSearch = field(repr=False)
-    places: Places | None = field(repr=False)
+    places: WantedPlaces | None = field(repr=False)
 
     def outside(
         self, title: str, company: str | None, location: str | None, workplace: str | None
@@ -33,7 +32,7 @@ class Search:
         """Why a posting is outside this search, or None when it is inside."""
         if not self.titles.finds(title):
             return "title"
-        if self.places is not None and not place_suits(self.places, company, location, workplace):
+        if self.places is not None and not self.places.suit(company, location, workplace):
             return "place"
         return None
 
@@ -41,4 +40,5 @@ class Search:
 def search_for(profile: Profile) -> Search:
     """The search a profile asks for: its target and nearby titles, and its places."""
     nearby = profile.title_range.nearby_titles if profile.title_range else []
-    return Search(title_search((*profile.target_titles, *nearby)), profile.places)
+    places = None if profile.places is None else wanted_places(profile.places)
+    return Search(title_search((*profile.target_titles, *nearby)), places)

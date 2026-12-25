@@ -17,8 +17,15 @@ from functools import cached_property
 from typing import Literal
 
 from job_board.profiles import Profile
-from job_board.title_filters.languages import known_from, languages_in, names_any
+from job_board.searches.title_spelling import one_spelling
+from job_board.title_filters.languages import (
+    known_by_what_it_is_written_in,
+    known_from,
+    languages_in,
+    names_any,
+)
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
+from job_board.title_filters.wanted_titles import wanted_titles
 from job_board.titles import contains, role_part, words
 
 # What dropped a posting: a word on the person's own list, a level below the
@@ -50,6 +57,10 @@ class PostingHead:
     def role_words(self) -> tuple[str, ...]:
         return words(role_part(self.title))
 
+    @cached_property
+    def role_in_one_spelling(self) -> tuple[str, ...]:
+        return one_spelling(role_part(self.title))
+
 
 @dataclass(frozen=True)
 class Seeker:
@@ -60,37 +71,37 @@ class Seeker:
     own_words: tuple[str, ...] = field(repr=False)
 
     @cached_property
-    def wanted_titles(self) -> tuple[tuple[str, ...], ...]:
-        """The words of each target and nearby title."""
+    def typed_titles(self) -> tuple[str, ...]:
+        """Each target and nearby title, as the person typed it."""
         nearby = self.profile.title_range.nearby_titles if self.profile.title_range else []
-        return tuple(words(title) for title in (*self.profile.target_titles, *nearby))
+        return (*self.profile.target_titles, *nearby)
 
 
 type Check = Callable[[PostingHead], Drop | None]
-
-_SHORTENED = {"sr": "senior", "jr": "junior"}
-
-
-def _in_full(title_words: tuple[str, ...]) -> tuple[str, ...]:
-    """The words with a shortened level written out."""
-    return tuple(_SHORTENED.get(word, word) for word in title_words)
 
 
 def by_own_words(seeker: Seeker) -> Check:
     """Drops a title whose role part holds a word or phrase on the person's list.
 
-    Only the role part, so a team's name after it drops nothing. A role part
-    that holds one of their target or nearby titles is what they asked for,
-    whatever else it says, and is kept; "Sr." there is "Senior", and "Jr."
-    "Junior", on either side.
+    "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
+    Only the role part, so a team's name after it drops nothing. A posting
+    that is one of their target or nearby titles is what they asked for,
+    whatever else its role says, and is kept; ``wanted_titles`` says when it is.
     """
-    phrases = [(entry, words(entry)) for entry in seeker.own_words]
-    wanted = [_in_full(title) for title in seeker.wanted_titles]
+    phrases = [(entry, words(entry), one_spelling(entry)) for entry in seeker.own_words]
+    wanted = wanted_titles(seeker.typed_titles)
 
     def check(posting: PostingHead) -> Drop | None:
-        role = posting.role_words
-        found = next((entry for entry, phrase in phrases if contains(role, phrase)), None)
-        if found is None or any(contains(_in_full(role), title) for title in wanted):
+        role, in_one_spelling = posting.role_words, posting.role_in_one_spelling
+        found = next(
+            (
+                entry
+                for entry, phrase, respelled in phrases
+                if contains(role, phrase) or contains(in_one_spelling, respelled)
+            ),
+            None,
+        )
+        if found is None or wanted.names(posting.title):
             return None
         return Drop("word", found)
 
@@ -108,7 +119,7 @@ def by_level(seeker: Seeker) -> Check:
     mistake. ``levels`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
-    wanted = seeker.wanted_titles
+    wanted = [words(title) for title in seeker.typed_titles]
     wants_training = any(names_a_level(title, TRAINING) for title in wanted)
     wants_junior = any(names_a_level(title, JUNIOR) for title in wanted)
     lower_ok = title_range is None or title_range.lower_level_ok
@@ -116,7 +127,7 @@ def by_level(seeker: Seeker) -> Check:
     def check(posting: PostingHead) -> Drop | None:
         if wants_training:
             return None
-        found = training_in(posting.title_words)
+        found = training_in(posting.title, posting.title_words)
         if found is None and not (wants_junior or lower_ok):
             found = junior_in(posting.title, posting.title_words)
         return None if found is None else Drop("level", found)
@@ -128,13 +139,16 @@ def by_language(seeker: Seeker) -> Check:
     """Drops a title that names programming languages, none of them among the person's skills.
 
     It waits until their skills name a language this code knows: before that,
-    nothing says which ones they lack. A title that holds any of their skills
+    nothing says which ones they lack. Django says that they know Python, and
+    not that they know nothing else. A title that holds any of their skills
     as whole words is kept, so "C/C++" is for someone who knows C, and "Ruby on
     Rails" for someone who knows Rails.
     """
     listed = seeker.profile.skills.skills if seeker.profile.skills else []
     skills = [words(skill.name) for skill in listed]
     known = {language for skill in skills for language in known_from(skill)}
+    if known:
+        known = known.union(*map(known_by_what_it_is_written_in, skills))
 
     def check(posting: PostingHead) -> Drop | None:
         title = posting.title_words
