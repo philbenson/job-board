@@ -59,7 +59,7 @@ What this misses:
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import chain
 
 from job_board import company_names
@@ -517,44 +517,58 @@ def _is_listed(listed: Sequence[_Company], name: str) -> bool:
     return any(_same_company(company, posted) for company in listed)
 
 
-def place_suits(
-    section: Places, company: str | None, location: str | None, workplace: str | None = None
-) -> bool:
-    """Whether a posting of ``company`` at ``location`` is somewhere this person would work.
+@dataclass(frozen=True)
+class WantedPlaces:
+    """Where a person would work, read once and then asked about each posting."""
 
-    True, too, when there is no telling: see the module's description. A
-    person who said they would move, or whose answer names no way of working at
-    all, is sent everything.
-    """
-    if section.will_relocate or _is_listed(_listed_companies(section), company or ""):
-        return True
-    if not (section.remote_ok or section.offices or section.relocate_for):
-        return True
-    read = offers(location or "")
-    if workplace == "remote":
-        read = [replace(offer, remote=True) for offer in read]
-    if not read:
-        return True
+    # Their own answer and what it reads as, kept out of every repr.
+    _section: Places = field(repr=False)
+    _companies: list[_Company] = field(repr=False)  # those they would move for
+    _offices: list[_Office] = field(repr=False)
+    _home: frozenset[str] = field(repr=False)  # the countries they work from
+
+    def suit(self, company: str | None, location: str | None, workplace: str | None = None) -> bool:
+        """Whether a posting of ``company`` at ``location`` is somewhere this person would work.
+
+        True, too, when there is no telling: see the module's description. A
+        person who said they would move, or whose answer names no way of working at
+        all, is sent everything.
+        """
+        section = self._section
+        if section.will_relocate or _is_listed(self._companies, company or ""):
+            return True
+        if not (section.remote_ok or section.offices or section.relocate_for):
+            return True
+        read = offers(location or "")
+        if workplace == "remote":
+            read = [replace(offer, remote=True) for offer in read]
+        return not read or any(map(self._suits, read))
+
+    def _suits(self, offer: Offer) -> bool:
+        section = self._section
+        if any(_is_named(office, offer) for office in self._offices):
+            return True
+        if not offer.places and (offer.unread or (offer.remote and section.remote_ok)):
+            return True
+        for offered in chain.from_iterable(offer.places):
+            # "Remote - US" is no office somewhere in the country, but "SF, NY,
+            # Remote" is a list: two offices and a remote role.
+            by_office = not offer.remote or offered.city is not None or len(offer.places) > 1
+            if by_office and any(_office_suits(office, offered) for office in self._offices):
+                return True
+            by_remote = offer.remote or offered.city is None
+            if by_remote and section.remote_ok and _home_suits(self._home, section.states, offered):
+                return True
+        return False
+
+
+def wanted_places(section: Places) -> WantedPlaces:
     offices = _offices(section)
     home = frozenset(
         {US for _ in section.states}
         | {place.country for office in offices for place in office.meanings}
     )
-    for offer in read:
-        if any(_is_named(office, offer) for office in offices):
-            return True
-        if not offer.places and (offer.unread or (offer.remote and section.remote_ok)):
-            return True
-        for offered in (place for meanings in offer.places for place in meanings):
-            # "Remote - US" is no office somewhere in the country, but "SF, NY,
-            # Remote" is a list: two offices and a remote role.
-            by_office = not offer.remote or offered.city is not None or len(offer.places) > 1
-            if by_office and any(_office_suits(office, offered) for office in offices):
-                return True
-            by_remote = offer.remote or offered.city is None
-            if by_remote and section.remote_ok and _home_suits(home, section.states, offered):
-                return True
-    return False
+    return WantedPlaces(section, _listed_companies(section), offices, home)
 
 
 @dataclass(frozen=True)
@@ -703,6 +717,6 @@ def found_for(typed: str, locations: Iterable[str]) -> FoundPlaces:
 
 
 def would_move_for(section: Places, companies: Iterable[str]) -> list[str]:
-    """Those of ``companies`` the person listed to move for, as ``place_suits`` reads them."""
+    """Those of ``companies`` the person listed to move for, as ``WantedPlaces`` reads them."""
     listed = _listed_companies(section)
     return [company for company in companies if _is_listed(listed, company)]

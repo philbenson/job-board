@@ -13,7 +13,7 @@ from job_board.searches.places import (
     found_for,
     near_an_office,
     offers,
-    place_suits,
+    wanted_places,
 )
 
 
@@ -32,6 +32,12 @@ def answer(
         "relocate_for": list(moves_for),
     }
     return Places.model_validate(body)
+
+
+def place_suits(
+    section: Places, company: str | None, location: str | None, workplace: str | None = None
+) -> bool:
+    return wanted_places(section).suit(company, location, workplace)
 
 
 REMOTE_IN_MA = answer(remote=True, states=("MA",))

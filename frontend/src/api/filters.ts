@@ -42,8 +42,8 @@ export const FILTERS_TIMEOUT_MS = 5_000
 
 // A preview waits up to 5 seconds for its turn (`PreviewTurns` in
 // backend/src/job_board/title_filters/preview_turns.py), then puts every open title
-// still to be rated to the person's search and judges those inside it twice, most of a
-// second at 10,000 of them, so it is given longer.
+// still to be rated to the person's search and judges those inside it twice. That is
+// half a second at 10,000 of them, and under a second for a full profile, so it is given longer.
 export const PREVIEW_TIMEOUT_MS = 15_000
 
 // Keyed by the backend's own kinds, so one it adds fails the type check here
