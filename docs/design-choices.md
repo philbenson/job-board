@@ -69,7 +69,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 - About one in six of the honest rewordings written to try it are refused, most over a number or a name put another way, such as "Golang" for "Go" or the later of two years given alone.
 - In a resume that is not in English, each line can only be cut and moved.
 
-One doubt goes the other way, [on purpose](what-it-does.md#tailored-resumes).
+There is one exception. A line may leave out a word such as "helped" if it has another word like it, such as "supported", even when that one is about something else. Here a wrong refusal was judged the worse of the two: [Tailored resumes](what-it-does.md#tailored-resumes) has an example and the reason.
 
 ## Measuring
 
