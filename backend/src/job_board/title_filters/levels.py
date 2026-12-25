@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 from itertools import dropwhile
 
-from job_board.titles import contains, words
+from job_board.titles import contains, parts, role_part, shown, words
 
 type Phrase = tuple[str, ...]
 
@@ -43,14 +43,28 @@ _RUNS_IT = frozenset(
         *("administrator", "advisor", "recruiter", "officer"),
     }
 )
+# "Recruiter, Interns" hires them.
+_RECRUITER = frozenset({"recruiter", "recruiters"})
 _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
 
-# What joins two levels in one title, and what may stand between them.
-_JOINS = frozenset({"/", ",", "or", "to", "and"})
+# What joins two levels in one title, and what may stand between them. A comma
+# stands for a dash too, since a title puts a remark after either, and a slash
+# for "&" and "+". The plus right after a word is a join of its own: "Junior+".
+_REMARK, _EITHER, _AND_UP = ",", "/", "+"
+_JOINS = frozenset({_REMARK, _EITHER, _AND_UP, "or", "to", "and", "through", "thru"})
+_SIGNS = re.compile(
+    r"(?P<and_up>(?<=\w)\+(?!\+))"  # and not one of the two of "C++"
+    r"|(?P<either>[/&]|\s\+\s)"
+    # A hyphen inside a word joins its halves: "Entry-Level".
+    r"|[,\u2012-\u2015]|\s-|-\s|(?<=\.)-"
+)
 _BETWEEN = frozenset({"mid", "mid-level", "middle", "intermediate", "level"})
 _HIGHER = frozenset({"senior", "sr", "staff", "principal", "lead"})
+# "Caregiver, Entry Level - Senior Living": after a remark's sign, a field of
+# work. "Junior/Senior Housing Officer" is still two levels.
+_NO_LEVEL_BEFORE = frozenset({"living", "care", "housing", "citizens", "generation"})
 
 
 def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
@@ -58,9 +72,11 @@ def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
     return any(contains(title_words, phrase) for phrase in level)
 
 
-def training_in(title_words: Phrase) -> str | None:
+def training_in(title: str, title_words: Phrase) -> str | None:
     """The first of TRAINING the title names as its level, not as what the job runs."""
     for phrase in TRAINING:
+        if not contains(title_words, phrase) or _is_who_it_hires(title, phrase):
+            continue
         for end in _ends(title_words, phrase):
             after = title_words[end : end + 2]
             runs = after[1:] if after and after[0] in _PROGRAMME else after[:1]
@@ -72,20 +88,24 @@ def training_in(title_words: Phrase) -> str | None:
 def junior_in(title: str, title_words: Phrase) -> str | None:
     """The first of JUNIOR the title names as its level.
 
-    Not where it names a school, nor where the title is open up to a higher
-    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff", or
-    "Junior Engineer / Senior Engineer", one job named once at each level.
+    Not where it names a school, ends a person's name or says whom a recruiter
+    hires, nor where the title is open up to a higher level: "Junior/Senior",
+    "Junior, Mid or Senior", "Entry Level to Staff", "Junior+", or "Junior
+    Engineer / Senior Engineer", one job named once at each level.
     """
     if not names_a_level(title_words, JUNIOR):
         return None  # nearly every title, told without reading it a second time
     read = _with_joins(title)
     for phrase in JUNIOR:
+        if _is_who_it_hires(title, phrase) or (phrase == ("jr",) and _ends_a_name(title)):
+            continue
         for end in _ends(read, phrase):
             after, before = read[end:], read[: end - len(phrase)]
             if phrase == ("junior",) and after and after[0] in _JUNIOR_SCHOOL:
                 continue
             if not (
-                _reaches_higher(after)
+                after[:1] == (_AND_UP,)
+                or _reaches_higher(after)
                 or _reaches_higher(before[::-1])
                 or _named_again_higher(before, after)
             ):
@@ -100,23 +120,62 @@ def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
             yield end
 
 
-def _with_joins(title: str) -> Phrase:
-    """The title's words, with each slash and comma between them kept as a word."""
-    return tuple(
-        word
-        for part in re.split(r"([/,])", title)
-        for word in ((part,) if part in {"/", ","} else words(part))
+def _is_who_it_hires(title: str, level: Phrase) -> bool:
+    """Whether this level, named beside a recruiter's role, is that of the people they hire.
+
+    "Recruiter (Interns)" and "Recruiter, Entry Level Hiring". Alone and of one
+    person it is the recruiter's own: "Recruiter (Internship)".
+    """
+    role = words(role_part(title))
+    if _RECRUITER.isdisjoint(role) or contains(role, level):
+        return False
+    return level[-1].endswith("s") or not _stands_alone(title, level)
+
+
+def _ends_a_name(title: str) -> bool:
+    """Whether the title's "Jr" is somebody's: "Nurse, Martin Luther King Jr. Hospital".
+
+    It is a level in the title's role, alone in its part, or first in it: "Engineer
+    - Jr. Backend". So "King, Jr. Hospital", with a comma, is read as a level too.
+    """
+    level = ("jr",)
+    return not (
+        contains(words(role_part(title)), level)
+        or _stands_alone(title, level)
+        or any(words(part)[:1] == level for part in parts(title))
     )
+
+
+def _stands_alone(title: str, level: Phrase) -> bool:
+    """Whether a part of the title says this level and at most another beside it."""
+    return any(
+        contains(said, level) and {*said} <= {*level} | _JOINS | _BETWEEN
+        for said in map(_with_joins, parts(title))
+    )
+
+
+def _with_joins(title: str) -> Phrase:
+    """The title's words, with each sign that joins two of them kept as a word."""
+    title = shown(title)
+    found: list[str] = []
+    start = 0
+    for sign in _SIGNS.finditer(title):
+        kind = _AND_UP if sign["and_up"] else _EITHER if sign["either"] else _REMARK
+        found += [*words(title[start : sign.start()]), kind]
+        start = sign.end()
+    return (*found, *words(title[start:]))
 
 
 def _reaches_higher(beside: Phrase) -> bool:
     """Whether these words, read away from a junior one, join it to a higher level."""
-    joined = False
-    for word in beside:
+    joined: str | None = None
+    for at, word in enumerate(beside):
         if word in _HIGHER:
-            return joined  # "Junior Staff Accountant" joins nothing
+            if joined == _REMARK and not _NO_LEVEL_BEFORE.isdisjoint(beside[at + 1 : at + 2]):
+                return False
+            return joined is not None  # "Junior Staff Accountant" joins nothing
         if word in _JOINS:
-            joined = True
+            joined = word
         elif word not in _BETWEEN:
             return False
     return False

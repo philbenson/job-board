@@ -15,7 +15,17 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, SQLColumnExpression, Text, UnaryExpression, any_, literal
+from sqlalchemy import (
+    ColumnElement,
+    SQLColumnExpression,
+    Text,
+    UnaryExpression,
+    and_,
+    any_,
+    func,
+    literal,
+    or_,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.lead_rank import TOP_PAY, WORKPLACE
@@ -23,6 +33,7 @@ from job_board.models import Posting, Score
 from job_board.profile_rules import checked_text
 from job_board.scoring.model import Workplace
 from job_board.searches.place_names import folded
+from job_board.searches.places import FoundPlaces
 
 LARGEST_OFFSET = 2**63 - 1  # PostgreSQL's own
 MAX_PLACE_LENGTH = 100
@@ -82,7 +93,7 @@ def companies_named(typed: str, companies: Iterable[str]) -> list[str]:
 
 
 def conditions(
-    search: LeadFilters, places: list[str] | None, companies: list[str] | None, now: datetime
+    search: LeadFilters, places: FoundPlaces | None, companies: list[str] | None, now: datetime
 ) -> list[ColumnElement[bool]]:
     """What a lead must be, over ``postings`` joined to ``scores``.
 
@@ -95,7 +106,12 @@ def conditions(
     if search.workplaces:
         asked.append(WORKPLACE.in_(search.workplaces))
     if places is not None:
-        asked.append(_is_among(Posting.location, places))
+        at_the_place = _is_among(Posting.location, places.named)
+        if places.if_remote:
+            place_or_none = func.coalesce(Posting.location, "")
+            remote_there = _is_among(place_or_none, places.if_remote)
+            at_the_place = or_(at_the_place, and_(WORKPLACE == "remote", remote_there))
+        asked.append(at_the_place)
     if companies is not None:
         asked.append(_is_among(Posting.company, companies))
     if search.published_within_days is not None:

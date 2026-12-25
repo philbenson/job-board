@@ -16,6 +16,8 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from job_board.unseen_characters import UNSEEN
+
 
 @dataclass(frozen=True)
 class Place:
@@ -29,6 +31,10 @@ class Place:
 
 
 US = "US"
+
+# A city near Los Angeles, and the province of Canada, whose code is California's.
+# "Ontario" alone and "London, Ontario" are the province.
+ONTARIO_CA = "ontario ca"
 
 STATES: Mapping[str, str] = {
     "AL": "alabama",
@@ -126,7 +132,7 @@ METROS = (
         {
             "CA": (
                 *("los angeles", "la", "santa monica", "culver city", "burbank", "pasadena"),
-                *("el segundo", "long beach", "glendale", "irvine"),
+                *("el segundo", "long beach", "glendale", "irvine", ONTARIO_CA),
                 *("west la", "east la", "south la"),
             )
         },
@@ -248,6 +254,7 @@ COUNTRIES = (
         (
             *("canada", "ontario", "on", "quebec", "qc", "british columbia", "bc", "alberta"),
             *("ab", "manitoba", "mb", "nova scotia", "ns", "new brunswick", "saskatchewan"),
+            ONTARIO_CA,
         ),
         (
             *("toronto", "montreal", "vancouver", "ottawa", "calgary", "edmonton", "waterloo"),
@@ -413,8 +420,18 @@ OTHER_NAMES: Mapping[str, str] = {
     "milano": "milan",
     "roma": "rome",
     "warszawa": "warsaw",
-    "wrocław": "wroclaw",  # its stroked l is a letter of its own, not an accent
     "kiev": "kyiv",
+    "wien": "vienna",
+    "praha": "prague",
+    "geneve": "geneva",
+    "bruxelles": "brussels",
+    "kobenhavn": "copenhagen",
+    "den haag": "hague",
+    "goteborg": "gothenburg",
+    "torino": "turin",
+    "frankfurt am main": "frankfurt",
+    "saigon": "ho chi minh city",
+    "bombay": "mumbai",
     "bengaluru": "bangalore",
     "new delhi": "delhi",
     "gurgaon": "delhi",
@@ -449,14 +466,24 @@ AREAS: Mapping[str, tuple[str, ...]] = {
 }
 
 
+# Letters of their own to Unicode, which takes no accent off them, as a person
+# with a plain keyboard types them; and signs written for an apostrophe, left out.
+_PLAIN = str.maketrans(
+    {"ø": "o", "ł": "l", "đ": "d", "æ": "ae", "œ": "oe"} | dict.fromkeys(".'`\u2018\u2019")
+)
+
+
 def folded(text: str) -> str:
-    """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces."""
+    """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces.
+
+    Nor any character that is drawn as nothing.
+    """
     bare = "".join(
         character
         for character in unicodedata.normalize("NFKD", text.casefold())
-        if not unicodedata.combining(character) and character not in ".'\u2019"
+        if character not in UNSEEN and not unicodedata.combining(character)
     )
-    return " ".join(bare.split())
+    return " ".join(bare.translate(_PLAIN).split())
 
 
 def _meanings() -> dict[str, tuple[Place, ...]]:

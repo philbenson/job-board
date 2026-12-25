@@ -13,7 +13,7 @@ from job_board.searches.places import (
     found_for,
     near_an_office,
     offers,
-    place_suits,
+    wanted_places,
 )
 
 
@@ -32,6 +32,12 @@ def answer(
         "relocate_for": list(moves_for),
     }
     return Places.model_validate(body)
+
+
+def place_suits(
+    section: Places, company: str | None, location: str | None, workplace: str | None = None
+) -> bool:
+    return wanted_places(section).suit(company, location, workplace)
 
 
 REMOTE_IN_MA = answer(remote=True, states=("MA",))
@@ -58,6 +64,14 @@ KEPT = [
     (REMOTE_IN_MA, "Canada; Remote"),
     (REMOTE_IN_MA, "Remote - CA, MA, NY, or TX"),
     (REMOTE_IN_MA, "Remote - Massachusetts"),
+    (REMOTE_IN_MA, "Hybrid / Remote, Boston, MA"),  # a choice of the two
+    (REMOTE_IN_MA, "Boston, MA - Hybrid - Remote"),
+    (REMOTE_IN_MA, "Hybrid remote"),  # says nothing of where
+    # Remote, but for one state.
+    (REMOTE_IN_MA, "Remote not available in CO"),
+    (REMOTE_IN_MA, "This role is remote not offered in CO"),
+    (REMOTE_IN_MA, "US-Remote-CT"),  # a time zone
+    (NEW_YORK, "Bos\u200bton or New\u00ad York"),
     (REMOTE_IN_MA, "Remote - New England"),
     (REMOTE_IN_MA, "Remote OK"),
     (REMOTE_IN_MA, "Remote (OK)"),
@@ -67,6 +81,18 @@ KEPT = [
     (REMOTE_IN_MA, "New York, NY or Remote"),
     (REMOTE_IN_MA, "Austin, TX (Remote)"),  # the team's city as likely as a limit
     (REMOTE_IN_MA, "Remote - Pacific time"),  # a limit in words is not read
+    # A time zone as American boards write it, as likely as the place of two letters.
+    (REMOTE_IN_MA, "Remote (PT)"),
+    (REMOTE_IN_MA, "Remote - PT"),
+    (REMOTE_IN_MA, "Remote, PT"),
+    (REMOTE_IN_MA, "Remote (MT / PT)"),
+    (REMOTE_IN_MA, "Remote (CT)"),
+    (REMOTE_IN_MA, "Remote (PT, MT, CT, ET)"),
+    (REMOTE_IN_MA, "Remote (PST, CT)"),
+    (REMOTE_IN_MA, "Remote - US (PT)"),
+    (answer("Lisbon", remote=True), "Remote - PT"),
+    (answer(remote=True, states=("CT",)), "Remote, CT"),
+    (answer(remote=True, states=("CT",)), "Remote - NY, NJ, CT"),
     (answer(remote=True), "Remote - Texas"),  # no state of theirs to hold against it
     (answer(remote=True), "Remote - Germany"),
     (LONDON, "Remote - UK"),
@@ -141,6 +167,19 @@ LEFT_OUT = [
     (REMOTE_IN_MA, "Remote - Texas"),
     (REMOTE_IN_MA, "Remote (CA, NY, or WA only)"),
     (REMOTE_IN_MA, "Remote - Canada"),
+    # Beside another place, or for an office, the two letters are only the place.
+    (REMOTE_IN_MA, "Remote - NY, NJ, CT"),
+    (REMOTE_IN_MA, "Remote (MT, WY, ID)"),
+    (REMOTE_IN_MA, "Remote - ES, PT"),
+    (REMOTE_IN_MA, "Lisbon, PT"),
+    (REMOTE_IN_MA, "Remote - NO"),  # Norway in capitals
+    # The word is there to say that the work is not remote.
+    (REMOTE_IN_MA, "Boston, MA (not remote)"),
+    (REMOTE_IN_MA, "Boston, MA (Non-Remote)"),
+    (REMOTE_IN_MA, "Boston, MA - Remote not available"),
+    (REMOTE_IN_MA, "Boston, MA. Remote: No"),
+    (REMOTE_IN_MA, "No remote; Boston, MA"),
+    (REMOTE_IN_MA, "Hybrid remote in Boston, MA"),
     (REMOTE_IN_MA, "Remote - OK, TX"),  # in a list, it is Oklahoma
     (REMOTE_IN_MA, "Remote - Oklahoma"),
     (REMOTE_IN_MA, "Tulsa, OK"),
@@ -152,6 +191,10 @@ LEFT_OUT = [
     (NEW_YORK, "Remote"),
     (NEW_YORK, "Remote - US"),
     (NEW_YORK, "Remote OK"),
+    # One remote place, and no list with an office in it.
+    (NEW_YORK, "US-Remote-CT"),
+    (NEW_YORK, "US - Remote - CT"),
+    (NEW_YORK, "United States - Remote (CT)"),
     (NEW_YORK, "Hartford, CT"),
     (NEW_YORK, "Remote - New Jersey"),
     (NEW_YORK, "Remote, New York State, USA"),  # one place, however it is written
@@ -352,22 +395,79 @@ REMOTE = ["Remote", "Remote - US", "Work remotely", "Boston, MA (Remote)"]
         ("phila", []),  # whole words only
         ("an", []),
         ("st johns", ["St. John's"]),
+        ("Bos\u200bton", ["Boston, MA", "Boston, MA (Remote)"]),
         (".", []),
     ],
 )
 def test_a_place_looked_for_among_the_leads(typed: str, found: list[str]) -> None:
-    assert found_for(typed, LISTED) == found
+    assert found_for(typed, LISTED).named == found
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("Remote", ["Austin, TX", "Toronto, Canada", "Austin, TX; " * 100, "Hybrid", ""]),
+        ("Remote, Austin", ["Austin, TX"]),
+        ("Remote, US", ["Austin, TX"]),
+        ("Boston or Remote", ["Austin, TX", "Toronto, Canada", "Austin, TX; " * 100, "Hybrid", ""]),
+        ("Austin", []),  # found whatever the posting is, or not at all
+        ("Boston", []),
+    ],
+)
+def test_a_posting_marked_remote_is_looked_for_as_remote_at_its_place(
+    typed: str, found: list[str]
+) -> None:
+    listed = [
+        "Austin, TX",
+        "Toronto, Canada",
+        "Austin, TX; " * 100,
+        "Hybrid",
+        "",
+        "Remote - Boston",
+    ]
+
+    assert found_for(typed, listed).if_remote == found
+
+
+@pytest.mark.parametrize(
+    ("typed", "posted"),
+    [
+        *(("austin tx", "Austin, TX"), ("boston ma", "Boston, MA"), ("Boston Ma", "Boston, MA")),
+        *(("jersey city nj", "Jersey City, NJ"), ("syracuse ny", "Syracuse, NY")),
+        *(("new york ny", "New York, NY"), ("portland me", "Portland, ME")),
+        ("london uk", "London, UK"),
+    ],
+)
+def test_a_state_typed_in_small_letters_after_its_city_is_read(typed: str, posted: str) -> None:
+    places = answer(typed)
+
+    assert place_suits(places, "Otter Hill", posted)
+    assert not place_suits(places, "Otter Hill", "Omaha, NE")
+    assert near_an_office(places, [posted, "Omaha, NE"]) == [posted]
+    assert found_for(typed, [posted, "Omaha, NE"]).named == [posted]
+
+
+@pytest.mark.parametrize("typed", ["near me", "work in", "in or on", "remote ok"])
+def test_small_words_a_person_types_name_no_state(typed: str) -> None:
+    elsewhere = ["Portland, ME", "Gary, IN", "Salem, OR", "Tulsa, OK"]
+
+    assert found_for(typed, elsewhere).named == []
+    assert near_an_office(answer(typed), elsewhere) == []
+
+
+def test_a_posting_that_writes_its_state_in_small_letters_is_not_read() -> None:
+    assert [offer.unread for offer in offers("boston ma")] == [{"boston ma"}]
 
 
 def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
     long = "Philadelphia, PA".ljust(LONGEST_FOR_THE_RANK + 1)
 
-    assert found_for("philadelphia", [long]) == [long]
-    assert found_for("Philly", [long]) == []
+    assert found_for("philadelphia", [long]).named == [long]
+    assert found_for("Philly", [long]).named == []
 
 
 def test_reads_every_name_it_lists() -> None:
     read = {name for name in NAMES if any(offer.sure for offer in offers(name))}
 
     # Small words until they are in capitals.
-    assert NAMES.keys() - read == {"at", "in", "on", "or"}
+    assert NAMES.keys() - read == {"at", "in", "no", "on", "or"}
