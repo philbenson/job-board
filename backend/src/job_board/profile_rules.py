@@ -39,14 +39,25 @@ def sent_limit(cap: int) -> int:
     return SENT_TIMES_CAP * cap
 
 
-def shows_something(character: str) -> bool:
+def may_be_stored_alone(character: str) -> bool:
+    """Whether a stored text of this character alone is still read.
+
+    Looser than ``shows_something``, since texts were taken by this rule at first: a
+    character that joins that one alone must not make a stored profile unreadable.
+    """
     # Format characters (Cf: zero-width spaces, joiners) and combining marks
-    # (Mn, and Me, which encloses a letter) show nothing on their own. Nor do the
-    # characters of ``UNSEEN``, some of which Unicode calls a letter or a symbol.
+    # (Mn) show nothing on their own.
+    return not character.isspace() and unicodedata.category(character) not in {"Cf", "Mn"}
+
+
+def shows_something(character: str) -> bool:
+    """Whether a text that a person sends may be of this character alone."""
+    # Nor do the marks that enclose a letter (Me) show without one, or the characters
+    # of ``UNSEEN``, some of which Unicode calls a letter or a symbol.
     return (
-        not character.isspace()
+        may_be_stored_alone(character)
         and character not in UNSEEN
-        and unicodedata.category(character) not in {"Cf", "Mn", "Me"}
+        and unicodedata.category(character) != "Me"
     )
 
 
@@ -80,8 +91,13 @@ def _kind(words: str) -> str:
     return words.replace(" ", "_").replace("-", "_")
 
 
-def checked_text(noun: str, max_length: int) -> Callable[[str], str]:
-    """The check for one kind of text: ``noun`` names it with its article, "a skill"."""
+def checked_text(
+    noun: str, max_length: int, shows: Callable[[str], bool] = shows_something
+) -> Callable[[str], str]:
+    """The check for one kind of text: ``noun`` names it with its article, "a skill".
+
+    A text without a character that ``shows`` anything is blank.
+    """
     kind = _kind(noun.split(" ", 1)[1])  # without its article
     named = noun[0].upper() + noun[1:]
 
@@ -92,7 +108,7 @@ def checked_text(noun: str, max_length: int) -> Callable[[str], str]:
         # document.
         if any(unicodedata.category(character) == "Cs" for character in shown):
             raise PydanticCustomError(f"{kind}_invalid_text", f"{named} must be valid text")
-        if not any(shows_something(character) for character in shown):
+        if not any(shows(character) for character in shown):
             raise PydanticCustomError(f"{kind}_blank", f"{named} cannot be blank")
         if len(shown) > max_length:
             raise PydanticCustomError(

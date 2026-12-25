@@ -5,9 +5,9 @@ and no value is converted to the type a field wants. Every field carries a
 description written for the person filling in a form and for a language model
 reading the model's schema as a tool's.
 
-Every section but the target titles is read back through these same rules, so
-tightening a rule or a limit needs the stored documents migrated first. Stored
-titles are read as they are.
+Every section but the target titles is read back through these same rules, but for the
+one on blank texts, so tightening another rule or a limit needs the stored documents
+migrated first. Stored titles are read as they are.
 """
 
 from typing import Annotated, Literal, get_args
@@ -15,7 +15,17 @@ from typing import Annotated, Literal, get_args
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import checked_text, distinct_and_capped, fold, sent_limit
+from job_board.profile_rules import (
+    checked_text,
+    distinct_and_capped,
+    fold,
+    may_be_stored_alone,
+    sent_limit,
+)
+
+# The validation context of a stored document, which tells the check of a text that nobody
+# is there to mend it: one it refused would make the whole profile unreadable.
+STORED = object()
 
 MAX_TARGET_TITLES = 20  # enough to cover the variants of one search; more is a different search
 MAX_TITLE_LENGTH = 100  # longer than any real job title, short enough to show on one line
@@ -26,7 +36,19 @@ TARGET_TITLES = (
     f" at most {MAX_TARGET_TITLES}."
 )
 
-TargetTitle = Annotated[str, AfterValidator(checked_text("a target title", MAX_TITLE_LENGTH))]
+
+def _text(noun: str, max_length: int) -> AfterValidator:
+    """The check of one kind of text, ``checked_text``'s, as it was sent or as it is stored."""
+    sent = checked_text(noun, max_length)
+    stored = checked_text(noun, max_length, may_be_stored_alone)
+
+    def check(text: str, info: ValidationInfo) -> str:
+        return (stored if info.context is STORED else sent)(text)
+
+    return AfterValidator(check)
+
+
+TargetTitle = Annotated[str, _text("a target title", MAX_TITLE_LENGTH)]
 
 
 class TargetTitles(BaseModel):
@@ -51,7 +73,7 @@ class Section(BaseModel):
 
 MAX_NEARBY_TITLES = 20  # the target titles' cap: the same kind of list, one step out
 
-NearbyTitle = Annotated[str, AfterValidator(checked_text("a nearby title", MAX_TITLE_LENGTH))]
+NearbyTitle = Annotated[str, _text("a nearby title", MAX_TITLE_LENGTH)]
 
 
 class TitleRange(Section):
@@ -89,8 +111,8 @@ US_STATES = frozenset(
     }
 )
 
-City = Annotated[str, AfterValidator(checked_text("a city", MAX_CITY_LENGTH))]
-CompanyName = Annotated[str, AfterValidator(checked_text("a company", MAX_COMPANY_LENGTH))]
+City = Annotated[str, _text("a city", MAX_CITY_LENGTH)]
+CompanyName = Annotated[str, _text("a company", MAX_COMPANY_LENGTH)]
 
 
 def _checked_state(code: str) -> str:
@@ -213,7 +235,7 @@ MAX_SKILLS = 100  # a long career's worth, each named once
 MAX_SKILL_LENGTH = 60  # a skill is a name, not a sentence
 MAX_YEARS = 60  # a whole working life
 
-SkillName = Annotated[str, AfterValidator(checked_text("a skill", MAX_SKILL_LENGTH))]
+SkillName = Annotated[str, _text("a skill", MAX_SKILL_LENGTH)]
 
 
 class Skill(Section):
@@ -245,8 +267,8 @@ class Skills(Section):
 MAX_GAPS = 20  # a short list, each weighed when a posting is scored
 MAX_GAP_LENGTH = 200  # a sentence, enough to say what is missing and why it is fine
 
-Gap = Annotated[str, AfterValidator(checked_text("a gap", MAX_GAP_LENGTH))]
-TradeOff = Annotated[str, AfterValidator(checked_text("a trade-off", MAX_GAP_LENGTH))]
+Gap = Annotated[str, _text("a gap", MAX_GAP_LENGTH)]
+TradeOff = Annotated[str, _text("a trade-off", MAX_GAP_LENGTH)]
 
 
 class Gaps(Section):
@@ -284,7 +306,7 @@ CompanySize = Literal[
 ]
 COMPANY_SIZES = get_args(CompanySize)
 
-Industry = Annotated[str, AfterValidator(checked_text("an industry", MAX_INDUSTRY_LENGTH))]
+Industry = Annotated[str, _text("an industry", MAX_INDUSTRY_LENGTH)]
 
 
 class DealBreakers(Section):
@@ -317,7 +339,7 @@ class DealBreakers(Section):
 MAX_WATCHED = 30  # companies worth checking by hand; past this it stops being a watch list
 MAX_APPLIED = 50  # a long search's applications, enough to keep from applying twice
 
-JobTitle = Annotated[str, AfterValidator(checked_text("a job title", MAX_TITLE_LENGTH))]
+JobTitle = Annotated[str, _text("a job title", MAX_TITLE_LENGTH)]
 
 
 class Application(Section):
@@ -365,7 +387,7 @@ class Companies(Section):
 MAX_RULES = 20  # a short list each posting is checked against
 MAX_RULE_LENGTH = 300  # a few sentences, enough to state one rule plainly
 
-Rule = Annotated[str, AfterValidator(checked_text("a rule", MAX_RULE_LENGTH))]
+Rule = Annotated[str, _text("a rule", MAX_RULE_LENGTH)]
 
 
 class OwnRules(Section):

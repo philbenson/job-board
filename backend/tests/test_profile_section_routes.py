@@ -198,6 +198,38 @@ async def test_saves_of_every_section_at_once_all_survive_in_the_one_row(
     assert [row.document for row in someone.stored()] == [before | every]
 
 
+async def test_a_stored_text_that_shows_nothing_reads_and_its_section_saves_once_it_is_gone(
+    someone: Someone, migrated_database_url: str
+) -> None:
+    # Such a text was taken before the characters that show nothing were known to the check.
+    python = {"name": "Python", "years": 5}
+    unseen = {"name": "\u3164", "years": 2}
+    before = {
+        "skills": {"skills": [python, unseen]},
+        "own_rules": {"rules": ["\u2800", "\u20dd"]},
+    }
+    pay = SECTIONS["pay"].answer
+    async with client_for(migrated_database_url) as client:
+        await client.get("/me", headers=someone.headers)
+        store(someone, before)
+        read = await client.get("/profile", headers=someone.headers)
+        beside = await client.put(
+            "/profile/pay", json=SECTIONS["pay"].sent, headers=someone.headers
+        )
+        kept = await client.put("/profile/skills", json=before["skills"], headers=someone.headers)
+        cleared = await client.put(
+            "/profile/skills", json={"skills": [python]}, headers=someone.headers
+        )
+
+    assert (read.status_code, read.json()) == (200, {**NEW_PROFILE, **before})
+    assert (beside.status_code, beside.json()) == (200, {**NEW_PROFILE, **before, "pay": pay})
+    assert kept.status_code == 422
+    assert [problem["loc"] for problem in kept.json()["detail"]] == [["body", "skills", 1, "name"]]
+    assert cleared.status_code == 200
+    stored = {**before, "skills": {"skills": [python]}, "pay": pay}
+    assert [row.document for row in someone.stored()] == [stored]
+
+
 async def test_a_save_beside_a_stored_section_todays_rules_refuse_fails_and_stores_nothing(
     someone: Someone, migrated_database_url: str
 ) -> None:

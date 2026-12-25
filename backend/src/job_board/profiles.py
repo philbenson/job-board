@@ -31,6 +31,7 @@ from job_board.profile_sections import (
     MAX_SENT_TITLES,
     MAX_TARGET_TITLES,
     MAX_TITLE_LENGTH,
+    STORED,
     TARGET_TITLES,
     Companies,
     DealBreakers,
@@ -79,7 +80,7 @@ def stored_profile(document: Any) -> Profile:
     """The profile a stored document holds, ignoring every key this code does not know."""
     # A section's own body refuses keys it does not name; reading overrides
     # that at every depth, so a section saved by newer code still reads here.
-    return Profile.model_validate(document, extra="ignore")
+    return Profile.model_validate(document, extra="ignore", context=STORED)
 
 
 async def profile_of(session: AsyncSession, person_id: int) -> Profile:

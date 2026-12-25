@@ -39,7 +39,7 @@ from job_board.model_errors import failure_reason
 from job_board.model_key.failure import KeyFailure
 from job_board.models import InterviewRow, Person
 from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
-from job_board.profiles import Profile
+from job_board.profiles import Profile, profile_of
 from job_board.resumes.text_rules import checked_resume_text
 
 FINISHED = "finished"
@@ -111,8 +111,8 @@ class Interviews:
             context = Context(person_id, run_id, interviewer, self.sessionmaker, MEASURED)
 
             async def saved() -> Profile:
-                stored = await profile_json(self.sessionmaker, person_id)
-                return Profile.model_validate_json(stored)
+                async with self.sessionmaker() as session:
+                    return await profile_of(session, person_id)
 
             resume = checked_resume_text(person.resume)  # as the service takes a saved one
             # A first interview: the profile is still empty, and no job was passed on. What the
