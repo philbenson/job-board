@@ -47,10 +47,22 @@ _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
 
-# What joins two levels in one title, and what may stand between them.
-_JOINS = frozenset({"/", ",", "or", "to", "and"})
+# What joins two levels in one title, and what may stand between them. A comma
+# stands for a dash too, since a title puts a remark after either, and a slash
+# for "&" and "+". The plus right after a word is a join of its own: "Junior+".
+_REMARK, _EITHER, _AND_UP = ",", "/", "+"
+_JOINS = frozenset({_REMARK, _EITHER, _AND_UP, "or", "to", "and", "through", "thru"})
+_SIGNS = re.compile(
+    r"(?P<and_up>(?<=\w)\+(?!\+))"  # and not one of the two of "C++"
+    r"|(?P<either>[/&]|\s\+\s)"
+    # A hyphen inside a word joins its halves: "Entry-Level".
+    r"|[,\u2012-\u2015]|\s-|-\s|(?<=\.)-"
+)
 _BETWEEN = frozenset({"mid", "mid-level", "middle", "intermediate", "level"})
 _HIGHER = frozenset({"senior", "sr", "staff", "principal", "lead"})
+# "Caregiver, Entry Level - Senior Living": after a remark's sign, a field of
+# work. "Junior/Senior Housing Officer" is still two levels.
+_NO_LEVEL_BEFORE = frozenset({"living", "care", "housing", "citizens", "generation"})
 
 
 def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
@@ -73,7 +85,7 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
     """The first of JUNIOR the title names as its level.
 
     Not where it names a school, nor where the title is open up to a higher
-    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff", or
+    level: "Junior/Senior", "Junior, Mid or Senior", "Entry Level to Staff", "Junior+", or
     "Junior Engineer / Senior Engineer", one job named once at each level.
     """
     if not names_a_level(title_words, JUNIOR):
@@ -85,7 +97,8 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
             if phrase == ("junior",) and after and after[0] in _JUNIOR_SCHOOL:
                 continue
             if not (
-                _reaches_higher(after)
+                after[:1] == (_AND_UP,)
+                or _reaches_higher(after)
                 or _reaches_higher(before[::-1])
                 or _named_again_higher(before, after)
             ):
@@ -101,22 +114,26 @@ def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
 
 
 def _with_joins(title: str) -> Phrase:
-    """The title's words, with each slash and comma between them kept as a word."""
-    return tuple(
-        word
-        for part in re.split(r"([/,])", title)
-        for word in ((part,) if part in {"/", ","} else words(part))
-    )
+    """The title's words, with each sign that joins two of them kept as a word."""
+    found: list[str] = []
+    start = 0
+    for sign in _SIGNS.finditer(title):
+        kind = _AND_UP if sign["and_up"] else _EITHER if sign["either"] else _REMARK
+        found += [*words(title[start : sign.start()]), kind]
+        start = sign.end()
+    return (*found, *words(title[start:]))
 
 
 def _reaches_higher(beside: Phrase) -> bool:
     """Whether these words, read away from a junior one, join it to a higher level."""
-    joined = False
-    for word in beside:
+    joined: str | None = None
+    for at, word in enumerate(beside):
         if word in _HIGHER:
-            return joined  # "Junior Staff Accountant" joins nothing
+            if joined == _REMARK and not _NO_LEVEL_BEFORE.isdisjoint(beside[at + 1 : at + 2]):
+                return False
+            return joined is not None  # "Junior Staff Accountant" joins nothing
         if word in _JOINS:
-            joined = True
+            joined = word
         elif word not in _BETWEEN:
             return False
     return False

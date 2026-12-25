@@ -121,7 +121,7 @@ A model is priced once, in its provider's module. What a key is likely to cost i
 
 ## Adding a kind of drop
 
-The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 189 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 198 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
 1. `DropKind` in `title_filters/checks.py`;
 2. the check on `dropped_postings` in `models.py`, with a migration. No test compares the two lists;
