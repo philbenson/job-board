@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListedLead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, OPENAI } from '../test/providerAnswers.ts'
 import {
@@ -83,9 +84,6 @@ const noBox = () => {
 const type = (text: string) => {
   fireEvent.change(box(), { target: { value: text } })
 }
-/** Whether the browser asks before the page is left, closed or loaded again. */
-const asksBeforeLeaving = () =>
-  !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
 /** Presses a button that has focus, as a person does, and waits for the answer. */
 async function press(name: string | RegExp) {

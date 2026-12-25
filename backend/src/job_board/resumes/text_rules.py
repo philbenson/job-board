@@ -135,6 +135,11 @@ def checked_resume_text(text: str) -> str:
     return shown
 
 
+def letters_shown(text: str) -> int:
+    """How many letters a person sees in the text: a few, such as a filler, are drawn as nothing."""
+    return sum(character.isalpha() and shows_something(character) for character in text)
+
+
 def reading_of(text: str, *, pages_unread: bool = False) -> Reading:
     """What a cleaned text read from a file gives.
 
@@ -146,6 +151,6 @@ def reading_of(text: str, *, pages_unread: bool = False) -> Reading:
     """
     too_long = len(text) > MAX_RESUME_TEXT_LENGTH
     kept = cleaned(text[:MAX_RESUME_TEXT_LENGTH]) if too_long else text
-    if sum(character.isalpha() for character in kept) < FEWEST_LETTERS:
+    if letters_shown(kept) < FEWEST_LETTERS:
         return Reading("none_found", None)
     return Reading("cut" if too_long or pages_unread else "found", kept)

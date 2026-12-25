@@ -86,12 +86,18 @@ class Reader:
         except ConnectionResetError:
             return 0
 
+    async def read_some(self, most: int) -> int:
+        """Fails once the connection has ended: a loop that waits for more would never stop."""
+        some = await self.read(most)
+        assert some, "ended by the service"
+        return some
+
     async def read_until_more_is_sent(self) -> int:
         """Makes enough room that the service gives up some of what it holds."""
         size = 0
         held = self.left_in_the_service()
         while self.left_in_the_service() == held:
-            size += await self.read(4096)
+            size += await self.read_some(4096)
             await asyncio.sleep(0.001)
         return size
 
@@ -170,7 +176,7 @@ async def test_a_reader_who_stops_near_the_end_is_dropped_too(headers: tuple[str
         reader.transport.set_write_buffer_limits(high=2 * little, low=little)
         await reader.ask(LARGE_ANSWER, *headers)
         while reader.left_in_the_service() > little or not reader.left_in_the_service():
-            await reader.read(4096)
+            await reader.read_some(4096)
             await asyncio.sleep(0.001)  # what was read makes room for more
         await asyncio.sleep(LIMIT / 2)
         assert reader.left_in_the_service()
@@ -241,9 +247,7 @@ async def test_a_reader_who_waits_before_each_of_several_answers_gets_them_all(
             await asyncio.sleep(0.7 * LIMIT)
             size = 0
             while size < LARGE_ANSWER:
-                some = await reader.read(65_536)
-                assert some, "ended by the service"
-                size += some
+                size += await reader.read_some(65_536)
 
 
 async def test_a_connection_whose_answer_was_read_is_kept_for_another() -> None:

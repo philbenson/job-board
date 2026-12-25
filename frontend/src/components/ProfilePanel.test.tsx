@@ -5,6 +5,8 @@ import type { ProfileBody, SaveRefusalBody, TargetTitlesBody } from '../api/prof
 import { SAVED_SECTIONS } from '../api/interview.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { SECTION_HEADINGS } from './sectionHeadings.ts'
+import { announces } from '../test/announcing.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import {
   answer,
   fullProfile,
@@ -630,11 +632,189 @@ describe('ProfilePanel, as parts', () => {
   })
 })
 
+describe('ProfilePanel, on its lines', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function openedAt(...titles: string[]) {
+    stubProfileService(() => answer(200, profileWith(titles)), {
+      '/profile/target-titles': () => answer(200, profileWith(titles)),
+    })
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const titlesPart = part('Target titles')
+    const [notice, saveLine] = titlesPart.getAllByRole('status') as [HTMLElement, HTMLElement]
+    return {
+      user,
+      notice,
+      saveLine,
+      box: titlesPart.getByRole('textbox', { name: 'Add a target title' }),
+      save: titlesPart.getByRole('button', { name: 'Save target titles' }),
+    }
+  }
+
+  const HELD_BACK =
+    'Nothing was saved: “Add a target title” holds text that is not in your list. Press Add or clear it, then save again.'
+
+  it('announces the same refusal again when the person tries again', async () => {
+    const { user, notice, saveLine, box, save } = await openedAt('Designer')
+
+    await user.type(box, 'designer{Enter}')
+    expect(notice).toHaveTextContent('Designer is already in your list')
+    await announces(notice, () => user.type(box, '{Enter}'))
+    expect(notice).toHaveTextContent('Designer is already in your list')
+
+    await user.click(save)
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+    await announces(saveLine, () => user.click(save))
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+  })
+
+  it('takes a refusal for text not added off the line once the box is cleared, and brings no older line back', async () => {
+    const { user, saveLine, box, save } = await openedAt('Designer')
+    await user.click(save)
+    await vi.waitFor(() => {
+      expect(saveLine).toHaveTextContent(SAVED)
+    })
+    await user.type(box, 'Wri')
+    await user.click(save)
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+    await user.type(box, 'ter')
+    expect(saveLine).toHaveTextContent(HELD_BACK)
+
+    await user.clear(box)
+
+    expect(saveLine).toHaveTextContent(/^$/)
+  })
+})
+
+describe('ProfilePanel, as the page is left', () => {
+  beforeEach(() => {
+    clerk.getToken.mockReset()
+    clerk.getToken.mockResolvedValue(SESSION_TOKEN)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('has the browser ask while a section is edited and not saved, and no longer once it is', async () => {
+    let status = 500
+    stubProfileService(() => answer(200, profileWith(['Designer'])), {
+      '/profile/target-titles': () =>
+        status === 200
+          ? answer(200, profileWith([]))
+          : Promise.resolve(new Response('down', { status })),
+    })
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    expect(asksBeforeLeaving()).toBe(false)
+    const titles = part('Target titles')
+
+    await user.click(titles.getByRole('button', { name: 'Remove Designer' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(titles.getByRole('button', { name: 'Save target titles' }))
+    expect(await titles.findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(true)
+    status = 200
+    await user.click(titles.getByRole('button', { name: 'Save target titles' }))
+    expect(await titles.findByText(SAVED)).toBeInTheDocument()
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it.each([
+    ['a stored profile', fullProfile],
+    ['one nobody has answered', () => profileWith([])],
+  ])('does not ask once a box ticked, or unticked, is put back by hand, in %s', async (_name, body) => {
+    stubProfileService(() => answer(200, body()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    for (const box of screen.getAllByRole('checkbox')) {
+      await user.click(box)
+      expect(asksBeforeLeaving()).toBe(true)
+      await user.click(box)
+      expect(asksBeforeLeaving()).toBe(false)
+    }
+  })
+
+  it.each([
+    ['a stored profile', fullProfile],
+    ['one nobody has answered', () => profileWith([])],
+  ])('does not ask once a digit typed in the pay is taken out again, in %s', async (_name, body) => {
+    stubProfileService(() => answer(200, body()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    for (const box of part('Pay').getAllByRole('textbox')) {
+      await user.type(box, '7')
+      expect(asksBeforeLeaving()).toBe(true)
+      await user.type(box, '{Backspace}')
+      expect(asksBeforeLeaving()).toBe(false)
+    }
+  })
+
+  it('does not ask once an item added to a list is removed', async () => {
+    stubProfileService(() => answer(200, fullProfile()))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const rules = part('Your own rules')
+    await user.type(rules.getByRole('textbox', { name: 'Add a rule' }), 'No travel{Enter}')
+    expect(asksBeforeLeaving()).toBe(true)
+
+    await user.click(rules.getByRole('button', { name: 'Remove No travel' }))
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it.each([
+    ['Target titles', 'Add a target title'],
+    ['Skills', 'Skill'],
+    ['Skills', 'Years'],
+    ['Pay', 'Base pay you would ask for, in US dollars a year'],
+  ])('has the browser ask while there is text in a box of %s: %s', async (heading, name) => {
+    stubProfileService(() => answer(200, profileWith([])))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+
+    await user.type(part(heading).getByRole('textbox', { name }), '7')
+
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('does not ask once text typed and not added is cleared', async () => {
+    stubProfileService(() => answer(200, profileWith([])))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const box = part('Target titles').getByRole('textbox', { name: 'Add a target title' })
+    await user.type(box, 'half a ti')
+    expect(asksBeforeLeaving()).toBe(true)
+
+    await user.clear(box)
+
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+})
+
 describe('ProfilePanel, after a save made elsewhere', () => {
   const KEPT_YOURS =
-    'This section was saved elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one.'
+    'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
   const NOT_REFRESHED =
-    'Could not load the interviewer’s latest saves. Reload the page to see them.'
+    'Could not load the interviewer’s latest saves. Reload the page to see them; that loses anything not yet saved on the page.'
   const DEAL_BREAKERS = { industries: ['Gambling'], company_sizes: [], no_agencies: true }
 
   beforeEach(() => {
@@ -737,6 +917,42 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     await vi.waitFor(shows)
   })
 
+  it.each(EACH_PART.filter(({ section }) => section !== 'target_titles'))(
+    'empties $heading when a later read finds its section deleted',
+    async ({ heading, section }) => {
+      reads({ ...profileWith([]), [section]: fullProfile()[section] }, profileWith([]))
+      const { rerender } = render(<ProfilePanel saves={0} />)
+      await loaded()
+      const shown = screen.getByRole('region', { name: heading })
+      expect(within(shown).queryByText('Not answered yet.')).not.toBeInTheDocument()
+
+      rerender(<ProfilePanel saves={1} />)
+
+      expect(await within(shown).findByText('Not answered yet.')).toBeInTheDocument()
+      for (const box of within(shown).getAllByRole('textbox')) {
+        expect(box).toHaveValue('')
+      }
+      expect(within(shown).queryByRole('checkbox', { checked: true })).not.toBeInTheDocument()
+      expect(within(shown).queryByRole('list')).not.toBeInTheDocument()
+      expect(lines(heading)).toEqual(['', ''])
+    },
+  )
+
+  it('keeps unsaved edits over a section deleted elsewhere, says so, and no longer calls it answered', async () => {
+    reads({ ...profileWith([]), own_rules: fullProfile().own_rules }, profileWith([]))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    const rules = part('Your own rules')
+    await user.type(rules.getByRole('textbox', { name: 'Add a rule' }), 'No travel{Enter}')
+
+    rerender(<ProfilePanel saves={1} />)
+
+    expect(await rules.findByText('Not answered yet.')).toBeInTheDocument()
+    expect(lines('Your own rules')).toEqual([KEPT_YOURS, ''])
+    expect(listed('Your own rules', 'Your rules')).toEqual(['No on-call rota', 'No travel'])
+  })
+
   it("keeps a part's unsaved edits over the interviewer's save, says so, and saves the person's version", async () => {
     const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
     const fetchMock = read.fetchMock
@@ -758,6 +974,62 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     expect(sentTitles(fetchMock)).toEqual(['Designer', 'Writer'])
   })
 
+  it('says so no more once the edits are undone by hand to the section now stored', async () => {
+    reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    await addTitle(user, 'Writer')
+    rerender(<ProfilePanel saves={1} />)
+    expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
+
+    await user.click(part('Target titles').getByRole('button', { name: 'Remove Writer' }))
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+    await addTitle(user, 'Analyst')
+    expect(lines('Target titles')).toEqual(['Analyst added', ''])
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await addTitle(user, 'Editor')
+    expect(lines('Target titles')).toEqual(['Editor added', ''])
+  })
+
+  it('goes on saying so under every later edit and read, until the save is stored', async () => {
+    const read = reads(profileWith(['Designer']), profileWith(['Designer', 'Analyst']))
+    const user = userEvent.setup()
+    const { rerender } = render(<ProfilePanel saves={0} />)
+    await loaded()
+    await addTitle(user, 'Writer')
+    rerender(<ProfilePanel saves={1} />)
+    expect(await part('Target titles').findByText(KEPT_YOURS)).toBeInTheDocument()
+
+    await addTitle(user, 'Editor')
+    expect(lines('Target titles')).toEqual([`Editor added. ${KEPT_YOURS}`, ''])
+    rerender(<ProfilePanel saves={2} />)
+    await vi.waitFor(() => {
+      expect(read.count()).toBe(3)
+    })
+    await addTitle(user, 'Writer')
+    expect(lines('Target titles')).toEqual([`Writer is already in your list. ${KEPT_YOURS}`, ''])
+    await user.clear(screen.getByRole('textbox', { name: 'Add a target title' }))
+
+    read.fetchMock.mockImplementation((url: string) =>
+      url === '/api/profile'
+        ? answer(200, profileWith(['Designer', 'Analyst']))
+        : Promise.resolve(new Response('down', { status: 500 })),
+    )
+    const save = part('Target titles').getByRole('button', { name: 'Save target titles' })
+    await user.click(save)
+    expect(await part('Target titles').findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(lines('Target titles')).toEqual([KEPT_YOURS, NOT_SAVED])
+
+    read.fetchMock.mockImplementation(() => answer(200, profileWith(['Designer', 'Writer', 'Editor'])))
+    await user.click(save)
+    expect(await part('Target titles').findByText(SAVED)).toBeInTheDocument()
+    expect(lines('Target titles')).toEqual(['', SAVED])
+    await user.click(part('Target titles').getByRole('button', { name: 'Remove Editor' }))
+    expect(lines('Target titles')).toEqual(['', ''])
+  })
+
   it('says nothing to a part with unsaved edits whose section the interviewer left alone', async () => {
     reads(profileWith(['Designer']), { ...profileWith(['Designer']), deal_breakers: DEAL_BREAKERS })
     const user = userEvent.setup()
@@ -768,7 +1040,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(lines('Target titles')).toEqual(['', ''])
+    expect(lines('Target titles')).toEqual(['Writer added', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer'])
   })
 
@@ -807,7 +1079,7 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     rerender(<ProfilePanel saves={1} />)
 
     expect(await part('Deal-breakers').findByText('Gambling')).toBeInTheDocument()
-    expect(lines('Target titles')).toEqual(['', ''])
+    expect(lines('Target titles')).toEqual(['Editor added', ''])
     expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
   })
 
@@ -1223,11 +1495,23 @@ describe('ProfilePanel, after a save made elsewhere', () => {
 
         await showPage('visible')
 
-        expect(lines('Target titles')).toEqual(['', ''])
+        expect(lines('Target titles')).toEqual(['Editor added', ''])
         expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
         // The edit is still unsaved, so what somebody else saves next is said.
         await showPage('visible')
         expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+      })
+
+      it('keeps a list put back by hand when a read brings the save it took back', async () => {
+        const { user } = await saveLost(holding('Designer'), down, holding('Designer', 'Writer'))
+        await user.click(part('Target titles').getByRole('button', { name: 'Remove Writer' }))
+        expect(asksBeforeLeaving()).toBe(false)
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual(['', ''])
+        expect(shownTitles()).toEqual(['Designer'])
+        expect(asksBeforeLeaving()).toBe(true)
       })
 
       it('still says that a section holding other words was saved elsewhere', async () => {

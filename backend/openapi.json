@@ -1305,6 +1305,25 @@
               "title": "Losing"
             },
             "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed."
+          },
+          {
+            "name": "marked_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When the mark the person was shown was made, as the mark says it. One made since is then left as it is. Without it, whichever mark is there is taken back.",
+              "title": "Marked At"
+            },
+            "description": "When the mark the person was shown was made, as the mark says it. One made since is then left as it is. Without it, whichever mark is there is taken back."
           }
         ],
         "responses": {
@@ -1332,11 +1351,19 @@
             }
           },
           "409": {
-            "description": "More updates would go with the mark than the person was told of",
+            "description": "More updates would go with the mark than the person was told of, or it is not the mark named",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UndoRefused"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UndoRefused"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarkRefused"
+                    }
+                  ],
+                  "title": "Response 409 Take Mark Back Marks  Posting Id  Delete"
                 }
               }
             }
@@ -1356,9 +1383,9 @@
     },
     "/marks/{posting_id}/updates": {
       "post": {
-        "summary": "Add",
+        "summary": "Add Update",
         "description": "Add an update to the person's application for this posting.",
-        "operationId": "add_marks__posting_id__updates_post",
+        "operationId": "add_update_marks__posting_id__updates_post",
         "security": [
           {
             "HTTPBearer": []
@@ -1443,9 +1470,9 @@
     },
     "/marks/{posting_id}/updates/{update_id}": {
       "put": {
-        "summary": "Correct",
+        "summary": "Correct Update",
         "description": "Replace what one update says: its day, its stage and its note.",
-        "operationId": "correct_marks__posting_id__updates__update_id__put",
+        "operationId": "correct_update_marks__posting_id__updates__update_id__put",
         "security": [
           {
             "HTTPBearer": []
@@ -1529,9 +1556,9 @@
         }
       },
       "delete": {
-        "summary": "Remove",
+        "summary": "Remove Update",
         "description": "Remove one update from the person's application for this posting.",
-        "operationId": "remove_marks__posting_id__updates__update_id__delete",
+        "operationId": "remove_update_marks__posting_id__updates__update_id__delete",
         "security": [
           {
             "HTTPBearer": []
@@ -3103,9 +3130,9 @@
         }
       },
       "get": {
-        "summary": "Read Resume",
+        "summary": "Read Tailored Resume",
         "description": "The resume tailored for the job as it stands, and how many more they may ask for.",
-        "operationId": "read_resume_leads__posting_id__resume_get",
+        "operationId": "read_tailored_resume_leads__posting_id__resume_get",
         "security": [
           {
             "HTTPBearer": []
@@ -3168,9 +3195,9 @@
         }
       },
       "delete": {
-        "summary": "Throw Away",
+        "summary": "Throw Tailored Resume Away",
         "description": "Throw away the resume named, for good; the same answer when it is gone already.",
-        "operationId": "throw_away_leads__posting_id__resume_delete",
+        "operationId": "throw_tailored_resume_away_leads__posting_id__resume_delete",
         "security": [
           {
             "HTTPBearer": []
@@ -4560,7 +4587,7 @@
               "open",
               "closed",
               "not_listed",
-              "unreadable"
+              "not_reached"
             ],
             "title": "State"
           },
@@ -4929,6 +4956,11 @@
             "type": "boolean",
             "title": "Has Resume",
             "description": "Whether the person has a resume tailored for it, or one is being written."
+          },
+          "changed_since_rated": {
+            "type": "boolean",
+            "title": "Changed Since Rated",
+            "description": "Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. False says nothing of a job from any source but Greenhouse, which alone gives such a date, nor of a posting listed after its rating, which was then made from another posting of the job."
           }
         },
         "type": "object",
@@ -4954,7 +4986,8 @@
           "starred",
           "quick_apply",
           "has_brief",
-          "has_resume"
+          "has_resume",
+          "changed_since_rated"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."

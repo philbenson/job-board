@@ -1,15 +1,16 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { composed, lengthOf, repeatKey } from './profileText.ts'
 import { useUnadded } from './unadded.ts'
-
-// Where focus goes after the last item is removed.
-const INPUT = Symbol('the input')
+import { useRemoveFocus } from './useRemoveFocus.ts'
 
 type TextListEditorProps = {
   items: readonly string[]
   /** The list after an Add or a Remove; never called while held. */
   onChange: (next: string[]) => void
-  /** Why an Add was refused, for the part's notice line. */
+  /**
+   * What an Add came to, for the part's notice line: why it was refused or, after
+   * `onChange`, what it added.
+   */
   onNotice: (notice: string) => void
   held: boolean
   /** The input's label, "Add a nearby title". */
@@ -32,8 +33,9 @@ type TextListEditorProps = {
 
 /**
  * A list of texts: each shown as text with a Remove named for it, then an
- * input and Add. An Add is refused, with a notice, for a text past the
- * longest length, a repeat within the list, or a list at its cap.
+ * input and Add. An Add is refused, with a notice, for a blank input, a text
+ * past the longest length, a repeat within the list, or a list at its cap. One
+ * that works says so, since the list grows where a screen reader is not reading.
  *
  * While held, every control keeps focus but changes nothing: they are held
  * with aria-disabled and guarded handlers rather than disabled, which would
@@ -55,23 +57,9 @@ export function TextListEditor({
   describedBy,
 }: TextListEditorProps) {
   const [draft, setDraft] = useState('')
-  // After a Remove, the control that takes focus once the list has redrawn:
-  // an item's Remove button, or the input.
-  const focusNext = useRef<string | typeof INPUT | null>(null)
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
-  const input = useRef<HTMLInputElement>(null)
+  const { input, removeButton, removing } = useRemoveFocus(items)
   const inputId = useId()
   useUnadded(composed(draft) === '' ? null : inputLabel)
-
-  useEffect(() => {
-    const target = focusNext.current
-    focusNext.current = null
-    if (target === INPUT) {
-      input.current?.focus()
-    } else if (target !== null) {
-      removeButtons.current.get(target)?.focus()
-    }
-  }, [items])
 
   /**
    * Removes `item` and moves focus to the next item's Remove button, else
@@ -82,7 +70,7 @@ export function TextListEditor({
       return
     }
     const at = items.indexOf(item)
-    focusNext.current = items[at + 1] ?? items[at - 1] ?? INPUT
+    removing(items[at + 1] ?? items[at - 1] ?? null)
     onChange(items.filter((listed) => listed !== item))
   }
 
@@ -94,6 +82,7 @@ export function TextListEditor({
     const text = composed(draft)
     if (text === '') {
       setDraft('')
+      onNotice(`Type ${oneNoun.charAt(0).toLowerCase()}${oneNoun.slice(1)} first`)
       return
     }
     if (lengthOf(text) > maxLength) {
@@ -111,6 +100,7 @@ export function TextListEditor({
       return
     }
     onChange([...items, text])
+    onNotice(`${text} added`)
     setDraft('')
   }
 
@@ -127,13 +117,7 @@ export function TextListEditor({
                 type="button"
                 aria-label={`Remove ${item}`}
                 aria-disabled={held}
-                ref={(button) => {
-                  if (button === null) {
-                    removeButtons.current.delete(item)
-                  } else {
-                    removeButtons.current.set(item, button)
-                  }
-                }}
+                ref={removeButton(item)}
                 onClick={() => {
                   remove(item)
                 }}

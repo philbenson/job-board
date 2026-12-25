@@ -2,6 +2,8 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
+import { announces } from '../test/announcing.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -24,7 +26,7 @@ const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const KEPT_YOURS =
-  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 const SAVE_UNSURE =
   'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
@@ -439,7 +441,7 @@ describe('the words', () => {
     expect(sent(SAVE)).toEqual([{ words: ['sales', 'recruiter', 'marketing'] }])
   })
 
-  it('keeps an unsaved change over a list saved elsewhere, and says so until the list is changed', async () => {
+  it('keeps an unsaved change over a list saved elsewhere, and says so until the list is the one saved', async () => {
     const sent = service({
       [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
       [DROPPED]: [() => postings(SALES), () => postings(RUBY)],
@@ -454,8 +456,73 @@ describe('the words', () => {
     expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
     expect(sent(WORDS)).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ruby Engineer' })).toBeVisible()
+    await add(user, 'director')
+    expect(within(wordsPart()).getByText(`director added. ${KEPT_YOURS}`)).toBeVisible()
+    await add(user, 'director')
+    expect(
+      within(wordsPart()).getByText(`director is already in your list. ${KEPT_YOURS}`),
+    ).toBeVisible()
+    await user.clear(screen.getByLabelText('Add a word or phrase'))
+    await user.click(screen.getByRole('button', { name: 'Remove director' }))
     await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+    expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
+    await add(user, 'recruiter')
+    expect(within(wordsPart()).getByText('recruiter added')).toBeVisible()
+    // The list is the one saved, so what is changed from here replaces nothing unseen.
+    await add(user, 'director')
+    expect(within(wordsPart()).getByText('director added')).toBeVisible()
+  })
+
+  it('announces a refusal for a word not added at each press, and takes it off once the box is cleared', async () => {
+    service({ [WORDS]: [() => list('sales')] })
+    const user = await opened()
+    const box = screen.getByLabelText('Add a word or phrase')
+    await user.type(box, 'manager')
+    await user.click(check())
+    const line = within(wordsPart()).getByText(/^Nothing was checked: “Add a word or phrase” holds/)
+
+    await announces(line, () => user.click(check()))
+    expect(line).toHaveTextContent(/^Nothing was checked:/)
+    await user.clear(box)
+
+    expect(line).toHaveTextContent(/^$/)
+  })
+
+  it('has the browser ask before the page is left with a change not saved, or a word not added', async () => {
+    service({ [WORDS]: [() => list('sales')], [SAVE]: [() => list('sales', 'manager')] })
+    const user = await opened()
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await user.type(screen.getByLabelText('Add a word or phrase'), 'manager')
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Add word' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.click(save())
+    await settle()
+    expect(asksBeforeLeaving()).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+    expect(asksBeforeLeaving()).toBe(true)
+    await add(user, 'manager')
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it('stops saying so once the unsaved change is saved', async () => {
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [SAVE]: [() => list('sales', 'manager')],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    showPage('visible')
+    await settle()
+    await user.click(save())
+    await settle()
+
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
+    await add(user, 'director')
+    expect(within(wordsPart()).getByText('director added')).toBeVisible()
   })
 
   it('changes nothing, and says nothing, when a read on return fails or brings the list it has', async () => {
@@ -482,7 +549,7 @@ describe('the words', () => {
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
   })
 
-  it('says nothing of a list saved elsewhere that is the one it shows', async () => {
+  it('says that a save which had no answer was made once a later read brings its list', async () => {
     service({
       [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
       [SAVE]: [down],
@@ -498,7 +565,44 @@ describe('the words', () => {
 
     expect(wordsShown()).toEqual(['sales', 'manager'])
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
-    expect(screen.queryByText(SAVE_UNSURE)).not.toBeInTheDocument()
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+  })
+
+  it('knows a save that had no answer for its own when a later read brings it under a new edit', async () => {
+    service({
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    await add(user, 'director')
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager', 'director'])
+    expect(within(wordsPart()).queryByText(KEPT_YOURS, { exact: false })).not.toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('keeps a list put back by hand when a later read brings the save it took back', async () => {
+    service({
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    await user.click(screen.getByRole('button', { name: 'Remove manager' }))
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales'])
+    expect(asksBeforeLeaving()).toBe(true)
   })
 
   it('shows a first list that could not be read once a read on return brings it', async () => {

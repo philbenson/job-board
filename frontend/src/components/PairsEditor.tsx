@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import type { Choice } from './profileChoices.ts'
 import { composed } from './profileText.ts'
 import { useUnadded } from './unadded.ts'
-
-// Where focus goes after the last item is removed.
-const FIRST_INPUT = Symbol('the first input')
+import { useRemoveFocus } from './useRemoveFocus.ts'
 
 // A row's own key: its exact fields. Two stored items can share `keyOf`
 // where this browser folds case further than the backend, which kept them
@@ -19,8 +17,8 @@ export type SecondInput =
   | { kind: 'number'; label: string }
   | { kind: 'select'; label: string; options: readonly Choice<string>[] }
 
-/** The item two typed values make; why they make none; or nothing to add. */
-export type Made<Item> = { item: Item } | { notice: string } | null
+/** The item two typed values make, or why they make none. */
+export type Made<Item> = { item: Item } | { notice: string }
 
 type PairsEditorProps<Item> = {
   legend: string
@@ -28,7 +26,10 @@ type PairsEditorProps<Item> = {
   items: readonly Item[]
   /** The list after an Add or a Remove; never called while held. */
   onChange: (next: Item[]) => void
-  /** Why an Add was refused, for the part's notice line. */
+  /**
+   * What an Add came to, for the part's notice line: why it was refused or, after
+   * `onChange`, what it added.
+   */
   onNotice: (notice: string) => void
   held: boolean
   firstLabel: string
@@ -54,8 +55,9 @@ type PairsEditorProps<Item> = {
 /**
  * A list of pairs, such as a city and days a week: two labelled inputs and
  * Add, then each item shown as text with a Remove named for it. An Add is
- * refused, with a notice, for what `itemFrom` refuses, a repeat by `keyOf`,
- * or a list at its cap; an Add with the first part blank does nothing.
+ * refused, with a notice, for a blank first part, what `itemFrom` refuses, a
+ * repeat by `keyOf`, or a list at its cap. One that works says so, as in the
+ * list of texts.
  *
  * While held, every control keeps focus but changes nothing, as in the list
  * of texts.
@@ -80,11 +82,7 @@ export function PairsEditor<Item>({
   const secondStart = second.kind === 'select' ? (second.options[0]?.[0] ?? '') : ''
   const [first, setFirst] = useState('')
   const [secondValue, setSecondValue] = useState(secondStart)
-  // After a Remove, the row key of the item whose Remove takes focus once
-  // the list has redrawn, or the first input.
-  const focusNext = useRef<string | typeof FIRST_INPUT | null>(null)
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
-  const firstInput = useRef<HTMLInputElement>(null)
+  const { input: firstInput, removeButton, removing } = useRemoveFocus(items)
   const firstId = useId()
   const secondId = useId()
   const firstTyped = composed(first) !== ''
@@ -95,23 +93,13 @@ export function PairsEditor<Item>({
     secondAlone ? firstLabel : undefined,
   )
 
-  useEffect(() => {
-    const target = focusNext.current
-    focusNext.current = null
-    if (target === FIRST_INPUT) {
-      firstInput.current?.focus()
-    } else if (target !== null) {
-      removeButtons.current.get(target)?.focus()
-    }
-  }, [items])
-
   function remove(item: Item): void {
     if (held) {
       return
     }
     const at = items.indexOf(item)
     const next = items[at + 1] ?? items[at - 1]
-    focusNext.current = next === undefined ? FIRST_INPUT : rowKey(next)
+    removing(next === undefined ? null : rowKey(next))
     onChange(items.filter((listed) => listed !== item))
   }
 
@@ -123,12 +111,10 @@ export function PairsEditor<Item>({
     const text = composed(first)
     if (text === '') {
       setFirst('')
+      onNotice(`Fill in “${firstLabel}” first`)
       return
     }
     const made = itemFrom(text, secondValue)
-    if (made === null) {
-      return
-    }
     if ('notice' in made) {
       onNotice(made.notice)
       return
@@ -144,6 +130,7 @@ export function PairsEditor<Item>({
       return
     }
     onChange([...items, made.item])
+    onNotice(`${nameOf(made.item)} added`)
     setFirst('')
     setSecondValue(secondStart)
   }
@@ -162,13 +149,7 @@ export function PairsEditor<Item>({
                   type="button"
                   aria-label={`Remove ${nameOf(item)}`}
                   aria-disabled={held}
-                  ref={(button) => {
-                    if (button === null) {
-                      removeButtons.current.delete(key)
-                    } else {
-                      removeButtons.current.set(key, button)
-                    }
-                  }}
+                  ref={removeButton(key)}
                   onClick={() => {
                     remove(item)
                   }}

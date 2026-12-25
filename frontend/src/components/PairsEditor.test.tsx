@@ -89,16 +89,32 @@ describe('PairsEditor', () => {
     expect(shown()).toEqual(['Boston, 5 days a week'])
     expect(screen.getByRole('textbox', { name: 'City' })).toHaveValue('')
     expect(screen.getByRole('combobox', { name: 'Days a week in the office' })).toHaveValue('1')
+    expect(screen.getByRole('status')).toHaveTextContent('Boston added')
   })
 
-  it('ignores an Add with the first part blank', async () => {
+  it('names the first box at an Add that fills in the second alone, keeping what was typed', async () => {
+    const user = userEvent.setup()
+    render(<Offices initial={[]} typedDays />)
+    const days = screen.getByRole('textbox', { name: 'Days a week in the office' })
+
+    await user.type(days, '2{Enter}')
+
+    expect(shown()).toEqual([])
+    expect(screen.getByRole('status')).toHaveTextContent('Fill in “City” first')
+    expect(days).toHaveValue('2')
+  })
+
+  it.each([
+    ['blank', '   '],
+    ['a letter filler, which shows nothing', '\u3164'],
+  ])('adds nothing with the first part %s, and names it', async (_name, typed) => {
     const user = userEvent.setup()
     render(<Offices initial={[]} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'City' }), '   {Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'City' }), `${typed}{Enter}`)
 
     expect(shown()).toEqual([])
-    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(screen.getByRole('status')).toHaveTextContent('Fill in “City” first')
   })
 
   it('refuses a repeat by its key and a pair past the cap, saying so', async () => {

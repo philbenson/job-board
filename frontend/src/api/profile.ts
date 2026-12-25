@@ -166,6 +166,16 @@ export function holdsSent<Route extends SectionRoute>(
   return inOneOrder(section) === inOneOrder('titles' in body ? body.titles : body)
 }
 
+/**
+ * Whether a stored section holds each field of `shown` as it is shown. Unlike
+ * `holdsSent`, it passes over a field of the section that the page does not know.
+ */
+export function holdsShown<Shown extends object>(section: Shown, shown: Shown): boolean {
+  return (Object.keys(shown) as Array<keyof Shown>).every(
+    (field) => inOneOrder(section[field]) === inOneOrder(shown[field]),
+  )
+}
+
 // A value as text, the same whatever order its fields were written in.
 function inOneOrder(value: unknown): string {
   return JSON.stringify(value, (_key, part: unknown) =>
