@@ -81,6 +81,24 @@ async def test_a_city_finds_its_suburbs_and_a_state_its_cities(planted: Planted)
     assert await found(planted, reader, place="Atlantis") == []
 
 
+async def test_remote_finds_what_is_marked_remote_whatever_place_it_names(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    austin = lead(planted, reader, location="Austin, TX", workplace="remote", score=5)
+    nowhere = lead(planted, reader, location=None, workplace="remote", score=4)
+    # Only the rating says so, as the page shows it.
+    rated = planted.posting(title="Harbour Pilot", location="United States")
+    planted.score(reader, rated, score=3, workplace="remote")
+    abroad = lead(planted, reader, location="Toronto, Canada", workplace="remote", score=2)
+    hybrid = lead(planted, reader, location="Austin, TX", workplace="hybrid", score=1)
+
+    assert await found(planted, reader, place="Remote") == [austin, nowhere, rated, abroad]
+    assert await found(planted, reader, place="Remote, Austin") == [austin]
+    assert await found(planted, reader, place="Remote, US") == [austin, rated]
+    assert await found(planted, reader, place="Austin") == [austin, hybrid]
+
+
 async def test_finds_a_company_by_any_part_of_its_name_as_the_page_shows_it(
     planted: Planted,
 ) -> None:

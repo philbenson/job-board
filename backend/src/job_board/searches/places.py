@@ -589,7 +589,23 @@ def _says_where(offer: Offer) -> bool:
     return bool(offer.places or offer.unread)
 
 
-def found_for(typed: str, locations: Iterable[str]) -> list[str]:
+@dataclass(frozen=True)
+class FoundPlaces:
+    """The places a person looking for one among their leads means.
+
+    ``named`` are what they typed whatever the posting is, and ``if_remote`` the
+    others, which are it only for a posting marked as remote: "Austin, TX" is
+    no remote place, and a job marked so there is one.
+    """
+
+    named: list[str]
+    if_remote: list[str]
+
+
+_REMOTE_WITH_NO_PLACE = Offer(True, (), (), frozenset(), frozenset())
+
+
+def found_for(typed: str, locations: Iterable[str]) -> FoundPlaces:
     """Those of ``locations`` a person looking for ``typed`` among their leads means.
 
     A place in or around the city typed, as the rank reads it, or anywhere in
@@ -598,7 +614,8 @@ def found_for(typed: str, locations: Iterable[str]) -> list[str]:
 
     "Remote" finds what is remote, and beside a place only what is remote
     there: "Remote, US" is no office in the country, nor work that is remote
-    without saying where.
+    without saying where. A posting marked as remote is remote at whatever place
+    it names, and an empty place stands for one that names none.
     """
     parts = [(part, _offer(part, typed=True)) for part in _CHOICE.split(typed)]
     here = _cities(part for part, read in parts if not read.remote)
@@ -611,11 +628,17 @@ def found_for(typed: str, locations: Iterable[str]) -> list[str]:
             offer.remote and (remote_anywhere or _is_near_any(remote_there, offer))
         )
 
-    return [
-        location
-        for location in locations
-        if any(map(is_meant, _read(location))) or _has_words(words, folded(location))
-    ]
+    named: list[str] = []
+    if_remote: list[str] = []
+    for location in locations:
+        read = _read(location)
+        if any(map(is_meant, read)) or _has_words(words, folded(location)):
+            named.append(location)
+        elif any(
+            is_meant(replace(offer, remote=True)) for offer in read or [_REMOTE_WITH_NO_PLACE]
+        ):
+            if_remote.append(location)
+    return FoundPlaces(named, if_remote)
 
 
 def would_move_for(section: Places, companies: Iterable[str]) -> list[str]:

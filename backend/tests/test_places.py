@@ -356,7 +356,33 @@ REMOTE = ["Remote", "Remote - US", "Work remotely", "Boston, MA (Remote)"]
     ],
 )
 def test_a_place_looked_for_among_the_leads(typed: str, found: list[str]) -> None:
-    assert found_for(typed, LISTED) == found
+    assert found_for(typed, LISTED).named == found
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("Remote", ["Austin, TX", "Toronto, Canada", "Austin, TX; " * 100, "Hybrid", ""]),
+        ("Remote, Austin", ["Austin, TX"]),
+        ("Remote, US", ["Austin, TX"]),
+        ("Boston or Remote", ["Austin, TX", "Toronto, Canada", "Austin, TX; " * 100, "Hybrid", ""]),
+        ("Austin", []),  # found whatever the posting is, or not at all
+        ("Boston", []),
+    ],
+)
+def test_a_posting_marked_remote_is_looked_for_as_remote_at_its_place(
+    typed: str, found: list[str]
+) -> None:
+    listed = [
+        "Austin, TX",
+        "Toronto, Canada",
+        "Austin, TX; " * 100,
+        "Hybrid",
+        "",
+        "Remote - Boston",
+    ]
+
+    assert found_for(typed, listed).if_remote == found
 
 
 @pytest.mark.parametrize(
@@ -374,14 +400,14 @@ def test_a_state_typed_in_small_letters_after_its_city_is_read(typed: str, poste
     assert place_suits(places, "Otter Hill", posted)
     assert not place_suits(places, "Otter Hill", "Omaha, NE")
     assert near_an_office(places, [posted, "Omaha, NE"]) == [posted]
-    assert found_for(typed, [posted, "Omaha, NE"]) == [posted]
+    assert found_for(typed, [posted, "Omaha, NE"]).named == [posted]
 
 
 @pytest.mark.parametrize("typed", ["near me", "work in", "in or on", "remote ok"])
 def test_small_words_a_person_types_name_no_state(typed: str) -> None:
     elsewhere = ["Portland, ME", "Gary, IN", "Salem, OR", "Tulsa, OK"]
 
-    assert found_for(typed, elsewhere) == []
+    assert found_for(typed, elsewhere).named == []
     assert near_an_office(answer(typed), elsewhere) == []
 
 
@@ -392,8 +418,8 @@ def test_a_posting_that_writes_its_state_in_small_letters_is_not_read() -> None:
 def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
     long = "Philadelphia, PA".ljust(LONGEST_FOR_THE_RANK + 1)
 
-    assert found_for("philadelphia", [long]) == [long]
-    assert found_for("Philly", [long]) == []
+    assert found_for("philadelphia", [long]).named == [long]
+    assert found_for("Philly", [long]).named == []
 
 
 def test_reads_every_name_it_lists() -> None:
