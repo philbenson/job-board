@@ -32,7 +32,7 @@ const (
 func main() {
 	// An interrupt cancels the context, so the board in hand rolls back.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := execute(ctx, os.Getenv, os.Stderr, sources.Clients{})
+	code := execute(ctx, os.Getenv, os.Stderr, sources.Public())
 	stop()
 	os.Exit(code)
 }

@@ -46,6 +46,9 @@ func (g Getter) Get(ctx context.Context, address string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrRequest, err)
 	}
+	if request.URL.Host == "" {
+		return nil, fmt.Errorf("%w: the client was given no address to ask", ErrRequest)
+	}
 	request.Header.Set("User-Agent", UserAgent)
 	request.Header.Set("Accept", "application/json")
 

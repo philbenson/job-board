@@ -17,6 +17,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/fetch"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/jobicy"
 	"github.com/philbenson/job-board/fetcher/internal/lever"
 	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
@@ -29,8 +30,8 @@ func TestMain(m *testing.M) {
 }
 
 // boards serves each source's fixture for every board but two: "larkspur"
-// answers 502, and "stillwater" never answers. One address stands in for all
-// three sources, since their paths differ.
+// answers 502, and "stillwater" never answers. One address stands in for every
+// source, since their paths differ. For Jobicy it has nothing but a 404.
 func boards(t *testing.T) sources.Clients {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -60,6 +61,7 @@ func boards(t *testing.T) sources.Clients {
 		Greenhouse: greenhouse.Client{BaseURL: server.URL},
 		Lever:      lever.Client{BaseURL: server.URL},
 		Ashby:      ashby.Client{BaseURL: server.URL},
+		Jobicy:     jobicy.Client{BaseURL: server.URL},
 	}
 }
 

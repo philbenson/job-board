@@ -34,7 +34,7 @@ func main() {
 		getenv:        os.Getenv,
 		readParameter: fromParameterStore,
 		logs:          os.Stderr,
-		clients:       sources.Clients{},
+		clients:       sources.Public(),
 	}
 	lambda.Start(f.handle)
 }
