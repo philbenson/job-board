@@ -300,7 +300,7 @@ Terraform does not see what was added beside its own work, such as a second poli
 
 | The alarm's name | What happened | Where to look |
 |---|---|---|
-| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. | That function's log |
+| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
 | `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
 | `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
@@ -319,6 +319,19 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 ```
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
+
+### When the fetcher fails
+
+One board from your lists that cannot be read fails the whole run, though every other board was still read. A company that has closed its board does this every day, and each day's email is the same as the last. It would also be the same if the database had refused everything. So do not assume that today's email has yesterday's cause. List each error of the last day:
+
+```sh
+aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
+  --start-time "$(( ($(date +%s) - 86400) * 1000 ))" \
+  --filter-pattern '?"level=ERROR" ?"failure=locked" ?"errorMessage" ?"Task timed out"' \
+  --query 'events[].message' --output text
+```
+
+A line that names a `board` is about that board alone, unless its `failure` is about the database. If the same board fails for some days, look at the company's own page of jobs. Then take the board out of its list in [step 5](#5-github), or put the right name there, and [deploy again](#deploying-a-change), so that the next email means something new.
 
 ### A company's board that lists nothing
 
