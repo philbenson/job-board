@@ -75,4 +75,9 @@ EXPOSE 10000
 #   than any takes but one that waits on a slow store, an upload or a removal,
 #   which is cut and can be asked for again. render.yaml adds up what follows that
 #   wait.
+# - No --limit-concurrency. Past it uvicorn answers everyone 503, the host's health
+#   check too, and it counts a connection that has sent half a header, which nothing
+#   ends. So it would let fewer held connections shut the service than the limit on
+#   open files does. A body that stops arriving is ended by the service itself
+#   (backend/src/job_board/body_limit.py).
 CMD ["/bin/sh", "-c", "exec uvicorn job_board.pages:create_site --factory --host 0.0.0.0 --port \"${PORT:-10000}\" --workers 1 --no-proxy-headers --timeout-graceful-shutdown 30"]
