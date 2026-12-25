@@ -71,7 +71,8 @@ Open `http://localhost:5173`, and the page says "Service is up". [Getting starte
 | know what is kept of a person, and what a model is sent | [Personal data](docs/personal-data.md) |
 | run one for yourself and the people you invite | [Deploying](docs/deploying.md), then [the scheduled functions](infra/README.md) |
 | read the code | [How the parts fit together](docs/architecture.md) |
-| change the code | the part's own page: [the backend](backend/README.md), [the web app](frontend/README.md), [the fetcher](fetcher/README.md) or [the repository's tools](tools/README.md) |
+| run or test one part of it | that part's own page: [the backend](backend/README.md), [the web app](frontend/README.md), [the fetcher](fetcher/README.md) or [the repository's tools](tools/README.md) |
+| change the code, and know every place to touch | [Changing the code](docs/changing-the-code.md) |
 | know how good the interviewer and the ratings are | [Measuring the models](docs/measuring.md) |
 
 ## Why it is built this way

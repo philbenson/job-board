@@ -82,3 +82,4 @@ Run by hand, `python -m job_board.scoring` goes through every such person in tur
 
 - [The backend](../backend/README.md), [the fetcher](../fetcher/README.md), [the web app](../frontend/README.md) and [the scheduled functions](../infra/README.md) each have a page of their own.
 - [Design choices](design-choices.md) says why the parts are as they are.
+- [Changing the code](changing-the-code.md) gives the rules each package of the backend holds to, and every place to touch when you add something.
