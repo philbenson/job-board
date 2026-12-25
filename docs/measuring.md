@@ -45,7 +45,7 @@ Beside those it counts early guesses. An early guess is a field that the intervi
 - A text that a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite.
 - A list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the count of guesses is low.
 
-It cannot say how well a question was asked.
+It cannot say how well a question was asked. Only a first interview is measured, of a person with no profile yet. The service also interviews people who come back, and shows the interviewer their saved profile and the jobs they passed on. How it does with those is not measured.
 
 **Where it works.** Each run makes a database of its own on the server that `DATABASE_URL` names, which its user must be allowed to do, and drops it at the end. It reads no table of the database that the address names, so it cannot read a real person's profile or send one to LangSmith.
 

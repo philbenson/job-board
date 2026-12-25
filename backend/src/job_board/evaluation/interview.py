@@ -115,7 +115,10 @@ class Interviews:
                 return Profile.model_validate_json(stored)
 
             resume = checked_resume_text(person.resume)  # as the service takes a saved one
-            step = start_input(resume, await profile_json(self.sessionmaker, person_id))
+            # A first interview: the profile is still empty, and no job was passed on. What the
+            # interviewer does with a saved profile or with passes is measured by nothing here.
+            shown = await profile_json(self.sessionmaker, person_id)
+            step = start_input(resume, shown, passes=())
 
             async def take_turn(step: InterviewState | Command[str]) -> None:
                 # The interviewer saves only while it has its turn, so a look
