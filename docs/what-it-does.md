@@ -217,6 +217,7 @@ A person has their checked resume cut and put in order for one posting rated for
 **Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
 
 - it has a number, a date, a name or a job title that those lines do not have;
+- it has a link, an address, a telephone number or a handle, such as `@tidetools`, that those lines do not have;
 - it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
 - it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
 - the resume is not in English, and the line uses a word that its own lines do not.
