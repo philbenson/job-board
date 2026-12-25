@@ -269,8 +269,9 @@ export function FilterWords() {
         <>
           <p>
             Each is matched as whole words against the part of a title that names the role, up to its
-            first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
-            posting for one of your target or nearby titles is never dropped by these words.
+            first comma, colon, semicolon, bracket, dash, bullet, at sign or upright bar; a hyphen
+            inside a word ends nothing. A posting for one of your target or nearby titles is never
+            dropped by these words.
           </p>
           <UnaddedContext value={unadded}>
             <TextListEditor

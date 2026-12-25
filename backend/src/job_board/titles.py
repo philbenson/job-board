@@ -17,8 +17,15 @@ import unicodedata
 
 from job_board.profile_rules import fold
 
-# Other characters that show as a hyphen or an apostrophe, written as the plain one.
-_PLAIN = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2019": "'"})
+# Other characters that show as a hyphen, an apostrophe or a dash, and the wide
+# signs that Japanese and Chinese boards write, each as the plain one.
+_PLAIN = str.maketrans(
+    {
+        **{"\u2010": "-", "\u2011": "-", "\u2019": "'", "\u2015": "\u2014"},
+        **{"\uff08": "(", "\uff09": ")", "\uff3b": "[", "\uff3d": "]"},
+        **{"\uff0c": ",", "\uff1a": ":", "\uff1b": ";", "\uff5c": "|"},
+    }
+)
 
 # One character of a word's body, once _separated has left only letters,
 # digits, marks, white space and the five characters that can join or end a word.
@@ -32,14 +39,20 @@ _WORD = re.compile(
 
 _BRACKETS = {"(": ")", "[": "]", "{": "}"}
 # What ends the role part. A hyphen does only with white space beside it or
-# doubled, and not when it hangs for a second half: "Front- and Back-End".
-_ROLE_END = re.compile(r"[,:|(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
+# doubled, and not when it hangs for a second half: "Front- and Back-End". A
+# middle dot does unless it stands between two letters, where Catalan writes it,
+# and a semicolon unless it is the end of an ampersand written for a web page.
+_ROLE_END = re.compile(
+    r"[,:|@(\[{\u2013\u2014\u2022]|(?<!\w)\u00b7|\u00b7(?!\w)|(?<!&amp)(?<!&#038);"
+    r"|\s-|-\s(?!\s*(?:and|or)\b)|--",
+    re.IGNORECASE,
+)
 _BETWEEN_PARTS = re.compile(rf"{_ROLE_END.pattern}|[)\]}}]", re.IGNORECASE)
-_BEFORE_A_ROLE = " \t\r\n\u00a0,:|-\u2013\u2014)]}"
+_BEFORE_A_ROLE = " \t\r\n\u00a0,:;|@-\u2013\u2014\u2022\u00b7)]}"
 
 
 def _shown(title: str) -> str:
-    """The title without format characters, which show nothing, and with plain hyphens."""
+    """The title without format characters, which show nothing, and with plain signs."""
     return "".join(c for c in title if unicodedata.category(c) != "Cf").translate(_PLAIN)
 
 
@@ -69,7 +82,8 @@ def words(title: str) -> tuple[str, ...]:
 def role_part(title: str) -> str:
     """The title up to where a team, a place or a remark begins, as it was written.
 
-    It ends at the first comma, spaced hyphen, dash, colon, bar or opening bracket.
+    It ends at the first comma, colon, semicolon, bar, at sign, bullet, spaced
+    hyphen, dash or opening bracket.
     Brackets a title starts with ("[Remote] Engineer") are passed over first.
     A title that is nothing but brackets is read from inside the first.
     """
