@@ -164,6 +164,21 @@ aws ssm get-parameters --names /job-board/database-url /job-board/model-key-encr
   --query 'Parameters[].[Name,Type]' --output text
 ```
 
+Check also that the database takes the two limits the functions ask of it, which end a session whose function has gone and free the locks it held. This needs [uv](https://docs.astral.sh/uv/), and asks for the database's address once more, with the same ending:
+
+```sh
+read -rs VALUE && printf %s "$VALUE" | SSL_CERT_FILE="$(uv run --project ../backend python -m certifi)" \
+  uv run --project ../backend python -c '
+import sys, psycopg
+from job_board.functions.database import SILENCE
+with psycopg.connect(sys.stdin.read(), options=SILENCE) as connection:
+    for limit in ("idle_session_timeout", "idle_in_transaction_session_timeout"):
+        print(limit, *connection.execute(f"SHOW {limit}").fetchone())
+'; unset VALUE
+```
+
+It should print `15min` for the first and `1min` for the second. A `0` means that something between you and the database dropped the limit, so a function that is cut off could keep its lock for hours.
+
 ### 5. GitHub
 
 In the repository's settings, under **Environments**, create one named `aws`. Limit it to the `main` branch, and add yourself as a required reviewer if every deployment should wait for your approval. The approval comes before the deployment starts, so before it shows its plan. Whoever can deploy chooses the code that reads the two secrets, so guard that approval as you would the secrets.

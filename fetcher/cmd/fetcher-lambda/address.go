@@ -17,8 +17,10 @@ const keepalives = "tcp_keepalives_idle=30&tcp_keepalives_interval=10&tcp_keepal
 // A proxy in front of the server may answer those probes itself for a function
 // that has gone, so the server also ends a session that has asked for nothing
 // for 900 seconds, in milliseconds here: as long as a function may run, so a live
-// run is never silent for that long.
-const silence = "idle_session_timeout=900000"
+// run is never silent for that long. That limit does not count for a session
+// inside a transaction, which has one of its own, of 60 seconds. It can be short
+// because no transaction here waits for a job board.
+const silence = "idle_session_timeout=900000&idle_in_transaction_session_timeout=60000"
 
 // encrypted is the database's address with those settings added, or a refusal
 // when the address does not demand encryption: the function reaches the

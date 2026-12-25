@@ -29,8 +29,11 @@ ENCRYPTED_MODES = frozenset({"require", "verify-ca", "verify-full"})
 KEEPALIVES = "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_keepalives_count=3"
 # A proxy in front of the server may answer those questions itself for a function
 # that has gone, so the server also ends a session that has asked for nothing for
-# 900 seconds: longer than any one rating, and as long as a function may run.
-SILENCE = "-c idle_session_timeout=900000"  # milliseconds
+# 900 seconds: longer than any one rating, and as long as a function may run. That
+# limit does not count for a session inside a transaction, which has one of its own,
+# of 60 seconds. It can be short because no transaction here waits for a model or for
+# the queue. Both are in milliseconds.
+SILENCE = "-c idle_session_timeout=900000 -c idle_in_transaction_session_timeout=60000"
 
 
 def encrypted(address: str, parameter: str) -> URL:
