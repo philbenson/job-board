@@ -67,13 +67,16 @@ def test_holds_one_key_per_person_whichever_provider_it_is_of(
         add_key(connection, person, another)
 
 
-def test_no_constraint_but_the_one_a_save_answers_for_can_refuse_a_second_key(
+def test_no_unique_index_but_the_one_a_save_answers_for_can_refuse_a_second_key(
     connection: Connection,
 ) -> None:
-    """A save names the constraint on the person alone: another would raise from its write."""
+    """A save names the constraint on the person alone: another would raise from its write.
+
+    A unique constraint has an index of its name, and an index may be unique with no constraint.
+    """
     unique = text(
-        "SELECT conname FROM pg_constraint "
-        "WHERE conrelid = 'model_keys'::regclass AND contype = 'u'"
+        "SELECT indexrelid::regclass::text FROM pg_index "
+        "WHERE indrelid = 'model_keys'::regclass AND indisunique AND NOT indisprimary"
     )
     assert connection.execute(unique).scalars().all() == ["uq_model_keys_person_id"]
 
