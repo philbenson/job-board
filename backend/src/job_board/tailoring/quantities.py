@@ -264,6 +264,8 @@ _WORD_FOR_TIME = re.compile(
 # What stands between a length of time and what filled it: "two years' experience with Java".
 _OF_THAT_TIME = re.compile(r"'?(?: (?:experience|in|of|with)\b)*")
 _NEXT_WORD = re.compile(r"[ -]([A-Za-z][\w']*)")
+_OUT_OF = re.compile(r" (?:out )?of (?:(?:the|a total of) )?", re.I)
+_BY_OR_TO = re.compile(r"\b(by|to) $", re.I)
 _WORDS_COUNTED = 3  # "two junior backend engineers": further on, a word is of something else
 
 
@@ -302,12 +304,13 @@ def counted(text: str) -> dict[str, set[str]]:
     """Each thing the text counts, by the stem of its word, and every number it is given.
 
     In "8 senior engineers and 3 designers" the words straight after a number are counted by
-    it, up to a small word or a mark. A year counts nothing, whatever stands after it.
+    it, up to a small word or a mark. A year counts nothing, whatever stands after it. In "3 of
+    12 bids" there are 3 bids too.
     """
     numbers: dict[str, set[str]] = {}
     for stretch in stretches(text):
         stretch = _in_digits(stretch)
-        for one in _ONE.finditer(stretch):
+        for one, part in _with_parts(stretch):
             if _A_YEAR.fullmatch(one["value"]):
                 continue
             at = one.end()
@@ -317,9 +320,54 @@ def counted(text: str) -> dict[str, set[str]]:
                 word = _NEXT_WORD.match(stretch, at)
                 if word is None or word[1].casefold() in SAID_ANYWHERE:
                     break
-                numbers.setdefault(stem(word[1].casefold()), set()).add(_value(one))
+                given = numbers.setdefault(stem(word[1].casefold()), set())
+                given.update({_value(one), part or _value(one)})
                 at = word.end()
     return numbers
+
+
+def wholes(text: str) -> dict[str, set[str]]:
+    """Each number the text gives only as what others are out of, with those others.
+
+    So 4.0 with 3.2 in "a grade of 3.2 of 4.0", which is no grade of 4.0.
+    """
+    parts: dict[str, set[str]] = {}
+    alone: set[str] = set()
+    for stretch in stretches(text):
+        for one, part in _with_parts(_in_digits(stretch)):
+            if part:
+                parts.setdefault(_value(one), set()).add(part)
+            else:
+                alone.add(_value(one))
+    return {whole: found for whole, found in parts.items() if whole not in alone}
+
+
+def _with_parts(stretch: str) -> Iterator[tuple[re.Match[str], str]]:
+    """Each number of the stretch, and the one before it where that is a part out of it, or ""."""
+    before: re.Match[str] | None = None
+    for one in _ONE.finditer(stretch):
+        is_whole = (
+            before is not None
+            and not _unit(before)
+            and _OUT_OF.fullmatch(stretch, before.end(), one.start()) is not None
+            and not _A_YEAR.fullmatch(one["value"])  # "third of 2019"
+        )
+        yield one, _value(before) if before is not None and is_whole else ""
+        before = one
+
+
+def changes_by_or_to(text: str) -> dict[str, set[str]]:
+    """Each percentage that stands after "by" or "to", and which of the two it stands after.
+
+    "Cut by 5%" and "cut to 5%" are two results.
+    """
+    found: dict[str, set[str]] = {}
+    for stretch in map(_in_digits, stretches(text)):
+        for one in _ONE.finditer(stretch):
+            word = _BY_OR_TO.search(_without_bound(stretch[: one.start()]))
+            if word and _unit(one) == "%":
+                found.setdefault(_value(one), set()).add(word[1].casefold())
+    return found
 
 
 def _joined(before: str, between: str) -> bool:

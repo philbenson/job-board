@@ -217,6 +217,7 @@ A person has their checked resume cut and put in order for one posting rated for
 **Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
 
 - it has a number, a date, a name or a job title that those lines do not have;
+- it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
 - it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
 - the resume is not in English, and the line uses a word that its own lines do not.
 
@@ -228,7 +229,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 - a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped". That is on purpose: a stricter check would refuse honest lines too, which was judged worse;
 - a degree, a job title, an employer or a skill the person never had, where their resume names it in a way the check does not know. "Completed 60 credits toward a bachelor's degree" can become "Bachelor's degree", "Worked for the chief executive" can become "Chief executive", and "Applied to Harbour Bank" can become "Harbour Bank". The check knows some such words, such as "expected" and "reported to", and leaves the rest alone on purpose, since more of them would refuse honest lines too;
 - a name or a job title in small letters that it does not know, such as "team leader";
-- a line that joins two true things into a false one;
+- a line that joins two true things into a false one, such as "Fluent in French and Italian" where the resume says fluent of Italian and beginner of French;
 - a line made from half a sentence, where the "helped" or the "not" stands in the other half. In the text of a PDF a sentence often runs over several lines, and the model may name only one of them. The page looks for the rest of the sentence, and shows it with the line that was named;
 - a resume that leaves out something that matters.
 

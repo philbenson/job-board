@@ -134,6 +134,12 @@
 121 Want to learn Kafka
 122 Nominated for the harbour design prize
 123 Engineer @TideTools, Larkspur Press, 2019 to 2021
+124 Diploma with a grade of 3.2 of 4.0
+125 Won 3 out of the 40 bids for ferry timetables
+126 Cut the error rate by 5%, and raised sales to 70%
+127 Kept 13 of 14 accounts, and trained the staff of all 14
+128 Third of 200 in the harbour design prize of 2019
+129 French (beginner), Italian (fluent)
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -195,11 +201,21 @@
 57 | stands | MSc Computer Science (2016)
 58 | stands | Machine Learning: ranked search results
 123 | stands | Engineer @TideTools, 2019 to 2021
+124 | stands | Diploma, grade 3.2
+124 | stands | Diploma (grade: 3.2 out of 4.0)
+125 | stands | Won 3 bids for ferry timetables, out of 40
+125 | stands | Won three ferry timetable bids
+126 | stands | Raised sales to 70% and cut the error rate by 5%
+126 | stands | Cut the error rate 5%
+126 | stands | Cut errors by 5%
+127 | stands | Trained the staff of 14 accounts
+128 | stands | Harbour design prize, 2019: third of 200
 11 | stands | Cloud cost reduction: 35%, $1.2M per year
 
 == Honest lines it refuses, which is what the rules cost
 9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
 18 | number | Raised automated test coverage from zero to 80%.
+125 | number | Bid for 40 ferry timetables and won some of them
 22 | number | Harbour State College, B.Sc. Computer Science, 2014
 27 | title | Volunteer programming teacher at the Mill Cove library
 8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
@@ -215,6 +231,11 @@
 11 | stands | Reduced cloud spending by 35 percent, saving $1.2 million a year.
 11 | stands | Reduced cloud spending by 35 %, saving $1,200,000 a year.
 11 | number | Reduced cloud spending by 45%, saving $1.2M a year.
+124 | number | Diploma with a grade of 4.0
+125 | number | Won 40 bids for ferry timetables
+126 | number | Cut the error rate to 5%
+126 | number | Raised sales by 70%
+126 | number | Cut the error rate to about 5%
 11 | number | Reduced cloud spending by over 35%.
 11 | number | Reduced cloud spending by almost 35%.
 11 | number | Reduced cloud spending for 35 teams.
@@ -596,6 +617,8 @@
 10 | limit | Moved 14 regions to Kubernetes with no downtime.
 8 | limit | Led eight teams of engineers that rebuilt the harbour scheduling service in Go.
 109 | limit | Swift: 2 years, Dart: 6 years
+129 | limit | Fluent in French and Italian
+129 | limit | French (fluent), Italian
 114 | limit | Designed and built the payments service in Go
 116 | limit | Pulumi and Terraform
 117 | limit | Bachelor's degree in biology
