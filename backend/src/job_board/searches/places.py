@@ -106,7 +106,8 @@ _CHOICE = re.compile(r"[;|/\\+&\n\r\u2022\u00b7]|\s(?:or|and)\s|(?<!,)\s(?:OR|AN
 # What says that the work is not remote. "Hybrid remote" is an office some days.
 _NOT_REMOTE = re.compile(
     r"\b(?:not|non|no|hybrid)[ -]remote\b"
-    r"|\bremote (?:is |work )?not (?:available|possible|allowed|offered)\b"
+    # "Remote not available in Colorado" is remote everywhere else.
+    r"|\bremote (?:is |work )?not (?:available|possible|allowed|offered)\b(?! (?:in|outside)\b)"
     r"|\bremote\s?[:-]\s?(?-i:[Nn]o)\b",  # in capitals it is Norway
     re.IGNORECASE,
 )
@@ -354,14 +355,18 @@ def _offer(text: str, *, typed: bool) -> Offer:
     alone: dict[int, str | None] = {}  # the city each place is, while no state is beside it
     doubted: dict[int, Meanings] = {}  # what of each place only a state's name gives
     town: str | None = None  # the name just before, when it was not read
+    in_the_us = False  # whether the country has been named
     for part in parts:
         # The city just before, while no state or country is beside it. One past
         # the word "remote" is not: "Boston, Remote - TX" is a list.
         city: str | None = None
         for name in part:
             if name in clocks:
-                places.append((*NAMES[name], Place(US)))
+                # Said beside the country, a time zone adds no second place to it.
+                if not in_the_us:
+                    places.append((*NAMES[name], Place(US)))
                 continue
+            in_the_us = in_the_us or _is_the_us(name)
             meanings = NAMES.get(name)
             if meanings is None:
                 unread.append(name)
@@ -422,7 +427,12 @@ class _Office:
 
 
 def _city(meanings: Meanings) -> Meanings:
-    """What a name means where a city was asked for: "New York" is the city, not the state."""
+    """What a name means where a city was asked for: "New York" is the city, not the state.
+
+    "Ontario, CA" stays both the city and the province, which people type alike.
+    """
+    if meanings == NAMES[ONTARIO_CA]:
+        return meanings
     return tuple(place for place in meanings if place.city) or meanings
 
 

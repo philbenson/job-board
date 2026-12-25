@@ -131,6 +131,7 @@ async def test_finds_a_company_whatever_its_accents_and_apostrophes(planted: Pla
     [
         *(("orsted", "Ørsted"), ("maersk", "Mærsk"), ("ilovoda", "Iłovođa"), ("coeur", "Cœur")),
         *(("Østerlund", "Osterlund"), ("o'reilly", "O\u2018Reilly"), ("o\u2019reilly", "O`Reilly")),
+        ("acme", "Ac\u00adme"),
     ],
 )
 async def test_finds_a_company_by_the_plain_letters_of_its_name(

@@ -1,10 +1,15 @@
-"""The characters that are drawn as nothing wherever they stand.
+"""The characters that are drawn as nothing where they usually stand.
 
 They are every character Unicode asks a program to ignore when it cannot show it
 (its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800,
-which is drawn as an empty cell. Some have a use, such as the joiner inside an emoji
-or a letter's shape in a Mongolian word, so a text that is kept or shown keeps them:
-this set is for a comparison, where two texts that look the same should be the same.
+which is drawn as an empty cell. Some do show at times: a soft hyphen at the end of a
+line, and a joiner or a variation selector in the shape of the emoji or the letter
+beside it. So a text that is kept or shown keeps them, and this set is for a comparison,
+where a person would not know that the two texts differ.
+
+Not in it, though a person sees nothing of them either: control characters such as
+U+0008 and U+007F, the marks around a note between lines, U+FFF9 to U+FFFB, and white
+space. A text that must be free of those needs a check of its own.
 """
 
 _RANGES = (

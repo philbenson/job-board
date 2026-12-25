@@ -67,6 +67,11 @@ KEPT = [
     (REMOTE_IN_MA, "Hybrid / Remote, Boston, MA"),  # a choice of the two
     (REMOTE_IN_MA, "Boston, MA - Hybrid - Remote"),
     (REMOTE_IN_MA, "Hybrid remote"),  # says nothing of where
+    # Remote, but for one state.
+    (REMOTE_IN_MA, "Remote not available in CO"),
+    (REMOTE_IN_MA, "This role is remote not offered in CO"),
+    (REMOTE_IN_MA, "US-Remote-CT"),  # a time zone
+    (NEW_YORK, "Bos\u200bton or New\u00ad York"),
     (REMOTE_IN_MA, "Remote - New England"),
     (REMOTE_IN_MA, "Remote OK"),
     (REMOTE_IN_MA, "Remote (OK)"),
@@ -186,6 +191,10 @@ LEFT_OUT = [
     (NEW_YORK, "Remote"),
     (NEW_YORK, "Remote - US"),
     (NEW_YORK, "Remote OK"),
+    # One remote place, and no list with an office in it.
+    (NEW_YORK, "US-Remote-CT"),
+    (NEW_YORK, "US - Remote - CT"),
+    (NEW_YORK, "United States - Remote (CT)"),
     (NEW_YORK, "Hartford, CT"),
     (NEW_YORK, "Remote - New Jersey"),
     (NEW_YORK, "Remote, New York State, USA"),  # one place, however it is written
@@ -386,6 +395,7 @@ REMOTE = ["Remote", "Remote - US", "Work remotely", "Boston, MA (Remote)"]
         ("phila", []),  # whole words only
         ("an", []),
         ("st johns", ["St. John's"]),
+        ("Bos\u200bton", ["Boston, MA", "Boston, MA (Remote)"]),
         (".", []),
     ],
 )

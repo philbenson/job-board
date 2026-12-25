@@ -16,6 +16,8 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from job_board.unseen_characters import UNSEEN
+
 
 @dataclass(frozen=True)
 class Place:
@@ -472,11 +474,14 @@ _PLAIN = str.maketrans(
 
 
 def folded(text: str) -> str:
-    """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces."""
+    """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces.
+
+    Nor any character that is drawn as nothing.
+    """
     bare = "".join(
         character
         for character in unicodedata.normalize("NFKD", text.casefold())
-        if not unicodedata.combining(character)
+        if character not in UNSEEN and not unicodedata.combining(character)
     )
     return " ".join(bare.translate(_PLAIN).split())
 

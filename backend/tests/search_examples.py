@@ -550,6 +550,15 @@ CITIES = (
         untold=("Ontario", "Ontario, CA", "Ontario, Canada"),
         elsewhere=("Ontario, CA, USA",),
     ),
+    # Typed, it may be either.
+    City(
+        "Ontario, CA",
+        near=(
+            *("Ontario, CA", "Ontario", "Ontario, Canada", "Toronto, ON", "Ottawa, ON"),
+            *("Kitchener, Ontario, CA", "Los Angeles, CA"),
+        ),
+        elsewhere=("New York, NY", "San Francisco, CA", "London, UK"),
+    ),
     City("New York, NY", elsewhere=("Ontario, CA", "Ontario")),
     City("Vancouver", near=("Vancouver, BC",), untold=("Vancouver, WA",)),
     City("Vancouver, Canada", near=("Vancouver, BC",), elsewhere=("Vancouver, WA",)),
