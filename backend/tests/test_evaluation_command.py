@@ -300,7 +300,13 @@ def test_an_interview_that_breaks_is_named_by_its_kind_and_the_next_person_still
     code, model = run(*ALONE, replies=replies)
     assert code == EXIT_STOPPED
     assert model.script == []
-    assert named_rows(capsys) == [first.slug, third.slug, "overall"]
+    printed = capsys.readouterr().out
+    assert [line.split("  ")[0] for line in printed.splitlines()[2:]] == [
+        first.slug,
+        third.slug,
+        "overall",
+        f"no marks for {SLUGS[1]}: the overall line leaves them out",
+    ]
     assert caplog.messages[-2:] == [
         f"the interview of {SLUGS[1]} failed: RuntimeError",
         f"no marks for {SLUGS[1]}",

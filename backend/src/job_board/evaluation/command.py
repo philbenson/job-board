@@ -189,13 +189,13 @@ async def _interview_everyone(
 
 def _tell(cases: Sequence[Case], refusals: Sequence[str]) -> list[str]:
     """Prints the marks there are and logs what is missing; gives the people with no marks."""
-    if cases:
-        print(run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()))
-        print(report(cases))
-    if refusals:
-        log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))
     marked_people = {case.name for case in cases}
     unmarked = [person.slug for person in PEOPLE if person.slug not in marked_people]
+    if cases:
+        print(run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()))
+        print(report(cases, unmarked))
+    if refusals:
+        log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))
     if unmarked:
         log.error("no marks for %s", ", ".join(unmarked))
     return unmarked
