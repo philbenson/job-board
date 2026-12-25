@@ -28,7 +28,7 @@ def texts_in(value: object) -> list[str]:
         return [text for part in value.values() for text in texts_in(part)]
     if isinstance(value, list):
         return [text for item in value for text in texts_in(item)]
-    if value is None or isinstance(value, bool):  # said in words of the person's own
+    if isinstance(value, bool):  # said in words of the person's own
         return []
     return [f"{value:,}" if isinstance(value, int) else str(value)]
 

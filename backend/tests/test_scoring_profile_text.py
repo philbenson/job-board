@@ -109,7 +109,7 @@ def rendered(document: dict[str, Any]) -> str:
     return profile_text(stored_profile(document))
 
 
-def test_renders_every_saved_section_but_pace_in_the_profiles_order() -> None:
+def test_renders_every_saved_section_in_the_profiles_order() -> None:
     assert rendered(FULL) == FULL_TEXT
 
 

@@ -24,7 +24,7 @@ def _folded(value: object) -> Hashable:
         return tuple((name, _folded(part)) for name, part in value.items())
     if isinstance(value, list):
         return frozenset(_folded(item) for item in value)
-    if value is None or isinstance(value, int):  # a bool is an int
+    if isinstance(value, int):  # a bool is an int
         return value
     raise TypeError(f"no field of the profile holds a {type(value).__name__}")
 
