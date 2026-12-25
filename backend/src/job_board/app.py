@@ -1,5 +1,6 @@
 """The web service: its routes, what they share, and what starts and stops with it."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await pool.close()
             if store is not None:
                 store.close()
+            await asyncio.gather(*app.state.health_probes, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(title="Job board", lifespan=lifespan)
@@ -85,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.resume_text_reader = ResumeTextReader()
     app.state.preview_turns = PreviewTurns()  # one per worker process too
     app.state.model_runs = ModelRuns()
+    app.state.health_probes = set()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)

@@ -24,6 +24,10 @@ class Relay:
         """From now on nothing is passed on, no new connection is answered, and none is closed."""
         self._silent = True
 
+    def hang_up(self) -> None:
+        """Closes each connection held, so that what waits on it ends."""
+        self._over.set()
+
     @asynccontextmanager
     async def listening(self) -> AsyncIterator[Relay]:
         server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
@@ -31,7 +35,7 @@ class Relay:
         try:
             yield self
         finally:
-            self._over.set()  # each connection held is closed, so what waits on it ends
+            self.hang_up()
             server.close()
 
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
