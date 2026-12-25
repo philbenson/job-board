@@ -1,11 +1,12 @@
 # The invariant of this folder: Terraform never holds a secret.
 #
 # The two secrets are encrypted Systems Manager parameters that the owner creates
-# with one command each, as the README shows. Terraform knows their names, gives
-# the names to the functions, and lets the right roles read them. It must not
-# create a parameter or look one up, keep a secret in AWS's other store or make a
-# password, because each would write the secret's value into the state file in
-# plain text. A test searches both roots for all of them.
+# with one command each, as infra/README.md shows under "The two secrets".
+# Terraform knows their names, gives the names to the functions, and lets the
+# right roles read them. It must not create a parameter or look one up, keep a
+# secret in AWS's other store or make a password, because each would write the
+# secret's value into the state file in plain text. A test searches both roots for
+# all of them.
 locals {
   database_url_parameter = "/${local.name}/database-url"
   model_key_parameter    = "/${local.name}/model-key-encryption-key"

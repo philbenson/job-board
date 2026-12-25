@@ -4,6 +4,9 @@
 #
 #   docker buildx build --platform linux/arm64 --provenance=false \
 #     -f functions.Dockerfile -t job-board-functions .
+#
+# Lambda refuses an image with build records attached, which --provenance=false
+# leaves out.
 
 # Both images are pinned by digest: the same commit builds on the same base. The
 # tag beside a digest is for people; the digest is what is fetched.

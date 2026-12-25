@@ -3,12 +3,14 @@
 
 Invariant: no tracked file, file path, commit message, commit identity, ref name
 or annotated tag names the private companion repository or carries a personal
-email address or phone number. The git hooks in .githooks run this on every local
-commit and push, before the remote has anything, and the public-check workflow
+email address or phone number. A file that is not text has only its path checked.
+
+In a clone where tools/install-hooks.sh has been run, the git hooks run this on
+every commit and push, before the remote has anything. The public-check workflow
 runs it over the whole history on every push.
 
 It runs on the standard library of Python 3.9 or newer, because the hooks start
-whatever python3 is on the PATH and macOS still ships 3.9.
+whatever python3 is on the PATH and macOS 15 brings 3.9.
 
 Its output may land in a public CI log, so a finding never repeats what it
 found: it prints a location, a rule and a redacted form, and a path that holds

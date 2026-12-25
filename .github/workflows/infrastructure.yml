@@ -7,7 +7,8 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/infrastructure.yml"
-      # A test checks that this workflow runs where the deploy role expects it.
+      # Tests read this workflow: where it runs, which the deploy role expects, and
+      # the settings it passes on.
       - ".github/workflows/deploy-aws.yml"
   workflow_dispatch:
 

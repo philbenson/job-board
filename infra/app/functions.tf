@@ -1,8 +1,8 @@
 # Nothing here forbids two copies of the fetcher, or of dispatch, at one time.
 # Reserving a single copy for each would, but AWS refuses a reservation that
-# leaves fewer than 100 unreserved, and a new account may have only 10 in all. The
-# schedules are what keep the copies apart: each one stops long before the next
-# start.
+# leaves fewer than 100 unreserved, and a new account may have fewer than that in
+# all (read on 2026-12-24). The schedules are what keep the copies apart: each one
+# stops long before the next start.
 
 locals {
   log_group_names = { for name in local.functions : name => "/aws/lambda/${local.name}-${name}" }
@@ -42,8 +42,10 @@ resource "aws_lambda_function" "fetcher" {
 
   # The fetcher reads one board at a time, and accepts an answer of up to 64 MB.
   # It then holds the answer and its decoded postings together, about 200 MB at
-  # worst, and Go lets that double before it clears up. The rest is room to
-  # spare, and buys a faster processor, which AWS hands out with the memory.
+  # worst for a board that is one answer, and Go lets that double before it clears
+  # up. Jobicy's feed is many answers, whose postings are held together, but they
+  # are one week of jobs, far less than that. The rest is room to spare, and buys a
+  # faster processor, which AWS hands out with the memory.
   memory_size = 1024
 
   environment {

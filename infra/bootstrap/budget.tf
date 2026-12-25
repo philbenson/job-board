@@ -1,4 +1,5 @@
-# Applied before anything else in this folder: see the README's second step.
+# Applied before anything else in this folder, as infra/README.md says under "The
+# budget, before anything that could cost money".
 #
 # A budget warns, some hours after the spending. It stops nothing.
 resource "aws_budgets_budget" "monthly" {

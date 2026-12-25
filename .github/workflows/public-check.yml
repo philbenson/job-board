@@ -1,8 +1,8 @@
 name: public check
 
-# Every push proves that no tracked file, path, commit message, commit
-# identity, ref name or annotated tag, in any commit of the history, carries a
-# private name or personal contact details.
+# Every push checks every tracked file, path, commit message, commit identity,
+# ref name and annotated tag, in every commit of the history, for a private name
+# or personal contact details. A file that is not text has only its path checked.
 on:
   push:
   workflow_dispatch:

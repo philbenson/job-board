@@ -4,7 +4,9 @@
 #   docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_... -t job-board .
 #
 # The same image migrates a database, with `alembic upgrade head` as its command.
-# Every setting is read when the container starts; none is in the image.
+# The settings are read when the container starts. Two are in the image already:
+# the publishable key, written into the pages, and PAGES_DIRECTORY, the folder
+# they are in.
 #
 # Each base image is named by its tag, for the reader, and its digest, which is
 # what is used: a tag is rebuilt when Debian updates, and the host must build
@@ -63,11 +65,14 @@ EXPOSE 10000
 # - exec makes uvicorn the container's first process, so it gets the signal to
 #   stop itself; a shell in front of it would not pass the signal on.
 # - The host says which port to listen on; 10000 is Render's own default.
-# - One worker: the interview's turns, the resume reader's queue and the limits on
-#   model key checks each live in one process's memory.
-# - No header from a proxy is believed. Render does not document which it sets,
-#   and nothing in the service reads a visitor's address or scheme.
+# - One worker: the runs that ask a model, the turns for reading a resume and for
+#   previewing title filters, and the limits on model key checks each live in one
+#   process's memory.
+# - No header from a proxy is believed. Render's documentation does not say which
+#   it sets (read on 2026-12-24), and nothing in the service reads a visitor's
+#   address or scheme.
 # - Requests in flight get 30 seconds to finish when the host says stop, longer
-#   than any takes but an upload to a slow store, which is cut and can be sent
-#   again. render.yaml adds up what follows that wait.
+#   than any takes but one that waits on a slow store, an upload or a removal,
+#   which is cut and can be asked for again. render.yaml adds up what follows that
+#   wait.
 CMD ["/bin/sh", "-c", "exec uvicorn job_board.pages:create_site --factory --host 0.0.0.0 --port \"${PORT:-10000}\" --workers 1 --no-proxy-headers --timeout-graceful-shutdown 30"]
