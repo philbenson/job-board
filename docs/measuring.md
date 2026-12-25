@@ -8,7 +8,7 @@ The tests prove the code with stand-in models; how well a real model does its wo
 | `uv run python -m job_board.evaluation` | the same, and keeps the run in LangSmith | `LANGSMITH_API_KEY` too |
 | `uv run python -m job_board.evaluation ratings` | how far the ratings agree with labels a person gave | `ANTHROPIC_API_KEY` |
 
-Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. Both commands measure Anthropic's model alone. How the three companies' models compare has not been measured, and neither has how well any of them rates a posting for a real person.
+Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. [Getting started](getting-started.md) sets up `backend/` and the database. Both commands measure Anthropic's model alone. How the three companies' models compare has not been measured, and neither has how well any of them rates a posting for a real person.
 
 Both exit in the same way:
 

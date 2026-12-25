@@ -21,13 +21,13 @@ This page is for someone about to read the code. It says what each part of the j
                                                (backend/)
 ```
 
-The parts do not call each other, but for the web app, which asks the service. The fetcher, the service and scoring meet only in the database.
+The fetcher, the service and scoring do not call each other: they meet only in the database. The web app asks the service alone, but for sign-in.
 
 ## The parts
 
 | Part | Where its code is | What it reads | What it hands on |
 | --- | --- | --- | --- |
-| Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, each with the person's sign-in |
+| Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, with the person's sign-in where one is needed |
 | Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, a resume's file to the bucket, and requests to a model |
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
 | Fetcher, in Go | `fetcher/` | the job boards, and which boards people's links name | postings, how much writing their application forms ask for, and a row for each attempt |
