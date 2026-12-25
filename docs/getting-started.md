@@ -61,7 +61,7 @@ npm run dev
 | `http://localhost:5173` | the web app, with "Service is up" and "Sign-in is not configured" |
 | `http://127.0.0.1:8000/docs` | every route of the service, with what it takes and answers |
 | `http://127.0.0.1:8000/health` | `{"status":"ok","database":"ok"}` |
-| `http://127.0.0.1:8000/me` | `{"detail":"sign-in required"}`, since you carry no sign-in |
+| `http://127.0.0.1:8000/me` | `{"detail":"sign-in required"}`, with the code 401, since you carry no sign-in |
 
 With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" once you reload it, or leave its tab and come back.
 

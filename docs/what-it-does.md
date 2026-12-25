@@ -189,7 +189,7 @@ A person asks a question about their own leads, about one posting rated for them
 
 A brief is a page about one posting rated for the person, written by a model on their key. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
 
-- It is written from the posting as it stood, the profile and the checked resume. Nothing is looked up on the web.
+- It is written from the posting as it stood, the profile and the checked resume. Nothing is looked up on the web, and an address in what the model wrote never becomes a link.
 - Each place where they fit quotes the words it rests on, from their resume or from the skills in their profile. The service leaves out one whose words it does not find there, as it does one that is too long or lacks a part, and says how many it left out.
 - **That the quoted words mean what is made of them is not checked**, and the page says so.
 - It is kept with its job, on whichever board that is listed, until the next one about that job is written or the person throws it away. It says when the posting has changed since.
