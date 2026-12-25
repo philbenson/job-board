@@ -13,7 +13,7 @@ import {
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
@@ -32,6 +32,10 @@ const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
+const ADD_UNSURE =
+  'Could not tell whether the job was added. Try again: it is safe to add it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the job was removed. Try again: it is safe to press twice.'
 const NOTHING_PASTED = 'Paste the job’s address first.'
 
 const SOURCE_NAMES: Record<Link['source'], string> = {
@@ -59,7 +63,8 @@ const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked'
  * the page, so what a daily reading found shows in a tab left open. Only
  * the newest answer is ever shown: a change gives up any read sent before it,
  * whose list may not hold it. A list already shown stays until a new one
- * replaces it.
+ * replaces it. An add or a removal that had no answer may have been made, so
+ * the panel reads the list before it says anything of either.
  *
  * What was typed stays in the input until the job is added, and a refusal is
  * said beside it. Nothing of the pasted address is shown anywhere else: a job
@@ -88,8 +93,8 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const [status, setStatus] = useState('')
   const [addProblem, setAddProblem] = useState('')
   // The link the last removal failed for, and what to say of it while that job
-  // is listed: a removal no answer came to may have been made, and a later list
-  // shows it.
+  // is listed: a removal that neither an answer nor a read told of may have
+  // been made, and a later list shows it.
   const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
   const headingId = useId()
   const problemId = useId()
@@ -168,7 +173,8 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setBusy('adding')
     setStatus(ADDING)
     setAddProblem('')
-    const outcome = await addLink(getToken, address, signal)
+    const sent = await addLink(getToken, address, signal)
+    const outcome = sent === 'unknown' ? await addedAfterAll(getToken, signal, links) : sent
     if (outcome === 'aborted') {
       return
     }
@@ -198,7 +204,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setAddProblem('')
     setNotRemoved(null)
     const button = document.activeElement
-    const outcome = await removeLink(getToken, link.id, signal)
+    const sent = await removeLink(getToken, link.id, signal)
+    const outcome =
+      sent === 'unknown' ? await removedAfterAll(getToken, signal, link.id) : sent
     if (outcome === 'aborted') {
       return
     }
@@ -302,6 +310,41 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         ))}
     </section>
   )
+}
+
+// What an add that had no answer came to, by the list there is now: a job that
+// `shown` does not hold is the one added. With no list shown there is nothing to
+// tell it by.
+async function addedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  shown: Link[] | null,
+): Promise<{ link: Link; added: boolean } | Refused | 'aborted'> {
+  const now = await readLinks(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now) || shown === null) {
+    return { refused: failed(now) ? whyNot(now, ADD_UNSURE) : ADD_UNSURE }
+  }
+  const link = now.links.find(({ id }) => !shown.some((one) => one.id === id))
+  return link === undefined ? { refused: ADD_FAILED } : { link, added: true }
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  id: number,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await readLinks(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVE_UNSURE) }
+  }
+  return now.links.some((link) => link.id === id) ? { refused: REMOVE_FAILED } : 'removed'
 }
 
 function LinkItem({

@@ -17,6 +17,10 @@ const NUMBERED = 'Job 1001 on the Greenhouse board ottermere'
 const REFUSAL = 'That is not the address of one job.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
+const ADD_UNSURE =
+  'Could not tell whether the job was added. Try again: it is safe to add it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the job was removed. Try again: it is safe to press twice.'
 const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
@@ -396,21 +400,74 @@ describe('LinksPanel', () => {
     expect(screen.getByText(REMOVE_FAILED)).toBe(removal)
   })
 
-  it('stops saying a removal failed once a reading shows the job has gone', async () => {
+  it('stops saying it cannot tell of a removal once a reading shows the job has gone', async () => {
     const user = userEvent.setup()
     const other = linkWith({ id: 3, external_id: '3003' })
-    service({ get: [listed(linkWith(), other), listed(other)], delete: [broken] })
+    service({ get: [listed(linkWith(), other), broken, listed(other)], delete: [broken] })
     render(<LinksPanel />)
     await screen.findByRole('list')
     await user.click(button(`Remove ${NUMBERED}`))
-    expect(await screen.findByText(REMOVE_FAILED)).toBeVisible()
+    expect(await screen.findByText(REMOVE_UNSURE)).toBeVisible()
 
     fireEvent(document, new Event('visibilitychange'))
 
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: NUMBERED })).toBeNull()
     })
-    expect(screen.queryByText(REMOVE_FAILED)).toBeNull()
+    expect(screen.queryByText(REMOVE_UNSURE)).toBeNull()
+  })
+
+  it('goes on with an add that had no answer once the list holds its job', async () => {
+    const user = userEvent.setup()
+    const other = linkWith({ id: 3, external_id: '3003' })
+    service({ get: [listed(other), listed(linkWith(), other)], post: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await add(user)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Job added')
+    })
+    expect(screen.getByRole('heading', { name: NUMBERED })).toBeVisible()
+    expect(addressInput()).toHaveValue('')
+    for (const alert of screen.getAllByRole('alert')) {
+      expect(alert).toBeEmptyDOMElement()
+    }
+  })
+
+  it('goes on with a removal that had no answer once the list lacks its job', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(linkWith()), listed()], delete: [broken] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+
+    await user.click(button(`Remove ${NUMBERED}`))
+
+    expect(await screen.findByText('No jobs added yet.')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Job removed')
+    for (const alert of screen.getAllByRole('alert')) {
+      expect(alert).toBeEmptyDOMElement()
+    }
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
+  it.each([
+    ['the read fails too', [listed(), broken]],
+    ['there was no list to compare', [broken, listed(linkWith())]],
+  ])('cannot tell whether a job was added when %s, and keeps what was typed', async (_name, get) => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get, post: [broken] })
+    render(<LinksPanel />)
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
+    await add(user)
+
+    expect(await screen.findByText(ADD_UNSURE)).toBeVisible()
+    expect(callsWith(fetchMock, 'GET')).toHaveLength(2)
+    expect(addressInput()).toHaveValue(ADDRESS)
   })
 
   it.each([
