@@ -51,8 +51,9 @@ ProviderCode = Literal["anthropic", "openai", "google"]
 # The first is at the token limit, or in a tool call that cannot be read.
 Ending = Literal["whole", "cut-off", "declined"]
 # What a refused key check says: the key does not sign in, it may not use the
-# model, or there is no such model for it to see.
-KeyRefusal = Literal["rejected", "not-permitted", "model-not-found"]
+# model, or there is no such model for it to see. Or that nobody is served where
+# this service stands, whose key it is making no difference.
+KeyRefusal = Literal["rejected", "not-permitted", "model-not-found", "country-refused"]
 # How hard the model is asked to think.
 Effort = Literal["low", "medium"]
 
@@ -163,7 +164,8 @@ class Provider:
     # costs nothing. Returns when it is given, raises the client's error when it
     # is not. The tests hand in the client's transport.
     ask_whether_the_key_works: Callable[[str, httpx2.AsyncClient | None], Awaitable[None]]
-    # What an error raised there says of the key, or None when it says nothing of it.
+    # What an error raised there says of the key or of where this service stands, or
+    # None when it says nothing of either.
     key_refusal: Callable[[Exception], KeyRefusal | None]
 
     # The model on a person's key. The last is the address of a test's server, or None.

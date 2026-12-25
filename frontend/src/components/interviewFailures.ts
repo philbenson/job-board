@@ -44,7 +44,8 @@ const SENTENCES: Record<FailureCode, string> = {
   // told it by the service.
   'not-permitted':
     'The key this ran on is not allowed to use the model this needs. If it is still your key, save another above, or save it again to see which model that is.',
-  'model-not-found': 'The model’s provider no longer offers the model this needs.',
+  'model-not-found':
+    'The model’s provider did not find the model this needs. Either the key this ran on may not use it, or it is no longer offered. If a second key fails in the same way, it is the service that must change: tell whoever runs it.',
   'country-refused':
     'The model’s provider does not serve the country this service asks from. Your key is not the cause.',
   'billing-or-country':

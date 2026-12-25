@@ -95,10 +95,10 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
     [
         (answers(401, "invalid_api_key"), "rejected", 1),
         (answers(403, "model_not_available"), "not-permitted", 1),
-        (answers(404, "model_not_found"), "not-permitted", 1),
+        (answers(404, "model_not_found"), "model-not-found", 1),
         # About where this server stands, so it says nothing of the key.
-        (answers(403, "unsupported_country_region_territory"), "unavailable", 1),
-        (answers(403, message=REFUSED_COUNTRY), "unavailable", 1),
+        (answers(403, "unsupported_country_region_territory"), "country-refused", 1),
+        (answers(403, message=REFUSED_COUNTRY), "country-refused", 1),
         (answers(400, "an_invented_code"), "unavailable", 1),
         (answers(429, "credit_balance_exhausted"), "unavailable", 2),
         (answers(500), "unavailable", 2),
@@ -118,6 +118,9 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert key[:20] not in caplog.text
     # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (answer.answer().status_code == 404)
+    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(alarms) == (outcome == "country-refused")
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())

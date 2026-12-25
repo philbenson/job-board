@@ -35,7 +35,19 @@ UNAVAILABLE = (
     "Anthropic did not confirm the key, so nothing was saved. Try again later; "
     "if it keeps happening, check the key's limits in the Claude Console."
 )
-MALFORMED = "That does not look like an Anthropic API key."
+MALFORMED = (
+    "That does not look like an Anthropic API key. Copy the whole key again, with no spaces, "
+    "and check that Anthropic is the one chosen."
+)
+MODEL_NOT_FOUND = (
+    f"Anthropic did not find {CHECK_MODEL}, the model this app runs, for that key. Either the key "
+    "may not use it, or Anthropic no longer offers it. If a second key says the same, it is the "
+    "service that must change: tell whoever runs it."
+)
+COUNTRY_REFUSED = (
+    "Anthropic does not serve the place this service asks from, so nothing was saved. Your key "
+    "is not the cause, and waiting will not help: tell whoever runs this service."
+)
 CHECK_RUNNING = "A check of your key is already running. Wait for it to finish."
 REMOVED_DURING_A_CHECK = (
     "A check of a key of yours is still running, so nothing was removed. "
@@ -43,7 +55,7 @@ REMOVED_DURING_A_CHECK = (
 )
 TOO_MANY_CHECKS = (
     f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
-    "Try again later."
+    "You can check the next in 50 minutes."
 )
 
 
@@ -416,6 +428,8 @@ async def test_touches_only_the_signed_in_persons_own_key(
 REFUSALS: dict[str, tuple[CheckOutcome, int, str]] = {
     "rejected": ("rejected", 422, rejected_by("Anthropic")),
     "not permitted": ("not-permitted", 422, NOT_PERMITTED),
+    "model not found": ("model-not-found", 422, MODEL_NOT_FOUND),
+    "country refused": ("country-refused", 503, COUNTRY_REFUSED),
     "unavailable": ("unavailable", 503, UNAVAILABLE),
 }
 
@@ -566,7 +580,8 @@ async def test_refuses_an_eleventh_check_within_the_hour_and_not_one_an_hour_lat
         answers.append(
             await service.client.put("/model-key", headers=person, json=save(fake_key()))
         )
-    clock.now += 3600
+        clock.now += 60
+    clock.now += 3600 - 60 * len(answers)
     later = await service.client.put("/model-key", headers=person, json=save(fake_key()))
 
     assert [answer.status_code for answer in answers] == [200] * CHECKS_PER_HOUR + [429]
@@ -702,6 +717,8 @@ def test_the_description_declares_each_answer() -> None:
         "malformed",
         "rejected",
         "not-permitted",
+        "model-not-found",
+        "country-refused",
         "unavailable",
         "check-running",
         "too-many-checks",

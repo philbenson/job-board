@@ -52,6 +52,7 @@ NAMED = {
 # The first turns LangChain's package to Vertex AI unless it is told otherwise, and both
 # turn the client that it builds, whatever it is told.
 TO_VERTEX_AI = ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE")
+REFUSED_LOCATION = "User location is not supported for the API use."
 NOT_A_KEY = error(400, "INVALID_ARGUMENT", "API_KEY_INVALID")
 # Words invented: Google documents none for an unpaid balance, and no code of its own.
 UNPAID = error(403, "PERMISSION_DENIED", said="The project's billing account has a balance to pay.")
@@ -96,9 +97,11 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
         (error(401, "UNAUTHENTICATED"), "rejected"),
         (error(403, "PERMISSION_DENIED"), "not-permitted"),
         (UNPAID, "not-permitted"),
-        (error(404, "NOT_FOUND"), "not-permitted"),
-        # About billing, or about where this server stands: neither is the key's.
+        (error(404, "NOT_FOUND"), "model-not-found"),
+        # About where this server stands, or about billing: neither is the key's.
+        (error(400, "FAILED_PRECONDITION", said=REFUSED_LOCATION), "country-refused"),
         (error(400, "FAILED_PRECONDITION"), "unavailable"),
+        (error(400, "INVALID_ARGUMENT", said=REFUSED_LOCATION), "unavailable"),
         (error(400, "INVALID_ARGUMENT"), "unavailable"),
         (error(402, "RESOURCE_EXHAUSTED"), "unavailable"),
         (error(429, "RESOURCE_EXHAUSTED"), "unavailable"),
@@ -112,7 +115,9 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
             "403",
             "403 unpaid",
             "404",
+            "country",
             "billing or country",
+            "400 that names a location",
             "400",
             "402",
             "429",
@@ -137,6 +142,9 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert key[:20] not in caplog.text
     # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (reply.status == 404)
+    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(alarms) == (outcome == "country-refused")
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())

@@ -20,7 +20,7 @@ build does not name, which another build may have saved: left there, that build
 would go on spending on a key its owner had replaced or removed.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Annotated, Literal, cast
 
@@ -42,9 +42,17 @@ from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_sett
 from job_board.providers.named import provider_named
 from job_board.providers.provider import Provider, ProviderCode
 from job_board.settings import Settings
+from job_board.waits import in_words
 
 RefusalReason = Literal[
-    "malformed", "rejected", "not-permitted", "unavailable", "check-running", "too-many-checks"
+    "malformed",
+    "rejected",
+    "not-permitted",
+    "model-not-found",
+    "country-refused",
+    "unavailable",
+    "check-running",
+    "too-many-checks",
 ]
 
 # The wait is a little more than CHECK_CEILING_SECONDS in check.py.
@@ -96,7 +104,11 @@ def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
     if provider.not_permitted_advice:
         not_permitted += f" {provider.not_permitted_advice}"
     return {
-        "malformed": (422, f"That does not look like {provider.api_key_words}."),
+        "malformed": (
+            422,
+            f"That does not look like {provider.api_key_words}. Copy the whole key again, with no "
+            f"spaces, and check that {provider.name} is the one chosen.",
+        ),
         # A provider refuses another's key as it does a bad one of its own, so this asks.
         "rejected": (
             422,
@@ -104,6 +116,19 @@ def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
             "it? If not, choose the company that did, and save the key again.",
         ),
         "not-permitted": (422, not_permitted),
+        # Answered alike for a key that may not see the model and for a model that is gone.
+        "model-not-found": (
+            422,
+            f"{provider.name} did not find {provider.model}, the model this app runs, for that "
+            f"key. Either the key may not use it, or {provider.name} no longer offers it. If a "
+            "second key says the same, it is the service that must change: tell whoever runs it.",
+        ),
+        "country-refused": (
+            503,
+            f"{provider.name} does not serve the place this service asks from, so nothing was "
+            "saved. Your key is not the cause, and waiting will not help: tell whoever runs this "
+            "service.",
+        ),
         "unavailable": (
             503,
             f"{provider.name} did not confirm the key, so nothing was saved. Try again later; "
@@ -116,13 +141,17 @@ def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
         "too-many-checks": (
             429,
             f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
-            "Try again later.",
+            "You can check the next in",  # the wait is named after it
         ),
     }
 
 
-def refused(reason: RefusalReason, provider: Provider) -> JSONResponse:
+def refused(
+    reason: RefusalReason, provider: Provider, *, wait: timedelta | None = None
+) -> JSONResponse:
     status_code, detail = _refusals(provider)[reason]
+    if wait is not None:
+        detail = f"{detail} {in_words(wait)}."
     body = ModelKeyRefused(detail=detail, reason=reason)
     return JSONResponse(status_code=status_code, content=body.model_dump())
 
@@ -176,7 +205,10 @@ async def read_model_key(
             "description": "A malformed key, or one the provider refused",
         },
         429: {"model": ModelKeyRefused, "description": "Too many checks of this person's keys"},
-        503: {"model": ModelKeyRefused, "description": "The provider did not confirm the key"},
+        503: {
+            "model": ModelKeyRefused,
+            "description": "The provider did not confirm the key, or serves nobody from here",
+        },
     },
 )
 async def save_model_key(
@@ -193,6 +225,8 @@ async def save_model_key(
         return refused("malformed", provider)
 
     limited = limits.admit(person.clerk_user_id)
+    if limited == "too-many-checks":
+        return refused(limited, provider, wait=limits.until_the_next(person.clerk_user_id))
     if limited is not None:
         return refused(limited, provider)
     try:

@@ -27,11 +27,15 @@ CapReason = Literal["too-many-links", "too-many-today"]
 
 
 class CapReached(Exception):
-    """The person is at a cap, so nothing was added."""
+    """The person is at a cap, so nothing was added.
 
-    def __init__(self, reason: CapReason) -> None:
+    ``wait`` is how long until they may add another, where that is a matter of time.
+    """
+
+    def __init__(self, reason: CapReason, wait: timedelta | None = None) -> None:
         super().__init__(reason)
         self.reason: CapReason = reason
+        self.wait = wait
 
 
 async def add_link(
@@ -58,18 +62,21 @@ async def add_link(
         await session.commit()
         return there, False
 
-    live, today = (
+    in_the_last_day = PastedLink.pasted_at > func.now() - timedelta(days=1)
+    live, today, oldest, now = (
         await session.execute(
             select(
                 func.count().filter(PastedLink.removed_at.is_(None)),
-                func.count().filter(PastedLink.pasted_at > func.now() - timedelta(days=1)),
+                func.count().filter(in_the_last_day),
+                func.min(PastedLink.pasted_at).filter(in_the_last_day),
+                func.now(),
             ).where(PastedLink.person_id == person_id)
         )
     ).one()
     if live >= MOST_LIVE_LINKS:
         raise CapReached("too-many-links")
     if today >= MOST_IN_A_DAY:
-        raise CapReached("too-many-today")
+        raise CapReached("too-many-today", oldest + timedelta(days=1) - now)
 
     added = await session.scalars(
         insert(PastedLink)

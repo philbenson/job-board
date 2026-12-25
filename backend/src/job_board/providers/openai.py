@@ -160,7 +160,7 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
     if isinstance(error, openai.AuthenticationError):
         return "rejected"
     if isinstance(error, openai.PermissionDeniedError):
-        return None if _country_refused(error) else "not-permitted"
+        return "country-refused" if _country_refused(error) else "not-permitted"
     if isinstance(error, openai.NotFoundError):
         return "model-not-found"
     return None

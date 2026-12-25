@@ -1695,7 +1695,7 @@
             }
           },
           "503": {
-            "description": "The provider did not confirm the key",
+            "description": "The provider did not confirm the key, or serves nobody from here",
             "content": {
               "application/json": {
                 "schema": {
@@ -5100,6 +5100,8 @@
               "malformed",
               "rejected",
               "not-permitted",
+              "model-not-found",
+              "country-refused",
               "unavailable",
               "check-running",
               "too-many-checks"

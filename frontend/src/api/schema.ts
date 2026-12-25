@@ -1564,7 +1564,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "malformed" | "rejected" | "not-permitted" | "unavailable" | "check-running" | "too-many-checks";
+            reason: "malformed" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "unavailable" | "check-running" | "too-many-checks";
         };
         /** ModelKeyToSave */
         ModelKeyToSave: {
@@ -3645,7 +3645,7 @@ export interface operations {
                     "application/json": components["schemas"]["ModelKeyRefused"];
                 };
             };
-            /** @description The provider did not confirm the key */
+            /** @description The provider did not confirm the key, or serves nobody from here */
             503: {
                 headers: {
                     [name: string]: unknown;

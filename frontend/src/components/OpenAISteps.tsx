@@ -3,6 +3,7 @@ import {
   EXAMPLE_LIMIT_USD,
   KeyCosts,
   NoLongerUsed,
+  NotConfirmed,
   type StepsProps,
   StepsReadOn,
   WhatAKeyIs,
@@ -71,9 +72,9 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
       <p>If something goes wrong:</p>
       <ul>
         <li>
-          If a key is refused, not confirmed, or stopped working, make a new one: step 4. Check its
-          Permissions.
+          If a key is refused or stopped working, make a new one: step 4. Check its Permissions.
         </li>
+        <NotConfirmed provider={provider} />
         <li>
           If the account has run out of credit, buy more: step 2. Once you have bought some, the{' '}
           {billing} calls it Buy credits or Add to credit balance. If you kept no copy of the key,

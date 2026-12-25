@@ -476,9 +476,23 @@ describe('ModelKeyPanel', () => {
   })
 
   it.each([
-    [422, 'malformed', 'That does not look like an Anthropic API key.'],
+    [
+      422,
+      'malformed',
+      'That does not look like an Anthropic API key. Copy the whole key again, with no spaces, and check that Anthropic is the one chosen.',
+    ],
     [422, 'rejected', REJECTED],
     [422, 'not-permitted', 'That key cannot use claude-opus-5-5, the model this app runs.'],
+    [
+      422,
+      'model-not-found',
+      'Anthropic did not find claude-opus-5-5, the model this app runs, for that key. Either the key may not use it, or Anthropic no longer offers it. If a second key says the same, it is the service that must change: tell whoever runs it.',
+    ],
+    [
+      503,
+      'country-refused',
+      'Anthropic does not serve the place this service asks from, so nothing was saved. Your key is not the cause, and waiting will not help: tell whoever runs this service.',
+    ],
     [
       503,
       'unavailable',
@@ -492,7 +506,7 @@ describe('ModelKeyPanel', () => {
     [
       429,
       'too-many-checks',
-      'You have checked a key 10 times in the last hour, the most allowed. Try again later.',
+      'You have checked a key 10 times in the last hour, the most allowed. You can check the next in 50 minutes.',
     ],
   ] as const)(
     'shows the backend sentence for a %i %s refusal',
@@ -515,6 +529,26 @@ describe('ModelKeyPanel', () => {
       expect(keyInput()).toHaveFocus()
     },
   )
+
+  it.each([
+    ['empty', ''],
+    ['only spaces', '   '],
+  ])('asks for a key when the box is %s, and sends nothing', async (_what, typed) => {
+    const fetchMock = service({ get: () => answer(404, NONE) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    const box = await screen.findByLabelText('Anthropic API key')
+    if (typed !== '') {
+      await user.type(box, typed)
+    }
+
+    await user.click(button('Save key'))
+
+    expect(screen.getByRole('alert').textContent).toBe('Paste a key first.')
+    expect(box).toHaveFocus()
+    expectFree('Save key')
+    expect(callsWith(fetchMock, 'PUT')).toHaveLength(0)
+  })
 
   it('shows the backend sentence when the person’s data was deleted during the save', async () => {
     const detail = 'Your data was deleted while this was on its way, so nothing was saved'

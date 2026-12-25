@@ -105,6 +105,9 @@ _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is
 # documents the first one's alone (https://aistudio.google.com/docs/api-errors,
 # read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
+# As people have reported the message, since Google documents none (read on 2026-12-25).
+# Were it to change, the check of a key would say that Google did not confirm the key.
+_COUNTRY_REFUSED_WORDS = "location is not supported"
 # Google answers 403 for a key that may not use the model, and for a sound key whose
 # project has an unpaid balance, or no billing set up where the free tier is not open to
 # it: that key works once its project's billing is put right. It documents no code that
@@ -179,6 +182,15 @@ def _not_a_key(error: errors.APIError) -> bool:
     return error.code == 401 or (error.code == 400 and _NOT_A_KEY in _reasons(error))
 
 
+def _country_refused(error: errors.APIError) -> bool:
+    """Judged by the address of the server that asked, so it says nothing of the key."""
+    return (
+        error.code == 400
+        and error.status == _BILLING_OR_COUNTRY
+        and _COUNTRY_REFUSED_WORDS in (error.message or "").lower()
+    )
+
+
 def _key_refusal(error: Exception) -> KeyRefusal | None:
     answered = _answered(error)
     if answered is None:
@@ -187,6 +199,8 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
         return "rejected"
     if answered.code == 403:
         return "not-permitted"
+    if _country_refused(answered):
+        return "country-refused"
     return "model-not-found" if answered.code == 404 else None
 
 

@@ -22,6 +22,12 @@ describe('failureSentence', () => {
     )
   })
 
+  it('says of a model that was not found whose doing it may be, and when it is not the key’s', () => {
+    expect(failureSentence('model-not-found', null)).toBe(
+      'The model’s provider did not find the model this needs. Either the key this ran on may not use it, or it is no longer offered. If a second key fails in the same way, it is the service that must change: tell whoever runs it.',
+    )
+  })
+
   it.each([ANTHROPIC, OPENAI, GOOGLE])(
     'does not lay a failure on $name for its key being the one saved now',
     (saved) => {

@@ -26,6 +26,7 @@ its admission happen with no other request in between: no lock is needed.
 import time
 from collections import deque
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Literal
 
 CHECKS_PER_HOUR = 10
@@ -55,6 +56,11 @@ class CheckLimits:
         recent.append(self._clock())
         self._running.add(clerk_user_id)
         return None
+
+    def until_the_next(self, clerk_user_id: str) -> timedelta:
+        """How long until this person, now refused for too many checks, may have another."""
+        oldest = self._recent[clerk_user_id][0]
+        return timedelta(seconds=oldest + WINDOW_SECONDS - self._clock())
 
     def running(self, clerk_user_id: str) -> bool:
         return clerk_user_id in self._running

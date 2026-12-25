@@ -352,8 +352,9 @@ async def test_refuses_a_link_past_the_most_in_a_day_removed_ones_included(
     planted: Planted,
 ) -> None:
     reader = planted.person()
-    for number in range(1, MOST_IN_A_DAY):
-        planted.link(reader, number, removed=EARLIER + timedelta(minutes=1))
+    oldest = datetime.now(UTC) - timedelta(hours=20, minutes=30)
+    for number in range(MOST_IN_A_DAY - 1):
+        planted.link(reader, number, pasted=oldest + timedelta(seconds=number), removed=EARLIER)
     planted.link(reader, 400, pasted=EARLIER - timedelta(days=1), removed=EARLIER)
     async with client_for(planted.database_url) as client:
         last = await add(client, reader, planted.address(501))
@@ -363,6 +364,7 @@ async def test_refuses_a_link_past_the_most_in_a_day_removed_ones_included(
     assert refused.status_code == 429
     assert refused.json()["reason"] == "too-many-today"
     assert str(MOST_IN_A_DAY) in refused.json()["detail"]
+    assert refused.json()["detail"].endswith("You can add the next in 3 hours and 30 minutes.")
 
 
 async def test_links_added_at_once_never_pass_the_cap_or_repeat_one(planted: Planted) -> None:

@@ -3,6 +3,7 @@ import {
   EXAMPLE_LIMIT_USD,
   KeyCosts,
   NoLongerUsed,
+  NotConfirmed,
   type StepsProps,
   StepsReadOn,
   WhatAKeyIs,
@@ -69,13 +70,13 @@ export function GoogleSteps({ offered, provider }: StepsProps) {
       <p>If something goes wrong:</p>
       <ul>
         <li>
-          If a key is refused, not confirmed, or stopped working, and you have only just made it,
-          wait a minute and save it again. Otherwise look at Google’s {billing}. If the
-          key’s project has no billing set up, or an unpaid balance, put that right there and save
-          the same key again: a new key of that project would be refused too. If it has neither
-          problem, make a new key: step 4. If you kept no copy of the key, make a new one once the
-          problem is put right.
+          If a key is refused or stopped working, and you have only just made it, wait a minute and
+          save it again. Otherwise look at Google’s {billing}. If the key’s project has no billing
+          set up, or an unpaid balance, put that right there and save the same key again: a new key
+          of that project would be refused too. If it has neither problem, make a new key: step 4.
+          If you kept no copy of the key, make a new one once the problem is put right.
         </li>
+        <NotConfirmed provider={provider} />
         <li>
           If Google limits requests on your key, check that its project has billing: step 2. This
           app cannot see whether it has.

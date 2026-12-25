@@ -25,6 +25,7 @@ const SAVE_FAILED = 'Could not save the key. Try again.'
 // seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
 const NOT_SAVED_YET =
   'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
+const NOTHING_PASTED = 'Paste a key first.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
 const SAVE_UNSURE =
   'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
@@ -232,6 +233,12 @@ export function ModelKeyPanel({
     const signal = lifetime.current?.signal
     const key = keyInput.current?.value ?? ''
     if (signal === undefined || busy !== null) {
+      return
+    }
+    if (key.trim() === '') {
+      setStatus('')
+      setProblem(NOTHING_PASTED)
+      keyInput.current?.focus()
       return
     }
     setBusy('checking')
