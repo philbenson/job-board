@@ -45,7 +45,7 @@ The interviewer is a model on the person's own key, which fills in the profile b
 
 ## The profile
 
-The profile has ten sections. Each is saved on its own, replaces what that section held, and leaves the others as they were.
+The profile has nine sections. Each is saved on its own, replaces what that section held, and leaves the others as they were.
 
 | Section | What it holds |
 | --- | --- |
@@ -57,10 +57,9 @@ The profile has ten sections. Each is saved on its own, replaces what that secti
 | Gaps and trade-offs | requirements they lack but would apply without, and what they would give up |
 | Deal-breakers | industries, company sizes and recruiting agencies |
 | Companies | those to watch, and jobs already applied to |
-| Pace | how many leads a day they would like, and from what score a brief |
 | Rules | rules of their own, in their own words |
 
-Scoring reads every section but the pace. The pace is kept and not used yet: every lead is listed, and a brief is written only when a person asks for one.
+Scoring reads every section.
 
 ## Searches
 
@@ -187,7 +186,7 @@ A person asks a question about their own leads, about one posting rated for them
 
 ## Briefs
 
-A brief is a page about one posting rated for the person, written by a model on their key. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
+A brief is a page about one posting rated for the person, written by a model on their key when they ask for one. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
 
 - It is written from the posting as it stood, the profile and the checked resume. Nothing is looked up on the web, and an address in what the model wrote never becomes a link.
 - Each place where they fit quotes the words it rests on, from their resume or from the skills in their profile. The service leaves out one whose words it does not find there, as it does one that is too long or lacks a part, and says how many it left out.

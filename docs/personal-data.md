@@ -35,9 +35,9 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | --- | --- |
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
-| Scoring | the profile, all but its pace, and each posting it rates |
+| Scoring | the profile, and each posting it rates |
 | A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their profile, and the jobs they marked, with their reasons and notes |
-| A brief | the posting, the profile, all but its pace, and the resume's checked text |
+| A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
 Only text that the person has checked and saved is sent as their resume; the PDF itself never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.

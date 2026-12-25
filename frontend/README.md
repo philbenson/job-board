@@ -8,7 +8,7 @@ Once a person is signed in, the page says whether the service recognised them. B
 - **What the key was used for**, in the last 30 days, and about what it cost.
 - **Resume.** They upload one PDF, see its size and when it was uploaded, and remove it. They also check, correct and save the text the service read from it.
 - **Interview.** It says what is missing before it can start: a working key, or a checked resume text. Then it shows the conversation with each speaker named, takes each answer, tries a failed turn again, and deletes the conversation after asking. It stands beside the profile on a screen 64rem wide or wider.
-- **Profile.** Each section is edited and saved on its own: the job titles they are looking for, then nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, pace and rules of their own. Scoring reads every section but pace.
+- **Profile.** Each section is edited and saved on its own: the job titles they are looking for, then nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, and rules of their own. Scoring reads every section.
 - **How the leads are ranked.** They set how much fit, newness, pay and place each count in the total.
 - **Leads.** These are the open postings scored for them, described below.
 - **A question** about the leads, or about one job, chosen from a lead or a job applied to. The panel says what is sent to the provider of their key and how many questions are left, and shows the last question with its answer, in which a lead is a link and nothing else is.
