@@ -14,6 +14,7 @@ from typing import Any
 import psycopg
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages.tool import invalid_tool_call
 from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_key
 from profile_requests import run
@@ -41,7 +42,7 @@ from job_board.questions.asking import (
 )
 from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, STALE_AFTER, call_seconds
 from job_board.questions.prompt import ANSWER_NOW
-from job_board.questions.runs import answer_question
+from job_board.questions.runs import NOT_WHOLE, answer_question
 from job_board.questions.tools import NO_SUCH_LEAD
 from job_board.tool_calls import NO_SUCH_TOOL
 
@@ -208,6 +209,31 @@ async def test_a_run_says_the_day_it_started_and_keeps_to_it(
     assert first[1].text.startswith("Today is 2026-03-01 in UTC.<question>")
     assert second[: len(first)] == first
     assert "2026-03-02" not in read_by_the_model(second)
+
+
+async def test_a_call_cut_off_beside_a_whole_one_is_answered_as_unread(asking: Asking) -> None:
+    both = calling(("find_leads", {}), text="I look at both.")
+    cut = invalid_tool_call(name="find_marked", args='{"kind": "app', id="toolu_cut")
+    both.invalid_tool_calls = [cut]
+
+    last = await asking.ask(both, AIMessage("You have no leads."))
+
+    assert last.failure is None
+    *_, called, found, unread = asking.model.requests[1]
+    assert isinstance(called, AIMessage) and isinstance(found, ToolMessage)
+    assert [call["name"] for call in called.tool_calls] == ["find_leads", "find_marked"]
+    assert (found.name, found.status) == ("find_leads", "success")
+    assert isinstance(unread, ToolMessage)
+    assert (unread.name, unread.tool_call_id) == ("find_marked", "toolu_cut")
+    assert (unread.status, unread.text) == ("error", NOT_WHOLE)
+
+
+async def test_words_beside_nothing_but_a_call_cut_off_are_no_answer(asking: Asking) -> None:
+    cut = invalid_tool_call(name="find_leads", args='{"company": "exam', id="toolu_cut")
+
+    last = await asking.ask(AIMessage("Let me look.", invalid_tool_calls=[cut]))
+
+    assert (last.answer, last.failure) == (None, "cut-off")
 
 
 async def test_the_last_request_can_call_no_tool_and_asks_for_the_answer(asking: Asking) -> None:
