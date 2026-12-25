@@ -10,7 +10,7 @@ after it was marked so that it reads like another marked one. Each is then
 listed and taken back on its own, and the job returns once both are gone.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy import delete, func, select
@@ -133,7 +133,10 @@ async def take_back(
     )
     if mark is None:
         return False
-    if marked_at is not None and mark.marked_at != marked_at:
+    # The database answers in its session's zone, and in an hour that its clocks
+    # repeat, Python calls no time equal to one written another way. The page's
+    # has an offset and no such hour, and putting one of the year 1 in UTC can fail.
+    if marked_at is not None and mark.marked_at.astimezone(UTC) != marked_at:
         raise MarkedSince(_kind(mark))
     updates = await session.scalar(
         select(func.count())

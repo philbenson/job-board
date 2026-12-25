@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 APPLIED = {"kind": "applied"}
@@ -442,6 +442,43 @@ async def test_an_undo_that_names_an_earlier_mark_leaves_the_one_made_since(
         "detail": f"This job has a newer mark than the one shown: {says}. Nothing was undone.",
         "marked": now["kind"],
     }
+
+
+@pytest.mark.parametrize("made", ["2026-11-01T05:30:00Z", "2026-11-01T06:30:00.000001Z"])
+async def test_a_mark_made_in_an_hour_that_clocks_repeat_can_be_undone(
+    planted: Planted, made: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    # Clocks in New York show 01:30 at both of these moments.
+    in_new_york = make_url(planted.database_url).update_query_dict(
+        {"options": "-c timezone=America/New_York"}
+    )
+    async with client_for(in_new_york.render_as_string(hide_password=False)) as client:
+        await mark(client, reader, posting, APPLIED)
+        with planted.engine.begin() as connection:
+            connection.execute(
+                text("UPDATE lead_marks SET marked_at = :made WHERE person_id = :person"),
+                {"made": made, "person": reader.id},
+            )
+        [shown] = (await marks(client, reader, "applied"))["marks"]
+
+        assert (await undo(client, reader, posting, shown["marked_at"])).status_code == 204
+
+
+async def test_an_undo_that_names_the_first_moment_there_is_takes_nothing_back(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, APPLIED)
+
+        refused = await undo(client, reader, posting, "0001-01-01T00:00:00+05:00")
+
+    assert refused.status_code == 409
 
 
 @pytest.mark.parametrize("marked_at", ["yesterday", "2026-12-24T10:00:00"])
