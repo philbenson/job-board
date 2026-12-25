@@ -127,6 +127,14 @@ class ListedLead(Lead):
     has_resume: bool = Field(
         description="Whether the person has a resume tailored for it, or one is being written."
     )
+    changed_since_rated: bool = Field(
+        description=(
+            "Whether the job board dates a change of this posting later than the rating, which "
+            "was then made from what it said before. The change may be one that no reader would "
+            "notice. Only Greenhouse gives such a date, so false says nothing of a job from "
+            "elsewhere."
+        )
+    )
 
 
 class Leads(BaseModel):
@@ -168,6 +176,15 @@ def is_starred(person_id: int) -> ColumnElement[bool]:
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
 
 
+def _changed_since_rated() -> ColumnElement[bool]:
+    """Whether the posting's own date of change is later than its rating.
+
+    A change that its board made between the fetcher's last reading and the
+    rating is missed: the rating read the older text, and is the later of the two.
+    """
+    return func.coalesce(Posting.source_updated_at > Score.scored_at, False)
+
+
 def leads_statement(
     person_id: int,
     rank: ColumnElement[Decimal],
@@ -195,6 +212,7 @@ def leads_statement(
             PostingForm.quick_apply.label("quick_apply"),
             has_brief(person_id).label("has_brief"),
             has_resume(person_id).label("has_resume"),
+            _changed_since_rated().label("changed_since_rated"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )

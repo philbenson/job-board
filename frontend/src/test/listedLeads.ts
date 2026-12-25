@@ -12,6 +12,7 @@ export function listedLeadWith(fields: Partial<ListedLead> = {}): ListedLead {
     quick_apply: null,
     has_brief: false,
     has_resume: false,
+    changed_since_rated: false,
     ...fields,
   }
 }

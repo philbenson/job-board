@@ -510,6 +510,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "quick_apply": None,
             "has_brief": False,
             "has_resume": False,
+            "changed_since_rated": False,
         },
         {
             "posting_id": unnamed,
@@ -533,9 +534,48 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "quick_apply": None,
             "has_brief": False,
             "has_resume": False,
+            "changed_since_rated": False,
         },
     ]
     assert body["total"] == 2
+
+
+@pytest.mark.parametrize(
+    ("dated", "changed"),
+    [
+        (LATER + timedelta(seconds=1), True),
+        (LATER, False),
+        (None, False),  # as of every source but Greenhouse, so it says nothing of a change
+    ],
+)
+async def test_a_lead_says_whether_its_board_dates_a_change_after_the_rating(
+    planted: Planted, dated: datetime | None, changed: bool
+) -> None:
+    reader = planted.person()
+    posting = planted.posting(location="Remote")
+    planted.score(reader, posting, scored_at=LATER)
+    planted.change(posting, location="London", source_updated_at=dated)
+
+    [lead] = (await leads_for(planted, reader))["leads"]
+
+    assert (lead["location"], lead["changed_since_rated"]) == ("London", changed)
+    assert ranked({"leads": [lead]}) == [(posting, 3, "A fair match.")]  # it is not rated anew
+
+
+async def test_a_lead_on_another_board_is_dated_by_the_posting_shown(planted: Planted) -> None:
+    reader = planted.person()
+    rated = planted.posting()
+    shown = planted.posting(board="example-two")
+    planted.score(reader, rated, scored_at=LATER)
+    planted.change(rated, closed_at=LATER, source_updated_at=LATER + timedelta(days=1))
+
+    async def seen() -> list[tuple[int, bool]]:
+        leads = (await leads_for(planted, reader))["leads"]
+        return [(lead["posting_id"], lead["changed_since_rated"]) for lead in leads]
+
+    assert await seen() == [(shown, False)]
+    planted.change(shown, source_updated_at=LATER + timedelta(days=1))
+    assert await seen() == [(shown, True)]
 
 
 async def test_refuses_a_request_without_a_session_token_before_the_database(

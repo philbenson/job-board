@@ -60,6 +60,7 @@ const PLATFORM_LEAD = {
   quick_apply: false,
   has_brief: false,
   has_resume: false,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -86,6 +87,7 @@ const STAFF_ENGINEER = {
   quick_apply: null,
   has_brief: false,
   has_resume: false,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 // A body the contract allows, typed so it changes when the backend's does.

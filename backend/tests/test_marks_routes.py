@@ -88,6 +88,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     assert before.pop("quick_apply") is True
     assert before.pop("has_brief") is False
     assert before.pop("has_resume") is False
+    assert before.pop("changed_since_rated") is False
     assert listed == {"marks": [made.json()], "total": 1}
     assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
     assert made.json() == {
@@ -269,6 +270,31 @@ async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Pla
 
     assert second.json() == first.json()
     assert postings_of(listed) == [one]
+
+
+# A known limit, written in job_board.duplicates: a job is matched by the words its
+# postings have today, so an edit on one board parts the two.
+@pytest.mark.parametrize("edited", ["the marked posting", "its copy"])
+async def test_a_marked_job_is_a_lead_again_once_one_board_alone_rewords_it(
+    planted: Planted, edited: str
+) -> None:
+    reader = planted.person()
+    marked = planted.posting()
+    copy = planted.posting(board="example-two", source="lever")
+    planted.score(reader, marked)
+    planted.score(reader, copy)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, marked, APPLIED)
+        assert await leads(client, reader) == []
+
+        planted.change(marked if edited == "the marked posting" else copy, title="Principal")
+        assert await leads(client, reader) == [copy]
+        assert postings_of(await marks(client, reader, "applied")) == [marked]
+
+        planted.change(marked, title="Principal")
+        planted.change(copy, title="Principal")
+        assert await leads(client, reader) == []
 
 
 @pytest.mark.parametrize(

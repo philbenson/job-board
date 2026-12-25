@@ -93,6 +93,7 @@ const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   quick_apply: orNull(isYesOrNo),
   has_brief: isYesOrNo,
   has_resume: isYesOrNo,
+  changed_since_rated: isYesOrNo,
 }
 
 /**

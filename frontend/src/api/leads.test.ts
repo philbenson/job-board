@@ -26,6 +26,7 @@ const LEAD = {
   quick_apply: true,
   has_brief: true,
   has_resume: false,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 // A rating made before its details were asked for.
@@ -43,6 +44,7 @@ const OLD_LEAD = {
   quick_apply: null,
   has_brief: false,
   has_resume: true,
+  changed_since_rated: false,
 } satisfies ListedLead
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody

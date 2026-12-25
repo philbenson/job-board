@@ -45,20 +45,26 @@ months later does not come back as new. The other side of that is a second
 opening, the same in all three, which leaves with the first. The person can
 always take the mark back.
 
+A mark has a limit. When one board alone rewords a job after it was marked, the
+marked posting or a copy of it, the two no longer match, and the copy is a lead,
+or left to be rated, again.
+
 Invariant: a star reaches as far as a mark does, so a starred job is starred
 whichever board's posting of it is shown, and unstarring it takes away the
 star on every board (``stars_of_job``). So does what a model wrote for them on a
 job (``writings_of_job``): it is read, replaced and thrown away on any of its boards.
+Both have the limit of a mark: a copy that no longer matches is without them.
 
 What this misses, so a job is rated and shown twice: a company under two
 names, which is common, since Lever and Ashby give no company name and the
 board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
-a title worded another way; a place written another way, or several places in
-another order; and a job that moves along three boards, never open on the
-first and the last at one time: the posting between reads the first one's
-rating, and has none of its own for the last to read. Jobicy's places are
-countries and regions, so its "Germany" and an employer's "Berlin, Germany"
-do not meet, and many jobs it shares with an employer's board appear twice.
+a title worded another way, from the start or by one board's later edit; a
+place written another way, or several places in another order; and a job that
+moves along three boards, never open on the first and the last at one time: the
+posting between reads the first one's rating, and has none of its own for the
+last to read. Jobicy's places are countries and regions, so its "Germany" and an
+employer's "Berlin, Germany" do not meet, and many jobs it shares with an
+employer's board appear twice.
 
 What it can wrongly merge: two openings of one company with the same title and
 place, each on its own board; two openings on a later board, while a twin on an

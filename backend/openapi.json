@@ -4919,6 +4919,11 @@
             "type": "boolean",
             "title": "Has Resume",
             "description": "Whether the person has a resume tailored for it, or one is being written."
+          },
+          "changed_since_rated": {
+            "type": "boolean",
+            "title": "Changed Since Rated",
+            "description": "Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. Only Greenhouse gives such a date, so false says nothing of a job from elsewhere."
           }
         },
         "type": "object",
@@ -4944,7 +4949,8 @@
           "starred",
           "quick_apply",
           "has_brief",
-          "has_resume"
+          "has_resume",
+          "changed_since_rated"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
