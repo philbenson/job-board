@@ -6,14 +6,17 @@ import {
   saveResumeText,
   type ReadState,
   type ResumeText,
+  type TextSave,
 } from '../api/resumeText.ts'
-import { failed, whyNot } from '../api/request.ts'
+import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
 import { timeOf } from './timeOf.ts'
 
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const NOT_LOADED = 'Could not load your resume’s text'
 const NOT_SAVED = 'Could not save your resume’s text'
+const UNSURE =
+  'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 const REPLACED =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
 
@@ -40,7 +43,9 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * first render, empty, and only their words change, which is what a screen
  * reader announces. Save is held with aria-disabled and a guarded handler, as
  * the resume panel's buttons are, so focus stays on it; while a save is out
- * the box is held too, so what it shows after the answer is what was saved.
+ * the box is held too, so what it shows after the answer is what was saved. A
+ * save that had no answer may have been made, so the text is read before
+ * anything is said of it.
  */
 export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -99,7 +104,9 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     setSaid(SAVING)
     setAlerted('')
     const uploadedAt = held.uploadedAt
-    const saved = await saveResumeText(getToken, text, uploadedAt, controller.signal)
+    const sent = await saveResumeText(getToken, text, uploadedAt, controller.signal)
+    const saved =
+      sent === 'unknown' ? await savedAfterAll(getToken, controller.signal, text, held) : sent
     if (saved === 'aborted') {
       return
     }
@@ -167,4 +174,36 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
       <p role="alert">{alerted}</p>
     </section>
   )
+}
+
+// What a save that had no answer came to, by the text there is now: a check of
+// it later than the one shown, with these words in it, is this save.
+async function savedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  text: string,
+  shown: ResumeText,
+): Promise<Outcome<TextSave>> {
+  const now = await fetchResumeText(getToken, signal)
+  if (now === 'aborted' || now === 'no resume') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, UNSURE) }
+  }
+  const { resumeText } = now
+  if (resumeText.uploadedAt !== shown.uploadedAt) {
+    return 'replaced'
+  }
+  return resumeText.checkedAt !== null &&
+    resumeText.checkedAt.getTime() !== shown.checkedAt?.getTime() &&
+    wordsOf(resumeText.text ?? '') === wordsOf(text)
+    ? now
+    : { refused: NOT_SAVED }
+}
+
+// A text without its spaces and line breaks: the service changes some of those
+// as it saves, and no word.
+function wordsOf(text: string): string {
+  return text.normalize('NFC').replace(/\s+/g, '')
 }

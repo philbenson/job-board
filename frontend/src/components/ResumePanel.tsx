@@ -2,11 +2,12 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResume,
+  LONGEST_ARRIVAL_MS,
   removeResume,
   uploadResume,
   type Resume,
 } from '../api/resume.ts'
-import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { timeOf } from './timeOf.ts'
@@ -25,6 +26,13 @@ const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 const TOO_SLOW =
   'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
+// Of a change that had no answer and is not there yet: it may still be under way.
+const NOT_UPLOADED_YET = 'Your resume is not uploaded yet. Try again.'
+const NOT_REMOVED_YET = 'Your resume is not removed yet. Try again.'
+const UPLOAD_UNSURE =
+  'Could not tell whether your resume was uploaded. Reload the page to see.'
+const REMOVAL_UNSURE =
+  'Could not tell whether your resume was removed. Reload the page to see.'
 
 type Loading =
   | { kind: 'loading' }
@@ -47,9 +55,11 @@ type Shown =
  * what the interview is missing.
  *
  * Invariant: at most one of the panel's own requests is out at a time, and
- * what is shown after one answers is what the backend recorded. While one is
- * out the buttons are held with aria-disabled and guarded handlers rather than
- * disabled, which would drop keyboard focus to the page.
+ * what is shown after one answers is what the backend recorded. A change that
+ * had no answer may have been made, so the resume is read before anything is
+ * said of it. While one is out the buttons are held with aria-disabled and
+ * guarded handlers rather than disabled, which would drop keyboard focus to the
+ * page.
  */
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -101,7 +111,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     setShown({ kind: 'said', message })
   }
 
-  async function upload(): Promise<void> {
+  async function upload(resume: Resume | null): Promise<void> {
     if (held) {
       return
     }
@@ -129,7 +139,15 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say('That file is not a PDF')
       return
     }
-    const uploaded = await uploadResume(getToken, file, signal)
+    const began = performance.now()
+    const sent = await uploadResume(getToken, file, signal)
+    // The answer that a file came too slowly may not reach a browser that is
+    // still sending it.
+    const slow = performance.now() - began >= LONGEST_ARRIVAL_MS
+    const uploaded =
+      sent === 'unknown'
+        ? await uploadedAfterAll(getToken, signal, file, resume, slow ? TOO_SLOW : NOT_UPLOADED_YET)
+        : sent
     if (uploaded === 'aborted') {
       return
     }
@@ -160,7 +178,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     const signal = begin('removing')
-    const removal = await removeResume(getToken, signal)
+    const sent = await removeResume(getToken, signal)
+    const removal = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (removal === 'aborted') {
       return
     }
@@ -212,7 +231,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
             type="button"
             aria-disabled={held}
             onClick={() => {
-              void upload()
+              void upload(loading.resume)
             }}
           >
             {loading.resume === null ? 'Upload' : 'Replace'}{' '}
@@ -248,6 +267,45 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       )}
     </section>
   )
+}
+
+// What an upload that had no answer came to, by the resume there is now: the
+// file sent is one of its size, uploaded at another time than the one shown.
+async function uploadedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  file: File,
+  shown: Resume | null,
+  notThere: string,
+): Promise<{ resume: Resume } | Refused | 'aborted'> {
+  const now = await fetchResume(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, UPLOAD_UNSURE) }
+  }
+  const { resume } = now
+  return resume !== null &&
+    resume.uploadedAt.getTime() !== shown?.uploadedAt.getTime() &&
+    resume.sizeBytes === file.size
+    ? { resume }
+    : { refused: notThere }
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await fetchResume(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVAL_UNSURE) }
+  }
+  return now.resume === null ? 'removed' : { refused: NOT_REMOVED_YET }
 }
 
 function statusLine(shown: Shown): string {
