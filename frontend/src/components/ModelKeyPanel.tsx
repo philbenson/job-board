@@ -13,7 +13,7 @@ import {
   providerOf,
   readModelProviders,
 } from '../api/modelProviders.ts'
-import { failed, type GetToken, type NoAnswer, whyNot } from '../api/request.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
@@ -22,6 +22,10 @@ import { ProviderChoice } from './ProviderChoice.tsx'
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
+const SAVE_UNSURE =
+  'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the key was removed. Try again: it is safe to press twice.'
 
 const LOADING = 'Loading your model key…'
 const REMOVING = 'Removing the key…'
@@ -52,6 +56,8 @@ type PanelRead = {
  * only when it is sent and is never kept in the browser: not in state and not in
  * storage. After a save the form leaves the page, taking the key with it;
  * removing the saved key empties a form that stays.
+ * A save or a removal that had no answer may have been made, so the panel reads
+ * the key before it says anything of either.
  * The steps to a key open when scoring waits for the person to save one: none
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
@@ -227,7 +233,11 @@ export function ModelKeyPanel({
     setBusy('checking')
     setStatus(`Checking the key with ${to.name}…`)
     setProblem('')
-    const outcome = await saveModelKey(getToken, to.code, key, signal)
+    const sent = await saveModelKey(getToken, to.code, key, signal)
+    const outcome =
+      sent === 'unknown'
+        ? await savedAfterAll(getToken, signal, (now) => isSentKey(now, to, key, saved))
+        : sent
     if (outcome === 'aborted') {
       return
     }
@@ -257,7 +267,8 @@ export function ModelKeyPanel({
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const outcome = await removeModelKey(getToken, signal)
+    const sent = await removeModelKey(getToken, signal)
+    const outcome = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (outcome === 'aborted') {
       return
     }
@@ -421,6 +432,52 @@ async function readBoth(
     readModelProviders(getToken, signal),
   ])
   return key === 'aborted' || providers === 'aborted' ? 'aborted' : { key, providers }
+}
+
+// What a save that had no answer came to, by the key there is now.
+async function savedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  isIt: (now: SavedModelKeyBody) => boolean,
+): Promise<{ saved: SavedModelKeyBody } | Refused | 'aborted'> {
+  const now = await readModelKey(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, SAVE_UNSURE) }
+  }
+  return now !== 'none' && isIt(now.saved) ? now : { refused: SAVE_FAILED }
+}
+
+// The service checks a key each time it saves one, so the same key saved again
+// has another time.
+function isSentKey(
+  now: SavedModelKeyBody,
+  to: ModelProvider,
+  key: string,
+  shown: Saved,
+): boolean {
+  return (
+    now.provider === to.code &&
+    now.last_four === key.trim().slice(-4) &&
+    !(typeof shown === 'object' && shown.checked_at === now.checked_at)
+  )
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await readModelKey(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVE_UNSURE) }
+  }
+  return now === 'none' ? 'removed' : { refused: REMOVE_FAILED }
 }
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>

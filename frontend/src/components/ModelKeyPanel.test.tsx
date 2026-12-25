@@ -49,6 +49,10 @@ const REMOVED = 'Key removed'
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
+const SAVE_UNSURE =
+  'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the key was removed. Try again: it is safe to press twice.'
 // The service's own words, which the page shows as they came.
 const REJECTED =
   'Anthropic did not accept that key. Is Anthropic the company that made it? If not, choose the company that did, and save the key again.'
@@ -140,6 +144,11 @@ function expectHeld(name: string): void {
 
 function expectFree(name: string): void {
   expect(button(name)).toHaveAttribute('aria-disabled', 'false')
+}
+
+// Each reply once, in order, and then the last again and again.
+function inTurn(...replies: Reply[]): Reply {
+  return (init) => (replies.length > 1 ? replies.shift() : replies[0])?.(init) ?? noContent()
 }
 
 // A reply the test gives when it chooses, to look at the panel meanwhile.
@@ -536,6 +545,53 @@ describe('ModelKeyPanel', () => {
     expect(keyInput()).toHaveFocus()
   })
 
+  it('shows the key that was saved although the answer was lost', async () => {
+    const onChange = vi.fn()
+    const read = inTurn(() => answer(200, SAVED), () => answer(200, NEWLY_SAVED))
+    service({ get: read, put: () => Promise.reject(new TypeError('Failed to fetch')) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel onChange={onChange} />)
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
+    await user.type(keyInput(), KEY)
+
+    await user.click(button('Save key'))
+
+    expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
+    expect(button('Replace key')).toHaveFocus()
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the key is as it was', () => answer(200, SAVED), SAVE_FAILED],
+    // The one saved before was the same key, and its time says that it is no new save.
+    [
+      'the one shown is the key typed',
+      () => answer(200, { ...NEWLY_SAVED, checked_at: SAVED.checked_at }),
+      SAVE_FAILED,
+    ],
+    ['the key cannot be read', () => answerText(500, '{"detail": "down"}'), SAVE_UNSURE],
+  ])('keeps the key typed after a save with no answer when %s', async (_how, now, sentence) => {
+    const onChange = vi.fn()
+    service({
+      get: inTurn(() => answer(200, SAVED), now),
+      put: () => Promise.reject(new TypeError('Failed to fetch')),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel onChange={onChange} />)
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }))
+    await user.type(keyInput(), KEY)
+
+    await user.click(button('Save key'))
+
+    expect(await screen.findByText(sentence)).toBe(screen.getByRole('alert'))
+    expect(keyInput()).toHaveValue(KEY)
+    expect(keyInput()).toHaveFocus()
+    expectFree('Save key')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('gives up on a save after thirty seconds without an answer', async () => {
     vi.useFakeTimers()
     service({ get: () => answer(404, NONE) })
@@ -625,6 +681,36 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
     expect(keyInput()).toHaveValue('')
+  })
+
+  it.each([
+    ['gone', () => answer(404, NONE), NONE_SAVED, REMOVED, '', 1],
+    ['still there', () => answer(200, SAVED), SAVED_LINE, '', REMOVE_FAILED, 0],
+    [
+      'unreadable',
+      () => answerText(500, '{"detail": "down"}'),
+      SAVED_LINE,
+      '',
+      REMOVE_UNSURE,
+      0,
+    ],
+  ])('reads the key after a removal with no answer: it is %s', async (_how, now, shown, status, alert, heard) => {
+    const onChange = vi.fn()
+    service({
+      get: inTurn(() => answer(200, SAVED), now),
+      delete: () => Promise.reject(new TypeError('Failed to fetch')),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel onChange={onChange} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe(status)
+    })
+    expect(screen.getByRole('alert').textContent).toBe(alert)
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(onChange).toHaveBeenCalledTimes(heard)
   })
 
   it('says the key could not be removed when the service fails, and keeps showing it', async () => {
