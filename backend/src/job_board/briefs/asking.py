@@ -21,9 +21,10 @@ from job_board.on_request.checked_resume import checked_resume
 from job_board.on_request.runs import Taken
 from job_board.on_request.taking import turn_to_ask
 from job_board.profiles import profile_of
-from job_board.scoring.batch import text_to_rate, text_to_write_from
+from job_board.scoring.batch import read_apart, text_to_write_from
+from job_board.scoring.posting_text import cut_to_rate
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import ChosenPosting, whole_postings
+from job_board.scoring.selection import whole_postings
 from job_board.writing_state import WritingOfJob, state_of_job
 from job_board.writings import Document, Writing, finish, write_down
 
@@ -79,7 +80,7 @@ async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> 
         person_id,
         key,
         posting_id=posting_id,
-        posting=text_to_write_from(posting),
+        posting=await read_apart(text_to_write_from, posting),
         profile=profile_text(profile),
         skills=skill_lines(profile),
         resume=resume,
@@ -94,17 +95,18 @@ async def end_brief(
     return await finish(sessionmaker, BRIEFS, asked.id, asked.person_id, asked.posting_id, content)
 
 
-def _changed(now: ChosenPosting, digest: str) -> bool:
-    """Whether the posting is another by now than the one a brief was written from.
+def _changed(now: str, digest: str) -> bool:
+    """Whether the posting's text is another by now than the one a brief was written from.
 
     A brief may have been written from the shorter text, which briefs once were. A change
     to the part that it left out goes unnoticed for such a brief alone.
     """
-    return digest not in (_digest(text_to_write_from(now)), _digest(text_to_rate(now)))
+    return digest != _digest(now) and digest != _digest(cut_to_rate(now))
 
 
 async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
-    now = (await whole_postings(session, [document.posting_id]))[document.posting_id]
+    posting = (await whole_postings(session, [document.posting_id]))[document.posting_id]
+    now = await read_apart(text_to_write_from, posting)
     return WrittenBrief.model_validate(
         {
             **document.content,

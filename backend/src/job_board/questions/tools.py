@@ -40,7 +40,7 @@ from job_board.profiles import profile_of
 from job_board.questions.answer import NamedLead, named_lead
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
-from job_board.scoring.batch import text_to_rate
+from job_board.scoring.batch import read_apart, text_to_rate
 from job_board.scoring.selection import whole_postings
 from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 from job_board.unseen_characters import as_seen
@@ -218,7 +218,7 @@ async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) ->
         "still_open": still_open,
         "matches": lead.matches,
         "gaps": lead.gaps,
-        "posting": text_to_rate(posting),
+        "posting": await read_apart(text_to_rate, posting),
     }
     return _Found(whole, [named_lead(lead)])
 

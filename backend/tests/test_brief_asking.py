@@ -1,6 +1,7 @@
 """When a brief may be asked for, what it is written from, and what is kept of the one before."""
 
 import asyncio
+import threading
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -10,6 +11,7 @@ import pytest
 from planted_briefs import DRAFT, RESUME, asked_for, brief_rows, lead, person_ready, save_resume
 from planted_leads import Planted, Reader
 from planted_questions import KEY, SERVICE_KEY, asked_before, save_key
+from posting_readings import readings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.briefs.asking import (
@@ -511,6 +513,23 @@ async def test_a_change_in_the_middle_of_a_long_posting_is_one(
     planted.change(job, content_html=LONG.replace(ON_CALL, "No on-call work."))
 
     assert (await shown_brief(sessions, reader, job)).changed
+
+
+async def test_a_posting_is_read_once_and_out_of_the_way_of_everyone_else(
+    planted: Planted, sessions: Sessions, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = lead(planted, reader, says=LONG)
+    threads = readings(monkeypatch)
+    asked = await take(sessions, reader, job)
+    fields = {**DRAFT, "fits": [], "dropped": 0}
+    assert await end_brief(sessions, asked, Brief.model_validate(fields))
+    assert len(threads) == 1
+
+    planted.change(job, content_html=LONG.replace(ON_CALL, "No on-call work."))
+
+    assert (await shown_brief(sessions, reader, job)).changed
+    assert len(threads) == 2
+    assert threading.current_thread() not in threads
 
 
 async def test_a_brief_written_from_a_long_posting_cut_short_is_not_changed_for_that(

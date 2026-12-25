@@ -1,6 +1,7 @@
 """What the question's tools give of one person's leads, and all that they refuse."""
 
 import json
+import threading
 from collections.abc import AsyncIterator, Iterator
 from datetime import date, timedelta
 from typing import Any
@@ -9,6 +10,7 @@ import pytest
 from hidden_tags import ESCAPED_IN_JSON
 from langchain_core.messages import ToolCall
 from planted_leads import LATER, START, Planted, Reader, client_for
+from posting_readings import readings
 from psycopg.errors import ReadOnlySqlTransaction
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -340,6 +342,18 @@ async def test_what_the_tools_give_has_a_limit_and_past_it_nothing_more_is_read(
     assert await asked(run, "read_lead", lead_id=unread) == NO_MORE
     assert await asked(run, "read_profile") == NO_MORE
     assert unread not in run.given
+
+
+async def test_a_posting_is_read_out_of_the_way_of_everyone_else(
+    planted: Planted, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    threads = readings(monkeypatch)
+    await given(Reading(sessions, reader.id), "read_lead", lead_id=posting)
+    assert len(threads) == 1
+    assert threading.current_thread() not in threads
 
 
 async def test_nothing_a_person_does_not_see_in_a_posting_is_given(

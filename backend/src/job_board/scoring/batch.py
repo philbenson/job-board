@@ -51,6 +51,7 @@ Invariants:
   kept for.
 """
 
+import asyncio
 import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -307,6 +308,15 @@ def text_to_write_from(posting: ChosenPosting) -> str:
     A kept brief says that its posting has changed once this gives another text of it.
     """
     return _text(posting, MAX_DESCRIPTION_TO_WRITE_FROM)
+
+
+async def read_apart(text: Callable[[ChosenPosting], str], posting: ChosenPosting) -> str:
+    """One of the two texts above, made in a thread of its own.
+
+    For wherever a person waits for it. The HTML of a very long posting can take seconds to
+    read, and everyone else would wait for that too.
+    """
+    return await asyncio.to_thread(text, posting)
 
 
 def _text(posting: ChosenPosting, longest_description: int) -> str:

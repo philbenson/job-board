@@ -75,10 +75,13 @@ def _on_one_line(text: str) -> str:
 
 def plain_text(html: str, longest: int = MAX_DESCRIPTION_CHARACTERS) -> str:
     """The words of an HTML description on one line, without the middle when past ``longest``."""
-    text = _on_one_line(shown_words(html))
-    if len(text) <= longest:
-        return text
-    return text[:KEPT_FROM_THE_START] + f" {LEFT_OUT} " + text[-KEPT_FROM_THE_END:]
+    return _without_the_middle(_on_one_line(shown_words(html)), longest)
+
+
+def _without_the_middle(words: str, longest: int) -> str:
+    if len(words) <= longest:
+        return words
+    return words[:KEPT_FROM_THE_START] + f" {LEFT_OUT} " + words[-KEPT_FROM_THE_END:]
 
 
 def _field(value: str | None) -> str:
@@ -113,3 +116,14 @@ def posting_text(
     return "\n".join(
         f"{label}{value}" for label, value in zip(_LABELS, values, strict=True) if value
     )
+
+
+def cut_to_rate(text: str) -> str:
+    """The text that a rating reads of a posting, from the longer one that a brief reads.
+
+    So the HTML is read once for both, which is the slow part. The description is the last
+    line, and no field holds a line break.
+    """
+    label = f"\n{_LABELS[-1]}"
+    fields, _, description = text.partition(label)
+    return fields + label + _without_the_middle(description, MAX_DESCRIPTION_CHARACTERS)

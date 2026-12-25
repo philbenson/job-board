@@ -10,6 +10,7 @@ from job_board.scoring.posting_text import (
     MAX_DESCRIPTION_TO_WRITE_FROM,
     MAX_FIELD_CHARACTERS,
     MAX_POSTING_TEXT_CHARACTERS,
+    cut_to_rate,
     plain_text,
     posting_text,
 )
@@ -227,6 +228,21 @@ def test_a_reader_with_more_room_is_given_the_middle_too() -> None:
     assert plain_text(f"{long}d", MAX_DESCRIPTION_TO_WRITE_FROM) == (
         f"{'s' * 4500} {LEFT_OUT} {'e' * 1499}d"
     )
+
+
+@pytest.mark.parametrize("length", [10, 6044, 6045, 24_000, 24_001])
+@pytest.mark.parametrize("title", ["Engineer", "Description: x"])
+def test_the_text_that_a_rating_reads_is_cut_from_the_longer_one(length: int, title: str) -> None:
+    def text(longest: int) -> str:
+        return posting_text(
+            title=title,
+            company="Example Co",
+            location=None,
+            content_html="s" * 4500 + "Description: " + "m" * length,
+            longest_description=longest,
+        )
+
+    assert cut_to_rate(text(MAX_DESCRIPTION_TO_WRITE_FROM)) == text(MAX_DESCRIPTION_CHARACTERS)
 
 
 @pytest.mark.parametrize(
