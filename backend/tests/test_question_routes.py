@@ -183,6 +183,11 @@ async def test_a_question_about_another_persons_lead_is_not_found(
     assert await service.latest() == NOTHING_ASKED
 
 
+def test_a_question_may_be_as_long_as_the_page_lets_one_be() -> None:
+    """The page has its own copy, which its tests hold to the same figure."""
+    assert MAX_QUESTION_LENGTH == 500
+
+
 @pytest.mark.parametrize(
     ("body", "place"),
     [
