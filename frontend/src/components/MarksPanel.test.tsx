@@ -349,20 +349,29 @@ describe('MarksPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
   })
 
-  it('says beside the job where to look when the newer mark cannot be read', async () => {
+  it.each([
+    ['applied', 'Look among the jobs you applied to.', 0],
+    ['passed', 'Look among the jobs you passed on.', 1],
+  ] as const)('says where to look when the newer mark, of the kind %s, cannot be read, and has that list read again', async (newer, look, told) => {
     const user = userEvent.setup()
+    const onUndone = vi.fn()
+    const onOtherKind = vi.fn()
     const api = service(numbered(1))
-    render(<MarksPanel kind="applied" />)
+    render(<MarksPanel kind="applied" onUndone={onUndone} onOtherKind={onOtherKind} />)
     await screen.findByText('Showing 1 of 1.')
     api.remove(1)
-    api.add({ ...job(1), kind: 'passed', marked_at: '2026-12-20T12:00:00Z' })
+    api.add({ ...job(1), kind: newer, marked_at: '2026-12-20T12:00:00Z', reason: 'New.' })
     api.loseStanding()
 
     await user.click(undoOf('Job 1'))
     await settle()
 
-    const [item] = screen.getAllByRole('listitem')
-    expect(item).toHaveTextContent(`${NEWER.passed} Look among the jobs you passed on.`)
+    expect(screen.getByRole('status').textContent).toBe(
+      `Job 1, Ottermere Example, Remote: ${NEWER[newer]} ${look}`,
+    )
+    expect(screen.getByText('Your reason: New.')).toBeInTheDocument()
+    expect(onUndone).toHaveBeenCalledTimes(1)
+    expect(onOtherKind).toHaveBeenCalledTimes(told)
   })
 
   it('says beside the job to sign in again when the session has ended, and asks nothing after', async () => {

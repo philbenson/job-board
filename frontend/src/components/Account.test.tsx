@@ -989,7 +989,10 @@ describe('Account', () => {
     })
   })
 
-  it('shows an application made in another tab when the undo of an older pass is refused', async () => {
+  it.each([
+    ['that can be read', true, NEWER.applied],
+    ['that cannot be read', false, `${NEWER.applied} Look among the jobs you applied to.`],
+  ])('shows an application made in another tab, %s, when the undo of an older pass is refused', async (_, readable, said) => {
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')
     const user = userEvent.setup()
@@ -1003,7 +1006,10 @@ describe('Account', () => {
       'POST /api/leads/search': () => json(200, { leads: [], total: 0 }),
       'GET /api/marks?kind=applied&offset=0': marksOf('applied'),
       'GET /api/marks?kind=passed&offset=0': marksOf('passed'),
-      'GET /api/leads/7/standing': () => standingAnswer({ mark }),
+      'GET /api/leads/7/standing': () =>
+        readable
+          ? standingAnswer({ mark })
+          : Promise.resolve(new Response(null, { status: 503 })),
       [undo]: () => newerMark(mark.kind),
     })
     render(<Account />)
@@ -1017,7 +1023,7 @@ describe('Account', () => {
 
     expect(await applied.findByRole('link', { name: 'Harbour Engineer' })).toBeInTheDocument()
     expect(await passed.findByText(/^None yet\./)).toBeInTheDocument()
-    expect(passed.getByRole('status')).toHaveTextContent(NEWER.applied)
+    expect(passed.getByRole('status')).toHaveTextContent(said)
   })
 
   it('gives no two buttons the same name, whether every part loaded or none did', async () => {

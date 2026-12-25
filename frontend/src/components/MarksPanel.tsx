@@ -95,9 +95,10 @@ function leadId({ lead }: Mark): number {
  * undo whose answer was lost is looked up first, by `useLeadChanges`, and then
  * goes as if answered; one that was not made, or of which that cannot be told,
  * is said beside its job for as long as the list shows that same mark on it.
- * When the job is found to have another mark by then, nothing of it is taken
- * back: that is said, the list is read again, and `onOtherKind` is called if the
- * mark is one for the other list, for the page to have that read too.
+ * When the job is found to have another mark by then, whether or not that one
+ * can be read, nothing of it is taken back: that is said, the list is read
+ * again, and `onOtherKind` is called if the mark is one for the other list, for
+ * the page to have that read too.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. Buttons are held
@@ -185,7 +186,7 @@ export function MarksPanel({
     if (outcome === null) {
       return
     }
-    if (outcome !== 'undone' && 'notMade' in outcome) {
+    if (outcome !== 'undone' && 'notMade' in outcome && outcome.newer === undefined) {
       setStatus('')
       setNotUndone({ mark, text: outcome.notMade })
       // It may have gone all the same, or go yet: Show more would then miss one.
@@ -193,13 +194,17 @@ export function MarksPanel({
       onUndone()
       return
     }
-    if (outcome !== 'undone' && 'marked' in outcome) {
+    if (outcome !== 'undone' && ('notMade' in outcome || 'marked' in outcome)) {
+      const [newer, said] =
+        'marked' in outcome
+          ? [outcome.marked.kind, outcome.refused]
+          : [outcome.newer, outcome.notMade]
       // Said in the line that stays: a job marked as the other kind leaves this list.
       // A question about the mark that went goes with the list that showed it.
-      setStatus(`${spokenPosting(mark.lead)}: ${outcome.refused}`)
+      setStatus(`${spokenPosting(mark.lead)}: ${said}`)
       refresh()
       onUndone()
-      if (outcome.marked.kind !== kind) {
+      if (newer !== kind) {
         onOtherKind()
       }
       return

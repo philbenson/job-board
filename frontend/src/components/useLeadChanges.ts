@@ -10,9 +10,10 @@ import { type Looked, useMarking } from './useMarking.ts'
  * The change was not made, as far as is known, with what to say of it: `notMade`
  * beside the lead, whose button can be pressed again, and `gone` once the list
  * no longer holds the lead, when there is nothing to press. It may still be made
- * after this, so a list on show can no longer be read on from.
+ * after this, so a list on show can no longer be read on from. With `newer`
+ * it was refused, for a mark of that kind made since, which could not be read.
  */
-export type NotMade = { notMade: string; gone: string }
+export type NotMade = { notMade: string; gone: string; newer?: MarkKind }
 
 /** The job holds a mark that is not as asked, with what to say of it. */
 export type OtherMark = { refused: string; marked: Mark }
@@ -131,7 +132,7 @@ function withNewerMark(
   }
   if (failed(standing)) {
     const said = refused + LOOK_AMONG[newer]
-    return { notMade: said, gone: said }
+    return { notMade: said, gone: said, newer }
   }
   // That one can have been taken back meanwhile.
   return standing.mark === null ? 'undone' : { refused, marked: standing.mark }
