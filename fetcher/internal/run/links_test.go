@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/store"
@@ -17,21 +18,8 @@ import (
 // removed one was removed as soon as it was pasted.
 func (h *harness) paste(t *testing.T, board string, minutesAgo int, removed bool) {
 	t.Helper()
-	ctx := context.Background()
-	if _, err := h.conn.Exec(ctx, `
-		INSERT INTO people (clerk_user_id) VALUES ('user_links') ON CONFLICT DO NOTHING`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.conn.Exec(ctx, `
-		INSERT INTO pasted_links (person_id, source, board, external_id, pasted_at, removed_at)
-		SELECT id, 'greenhouse', $1, '1001', now() - make_interval(mins => $2), CASE WHEN $3 THEN now() - make_interval(mins => $2) END
-		FROM people WHERE clerk_user_id = 'user_links'`, board, minutesAgo, removed); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := h.conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
-			t.Error(err)
-		}
+	testdb.Paste(t, h.conn, testdb.Link{
+		Source: greenhouse.Source, Board: board, Pasted: time.Now().Add(-time.Duration(minutesAgo) * time.Minute), Removed: removed,
 	})
 }
 
@@ -269,6 +257,30 @@ func TestOnceItsLastLinkIsRemovedABoardIsReadNoMoreAndItsPostingsClose(t *testin
 	}
 	if log := h.log.String(); !strings.Contains(log, "board=larkspur closed=3") {
 		t.Errorf("log does not say what was closed:\n%s", log)
+	}
+}
+
+func TestALinkRemovedWhileTheSettingsBoardsAreReadCountsInThatRun(t *testing.T) {
+	h := newHarness(t)
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 5, false)
+	h.runner.Boards(context.Background(), h.greenhouse())
+	h.feeds["ottermere"] = func(w http.ResponseWriter, r *http.Request) {
+		if _, err := h.conn.Exec(context.Background(), "UPDATE pasted_links SET removed_at = now()"); err != nil {
+			t.Error(err)
+		}
+		answer(fixture)(w, r)
+	}
+
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+
+	if got, want := h.boardsRead(t), []string{"larkspur", "ottermere"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("read %q, want %q", got, want)
+	}
+	if got := h.openOn(t, "larkspur"); got != 0 {
+		t.Errorf("%d postings are open on a board whose last link was removed, want none", got)
 	}
 }
 

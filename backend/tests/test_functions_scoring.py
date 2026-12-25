@@ -346,12 +346,13 @@ async def test_the_locks_own_session_ends_by_itself_once_a_killed_run_leaves_it_
             "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND objid = :person"
         )
         assert await lock.scalar(held, {"person": person}) == 1
-        timeouts.append(await lock.scalar(text("SHOW idle_session_timeout")))
+        for limit in ("idle_session_timeout", "idle_in_transaction_session_timeout"):
+            timeouts.append(await lock.scalar(text(f"SHOW {limit}")))
         return True
 
     monkeypatch.setattr(batch, "_still_locked", asked)
     await run(person, Fake(GOOD))
-    assert timeouts == ["15min"]
+    assert timeouts == ["15min", "1min"]
 
 
 async def test_a_person_gone_since_the_dispatch_ends_the_run_well(engine: AsyncEngine) -> None:

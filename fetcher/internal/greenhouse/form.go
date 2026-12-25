@@ -1,7 +1,6 @@
 package greenhouse
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -47,7 +46,7 @@ type jobForm struct {
 // was no such answer, and is one of package feed's.
 func (c Client) Form(ctx context.Context, board, id string) (*form.Counts, error) {
 	getter := feed.Getter{Timeout: c.Timeout, MaxBodyBytes: maxFormBytes}
-	body, err := getter.Get(ctx, cmp.Or(c.BaseURL, DefaultBaseURL)+
+	body, err := getter.Get(ctx, c.BaseURL+
 		"/v1/boards/"+url.PathEscape(board)+"/jobs/"+url.PathEscape(id)+"?questions=true")
 	if err != nil {
 		return nil, err

@@ -122,6 +122,18 @@ func TestDecodeStripsTheNULCharacterFromEveryTextField(t *testing.T) {
 	}
 }
 
+func TestDecodeKeepsEachShortTextShortAndOnOneLine(t *testing.T) {
+	long := "Platform\nEngineer\u202e " + strings.Repeat("é", 1000)
+	want := "Platform Engineer " + strings.Repeat("é", 482)
+	got := decodeOne(t, func(job map[string]any) {
+		job["text"], job["categories"] = long, map[string]any{"location": long, "allLocations": []any{"Lisbon"}}
+		job["salaryDescriptionPlain"] = "From\u202e EUR\n60"
+	})
+	if got.Title != want || got.Location != want+"; Lisbon" || got.PaySummary != "From EUR 60" {
+		t.Errorf("decoded %+v, want 500 characters of each on one line", got)
+	}
+}
+
 func TestDecodeWritesThePayFromWhatTheRangeHolds(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -226,6 +238,8 @@ func TestDecodeRefusesAnInvalidPostingNamingTheCheckItFailed(t *testing.T) {
 		{"a script URL", "hostedUrl", func(job map[string]any) { job["hostedUrl"] = "javascript:alert(1)" }},
 		{"a time before 1970", "createdAt", func(job map[string]any) { job["createdAt"] = -1 }},
 		{"a time the table cannot hold", "createdAt", func(job map[string]any) { job["createdAt"] = 900000000000000000 }},
+		{"a time on the last day there is", "createdAt", func(job map[string]any) { job["createdAt"] = 253402257600000 }},
+		{"an address too long to keep", "hostedUrl", func(job map[string]any) { job["hostedUrl"] = "https://jobs.example.com/" + strings.Repeat("9", 2048) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

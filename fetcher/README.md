@@ -8,7 +8,14 @@ For each board it is given, it asks that source's public API once for every post
 - a posting it has seen is brought up to date, and marked as seen;
 - a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so there the fetcher asks before it closes one.
 
-A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. A NUL character, which PostgreSQL cannot store, is dropped from a posting's text rather than failing the posting. One board failing never stops the next, on its source or another. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. One board failing never stops the next, on its source or another, with one exception: a source that answers two of its boards in a row with 429, too many requests, is asked for nothing more in that run. One such answer is not enough, since a board that always gives it would keep the boards after it from ever being read. Any other answer from a board of that source starts the count again. Each of its boards still to come is left as it was, with a warning in the log that says `outcome=skipped reason=too-many-requests` and no row in `fetch_runs`. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+
+Whoever fills in a board can write anything, so what is kept is bounded:
+
+- A title, a company's name, a place and the pay are each one line of at most 500 characters, or 300 for the pay in Lever's own words. Control characters are dropped, and so are the ones that turn the direction text is read in. Of a posting's places, as many whole ones are kept as fit in 5,000 characters. Greenhouse gives them all in one text, which is one line of at most 5,000 characters, cut between two places.
+- An address of more than 2,048 bytes fails its posting, and so the board, since part of an address leads somewhere else. So does a date outside the years 1 to 9999, which the backend could not read back.
+- Until a date of publishing still to come arrives, the time the posting was first seen is stored in its place. The newest postings are shown first, and one with such a date would otherwise stay above them all.
+- A NUL character, which PostgreSQL cannot store, is dropped from the description, which is otherwise kept as written.
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
@@ -73,7 +80,7 @@ Whatever shows one of these postings must name Jobicy beside it and link to the 
 
 ## Boards that only links name
 
-In the web app a person can add a job by pasting its address. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads every board that a live link names and the settings do not:
+In the web app a person can add a job by pasting its address. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads every board that a live link names by then and the settings do not:
 
 - It is read like any other: the whole board is stored, not only the job pasted, so its other postings can reach other people whose searches they fit.
 - Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
@@ -103,7 +110,7 @@ How the forms are read:
 - A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
 - An answer that cannot be counted, such as one with a kind of field the source's documentation does not name, or a job the source does not know, is stored as unknown. Any other failure is tried again the next day, and whatever was read before stays until then.
 - A job of a board the settings no longer name stays open and is still shown as a lead, so its form is read too. Emptying `GREENHOUSE_BOARDS` therefore does not stop Greenhouse being asked for the forms of the jobs already stored.
-- A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429.
+- A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429. One that answered two boards in a row with 429 in that run is asked for no form at all, but one refused board does not stop the forms.
 - No form fails a run, and neither does running out of time while they are read: only the database does. Another run already reading forms leaves this one with none to read.
 
 Each source has one line in the log, or one line says why no form was read:

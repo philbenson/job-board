@@ -41,7 +41,7 @@ const (
 
 const urlForm = "DATABASE_URL for the tests must have the form postgresql://user:password@host:port/database"
 
-var testName = regexp.MustCompile(`^job_board_test_(\d{14})_[0-9a-f]+$`)
+var afterPrefix = regexp.MustCompile(`^(\d{14})_[0-9a-f]+$`)
 
 var errUnreachable = errors.New("could not connect to PostgreSQL for the tests. " +
 	"If it is the local database, start it from the repository root with: " + startCommand)
@@ -141,7 +141,7 @@ func create(ctx context.Context, server string, now time.Time) (string, error) {
 	}
 	defer conn.Close(ctx)
 
-	if _, err := dropStale(ctx, conn, now); err != nil {
+	if _, err := dropStale(ctx, conn, namePrefix, now); err != nil {
 		return "", err
 	}
 	suffix := make([]byte, 6)
@@ -153,10 +153,10 @@ func create(ctx context.Context, server string, now time.Time) (string, error) {
 	return name, nil
 }
 
-// createdAt is when a test database was made, from its name; false for any
-// name not of the test databases' shape.
-func createdAt(name string) (time.Time, bool) {
-	match := testName.FindStringSubmatch(name)
+// createdAt is when a test database was made, from its name after the prefix;
+// false for any name not of the test databases' shape.
+func createdAt(prefix, name string) (time.Time, bool) {
+	match := afterPrefix.FindStringSubmatch(strings.TrimPrefix(name, prefix))
 	if match == nil {
 		return time.Time{}, false
 	}
@@ -164,13 +164,13 @@ func createdAt(name string) (time.Time, bool) {
 	return created, err == nil
 }
 
-// dropStale drops test databases more than staleAfter old, left by runs that
-// never finished, if nothing is connected to them, and names them. It drops
+// dropStale drops the test databases of a prefix more than staleAfter old, left
+// by runs that never finished, if nothing is connected to them, and names them. It drops
 // without FORCE, so a session that connects in between keeps its database. One
 // that PostgreSQL will not drop is left for a later run.
-func dropStale(ctx context.Context, conn *pgx.Conn, now time.Time) ([]string, error) {
+func dropStale(ctx context.Context, conn *pgx.Conn, prefix string, now time.Time) ([]string, error) {
 	rows, err := conn.Query(ctx, "SELECT datname FROM pg_database WHERE starts_with(datname, $1) AND NOT EXISTS "+
-		"(SELECT 1 FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname)", namePrefix)
+		"(SELECT 1 FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname)", prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func dropStale(ctx context.Context, conn *pgx.Conn, now time.Time) ([]string, er
 	}
 	var dropped []string
 	for _, name := range names {
-		if created, ok := createdAt(name); ok && now.Sub(created) > staleAfter {
+		if created, ok := createdAt(prefix, name); ok && now.Sub(created) > staleAfter {
 			_, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize())
 			var refused *pgconn.PgError // PostgreSQL's own answer, unlike a lost connection
 			if errors.As(err, &refused) {

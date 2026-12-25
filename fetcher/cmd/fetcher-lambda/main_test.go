@@ -17,6 +17,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/fetch"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
+	"github.com/philbenson/job-board/fetcher/internal/jobicy"
 	"github.com/philbenson/job-board/fetcher/internal/lever"
 	"github.com/philbenson/job-board/fetcher/internal/sources"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
@@ -29,8 +30,8 @@ func TestMain(m *testing.M) {
 }
 
 // boards serves each source's fixture for every board but two: "larkspur"
-// answers 502, and "stillwater" never answers. One address stands in for all
-// three sources, since their paths differ.
+// answers 502, and "stillwater" never answers. One address stands in for every
+// source, since their paths differ. For Jobicy it has nothing but a 404.
 func boards(t *testing.T) sources.Clients {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -60,6 +61,7 @@ func boards(t *testing.T) sources.Clients {
 		Greenhouse: greenhouse.Client{BaseURL: server.URL},
 		Lever:      lever.Client{BaseURL: server.URL},
 		Ashby:      ashby.Client{BaseURL: server.URL},
+		Jobicy:     jobicy.Client{BaseURL: server.URL},
 	}
 }
 
@@ -97,15 +99,11 @@ func holding(value string) func() (string, error) {
 }
 
 // recorded is each attempt in fetch_runs as "board outcome failure", in order.
-// The tables are emptied when the test ends.
+// It empties the tables once it has read them.
 func recorded(t *testing.T) []string {
 	t.Helper()
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	rows, err := conn.Query(ctx, "SELECT concat_ws(' ', board, outcome, failure) FROM fetch_runs ORDER BY id")
 	if err != nil {
 		t.Fatal(err)
@@ -114,9 +112,7 @@ func recorded(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(ctx, "TRUNCATE postings, fetch_runs CASCADE"); err != nil {
-		t.Fatal(err)
-	}
+	testdb.EmptyTables(t, conn)
 	return runs
 }
 
@@ -154,36 +150,8 @@ func TestFetchesTheBoardsOfEverySource(t *testing.T) {
 	}
 }
 
-// paste adds one person's live link to a posting on this board, and takes the
-// person away when the test ends.
-func paste(t *testing.T, source, board string) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `
-		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
-		INSERT INTO pasted_links (person_id, source, board, external_id)
-		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		conn, err := pgx.Connect(ctx, testdb.URL())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close(ctx)
-		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
-			t.Error(err)
-		}
-	})
-}
-
 func TestFetchesTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
-	paste(t, "lever", "quillfeather")
+	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "lever", Board: "quillfeather"})
 	s := schedule(t, "ottermere", holding(encryptedDatabaseURL(t)))
 	if err := s.handle(context.Background()); err != nil {
 		t.Fatalf("%v; log:\n%s", err, &s.logs)
@@ -197,8 +165,8 @@ func TestFetchesTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
 func TestAFailedBoardFailsTheInvocationAndTheOthersAreStillFetched(t *testing.T) {
 	s := schedule(t, "larkspur,ottermere", holding(encryptedDatabaseURL(t)))
 	err := s.handle(context.Background())
-	if !errors.Is(err, fetch.ErrBoardFailed) {
-		t.Errorf("error %v, want %v", err, fetch.ErrBoardFailed)
+	if !errors.Is(err, fetch.ErrRunFailed) {
+		t.Errorf("error %v, want %v", err, fetch.ErrRunFailed)
 	}
 	if got := recorded(t); !slices.Equal(got, []string{"larkspur failed status", "ottermere succeeded"}) {
 		t.Errorf("recorded %q", got)
@@ -213,8 +181,8 @@ func TestTheBoardInHandIsRecordedAsInterruptedBeforeTheFunctionsDeadline(t *test
 	if ctx.Err() != nil {
 		t.Fatal("the run outlasted the function's deadline")
 	}
-	if !errors.Is(err, fetch.ErrBoardFailed) {
-		t.Errorf("error %v, want %v", err, fetch.ErrBoardFailed)
+	if !errors.Is(err, fetch.ErrRunFailed) {
+		t.Errorf("error %v, want %v", err, fetch.ErrRunFailed)
 	}
 	if got := recorded(t); !slices.Equal(got, []string{"stillwater failed interrupted"}) {
 		t.Errorf("recorded %q", got)
@@ -242,7 +210,7 @@ func TestRefusesToRunWithoutADatabaseItMayUse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := schedule(t, "ottermere", holding(address))
 			err := s.handle(context.Background())
-			if err == nil || errors.Is(err, fetch.ErrBoardFailed) {
+			if err == nil || errors.Is(err, fetch.ErrRunFailed) {
 				t.Fatalf("error %v, want a refusal before any board", err)
 			}
 			everything := err.Error() + s.logs.String()

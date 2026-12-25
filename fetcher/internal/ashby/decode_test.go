@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +124,19 @@ func TestDecodeStripsTheNULCharacterFromEveryTextField(t *testing.T) {
 	}
 }
 
+func TestDecodeKeepsEachShortTextShortAndOnOneLine(t *testing.T) {
+	long := "Field\nRecordist\u202e " + strings.Repeat("é", 1000)
+	want := "Field Recordist " + strings.Repeat("é", 484)
+	got := decodeOne(t, func(job map[string]any) {
+		job["title"], job["location"] = long, long
+		job["secondaryLocations"] = []any{map[string]any{"location": "Halifax"}}
+		job["compensation"] = map[string]any{"compensationTierSummary": long}
+	})
+	if got.Title != want || got.Location != want+"; Halifax" || got.PaySummary != want {
+		t.Errorf("decoded %+v, want 500 characters of each on one line", got)
+	}
+}
+
 func TestDecodeReadsTheWorkplace(t *testing.T) {
 	for said, want := range map[string]posting.Workplace{
 		"Remote": posting.Remote, "Hybrid": posting.Hybrid, "OnSite": posting.OnSite, "InATree": posting.NotSaid,
@@ -170,6 +184,9 @@ func TestDecodeRefusesAnInvalidPostingNamingTheCheckItFailed(t *testing.T) {
 		{"no URL", "jobUrl", func(job map[string]any) { delete(job, "jobUrl") }},
 		{"a script URL", "jobUrl", func(job map[string]any) { job["jobUrl"] = "javascript:alert(1)" }},
 		{"a time that is not one", "publishedAt", func(job map[string]any) { job["publishedAt"] = "last Tuesday" }},
+		{"a time past the last year there is", "publishedAt", func(job map[string]any) { job["publishedAt"] = "9999-12-31T23:59:59-05:00" }},
+		{"a time before the first year there is", "publishedAt", func(job map[string]any) { job["publishedAt"] = "0001-01-01T00:00:00+01:00" }},
+		{"an address too long to keep", "jobUrl", func(job map[string]any) { job["jobUrl"] = "https://jobs.example.com/" + strings.Repeat("9", 2048) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

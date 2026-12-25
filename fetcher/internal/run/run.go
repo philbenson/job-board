@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -79,27 +80,31 @@ type Runner struct {
 	Store *store.Store
 	Log   *slog.Logger
 
-	betweenForms time.Duration // zero, outside the tests, means betweenForms
-	lockNotHeld  bool          // the run now under way released a lock it did not hold
+	betweenForms time.Duration  // zero, outside the tests, means betweenForms
+	lockNotHeld  bool           // the run now under way released a lock it did not hold
+	refusals     map[string]int // of each source in the run now under way: how many boards in a row it answered with 429
 }
 
 // Boards fetches every board in turn, source by source in the order given,
 // then the boards that only links people pasted name, and reports whether the
-// run succeeded: every board of the settings was read, or held back by the time
-// its source asks for between two starts, and nothing of the run's own went
-// wrong. A board only a link names may fail without failing the run,
-// because anyone can paste a link to a board that will never answer. Sources
-// must hold every source a link can name, with no boards if the settings name
-// none on it.
+// run succeeded: every board of the settings was read, or left alone because its
+// source had been asked enough, and nothing of the run's own went wrong. A board
+// only a link names may fail without failing the run, because anyone can paste a
+// link to a board that will never answer. Sources must hold every source a link
+// can name, with no boards if the settings name none on it.
 //
-// Invariant: one board failing never stops another, on its source or the
-// next, and a dropped database connection fails at most the board in hand.
-// Each board is written whole or not at all, and each attempt is recorded in
-// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand
-// rolls back and is recorded as failed with the code interrupted, and no
-// further board is started.
+// Invariant: one board failing never stops another, on its source or the next,
+// and a dropped database connection fails at most the board in hand. The one
+// exception is a source that answers two of its boards in a row with 429, too
+// many requests: it may count them over all its boards, so it is asked for no
+// other board and no form in this run. One such answer is not enough, since a
+// board that always gives it would keep the boards after it from ever being
+// read. Each board is written whole or not at all, and each attempt is recorded
+// in fetch_runs whether it succeeded or not. Once ctx ends, the board in hand
+// rolls back and is recorded as failed with the code interrupted, and no further
+// board is started.
 //
-// A board that lists nothing succeeds, with the outcome empty. One held back
+// A board that lists nothing succeeds, with the outcome empty. One left alone
 // was not attempted, so it has a line in the log and no row in fetch_runs.
 //
 // A board a link names is read like any other, so every posting on it is
@@ -108,8 +113,9 @@ type Runner struct {
 // again, so its open postings are closed here: before any linked board is read,
 // so that a run whose time ends among those has closed them already.
 //
-// Links that cannot be read fail the run, but only once the settings' boards
-// have been read, and then nothing is closed on their account.
+// The links are read once the settings' boards have been, which can take
+// minutes, so that one removed meanwhile counts. If they cannot be read, the run
+// fails and nothing is closed on their account.
 //
 // Then, however the rest went, every open posting whose expiry has passed is
 // closed, whether or not this run read its board.
@@ -120,6 +126,7 @@ type Runner struct {
 // A lock the run turns out not to have held when it lets go of it fails the run.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	r.lockNotHeld = false
+	r.refusals = map[string]int{}
 	allSucceeded := r.everyBoard(ctx, sources)
 	allSucceeded = r.closeExpired(ctx) && allSucceeded
 	allSucceeded = r.forms(ctx, sources) && allSucceeded
@@ -128,7 +135,6 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 
 // everyBoard is Boards without its last two steps.
 func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
-	linked, linksErr := r.Store.LinkedBoards(ctx)
 	allSucceeded := true
 	for _, source := range sources {
 		for _, board := range source.Boards {
@@ -137,8 +143,9 @@ func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 			}
 		}
 	}
-	if linksErr != nil {
-		r.problem(ctx, "links not read", linksErr)
+	linked, err := r.Store.LinkedBoards(ctx)
+	if err != nil {
+		r.problem(ctx, "links not read", err)
 		return false
 	}
 	if !r.closeLeftBoards(ctx, sources) {
@@ -175,15 +182,20 @@ const (
 	read        result = iota // fetched, stored and recorded
 	boardFailed               // the board did not give a usable answer, or another run holds it
 	runFailed                 // the database failed, or the run was interrupted at this board
-	skipped                   // the run was interrupted before this board
-	heldBack                  // the board's last start was too recent for its source, so it was not asked
+	skipped                   // not tried: the run was interrupted before this board, or the fetcher knows no such source
+	heldBack                  // not asked, because its source had been asked too recently or too much
 )
 
-// boardOrSkip is board, unless the run was interrupted before it.
+// boardOrSkip is board, unless the run was interrupted before it or its source
+// has had enough.
 func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, linked bool) result {
 	if ctx.Err() != nil {
 		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
 		return skipped
+	}
+	if r.hadEnough(source.Name) {
+		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "too-many-requests")
+		return heldBack
 	}
 	return r.board(ctx, source, board, linked)
 }
@@ -286,6 +298,7 @@ func (r *Runner) released(err error, attributes ...any) {
 // the lock with it and fails the board.
 func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
 	postings, err := source.Feed.Fetch(ctx, board)
+	r.countRefusal(source.Name, err)
 	if err != nil {
 		return store.Counts{}, err
 	}
@@ -301,6 +314,25 @@ func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, sourc
 	}
 	return r.Store.WriteBoard(ctx, lock, reading)
 }
+
+// refusalsInARow end a source for the run.
+const refusalsInARow = 2
+
+// countRefusal counts a board its source answered with 429, too many requests,
+// given the error of fetching it. Any other answer sets the count back, and a
+// request that got none leaves it.
+func (r *Runner) countRefusal(source string, err error) {
+	status := (*feed.StatusError)(nil)
+	switch {
+	case errors.As(err, &status) && status.Code == http.StatusTooManyRequests:
+		r.refusals[source]++
+	case !errors.Is(err, feed.ErrRequest):
+		r.refusals[source] = 0
+	}
+}
+
+// hadEnough reports whether a source is asked for nothing more in this run.
+func (r *Runner) hadEnough(source string) bool { return r.refusals[source] >= refusalsInARow }
 
 // detail is what the log says beside a failure code to help act on it: the
 // status a board answered, the posting and the check it failed, the

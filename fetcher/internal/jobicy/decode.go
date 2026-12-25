@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
@@ -88,14 +87,14 @@ func (j job) posting() (posting.Posting, string) {
 	if !strings.HasPrefix(checked.URL, webAddress) || !feed.IsWebURL(checked.URL) {
 		return checked, "url"
 	}
-	published, err := time.Parse(time.RFC3339, j.Published)
-	if err != nil {
+	published, ok := feed.Time(j.Published)
+	if !ok {
 		return checked, "pubDate"
 	}
 	checked.FirstPublishedAt = &published
 	if j.Expires != nil {
-		expires, err := time.Parse(time.RFC3339, *j.Expires)
-		if err != nil {
+		expires, ok := feed.Time(*j.Expires)
+		if !ok {
 			return checked, "expiryDate"
 		}
 		checked.ExpiresAt = &expires
@@ -106,7 +105,7 @@ func (j job) posting() (posting.Posting, string) {
 // level is the job's level or levels on one line, "Midweight, Senior", or ""
 // when Jobicy has none for it.
 func level(said string) string {
-	line := strings.Join(strings.Fields(feed.WithoutNUL(said)), " ")
+	line := feed.Line(said)
 	if line == noLevel {
 		return ""
 	}
