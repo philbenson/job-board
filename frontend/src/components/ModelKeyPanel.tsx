@@ -21,6 +21,10 @@ import { ProviderChoice } from './ProviderChoice.tsx'
 
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
+// The service goes on checking a key after the connection has dropped, for up to 25
+// seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
+const NOT_SAVED_YET =
+  'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
 const SAVE_UNSURE =
   'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
@@ -311,6 +315,8 @@ export function ModelKeyPanel({
     focusNext.current = 'replace'
   }
 
+  // While it is not known whether a key was saved, the page does not say that none is.
+  const unsettled = problem === NOT_SAVED_YET || problem === SAVE_UNSURE
   const formOpen = saved === 'none' || (typeof saved === 'object' && (replacing || !usable))
   const held = busy !== null
   const choice = offered === null ? null : providerOf(offered, chosen)
@@ -318,7 +324,7 @@ export function ModelKeyPanel({
   return (
     <section ref={section} aria-label="Model key">
       {saved === 'loading' && <p>{LOADING}</p>}
-      {saved === 'none' && <p>No key saved</p>}
+      {saved === 'none' && !unsettled && <p>No key saved</p>}
       {typeof saved === 'object' && owner !== null && (
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
@@ -447,7 +453,7 @@ async function savedAfterAll(
   if (failed(now)) {
     return { refused: whyNot(now, SAVE_UNSURE) }
   }
-  return now !== 'none' && isIt(now.saved) ? now : { refused: SAVE_FAILED }
+  return now !== 'none' && isIt(now.saved) ? now : { refused: NOT_SAVED_YET }
 }
 
 // The service checks a key each time it saves one, so the same key saved again

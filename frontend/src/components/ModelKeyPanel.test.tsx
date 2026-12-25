@@ -48,6 +48,8 @@ const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
+const NOT_SAVED_YET =
+  'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
 const REMOVE_FAILED = 'Could not remove the key. Try again.'
 const SAVE_UNSURE =
   'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
@@ -331,7 +333,7 @@ describe('ModelKeyPanel', () => {
   })
 
   it.each([
-    ['refused', () => answerText(500, '{"detail": "down"}'), SAVE_FAILED],
+    ['refused', () => answerText(500, '{"detail": "down"}'), NOT_SAVED_YET],
     ['taken', () => answer(200, NEWLY_SAVED), NEWLY_SAVED_LINE],
   ])('leaves focus where the person has moved it when a key is %s', async (_name, reply, sentence) => {
     const save = later()
@@ -532,7 +534,7 @@ describe('ModelKeyPanel', () => {
   it.each([
     ['the service fails', () => answerText(500, '{"detail": "down"}')],
     ['the request fails', () => Promise.reject(new TypeError('Failed to fetch'))],
-  ])('says the key could not be saved when %s', async (_case, reply) => {
+  ])('says that the key is not saved yet, and not that none is saved, when %s', async (_case, reply) => {
     service({ get: () => answer(404, NONE), put: reply })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)
@@ -540,9 +542,24 @@ describe('ModelKeyPanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
-    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_SAVED_YET)).toBe(screen.getByRole('alert'))
+    expect(screen.queryByText(NONE_SAVED)).not.toBeInTheDocument()
     expectFree('Save key')
     expect(keyInput()).toHaveFocus()
+  })
+
+  it('says that the key could not be saved when it was never sent', async () => {
+    const fetchMock = service({ get: () => answer(404, NONE) })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await user.type(await screen.findByLabelText('Anthropic API key'), KEY)
+    clerk.getToken.mockRejectedValue(new Error('offline'))
+
+    await user.click(button('Save key'))
+
+    expect(await screen.findByText(SAVE_FAILED)).toBe(screen.getByRole('alert'))
+    expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+    expect(callsWith(fetchMock, 'PUT')).toHaveLength(0)
   })
 
   it('shows the key that was saved although the answer was lost', async () => {
@@ -564,12 +581,22 @@ describe('ModelKeyPanel', () => {
   })
 
   it.each([
-    ['the key is as it was', () => answer(200, SAVED), SAVE_FAILED],
+    ['the key is as it was', () => answer(200, SAVED), NOT_SAVED_YET],
+    [
+      'the one saved since is another key of the same company',
+      () => answer(200, { ...NEWLY_SAVED, last_four: 'mnop' }),
+      NOT_SAVED_YET,
+    ],
+    [
+      'the one saved since is another company’s, with the same end',
+      () => answer(200, { ...NEWLY_SAVED, provider: 'openai' }),
+      NOT_SAVED_YET,
+    ],
     // The one saved before was the same key, and its time says that it is no new save.
     [
       'the one shown is the key typed',
       () => answer(200, { ...NEWLY_SAVED, checked_at: SAVED.checked_at }),
-      SAVE_FAILED,
+      NOT_SAVED_YET,
     ],
     ['the key cannot be read', () => answerText(500, '{"detail": "down"}'), SAVE_UNSURE],
   ])('keeps the key typed after a save with no answer when %s', async (_how, now, sentence) => {
@@ -604,7 +631,7 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByText(CHECKING)).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(1))
 
-    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument()
+    expect(screen.getByText(NOT_SAVED_YET)).toBeInTheDocument()
     expectFree('Save key')
   })
 
@@ -748,7 +775,7 @@ describe('ModelKeyPanel', () => {
     await user.click(button('Save key'))
     expect(await screen.findByText(REJECTED)).toBeInTheDocument()
     await user.click(button('Save key'))
-    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_SAVED_YET)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
     await user.click(button('Save key'))
 
@@ -1104,7 +1131,7 @@ describe('ModelKeyPanel', () => {
     await user.type(keyInput(), KEY)
     await user.click(button('Save key'))
 
-    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_SAVED_YET)).toBeInTheDocument()
     expect(guide()).not.toHaveAttribute('open')
   })
 
