@@ -299,7 +299,8 @@ def status_error(
         500: anthropic.InternalServerError,
     }
     details = {} if code is None else {"details": {"error_code": code}}
-    body = {"type": "error", "error": {"type": "api_error", "message": said, **details}}
+    kind = "authentication_error" if status == 401 else "api_error"
+    body = {"type": "error", "error": {"type": kind, "message": said, **details}}
     return kinds.get(status, anthropic.APIStatusError)(said, response=response, body=body)
 
 

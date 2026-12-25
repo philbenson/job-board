@@ -26,7 +26,12 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
+from job_board.providers.failed_requests import (
+    UnreadableReply,
+    blocked,
+    never_connected,
+    refused,
+)
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
@@ -34,6 +39,7 @@ from job_board.providers.provider import (
     ChatLimits,
     Ending,
     KeyRefusal,
+    OfTheKey,
     Page,
     Price,
     Provider,
@@ -84,6 +90,7 @@ _SPEND_LIMIT = frozenset(
         "organization_usage_limit_exceeded",
     }
 )
+_OF_THE_KEY: Mapping[int, OfTheKey] = {401: "rejected", 403: "not-permitted"}
 # Two refusals that share the status of a key without permission and say nothing of
 # the key: where this server stands, and what this one request asked for.
 _COUNTRY_REFUSED = "unsupported_country_region_territory"
@@ -154,13 +161,24 @@ def _country_refused(error: openai.APIStatusError) -> bool:
     )
 
 
+def _said_of_the_key(error: openai.APIStatusError) -> OfTheKey | None:
+    """What OpenAI's own refusal of a key says; None for that of anything in front of its API.
+
+    Its documents give no code for either refusal. Each error of its own is an object that
+    has a ``code``, if only a null one, as its client declares it.
+    """
+    if not isinstance(error.body, dict) or "code" not in error.body:
+        return None
+    return _OF_THE_KEY.get(error.status_code)
+
+
 def _key_refusal(error: Exception) -> KeyRefusal | None:
     import openai
 
-    if isinstance(error, openai.AuthenticationError):
-        return "rejected"
-    if isinstance(error, openai.PermissionDeniedError):
-        return "country-refused" if _country_refused(error) else "not-permitted"
+    if isinstance(error, openai.APIStatusError):
+        said = "country-refused" if _country_refused(error) else _said_of_the_key(error)
+        if said is not None:
+            return said
     if isinstance(error, openai.NotFoundError):
         return "model-not-found"
     return None
@@ -308,14 +326,13 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     if not isinstance(error, openai.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code
-    if status == 401:
-        return "rejected", "rejected"
-    if status == 403:
-        if _country_refused(error):
-            return "country-refused", None
-        if error.code == _REQUEST_REFUSED:
-            return refused(403, error.code), None
-        return "not-permitted", "not-permitted"
+    if _country_refused(error):
+        return "country-refused", None
+    if status == 403 and error.code == _REQUEST_REFUSED:
+        return refused(403, error.code), None
+    if status in (401, 403):
+        said = _said_of_the_key(error)
+        return said or blocked(status), said
     if status == 404:
         # Most likely this app names a model OpenAI no longer serves, which is no
         # fault of the key: the key is left as it is and the operator is told.

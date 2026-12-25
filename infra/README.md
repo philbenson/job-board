@@ -339,6 +339,14 @@ aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
 
 A line that names a `board` is about that board alone, unless its `failure` is about the database. If the same board fails for some days, look at the company's own page of jobs. Then take the board out of its list in [step 5](#5-github), or put the right name there, and [deploy again](#deploying-a-change), so that the next email means something new.
 
+### When scoring fails
+
+The error in its log gives the number of the person whose rating stopped, and the reason. Nothing in it is of the person or of their key.
+
+| The reason | What it means |
+|---|---|
+| `blocked-403` or `blocked-401` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. |
+
 ### A company's board that lists nothing
 
 No alarm rings when a board answers with no jobs at all. A company with nothing open answers that way, and so does one that has moved to another source and left its old board behind. The fetcher cannot tell the two apart. It closes the board's jobs, and the run succeeds. If the board lists them again, the next run reopens them.

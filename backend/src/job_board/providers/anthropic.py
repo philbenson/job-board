@@ -14,7 +14,7 @@ as ``provider`` asks.
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx2
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
@@ -23,13 +23,19 @@ from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
+from job_board.providers.failed_requests import (
+    UnreadableReply,
+    blocked,
+    never_connected,
+    refused,
+)
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     AnswerForm,
     ChatLimits,
     Ending,
     KeyRefusal,
+    OfTheKey,
     Page,
     Price,
     Provider,
@@ -38,6 +44,9 @@ from job_board.providers.provider import (
     Tool,
     only_broken_calls,
 )
+
+if TYPE_CHECKING:
+    import anthropic
 
 # The one model asked for on a key of Anthropic's; a key that cannot use it is no use here.
 MODEL = "claude-opus-5-5"
@@ -70,6 +79,12 @@ PRICES: Mapping[str, Price] = {
         cache_write=Decimal("5"),
         output=Decimal("20"),
     ),
+}
+# The type each refusal of a key has, by its status:
+# https://platform.claude.com/docs/en/api/errors, read on 2026-12-25.
+_OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
+    (401, "authentication_error"): "rejected",
+    (403, "permission_error"): "not-permitted",
 }
 # A reply that says how long each write is kept leaves the first of these at zero
 # and gives the others; one that does not gives the first alone.
@@ -138,13 +153,18 @@ async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient
         await client.models.retrieve(MODEL)
 
 
+def _said_of_the_key(error: anthropic.APIStatusError) -> OfTheKey | None:
+    """What Anthropic's own refusal of a key says; None for that of anything in front of its API."""
+    return _OF_THE_KEY.get((error.status_code, error.type))
+
+
 def _key_refusal(error: Exception) -> KeyRefusal | None:
     import anthropic
 
-    if isinstance(error, anthropic.AuthenticationError):
-        return "rejected"
-    if isinstance(error, anthropic.PermissionDeniedError):
-        return "not-permitted"
+    if isinstance(error, anthropic.APIStatusError):
+        said = _said_of_the_key(error)
+        if said is not None:
+            return said
     if isinstance(error, anthropic.NotFoundError):
         return "model-not-found"
     return None
@@ -237,10 +257,9 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     if not isinstance(error, anthropic.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code
-    if status == 401:
-        return "rejected", "rejected"
-    if status == 403:
-        return "not-permitted", "not-permitted"
+    if status in (401, 403):
+        said = _said_of_the_key(error)
+        return said or blocked(status), said
     if status == 404:
         # Most likely this app names a model Anthropic no longer serves, which is no
         # fault of the key: the key is left as it is and the operator is told.

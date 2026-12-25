@@ -37,6 +37,7 @@ from test_scoring_batch import (
     add_posting,
     connection_error,
     deletes,
+    failure_of,
     scores_of,
     status_error,
 )
@@ -232,6 +233,21 @@ async def test_a_second_reply_that_cannot_be_read_fails_the_run_and_one_does_not
     assert "a reply that came could not be read: TypeError" in caplog.messages
     assert await asked(unknown, rating(4, "Fits.")) == 3
     assert caplog.messages[-1] == f"person {person}: 2 rated, 0 unreadable, finished"
+
+
+async def test_a_refusal_that_is_not_anthropics_own_fails_the_run_and_leaves_the_key(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    with canned_anthropic(Reply(403, {"message": "Forbidden"})) as server:
+        with pytest.raises(RunFailed, match=f"^person {person}: blocked-403$"):
+            await run(
+                person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
+            )
+        assert len(server.received) == 1  # it would meet every request, so no second is sent
+    assert await failure_of(engine, person) == (None, False)
 
 
 async def test_one_posting_passed_over_ends_the_run_well(

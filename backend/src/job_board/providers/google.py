@@ -28,7 +28,12 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
+from job_board.providers.failed_requests import (
+    UnreadableReply,
+    blocked,
+    never_connected,
+    refused,
+)
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
@@ -36,6 +41,7 @@ from job_board.providers.provider import (
     ChatLimits,
     Ending,
     KeyRefusal,
+    OfTheKey,
     Page,
     Price,
     Provider,
@@ -99,6 +105,11 @@ _DECLINED = frozenset(
     }
 )
 _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is none
+# The word each other refusal of a key has with its status.
+_OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
+    (401, "UNAUTHENTICATED"): "rejected",
+    (403, "PERMISSION_DENIED"): "not-permitted",
+}
 # The status of a 400 for a project that has no billing where the free tier is not
 # served, and of one for a country that Google does not serve at all, which is
 # judged by where this server stands. Only the message tells them apart, and Google
@@ -179,8 +190,11 @@ def _reasons(error: errors.APIError) -> list[str]:
     ]
 
 
-def _not_a_key(error: errors.APIError) -> bool:
-    return error.code == 401 or (error.code == 400 and _NOT_A_KEY in _reasons(error))
+def _said_of_the_key(error: errors.APIError) -> OfTheKey | None:
+    """What Google's own refusal of a key says; None for that of anything in front of its API."""
+    if error.code == 400 and _NOT_A_KEY in _reasons(error):
+        return "rejected"
+    return _OF_THE_KEY.get((error.code, error.status))
 
 
 def _country_refused(error: errors.APIError) -> bool:
@@ -196,10 +210,9 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
     answered = _answered(error)
     if answered is None:
         return None
-    if _not_a_key(answered):
-        return "rejected"
-    if answered.code == 403:
-        return "not-permitted"
+    said = _said_of_the_key(answered)
+    if said is not None:
+        return said
     if _country_refused(answered):
         return "country-refused"
     return "model-not-found" if answered.code == 404 else None
@@ -333,16 +346,17 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     if answered is None:
         return f"unexpected: {type(error).__name__}", None
     status, named = answered.code, answered.status
-    if _not_a_key(answered):
-        return "rejected", "rejected"
+    said = _said_of_the_key(answered)
+    if said is not None:
+        return said, said
+    if status in (401, 403):
+        return blocked(status), None
     if _country_refused(answered):
         return "country-refused", None
     if status == 400 and named == _BILLING_OR_COUNTRY:
         return "billing-or-country", None
     if status == 402:
         return "no-credit", "no-credit"
-    if status == 403:
-        return "not-permitted", "not-permitted"
     if status == 404:
         # Most likely this app names a model Google no longer serves, which is no
         # fault of the key: the key is left as it is and the operator is told.
