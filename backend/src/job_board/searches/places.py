@@ -159,10 +159,11 @@ def _without_noise(step: str) -> str:
     )
 
 
-def _names(step: str) -> list[str]:
+def _names(step: str, *, typed: bool) -> list[str]:
     """One step of an offer as the names in it: "Austin TX" is a city and its state.
 
     A step of too many words is one name, which nothing knows, so it is not read.
+    What a person ``typed`` may have its codes in small letters: "austin tx".
     """
     name = folded(step)
     if not name or name in NAMES:
@@ -173,14 +174,19 @@ def _names(step: str) -> list[str]:
     for at in range(1, len(words)):
         head, tail = words[:at], words[at:]
         ends, rest = folded(" ".join(tail)), folded(" ".join(head))
-        # A two-letter code only in capitals, so that no small word is one.
-        if len(ends) == 2 and not tail[0].isupper():
+        # A two-letter code only in capitals, so that no small word is one. Typed,
+        # "me" is the one such word here that ends a place: "near me" is not Maine.
+        if (
+            len(ends) == 2
+            and not tail[0].isupper()
+            and not (typed and (ends != "me" or rest in NAMES))
+        ):
             continue
         if any(place.city is None for place in NAMES.get(ends, ())) and (
             # "Fort Washington" is a town of its own, "Boston Massachusetts" is not.
             rest in NAMES or not _is_a_state_in_full(ends)
         ):
-            return [*_names(" ".join(head)), ends]
+            return [*_names(" ".join(head), typed=typed), ends]
         if any(place == Place(US) for place in NAMES.get(rest, ())) and ends in NAMES:
             return [rest, ends]
     return [name]
@@ -277,9 +283,9 @@ def _in_its_own_region(city: str, code: str) -> Meanings:
     return tuple(place for place in NAMES[city] if code in REGION_CODES[place.country])
 
 
-def _offer(text: str) -> Offer:
+def _offer(text: str, *, typed: bool) -> Offer:
     parts = [
-        [name for step in _STEP.split(part) for name in _names(_without_noise(step))]
+        [name for step in _STEP.split(part) for name in _names(_without_noise(step), typed=typed)]
         for part in _REMOTE.split(_HYPHENATED_NOISE.sub(" ", text))
     ]
     remote = len(parts) > 1
@@ -332,9 +338,12 @@ def _offer(text: str) -> Offer:
     )
 
 
-def offers(text: str) -> list[Offer]:
-    """Every offer in a place's text; one that names nothing, such as "Hybrid", is left out."""
-    read = [_offer(part) for part in _CHOICE.split(text)]
+def offers(text: str, *, typed: bool = False) -> list[Offer]:
+    """Every offer in a place's text; one that names nothing, such as "Hybrid", is left out.
+
+    ``typed`` says that a person wrote it, and not a board.
+    """
+    read = [_offer(part, typed=typed) for part in _CHOICE.split(text)]
     return [offer for offer in read if offer.remote or offer.places or offer.unread]
 
 
@@ -360,7 +369,7 @@ def _offices(section: Places) -> list[_Office]:
     found: list[_Office] = []
     for office in section.offices:
         name = folded(office.city)
-        named = offers(office.city)
+        named = offers(office.city, typed=True)
         read = [_city(meanings) for offer in named for meanings in offer.places]
         alone = frozenset(town for offer in named for town in offer.unread if town in NAMES)
         found.extend(_Office(meanings, frozenset({name}), alone) for meanings in read)
@@ -503,7 +512,7 @@ class _City:
 def _cities(typed_places: Iterable[str]) -> list[_City]:
     found: list[_City] = []
     for part in (part for typed_place in typed_places for part in _CHOICE.split(typed_place)):
-        offer = _offer(part)
+        offer = _offer(part, typed=True)
         places = tuple(place for meanings in offer.sure for place in _city(meanings))
         areas = tuple(place for place in places if place.charted)
         if offer.unread and not areas:
@@ -591,7 +600,7 @@ def found_for(typed: str, locations: Iterable[str]) -> list[str]:
     there: "Remote, US" is no office in the country, nor work that is remote
     without saying where.
     """
-    parts = [(part, _offer(part)) for part in _CHOICE.split(typed)]
+    parts = [(part, _offer(part, typed=True)) for part in _CHOICE.split(typed)]
     here = _cities(part for part, read in parts if not read.remote)
     remote_there = _cities(part for part, read in parts if read.remote and _says_where(read))
     remote_anywhere = any(read.remote and not _says_where(read) for _, read in parts)

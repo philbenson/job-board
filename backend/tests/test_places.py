@@ -359,6 +359,36 @@ def test_a_place_looked_for_among_the_leads(typed: str, found: list[str]) -> Non
     assert found_for(typed, LISTED) == found
 
 
+@pytest.mark.parametrize(
+    ("typed", "posted"),
+    [
+        *(("austin tx", "Austin, TX"), ("boston ma", "Boston, MA"), ("Boston Ma", "Boston, MA")),
+        *(("jersey city nj", "Jersey City, NJ"), ("syracuse ny", "Syracuse, NY")),
+        *(("new york ny", "New York, NY"), ("portland me", "Portland, ME")),
+        ("london uk", "London, UK"),
+    ],
+)
+def test_a_state_typed_in_small_letters_after_its_city_is_read(typed: str, posted: str) -> None:
+    places = answer(typed)
+
+    assert place_suits(places, "Otter Hill", posted)
+    assert not place_suits(places, "Otter Hill", "Omaha, NE")
+    assert near_an_office(places, [posted, "Omaha, NE"]) == [posted]
+    assert found_for(typed, [posted, "Omaha, NE"]) == [posted]
+
+
+@pytest.mark.parametrize("typed", ["near me", "work in", "in or on", "remote ok"])
+def test_small_words_a_person_types_name_no_state(typed: str) -> None:
+    elsewhere = ["Portland, ME", "Gary, IN", "Salem, OR", "Tulsa, OK"]
+
+    assert found_for(typed, elsewhere) == []
+    assert near_an_office(answer(typed), elsewhere) == []
+
+
+def test_a_posting_that_writes_its_state_in_small_letters_is_not_read() -> None:
+    assert [offer.unread for offer in offers("boston ma")] == [{"boston ma"}]
+
+
 def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
     long = "Philadelphia, PA".ljust(LONGEST_FOR_THE_RANK + 1)
 
