@@ -81,7 +81,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
             runs: ModelRuns = app.state.model_runs
             await runs.stop()
             await pool.close()
-            await asyncio.gather(*app.state.health_probes, return_exceptions=True)
+            await asyncio.gather(*app.state.database_probe.asking, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(
@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.state.preview_turns = PreviewTurns()  # one per worker process too
     app.state.search_turns = SearchTurns()  # and this
     app.state.model_runs = ModelRuns()
-    app.state.health_probes = set()
+    app.state.database_probe = health.DatabaseProbe()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)
