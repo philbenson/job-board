@@ -130,6 +130,21 @@ describe('TextListEditor', () => {
     expect(shownRules()).toEqual(['x'.repeat(12), '\u2066No nights'])
   })
 
+  it('keeps a flag spelled in tags whole at the end, as the backend does, and trims other tags', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={[]} />)
+    const input = screen.getByRole('textbox', { name: 'Add a rule' })
+    const tags = '\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}'
+    const scotland = `\u{1F3F4}${tags}`
+
+    fireEvent.change(input, { target: { value: `In ${scotland}\u200B ` } })
+    await user.type(input, '{Enter}')
+    fireEvent.change(input, { target: { value: `No nights${tags}` } })
+    await user.type(input, '{Enter}')
+
+    expect(shownRules()).toEqual([`In ${scotland}`, 'No nights'])
+  })
+
   describe('when the list is replaced from outside', () => {
     function given(items: string[]) {
       return (

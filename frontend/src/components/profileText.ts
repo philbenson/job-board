@@ -10,6 +10,12 @@ const ALSO_WHITESPACE = new Set(['\u001C', '\u001D', '\u001E', '\u001F', '\u0085
 // the rest of the text shows.
 const DIRECTION_CONTROL = /^[\u202A-\u202E\u2066-\u2069]$/u
 
+// The flags of England, Scotland and Wales are a black flag, then the region's
+// code in tag characters and one that ends it. Tags are format characters,
+// and the only ones that change what stands before them.
+const BLACK_FLAG = '\u{1F3F4}'
+const REGION_IN_TAGS = /^[\u{E0020}-\u{E007E}]+\u{E007F}/u
+
 function trimsAway(character: string): boolean {
   return (
     ALSO_WHITESPACE.has(character) ||
@@ -19,8 +25,8 @@ function trimsAway(character: string): boolean {
 
 /**
  * The text as the backend stores it: trimmed of whitespace and invisible
- * format characters at both ends, then composed (NFC), so a letter and its
- * accent count as one character.
+ * format characters at both ends, but with a flag spelled in tags whole, then
+ * composed (NFC), so a letter and its accent count as one character.
  */
 export function composed(text: string): string {
   const characters = [...text]
@@ -32,7 +38,11 @@ export function composed(text: string): string {
   while (end > start && trimsAway(characters[end - 1])) {
     end -= 1
   }
-  return characters.slice(start, end).join('').normalize('NFC')
+  const kept = characters.slice(start, end).join('')
+  const region = kept.endsWith(BLACK_FLAG)
+    ? REGION_IN_TAGS.exec(characters.slice(end).join(''))
+    : null
+  return `${kept}${region?.[0] ?? ''}`.normalize('NFC')
 }
 
 /** The length the backend counts: code points, not UTF-16 units. */
