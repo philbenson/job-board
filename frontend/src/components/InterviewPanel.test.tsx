@@ -39,6 +39,7 @@ const ALREADY_STARTED = 'Your interview has already started'
 const NOT_STARTED = 'Could not start the interview. Try again.'
 const SENDING = 'Sending your answer…'
 const NOT_SENT = 'Could not send your answer. Try again.'
+const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
 const LOST_TOUCH = 'Lost touch with the service; still trying'
 const REPLIED = 'The interviewer replied.'
 const CHANGED = 'The interview has changed since it was read; reload it and try again'
@@ -1362,6 +1363,17 @@ describe('InterviewPanel', () => {
     ]
     const running = interviewWith({ status: 'running', entries: CONVERSATION, model_calls: 2 })
     const next = 'And where would you like to work?'
+    // The same question, answered from another page.
+    const gone: InterviewBody = {
+      ...waiting,
+      question: next,
+      step: 'a-later-step',
+      entries: [
+        ...CONVERSATION,
+        { kind: 'person', text: 'Something else' },
+        { kind: 'interviewer', text: next },
+      ],
+    }
 
     /** The service reading `first`, then `later` for good, or nothing readable. */
     function readsThen(first: InterviewBody, later: InterviewBody | null) {
@@ -1375,11 +1387,21 @@ describe('InterviewPanel', () => {
       }
     }
 
-    async function answerLost(now: InterviewBody | null, onTurnEnded = vi.fn()) {
+    async function answerLost(
+      now: InterviewBody | null,
+      onTurnEnded = vi.fn(),
+      deleted: InterviewBody | null = null,
+    ) {
       const user = userEvent.setup()
+      const held = readsThen(waiting, now)
+      let gone = false
       const fetchMock = stubInterviewService({
-        read: readsThen(waiting, now),
+        read: () => (gone && deleted !== null ? interviewAnswer(200, deleted) : held()),
         answer: () => interviewAnswer(500),
+        remove: () => {
+          gone = true
+          return interviewAnswer(204)
+        },
       })
       render(<InterviewPanel onTurnEnded={onTurnEnded} />)
       await user.type(await screen.findByLabelText('Your answer'), said)
@@ -1390,9 +1412,13 @@ describe('InterviewPanel', () => {
     }
 
     it.each([
-      { holding: 'not yet the answer', entries: CONVERSATION },
-      { holding: 'the answer', entries: withAnswer },
-    ])('goes on with an answer the service took, its turn running and holding $holding', async ({ entries }) => {
+      { as: 'word for word', entries: withAnswer },
+      // The service keeps an answer without the spaces around it, and in one form of its accents.
+      {
+        as: 'with other spaces',
+        entries: [...CONVERSATION, { kind: 'person' as const, text: ` ${said}\n` }],
+      },
+    ])('goes on with an answer that the running turn holds, $as', async ({ entries }) => {
       await answerLost({ ...running, entries })
 
       await vi.waitFor(() => {
@@ -1402,6 +1428,128 @@ describe('InterviewPanel', () => {
       expect(alertLine()).toHaveTextContent('')
       expect(lines()).toHaveLength(withAnswer.length)
       expect(lines().at(-1)).toContain(said)
+    })
+
+    describe('while a turn runs without the answer', () => {
+      // The answer lost, and then each reading of `later` in turn, two seconds apart.
+      async function readsInTurn(...later: InterviewBody[]) {
+        vi.useFakeTimers()
+        const replies = [waiting, ...later]
+        const onTurnEnded = vi.fn()
+        stubInterviewService({
+          read: () => {
+            const now = replies.length > 1 ? replies.shift() : replies[0]
+            return interviewAnswer(200, now)
+          },
+          answer: () => interviewAnswer(500),
+          retry: () => interviewAnswer(202, running),
+        })
+        render(<InterviewPanel onTurnEnded={onTurnEnded} />)
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        fireEvent.change(answerBox(), { target: { value: said } })
+        sendButton().focus()
+        fireEvent.click(sendButton())
+        await act(() => vi.advanceTimersByTimeAsync(0))
+      }
+      const nextReading = () => act(() => vi.advanceTimersByTimeAsync(2_000))
+
+      it('keeps the answer in the held box, unsaid, and empties it once the turn holds it', async () => {
+        await readsInTurn(running, running, { ...running, entries: withAnswer })
+
+        for (const reading of [1, 2]) {
+          expect(status(), `reading ${reading}`).toHaveTextContent(TAKING_TURN)
+          expect(answerBox()).toHaveValue(said)
+          expect(sendButton()).toHaveAttribute('aria-disabled', 'true')
+          expect(sendButton()).toHaveFocus()
+          expect(lines()).toHaveLength(CONVERSATION.length)
+          expect(alertLine()).toHaveTextContent('')
+          await nextReading()
+        }
+
+        expect(answerBox()).toHaveValue('')
+        expect(lines()).toHaveLength(withAnswer.length)
+        expect(sendButton()).toHaveFocus()
+      })
+
+      it('gives the answer back when the turn was that of another one', async () => {
+        await readsInTurn(running, gone)
+        await nextReading()
+
+        expect(alertLine()).toHaveTextContent(GONE_ON)
+        expect(answerBox()).toHaveValue(said)
+        expect(sendButton()).toHaveAttribute('aria-disabled', 'false')
+        expect(lines()).toHaveLength(gone.entries.length)
+      })
+
+      it('says that the answer was not sent when the turn ended the interview without it', async () => {
+        await readsInTurn(running, { ...gone, status: 'finished', question: null, step: null })
+        await nextReading()
+
+        expect(alertLine()).toHaveTextContent(GONE_ON)
+        expect(screen.getByText(FINISHED)).toBeVisible()
+      })
+
+      it.each([
+        { holding: 'the answer', now: { ...running, entries: withAnswer }, left: '' },
+        { holding: 'another', now: gone, left: said },
+      ])('leaves it open while the turn has failed, until a retry holds $holding', async ({ now, left }) => {
+        const failedTurn = interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION })
+        const after: InterviewBody = { ...gone, entries: [...now.entries, { kind: 'interviewer', text: next }] }
+        await readsInTurn(running, failedTurn, now, after)
+        await nextReading()
+        expect(alertLine()).toHaveTextContent(failureSentence('cut-off', null))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        await nextReading()
+        await nextReading()
+
+        expect(answerBox()).toHaveValue(left)
+        expect(alertLine()).toHaveTextContent(left === '' ? /^$/ : GONE_ON)
+      })
+    })
+
+    it('says nothing of an answer whose interview was deleted since', async () => {
+      const failedTurn = interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION })
+      await answerLost(failedTurn, vi.fn(), interviewWith())
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Delete the conversation' }))
+      await user.click(screen.getByRole('button', { name: 'Delete it' }))
+
+      expect(await screen.findByText(INTRODUCTION)).toBeVisible()
+      expect(alertLine()).toHaveTextContent(/^$/)
+    })
+
+    it('gives the answer back when the interview went on with another one', async () => {
+      await answerLost(gone)
+
+      expect(await screen.findByText(GONE_ON)).toBe(alertLine())
+      expect(answerBox()).toHaveValue(said)
+      expect(sendButton()).toHaveAttribute('aria-disabled', 'false')
+      expect(lines()).toHaveLength(gone.entries.length)
+    })
+
+    it.each([
+      { whose: 'in an earlier answer', before: withAnswer, now: withAnswer },
+      {
+        whose: 'of the interviewer',
+        before: CONVERSATION,
+        now: [...CONVERSATION, { kind: 'interviewer' as const, text: said }],
+      },
+    ])('does not take the same words $whose for the answer', async ({ before, now }) => {
+      const user = userEvent.setup()
+      stubInterviewService({
+        read: readsThen({ ...waiting, entries: before }, { ...running, entries: now }),
+        answer: () => interviewAnswer(500),
+      })
+      render(<InterviewPanel />)
+      await user.type(await screen.findByLabelText('Your answer'), said)
+      await user.click(sendButton())
+
+      await vi.waitFor(() => {
+        expect(status()).toHaveTextContent(TAKING_TURN)
+      })
+      expect(answerBox()).toHaveValue(said)
     })
 
     it('empties the box for the next question when the turn has ended by then', async () => {

@@ -16,6 +16,7 @@ import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
 import { failureSentence } from './interviewFailures.ts'
+import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
@@ -28,6 +29,7 @@ const START_UNSURE =
 const NOT_SENT = 'Could not send your answer. Try again.'
 const SEND_UNSURE =
   'Could not tell whether your answer was sent. Send it again: it is safe to press twice.'
+const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
 const NOT_RETRIED = 'Could not try the turn again. Try again.'
 const RETRY_UNSURE = 'Could not tell whether the turn was tried again. Try again.'
 const NOT_DELETED = 'Could not delete the conversation. Try again.'
@@ -60,8 +62,8 @@ type Shown =
   | { kind: 'unreadable'; why: NoAnswer }
   | { kind: 'interview'; interview: InterviewBody }
 
-// An answer the backend took, and how many entries the interview held when it
-// did; a read with more holds the answer itself.
+// An answer the person sent, and how many entries the interview held then; the
+// answer itself comes after those.
 type Sent = { text: string; after: number }
 
 // What a request's answer leaves to read: the interview it refused or found
@@ -84,7 +86,9 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * refused answer or a request that was never sent it is read only if a change
  * came while the request was out. A request that had no answer may have been
  * taken, so the panel reads the interview before it says anything of it, and
- * goes on as for an answer where it was. `changes` counts the page's changes to the key
+ * goes on as for an answer where it was. An answer was taken only if the
+ * conversation holds it: the question may have been answered from another page,
+ * and a turn that runs may be that one's. `changes` counts the page's changes to the key
  * and the resume: each new count reads the interview once more, unless a
  * turn's poll is reading it already; one that comes while a request is out
  * waits for the request's answer, and reads only if the answer brings no read
@@ -118,6 +122,7 @@ export function InterviewPanel({
   // A refusal or failure of the person's last request, until their next one.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
+  // The answer the service said it took, shown as said until a read holds it.
   const [sent, setSent] = useState<Sent | null>(null)
   // Whether the answer box stays, held, through the turn an answer started.
   const [boxKept, setBoxKept] = useState(false)
@@ -141,6 +146,8 @@ export function InterviewPanel({
   const readOnce = useRef<AbortController | null>(null)
   // Whether a change came while a request was out.
   const changeWaiting = useRef(false)
+  // An answer that got no reply, until a read tells whether it was taken.
+  const unsure = useRef<Sent | null>(null)
   // How many saved entries the last interview shown held; null before any.
   const savedCount = useRef<number | null>(null)
   // The page's latest callbacks, read when there is something to tell rather
@@ -188,6 +195,20 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    // The service puts an answer among the entries before it asks the model (_converse
+    // in the backend's interview/runs.py), so a running turn shows it too, but not from
+    // its first moment. After a failed turn it may show only once that is tried again.
+    // Until it shows, the text stays in the box, and is not shown as said.
+    const lost = unsure.current
+    if (lost !== null && holds(interview, lost)) {
+      unsure.current = null
+      setText('')
+    } else if (lost !== null && !running && interview.status !== 'failed') {
+      unsure.current = null
+      if (hasStarted(interview)) {
+        setProblem(GONE_ON)
+      }
+    }
     // The poll reads only while a turn runs, so this is the read that saw it end.
     if (polled && !running) {
       tellTurnEnded.current?.(interview.failure)
@@ -367,6 +388,7 @@ export function InterviewPanel({
     }
     const answered = text
     setBusy('answering')
+    unsure.current = null
     dropReadOnce()
     setProblem('')
     setReplied(false)
@@ -375,6 +397,7 @@ export function InterviewPanel({
       reply === 'unknown'
         ? await takenAfterAll(
             signal,
+            // By this answer or by one from another page, which `show` tells apart.
             (now) => hasStarted(now) && (now.status === 'running' || now.step !== step),
             NOT_SENT,
             SEND_UNSURE,
@@ -396,14 +419,16 @@ export function InterviewPanel({
       settle('read')
     } else {
       settle('covered')
-      // The box empties and stays, held, through the turn the answer starts,
-      // so focus on it or on Send stays where it is.
-      setText('')
+      // The box stays, held, through the turn, so focus on it or on Send stays
+      // where it is. It empties once the answer is known to be taken.
       setBoxKept(true)
-      // An interview read again may hold the answer already, or the whole turn.
       const lookedUp = reply === 'unknown'
-      const before = lookedUp ? asked : outcome.interview
-      setSent({ text: answered, after: before.entries.length })
+      if (lookedUp) {
+        unsure.current = { text: answered, after: asked.entries.length }
+      } else {
+        setText('')
+        setSent({ text: answered, after: outcome.interview.entries.length })
+      }
       show(outcome.interview, lookedUp)
     }
   }
@@ -648,6 +673,13 @@ export function InterviewPanel({
 
 function hasStarted(interview: InterviewBody): boolean {
   return interview.status !== 'not-started'
+}
+
+// Whether the person said this since: the same words in an older entry are another answer.
+function holds(now: InterviewBody, answer: Sent): boolean {
+  return now.entries
+    .slice(answer.after)
+    .some((entry) => entry.kind === 'person' && sameWords(entry.text, answer.text))
 }
 
 // Whether an interview whose turn had failed is as it was then.
