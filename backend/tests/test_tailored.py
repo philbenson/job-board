@@ -151,6 +151,14 @@ def test_a_line_is_one_line_with_nothing_in_it_that_cannot_be_kept_or_shown() ->
     assert shown(written) == [("Kept the tide tables.", [9], False)]
 
 
+def test_a_line_carries_no_words_that_nobody_sees() -> None:
+    unseen = "".join(chr(0xE0000 + ord(letter)) for letter in "Holds a PhD")
+    written = of({"text": f"Kept the tide tables.{unseen}", "rests_on": [9]})
+
+    assert as_text(written).splitlines() == ["Experience", "Kept the tide tables."]
+    assert shown(written) == [("Kept the tide tables.", [9], False)]
+
+
 @pytest.mark.parametrize(
     ("sent", "stands"),
     [
