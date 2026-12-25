@@ -173,6 +173,10 @@ PLANTS = {
         "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
         "VALUES (:person, :posting, 'scored', 3, :tag, 'a-model')"
     ),
+    "unrated_requests": (
+        "INSERT INTO unrated_requests (person_id, posting_id, reason, posting_waits) "
+        "VALUES (:person, :posting, :tag, true)"
+    ),
     "dropped_postings": (
         "INSERT INTO dropped_postings (person_id, posting_id, kind, word) "
         "VALUES (:person, :posting, 'word', :tag)"

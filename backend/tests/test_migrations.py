@@ -35,6 +35,7 @@ HEAD_TABLES = [
     "profiles",
     "resumes",
     "scores",
+    "unrated_requests",
 ]
 # The key, unique and check constraints of the fetcher's tables, in name order,
 # each named by the models' naming convention.

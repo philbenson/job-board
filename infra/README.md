@@ -346,6 +346,8 @@ The error in its log gives the number of the person whose rating stopped, and th
 | The reason | What it means |
 |---|---|
 | `blocked-403` or `blocked-401` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. |
+| `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
+| `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
 
 ### A company's board that lists nothing
 

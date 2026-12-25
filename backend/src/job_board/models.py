@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     ColumnElement,
     Computed,
@@ -570,6 +571,30 @@ class FilterWordsRow(Base):
     )
     words: Mapped[list[str]] = mapped_column(ARRAY(Text))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UnratedRequest(Base):
+    """A request for a person's rating of a posting that brought none, and why.
+
+    ``posting_waits`` says that the fault may be the posting's own, so that it is
+    not asked about again for a day. The reasons are the words of the batch's log.
+
+    Invariant: a request has a row here or its rating or unreadable reply has one
+    in ``scores``, never both. ``job_board.scoring.unrated_requests`` alone writes
+    here, and deletes what is more than a day old.
+    """
+
+    __tablename__ = "unrated_requests"
+    __table_args__ = (Index("ix_unrated_requests_person_id_asked_at", "person_id", "asked_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE")
+    )
+    reason: Mapped[str] = mapped_column(Text)
+    posting_waits: Mapped[bool] = mapped_column(Boolean)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class DroppedPosting(Base):

@@ -259,6 +259,27 @@ async def scores_of(engine: AsyncEngine, person: int) -> list[tuple[int, str, in
         return result
 
 
+async def unrated_of(engine: AsyncEngine, person: int) -> list[tuple[int, str, bool]]:
+    """The person's requests that brought no rating: each posting, why, and whether it waits."""
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "SELECT posting_id, reason, posting_waits FROM unrated_requests "
+                "WHERE person_id = :person ORDER BY id"
+            ),
+            {"person": person},
+        )
+        return [(posting, reason, waits) for posting, reason, waits in rows]
+
+
+async def a_day_later(engine: AsyncEngine) -> None:
+    """A day goes by for every request that brought no rating."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE unrated_requests SET asked_at = asked_at - interval '24 hours'")
+        )
+
+
 async def failure_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool]:
     """The key's failure, and whether its time is set."""
     async with engine.connect() as connection:
@@ -294,6 +315,24 @@ class Fake:
             if isinstance(reply, BaseException):
                 raise reply
             return reply
+
+        return self.openings.of(RunnableLambda(answer))
+
+
+class ByCompany(Fake):
+    """A model factory whose answer is the company's own, or a good rating of any other's."""
+
+    def __init__(self, **replies: Exception) -> None:
+        super().__init__(GOOD)
+        self.of_companies = replies
+
+    def __call__(self, key: str) -> AbstractAsyncContextManager[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            self.calls += 1
+            for company, reply in self.of_companies.items():
+                if company in str(messages):
+                    raise reply
+            return GOOD
 
         return self.openings.of(RunnableLambda(answer))
 
@@ -508,6 +547,45 @@ async def test_the_last_batch_before_the_daily_limit_rates_only_what_is_left(
     await add_postings(engine, 5)
     assert await run(engine, person, Fake(GOOD)) == BatchResult(person, 3, 0, "finished")
     assert (await run(engine, person, Fake(GOOD))).end == "daily limit reached"
+
+
+@pytest.mark.parametrize(
+    "failing",
+    [
+        connection_error(anthropic.APITimeoutError),
+        connection_error(anthropic.APIConnectionError),
+        status_error(429),
+        status_error(400),
+        UnreadableReply("TypeError"),
+        RuntimeError("no such thing"),
+    ],
+    ids=["timeout", "connection", "429", "400", "unreadable", "unforeseen"],
+)
+async def test_every_request_counts_toward_the_daily_limit_whatever_came_of_it(
+    engine: AsyncEngine, failing: Exception
+) -> None:
+    person = await add_person(engine)
+    await add_answered(engine, person, DAILY_LIMIT - 5)
+    await add_postings(engine, 30)
+    fake = Fake(failing)
+    ends = [(await run(engine, person, fake)).end for _ in range(7)]
+    assert fake.calls == 5
+    assert ends[-1] == "daily limit reached"
+    await a_day_later(engine)
+    assert (await run(engine, person, Fake(GOOD))).rated == 5
+    # What says nothing of today any more is not kept.
+    assert await unrated_of(engine, person) == []
+
+
+async def test_a_reply_that_came_after_the_lock_was_lost_counts_too(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    posting = await add_posting(engine)
+    lost = Fake(GOOD, meanwhile=lambda: end_the_locks_session(module_database_url, person))
+    assert (await run(engine, person, lost)).reason == "lost-the-lock"
+    assert await unrated_of(engine, person) == [(posting, "lost-the-lock", False)]
+    assert (await run(engine, person, Fake(GOOD))).rated == 1
 
 
 async def test_the_daily_limit_is_each_persons_own(engine: AsyncEngine) -> None:
@@ -962,6 +1040,13 @@ async def test_stops_and_leaves_the_posting_for_the_next_run_when_the_request_fa
     assert await scores_of(engine, person) == [(first, "scored", 4)]
     assert await failure_of(engine, person) == (None, False)
 
+    # What may be the posting's own fault waits a day, so that it cannot keep the others
+    # waiting for ever; the rest is tried again at once.
+    waits = reason in ("server-error", "timed-out")
+    assert await unrated_of(engine, person) == [(second, reason, waits)]
+    if waits:
+        assert (await run(engine, person, Fake(GOOD))).rated == 0
+        await a_day_later(engine)
     assert (await run(engine, person, Fake(GOOD))).rated == 1
     assert await scores_of(engine, person) == [(first, "scored", 4), (second, "scored", 4)]
 
@@ -979,7 +1064,7 @@ async def test_passes_over_one_posting_the_service_refuses_and_rates_the_rest(
     assert result == BatchResult(person, rated=2, unreadable=0, end="finished", refused=1)
     assert not result.failed
     assert fake.calls == 3
-    # Nothing is recorded of the one passed over, so the next run tries it again.
+    # The one passed over has no answer in its place, and waits a day.
     assert await scores_of(engine, person) == [
         (postings[1], "scored", 4),
         (postings[2], "scored", 4),
@@ -993,21 +1078,62 @@ async def test_passes_over_one_posting_the_service_refuses_and_rates_the_rest(
         ),
         (logging.INFO, f"person {person}: 2 rated, 0 unreadable, 1 refused, finished"),
     ]
+    assert await unrated_of(engine, person) == [(postings[0], f"refused-{status}", True)]
 
 
-async def test_stops_at_a_second_posting_the_service_refuses(engine: AsyncEngine) -> None:
+async def test_stops_at_a_second_refusal_in_a_row_and_not_at_one_after_an_answer(
+    engine: AsyncEngine,
+) -> None:
     person = await add_person(engine)
-    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(4)]
-    fake = Fake(status_error(400), GOOD, status_error(413), GOOD)
+    postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(6)]
+    fake = Fake(status_error(400), GOOD, status_error(413), status_error(400), GOOD)
     result = await run(engine, person, fake)
 
     assert result == BatchResult(
-        person, rated=1, unreadable=0, end="stopped", reason="refused-413", refused=1
+        person, rated=1, unreadable=0, end="stopped", reason="refused-400", refused=2
     )
     assert result.failed
-    assert fake.calls == 3
+    assert fake.calls == 4
     assert await scores_of(engine, person) == [(postings[1], "scored", 4)]
+    # The one the batch stopped on waits as well, or the next would stop there again.
+    assert await unrated_of(engine, person) == [
+        (postings[0], "refused-400", True),
+        (postings[2], "refused-413", True),
+        (postings[3], "refused-400", True),
+    ]
     assert await failure_of(engine, person) == (None, False)
+
+
+@pytest.mark.parametrize(
+    ("always", "stopped"),
+    [
+        (status_error(400), "refused-400"),
+        (connection_error(anthropic.APITimeoutError), "timed-out"),
+    ],
+    ids=["refused", "never answered"],
+)
+@pytest.mark.parametrize("apart", [False, True], ids=["side by side", "apart"])
+async def test_two_postings_that_never_get_a_rating_keep_no_other_waiting(
+    engine: AsyncEngine, always: Exception, stopped: str, apart: bool
+) -> None:
+    person = await add_person(engine)
+    for place, company in enumerate(["First Bad", "Sound", "Second Bad"]):
+        behind = 3 if company == "Sound" and not apart else place
+        await add_posting(engine, company=company, seen=START - timedelta(behind))
+    await add_postings(engine, BATCH_SIZE + 10)
+    fake = ByCompany(**{"First Bad": always, "Second Bad": always})
+
+    first = await run(engine, person, fake)
+    if apart and stopped == "refused-400":
+        assert (first.end, first.rated, first.refused) == ("finished", BATCH_SIZE - 2, 2)
+    else:
+        assert (first.end, first.reason) == ("stopped", stopped)
+    assert (await run(engine, person, fake)).rated >= 13  # all that is left, or a whole batch
+
+    # They come back by themselves, and only once a day.
+    await a_day_later(engine)
+    await run(engine, person, fake)
+    assert [waits for _, _, waits in await unrated_of(engine, person)] == [True, True]
 
 
 @pytest.mark.parametrize(
@@ -1031,7 +1157,7 @@ async def test_passes_over_one_posting_with_no_answer_once_the_next_is_answered(
     result = await run(engine, person, Fake(error_of(), GOOD))
 
     assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
-    # Nothing is recorded of the one passed over, so the next run tries it again.
+    # The one passed over has no answer in its place, and waits a day.
     assert await scores_of(engine, person) == [
         (postings[1], "scored", 4),
         (postings[2], "scored", 4),
@@ -1053,7 +1179,8 @@ async def test_a_refusal_is_an_answer_and_is_passed_over_beside_one_with_no_answ
         person, rated=1, unreadable=0, end="finished", refused=1
     )
     assert await scores_of(engine, person) == [(postings[2], "scored", 4)]
-    # The refusal alone shows that the service was there.
+    # The refusal alone shows that the provider was there.
+    await a_day_later(engine)
     assert (await run(engine, person, Fake(late, status_error(400)))).end == "finished"
 
 
@@ -1100,6 +1227,25 @@ async def test_stops_at_a_second_posting_with_no_answer_in_one_batch(engine: Asy
 
     assert result == BatchResult(person, rated=1, unreadable=0, end="stopped", reason="timed-out")
     assert fake.calls == 3
+
+
+@pytest.mark.parametrize(
+    "then",
+    [status_error(500), connection_error(anthropic.APITimeoutError)],
+    ids=["500", "timeout"],
+)
+async def test_an_unreadable_reply_is_the_reason_of_the_stop_it_leads_to(
+    engine: AsyncEngine, then: Exception
+) -> None:
+    # The next dispatch puts right neither, and only this reason is heard of.
+    person = await add_person(engine)
+    await add_postings(engine, 3)
+    unreadable = UnreadableReply("TypeError")
+    result = await run(engine, person, Fake(unreadable, then))
+    assert result == BatchResult(person, 0, 0, "stopped", "unreadable-reply")
+    # One answered in between shows that replies can be read.
+    await a_day_later(engine)
+    assert (await run(engine, person, Fake(unreadable, GOOD, then))).reason != "unreadable-reply"
 
 
 async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: AsyncEngine) -> None:

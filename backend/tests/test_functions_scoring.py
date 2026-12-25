@@ -32,6 +32,7 @@ from test_scoring_batch import (
     SERVICE_KEY,
     UNREADABLE,
     Fake,
+    a_day_later,
     add_answered,
     add_person,
     add_posting,
@@ -49,6 +50,7 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.providers import anthropic_chat
 from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.failed_requests import UnreadableReply
 from job_board.scoring import batch, graph
 from job_board.scoring.batch import LOCK_CLASS, time_for_one_rating
 from job_board.scoring.daily_limit import DAILY_LIMIT
@@ -229,10 +231,25 @@ async def test_a_second_reply_that_cannot_be_read_fails_the_run_and_one_does_not
 
     with pytest.raises(RunFailed, match=f"^person {person}: unreadable-reply$"):
         await asked(unknown)
-    assert await scores_of(engine, person) == []  # so each is asked about again
+    assert await scores_of(engine, person) == []  # so each is asked about again, in a day
     assert "a reply that came could not be read: TypeError" in caplog.messages
+    await a_day_later(engine)
     assert await asked(unknown, rating(4, "Fits.")) == 3
     assert caplog.messages[-1] == f"person {person}: 2 rated, 0 unreadable, finished"
+
+
+async def test_one_unreadable_reply_with_nothing_else_to_ask_about_fails_one_run_alone(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    # That run did nothing useful. The queue then gives its message out again.
+    person = await add_person(engine)
+    await add_posting(engine)
+    fake = Fake(UnreadableReply("TypeError"))
+    with pytest.raises(RunFailed, match=f"^person {person}: unreadable-reply$"):
+        await run(person, fake)
+    await run(person, fake)
+    assert fake.calls == 1
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, finished"
 
 
 async def test_a_refusal_that_is_not_anthropics_own_fails_the_run_and_leaves_the_key(

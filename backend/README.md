@@ -75,7 +75,7 @@ Scoring is a command that a schedule can start. From `backend/`, with `.env` in 
 uv run python -m job_board.scoring
 ```
 
-It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, in this order:
+It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, where a request that brought no rating counts as one. They come in this order:
 
 1. the postings whose links they pasted, whatever their title, place or title filters say;
 2. the newest of the others that are inside [their search](../docs/what-it-does.md#searches) and pass [their title filters](../docs/what-it-does.md#title-filters).
@@ -90,10 +90,12 @@ It logs one line for each person, and says how many postings their search left o
 
 One posting's failure does not always stop a batch:
 
-- **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting, records nothing of it, and logs it. A second such refusal stops the batch.
+- **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting and logs it. A second such refusal, with no reply between the two, stops the batch.
 - **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
 - **The connection fails.** The batch stops at once.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
+
+Each posting that was refused, or whose request got no answer, waits a day before it is asked about again. So does the one that a batch stopped on. Otherwise two postings that a provider never takes would stop every later batch before it reached the others.
 
 ## Deleting a person's data by hand
 

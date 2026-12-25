@@ -119,6 +119,7 @@ export function DeleteMyDataPanel({
           the scores and stars of your leads, and the jobs you applied to or passed on, with
           their updates
         </li>
+        <li>the record of the jobs that scoring asked about and got no score for</li>
         <li>the last question you asked about your leads, and its answer</li>
         <li>
           the briefs written about your jobs, and the resumes tailored for them, with your own

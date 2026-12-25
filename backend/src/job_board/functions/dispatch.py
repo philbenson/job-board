@@ -17,6 +17,8 @@ Invariants:
   since one batch runs at a time under the person's lock and each rates only
   what has no score yet. A run that fails after the model's reply, before the
   rating is recorded, has paid for that one posting, and a later run pays again.
+- Someone whose every posting left waits a day, after a refusal or a request
+  that got no answer, is not queued until one of them has waited it.
 """
 
 import asyncio

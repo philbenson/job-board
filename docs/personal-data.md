@@ -14,6 +14,7 @@ Everything is in the database.
 | The profile | what they or the interviewer saved | until they change it |
 | The interview | the whole conversation, with the text of the resume, the profile and the passed jobs it was given | until they delete the interview |
 | Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or for a drop, until the filters let the posting back |
+| Requests for a score that brought none | which posting, why and when | until the first run of scoring for them once it is a day old |
 | Marks, updates and stars | the lead as it stood, their reason for passing, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the job board, the employer's board and the job; never the address they pasted | until they delete their data, a removed link too |

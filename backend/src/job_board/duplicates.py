@@ -94,6 +94,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
+from job_board.scoring.unrated_requests import waits_a_day
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -252,7 +253,8 @@ def still_to_be_rated(person_id: int) -> Subquery:
 
     A row for each, with ``posting_id``, ``job_key``, ``source``, ``board`` and
     ``fresh``, which is judged against every open posting of the job, rated or
-    not. Several can be twins of one another: ``one_board_each`` picks.
+    not. Several can be twins of one another: ``one_board_each`` picks. One that a
+    batch asked about in the last day, for no answer, waits and has none.
     """
     rated = aliased(Posting)
     # When each board closed the last of its postings of the job that this person
@@ -297,6 +299,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
         )
         .where(
             ~answered.correlate(listed),
+            ~waits_a_day(person_id, open_one.posting_id).correlate(listed),
             ~twin_rated.correlate(listed),
             ~marks_of_job(person_id, open_one.job_key).correlate(listed).exists(),
         )
