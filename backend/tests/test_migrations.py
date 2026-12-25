@@ -401,11 +401,20 @@ def test_the_settings_boards_start_as_each_board_that_links_alone_did_not_bring_
             text("TRUNCATE people, postings, fetch_runs, left_boards RESTART IDENTITY CASCADE")
         )
         connection.execute(text(SEEDED_FROM))
-    engine.dispose()
 
     command.upgrade(config, "e17a94c3d5b2")
 
-    assert query(database_url, "SELECT board FROM settings_boards ORDER BY board") == [
+    seeded = query(database_url, "SELECT board FROM settings_boards ORDER BY board")
+    # Another test's way down is refused while a posting of Lever's is there.
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE people, postings, fetch_runs, left_boards, settings_boards"
+                " RESTART IDENTITY CASCADE"
+            )
+        )
+    engine.dispose()
+    assert seeded == [
         "linked-and-taken-back",
         "linked-later",
         "never-linked",
