@@ -21,14 +21,14 @@ export type WordsLoaded = { kind: 'loaded'; words: string[] }
 /** The list as the backend stored it, which may differ from what was sent. */
 export type WordsSaved = { kind: 'saved'; words: string[] }
 export type Previewed = { kind: 'previewed'; preview: FilterPreview }
-/** The service is checking as many lists as it can at once. */
+/** A check is already running: this person's, perhaps in another tab, or as many as run at once. */
 export type Busy = 'busy'
 export type DroppedLoaded = { kind: 'loaded'; dropped: FilteredPostings }
 
 // What the backend says with the preview's 503, as its own description types it.
 type BusyBody =
   paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
-const CHECKING_BUSY_DETAIL = 'Too many lists are being checked; try again in a moment'
+const CHECKING_BUSY_DETAIL = 'A check is already running; try again in a moment'
 
 type NoAnswer = 'unavailable' | 'aborted'
 export type WordsRead = WordsLoaded | NoAnswer

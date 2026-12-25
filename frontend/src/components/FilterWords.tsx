@@ -23,7 +23,7 @@ const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 const NOT_LOADED = 'Could not load your words.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
-  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
+  'A check is already running. Try again in a moment; your changes are still here.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'

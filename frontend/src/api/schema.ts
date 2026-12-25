@@ -2661,7 +2661,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Too many lists are being checked at once */
+            /** @description The person has a check running, or too many people do */
             503: {
                 headers: {
                     [name: string]: unknown;

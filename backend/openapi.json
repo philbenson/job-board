@@ -429,7 +429,7 @@
             }
           },
           "503": {
-            "description": "Too many lists are being checked at once",
+            "description": "The person has a check running, or too many people do",
             "content": {
               "application/json": {
                 "schema": {

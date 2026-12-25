@@ -27,7 +27,7 @@ const KEPT_YOURS =
   'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
-  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
+  'A check is already running. Try again in a moment; your changes are still here.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 const LOADING_DROPPED = 'Loading the postings filtered out…'
 const DROPPED_NOT_LOADED = 'Could not load the postings filtered out.'
@@ -330,8 +330,8 @@ describe('the words', () => {
     expect(wordsShown()).toEqual(['sales', 'manager'])
   })
 
-  it('says when the service is busy checking other lists, keeping the change', async () => {
-    const busy = { detail: 'Too many lists are being checked; try again in a moment' }
+  it('says when a check is already running, keeping the change', async () => {
+    const busy = { detail: 'A check is already running; try again in a moment' }
     service({ [WORDS]: [() => list('sales')], [CHECK]: [() => answer(503, busy)] })
     const user = await opened()
     await add(user, 'manager')
