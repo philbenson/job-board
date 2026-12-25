@@ -6,6 +6,13 @@ person's text or key elsewhere, add a credential or a header to a request, or
 write a request to a log or a file. The others that a client reads are shown to
 change nothing, in the tests of its provider.
 
+It leaves out the settings that programs of every kind read, ``HTTPS_PROXY``,
+``ALL_PROXY``, ``SSL_CERT_FILE`` and the like. They say how the whole machine reaches
+the internet, which is for whoever runs it to choose, and on some networks nothing
+goes out without them. So the providers' clients follow them, and a proxy named
+there can read what is sent, keys included, if the machine also trusts its
+certificates. The resume store follows no proxy (see ``resumes/store.py``).
+
 LangSmith's are here: a trace would hold each resume, profile, answer and posting
 the model reads and every reply it gives, and its gateway stands between a client
 and the provider. Each provider's module names those its own client reads, and all

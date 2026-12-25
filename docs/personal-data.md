@@ -42,7 +42,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 
 Only text that the person has checked and saved is sent as their resume; the PDF itself never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.
 
-The libraries that send these requests read settings of their own from the environment. The service will not start under one that could send any of this somewhere else, add a credential to a request, or write a request to a log or a file. [Settings the service refuses](../backend/README.md#settings-the-service-refuses) names each one.
+The libraries that send these requests read settings of their own from the environment. The service will not start under one that could send any of this somewhere else, add a credential to a request, or write a request to a log or a file. [Settings the service refuses](../backend/README.md#settings-the-service-refuses) names each one, and the settings of the whole machine that these requests follow.
 
 ## What is never kept or logged
 
