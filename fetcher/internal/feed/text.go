@@ -15,7 +15,7 @@ import (
 // company's must not take it all.
 const (
 	maxLine    = 500  // characters of a title, a company's name, one place or the pay
-	maxPlaces  = 5000 // characters of all the places together
+	maxPlaces  = 5000 // characters of all of a posting's places together
 	maxAddress = 2048 // bytes of a job's address
 )
 
@@ -39,6 +39,12 @@ func WithoutNUL(text string) string {
 // line, with one space between words. The characters that control how text shows
 // are dropped, since one in a title would garble whatever is shown around it.
 func Line(text string) string {
+	line, _ := oneLine(text, maxLine)
+	return line
+}
+
+// oneLine is Line up to another limit, and reports whether it left any text out.
+func oneLine(text string, most int) (string, bool) {
 	var line strings.Builder
 	length, space := 0, 0
 	for _, character := range text {
@@ -46,8 +52,8 @@ func Line(text string) string {
 		case unicode.IsSpace(character):
 			space = min(length, 1) // none before the first word
 		case unicode.IsControl(character) || changesDirection(character):
-		case length+space >= maxLine:
-			return line.String()
+		case length+space >= most:
+			return line.String(), true
 		default:
 			if space == 1 {
 				line.WriteByte(' ')
@@ -56,7 +62,7 @@ func Line(text string) string {
 			length, space = length+space+1, 0
 		}
 	}
-	return line.String() // with no space after the last word
+	return line.String(), false // with no space after the last word
 }
 
 // changesDirection reports whether a character is an embedding, an override or
@@ -85,6 +91,18 @@ func Places(names ...string) string {
 		places = append(places, place)
 	}
 	return strings.Join(places, "; ")
+}
+
+// PlacesInOneText is the places of a posting whose source gives them all in one
+// text, as the company wrote it: one line of at most 5,000 characters. A longer
+// one ends at the last comma, semicolon or bar before that, so that no name is
+// cut in two.
+func PlacesInOneText(text string) string {
+	line, cut := oneLine(text, maxPlaces)
+	if at := strings.LastIndexAny(line, ",;|"); cut && at > 0 {
+		line = strings.TrimRight(line[:at], " ")
+	}
+	return line
 }
 
 // Time is a moment as a feed writes it, in the form of RFC 3339, or false for

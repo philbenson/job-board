@@ -76,7 +76,7 @@ func (j job) posting() (posting.Posting, string) {
 		checked.CompanyName = feed.Line(*j.CompanyName)
 	}
 	if j.Location != nil {
-		checked.Location = feed.Line(j.Location.Name)
+		checked.Location = feed.PlacesInOneText(j.Location.Name)
 	}
 	if j.Content != nil {
 		// The feed escapes its HTML once; unescaping once gives the HTML itself,

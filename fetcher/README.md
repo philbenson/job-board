@@ -12,8 +12,8 @@ A board is stored whole or not at all: if the request fails, the answer is not t
 
 Whoever fills in a board can write anything, so what is kept is bounded:
 
-- A title, a company's name, a place and the pay are each one line of at most 500 characters, or 300 for the pay in Lever's own words. Control characters are dropped, and so are the ones that turn the direction text is read in. Of a posting's places, as many whole ones are kept as fit in 5,000 characters.
-- An address of more than 2,048 characters fails its posting, and so the board, since part of an address leads somewhere else. So does a date outside the years 1 to 9999, which the backend could not read back.
+- A title, a company's name, a place and the pay are each one line of at most 500 characters, or 300 for the pay in Lever's own words. Control characters are dropped, and so are the ones that turn the direction text is read in. Of a posting's places, as many whole ones are kept as fit in 5,000 characters. Greenhouse gives them all in one text, which is one line of at most 5,000 characters, cut between two places.
+- An address of more than 2,048 bytes fails its posting, and so the board, since part of an address leads somewhere else. So does a date outside the years 1 to 9999, which the backend could not read back.
 - Until a date of publishing still to come arrives, the time the posting was first seen is stored in its place. The newest postings are shown first, and one with such a date would otherwise stay above them all.
 - A NUL character, which PostgreSQL cannot store, is dropped from the description, which is otherwise kept as written.
 

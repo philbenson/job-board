@@ -31,6 +31,26 @@ func TestPlacesKeepsWholePlacesUpToItsLimit(t *testing.T) {
 	}
 }
 
+func TestPlacesInOneTextEndsBetweenTwoPlaces(t *testing.T) {
+	long := strings.Repeat("Porto, ", 713) + "Lisbon" // 4,997 characters
+	cases := []struct{ name, text, want string }{
+		{"one place", " Lisbon,\nPortugal\u202e", "Lisbon, Portugal"},
+		{"none", " \x00", ""},
+		{"as long as it may be", long + " 1a", long + " 1a"},
+		{"cut inside a name", long + " 1ab", strings.TrimSuffix(long, ", Lisbon")},
+		{"parted by bars", long + " | Braga", long},
+		{"nothing to part it by", strings.Repeat("é", 6000), strings.Repeat("é", 5000)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := PlacesInOneText(c.text); got != c.want {
+				t.Errorf("%d characters ending %q, want %d ending %q",
+					len([]rune(got)), got[max(0, len(got)-20):], len([]rune(c.want)), c.want[max(0, len(c.want)-20):])
+			}
+		})
+	}
+}
+
 func TestLineIsShortAndShowsAsItReads(t *testing.T) {
 	long := strings.Repeat("é", maxLine)
 	cases := []struct{ name, text, want string }{

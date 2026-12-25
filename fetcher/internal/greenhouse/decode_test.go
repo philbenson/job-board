@@ -130,13 +130,31 @@ func TestDecodeKeepsEachShortTextShortAndOnOneLine(t *testing.T) {
 	long := "Data\nEngineer\u202e " + strings.Repeat("é", 1000)
 	want := "Data Engineer " + strings.Repeat("é", 486)
 	postings, err := Decode(feedWith(t, func(job map[string]any) {
-		job["title"], job["company_name"], job["location"] = long, long, map[string]any{"name": long}
+		job["title"], job["company_name"] = long, long
 	}))
 	if err != nil || len(postings) != 1 {
 		t.Fatalf("Decode gave %d postings and error %v, want one posting", len(postings), err)
 	}
-	if got := postings[0]; got.Title != want || got.CompanyName != want || got.Location != want {
+	if got := postings[0]; got.Title != want || got.CompanyName != want {
 		t.Errorf("decoded %+v, want 500 characters of each on one line", got)
+	}
+}
+
+func TestDecodeKeepsEveryPlaceOfAJobOpenInAllFiftyStates(t *testing.T) {
+	const states = "Alabama, Alaska, Arizona, Arkansas, California, Colorado, Connecticut, Delaware, Florida, " +
+		"Georgia, Hawaii, Idaho, Illinois, Indiana, Iowa, Kansas, Kentucky, Louisiana, Maine, Maryland, " +
+		"Massachusetts, Michigan, Minnesota, Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, " +
+		"New Jersey, New Mexico, New York, North Carolina, North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, " +
+		"Rhode Island, South Carolina, South Dakota, Tennessee, Texas, Utah, Vermont, Virginia, Washington, " +
+		"West Virginia, Wisconsin, Wyoming"
+	postings, err := Decode(feedWith(t, func(job map[string]any) {
+		job["location"] = map[string]any{"name": " " + states + "\n"}
+	}))
+	if err != nil || len(postings) != 1 {
+		t.Fatalf("Decode gave %d postings and error %v, want one posting", len(postings), err)
+	}
+	if got := postings[0].Location; got != states {
+		t.Errorf("location %q, want every state", got)
 	}
 }
 
