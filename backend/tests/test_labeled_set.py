@@ -141,7 +141,8 @@ def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() 
         ({"stated_pay": {"low": 2}}, "posting 2: stated_pay.high: Field required"),
         (
             {"stated_pay": "nothing"},
-            "posting 2: stated_pay: must be a low and a high, or 'none' where the text states none",
+            "posting 2: stated_pay: must be a low and a high, "
+            "or 'none' where the posting gives none in US dollars",
         ),
         ({"pasted": "yes"}, "posting 2: pasted: Input should be a valid boolean"),
         ({"lable": 4}, "posting 2: lable: Extra inputs are not permitted"),

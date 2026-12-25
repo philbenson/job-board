@@ -90,13 +90,15 @@ type StatedPayOrNone = Annotated[
     Discriminator(
         _which_pay,
         custom_error_type="neither",
-        custom_error_message="must be a low and a high, or 'none' where the text states none",
+        custom_error_message=(
+            "must be a low and a high, or 'none' where the posting gives none in US dollars"
+        ),
     ),
 ]
 
 
 class LabeledPosting(_Strict):
-    """One posting's columns, the person's label, and what its text states, where it was noted."""
+    """One posting's columns, the person's label, and what it states, where that was noted."""
 
     title: str
     company_name: str | None = None

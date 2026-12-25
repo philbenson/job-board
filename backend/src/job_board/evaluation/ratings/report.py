@@ -167,7 +167,7 @@ def _expected(posting: LabeledPosting) -> dict[str, Expected]:
 
 
 def _marks(expected: dict[str, Expected], rating: Rating) -> Marks:
-    """What the rating read from the posting's text, against what the file says of it."""
+    """What the rating read in the posting, against what the file says of it."""
     pay = (rating.posted_pay_low, rating.posted_pay_high)
     found = {"workplace": rating.workplace, "pay": None if pay == (None, None) else pay}
     return mark(expected, {name: found[name] for name in expected}, given=expected)
@@ -176,7 +176,7 @@ def _marks(expected: dict[str, Expected], rating: Rating) -> Marks:
 def _read_from_the_text(plan: Plan, outcomes: Outcomes) -> list[str]:
     postings = dict(plan.labeled.numbered)
     counts = {"workplace": Counter[str](), "pay": Counter[str]()}
-    # Only a text that states none can show something made up. With no such text, a count of 0
+    # Only a posting that states none can show something made up. With none such, a count of 0
     # would claim what nobody looked for.
     could_be_made_up = set[str]()
     for each in outcomes.rated:

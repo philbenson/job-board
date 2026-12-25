@@ -18,7 +18,7 @@ Both exit in the same way:
 | 1 | an interview or a request failed, or LangSmith did not take every trace and mark |
 | 2 | the command refused to start, and says why |
 
-Each report opens on a line that says what was measured: the model, its effort, the day, and eight characters that stand for the instructions it was given. Two saved reports with the same eight characters used the same instructions. A change to anything else the model is sent, such as the description of a tool, does not show in them.
+Each report opens on a line that says what was measured: the model, its effort, the day, and eight characters that stand for the instructions it was given. They stay the same when anything else changes, such as the description of a tool.
 
 ## Measuring the interviewer
 
@@ -27,7 +27,7 @@ uv run python -m job_board.evaluation --without-langsmith   # prints the marks a
 uv run python -m job_board.evaluation                       # keeps the run as a LangSmith experiment too
 ```
 
-One run makes at most 360 requests: three people, each with up to 60 replies of the interviewer's and as many small requests that pick the person's answers. `--help` says the same.
+One run makes at most 360 requests: three people, each with up to 60 replies of the interviewer's and as many small requests that pick the person's answers.
 
 **How it works.** Each made-up person has an invented resume, answers set by topic, and the profile that a good interview should leave behind. The same steps, tools and turn limit that the service uses interview them. A model plays the person, but only by picking which of their set answers fits the question, so the words are always the set ones.
 
@@ -45,17 +45,19 @@ Beside those it counts early guesses. An early guess is a field that the intervi
 - A text that a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite.
 - A list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the count of guesses is low.
 
-It cannot say how well a question was asked. Only a first interview is measured, of a person with no profile yet. The service also interviews people who come back, and shows the interviewer their saved profile and the jobs they passed on. How it does with those is not measured.
+It cannot say how well a question was asked. Only a first interview is measured, of a person with no profile yet. The service also interviews people who come back, and shows the interviewer their saved profile and the jobs they passed on.
 
 **Where it works.** Each run makes a database of its own on the server that `DATABASE_URL` names, which its user must be allowed to do, and drops it at the end. It reads no table of the database that the address names, so it cannot read a real person's profile or send one to LangSmith.
 
-**What LangSmith gets.** [LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. It has no setting that leaves them out. To send none of them, hide the checkout from git for the one command:
+### What LangSmith gets
+
+[LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. Each run carries the platform and the version of Python too. To send nothing of the checkout, hide the checkout from git for the one command:
 
 ```sh
 GIT_DIR=/dev/null uv run python -m job_board.evaluation
 ```
 
-The variables that make its library leave out some traces or hide their words, such as `LANGSMITH_TRACING_SAMPLING_RATE` and `LANGSMITH_HIDE_INPUTS`, change nothing here: every trace is sent whole, but for the folders of this computer, which are taken out of the traceback of a failed step. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
+Every trace is sent whole, but for the folders of this computer, which are taken out of the traceback of a failed step. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
 A run kept in LangSmith refuses to start under a variable that would send a trace, or part of one, anywhere else. Each is refused under the older prefix `LANGCHAIN_` too:
 
@@ -63,7 +65,7 @@ A run kept in LangSmith refuses to start under a variable that would send a trac
 | --- | --- |
 | `LANGSMITH_RUNS_ENDPOINTS` | send every trace to other addresses, and none to the experiment |
 | `LANGSMITH_WORKSPACE_ID` | keep the run in another workspace than the key's own, so use a key made for one workspace |
-| `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith is sent |
+| `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith is sent, or what it did not take |
 
 ## Measuring the ratings
 
@@ -83,10 +85,10 @@ This opens no database and sends nothing to LangSmith. The invented set makes 25
 - how far the ratings stand from the labels on average, and to which side;
 - the good postings rated low, and the poor ones rated high;
 - how often the fit puts two postings in the order of their labels, with a rating of 1 last, as in the list of leads;
-- the pay and the workplace it read in the text: how many are right, wrong or missing, and how many it made up for a posting that states none;
+- the pay and the workplace it read in the posting: how many are right, wrong or missing, and how many it made up where your file says `"none"`;
 - the postings furthest from their label, with the rating's own reason.
 
-The pay and the workplace are marked only where the file says what the text states, and only where the job board does not give them in a field of its own. A made-up one shows only for a posting whose file says `"none"`.
+The pay and the workplace are marked only where the file says what the posting states, and only where the job board does not give them in a field of its own.
 
 A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
 
@@ -116,7 +118,7 @@ Each posting holds what the job board gave, and what you think of it:
 | `content_html` | the text of the posting; may be `null`, never left out |
 | `label` | your own rating, from 1 to 5 |
 | `workplace`, `pay_summary`, `source_level` | what the job board gave in fields of its own; may be left out |
-| `stated_workplace` | the workplace you read in the text, to hold the rating to: `"remote"`, `"hybrid"`, `"on-site"`, or `"none"` when the text does not say; left out, it is not marked |
-| `stated_pay` | the yearly base pay you read there, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when the text does not say; left out, it is not marked |
+| `stated_workplace` | the workplace you read in the posting, to hold the rating to: `"remote"`, `"hybrid"`, `"on-site"`, or `"none"` when neither the title, the place nor the text says; left out, it is not marked |
+| `stated_pay` | the yearly base pay you read there, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when none of the three says, or only in another currency; left out, it is not marked |
 | `pasted` | `true` for a job you would add by its link, which is rated whatever its title and place |
 | `why` | your reason, printed beside a rating that disagrees |
