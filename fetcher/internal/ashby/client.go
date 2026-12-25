@@ -3,7 +3,6 @@
 package ashby
 
 import (
-	"cmp"
 	"context"
 	"net/url"
 
@@ -13,20 +12,20 @@ import (
 
 const (
 	// Source names Ashby in the postings and fetch_runs tables.
-	Source         = "ashby"
-	DefaultBaseURL = "https://api.ashbyhq.com"
+	Source    = "ashby"
+	PublicURL = "https://api.ashbyhq.com"
 )
 
-// Client fetches boards. Its zero value asks Ashby itself.
+// Client fetches boards.
 type Client struct {
-	BaseURL string // the API's scheme and host; empty means DefaultBaseURL
+	BaseURL string // the API's scheme and host; with none, nobody is asked
 	feed.Getter
 }
 
 // Fetch asks once for every posting on board, with their pay, and returns them
 // decoded and checked. The API has no pages.
 func (c Client) Fetch(ctx context.Context, board string) ([]posting.Posting, error) {
-	body, err := c.Get(ctx, cmp.Or(c.BaseURL, DefaultBaseURL)+"/posting-api/job-board/"+url.PathEscape(board)+"?includeCompensation=true")
+	body, err := c.Get(ctx, c.BaseURL+"/posting-api/job-board/"+url.PathEscape(board)+"?includeCompensation=true")
 	if err != nil {
 		return nil, err
 	}

@@ -12,13 +12,24 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// Clients is one client for each source. Its zero value asks the sources
-// themselves.
+// Clients is one client for each source. One given no address asks nobody, so
+// a test that forgets one fails instead of asking the source itself.
 type Clients struct {
 	Greenhouse greenhouse.Client
 	Lever      lever.Client
 	Ashby      ashby.Client
 	Jobicy     jobicy.Client
+}
+
+// Public is the clients that ask the sources themselves, for the programs and
+// never for a test.
+func Public() Clients {
+	return Clients{
+		Greenhouse: greenhouse.Client{BaseURL: greenhouse.PublicURL},
+		Lever:      lever.Client{BaseURL: lever.PublicURL},
+		Ashby:      ashby.Client{BaseURL: ashby.PublicURL},
+		Jobicy:     jobicy.Client{BaseURL: jobicy.PublicURL},
+	}
 }
 
 // Configured is every source with the boards config names on it, in the fixed

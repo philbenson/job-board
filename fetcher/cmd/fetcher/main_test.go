@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/philbenson/job-board/fetcher/internal/ashby"
 	"github.com/philbenson/job-board/fetcher/internal/greenhouse"
 	"github.com/philbenson/job-board/fetcher/internal/jobicy"
@@ -75,24 +73,13 @@ func feeds(t *testing.T) sources.Clients {
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	t.Cleanup(func() { emptyTables(t) })
+	conn := testdb.Connect(t)
+	t.Cleanup(func() { testdb.EmptyTables(t, conn) })
 	return sources.Clients{
 		Greenhouse: greenhouse.Client{BaseURL: server.URL},
 		Lever:      lever.Client{BaseURL: server.URL},
 		Ashby:      ashby.Client{BaseURL: server.URL},
 		Jobicy:     jobicy.Client{BaseURL: server.URL},
-	}
-}
-
-func emptyTables(t *testing.T) {
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, "TRUNCATE postings, fetch_runs CASCADE"); err != nil {
-		t.Error(err)
 	}
 }
 
@@ -195,11 +182,7 @@ func TestASecondRunWithinTheHourLeavesJobicyAloneAndExitsZero(t *testing.T) {
 func TestAJobJobicyNoLongerListsStaysOpenWhileJobicySaysItIs(t *testing.T) {
 	clients := feeds(t) // which empties the tables when the test ends
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	if _, err := conn.Exec(ctx, `
 		INSERT INTO postings (source, board, external_id, title, url, first_seen_at, last_seen_at)
 		VALUES ('jobicy', 'jobicy', '4001', 'Lock Keeper', 'https://jobicy.example.com/jobs/4001',
@@ -218,36 +201,8 @@ func TestAJobJobicyNoLongerListsStaysOpenWhileJobicySaysItIs(t *testing.T) {
 	}
 }
 
-// paste adds one person's live link to a posting on this board, and takes the
-// person away when the test ends.
-func paste(t *testing.T, source, board string) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `
-		WITH person AS (INSERT INTO people (clerk_user_id) VALUES ('user_links') RETURNING id)
-		INSERT INTO pasted_links (person_id, source, board, external_id)
-		SELECT id, $1, $2, '1001' FROM person`, source, board); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		conn, err := pgx.Connect(ctx, testdb.URL())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close(ctx)
-		if _, err := conn.Exec(ctx, "DELETE FROM people WHERE clerk_user_id = 'user_links'"); err != nil {
-			t.Error(err)
-		}
-	})
-}
-
 func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
-	paste(t, "lever", "ferry") // a source the settings name no board on
+	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "lever", Board: "ferry"}) // a source the settings name no board on
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "ASHBY_BOARDS": "quillfeather",
@@ -263,7 +218,7 @@ func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
 }
 
 func TestExitsZeroWhenABoardOnlyALinkNamesFails(t *testing.T) {
-	paste(t, "greenhouse", "larkspur")
+	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "greenhouse", Board: "larkspur"})
 	var stderr bytes.Buffer
 	code := execute(context.Background(), environment(map[string]string{
 		"DATABASE_URL": testdb.URL(), "GREENHOUSE_BOARDS": "ottermere",
@@ -309,11 +264,7 @@ func TestExitsTwoWhenTheDatabaseCannotBeReached(t *testing.T) {
 
 func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	// A schema of its own stands in for each database.
 	cases := []struct{ name, schema, tables string }{
 		{"nobody migrated it", "unmigrated", ""},
@@ -328,6 +279,11 @@ func TestExitsTwoWhenTheDatabaseIsNotMigrated(t *testing.T) {
 			if _, err := conn.Exec(ctx, "CREATE SCHEMA "+c.schema+";"+c.tables); err != nil {
 				t.Fatal(err)
 			}
+			t.Cleanup(func() {
+				if _, err := conn.Exec(ctx, "DROP SCHEMA "+c.schema+" CASCADE"); err != nil {
+					t.Error(err)
+				}
+			})
 
 			var stderr bytes.Buffer
 			code := execute(ctx, environment(map[string]string{

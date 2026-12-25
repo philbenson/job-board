@@ -34,7 +34,7 @@ func main() {
 		getenv:        os.Getenv,
 		readParameter: fromParameterStore,
 		logs:          os.Stderr,
-		clients:       sources.Clients{},
+		clients:       sources.Public(),
 	}
 	lambda.Start(f.handle)
 }
@@ -82,7 +82,7 @@ func (f *function) handle(ctx context.Context) error {
 		}
 		return f.getenv(name)
 	}, f.logs, f.clients)
-	if err != nil && !errors.Is(err, fetch.ErrBoardFailed) {
+	if err != nil && !errors.Is(err, fetch.ErrRunFailed) {
 		return fmt.Errorf("%w; DATABASE_URL here is the value of the parameter %q", err, parameter)
 	}
 	return err

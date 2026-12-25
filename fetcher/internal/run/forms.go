@@ -74,7 +74,7 @@ func (r *Runner) forms(ctx context.Context, sources []Source) bool {
 
 	came := map[string]*sourceForms{}
 	for _, name := range names {
-		came[name] = &sourceForms{}
+		came[name] = &sourceForms{stopped: r.hadEnough(name)}
 	}
 	asked := 0
 	var next time.Time // when the next form may be asked for

@@ -164,6 +164,21 @@ aws ssm get-parameters --names /job-board/database-url /job-board/model-key-encr
   --query 'Parameters[].[Name,Type]' --output text
 ```
 
+Check also that the database takes the two limits the functions ask of it, which end a session whose function has gone and free the locks it held. This needs [uv](https://docs.astral.sh/uv/), and asks for the database's address once more, with the same ending:
+
+```sh
+read -rs VALUE && printf %s "$VALUE" | SSL_CERT_FILE="$(uv run --project ../backend python -m certifi)" \
+  uv run --project ../backend python -c '
+import sys, psycopg
+from job_board.functions.database import SILENCE
+with psycopg.connect(sys.stdin.read(), options=SILENCE) as connection:
+    for limit in ("idle_session_timeout", "idle_in_transaction_session_timeout"):
+        print(limit, *connection.execute(f"SHOW {limit}").fetchone())
+'; unset VALUE
+```
+
+It should print `15min` for the first and `1min` for the second. A `0` means that something between you and the database dropped the limit, so a function that is cut off could keep its lock for hours.
+
 ### 5. GitHub
 
 In the repository's settings, under **Environments**, create one named `aws`. Limit it to the `main` branch, and add yourself as a required reviewer if every deployment should wait for your approval. The approval comes before the deployment starts, so before it shows its plan. Whoever can deploy chooses the code that reads the two secrets, so guard that approval as you would the secrets.
@@ -290,6 +305,20 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 ```
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
+
+### A company's board that lists nothing
+
+No alarm rings when a board answers with no jobs at all. A company with nothing open answers that way, and so does one that has moved to another source and left its old board behind. The fetcher cannot tell the two apart. It closes the board's jobs, and the run succeeds. If the board lists them again, the next run reopens them.
+
+Its log has a warning for each such board. This shows those that had jobs to close in the last thirty days, which is as long as the log is kept:
+
+```sh
+aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
+  --filter-pattern '"outcome=empty" -"closed=0"' \
+  --query 'events[].message' --output text
+```
+
+For each board it names, look at the company's own page of jobs. If the company has moved, change the lists of boards in [step 5](#5-github) and deploy again.
 
 ### Emptying the dead-letter queue
 

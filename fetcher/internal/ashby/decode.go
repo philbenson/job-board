@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
@@ -82,8 +81,8 @@ func (j job) posting() (posting.Posting, string) {
 		return checked, "jobUrl"
 	}
 	if j.PublishedAt != nil {
-		published, err := time.Parse(time.RFC3339, *j.PublishedAt)
-		if err != nil {
+		published, ok := feed.Time(*j.PublishedAt)
+		if !ok {
 			return checked, "publishedAt"
 		}
 		checked.FirstPublishedAt = &published

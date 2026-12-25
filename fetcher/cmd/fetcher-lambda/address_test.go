@@ -62,11 +62,11 @@ func TestTheAddressSetsTimeoutsThatDropASessionWhoseClientHasGone(t *testing.T) 
 	}
 	defer conn.Close(ctx)
 	var idle, interval, count int
-	var silent string
+	var silent, silentInside string
 	err = conn.QueryRow(ctx, "SELECT current_setting('tcp_keepalives_idle')::int, "+
 		"current_setting('tcp_keepalives_interval')::int, current_setting('tcp_keepalives_count')::int, "+
-		"current_setting('idle_session_timeout')").
-		Scan(&idle, &interval, &count, &silent)
+		"current_setting('idle_session_timeout'), current_setting('idle_in_transaction_session_timeout')").
+		Scan(&idle, &interval, &count, &silent, &silentInside)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,8 @@ func TestTheAddressSetsTimeoutsThatDropASessionWhoseClientHasGone(t *testing.T) 
 	if idle == 0 || interval == 0 || count == 0 || idle+interval*count > 60 {
 		t.Errorf("idle %d, interval %d, count %d: a dead client is kept too long", idle, interval, count)
 	}
-	if silent != "15min" { // for a proxy that answers the probes for a client that has gone
-		t.Errorf("idle_session_timeout is %s, want 15min", silent)
+	// For a proxy that answers the probes for a client that has gone.
+	if silent != "15min" || silentInside != "1min" {
+		t.Errorf("a silent session ends after %s and one inside a transaction after %s, want 15min and 1min", silent, silentInside)
 	}
 }

@@ -62,7 +62,7 @@ The service sends people's words and keys to the model providers, through librar
 
 The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates.
 
-Scoring, the scheduled functions and the evaluation refuse the same ones. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
+Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
 ## Scoring by hand
 

@@ -2,6 +2,7 @@ package testdb
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net"
@@ -58,7 +59,7 @@ func TestCreatesADatabaseNamedAsTheBackendNamesItsOwn(t *testing.T) {
 	conn := adminConnection(t, server)
 	t.Cleanup(func() { _ = drop(ctx, server, name) })
 
-	if created, ok := createdAt(name); !ok || created.Format(timestampLayout) != now.UTC().Format(timestampLayout) {
+	if created, ok := createdAt(namePrefix, name); !ok || created.Format(timestampLayout) != now.UTC().Format(timestampLayout) {
 		t.Errorf("name %q does not carry its UTC creation time", name)
 	}
 	if !strings.HasPrefix(name, "job_board_test_") || len(name) != len("job_board_test_")+14+1+12 {
@@ -73,6 +74,12 @@ func TestCreatesADatabaseNamedAsTheBackendNamesItsOwn(t *testing.T) {
 	if got := existing(t, conn, []string{name}); len(got) != 0 {
 		t.Errorf("database %s was not dropped", name)
 	}
+}
+
+// sweptByThisTestAlone is a prefix no suite sweeps, so that one starting at the
+// same moment cannot drop what the test plants. It differs from run to run.
+func sweptByThisTestAlone() string {
+	return "job_board_sweep_" + strings.ToLower(rand.Text()[:8]) + "_"
 }
 
 // plant makes databases by name for a test, which drops whatever is left of them.
@@ -106,15 +113,16 @@ func TestDropsTestDatabasesOlderThanADayThatNothingIsConnectedTo(t *testing.T) {
 	server := testServer(t)
 	conn := adminConnection(t, server)
 	now := time.Now().UTC()
-	old := namePrefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout)
+	prefix := sweptByThisTestAlone()
+	old := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout)
 	stale, inUse := old+"_0123456789ab", old+"_0123456789ac"
-	recent := namePrefix + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
-	alike := []string{namePrefix + "0123456789ab", stale + "_kept"}
+	recent := prefix + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
+	alike := []string{prefix + "0123456789ab", stale + "_kept"}
 	planted := append([]string{stale, inUse, recent}, alike...)
 	plant(t, conn, planted...)
 	using := session(t, server, inUse)
 
-	if _, err := dropStale(ctx, conn, now); err != nil {
+	if _, err := dropStale(ctx, conn, prefix, now); err != nil {
 		t.Fatal(err)
 	}
 	want := append([]string{inUse, recent}, alike...)
@@ -149,7 +157,8 @@ func TestASessionThatConnectsAsItsOldDatabaseIsDroppedKeepsIt(t *testing.T) {
 	ctx := context.Background()
 	server := testServer(t)
 	now := time.Now().UTC()
-	stale := namePrefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ad"
+	prefix := sweptByThisTestAlone()
+	stale := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ad"
 	plant(t, adminConnection(t, server), stale)
 
 	config, err := pgx.ParseConfig(server)
@@ -164,7 +173,7 @@ func TestASessionThatConnectsAsItsOldDatabaseIsDroppedKeepsIt(t *testing.T) {
 	}
 	t.Cleanup(func() { conn.Close(ctx) })
 
-	dropped, err := dropStale(ctx, conn, now)
+	dropped, err := dropStale(ctx, conn, prefix, now)
 	if err != nil {
 		t.Fatalf("a drop that was refused failed the run: %v", err)
 	}

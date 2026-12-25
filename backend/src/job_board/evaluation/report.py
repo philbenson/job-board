@@ -44,8 +44,12 @@ def _table(rows: Sequence[Sequence[str]]) -> list[str]:
     ]
 
 
-def report(cases: Sequence[Case]) -> str:
-    """The table of ``cases``, at least one, then a line for each thing that went wrong in each."""
+def report(cases: Sequence[Case], unmarked: Sequence[str] = ()) -> str:
+    """The table of ``cases``, at least one, then a line for each thing that went wrong in each.
+
+    ``unmarked`` names the cases that ended with no marks. They have no row, so
+    without a line of their own a table of what is left would look complete.
+    """
     measures = list(cases[0].measures)
     rows = [["", "fields right", "guesses", "early guesses", *measures]]
     rows += [
@@ -71,6 +75,8 @@ def report(cases: Sequence[Case]) -> str:
         ]
     )
     lines = _table(rows)
+    if unmarked:
+        lines.append(f"no marks for {', '.join(unmarked)}: the overall line leaves them out")
     for case in cases:
         problems = [
             f"{outcome}: {', '.join(names)}"

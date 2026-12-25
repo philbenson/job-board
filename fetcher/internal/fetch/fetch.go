@@ -17,7 +17,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// ErrBoardFailed: the run started, and one of these went wrong:
+// ErrRunFailed: the run started, and one of these went wrong:
 //
 //   - a board of the settings was not fetched and stored;
 //   - the pasted links could not be read;
@@ -29,9 +29,12 @@ import (
 //
 // These are no failure: a linked board that gives no usable answer, the linked
 // boards past the most one run reads, a board left alone because its source was
-// asked too recently, and an application form left unread, whatever the source
-// answered and however the run ended. Any other error means no board was tried.
-var ErrBoardFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
+// asked too recently or said it was asked too much, and an application form left
+// unread, whatever the source answered and however the run ended. A board of the
+// settings that got that answer is itself one that was not fetched.
+//
+// Any other error means no board was tried.
+var ErrRunFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
 // Once reads the settings through getenv, then fetches every configured board
 // and every board only a pasted link names, once, with one line per board on
@@ -59,7 +62,7 @@ func Once(ctx context.Context, getenv func(string) string, logs io.Writer, clien
 
 	runner := &run.Runner{Store: db, Log: slog.New(slog.NewTextHandler(logs, nil))}
 	if !runner.Boards(ctx, clients.Configured(config)...) {
-		return ErrBoardFailed
+		return ErrRunFailed
 	}
 	return nil
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"strconv"
-	"time"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/posting"
@@ -61,14 +60,14 @@ func (j job) posting() (posting.Posting, string) {
 	if !feed.IsWebURL(checked.URL) {
 		return checked, "absolute_url"
 	}
-	updated, err := time.Parse(time.RFC3339, j.UpdatedAt)
-	if err != nil {
+	updated, ok := feed.Time(j.UpdatedAt)
+	if !ok {
 		return checked, "updated_at"
 	}
 	checked.SourceUpdatedAt = &updated
 	if j.FirstPublished != nil {
-		parsed, err := time.Parse(time.RFC3339, *j.FirstPublished)
-		if err != nil {
+		parsed, ok := feed.Time(*j.FirstPublished)
+		if !ok {
 			return checked, "first_published"
 		}
 		checked.FirstPublishedAt = &parsed
@@ -77,7 +76,7 @@ func (j job) posting() (posting.Posting, string) {
 		checked.CompanyName = feed.Line(*j.CompanyName)
 	}
 	if j.Location != nil {
-		checked.Location = feed.Line(j.Location.Name)
+		checked.Location = feed.PlacesInOneText(j.Location.Name)
 	}
 	if j.Content != nil {
 		// The feed escapes its HTML once; unescaping once gives the HTML itself,

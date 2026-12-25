@@ -2,12 +2,14 @@ package sources
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-
+	"github.com/philbenson/job-board/fetcher/internal/feed"
 	"github.com/philbenson/job-board/fetcher/internal/run"
 	"github.com/philbenson/job-board/fetcher/internal/settings"
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
@@ -37,11 +39,7 @@ var quoted = regexp.MustCompile(`'([^']+)'`)
 // removed. The other way round is allowed: no link can name Jobicy.
 func TestEverySourceALinkMayNameIsOneTheFetcherReads(t *testing.T) {
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, testdb.URL())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close(ctx)
+	conn := testdb.Connect(t)
 	var check string // as the server words it: CHECK ((source = ANY (ARRAY['greenhouse'::text, ...])))
 	if err := conn.QueryRow(ctx, `
 		SELECT pg_get_constraintdef(oid) FROM pg_constraint
@@ -57,6 +55,42 @@ func TestEverySourceALinkMayNameIsOneTheFetcherReads(t *testing.T) {
 	for _, name := range allowed {
 		if !slices.ContainsFunc(known, func(s run.Source) bool { return s.Name == name[1] }) {
 			t.Errorf("a link may name %q, which the fetcher does not read", name[1])
+		}
+	}
+}
+
+// A test that forgot an address would otherwise ask the source itself. The
+// context has already ended, so that nothing is asked even where the check is
+// missing, which then shows as the context's own error.
+func TestAClientGivenNoAddressRefusesBeforeItAsksAnyone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	refused := func(name string, err error) {
+		t.Helper()
+		if !errors.Is(err, feed.ErrRequest) || errors.Is(err, context.Canceled) {
+			t.Errorf("%s: error %v, want a refusal for want of an address", name, err)
+		}
+	}
+	for _, source := range (Clients{}).Configured(settings.Settings{JobicyPlaces: []string{"usa"}}) {
+		_, err := source.Feed.Fetch(ctx, "ottermere")
+		refused(source.Name, err)
+		if source.Forms != nil {
+			_, err := source.Forms.Form(ctx, "ottermere", "1001")
+			refused(source.Name+"'s forms", err)
+		}
+		if source.Status != nil {
+			_, err := source.Status.Statuses(ctx, []string{"4001"})
+			refused(source.Name+"'s statuses", err)
+		}
+	}
+}
+
+// Each client's address is read and never asked.
+func TestThePublicClientsAllHaveAnAddress(t *testing.T) {
+	clients := reflect.ValueOf(Public())
+	for i := range clients.NumField() {
+		if address := clients.Field(i).FieldByName("BaseURL").String(); !strings.HasPrefix(address, "https://") {
+			t.Errorf("%s would be asked at %q, want an address over https", clients.Type().Field(i).Name, address)
 		}
 	}
 }

@@ -58,7 +58,7 @@ func Decode(body []byte) ([]posting.Posting, error) {
 
 // posting is the check feed.Postings makes of each job: the id must have the
 // shape of one, the title not be empty, the hostedUrl be an absolute http or
-// https URL, and any createdAt be a time the table can hold.
+// https URL, and any createdAt be a time the backend can read back.
 //
 // createdAt is when the posting was made, which the API gives and no time of
 // publishing: a posting drafted long before it was published looks that much
@@ -84,7 +84,7 @@ func (j job) posting() (posting.Posting, string) {
 	}
 	if j.CreatedAt != nil {
 		created := time.UnixMilli(*j.CreatedAt).UTC()
-		if *j.CreatedAt <= 0 || created.Year() > 9999 {
+		if *j.CreatedAt <= 0 || !feed.IsReadable(created) {
 			return checked, "createdAt"
 		}
 		checked.FirstPublishedAt = &created
@@ -115,7 +115,7 @@ func (j job) pay() string {
 	if pay := feed.PayRange(j.SalaryRange.Min, j.SalaryRange.Max, j.SalaryRange.Currency, period); pay != "" {
 		return pay
 	}
-	words := []rune(strings.Join(strings.Fields(feed.WithoutNUL(j.SalaryDescriptionPlain)), " "))
+	words := []rune(feed.Line(j.SalaryDescriptionPlain))
 	return string(words[:min(len(words), maxPayWords)])
 }
 

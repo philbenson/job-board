@@ -32,6 +32,11 @@ def test_nothing_follows_the_table_when_every_field_is_right() -> None:
     assert report([ALL_RIGHT]).splitlines()[-1].startswith("overall  2 of 2 (100%)")
 
 
+def test_the_cases_with_no_marks_are_named_right_under_the_overall_line() -> None:
+    lines = report([ALL_RIGHT, MIXED], unmarked=["third", "fourth"]).splitlines()
+    assert lines[4:6] == ["no marks for third, fourth: the overall line leaves them out", ""]
+
+
 def test_a_share_is_cut_so_only_every_field_right_says_100_percent() -> None:
     outcomes: dict[str, Outcome] = {str(number): "right" for number in range(299)}
     outcomes["last"] = "missing"
