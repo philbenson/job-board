@@ -3,10 +3,15 @@
 Most of them make the check stricter. A title or a name on one must be in the person's own
 text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
 be left out.
-The words that may open a line make it looser, so a verb better known as the name of a tool
-or a company is not on that list as it stands: "Target", "Scale" and "Compose" are not on it,
-though "Targeted", "Scaled" and "Composed" are. One that is a name now and then, such as
-"Drive", is on it, and may open a line but not a part of a list (``may_open_a_part``).
+
+Three make it looser: the words that may open a line, the endings of a name, and the words that
+say a line is in English, since only a line in another language is held to its source's own
+words. Before you add to one of these, look for the made-up line that would pass with it.
+
+Of the verbs that may open a line, one better known as the name of a tool or a company is not
+listed as it stands: "Target", "Scale" and "Compose" are not, though "Targeted", "Scaled" and
+"Composed" are. One that is a name now and then, such as "Drive", is listed, and may open a
+line but not a part of a list (``may_open_a_part``).
 """
 
 import re
