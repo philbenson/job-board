@@ -93,7 +93,7 @@ export function DeleteMyDataPanel({
       <p>This deletes everything the service keeps of you:</p>
       <ul>
         <li>your profile, and the interview that filled it</li>
-        <li>your resume, and the text read from it</li>
+        <li>the text of your resume</li>
         <li>
           the service’s copy of your {provider?.name ?? 'model'} key, and the counts of what it was
           used for
