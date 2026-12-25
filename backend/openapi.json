@@ -1305,6 +1305,25 @@
               "title": "Losing"
             },
             "description": "How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed."
+          },
+          {
+            "name": "marked_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When the mark the person was shown was made, as the mark says it. One made since is then left as it is. Without it, whichever mark is there is taken back.",
+              "title": "Marked At"
+            },
+            "description": "When the mark the person was shown was made, as the mark says it. One made since is then left as it is. Without it, whichever mark is there is taken back."
           }
         ],
         "responses": {
@@ -1332,11 +1351,19 @@
             }
           },
           "409": {
-            "description": "More updates would go with the mark than the person was told of",
+            "description": "More updates would go with the mark than the person was told of, or it is not the mark named",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UndoRefused"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UndoRefused"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarkRefused"
+                    }
+                  ],
+                  "title": "Response 409 Take Mark Back Marks  Posting Id  Delete"
                 }
               }
             }

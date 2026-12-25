@@ -15,13 +15,14 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
+    MarkedSince,
     MarkKind,
     WouldLoseUpdates,
     mark_lead,
@@ -41,6 +42,13 @@ NO_SUCH_MARK = "no such mark"
 OTHER_MARK: dict[MarkKind, str] = {
     "applied": "You already marked this job as applied. Undo that first to pass on it.",
     "passed": "You already passed on this job. Undo that first to mark it as applied.",
+}
+
+NEWER_MARK: dict[MarkKind, str] = {
+    "applied": "This job has a newer mark than the one shown: you applied to it. Nothing was "
+    "undone. Reload the page to see it.",
+    "passed": "This job has a newer mark than the one shown: you passed on it. Nothing was "
+    "undone. Reload the page to see it.",
 }
 
 PostingId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
@@ -133,8 +141,9 @@ async def mark(
         **SIGN_IN_REQUIRED,
         404: {"model": Refused, "description": "No such mark"},
         409: {
-            "model": UndoRefused,
-            "description": "More updates would go with the mark than the person was told of",
+            "model": UndoRefused | MarkRefused,
+            "description": "More updates would go with the mark than the person was told of, or "
+            "it is not the mark named",
         },
     },
 )
@@ -150,10 +159,20 @@ async def take_mark_back(
             "is compared: one update swapped for another since is not noticed.",
         ),
     ] = 0,
+    marked_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="When the mark the person was shown was made, as the mark says it. One "
+            "made since is then left as it is. Without it, whichever mark is there is taken back."
+        ),
+    ] = None,
 ) -> Response:
     """Take back the person's mark on a posting, which is a lead again if it is still open."""
     try:
-        taken = await take_back(session, person.id, posting_id, losing)
+        taken = await take_back(session, person.id, posting_id, losing, marked_at)
+    except MarkedSince as since:
+        newer = MarkRefused(detail=NEWER_MARK[since.kind], marked=since.kind)
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=newer.model_dump())
     except WouldLoseUpdates as refusal:
         body = UndoRefused(detail=_would_lose(refusal.updates), updates=refusal.updates)
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())

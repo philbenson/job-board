@@ -27,8 +27,10 @@ export type MarkRefusedBody = MarkRoute['responses'][409]['content']['applicatio
 export type MarksPage = { items: Mark[]; total: number }
 
 /** The service's answer to an undo that would lose updates the person was not told of. */
-export type UndoRefusedBody =
-  paths['/marks/{posting_id}']['delete']['responses'][409]['content']['application/json']
+export type UndoRefusedBody = Extract<
+  paths['/marks/{posting_id}']['delete']['responses'][409]['content']['application/json'],
+  { updates: number }
+>
 
 export type MarkMade = { mark: Mark } | { refused: string } | 'unavailable'
 

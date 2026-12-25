@@ -3336,6 +3336,8 @@ export interface operations {
             query?: {
                 /** @description How many updates the person was told would go with it. Only the number is compared: one update swapped for another since is not noticed. */
                 losing?: number;
+                /** @description When the mark the person was shown was made, as the mark says it. One made since is then left as it is. Without it, whichever mark is there is taken back. */
+                marked_at?: string | null;
             };
             header?: never;
             path: {
@@ -3370,13 +3372,13 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description More updates would go with the mark than the person was told of */
+            /** @description More updates would go with the mark than the person was told of, or it is not the mark named */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoRefused"];
+                    "application/json": components["schemas"]["UndoRefused"] | components["schemas"]["MarkRefused"];
                 };
             };
             /** @description Validation Error */

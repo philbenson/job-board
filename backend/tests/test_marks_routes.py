@@ -29,8 +29,12 @@ async def mark(
     return await client.put(f"/marks/{posting}", json=body, headers=reader.headers)
 
 
-async def undo(client: httpx.AsyncClient, reader: Reader, posting: int) -> httpx.Response:
-    return await client.delete(f"/marks/{posting}", headers=reader.headers)
+async def undo(
+    client: httpx.AsyncClient, reader: Reader, posting: int, marked_at: str | None = None
+) -> httpx.Response:
+    """Take a mark back, as a page that says which one it shows when ``marked_at`` is given."""
+    named = {} if marked_at is None else {"marked_at": marked_at}
+    return await client.delete(f"/marks/{posting}", params=named, headers=reader.headers)
 
 
 async def marks(
@@ -407,6 +411,47 @@ async def test_a_body_that_does_not_fit_is_refused(planted: Planted, body: dict[
         assert await leads(client, reader) == [posting]
 
     assert refused.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("now", "says"),
+    [(APPLIED, "you applied to it"), (PASSED, "you passed on it")],
+)
+async def test_an_undo_that_names_an_earlier_mark_leaves_the_one_made_since(
+    planted: Planted, now: dict[str, Any], says: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        shown = (await mark(client, reader, posting, PASSED)).json()["marked_at"]
+        await undo(client, reader, posting)
+        gone = await undo(client, reader, posting, shown)
+        made = (await mark(client, reader, posting, now)).json()
+
+        refused = await undo(client, reader, posting, shown)
+        assert (await marks(client, reader, now["kind"]))["marks"] == [made]
+
+        assert (await undo(client, reader, posting, made["marked_at"])).status_code == 204
+        assert await leads(client, reader) == [posting]
+
+    assert (gone.status_code, gone.json()) == (404, {"detail": "no such mark"})
+    assert refused.status_code == 409
+    assert refused.json()["marked"] == now["kind"]
+    assert says in refused.json()["detail"]
+
+
+@pytest.mark.parametrize("marked_at", ["yesterday", "2026-12-24T10:00:00"])
+async def test_an_undo_that_names_no_moment_is_refused(planted: Planted, marked_at: str) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, posting, PASSED)
+        assert (await undo(client, reader, posting, marked_at)).status_code == 422
+        assert await leads(client, reader) == []
 
 
 @pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])
