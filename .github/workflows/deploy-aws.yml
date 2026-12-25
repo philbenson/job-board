@@ -83,7 +83,7 @@ jobs:
         run: |
           newest=$(curl --fail --silent --show-error --retry 3 \
             --header "Authorization: Bearer $GH_TOKEN" --header "Accept: application/vnd.github.sha" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/main")
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/heads/main")
           if [ "$newest" != "$GITHUB_SHA" ]; then
             echo "::error::This run holds $GITHUB_SHA, and main's newest commit is $newest. Start a new run from the Actions page instead of running this one again."
             exit 1
