@@ -29,10 +29,11 @@ variable "monthly_budget_dollars" {
   }
 }
 
+# It has no default. A copy whose owner forgot it would let the workflows of
+# another repository into their AWS account, and nothing would tell them.
 variable "github_subject_prefix" {
   type        = string
-  default     = "repo:philbenson@8495663/job-board@1447180778"
-  description = "How GitHub names the repository that may deploy, in the tokens it signs for a workflow. The numbers belong to the account and the repository for good, so a later repository of the same name is not trusted."
+  description = "How GitHub names the repository that may deploy, in the tokens it signs for a workflow. The numbers belong to the account and the repository for good, so a later repository of the same name is not trusted. infra/README.md, step 2, has the command that prints it."
 
   # Both forms GitHub uses are accepted: older repositories have no numbers.
   validation {

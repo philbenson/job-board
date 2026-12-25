@@ -28,14 +28,11 @@ const KILOBYTE = 1024
 const MEGABYTE = 1024 * 1024
 
 const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
-const NOT_SET_UP = 'Resume storage is not set up on this service yet'
-const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 
 type Loading =
   | { kind: 'loading' }
   | { kind: 'loaded'; resume: Resume | null }
-  | { kind: 'not set up' }
   | { kind: 'unavailable' }
 
 /** What the status line says, and whether a request is out. */
@@ -47,8 +44,9 @@ type Shown =
 
 /**
  * The signed-in person's resume: loads it once on mount, shows its size and
- * when it was uploaded, and uploads a chosen PDF or removes the one held.
- * Below a resume held, the text read from it, for the person to check.
+ * when it was uploaded, and uploads a chosen PDF or removes the one held. The
+ * service reads the file once and keeps its text alone, which is said before the
+ * person chooses. Below a resume held, the text read from it, for the person to check.
  * `onChange` hears of each upload, removal and saved text, which can change
  * what the interview is missing.
  *
@@ -68,6 +66,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const held = shown.kind === 'uploading' || shown.kind === 'removing'
   const headingId = useId()
   const chooserId = useId()
+  const keptId = useId()
+  const copiesId = useId()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,13 +84,11 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       if (read === 'aborted') {
         return
       }
-      if (read === 'not set up') {
-        setLoading({ kind: 'not set up' })
-      } else if (read === 'unavailable' || read === 'storage down') {
-        setLoading({ kind: 'unavailable' })
-      } else {
-        setLoading({ kind: 'loaded', resume: read.resume })
-      }
+      setLoading(
+        read === 'unavailable'
+          ? { kind: 'unavailable' }
+          : { kind: 'loaded', resume: read.resume },
+      )
     })
     return () => {
       controller.abort()
@@ -155,7 +153,11 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     if (typeof uploaded === 'string') {
-      say(failure(uploaded, 'Could not upload your resume'))
+      say(uploaded === 'busy' ? READING_BUSY : 'Could not upload your resume')
+      return
+    }
+    if (uploaded.kind === 'refused') {
+      say(uploaded.message)
       return
     }
     setLoading({ kind: 'loaded', resume: uploaded.resume })
@@ -184,7 +186,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     if (removal !== 'removed') {
-      say(failure(removal, 'Could not remove your resume'))
+      say('Could not remove your resume')
       return
     }
     setLoading({ kind: 'loaded', resume: null })
@@ -201,7 +203,6 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       <h2 id={headingId}>Resume</h2>
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
       {loading.kind === 'unavailable' && <p role="alert">{NOT_LOADED}</p>}
-      {loading.kind === 'not set up' && <p>{NOT_SET_UP}</p>}
       {loading.kind === 'loaded' && (
         <>
           <p>
@@ -209,12 +210,14 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               ? 'No resume yet'
               : `${sizeOf(loading.resume.sizeBytes)}, uploaded ${timeOf(loading.resume.uploadedAt)}`}
           </p>
+          <p id={keptId}>The service keeps the text of your resume, not the file.</p>
           <label htmlFor={chooserId}>Choose a PDF</label>{' '}
           <input
             id={chooserId}
             ref={chooser}
             type="file"
             accept="application/pdf,.pdf"
+            aria-describedby={keptId}
             aria-disabled={held}
             onChange={(event) => {
               // aria-disabled does not stop a file input opening, so a choice
@@ -241,6 +244,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               {' '}
               <button
                 type="button"
+                aria-describedby={copiesId}
                 aria-disabled={held}
                 onClick={() => {
                   void remove()
@@ -248,6 +252,10 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               >
                 Remove <span className="visually-hidden">resume</span>
               </button>
+              <p id={copiesId}>
+                Removing or replacing it leaves any copy in your interview, briefs and tailored
+                resumes until you delete those, and what your profile took from it.
+              </p>
             </>
           )}
           {/* The status line stays on the page while the panel shows, and
@@ -273,22 +281,6 @@ function statusLine(shown: Shown): string {
       return 'Removing your resume…'
     case 'said':
       return shown.message
-  }
-}
-
-function failure(
-  outcome: 'not set up' | 'storage down' | 'busy' | 'unavailable',
-  otherwise: string,
-): string {
-  switch (outcome) {
-    case 'not set up':
-      return NOT_SET_UP
-    case 'storage down':
-      return STORAGE_DOWN
-    case 'busy':
-      return READING_BUSY
-    case 'unavailable':
-      return otherwise
   }
 }
 

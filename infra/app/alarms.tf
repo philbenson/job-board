@@ -3,18 +3,30 @@
 # A run that raised an error or ran out of time.
 resource "aws_cloudwatch_metric_alarm" "errors" {
   for_each = {
-    fetcher  = aws_lambda_function.fetcher.function_name
-    dispatch = aws_lambda_function.dispatch.function_name
-    scoring  = aws_lambda_function.scoring.function_name
+    # One of the settings' boards that fails is enough to fail the run, and it does
+    # so every day until it is taken out. So the email has to say that it looks the
+    # same whatever else went wrong.
+    fetcher = {
+      function = aws_lambda_function.fetcher.function_name
+      happened = "The fetcher function failed. One board that could not be read is enough, and a run that read none sends this same email, so look at the errors in its log group each time."
+    }
+    dispatch = {
+      function = aws_lambda_function.dispatch.function_name
+      happened = "The dispatch function failed. Its log group says why."
+    }
+    scoring = {
+      function = aws_lambda_function.scoring.function_name
+      happened = "The scoring function failed. Its log group says why."
+    }
   }
 
-  alarm_name        = "${each.value}-errors"
-  alarm_description = "The ${each.key} function failed. Its log group says why."
+  alarm_name        = "${each.value.function}-errors"
+  alarm_description = each.value.happened
   alarm_actions     = [local.alarm_topic]
 
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
-  dimensions          = { FunctionName = each.value }
+  dimensions          = { FunctionName = each.value.function }
   statistic           = "Sum"
   evaluation_periods  = 1
   comparison_operator = "GreaterThanThreshold"

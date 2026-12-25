@@ -8,7 +8,6 @@ module's own database.
 
 import base64
 import json
-import secrets
 import threading
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
@@ -131,10 +130,9 @@ def someone(database_url: str) -> Iterator[Someone]:
     )
     run(
         database_url,
-        "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text, text_checked_at)"
-        " VALUES (:person, :key, 9, 'found', 'Ran a platform.', now())",
+        "INSERT INTO resumes (person_id, size_bytes, text_state, text, text_checked_at)"
+        " VALUES (:person, 9, 'found', 'Ran a platform.', now())",
         person=person,
-        key=f"resumes/{secrets.token_hex(8)}.pdf",
     )
     run(
         database_url,

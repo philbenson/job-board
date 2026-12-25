@@ -32,7 +32,7 @@ variable "fetcher_package" {
 # refuses stops every source from being read. So each list is held to the fetcher's
 # own rule before it is deployed. Only a name given twice is left for it to refuse.
 locals {
-  listed_name = "[a-z0-9][a-z0-9_-]{0,99}" # namePattern in fetcher/internal/settings/settings.go: change both
+  listed_name = "[a-z0-9][a-z0-9_-]{0,99}" # namePattern in fetcher/internal/settings/settings.go: a test compares them
   name_list   = "^(${local.listed_name}(,${local.listed_name})*)?$"
 }
 
@@ -83,7 +83,7 @@ variable "jobicy_geo" {
 variable "schedule_time_zone" {
   type        = string
   default     = "UTC"
-  description = "The time zone the schedules' hours are read in, such as America/New_York."
+  description = "The time zone the fetcher's hour is read in, such as America/New_York. Dispatch always runs in UTC."
 
   validation {
     condition     = var.schedule_time_zone != ""

@@ -27,6 +27,7 @@ Database, from the repository root: `docker compose up -d --wait db` (PostgreSQL
 - `uv run uvicorn job_board.app:create_app --factory --reload` serves on port 8000
 - `uv run python -m job_board.openapi_description` rewrites `openapi.json`; a test fails while it is out of date
 - `uv run python -m job_board.scoring` rates postings once, on each person's own key, so it costs them money
+- `uv run python -m job_board.deletion --person <number or sign-in id>` deletes everything kept of one person, without asking first
 - `uv run python -m job_board.evaluation` and `uv run python -m job_board.evaluation ratings` cost money too: read [measuring](docs/measuring.md) before running either. A file of a real person's postings is refused inside any copy of this repository
 - `docker buildx build --platform linux/arm64 --provenance=false -f functions.Dockerfile -t job-board-functions .` builds the scheduled functions' image
 
@@ -66,7 +67,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 - Small modules, each with one job.
 - Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
-- Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`, the resume tests a local S3 server. Front end tests mock `@clerk/react` and `fetch`.
+- Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`. Front end tests mock `@clerk/react` and `fetch`.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Commit under the repository's configured identity; never pass `--author`.
 - Comments explain the code, by the rules in [Writing a comment](docs/changing-the-code.md#writing-a-comment), and commit messages say what changed; neither refers to documents outside this repository.
@@ -81,7 +82,7 @@ Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-pack
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
 - **A brief's fits** rest on words of the resume or of the profile's skills. A new section of the profile stays out until `skill_lines` in `briefs/copied_words.py` and the instructions in `briefs/prompt.py` name it.
 - **The interview's turns** run after the route has answered: tests wait with `ModelRuns.settle()`. A new version of the LangGraph saver needs its migration first.
-- **The resume store** is read from the five `S3_` settings alone, never `AWS_` variables or `~/.aws`. The child process that reads a PDF starts with an empty environment.
+- **A resume's file** is read once and never kept. The child process that reads it starts with an empty environment.
 - **The ratings' evaluation** sends what the service's own functions make, never a copy, turns tracing off around its calls, and has no LangSmith path. The evaluation's marking, report, data set and experiment modules know nothing of interviews, so that another part can be measured with them.
 
 When you add one of these, read its section before you start. Some of the places have no test behind them.
@@ -90,7 +91,7 @@ When you add one of these, read its section before you start. Some of the places
 | --- | --- | --- |
 | a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
 | a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
-| a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
+| a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion/removal.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. The new thing is named in the list in `DeleteMyDataPanel.tsx` and in the table of `docs/personal-data.md`. |
 | a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
 | a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |
@@ -125,9 +126,9 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 ## Rules of the image and the deployment
 
 - `.dockerignore` lets in only the files it names, so a new file the build needs is added there.
-- The list of what the image is made of is in `.github/workflows/image.yml` and in `render.yaml`'s `buildFilter`: change both.
+- The list of what the image is made of is in `.dockerignore`, `.github/workflows/image.yml` and `render.yaml`'s `buildFilter`: change all three. `backend/tests/test_what_is_deployed.py` compares them.
 - `maxShutdownDelaySeconds` in `render.yaml` stays above the 30 seconds that requests get at shutdown and the 20 more that the runs that ask a model get.
 - `.github/workflows/main.yml` calls the workflows that must pass before a deploy, on every push to `main`; on other branches each runs by its own path filter. A new one whose failure must stop a deploy is added there.
-- The base images in `Dockerfile` are pinned by digest, Python's twice; `docker buildx imagetools inspect <image>:<tag>` prints the current one.
+- The base images in `Dockerfile` and `backend/functions.Dockerfile` are pinned by digest. [Updating the base images](docs/deploying.md#updating-the-base-images) says how to look for newer ones and what to change.
 - A new kind of resource in `infra/app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second.
 - The two roots of `infra/` repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them.

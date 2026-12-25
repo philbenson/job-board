@@ -6,7 +6,7 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from job_board.providers.anthropic import ANTHROPIC
-from job_board.settings import LOOPBACK_HOSTS, DatabaseSettings, origin
+from job_board.settings import DatabaseSettings, origin
 
 MEASURED = ANTHROPIC  # the provider the command measures, whose key AnthropicSettings reads
 LANGSMITH_API = "https://api.smith.langchain.com"
@@ -14,6 +14,9 @@ LANGSMITH_ENDPOINT_REFUSAL = (
     "LANGSMITH_ENDPOINT must be the https origin of a LangSmith API, such as "
     "https://eu.api.smith.langchain.com, with no path; http only to 127.0.0.1, ::1 or localhost"
 )
+# Plain http would send the key in the clear; on this machine it reaches only a
+# local server, which the tests run.
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
 def _given(value: SecretStr) -> SecretStr:

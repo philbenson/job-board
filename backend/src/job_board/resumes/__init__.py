@@ -1,1 +1,1 @@
-"""A person's resume: one PDF, kept in an S3-compatible bucket, described by a row."""
+"""A person's resume: the text of one PDF, read as it is uploaded, and their check of it."""

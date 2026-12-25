@@ -15,20 +15,23 @@ services:
     # client, and 250 MB with OpenAI's and Google's loaded too, which it then keeps.
     # Reading a resume, a file made to be as costly as one can be, took it from there
     # to 427 MB, or to 478 with what its two processes share counted in each. One
-    # resume is read at a time, by a process with a limit of its own
+    # resume is read at a time, by a process with a limit of its own, while two more
+    # files of at most 5 MB may be arriving or waiting
     # (backend/src/job_board/resumes/text_reading.py).
     plan: 0.5c-512mb
     # In Virginia, as the database must be for the two to talk privately, and
     # near Amazon's us-east-1. Neither can be moved once it is made.
     region: virginia
     # A deploy waits for the checks that ran on its commit, and only those. So on
-    # main the backend's, the front end's and the image's run on every commit, whatever
-    # it changed (.github/workflows/main.yml): one that still carries an earlier
-    # commit's fault fails too.
+    # main the backend's, the fetcher's, the front end's and the image's run on every
+    # commit, whatever it changed (.github/workflows/main.yml): one that still carries
+    # an earlier commit's fault fails too.
     autoDeployTrigger: checksPass
     # Only a commit that changes what the image is made of is deployed, since a deploy
-    # restarts the service. The same list is in .github/workflows/image.yml. A change
-    # to this file needs no line here: Render always acts on it.
+    # restarts the service. These are what .dockerignore lets in, and the two files that
+    # shape the image. The same list is in .github/workflows/image.yml, and
+    # backend/tests/test_what_is_deployed.py compares the three. A change to this file
+    # needs no line here: Render always acts on it.
     buildFilter:
       paths:
         - Dockerfile
@@ -39,7 +42,15 @@ services:
         - backend/pyproject.toml
         - backend/src/**
         - backend/uv.lock
-        - frontend/**
+        - frontend/index.html
+        - frontend/package.json
+        - frontend/package-lock.json
+        - frontend/public/**
+        - frontend/src/**
+        - frontend/tsconfig.app.json
+        - frontend/tsconfig.json
+        - frontend/tsconfig.node.json
+        - frontend/vite.config.ts
     # Runs in the new image while the old version still serves. A migration that
     # fails stops the deploy, and the old version stays up. One that succeeds is
     # under the old version at once, so it must suit both: add first, and remove in
@@ -80,18 +91,6 @@ services:
       # writes base64 in the alphabet the service refuses, and a key nobody holds
       # a copy of is lost with the service.
       - key: MODEL_KEY_ENCRYPTION_KEY
-        sync: false
-
-      # Where resumes are kept: all five, or none to run without uploads.
-      - key: S3_ENDPOINT_URL
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
         sync: false
 
 databases:

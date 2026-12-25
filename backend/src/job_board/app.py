@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from job_board import deletion, health, lead_weights, leads, me, profiles, standing, stars
+from job_board import health, lead_weights, leads, me, profiles, standing, stars
 from job_board.body_limit import BodyLimit
 from job_board.briefs import routes as brief_routes
 from job_board.database import make_engine, make_sessionmaker
+from job_board.deletion import routes as deletion_routes
 from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
@@ -23,10 +24,10 @@ from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs import ModelRuns
+from job_board.process_memory import close_own_memory
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
-from job_board.resumes.store import open_store
 from job_board.resumes.text_reading import ResumeTextReader
 from job_board.search_turns import SearchTurns
 from job_board.settings import Settings
@@ -45,8 +46,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     ``uvicorn job_board.app:create_app --factory`` calls it. The database
     engine and its session maker live exactly as long as the application:
     created at startup, disposed of at shutdown. So do the interview saver's
-    pool and the graph compiled over it, and the resume store's client, when
-    the settings name a store. Shutdown first ends the runs in flight
+    pool and the graph compiled over it. Shutdown first ends the runs in flight
     that ask a model, which still write what they have and how they ended.
 
     ``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
@@ -66,11 +66,10 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        close_own_memory()  # before any program is started beside it
         engine = make_engine(resolved.database_url.get_secret_value())
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
-        store = open_store(resolved.resume_storage())
-        app.state.resume_store = store
         pool = saver_pool(resolved.database_url.get_secret_value())
         await pool.open()
         saver = interview_saver(pool)
@@ -82,8 +81,6 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
             runs: ModelRuns = app.state.model_runs
             await runs.stop()
             await pool.close()
-            if store is not None:
-                store.close()
             await asyncio.gather(*app.state.health_probes, return_exceptions=True)
             await engine.dispose()
 
@@ -106,7 +103,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     answer_late_writes(app)
     log_unreadable_documents_without_their_words(app)
     app.include_router(brief_routes.router)
-    app.include_router(deletion.router)
+    app.include_router(deletion_routes.router)
     app.include_router(filter_routes.router)
     app.include_router(health.router)
     app.include_router(interview_routes.router)

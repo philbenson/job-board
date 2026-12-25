@@ -20,8 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.models import Person, ResumeRow
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.resumes.routes import STORAGE_ANSWERS, resume_store
-from job_board.resumes.store import ResumeStore
 from job_board.resumes.text_rules import ReadState, checked_resume_text
 
 NO_RESUME = "No resume uploaded"
@@ -80,11 +78,10 @@ def no_resume() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_RESUME)
 
 
-@router.get("/resume/text", responses={**SIGN_IN_REQUIRED, **NO_RESUME_ANSWER, **STORAGE_ANSWERS})
+@router.get("/resume/text", responses={**SIGN_IN_REQUIRED, **NO_RESUME_ANSWER})
 async def read_resume_text(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    _store: Annotated[ResumeStore, Depends(resume_store)],
 ) -> ResumeText:
     row = await session.scalar(select(ResumeRow).where(ResumeRow.person_id == person.id))
     if row is None:
@@ -104,14 +101,12 @@ async def read_resume_text(
             "model": TextRefused,
             "description": "The text breaks one of its rules, or the body is of another shape",
         },
-        **STORAGE_ANSWERS,
     },
 )
 async def save_resume_text(
     body: CheckedText,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    _store: Annotated[ResumeStore, Depends(resume_store)],
 ) -> ResumeText:
     """Saves the person's checked text over what the reading gave, keeping the reading's state.
 

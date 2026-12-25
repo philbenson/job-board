@@ -82,7 +82,7 @@ The pages and AWS's published price lists were read on 18 December 2026. Prices 
 
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. For a copy of your own you also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 3. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. You also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 2. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
@@ -102,13 +102,20 @@ If Terraform later says it finds no credentials, hand it the same ones: `eval "$
 
 ### 2. The budget, before anything that could cost money
 
-Put your own address in a file that git ignores, then create the budget alone:
+First ask GitHub how it names the repository that will deploy, with your own account's name and the repository's in place of `OWNER/REPOSITORY`:
+
+```sh
+gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
+It prints one line that starts with `repo:`. AWS will let that repository deploy, and no other. Put the line in a file that git ignores, together with your own email address, then create the budget alone:
 
 ```sh
 cd bootstrap
 cat > terraform.tfvars <<'END'
-aws_region  = "us-east-1"
-alarm_email = "owner@example.com"
+aws_region            = "us-east-1"
+alarm_email           = "owner@example.com"
+github_subject_prefix = "repo:OWNER@NUMBER/REPOSITORY@NUMBER"
 END
 terraform init
 terraform apply -target=aws_budgets_budget.monthly
@@ -120,24 +127,19 @@ A budget is a smoke alarm and not a fuse. AWS works the spending out up to three
 
 ### 3. The rest of bootstrap
 
-If this is your own copy of the repository, the role has to trust yours instead. Ask GitHub how it names your repository, and add its `sub_claim_prefix` to `terraform.tfvars` as `github_subject_prefix`:
-
-```sh
-gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub
-```
-
-Then create everything else, and keep a copy of what Terraform knows:
+Create everything else, and keep a copy of what Terraform knows and of what you told it:
 
 ```sh
 terraform apply
 aws s3 cp terraform.tfstate "s3://$(terraform output -raw state_bucket)/bootstrap/terraform.tfstate"
+aws s3 cp terraform.tfvars "s3://$(terraform output -raw state_bucket)/bootstrap/terraform.tfvars"
 terraform output
 cd ..
 ```
 
 **Follow the link in the email AWS sends you.** No alarm reaches you until you do.
 
-`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy that file again after each later change here. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
+`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
 
 ### 4. The two secrets
 
@@ -192,7 +194,7 @@ Then, under **Secrets and variables**, **Actions**, **Variables**, set these for
 | `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
 | `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces, each in lower-case letters, digits, `_` and `-`. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
 | `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
-| `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. |
+| `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. Dispatch stays in UTC and starts every fifteen minutes. |
 
 These are not secrets. In a public repository they can be read in the workflow's log, and so can each deployment's plan. The account's number is part of the first and the third; AWS does not count it as a secret.
 
@@ -218,7 +220,7 @@ Two emails come soon after the first deployment, saying that the fetcher and dis
 
 Merge it to `main`, and wait for the web service before you run the workflow again. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
 
-1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **fetcher**, **infrastructure**, **blueprint** and **public check** has finished and passed.
+1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **infrastructure**, **blueprint** and **public check** has finished and passed. The run named **main** holds the backend's, the web app's, the image's and the fetcher's checks.
 2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
 
    ```sh
@@ -233,11 +235,25 @@ A change that removes or renames a column, changes its type or makes it required
 
 Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
 
-Nothing here deploys by itself. Running the workflow twice on one commit is safe. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
+Nothing here deploys by itself. Running the workflow twice on `main`'s newest commit is safe. It refuses any older one: running an old run again would put the functions back to that run's code. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
 
 A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
 
 If a run was killed halfway, the next one may say the state is locked. Make sure no other run is going, then use the number it prints: `terraform force-unlock NUMBER` in `app/`, after the `terraform init` shown under *Taking it all down*.
+
+## Looking for security holes in the functions' image
+
+AWS scans each image once, when it is pushed, and tells nobody what it found. It does not look again by itself, so a hole made public later is found only if you ask. Do that once a month, when you [look for newer base images](../docs/deploying.md#updating-the-base-images). This scans the image in use again and lists what it found:
+
+```sh
+IMAGE=$(aws lambda get-function --function-name job-board-scoring --query Code.ImageUri --output text)
+aws ecr start-image-scan --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}"
+aws ecr wait image-scan-complete --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}"
+aws ecr describe-image-scan-findings --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}" \
+  --query 'imageScanFindings.findings[].[severity,name,uri]' --output text
+```
+
+AWS scans an image at most once in 24 hours. If it refuses the second command for that reason, the last one shows the result of the scan before. No output from the last command means that nothing was found. The scan covers the packages of the system and not Python's libraries. A newer base image is what mends most of what it finds.
 
 ## Changing a secret
 
@@ -286,7 +302,7 @@ Terraform does not see what was added beside its own work, such as a second poli
 
 | The alarm's name | What happened | Where to look |
 |---|---|---|
-| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. | That function's log |
+| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
 | `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
 | `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
@@ -305,6 +321,19 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 ```
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
+
+### When the fetcher fails
+
+One board from your lists that cannot be read fails the whole run, though every other board was still read. A company that has closed its board does this every day, and each day's email is the same as the last. It would also be the same if the database had refused everything. So do not assume that today's email has yesterday's cause. List each error of the last day:
+
+```sh
+aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
+  --start-time "$(( ($(date +%s) - 86400) * 1000 ))" \
+  --filter-pattern '?"level=ERROR" ?"failure=locked" ?"errorMessage" ?"Task timed out"' \
+  --query 'events[].message' --output text
+```
+
+A line that names a `board` is about that board alone, unless its `failure` is about the database. If the same board fails for some days, look at the company's own page of jobs. Then take the board out of its list in [step 5](#5-github), or put the right name there, and [deploy again](#deploying-a-change), so that the next email means something new.
 
 ### A company's board that lists nothing
 
@@ -347,9 +376,36 @@ aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --q
 
 Left alone, a message is deleted fourteen days after it was first queued.
 
-## Taking it all down
+## On another machine
 
-To stop it for a while, switch off the two schedules in the AWS console, under **EventBridge**, **Schedules**. The silence alarms then ring, as they should, and the next deployment switches the schedules on again.
+`bootstrap` works only where its two files are: `terraform.tfstate`, which lists what exists, and `terraform.tfvars`, which holds your answers. If you change machine or lose the folder, bring back the copies that step 3 made. [Sign in](#1-sign-in), then, from this folder:
+
+```sh
+cd bootstrap
+bucket="job-board-terraform-state-$(aws sts get-caller-identity --query Account --output text)"
+aws s3 cp "s3://$bucket/bootstrap/terraform.tfstate" .
+aws s3 cp "s3://$bucket/bootstrap/terraform.tfvars" .
+terraform init
+terraform plan
+```
+
+The plan must say that nothing changes. If it wants to create everything, the first file is missing, so do not apply it. If it wants to change who may deploy, the budget or an address, compare `terraform.tfvars` with [step 2](#2-the-budget-before-anything-that-could-cost-money).
+
+## Stopping it for a while
+
+Switch off the two schedules in the AWS console, under **EventBridge**, **Schedules**. Scoring goes on with the people already queued until you have its function leave the queue alone too:
+
+```sh
+QUEUE_READER=$(aws lambda list-event-source-mappings --function-name job-board-scoring \
+  --query 'EventSourceMappings[0].UUID' --output text)
+aws lambda update-event-source-mapping --uuid "$QUEUE_READER" --no-enabled --query State --output text
+```
+
+A run under way can last fifteen minutes more. The silence alarms then ring, as they should.
+
+To start it again, run the last command with `--enabled` in place of `--no-enabled`, and switch the schedules on. The next deployment does both too, so deploy nothing while it has to stay stopped.
+
+## Taking it all down
 
 To remove it for good, work backwards, from this folder:
 
@@ -381,7 +437,7 @@ That removes the budget too. The last days' spending can still arrive on the bil
 
 ## Working on these files
 
-No AWS account is needed. The tests put a stand-in in place of AWS, and `infrastructure.yml` runs the same checks on every push that touches this folder. From `infra/`:
+No AWS account is needed. The tests put a stand-in in place of AWS, and `infrastructure.yml` runs the same checks on every push that touches this folder, or one of the files outside it that the tests read. From `infra/`:
 
 ```sh
 terraform fmt -check -recursive

@@ -1,9 +1,11 @@
 name: main
 
-# Runs the checks of everything the deployed service is made of on every push to
+# Runs the checks of everything a deploy of the service changes on every push to
 # main, whatever the push changed. The host deploys a commit on that commit's own
-# checks, so one that skipped the tests would ship what an earlier one broke. On
-# any other branch each of the three runs by itself, when its own files change.
+# checks, so one that skipped the tests would ship what an earlier one broke. The
+# fetcher is no part of the service, but it writes to the database that the deploy
+# migrates, and only its tests run its SQL on the new tables. On any other branch
+# each of these runs by itself, when its own files change.
 
 on:
   push:
@@ -19,6 +21,8 @@ permissions:
 jobs:
   backend:
     uses: ./.github/workflows/backend.yml
+  fetcher:
+    uses: ./.github/workflows/fetcher.yml
   frontend:
     uses: ./.github/workflows/frontend.yml
   image:

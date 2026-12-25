@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
-from local_s3 import LocalBucket
 from resume_service import (
     A_PDF,
     A_PDF_TEXT,
@@ -13,7 +12,6 @@ from resume_service import (
     pdf_headers,
     run,
     service_for,
-    storage_settings,
 )
 from settings_for_tests import make_settings
 
@@ -22,7 +20,6 @@ from job_board.logging_setup import LOGGER_NAME
 
 NO_RESUME = {"detail": "No resume uploaded"}
 REPLACED = {"detail": "Your resume was replaced since this text was read"}
-NOT_SET_UP = {"detail": "Resume storage is not set up"}
 CHECKED = "Avery Example\nStaff Engineer, Example Widgets\n\nLed the move to small services."
 
 
@@ -41,11 +38,8 @@ def someone_else(migrated_database_url: str) -> Iterator[Someone]:
 
 
 @pytest.fixture
-async def service(
-    migrated_database_url: str, local_s3: str, s3_bucket: LocalBucket
-) -> AsyncIterator[Service]:
-    settings = storage_settings(local_s3, s3_bucket.name)
-    async with service_for(migrated_database_url, **settings) as running:
+async def service(migrated_database_url: str) -> AsyncIterator[Service]:
+    async with service_for(migrated_database_url) as running:
         yield running
 
 
@@ -128,9 +122,8 @@ async def test_a_resume_from_before_the_reading_reads_with_no_state_and_takes_a_
     await service.client.get("/resume", headers=someone.headers)  # adds the person
     run(
         someone.database_url,
-        "INSERT INTO resumes (person_id, object_key, size_bytes) VALUES (:person, :key, 9)",
+        "INSERT INTO resumes (person_id, size_bytes) VALUES (:person, 9)",
         person=someone.person_id(),
-        key=someone.key(),
     )
 
     read = await service.client.get("/resume/text", headers=someone.headers)
@@ -285,13 +278,7 @@ async def test_the_text_is_in_no_log_line_across_an_upload_and_a_save(
         await save(service, someone, {"text": CHECKED, "uploaded_at": read["uploaded_at"]})
         await save(service, someone, {"text": "x" * 15_001, "uploaded_at": read["uploaded_at"]})
 
-    # The store's client logs the request it sends at debug, the file with it;
-    # the service never writes those lines, so only its own and louder ones count.
-    shown = [
-        record.getMessage()
-        for record in caplog.records
-        if record.levelno >= logging.INFO or record.name.startswith("job_board")
-    ]
+    shown = [record.getMessage() for record in caplog.records]
     lines = [line for line in [*A_PDF_TEXT.splitlines(), *CHECKED.splitlines()] if line]
     for line in [*lines, "x" * 100]:
         assert not any(line in message for message in shown), line
@@ -306,27 +293,12 @@ async def test_both_routes_need_a_signed_in_person(method: str, service: Service
     assert response.status_code == 401
 
 
-@pytest.mark.parametrize("method", ["GET", "PUT"])
-async def test_both_routes_answer_503_without_resume_storage(
-    method: str, migrated_database_url: str, someone: Someone
-) -> None:
-    async with service_for(migrated_database_url) as service:
-        response = await service.client.request(
-            method,
-            "/resume/text",
-            headers=someone.headers,
-            json={"text": CHECKED, "uploaded_at": "2026-11-07T15:04:05Z"},
-        )
-
-    assert (response.status_code, response.json()) == (503, NOT_SET_UP)
-
-
 def test_the_description_declares_each_answer() -> None:
     paths = create_app(make_settings()).openapi()["paths"]
 
     read, saved = paths["/resume/text"]["get"], paths["/resume/text"]["put"]
 
-    assert set(read["responses"]) == {"200", "401", "404", "503"}
-    assert set(saved["responses"]) == {"200", "401", "404", "409", "422", "503"}
+    assert set(read["responses"]) == {"200", "401", "404"}
+    assert set(saved["responses"]) == {"200", "401", "404", "409", "422"}
     problem = saved["responses"]["422"]["content"]["application/json"]["schema"]
     assert problem == {"$ref": "#/components/schemas/TextRefused"}

@@ -4,7 +4,6 @@ import {
   removeResume,
   uploadResume,
   type ResumeBody,
-  type StorageRefusalBody,
   type UploadedBody,
   type UploadRefusalBody,
 } from './resume.ts'
@@ -21,20 +20,17 @@ const RECORDED = {
   resume: { size_bytes: 2064, uploaded_at: UPLOADED_AT },
 } satisfies UploadedBody
 const RECORDED_NONE = { resume: null } satisfies UploadedBody
-const NOT_SET_UP = {
-  detail: 'Resume storage is not set up',
-} satisfies StorageRefusalBody
-const DID_NOT_ANSWER = {
-  detail: 'Resume storage did not answer; try again later',
-} satisfies StorageRefusalBody
 const READING_BUSY = {
   detail: 'Resume reading is busy; try again in a minute',
+} satisfies UploadRefusalBody
+const DATA_DELETED = {
+  detail: 'Your data was deleted while this was on its way, so nothing was saved',
 } satisfies UploadRefusalBody
 
 const A_PDF = new Blob(['%PDF-1.7\n%%EOF\n'], { type: 'application/pdf' })
 
 // A body the contract allows, typed so it changes when the backend's does.
-function answer(status: number, body: ResumeBody | UploadedBody | StorageRefusalBody): Response {
+function answer(status: number, body: ResumeBody | UploadedBody | UploadRefusalBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
@@ -76,13 +72,11 @@ afterEach(() => {
 })
 
 // The answers that every function here reads alike, whichever route gave them.
-const STORAGE_ANSWERS = [
-  ['a 503 saying storage is not set up', 'not set up', () => answer(503, NOT_SET_UP)],
-  ['a 503 saying storage did not answer', 'storage down', () => answer(503, DID_NOT_ANSWER)],
-  ['a 503 saying something else', 'unavailable', () => answerText(503, '{"detail": "down"}')],
-  ['a 503 that does not parse', 'unavailable', () => answerText(503, 'Service Unavailable')],
-  ['a 401', 'unavailable', () => answerText(401, '{"detail": "sign-in required"}')],
-  ['a 500', 'unavailable', () => answerText(500, 'Internal Server Error')],
+const FAILURES = [
+  ['a 503 saying something else', () => answerText(503, '{"detail": "down"}')],
+  ['a 503 that does not parse', () => answerText(503, 'Service Unavailable')],
+  ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
+  ['a 500', () => answerText(500, 'Internal Server Error')],
 ] as const
 
 describe('fetchResume', () => {
@@ -107,10 +101,10 @@ describe('fetchResume', () => {
     await expect(fetchResume(TOKEN)).resolves.toEqual({ kind: 'loaded', resume: null })
   })
 
-  it.each(STORAGE_ANSWERS)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchResume(TOKEN)).resolves.toBe(outcome)
+    await expect(fetchResume(TOKEN)).resolves.toBe('unavailable')
   })
 
   it.each([
@@ -187,10 +181,10 @@ describe('uploadResume', () => {
     expect(init?.body).toBe(A_PDF)
   })
 
-  it.each(STORAGE_ANSWERS)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe(outcome)
+    await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe('unavailable')
   })
 
   it('reports a 503 saying reading is busy as busy', async () => {
@@ -199,11 +193,22 @@ describe('uploadResume', () => {
     await expect(uploadResume(TOKEN, A_PDF)).resolves.toBe('busy')
   })
 
+  it("gives the service's own sentence when the person's data went meanwhile", async () => {
+    stubFetch(async () => answer(409, DATA_DELETED))
+
+    await expect(uploadResume(TOKEN, A_PDF)).resolves.toEqual({
+      kind: 'refused',
+      message: DATA_DELETED.detail,
+    })
+  })
+
   it.each([
+    ['a 409 with no sentence', () => answerText(409, '{"detail": []}')],
     ['a 200 with no resume', () => answer(200, RECORDED_NONE)],
+    ['a 408', () => answerText(408, '{"detail": "The file took too long to arrive"}')],
     ['a 413', () => answerText(413, '{"detail": "A resume can be at most 5 MB"}')],
     ['a 415', () => answerText(415, '{"detail": "That file is not a PDF"}')],
-    ['a 200 that does not parse', () => answerText(200, 'stored')],
+    ['a 200 that does not parse', () => answerText(200, 'kept')],
   ])('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
@@ -215,7 +220,7 @@ describe('uploadResume', () => {
     stubFetch(answerOnlyAbort)
     const upload = watched(() => uploadResume(TOKEN, A_PDF))
 
-    await vi.advanceTimersByTimeAsync(149_999)
+    await vi.advanceTimersByTimeAsync(104_999)
     expect(upload.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
     expect(upload.result).toBe('unavailable')
@@ -246,10 +251,10 @@ describe('removeResume', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`)
   })
 
-  it.each(STORAGE_ANSWERS)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('reports unavailable for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(removeResume(TOKEN)).resolves.toBe(outcome)
+    await expect(removeResume(TOKEN)).resolves.toBe('unavailable')
   })
 
   it('reports unavailable for a 200, which is not what a removal answers', async () => {
@@ -258,12 +263,12 @@ describe('removeResume', () => {
     await expect(removeResume(TOKEN)).resolves.toBe('unavailable')
   })
 
-  it('gives up after a minute and reports unavailable', async () => {
+  it('gives up after five seconds and reports unavailable', async () => {
     vi.useFakeTimers()
     stubFetch(answerOnlyAbort)
     const removal = watched(() => removeResume(TOKEN))
 
-    await vi.advanceTimersByTimeAsync(59_999)
+    await vi.advanceTimersByTimeAsync(4_999)
     expect(removal.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
     expect(removal.result).toBe('unavailable')

@@ -1,6 +1,6 @@
 # The backend
 
-This folder holds the service that the web app asks, in Python with FastAPI, and the command that scores postings. This page is for whoever runs or changes them: their settings, their tests and what each package is for.
+This folder holds the service that the web app asks, in Python with FastAPI, and the commands that score postings and delete a person's data. This page is for whoever runs or changes them: their settings, their tests and what each package is for.
 
 The backend also owns the database's tables, through its Alembic migrations, and builds the image of two scheduled functions. [How the parts fit together](../docs/architecture.md) shows where it stands among the others. Before you change the code, read [Changing the code](../docs/changing-the-code.md): the rules each package holds to, and every place to touch when you add something.
 
@@ -32,19 +32,6 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 
 [The example file](.env.example) has the command that makes the last. Keep it safe and keep it fixed: if it is lost or changed, no saved key can be opened, and each person has to enter theirs again.
 
-**Resume upload needs another five**, for a bucket in a store that speaks Amazon S3's protocol. Give all five or none.
-
-| Setting | What it is |
-| --- | --- |
-| `S3_ENDPOINT_URL` | the store's `https` address, with no path: `https://<account id>.r2.cloudflarestorage.com` for Cloudflare R2, `https://s3.<region>.amazonaws.com` for Amazon S3. `http` is taken only for this machine, for a local stand-in. |
-| `S3_REGION` | `auto` for R2, the bucket's region for S3 |
-| `S3_BUCKET` | the bucket's name |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | a key allowed to write and delete objects in that bucket |
-
-- With none of them, the service starts and logs once that resume storage is not set up. The resume routes answer 503, and the resume panel says so.
-- With some but not all, it refuses to start and names the ones missing.
-- It never reads an `AWS_` variable or `~/.aws`, so settings made for another project cannot send resumes elsewhere.
-
 **`PAGES_DIRECTORY`** is the folder of the built web app, for the program that serves the pages at `/` and the API under `/api`: `uvicorn job_board.pages:create_site --factory`. The container image runs that one and sets the folder. Leave it out in development, where `job_board.app` serves the API alone, at the root.
 
 Everything else you can run reads less, or settings of its own:
@@ -53,6 +40,7 @@ Everything else you can run reads less, or settings of its own:
 | --- | --- |
 | Alembic's migrations | `DATABASE_URL` alone |
 | scoring, by hand | `DATABASE_URL` and `MODEL_KEY_ENCRYPTION_KEY` |
+| [deleting a person's data](#deleting-a-persons-data-by-hand), by hand | `DATABASE_URL` alone |
 | the scheduled functions | `SCORING_QUEUE_URL`, for the one that fills the queue. `DATABASE_URL_PARAMETER` and `MODEL_KEY_ENCRYPTION_KEY_PARAMETER` name encrypted parameters in AWS that hold the values. They read no `.env`, and refuse a database address that does not demand encryption. |
 | the evaluation of the interviewer and of the ratings | [its own settings](../docs/measuring.md) |
 | the tests | `DATABASE_URL`, or else the one in `.env.example`; never `.env` |
@@ -73,7 +61,7 @@ The service sends people's words and keys to the model providers, through librar
 | `GOOGLE_GENAI_HTTP_CLIENT` | unless empty | send by another client, whose failures the service does not know |
 | `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_ENTERPRISE` | unless empty | ask another Google service, which takes no such key |
 
-The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates. Requests to the resume store never go through a proxy.
+The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates.
 
 Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
@@ -105,6 +93,24 @@ One posting's failure does not always stop a batch:
 - **The connection fails.** The batch stops at once.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 
+## Deleting a person's data by hand
+
+This deletes everything the service keeps of one person, as their own **Delete my data** does. It is for whoever runs the service, when the person cannot press that themselves. [Removing somebody](../docs/deploying.md#removing-somebody) has the steps that come before it. From `backend/`:
+
+```sh
+SSL_CERT_FILE="$(uv run python -m certifi)" uv run python -m job_board.deletion --person 12
+```
+
+`SSL_CERT_FILE` says which certificates to trust for an encrypted connection, since Python's PostgreSQL library finds none by itself. A database on your own computer does not need it.
+
+It takes the person's number here, or the id Clerk gives their account, which begins with `user_`. It takes nothing else, such as an email address, and does not repeat what it refuses. It asks nothing before it deletes, and deletes in the database that `DATABASE_URL` names.
+
+| Code | When |
+| --- | --- |
+| 0 | the person was deleted, and the line it prints gives their number |
+| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; something of theirs was still being saved, so run it again; or the database did not answer. If it breaks off with an error, they may be deleted all the same. Run it again: that nobody has that number or id then means they are |
+| 2 | it refused to start: it was not told whom, or `DATABASE_URL` is missing or malformed |
+
 ## Testing it
 
 From `backend/`, with the database running:
@@ -125,7 +131,7 @@ The tests need no account and no key, and reach no company's servers:
 | Clerk | session tokens signed with a key that each run generates |
 | a model, for scoring, the interview and the rest | stand-in models with scripted answers |
 | a model provider's servers | a small server on this machine, or a fake transport, which each provider's real client asks |
-| the resume store | a local S3 server, from the `moto` package, started once a run |
+| AWS, for the scheduled functions | a local server, from the `moto` package, started once a run |
 | LangSmith | a local server, which the real client asks |
 
 A guard holds them to that. `tests/only_this_computer.py` refuses a connection to any other computer, except the server `DATABASE_URL` names, and fails the test that tried one, even a test that expected a failure. A new test that fails this way needs a stand-in from the table. The file's opening says what the guard does not see.
@@ -153,6 +159,7 @@ Under `src/job_board/`, each larger feature has a package. The modules beside th
 | Package | What it is for |
 | --- | --- |
 | `briefs` | writes a page about one job when a person asks |
+| `deletion` | removes everything kept of one person, when they ask or when whoever runs the service does |
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
@@ -162,7 +169,7 @@ Under `src/job_board/`, each larger feature has a package. The modules beside th
 | `on_request` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
-| `resumes` | keeps one PDF in the bucket and its text in the database |
+| `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
 | `scoring` | chooses postings and has them rated from 1 to 5 |
 | `searches` | which titles and places a posting must have to be rated for a person |
 | `tailoring` | cuts and orders a person's resume for one job, and adds no fact |

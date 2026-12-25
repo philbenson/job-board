@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { StorageRefusalBody } from './resume.ts'
+import type { UploadRefusalBody } from './resume.ts'
 import {
   fetchResumeText,
   saveResumeText,
@@ -21,10 +21,10 @@ const FOUND = {
   checked_at: null,
 } satisfies ResumeTextBody
 const CHECKED = { ...FOUND, checked_at: CHECKED_AT } satisfies ResumeTextBody
-const NO_RESUME = { detail: 'No resume uploaded' } satisfies StorageRefusalBody
+const NO_RESUME = { detail: 'No resume uploaded' } satisfies UploadRefusalBody
 const REPLACED = {
   detail: 'Your resume was replaced since this text was read',
-} satisfies StorageRefusalBody
+} satisfies UploadRefusalBody
 const TOO_LONG = {
   detail: [
     {
@@ -34,13 +34,8 @@ const TOO_LONG = {
     },
   ],
 } satisfies TextRefusalBody
-const NOT_SET_UP = { detail: 'Resume storage is not set up' } satisfies StorageRefusalBody
-const DID_NOT_ANSWER = {
-  detail: 'Resume storage did not answer; try again later',
-} satisfies StorageRefusalBody
-
 // A body the contract allows, typed so it changes when the backend's does.
-function answer(status: number, body: ResumeTextBody | StorageRefusalBody | TextRefusalBody): Response {
+function answer(status: number, body: ResumeTextBody | UploadRefusalBody | TextRefusalBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
@@ -82,10 +77,8 @@ afterEach(() => {
 })
 
 // The answers that every function here reads alike, whichever route gave them.
-const STORAGE_ANSWERS = [
-  ['a 503 saying storage is not set up', 'not set up', () => answer(503, NOT_SET_UP)],
-  ['a 503 saying storage did not answer', 'storage down', () => answer(503, DID_NOT_ANSWER)],
-  ['a 503 saying something else', 'unavailable', () => answerText(503, '{"detail": "down"}')],
+const FAILURES = [
+  ['a 503', 'unavailable', () => answerText(503, '{"detail": "down"}')],
   ['a 404', 'no resume', () => answer(404, NO_RESUME)],
   ['a 401', 'unavailable', () => answerText(401, '{"detail": "sign-in required"}')],
   ['a 500', 'unavailable', () => answerText(500, 'Internal Server Error')],
@@ -124,7 +117,7 @@ describe('fetchResumeText', () => {
     },
   )
 
-  it.each(STORAGE_ANSWERS)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('reports %s as %s', async (_case, outcome, reply) => {
     stubFetch(() => Promise.resolve(reply()))
 
     await expect(fetchResumeText(TOKEN)).resolves.toBe(outcome)
@@ -226,7 +219,7 @@ describe('saveResumeText', () => {
     await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe('unavailable')
   })
 
-  it.each(STORAGE_ANSWERS)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('reports %s as %s', async (_case, outcome, reply) => {
     stubFetch(() => Promise.resolve(reply()))
 
     await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe(outcome)

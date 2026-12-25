@@ -11,7 +11,7 @@ It leaves out the settings that programs of every kind read, ``HTTPS_PROXY``,
 the internet, which is for whoever runs it to choose, and on some networks nothing
 goes out without them. So the providers' clients follow them, and a proxy named
 there can read what is sent, keys included, if the machine also trusts its
-certificates. The resume store follows no proxy (see ``resumes/store.py``).
+certificates.
 
 LangSmith's are here: a trace would hold each resume, profile, answer and posting
 the model reads and every reply it gives, and its gateway stands between a client
