@@ -1,6 +1,6 @@
 # Changing the code
 
-This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
+This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, [what a comment is for](#writing-a-comment), then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
@@ -10,7 +10,7 @@ You are adding: [a model provider](#adding-a-model-provider) · [a kind of writi
 
 Each package holds to a few rules, and some have no test behind them.
 
-**`questions`.** A posting may hold instructions meant for the model. So a tool only reads, inside `reading(...)`, and takes neither a person's number nor anything like a query. It gives what it finds through `found_block`. A new tool is added to the test of its fields in `tests/test_question_tools.py`, and to the test of a model that obeys a posting in `tests/test_question_runs.py`. No address a model writes becomes a link: an answer names a lead by its number, and only one that a tool of that run gave. A question gets at most six model calls.
+**`questions`.** A posting may hold instructions meant for the model. So a tool only reads, inside `reading(...)`, and takes neither a person's number nor anything like a query. It gives what it finds through `found_block`. A new tool is added to the test of its fields in `tests/test_question_tools.py`, and to the test of a model that obeys a posting in `tests/test_question_runs.py`. No address a model writes becomes a link: an answer names a lead by its number, and only one that a tool of that run gave, or the job the question is about. A question gets at most six model calls.
 
 **`briefs`.** One request, with no tools. Each fit rests on words of the resume, or of the skills in the profile, and `copied_words.py` looks for them there. Its `skill_lines` names the sections let in, so a new section of the profile stays out until it is added there and in the instructions in `prompt.py`.
 
@@ -25,6 +25,18 @@ Each package holds to a few rules, and some have no test behind them.
 **`duplicates.py`.** It says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). `lead_search.py` puts starred leads first in each order, and marking a job leaves its star, so an undone mark brings the lead back starred. A query that picks postings to rate or show goes through this module. One dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls. What it sends comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike.
+
+## Writing a comment
+
+A comment is for the next person to change the code beside it. It gives what the code cannot show: a reason, a limit, or what a caller can rely on. No test notices a false one, so these rules hold in every part of the repository:
+
+- **A module opens with what it promises.** A list of what is in it, or of what uses it, goes out of date.
+- **A fact from outside says when it was read**, such as a provider's limit or a host's rule. One about a library can name the version instead.
+- **Another place is named by its path and symbol**, never by a line number. What that place does is said there, not here.
+- **A comment claims no more than the code does.** One on a check says what gets past it, where a reader would think nothing does. One on a test claims only what the test asserts.
+- **A changed fact changes every comment that states it**, in the same commit. Search for the old name, number or list first.
+
+Two kinds of docstring are read outside the code. That of a route, or of the body of a request or an answer, is published in the API description, so [that file is written again](../backend/README.md#the-api-description), and the types with it. That of the input of a model's tool, such as a section of the profile, is sent to the model, so change it as you would a prompt.
 
 ## Adding a model provider
 

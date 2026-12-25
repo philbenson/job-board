@@ -69,7 +69,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 - Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`, the resume tests a local S3 server. Front end tests mock `@clerk/react` and `fetch`.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Commit under the repository's configured identity; never pass `--author`.
-- Comments explain the code and commit messages say what changed; neither refers to documents outside this repository.
+- Comments explain the code, by the rules in [Writing a comment](docs/changing-the-code.md#writing-a-comment), and commit messages say what changed; neither refers to documents outside this repository.
 
 ## Rules of the backend
 
