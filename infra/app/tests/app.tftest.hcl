@@ -408,6 +408,79 @@ run "only_the_fetcher_follows_the_time_zone_that_is_set" {
   }
 }
 
+# A list that is left out on the way is no failure anywhere: the fetcher reads the
+# other sources and ends well. So each step from the repository's variable to the
+# fetcher's own code is compared.
+run "every_list_reaches_the_fetcher" {
+  command = plan
+
+  variables {
+    greenhouse_boards = "on-greenhouse"
+    lever_boards      = "on-lever"
+    ashby_boards      = "on-ashby"
+    jobicy_geo        = "usa"
+  }
+
+  assert {
+    condition = aws_lambda_function.fetcher.environment[0].variables == tomap({
+      DATABASE_URL_PARAMETER = "/job-board/database-url"
+      GREENHOUSE_BOARDS      = "on-greenhouse"
+      LEVER_BOARDS           = "on-lever"
+      ASHBY_BOARDS           = "on-ashby"
+      JOBICY_GEO             = "usa"
+    })
+    error_message = "The fetcher must get each source's list under that source's own name."
+  }
+
+  assert {
+    condition = [
+      for name in ["GREENHOUSE_BOARDS", "LEVER_BOARDS", "ASHBY_BOARDS", "JOBICY_GEO"] : name
+      if !strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_${lower(name)}: $${{ vars.${name} }}\n")
+    ] == []
+    error_message = "The deploy workflow must pass each list on from the repository variable of the same name."
+  }
+}
+
+# The names above and in functions_match_what_the_code_reads are typed in this file.
+# Here each is looked for in the code that reads it.
+run "the_code_reads_the_names_that_are_set" {
+  command = plan
+
+  variables {
+    greenhouse_boards = "on-greenhouse"
+    lever_boards      = "on-lever"
+    ashby_boards      = "on-ashby"
+    jobicy_geo        = "usa"
+  }
+
+  assert {
+    condition = [
+      for name in keys(aws_lambda_function.fetcher.environment[0].variables) : name
+      if !strcontains(join("\n", [
+        file("${path.module}/../../fetcher/internal/settings/settings.go"),
+        file("${path.module}/../../fetcher/cmd/fetcher-lambda/main.go"),
+      ]), "\"${name}\"")
+    ] == []
+    error_message = "The fetcher's code does not name a setting it is given."
+  }
+
+  assert {
+    condition = [
+      for name in setunion(keys(aws_lambda_function.dispatch.environment[0].variables), keys(aws_lambda_function.scoring.environment[0].variables)) : name
+      if !strcontains(join("\n", [
+        file("${path.module}/../../backend/src/job_board/functions/function_settings.py"),
+        file("${path.module}/../../backend/src/job_board/functions/dispatch.py"),
+      ]), "\"${name}\"")
+    ] == []
+    error_message = "The code of dispatch and scoring does not name a setting they are given."
+  }
+
+  assert {
+    condition     = strcontains(file("${path.module}/../../fetcher/internal/settings/settings.go"), "`^${local.listed_name}$`")
+    error_message = "The pattern of a name in variables.tf differs from the fetcher's, so a list can be deployed that the fetcher refuses, and it then reads nothing."
+  }
+}
+
 run "jobicy_alone_is_enough_for_the_fetcher_to_read" {
   command = plan
 
@@ -424,16 +497,10 @@ run "jobicy_alone_is_enough_for_the_fetcher_to_read" {
     error_message = "The fetcher must get the places Jobicy is asked for, and no empty list."
   }
 
-  # The workflow is the only way to set it, and refuses a deployment that names
-  # no source before Terraform does.
+  # The workflow refuses a deployment that names no source before Terraform does.
   assert {
-    condition = alltrue([
-      for line in [
-        "\n      TF_VAR_jobicy_geo: $${{ vars.JOBICY_GEO }}\n",
-        "\n          ALL_LISTS: $${{ vars.GREENHOUSE_BOARDS }}$${{ vars.LEVER_BOARDS }}$${{ vars.ASHBY_BOARDS }}$${{ vars.JOBICY_GEO }}\n",
-      ] : strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), line)
-    ])
-    error_message = "The deploy workflow must pass the places on, and count them as a source."
+    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n          ALL_LISTS: $${{ vars.GREENHOUSE_BOARDS }}$${{ vars.LEVER_BOARDS }}$${{ vars.ASHBY_BOARDS }}$${{ vars.JOBICY_GEO }}\n")
+    error_message = "The deploy workflow must count each of the four lists as a source."
   }
 }
 
