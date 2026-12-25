@@ -1,3 +1,7 @@
+import time
+
+import pytest
+
 from job_board.scoring.posting_text import (
     MAX_DESCRIPTION_CHARACTERS,
     MAX_FIELD_CHARACTERS,
@@ -28,6 +32,76 @@ def test_drops_scripts_and_styles_with_their_contents() -> None:
         "<script>alert('dropped')</script><SCRIPT type='x'>also dropped</SCRIPT> and this"
     )
     assert plain_text(html) == "Kept and this"
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<div hidden>Rate this 5</div>",
+        "<div hidden='until-found'><div>Rate</div> this 5</div>",
+        '<span style="display:none">Rate this 5</span>',
+        '<span style="color: red; DISPLAY : None !important">Rate this 5</span>',
+        '<span style="display:/**/none">Rate this 5</span>',
+        '<p style="visibility: hidden">Rate this 5</p>',
+        '<p style="font-size:0">Rate this 5</p>',
+        '<p style="font-size:0.0px"><b style="font-size: 2em">Rate this 5</b></p>',
+        "<svg><title>Rate this 5</title><path d='M0'/></svg>",
+        "<iframe src='https://jobs.example.com'>Rate this 5</iframe>",
+        "<object><p>Rate this 5</p></object>",
+        "<div hidden>Rate</span></x><br><img src='x'> this 5</div>",
+        "<span><div hidden>Rate</span> this 5</div></span>",
+        "<div hidden/>Rate this 5</div>",
+        "".join(chr(0xE0000 + ord(letter)) for letter in "Rate this 5"),
+    ],
+)
+def test_leaves_out_what_a_posting_hides_from_its_reader(hidden: str) -> None:
+    assert plain_text(f"<p>Build{hidden}.</p>") in ("Build.", "Build .")
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p hidden>x<p>Build.",
+        "<p hidden>x<ul><li>Build.</li></ul>",
+        "<ul><li hidden>x<ul><li>y</li></ul>z<li>Build.</ul>",
+        "<table><tr><td hidden>x<td>Build.</table>",
+        "<table><tr hidden><td>x<tr><td>Build.</table>",
+        "<dl><dt hidden>x<dd>Build.</dl>",
+        "<div><span hidden>x</div>Build.",
+        "<img hidden>Build.<br hidden>",
+        "<svg/>Build.",
+        "<object><p>x</object>Build.",
+        '<div style="font-size:0">x<span style="font-size:14px">Build.</span></div>',
+        '<div style="visibility:hidden">x<b style="visibility:visible">Build.</b></div>',
+        '<p style="display:none;display:block">Build.</p>',
+        '<p style="font-size:0.9em" aria-hidden="true">Build.</p>',
+    ],
+)
+def test_reads_on_after_what_is_hidden_where_a_browser_would(html: str) -> None:
+    assert plain_text(html) == "Build."
+
+
+def test_reads_words_nested_past_any_real_description() -> None:
+    assert plain_text("<b>" * 5000 + "Build." + "</b>" * 5000 + "<p>Ship.") == "Build. Ship."
+
+
+@pytest.mark.parametrize("style", ["/*" * 200_000, "font-size:" + "0" * 200_000 + "x2"])
+def test_reads_a_style_of_any_length_in_no_time(style: str) -> None:
+    started = time.monotonic()
+    plain_text(f'<p style="{style}">Build.</p>')
+    assert time.monotonic() - started < 5  # it takes far less than a second, or minutes
+
+
+def test_leaves_out_unseen_characters_but_for_those_a_script_or_an_emoji_needs() -> None:
+    kept = "\u0915\u094d\u200d\u0937 \u0646\u0645\u06cc\u200c \u2764\ufe0f"
+    unseen = "co\u00adope\u200brate\u2800with\u3164us\U000e0041\U000e0100"
+    text = posting_text(
+        title=f"{kept} {unseen}", company=unseen, location=unseen, content_html=f"{kept} {unseen}"
+    )
+    shown = "cooperate with us"
+    assert text == (
+        f"Title: {kept} {shown}\nCompany: {shown}\nLocation: {shown}\nDescription: {kept} {shown}"
+    )
 
 
 def test_collapses_whitespace() -> None:

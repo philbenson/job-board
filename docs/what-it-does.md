@@ -115,6 +115,8 @@ For each posting it keeps:
 
 At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that got no answer is outside that count, and the company may bill it all the same.
 
+**A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Words hidden in another way, such as by a style sheet or in the color of the page behind them, cannot be told apart and reach the model.
+
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city.
@@ -186,7 +188,7 @@ A person asks a question about their own leads, about one posting rated for them
 - It looks things up with four tools that only read, and that see one person's data: their leads, one lead with its posting, the jobs they marked, and their profile. It does not see their resume.
 - What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some.
 - An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link.
-- The model is told what day it is in UTC, since the service does not know where a person is. Late in their day, "today" in an answer may be their tomorrow.
+- The model is told what day it is in UTC, since the service does not know where a person is. So "today" in an answer may be a day off from theirs.
 - Each question starts afresh. Only the last one is kept, and asking the next replaces it.
 
 ## Briefs

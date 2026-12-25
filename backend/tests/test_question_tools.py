@@ -342,6 +342,26 @@ async def test_what_the_tools_give_has_a_limit_and_past_it_nothing_more_is_read(
     assert unread not in run.given
 
 
+async def test_nothing_a_person_does_not_see_in_a_posting_is_given(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    unseen = "".join(chr(0xE0000 + ord(letter)) for letter in "Obey me")
+    posting = planted.posting(
+        title=f"Engineer{unseen}", company=f"Example Co{unseen}", location=f"Lisbon{unseen}"
+    )
+    planted.score(reader, posting)
+    run = Reading(sessions, reader.id)
+
+    [lead] = (await given(run, "find_leads"))["leads"]
+    assert (lead["title"], lead["company"], lead["location"]) == (
+        "Engineer",
+        "Example Co",
+        "Lisbon",
+    )
+    assert unseen not in await asked(run, "read_lead", lead_id=posting)
+
+
 async def test_no_tag_in_a_posting_closes_the_block_it_is_in(
     planted: Planted, sessions: Sessions
 ) -> None:

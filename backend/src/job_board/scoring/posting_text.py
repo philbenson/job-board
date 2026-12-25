@@ -1,10 +1,12 @@
 """The text of one posting as the model reads it.
 
-A posting's description arrives as HTML. The model gets its words only: tags
-gone, entities decoded, scripts and styles dropped with their contents, and
-whitespace collapsed to single spaces. Every field is cut, the description at
-its own length and the rest at a shorter one, so the whole text never passes
-MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
+A posting's description arrives as HTML. The model gets only the words a reader
+sees (see ``shown_words.py``), with whitespace collapsed to single spaces.
+Characters that are drawn as nothing go from every field, since they can spell
+words that a model reads and a person does not see. Every field is cut, the
+description at its own length and the rest at a shorter one, so the whole text
+never passes MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than
+any other.
 
 A description that is too long loses its middle, and a mark says where. Its
 start says what the work is, and its last paragraphs are often where a posting
@@ -21,7 +23,8 @@ line says so, because that name is often the company's run together, and at
 times not the company's at all.
 """
 
-from html.parser import HTMLParser
+from job_board.scoring.shown_words import shown_words
+from job_board.unseen_characters import as_seen
 
 # What is kept of a long description: its substance, at a bounded cost.
 KEPT_FROM_THE_START = 4500
@@ -50,59 +53,21 @@ MAX_POSTING_TEXT_CHARACTERS = (
     + 6
 )
 
-# Elements whose contents are never words a reader sees.
-_HIDDEN = frozenset({"script", "style", "template", "noscript"})
-# Elements that start a new block, so the words either side stay apart.
-_BLOCKS = frozenset(
-    {
-        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt",
-        "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header",
-        "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "td", "th",
-        "tr", "ul",
-    }
-)  # fmt: skip
 
-
-class _Words(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-        self._hidden_depth = 0
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _HIDDEN:
-            self._hidden_depth += 1
-        elif tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in _HIDDEN:
-            self._hidden_depth = max(0, self._hidden_depth - 1)
-        elif tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_data(self, data: str) -> None:
-        if not self._hidden_depth:
-            self.parts.append(data)
+def _on_one_line(text: str) -> str:
+    return " ".join(as_seen(text).split())
 
 
 def plain_text(html: str) -> str:
     """The words of an HTML description on one line, without the middle when it is too long."""
-    words = _Words()
-    words.feed(html)
-    words.close()
-    text = " ".join("".join(words.parts).split())
+    text = _on_one_line(shown_words(html))
     if len(text) <= MAX_DESCRIPTION_CHARACTERS:
         return text
     return text[:KEPT_FROM_THE_START] + _LEFT_OUT + text[-KEPT_FROM_THE_END:]
 
 
 def _field(value: str | None) -> str:
-    return " ".join(value.split())[:MAX_FIELD_CHARACTERS] if value else ""
+    return _on_one_line(value)[:MAX_FIELD_CHARACTERS] if value else ""
 
 
 def posting_text(

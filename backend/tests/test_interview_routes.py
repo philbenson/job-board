@@ -433,7 +433,7 @@ async def test_the_first_request_holds_the_latest_passes_that_say_why_newest_fir
     monkeypatch.setattr(passes, "PASSES_READ", 2)
     passed_on.add(ready, "Too Old to Read", "Too far.", hours_ago=9)
     passed_on.add(ready, "Harbour Engineer", "Too much travel.", hours_ago=2)
-    passed_on.add(ready, "E" * 300, "All nights.", hours_ago=1)
+    passed_on.add(ready, "\U000e0041" + "E" * 300, "All nights.", hours_ago=1)
     passed_on.add(ready, "Said Nothing", None)
     passed_on.add(someone_else, "Another's", "Not mine to read.")
     service.script(AIMessage(FIRST_QUESTION))
