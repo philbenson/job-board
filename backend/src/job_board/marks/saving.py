@@ -15,7 +15,7 @@ from typing import Literal
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import marks_of_job
+from job_board.duplicates import mark_to_answer_with, marks_of_job
 from job_board.leads import lead_now
 from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
 
@@ -52,16 +52,12 @@ async def take_turn(session: AsyncSession, person_id: int) -> None:
 
 
 async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) -> LeadMark | None:
-    """The person's mark on this posting's job, whichever board's posting they made it on.
-
-    Where two cover the job, the one on this posting, which is the one its undo
-    takes back; or else the first made.
-    """
+    """The person's mark on this posting's job, whichever board's posting they made it on."""
     found: LeadMark | None = await session.scalar(
         select(LeadMark)
         .join(Posting, Posting.id == posting_id)
         .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
-        .order_by((LeadMark.posting_id == posting_id).desc(), LeadMark.id)
+        .order_by(*mark_to_answer_with(posting_id))
         .limit(1)
     )
     return found

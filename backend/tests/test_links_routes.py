@@ -514,6 +514,30 @@ async def test_says_when_they_marked_the_job_on_this_board_or_another(
     assert anothers["posting"]["marked"] is None
 
 
+async def test_says_the_mark_on_the_very_posting_before_an_older_one_on_its_job(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    planted.link(reader, 1001)
+    planted.link(reader, 7)
+    for number, kind in ((1001, "passed"), (7, "applied")):
+        planted.run(
+            "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "VALUES (:person, :posting, :kind, '{}')",
+            person=reader.id,
+            posting=planted.posting(number),
+            kind=kind,
+        )
+
+    async with client_for(planted.database_url) as client:
+        links = await links_of(client, reader)
+
+    assert {link["external_id"]: link["posting"]["marked"] for link in links} == {
+        "1001": "passed",
+        "7": "applied",
+    }
+
+
 async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Planted) -> None:
     reader, other = planted.person(), planted.person()
     planted.link(reader)

@@ -217,6 +217,15 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     )
 
 
+def mark_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
+    """The order that puts first, of the marks on a posting's job, the one to answer with.
+
+    That is the one on this posting, which is the one its undo takes back, or
+    else the first made. ``job_board.marks.saving`` says how a job gets two.
+    """
+    return ((LeadMark.posting_id == posting_id).desc(), LeadMark.id.asc())
+
+
 def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The postings of a job, by its key, that this person starred, correlated to its query."""
     starred = aliased(Posting)

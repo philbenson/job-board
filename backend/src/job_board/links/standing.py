@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.duplicates import marks_of_job, rating_read
+from job_board.duplicates import mark_to_answer_with, marks_of_job, rating_read
 from job_board.links.addresses import Source
 from job_board.links.postings import NAMED_BY_LINK
 from job_board.marks.saving import MarkKind
@@ -101,7 +101,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     marked = (
         select(LeadMark.kind)
         .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
-        .order_by(LeadMark.id)
+        .order_by(*mark_to_answer_with(Posting.id))
         .limit(1)
         .correlate(Posting)
         .scalar_subquery()
