@@ -57,6 +57,15 @@ GIT_DIR=/dev/null uv run python -m job_board.evaluation
 
 The variables that make its library leave out some traces or hide their words, such as `LANGSMITH_TRACING_SAMPLING_RATE` and `LANGSMITH_HIDE_INPUTS`, change nothing here: every trace is sent whole. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
+A run kept in LangSmith refuses to start under a variable that would send a trace, or part of one, anywhere else. Each is refused under the older prefix `LANGCHAIN_` too:
+
+| Variable | What it would do |
+| --- | --- |
+| `LANGSMITH_RUNS_ENDPOINTS` | send every trace to other addresses, and none to the experiment |
+| `LANGSMITH_TRACING_MODE`, `LANGSMITH_OTEL_ENABLED`, `LANGSMITH_OTEL_ONLY` | send the traces to an OpenTelemetry collector |
+| `LANGSMITH_WORKSPACE_ID` | keep the run in another workspace than the key's own, so use a key made for one workspace |
+| `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith is sent |
+
 ## Measuring the ratings
 
 ```sh

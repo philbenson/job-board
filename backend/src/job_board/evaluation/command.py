@@ -9,7 +9,8 @@ A run kept in LangSmith needs LANGSMITH_API_KEY beside ANTHROPIC_API_KEY, read
 like DATABASE_URL from the environment or a .env file in the working
 directory; ``--without-langsmith`` needs no LangSmith key, sends LangSmith
 nothing and traces nothing. Tracing is turned on in code for the interviews
-alone, so the settings that trace a whole process are refused here too.
+alone, so the settings that trace a whole process are refused here too, and so
+are those that would send a trace elsewhere (``langsmith_client``).
 
 A person is interviewed at most once a run, however often the data set holds
 them, and an interview that breaks leaves the next person's to go on. Once the
@@ -45,6 +46,7 @@ from job_board.evaluation.chooser import model_chooser
 from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.experiment import Measured, run_experiment
 from job_board.evaluation.interview import as_row, interviews, marked
+from job_board.evaluation.langsmith_client import langsmith_client, refused_langsmith_settings
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.ratings.command import CannotStart, add_arguments, measure, planned
@@ -276,6 +278,8 @@ def main(
         return EXIT_REFUSED
     if arguments.part == "ratings":
         return _measure_ratings(arguments, rating_model_factory)
+    if not arguments.without_langsmith and refused_langsmith_settings():
+        return EXIT_REFUSED
     settings = _settings(
         EvaluationSettings if arguments.without_langsmith else LangSmithRunSettings
     )
@@ -287,18 +291,7 @@ def main(
     # from that thread instead, once it has given up, and before a flush returns.
     refusals: list[str] = []
     if isinstance(settings, LangSmithRunSettings):
-        client = Client(
-            api_url=settings.langsmith_endpoint,
-            api_key=settings.langsmith_api_key.get_secret_value(),
-            tracing_error_callback=lambda error: refusals.append(_kind(error)),
-            # Left out, each is read from a LANGSMITH_ variable, which may be set for another
-            # project. The client then drops traces or their words before it sends them, with
-            # nothing to call back about. The people are invented, so nothing needs hiding.
-            tracing_sampling_rate=1.0,
-            hide_inputs=False,
-            hide_outputs=False,
-            hide_metadata=False,
-        )
+        client = langsmith_client(settings, lambda error: refusals.append(_kind(error)))
     key = settings.anthropic_api_key.get_secret_value()
     try:
         opening = _Opening(

@@ -192,6 +192,43 @@ def test_it_refuses_while_the_whole_process_is_traced(
     assert langsmith.received == []
 
 
+# Each sends a trace, or part of one, elsewhere than the settings say.
+ELSEWHERE = [
+    "RUNS_ENDPOINTS",
+    "TRACING_MODE",
+    "OTEL_ENABLED",
+    "OTEL_ONLY",
+    "WORKSPACE_ID",
+    "FAILED_TRACES_DIR",
+    "TEST_CACHE",
+]
+
+
+@pytest.mark.parametrize("prefix", ["LANGSMITH_", "LANGCHAIN_"])
+@pytest.mark.parametrize("name", ELSEWHERE)
+def test_it_refuses_a_setting_that_would_send_traces_elsewhere_and_never_repeats_its_value(
+    environment: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    langsmith: CannedLangSmith,
+    prefix: str,
+    name: str,
+) -> None:
+    environment.setenv(prefix + name, "a-value-of-its-own")
+    assert refused()
+    assert f"refusing to start: {prefix}{name} " in caplog.text
+    assert "a-value-of-its-own" not in caplog.text
+    assert langsmith.received == []
+
+
+def test_a_setting_that_says_where_traces_go_stops_no_run_that_sends_none(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith
+) -> None:
+    environment.setenv("LANGSMITH_RUNS_ENDPOINTS", json.dumps({langsmith.url: "a-key"}))
+    code, _ = run(*ALONE, replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.received == []
+
+
 @pytest.mark.parametrize(
     "endpoint",
     ["http://langsmith.example.com", "https://langsmith.example.com/api", "langsmith.example.com"],
@@ -429,6 +466,19 @@ def test_settings_meant_for_another_project_leave_nothing_out_of_the_experiment(
     assert len(models) == len(good_run())
     assert all(each["inputs"] and each["outputs"] for each in models)
     assert all(each["extra"]["metadata"] for each in models)
+
+
+def test_a_langsmith_profile_on_this_computer_chooses_no_workspace(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith, tmp_path: Path
+) -> None:
+    profiles = {"other": {"workspace_id": str(uuid.uuid4())}}
+    file = tmp_path / "config.json"
+    file.write_text(json.dumps({"current_profile": "other", "profiles": profiles}))
+    environment.setenv("LANGSMITH_CONFIG_FILE", str(file))
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.received
+    assert not any("x-tenant-id" in each.headers for each in langsmith.received)
 
 
 def test_the_interviewers_own_steps_are_traced_under_each_person(

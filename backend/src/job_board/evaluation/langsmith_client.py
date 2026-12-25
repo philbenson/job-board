@@ -1,0 +1,66 @@
+"""The LangSmith client of one run: every trace goes whole to the address the settings name.
+
+LangSmith's library reads variables of its own from the environment, which may be
+set for another project. Those it lets an argument overrule change nothing here;
+a run refuses to start under the others that would send a trace, or part of one,
+anywhere else. The list was read from langsmith 0.14.17. A proxy that the whole
+machine is given is still followed.
+
+The service has no such list: it refuses tracing itself, so it sends no trace for
+these to redirect.
+"""
+
+import logging
+import os
+from collections.abc import Callable, Mapping
+
+from langsmith import Client
+
+from job_board.evaluation.settings import LangSmithRunSettings
+
+_PREFIXES = ("LANGSMITH_", "LANGCHAIN_")  # the library reads each name under both
+_TELEMETRY = "can send the traces to an OpenTelemetry collector"
+_SENT_ELSEWHERE = {
+    "RUNS_ENDPOINTS": "sends every trace to the addresses it holds, not to LANGSMITH_ENDPOINT",
+    "TRACING_MODE": _TELEMETRY,
+    "OTEL_ENABLED": _TELEMETRY,
+    "OTEL_ONLY": _TELEMETRY,
+    "WORKSPACE_ID": "keeps the run in the workspace it names, not in the key's own",
+    "FAILED_TRACES_DIR": "keeps in files the traces that LangSmith does not take",
+    "TEST_CACHE": "keeps in files what LangSmith is sent",
+}
+
+log = logging.getLogger(__name__)
+
+
+def refused_langsmith_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
+    """Log each setting refused here, by name, and give their names; empty when none is."""
+    refused = []
+    for name, why in _SENT_ELSEWHERE.items():
+        for variable in (prefix + name for prefix in _PREFIXES):
+            if environment.get(variable):
+                log.error("refusing to start: %s %s; unset it", variable, why)
+                refused.append(variable)
+    return refused
+
+
+def langsmith_client(
+    settings: LangSmithRunSettings, refused: Callable[[Exception], None]
+) -> Client:
+    """A client to close after the run; ``refused`` gets each error of a trace not taken.
+
+    It is called from the client's own threads, and before a flush returns.
+    """
+    return Client(
+        api_url=settings.langsmith_endpoint,
+        api_key=settings.langsmith_api_key.get_secret_value(),
+        workspace_id="",  # left out, a profile saved on this computer can name one
+        tracing_error_callback=refused,
+        # Left out, each is read from the environment. The client then drops traces or
+        # their words before it sends them, with nothing to call back about. The people
+        # are invented, so nothing needs hiding.
+        tracing_sampling_rate=1.0,
+        hide_inputs=False,
+        hide_outputs=False,
+        hide_metadata=False,
+    )

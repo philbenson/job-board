@@ -73,7 +73,7 @@ The service sends people's words and keys to the model providers, through librar
 | `GOOGLE_GENAI_HTTP_CLIENT` | unless empty | send by another client, whose failures the service does not know |
 | `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_ENTERPRISE` | unless empty | ask another Google service, which takes no such key |
 
-Scoring, the scheduled functions and the evaluation refuse the same ones. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
+Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#measuring-the-interviewer) for a run it keeps in LangSmith; they do nothing where tracing is refused. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
 ## Scoring by hand
 
