@@ -306,6 +306,20 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
 
+### A company's board that lists nothing
+
+No alarm rings when a board answers with no jobs at all. A company with nothing open answers that way, and so does one that has moved to another source and left its old board behind. The fetcher cannot tell the two apart. It closes the board's jobs, and the run succeeds. If the board lists them again, the next run reopens them.
+
+Its log has a warning for each such board. This shows those that had jobs to close in the last thirty days, which is as long as the log is kept:
+
+```sh
+aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
+  --filter-pattern '"outcome=empty" -"closed=0"' \
+  --query 'events[].message' --output text
+```
+
+For each board it names, look at the company's own page of jobs. If the company has moved, change the lists of boards in [step 5](#5-github) and deploy again.
+
 ### Emptying the dead-letter queue
 
 A message that fails is hidden for 90 minutes before each new try, so it arrives here some hours after its first failure. It holds only a person's number, `{"person_id": 12}`. A person whose scoring keeps failing is queued again every fifteen minutes, so one cause can leave many messages.
