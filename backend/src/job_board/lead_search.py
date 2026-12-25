@@ -1,8 +1,8 @@
 """What a person asks of their own leads: which ones, in what order, and from where on.
 
-The search is sent as a body and never in the address, since an address is
-written to the server's log and a place or a company says something of the
-person. Everything in it goes into the statement as a bound value.
+The search is sent as a body and never in the address: servers on the way may
+log an address, and seldom a body, and a place or a company says something of
+the person. Everything in it goes into the statement as a bound value.
 
 Invariant: a filter leaves out what it cannot judge. A posting with no date is
 not among those published in the last week, and one that nowhere says where the

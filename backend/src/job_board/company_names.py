@@ -6,9 +6,10 @@ person would move for. The key is a stored column, so a change here needs a
 migration that builds it again.
 """
 
+BREAKS = r"\s,.\-_()"  # what may stand before an ending and after it
 # Over lower case text, each ending after a break, so a company called "Co"
 # keeps its name.
 ENDINGS = (
-    r"([\s,.\-_()]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
-    r"|co|company|plc|gmbh))+[\s,.\-_()]*$"
+    rf"([{BREAKS}]+(inc|incorporated|l\.?l\.?c|l\.?l\.?p|ltd|limited|pty|corp|corporation"
+    rf"|co|company|plc|gmbh))+[{BREAKS}]*$"
 )

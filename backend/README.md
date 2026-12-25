@@ -73,6 +73,8 @@ The service sends people's words and keys to the model providers, through librar
 | `GOOGLE_GENAI_HTTP_CLIENT` | unless empty | send by another client, whose failures the service does not know |
 | `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_ENTERPRISE` | unless empty | ask another Google service, which takes no such key |
 
+The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates. Requests to the resume store never go through a proxy.
+
 Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#measuring-the-interviewer) for a run it keeps in LangSmith; they do nothing where tracing is refused. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
 ## Scoring by hand
@@ -125,6 +127,8 @@ The tests need no account and no key, and reach no company's servers:
 | a model provider's servers | a small server on this machine, or a fake transport, which each provider's real client asks |
 | the resume store | a local S3 server, from the `moto` package, started once a run |
 | LangSmith | a local server, which the real client asks |
+
+A guard holds them to that. `tests/only_this_computer.py` refuses a connection to any other computer, except the server `DATABASE_URL` names, and fails the test that tried one, even a test that expected a failure. A new test that fails this way needs a stand-in from the table. The file's opening says what the guard does not see.
 
 Resume text is read in a child process with limits on its time and memory. macOS refuses the memory limit, so the tests of it run on Linux alone, in the continuous integration.
 

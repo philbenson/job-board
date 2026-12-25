@@ -70,13 +70,15 @@ The first thing they need is an API key of their own from Anthropic, OpenAI or G
 
 **A push to `main`** that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
 
-**A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up.
+**A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. One that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
 
 If you run the scheduled functions on AWS, a migration must suit them too. They use the same database and change only when their own workflow is run. So remove or rename a column, change its type or make it required only after the web service and the functions have both been deployed without needing the old form.
 
 **A value changed** in `render.yaml` is applied on the next push. The ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages.
 
 **With a domain of your own**, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
+
+**An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
 
 ## What it costs
 

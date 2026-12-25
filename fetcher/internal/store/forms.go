@@ -39,14 +39,9 @@ func (s *Store) LockForms(ctx context.Context) (*FormsLock, error) {
 	return &FormsLock{conn: s.conn}, nil
 }
 
-// UnlockForms releases the lock on reading forms, unless it went with its
-// connection.
+// UnlockForms releases the lock on reading forms, by the rules of release.
 func (s *Store) UnlockForms(ctx context.Context, lock *FormsLock) error {
-	if lock.conn.IsClosed() {
-		return nil
-	}
-	_, err := lock.conn.Exec(ctx, "SELECT pg_advisory_unlock("+formsLock+")")
-	return err
+	return release(ctx, lock.conn, formsLock)
 }
 
 // lost reports whether the lock has gone with its connection.

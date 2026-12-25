@@ -9,7 +9,7 @@ import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
 
 from job_board import leads as leads_module
-from job_board.lead_rank import lead_rank
+from job_board.lead_rank import lead_rank, places_read
 from job_board.lead_search import LeadSearch, Sort
 from job_board.lead_weights import DEFAULT_WEIGHTS
 from job_board.leads import leads_statement
@@ -239,6 +239,42 @@ async def test_others_are_answered_while_a_persons_leads_are_read(
         assert (await leads).status_code == 200
     assert other.status_code == 200
     assert in_time == [True]
+
+
+async def test_one_persons_many_searches_wait_for_each_other_and_hold_up_nobody_else(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searches = 20  # more than the 15 connections the service has for everybody
+    entered: list[bool] = []
+    let_go = threading.Event()
+
+    def held(*values: Any) -> Any:
+        entered.append(True)
+        let_go.wait(timeout=10)
+        return places_read(*values)
+
+    monkeypatch.setattr(leads_module, "places_read", held)
+    reader = planted.person(answered_places("New York"))
+    other = planted.person()
+    async with client_for(planted.database_url) as client:
+        sent = asyncio.gather(
+            *(
+                client.post("/leads/search", json={}, headers=reader.headers)
+                for _ in range(searches)
+            )
+        )
+        try:
+            await asyncio.sleep(0.5)  # as long as the twenty take to get as far as they can
+            async with asyncio.timeout(1):
+                me = await client.get("/me", headers=other.headers)
+                health = await client.get("/health")
+            together = len(entered)
+        finally:
+            let_go.set()
+            found = await sent
+
+    assert (me.status_code, health.status_code, together) == (200, 200, 1)
+    assert [answer.status_code for answer in found] == [200] * searches
 
 
 async def test_a_company_to_move_for_is_found_however_a_board_writes_it(planted: Planted) -> None:

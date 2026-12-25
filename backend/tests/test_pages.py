@@ -25,6 +25,7 @@ SAFE_HEADERS = {
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-frame-options": "DENY",
+    "strict-transport-security": "max-age=31536000",
 }
 
 
@@ -92,18 +93,32 @@ async def test_the_body_cap_and_the_upload_it_lets_through_hold_under_the_prefix
     assert upload.status_code == 401  # past the cap, to the route, which asks who sent it
 
 
-async def test_the_interactive_documentation_loads_its_description_under_the_prefix(
-    pages: Path,
-) -> None:
+async def test_nothing_under_the_prefix_loads_a_script(pages: Path) -> None:
+    # A script on the page's own origin can read what the sign-in keeps there and
+    # call the API as whoever is signed in, and FastAPI's pages about the routes
+    # load theirs from another company's network.
     site = create_site(make_settings(pages_directory=str(pages)))
 
     async with browsing(site) as client:
-        documentation = await client.get("/api/docs")
+        documentation = [
+            await client.get(path)
+            for path in ("/api/docs", "/api/docs/oauth2-redirect", "/api/redoc")
+        ]
         description = await client.get("/api/openapi.json")
 
-    assert "'/api/openapi.json'" in documentation.text
+    assert [answer.status_code for answer in documentation] == [404, 404, 404]
+    assert not any("<script" in answer.text for answer in documentation)
     assert "/health" in description.json()["paths"]
-    assert description.json()["servers"] == [{"url": "/api"}]  # where its "try it" calls go
+    assert description.json()["servers"] == [{"url": "/api"}]
+
+
+async def test_the_api_alone_still_shows_its_routes_on_a_page() -> None:
+    transport = httpx.ASGITransport(app=create_app(make_settings()))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        answer = await client.get("/docs")
+
+    assert answer.status_code == 200
+    assert "'/openapi.json'" in answer.text
 
 
 async def test_the_first_page_is_checked_for_a_new_version_on_every_visit(pages: Path) -> None:
@@ -132,18 +147,21 @@ async def test_a_built_asset_is_kept_for_a_year_and_a_fixed_name_is_not(pages: P
 
 
 @pytest.mark.parametrize(
-    ("path", "status"),
+    ("path", "status", "kept"),
     [
-        ("/", 200),
-        (SCRIPT, 200),
-        ("/icon.svg", 200),
-        ("/gone", 404),
-        ("/api/docs", 200),
-        ("/api/me", 401),
-        ("/api/nowhere", 404),
+        ("/", 200, "no-cache"),
+        (SCRIPT, 200, ONE_YEAR),
+        ("/icon.svg", 200, "no-cache"),
+        ("/gone", 404, "no-cache"),
+        # What the API says of a person stays off the disk of a shared computer.
+        ("/api/openapi.json", 200, "no-store"),
+        ("/api/me", 401, "no-store"),
+        ("/api/nowhere", 404, "no-store"),
     ],
 )
-async def test_every_answer_carries_the_safe_headers(pages: Path, path: str, status: int) -> None:
+async def test_every_answer_carries_the_safe_headers(
+    pages: Path, path: str, status: int, kept: str
+) -> None:
     site = create_site(make_settings(pages_directory=str(pages)))
 
     async with browsing(site) as client:
@@ -151,7 +169,7 @@ async def test_every_answer_carries_the_safe_headers(pages: Path, path: str, sta
 
     assert answer.status_code == status
     assert {name: answer.headers.get(name) for name in SAFE_HEADERS} == SAFE_HEADERS
-    assert answer.headers.get("cache-control") == (ONE_YEAR if path == SCRIPT else "no-cache")
+    assert answer.headers.get("cache-control") == kept
 
 
 async def test_an_answer_to_a_failure_nothing_caught_carries_them_too() -> None:
@@ -171,13 +189,13 @@ async def test_an_answer_to_a_failure_nothing_caught_carries_them_too() -> None:
 
 async def test_an_answer_that_says_how_long_to_keep_it_is_believed() -> None:
     def private(_request: Request) -> Response:
-        return PlainTextResponse("yours", headers={"Cache-Control": "no-store"})
+        return PlainTextResponse("yours", headers={"Cache-Control": "private"})
 
     transport = httpx.ASGITransport(app=Site(routes=[Route("/", private)]))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         answer = await client.get("/")
 
-    assert answer.headers.get_list("cache-control") == ["no-store"]
+    assert answer.headers.get_list("cache-control") == ["private"]
     assert answer.headers.get("x-frame-options") == "DENY"
 
 
@@ -197,7 +215,7 @@ async def test_a_streamed_answer_goes_out_piece_by_piece() -> None:
     async def send(message: Message) -> None:
         sent.append(message)
 
-    await SafeAnswers(streaming)({"type": "http"}, receive, send)
+    await SafeAnswers(streaming)({"type": "http", "path": "/"}, receive, send)
 
     assert seen_before_the_second_piece == [b"one"]
     assert [(m["body"], m["more_body"]) for m in sent[1:]] == [(b"one", True), (b"two", False)]

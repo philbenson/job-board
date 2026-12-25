@@ -94,6 +94,10 @@ var ErrLocked = errors.New("another run holds the lock")
 // with it.
 var errLockLost = errors.New("the connection holding the lock has closed")
 
+// ErrNotHeld: the session asked to release a lock did not hold it, so another run
+// may have been at the same work.
+var ErrNotHeld = errors.New("the session asked to release the lock did not hold it")
+
 // BoardLock is one board's advisory lock, held by the session that took it.
 type BoardLock struct {
 	conn          *pgx.Conn
@@ -131,15 +135,31 @@ func (s *Store) holds(lock *BoardLock) bool {
 	return lock.conn == s.conn && !lock.conn.IsClosed()
 }
 
-// Unlock releases a board's lock. A lock whose connection has closed went with
-// its session, so there is nothing to release then.
+// Unlock releases a board's lock, by the rules of release.
 func (s *Store) Unlock(ctx context.Context, lock *BoardLock) error {
-	if lock.conn.IsClosed() {
+	return release(ctx, lock.conn, "$1::int4, "+boardLockKey, boardLockClass, lock.source, lock.board)
+}
+
+// release lets go of the lock with this key, on the connection that took it. A
+// lock whose connection has closed went with its session, so there is nothing to
+// release then.
+//
+// It returns ErrNotHeld when the session did not hold the lock, as happens behind
+// a pooler that shares sessions between its clients. The connection is closed
+// then, so that whatever else the session holds ends with it.
+func release(ctx context.Context, conn *pgx.Conn, key string, arguments ...any) error {
+	if conn.IsClosed() {
 		return nil
 	}
-	_, err := lock.conn.Exec(ctx, "SELECT pg_advisory_unlock($1::int4, "+boardLockKey+")",
-		boardLockClass, lock.source, lock.board)
-	return err
+	var held bool
+	if err := conn.QueryRow(ctx, "SELECT pg_advisory_unlock("+key+")", arguments...).Scan(&held); err != nil {
+		return err
+	}
+	if !held {
+		_ = conn.Close(ctx) // closed whatever it returns
+		return ErrNotHeld
+	}
+	return nil
 }
 
 // Listing is what a source's feed leaves out, and so what a posting missing

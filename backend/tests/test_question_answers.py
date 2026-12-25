@@ -1,5 +1,7 @@
 """An answer's text turned into what the page shows: words, and the leads its markers name."""
 
+import time
+
 import pytest
 
 from job_board.questions.answer import AnswerPart, LeadPart, NamedLead, answer_parts
@@ -71,6 +73,15 @@ def test_any_other_marker_is_dropped_with_no_trace_of_its_id(said: str, expected
 )
 def test_words_in_brackets_that_hold_no_number_stay_words(said: str) -> None:
     assert shown(answer_parts(said, GIVEN)) == [said]
+
+
+@pytest.mark.parametrize("blank", [" ", "\t"], ids=["spaces", "tabs"])
+def test_a_long_run_of_blanks_is_kept_and_read_at_once(blank: str) -> None:
+    # An answer is parted on the event loop, where nobody else is answered meanwhile.
+    said = f"Two fit:{blank * 100_000}the first."
+    started = time.monotonic()
+    assert shown(answer_parts(said, GIVEN)) == [said]
+    assert time.monotonic() - started < 1
 
 
 def test_an_answer_of_nothing_but_unknown_markers_is_no_answer() -> None:

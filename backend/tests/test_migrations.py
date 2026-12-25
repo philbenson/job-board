@@ -5,6 +5,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 # Every table the migrations create, in name order; base holds alembic_version alone.
@@ -362,3 +363,24 @@ def test_going_back_puts_the_constraint_on_a_person_and_a_provider_again(
 
     command.downgrade(config, "d2f6b8c41a97")
     assert query(database_url, unique) == ["UNIQUE (person_id)", "UNIQUE (person_id, provider)"]
+
+
+def test_a_migration_that_cannot_have_its_table_gives_up_and_changes_nothing(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "d2f6b8c41a97")
+    engine = create_engine(database_url)
+    with engine.connect() as reader:
+        # Ends the read below, so that a migration that waits with no limit fails
+        # this test and does not hang it.
+        reader.execute(text("SET idle_in_transaction_session_timeout = '15s'"))
+        reader.execute(text("SELECT count(*) FROM model_keys"))
+
+        with pytest.raises(OperationalError, match="SQLSTATE 55P03"):  # no lock in time
+            command.upgrade(config, "8c3e5a90f2b7")
+        assert reader.scalar(text("SELECT count(*) FROM model_keys")) == 0
+    engine.dispose()
+
+    assert recorded_revisions(database_url) == ["d2f6b8c41a97"]

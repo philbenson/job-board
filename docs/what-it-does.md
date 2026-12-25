@@ -6,7 +6,7 @@ Before the leads: [signing in](#signing-in), [the model key](#the-model-key), [t
 
 With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [marks](#marks), [updates on an application](#updates-on-an-application), [links](#links), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes), [usage](#usage), [deleting](#deleting).
 
-The service lists its own routes, with what each takes and answers, at `/docs`.
+The service describes its own routes, with what each takes and answers. A copy you run on port 8000, as [getting started](getting-started.md) shows, has them on a page at `/docs`. The deployed site has the description alone, at `/api/openapi.json`: the page loads a script from another company's network, and any script there could act as the person signed in.
 
 ## Signing in
 
@@ -258,4 +258,4 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Briefs | one at a time, 10 a day |
 | Tailored resumes | one at a time, 10 a day |
 
-The other sections of the profile have limits of their own, which the forms and `/docs` give.
+The other sections of the profile have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give.

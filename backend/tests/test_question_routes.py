@@ -190,7 +190,7 @@ async def test_a_question_about_another_persons_lead_is_not_found(
         ({"question": "x" * (MAX_QUESTION_LENGTH + 1)}, ["body", "question"]),
         ({"question": "Which\x00 ones?"}, ["body", "question"]),
         ({"question": QUESTION, "about": 0}, ["body", "about"]),
-        ({"question": QUESTION, "person_id": 1}, ["body", "person_id"]),
+        ({"question": QUESTION, "person_id": 1}, ["body"]),
         ({}, ["body", "question"]),
     ],
 )
