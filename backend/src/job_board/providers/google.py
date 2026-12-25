@@ -28,7 +28,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     CONNECT_SECONDS,
@@ -121,15 +121,13 @@ _KEY_OR_BILLING = (
 
 def _load_client() -> None:
     """Both, though a check needs Google's alone: LangChain's adds little to it."""
-    import langchain_google_genai  # noqa: F401
+    import job_board.providers.google_chat  # noqa: F401
 
 
 def _errors() -> tuple[type[Exception], ...]:
-    """Google's client raises a lost connection as it comes, so httpx2's is among them."""
-    from google.genai.errors import APIError
-    from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
+    from job_board.providers.google_chat import ERRORS
 
-    return (APIError, ChatGoogleGenerativeAIError, httpx2.RequestError)
+    return (*ERRORS, UnreadableReply)
 
 
 async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient | None) -> None:
@@ -198,9 +196,9 @@ async def _connects_soon(request: httpx2.Request) -> None:
 
 def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
     """The chat model, on connections of its own, which ``close`` ends."""
-    from langchain_google_genai import ChatGoogleGenerativeAI
+    from job_board.providers.google_chat import NamesAnUnreadableReply
 
-    return ChatGoogleGenerativeAI(
+    return NamesAnUnreadableReply(
         model=MODEL,
         api_key=key,
         vertexai=False,
@@ -219,9 +217,9 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
 
 
 async def _close(chat: BaseChatModel) -> None:
-    from langchain_google_genai import ChatGoogleGenerativeAI
+    from job_board.providers.google_chat import NamesAnUnreadableReply
 
-    assert isinstance(chat, ChatGoogleGenerativeAI)
+    assert isinstance(chat, NamesAnUnreadableReply)
     await chat.aclose()
 
 
@@ -312,6 +310,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, httpx2.RequestError):
         return "connection-error", None
+    if isinstance(error, UnreadableReply):  # as a gateway's own page sent as a 502 is
+        return "server-error", None
     answered = _answered(error)
     if answered is None:
         return f"unexpected: {type(error).__name__}", None

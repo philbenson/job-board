@@ -10,7 +10,7 @@ import secrets
 import httpx2
 import openai
 import pytest
-from canned_openai import error, failed, filtered, said
+from canned_openai import calling, error, failed, filtered, said
 from canned_server import Reply, canned_server
 from langchain_core.messages import HumanMessage
 from langchain_core.messages.ai import UsageMetadata
@@ -197,6 +197,25 @@ async def test_a_reply_the_content_filter_ended_is_declined() -> None:
     with canned_server(filtered(whole)) as server:
         async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
             assert await rate(OPENAI, model, "A profile.", "A posting.") == "unreadable"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed", "in_progress", "queued"])
+async def test_only_a_reply_that_says_it_is_completed_is_whole(status: str) -> None:
+    reply = said("Half an ans")
+    reply.body["status"] = status  # with no error beside it
+    with canned_server(reply) as server:
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            answer = await chat.ainvoke("Go on.")
+    assert OPENAI.ending(answer) == "cut-off"
+
+
+@pytest.mark.parametrize("arguments", ["null", "[1]"])
+async def test_a_call_whose_arguments_are_no_object_is_openais_failure(arguments: str) -> None:
+    with canned_server(calling("save_gaps", arguments)) as server:
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            with pytest.raises(failed_requests(OPENAI)) as failure:
+                await chat.ainvoke("Go on.")
+    assert failure_reason(OPENAI, failure.value) == ("server-error", None)
 
 
 async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> None:

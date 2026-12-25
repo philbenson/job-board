@@ -23,7 +23,7 @@ from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
 from job_board.model_key.failure import KeyFailure
-from job_board.providers.failed_requests import never_connected, refused
+from job_board.providers.failed_requests import UnreadableReply, never_connected, refused
 from job_board.providers.history import prepared, written_by
 from job_board.providers.provider import (
     AnswerForm,
@@ -99,7 +99,7 @@ def _load_client() -> None:
 def _errors() -> tuple[type[Exception], ...]:
     import anthropic
 
-    return (anthropic.APIError,)
+    return (anthropic.APIError, UnreadableReply)
 
 
 def _only_this_key(key: str) -> Mapping[str, str]:
@@ -232,6 +232,8 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         return "connection-error" if never_connected(error) else "timed-out", None
     if isinstance(error, anthropic.APIConnectionError):
         return "connection-error", None
+    if isinstance(error, UnreadableReply):  # as a gateway's own page sent as a 502 is
+        return "server-error", None
     if not isinstance(error, anthropic.APIStatusError):
         return f"unexpected: {type(error).__name__}", None
     status = error.status_code

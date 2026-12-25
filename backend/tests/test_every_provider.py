@@ -14,7 +14,7 @@ import pytest
 from canned_providers import CLOSED_BY_WHOEVER_BUILT, EVERY, Canned
 from canned_server import Received, Reply, canned_server
 from langchain_core.load import dumpd
-from langchain_core.messages import AIMessage, HumanMessage, ToolCall
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolCall
 from langchain_core.messages.tool import invalid_tool_call
 
 from job_board.interview.model import interview_model
@@ -154,6 +154,38 @@ async def test_a_failed_request_is_sent_once(canned: Canned) -> None:
                     await rate(canned.provider, model, PROFILE, POSTING)
         assert failure_reason(canned.provider, failed.value) == (reason, None)
         assert len(server.received) == 1, status
+
+
+@every_provider
+async def test_a_success_that_cannot_be_read_is_the_providers_failure(canned: Canned) -> None:
+    """A gateway in front of a provider sends its own page, or half a reply, as a success."""
+    whole = json.dumps(canned.said(WHOLE).body).encode()
+    page = b"<html>Try again later.</html>"
+    for reply in (
+        Reply(200, {}, raw=whole[: len(whole) // 2]),
+        Reply(200, {}, raw=page),
+        Reply(200, {}, {"Content-Type": "text/html"}, raw=page),
+    ):
+        with pytest.raises(failed_requests(canned.provider)) as failure:
+            await rated(canned, reply)
+        assert failure_reason(canned.provider, failure.value) == ("server-error", None), reply
+        assert failure.value.__suppress_context__  # what could not be read may quote the reply
+
+
+class OfNoKnownKind(BaseMessage):
+    type: str = "of no known kind"
+
+
+@every_provider
+async def test_a_request_that_cannot_be_made_is_no_failure_of_the_provider(
+    canned: Canned,
+) -> None:
+    with canned_server(canned.said(WHOLE)) as server:
+        async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
+            with pytest.raises((KeyError, TypeError, ValueError)) as failure:
+                await chat.ainvoke([OfNoKnownKind(content="Go on.")])
+    assert server.received == []
+    assert not isinstance(failure.value, failed_requests(canned.provider))
 
 
 @every_provider
