@@ -21,7 +21,8 @@ def test_allows_for_a_little_clock_skew() -> None:
     assert verify_session_token(signed(claims(exp=expired_just_now)), SETTINGS) == USER_ID
 
 
-# Clerk marks a session waiting on a further step "pending"; older tokens carry no status.
+# Clerk marks a session waiting on a further step "pending" (its documentation, read on
+# 2026-12-25). A token that gives no status is accepted too.
 @pytest.mark.parametrize("session_status", ["active", ABSENT], ids=["active", "no status"])
 def test_accepts_a_session_that_is_active_or_has_no_status(session_status: object) -> None:
     assert verify_session_token(signed(claims(sts=session_status)), SETTINGS) == USER_ID

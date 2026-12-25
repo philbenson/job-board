@@ -7,9 +7,8 @@ keeps only each problem's type, location and message.
 
 The answer is written in ASCII alone, with every other character escaped. JSON
 can spell half of a surrogate pair, and no UTF-8 text can hold one. The
-validation library refuses one today before it reaches a location or a message,
-but if one ever did, writing it unescaped would turn a refusal into a server
-error.
+validation library refuses one before it reaches a location or a message, but
+if one ever did, writing it unescaped would turn a refusal into a server error.
 """
 
 import json

@@ -15,7 +15,9 @@ import jwt
 from job_board.settings import Settings
 
 TOKEN_LEEWAY_SECONDS = 5  # clock difference tolerated between Clerk and this server
-ALGORITHMS = ["RS256"]  # Clerk's only algorithm; the token's own header never chooses
+# What Clerk signs with, by its pages on session tokens, read on 2026-12-25; the token's own
+# header never chooses.
+ALGORITHMS = ["RS256"]
 REQUIRED_CLAIMS = ["exp", "iss", "sub"]
 
 Reason = Literal[
@@ -68,8 +70,9 @@ def verify_session_token(token: str, settings: Settings) -> str:
     if not isinstance(party, str) or party not in settings.clerk_authorized_parties:
         raise TokenRefused("party")
     # A session waiting on a further step, such as a forced password reset, is
-    # "pending"; Clerk's own components treat it as signed out, and so does the
-    # service. Older tokens carry no status and stay accepted.
+    # "pending". Clerk by default treats it as signed out (its page on session
+    # tasks, read on 2026-12-25), and so does the service. A token that gives no
+    # status is accepted.
     if payload.get("sts") == "pending":
         raise TokenRefused("pending")
     subject = payload["sub"]  # PyJWT has checked that it is present and a string

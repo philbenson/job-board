@@ -3,9 +3,10 @@
 Most of them make the check stricter. A title or a name on one must be in the person's own
 text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
 be left out.
-The words that may open a line make it looser, so a verb that is known as the name of a tool
+The words that may open a line make it looser, so a verb better known as the name of a tool
 or a company is not on that list as it stands: "Target", "Scale" and "Compose" are not on it,
-though "Targeted", "Scaled" and "Composed" are.
+though "Targeted", "Scaled" and "Composed" are. One that is a name now and then, such as
+"Drive", is on it, and may open a line but not a part of a list (``may_open_a_part``).
 """
 
 import re
@@ -66,9 +67,10 @@ OF_SOMEBODY_ELSE = (
     r"\b(?:report(?:s|ed|ing)? (?:directly )?to|alongside|(?:work|train)(?:s|ed|ing)? under"
     r"|(?:collaborat|pair|partner|work)(?:e|s|es|ed|ing)? (?:closely |directly )?with)\b"
 )
-# The same in Chinese and Japanese, where a title is known by its end: "vice" or "deputy",
-# "associate" but not within "standard", "prepare" or "exact", and "intern"; then the ends of
-# "manager", "professor", "director", "president", "engineer", "researcher" and "head of".
+# The words of ``LOWERS_A_TITLE`` in Chinese and Japanese, where a title is known by its end:
+# "vice" or "deputy", "associate" but not within "standard", "prepare" or "exact", and
+# "intern"; then the ends of "manager", "professor", "director", "president", "engineer",
+# "researcher" and "head of".
 LOWERED_IN_CHINESE = (
     r"(?:(\u526f|(?<![\u6807\u6a19])\u51c6(?![\u5907\u5099\u786e\u78ba])|\u5b9e\u4e60|\u5be6\u7fd2)\w{0,6}?)?"
     r"([\u7ecf\u7d93]\u7406|\u6559\u6388|\u4e3b\u4efb|[\u603b\u7e3d][\u76d1\u76e3\u88c1]|[\u5e08\u5e2b\u5458\u54e1]"
@@ -78,9 +80,9 @@ LOWERED_IN_CHINESE = (
 # How a rank is written short, as whole words of plain text.
 RANKS_WRITTEN_SHORT = {"sr": "senior", "jr": "junior", "vp": "vice president"}
 
-# Names people often write without their capital. A line that opens with one, or writes it
-# small, is caught by this list alone, so it holds the languages, tools, employers and places
-# that a posting is likeliest to ask for.
+# Names people often write without their capital. One written small is caught by this list
+# alone, unless it holds a digit or a sign, so it holds the tools, employers and languages
+# that a posting is likeliest to ask for, and the days and months.
 NAMES_WRITTEN_SMALL = frozenset(
     separate("""
         adyen airbnb airflow alibaba amazon android angular ansible antd apache apple arista
@@ -241,7 +243,9 @@ HOLDS_BACK = (
 
 # The small words of a language that say what a line is written in. English has the first
 # list; the second holds those of the other languages that write in the same letters, and
-# leaves out what is also an English word, such as "a", "in", "on", "per" and "die".
+# leaves out the commonest that are English words too, such as "a", "in", "on", "per" and
+# "die". A few are left on it, such as "met" and "till", which make a short English line
+# harder to tell.
 ENGLISH_WORDS = frozenset(
     separate("""
         after all and are as at before both by for from has have into is its more of our other

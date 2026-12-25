@@ -348,8 +348,8 @@ async def test_scores_only_people_with_a_working_key_and_a_title(engine: AsyncEn
 async def test_scores_a_person_whose_section_holds_a_key_this_code_does_not_name(
     engine: AsyncEngine,
 ) -> None:
-    # A section saved by newer code may hold a key this code does not know;
-    # the profile still reads, as the profile route reads it, and is sent whole.
+    # A section saved by newer code may hold a key this code does not know. The
+    # rest of the section is still read and sent, and that key is not.
     pay = {"floor_usd": 90000, "ask_usd": 120000, "currency": "USD"}
     person = await add_person(engine, {"target_titles": ["Engineer"], "pay": pay})
     async with make_sessionmaker(engine)() as session:

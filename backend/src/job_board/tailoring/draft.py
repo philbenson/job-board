@@ -1,7 +1,8 @@
 """The form a tailored resume is asked for in.
 
 The schema a provider is sent holds no bounds, since each takes only a part of JSON
-schema. What is kept of a reply is settled in ``job_board.tailoring.tailored``.
+schema (their pages, read on 2026-12-25). What is kept of a reply is settled in
+``job_board.tailoring.tailored``.
 """
 
 from pydantic import BaseModel, Field

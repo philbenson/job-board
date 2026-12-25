@@ -26,10 +26,10 @@ import (
 //     or its source is not one the fetcher knows;
 //   - the database failed, or the run was interrupted, on the way.
 //
-// Three things are no failure: a linked board that gives no usable answer, a
-// board left alone because its source was asked too recently, and an application
-// form left unread, whatever the source answered and however the run ended. Any
-// other error means no board was tried.
+// These are no failure: a linked board that gives no usable answer, the linked
+// boards past the most one run reads, a board left alone because its source was
+// asked too recently, and an application form left unread, whatever the source
+// answered and however the run ended. Any other error means no board was tried.
 var ErrBoardFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
 // Once reads the settings through getenv, then fetches every configured board

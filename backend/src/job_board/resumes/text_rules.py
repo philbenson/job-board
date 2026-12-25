@@ -15,9 +15,10 @@ The cleaning runs in an order that makes a second pass change nothing:
 6. The whole is trimmed of whitespace and invisible format characters at its
    ends, the profile's trim.
 
-This module is imported by the reading's own process, so it imports the
-standard library and the profile's rules alone, and nothing of the web
-framework, the database or the settings.
+This module is imported by the reading's own process, so besides the standard
+library it imports the profile's rules and the error they raise, from
+``pydantic_core``, and nothing of the web framework, the database or the
+settings.
 """
 
 import re

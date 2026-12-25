@@ -67,15 +67,16 @@ class ModelKey(Base):
     """A person's own key for a model provider, sealed so only the service can open it.
 
     A person has one, whichever provider it is of. Only the last four characters
-    are kept in the clear, to show which key is saved. ``failure`` says why
-    scoring stopped using the key, if it did; saving a key again clears it.
+    are kept in the clear, to show which key is saved. ``failure`` says why its provider
+    stopped accepting the key, if it did: nothing is asked on it until a key is saved again,
+    which clears it.
     """
 
     __tablename__ = "model_keys"
     __table_args__ = (
         UniqueConstraint("person_id"),
-        # Says nothing the one above does not. The version that serves while a deploy
-        # changes over still saves a key by it, so it goes with a later deploy's revision.
+        # Says nothing the one above does not, and no query relies on it, so a revision can
+        # drop it.
         UniqueConstraint("person_id", "provider"),
         CheckConstraint("provider IN ('anthropic', 'openai', 'google')", name="provider_is_known"),
         CheckConstraint(
@@ -461,9 +462,9 @@ class LeadMark(Base):
     the row goes (``job_board.duplicates`` says which postings are that job).
 
     ``lead`` is the lead as it stood when they marked it, so the record
-    stands whatever the posting or the rating says since. Deleting a posting
-    someone marked is an error: nothing does today, and whatever first does has
-    to decide what becomes of their record.
+    stands whatever the posting or the rating says since. Deleting a posting someone marked
+    is an error: nothing does, and code that did would have to decide what becomes of their
+    record.
     """
 
     __tablename__ = "lead_marks"
@@ -578,9 +579,10 @@ class DroppedPosting(Base):
     """An open posting kept from the model for one person, and the word that did it.
 
     Invariant: after each selection the person's rows are exactly the postings
-    still to be rated that their rules drop, so one the rules let back has no
-    row and can be rated. A job on several boards can have a row for each.
-    The kinds are ``job_board.title_filters.checks``' own.
+    still to be rated, inside their search, that the checks drop, so one the checks let back
+    has no row and can be rated. A posting they pasted the link of has none, and neither
+    have its twins. A job on several boards can have a row for each. The kinds are
+    ``job_board.title_filters.checks``' own.
     """
 
     __tablename__ = "dropped_postings"
@@ -641,8 +643,8 @@ class LeadQuestion(Base):
     more than a day old, so what is left of an earlier question is when it was
     asked, which the day's limit counts, and how it ended.
 
-    An unfinished row is a run still going, or one whose process died: its age
-    says which (see ``job_board.questions.asking``).
+    An unfinished row is a run still going, or one that is over and never said so, as when
+    its process died: its age says which (see ``job_board.on_request.taking``).
     """
 
     __tablename__ = "lead_questions"
@@ -681,9 +683,9 @@ class LeadWriting(Base):
     the day's limit counts, and how it ended, and goes as the next is asked for, once
     it is a day old.
 
-    An unfinished row is a run still going, or one whose process died: its age
-    says which (see ``job_board.on_request.taking``). As with a mark, deleting a
-    posting someone has a document about is an error.
+    An unfinished row is a run still going, or one that is over and never said so, as when
+    its process died: its age says which (see ``job_board.on_request.taking``). As with a
+    mark, deleting a posting someone has a document about is an error.
     """
 
     __tablename__ = "lead_writings"

@@ -1,11 +1,12 @@
 """Taking a person's question, ending it, and reading it back.
 
 ``job_board.on_request.taking`` holds a question to one at a time and to its day's
-limit, and says when one that nobody ended was left by a dead process.
+limit, and says when one that nobody ended has no run left.
 
 Invariant: the words of a question, its answer and the job it was about are kept
 only until the next one is taken. What is left of it after that is when it was
-asked, which the day's limit counts, and how it ended, for a day.
+asked, which the day's limit counts, and how it ended. That goes as another is
+asked, once it is a day old.
 """
 
 from dataclasses import dataclass, field

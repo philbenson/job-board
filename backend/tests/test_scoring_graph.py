@@ -60,7 +60,7 @@ def test_the_prompt_sends_the_instructions_and_the_profile_as_one_cached_block()
         "over what the description says"
     ) in INSTRUCTIONS
     assert "<profile>" in INSTRUCTIONS and "<posting>" in INSTRUCTIONS
-    for field in Rating.model_fields:  # each thing asked for is explained
+    for field in Rating.model_fields:  # each thing asked for is named
         assert field in INSTRUCTIONS
     assert isinstance(human, HumanMessage)
     assert human.content == f"<posting>\n{POSTING}\n</posting>"

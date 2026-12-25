@@ -9,8 +9,7 @@ starred it: its rank is 0, whatever its parts would give, because 1 is what a
 deal-breaker or an earlier application scores, and no pay or newness makes up
 for either.
 
-- Fit: the rating's fit out of 100, or its 1 to 5 score for a rating made
-  before the fit was asked for.
+- Fit: the rating's fit out of 100, or its 1 to 5 score where the rating has no fit.
 - Newness: halves every 14 days from the day the posting was first published.
 - Pay: the top of the posted range against the person's floor and ask.
 - Place: whether the work is remote, or else whether the office is in or around

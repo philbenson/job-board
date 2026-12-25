@@ -36,9 +36,10 @@ class Compared:
         """Where the rating stands among others: its fit, or else what its score stands for.
 
         A rating of MIN_SCORE stands below every other, whatever its fit. The
-        leads list keeps both rules, in the SQL of ``job_board.lead_rank``,
-        which shares that number with this copy and nothing else; its order
-        also counts newness, pay and place, which are not here.
+        leads list keeps both rules, but for a job the person starred, in the
+        SQL of ``job_board.lead_rank``, which shares that number with this copy
+        and nothing else; its order also counts newness, pay and place, which
+        are not here.
         """
         if self.score == MIN_SCORE:
             return _LAST

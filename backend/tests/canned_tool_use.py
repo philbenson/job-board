@@ -1,4 +1,4 @@
-"""A canned Anthropic reply that calls a tool, for the interviewer's tests of the real model."""
+"""A canned Anthropic reply that calls a tool."""
 
 from typing import Any
 

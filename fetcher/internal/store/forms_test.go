@@ -135,7 +135,8 @@ func TestAFormIsDueWhenNeverAskedForOrOnceADayWhileTheJobHasChangedSince(t *test
 
 func TestFormsGoByWhenTheyWereLastAskedForThenRatedJobsThenTheNewest(t *testing.T) {
 	f := newForms(t)
-	// Seen in an order no part of the answer repeats.
+	// Stored in another order than the answer's, so the order of storing cannot
+	// pass for it.
 	f.posting(t, "greenhouse", "asked-old", 50)
 	f.posting(t, "greenhouse", "asked-rated", 60)
 	f.posting(t, "greenhouse", "new", 1)

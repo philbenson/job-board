@@ -1384,9 +1384,9 @@ export interface components {
          * @description What the board says of the posting, and how it is scored for the person.
          *
          *     The score and its reason are there exactly when ``scoring`` is "scored". The
-         *     fit may still be null then: a rating made before it was asked for has none.
-         *     A job they marked is no longer rated for them, so "not_yet" is then for good
-         *     unless they take the mark back.
+         *     fit may still be null then: a rating made before it was asked for has none, and
+         *     neither has one whose fit could not be used. A job they marked is no longer
+         *     rated for them, so "not_yet" is then for good unless they take the mark back.
          */
         LinkedPosting: {
             /** Title */
@@ -1575,7 +1575,8 @@ export interface components {
         };
         /**
          * NamedLead
-         * @description What an answer shows of a lead it names, as it was when the answer was written.
+         * @description What the page shows of a lead that a question or its answer names: in an
+         *     answer, as it was when the answer was written.
          */
         NamedLead: {
             /** Posting Id */

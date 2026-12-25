@@ -1,4 +1,6 @@
-"""What the profile's route tests share: a client, a person to sign in as, the database."""
+"""A client of the service, a person to sign in as, and a way to run a statement
+on the database, for any test that asks the service.
+"""
 
 import secrets
 from collections.abc import AsyncIterator

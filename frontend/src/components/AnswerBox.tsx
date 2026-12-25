@@ -1,6 +1,6 @@
 import { WritingBox } from './WritingBox.tsx'
 
-// The backend holds the same cap and refuses past it.
+// The backend's cap, MAX_ANSWER_LENGTH in interview/answer_text.py, which refuses past it.
 const MAX_ANSWER_LENGTH = 4_000
 
 type Props = {

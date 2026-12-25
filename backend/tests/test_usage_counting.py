@@ -1,7 +1,7 @@
 """Counting what a request on a person's key came to: which replies count, as what, and no harm.
 
-What the batches and the interview count of their own requests is in their own
-tests; here is what ``counted`` promises whoever wraps a request in it.
+What each use counts of its own requests is in that use's tests; here is what
+``counted`` promises whoever wraps a request in it.
 """
 
 import asyncio
@@ -358,7 +358,7 @@ def test_every_request_to_a_model_on_a_persons_key_is_counted() -> None:
     sources = {
         path.relative_to(SOURCE).as_posix(): path.read_text() for path in SOURCE.rglob("*.py")
     }
-    # The evaluation runs on its operator's own key and people it makes up.
+    # The evaluation runs on its operator's own key, and counts nothing for a person.
     service = {name: text for name, text in sources.items() if not name.startswith("evaluation/")}
 
     assert {name for name, text in service.items() if ASKS.search(text)} == set(COUNTED_BY), (

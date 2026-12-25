@@ -1,7 +1,7 @@
 """What a run says: each figure with its count, then the postings furthest from their label.
 
-A workplace or a pay is marked only where the posting's own columns do not
-give it: there the model is shown the answer, and the service shows the
+A workplace or a pay is marked only where the posting's own columns do not give
+it. Where they do, the model is shown the answer, and the service shows the
 column's whatever the rating says.
 
 Titles, companies and reasons are printed on a terminal and were written by

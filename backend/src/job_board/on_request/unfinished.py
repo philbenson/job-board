@@ -1,4 +1,6 @@
-"""Whether what a person asked for is still being made, or its run's process died."""
+"""Whether what a person asked for is still being made, or its run is over and never said
+how it ended.
+"""
 
 from datetime import timedelta
 
@@ -10,7 +12,9 @@ type AskedFor = type[LeadQuestion] | type[LeadWriting]
 
 
 def left_by_a_dead_run(table: AskedFor, stale_after: timedelta) -> ColumnElement[bool]:
-    """Whether a row was left unfinished by a run whose process died: its age says so."""
+    """Whether a row was left unfinished by a run that is over, as one whose process died:
+    its age says so.
+    """
     return and_(table.finished_at.is_(None), table.asked_at <= func.now() - stale_after)
 
 

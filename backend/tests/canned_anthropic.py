@@ -41,8 +41,10 @@ def rating(score: int, reason: str, **details: Any) -> Reply:
     return message(json.dumps({"score": score, "reason": reason, **details}))
 
 
-# What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the person
-# set, on their whole account or on the one workspace the key belongs to.
+# What Anthropic says, with a 400, of a prepaid balance that is empty and of a limit the
+# person set, on their whole account or on the one workspace the key belongs to. Its page
+# on rate limits gives the words of the two limits (read on 2026-12-25), and no page gives
+# those of an empty balance.
 EMPTY_BALANCE = (
     "Your credit balance is too low to access the Anthropic API. "
     "Please go to Plans & Billing to upgrade or purchase credits."
@@ -56,7 +58,7 @@ WORKSPACE_LIMIT = (
     "You will regain access on 2026-10-01 at 00:00 UTC."
 )
 # What it says, with a 429 of the type every rate limit has, of the most the account's usage tier
-# may spend in a month, and the code it documents for telling the two apart.
+# may spend in a month, and the code it documents for telling the two apart (the same page).
 TIER_CAP = (
     "You have reached your API usage limits: your organization has crossed its monthly API usage "
     "threshold, set based on your organization's API tier. "

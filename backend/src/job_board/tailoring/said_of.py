@@ -2,8 +2,10 @@
 
 "No experience with Rust" does not say that they know it, nor does "learning Rust", and
 "helped build the import service" does not say that they built it. What follows such a word,
-up to the end of its sentence, may be said again only with one of its kind before it, or not
-at all.
+up to the end of its sentence or to the next thing done, may be said again only with one of
+its kind, or not at all. A no has to stand before it. A word that holds a claim back is
+looked for anywhere in the line, so "Built the service and supported its users" passes for
+"Helped build the service".
 """
 
 import re

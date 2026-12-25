@@ -1,6 +1,6 @@
-// Package store writes fetched postings and the record of each fetch to
-// PostgreSQL. The tables are the backend's migrations' to create and change;
-// this package only reads and writes rows.
+// Package store is everything the fetcher writes to PostgreSQL and reads from it,
+// with the locks that keep two runs apart. The tables are the backend's
+// migrations' to create and change; this package only reads and writes rows.
 package store
 
 import (
@@ -81,8 +81,9 @@ func (s *Store) Close(ctx context.Context) error {
 // boardLockClass is the first key of every board lock the fetcher takes,
 // naming the fetcher among the users of PostgreSQL's advisory locks; the second
 // key is a hash of the source and board. Two-key locks never collide with
-// one-key ones, which the rest of the system is free to use. Its bytes spell
-// "FETC".
+// one-key ones, and whatever else takes two-key locks has a first key of its
+// own, as formsLock in forms.go and LOCK_CLASS in
+// backend/src/job_board/scoring/batch.py do. Its bytes spell "FETC".
 const boardLockClass int32 = 0x46455443
 
 // ErrLocked: another session holds the lock, so another run is fetching the

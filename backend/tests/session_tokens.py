@@ -40,7 +40,8 @@ def _segment(raw: bytes) -> str:
 
 
 def forged(algorithm: str, payload: dict[str, Any]) -> str:
-    """A token that names another algorithm, built by hand since PyJWT refuses to.
+    """A token that names another algorithm, built by hand: PyJWT refuses to sign
+    with a public key as the shared secret.
 
     ``HS256`` is signed with the public key's PEM as the shared secret: the
     algorithm-confusion attack, which works on a verifier that lets the token

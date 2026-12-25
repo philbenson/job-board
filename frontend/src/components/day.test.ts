@@ -6,8 +6,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// A day is written from midnight in London, which is still the day before in
-// New York, and already the next one on Kiritimati for what is written there.
+// A day is read as midnight in London, which is still the day before in New York
+// and the afternoon of that day on Kiritimati.
 describe.each(['America/New_York', 'Europe/London', 'Pacific/Kiritimati'])('in %s', (zone) => {
   it('writes the day the service gave and no other', () => {
     vi.stubEnv('TZ', zone)

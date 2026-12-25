@@ -60,10 +60,10 @@ from job_board.tailoring.listed import has_resume
 log = logging.getLogger(__name__)
 
 # No index orders the leads: the sort runs over one person's scored rows,
-# which the unique (person_id, posting_id) index finds, and scoring adds at
-# most BATCH_SIZE (job_board.scoring.batch, 25 today) of those a run. A page
-# of 100 is four runs' worth of new ratings at that size, with the best on top
-# and the total saying how many more there are.
+# which the unique (person_id, posting_id) index finds, and scoring adds at most
+# ``BATCH_SIZE`` (job_board.scoring.batch) of those a run. At 25 a run, a page of
+# 100 is four runs' worth of new ratings, with the best on top and the total saying
+# how many more there are.
 MAX_LEADS = 100
 
 

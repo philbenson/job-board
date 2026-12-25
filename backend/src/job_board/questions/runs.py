@@ -1,12 +1,12 @@
 """The run that answers one question: the model reads with the tools until it answers.
 
-Invariant: a run asks the model MODEL_CALLS times at most and lasts no longer than
-RUN_SECONDS once its provider's client is loaded. Its last request can call no tool, and
-is sent when the calls run out or when less time is left than two replies may take, so
-that what was paid for ends in an answer.
+Invariant: a run asks the model MODEL_CALLS times at most, and has RUN_SECONDS for that
+once its provider's client is loaded. Its last request can call no tool, and is sent
+when the calls run out or when less time is left than two replies may take, so that what
+was paid for ends in an answer.
 
-Invariant: before each request the question and the key are looked for again, and every
-way a run can end is written to the question, once (see ``job_board.on_request.runs``).
+Invariant: before each request the question and the key are looked for again, and how a
+run ends is written to the question, once (see ``job_board.on_request.runs``).
 
 Invariant: no reply goes back to the model holding a tool call that got no result, which
 OpenAI refuses (see ``job_board.providers.history``).

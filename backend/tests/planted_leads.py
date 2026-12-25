@@ -121,7 +121,7 @@ class Planted:
         scored_at: datetime = LATER,
         **details: Any,
     ) -> None:
-        """One rating; with no details it is one made before they were asked for."""
+        """One rating; with no details it holds a score and a reason alone."""
         columns = "".join(f", {name}" for name in details)
         values = "".join(f", :{name}" for name in details)
         self._one(

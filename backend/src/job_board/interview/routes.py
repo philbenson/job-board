@@ -4,10 +4,11 @@ Invariant: one run at a time per person. Each route that starts a run first
 takes the interview's claim, in one statement that yields to a live run, and
 commits it before the run begins; the run releases it.
 
-Invariant: whether an interview may be answered or retried is read from its
-thread's saved steps, so an answer is sent only to a thread paused at ``ask``.
-The claim is taken only while the last saved step is still the one read, so
-an answer goes only to the question its sender saw.
+Invariant: whether an interview may be answered or retried is read from its row
+and its thread's saved steps together (``status_of``), so an answer is sent
+only to a thread paused at ``ask`` whose last run did not fail. The claim is
+taken only while the last saved step is still the one read, so an answer goes
+only to the question its sender saw.
 
 Nothing here logs or answers the resume, an answer or a reply except as the
 conversation's entries, which only the person reads.

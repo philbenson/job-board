@@ -34,7 +34,8 @@ export type ModelKeySave =
 export type ModelKeyRemoval = 'removed' | 'unavailable'
 
 const MODEL_KEY_URL = '/api/model-key'
-// The answers to a save that carry a sentence for the person.
+// The answers to a save that say what is wrong with the key or the check. The 409
+// for data deleted meanwhile is left out: a second press saves the key.
 const REFUSAL_STATUSES = new Set([422, 429, 503])
 // Every reason the service keeps on a key for no longer using it, which a key's
 // row is checked against as it is read, and the failure of a run that has ended.

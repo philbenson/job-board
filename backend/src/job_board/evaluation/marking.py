@@ -3,7 +3,9 @@
 A field is marked one of four ways:
 
 - ``right``: it holds what was expected. Nothing where nothing was expected is right.
-- ``missing``: something was expected and the field is absent or holds nothing.
+- ``missing``: the field is absent, or holds nothing where something was
+  expected. An absent field is missing even when it was expected to hold
+  nothing: an empty answer is not the same as one never given.
 - ``guess``: it was filled without being asked for. Its source never gave it,
   or it was not expected at all, or it holds everything expected and more. A
   right value nobody gave is still a guess.

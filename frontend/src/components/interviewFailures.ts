@@ -16,7 +16,9 @@ import type { ModelProvider } from '../api/modelProviders.ts'
  * that says itself whose keys it is for.
  */
 export function failureSentence(code: FailureCode, saved: ModelProvider | null): string {
-  // Google refuses a project with no billing as it does one asking too often.
+  // Google's limits are lowest for a project with no billing
+  // (https://aistudio.google.com/docs/rate-limits, read on 2026-12-25), so one may be
+  // refused as if it asked too often.
   const googles =
     code === 'rate-limited' && saved?.code === 'google'
       ? ' If that was a Google key and it goes on, check that its project has billing set up: Google may refuse one that has none in the same way.'

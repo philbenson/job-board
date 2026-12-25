@@ -18,7 +18,7 @@ export type LeadsBody =
 /** One posting scored for the signed-in person, as the list or a mark gives it. */
 export type Lead = components['schemas']['Lead']
 
-/** A lead on the list, open, with whether the person starred it and has a brief about it. */
+/** A lead on the list, open, with what the list says of it beyond what `Lead` holds. */
 export type ListedLead = LeadsBody['leads'][number]
 
 /** Where a posting says the work is done. */
@@ -87,7 +87,7 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   rank: wholeFrom(0, HIGHEST_RANK),
 }
 
-// What the list says of a lead beyond what a mark keeps, in the same way.
+// What the list says of a lead beyond what `Lead` holds, in the same way.
 const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   starred: isYesOrNo,
   quick_apply: orNull(isYesOrNo),

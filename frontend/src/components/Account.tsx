@@ -126,7 +126,7 @@ function SignedIn() {
  * has the other read again and not itself, and either has the jobs added by
  * link say how they are marked. It holds the job the person wants to ask about,
  * which a lead or a job applied to sets, and which stays until they take it off
- * or its question is asked. It holds what they type over a tailored resume, so
+ * or its question is answered. It holds what they type over a tailored resume, so
  * that a lead they mark as applied to has it in the list it goes to.
  * `onProvider` hears from the key's panel whose key is saved, which every panel
  * that says what is sent, or why a run failed, is given to name.

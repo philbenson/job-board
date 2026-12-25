@@ -38,8 +38,9 @@ MAX_TEXT_READ = 60_000
 # ends in an answer; at its ordinary speed all six fit. No longer than that, since a
 # person whose run died can ask nothing until it would have been over.
 RUN_SECONDS = 480.0
-# An unfinished question older than this is one whose process died before it could say
-# so. The minute over RUN_SECONDS is for the start of a run and the writing of its end.
+# An unfinished question older than this has no run left to end it: its process died,
+# or its end could not be written. The minute over RUN_SECONDS is for the start of a
+# run and the writing of its end.
 STALE_AFTER = timedelta(seconds=RUN_SECONDS + 60)
 
 

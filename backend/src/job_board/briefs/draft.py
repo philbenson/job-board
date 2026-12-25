@@ -1,9 +1,10 @@
 """The form a brief is asked for in, and what is read of a reply in it.
 
 The schema a provider is sent holds no bounds, since each takes only a part of JSON
-schema. The rules here hold the reply to them instead, as those of a rating do: the
-person has paid for the whole of it, so a line that breaks a rule leaves its list
-alone, and a reply is no brief only when it says nothing of the job.
+schema (their pages, read on 2026-12-25). The rules here hold the reply to them
+instead, as those of a rating do: the person has paid for the whole of it, so a
+line that breaks a rule leaves its list alone, and a reply is no brief only when it
+says nothing of the job.
 
 The fits that broke one are counted, because the page says how many it does not show. A
 fit given twice, or past the most asked for, is left out too and is not in that count:

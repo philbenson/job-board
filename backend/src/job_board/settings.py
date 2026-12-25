@@ -1,3 +1,9 @@
+"""The settings of the web service, of scoring and of the migrations, each checked as it is read.
+
+Invariant: a refusal says what form a setting must have and never repeats its
+value, which may be a secret.
+"""
+
 import base64
 import binascii
 import re
@@ -65,7 +71,9 @@ PAGES_REFUSAL = (
 # Plain http would send the credentials' signatures and every resume in the
 # clear; on this machine it reaches only a local store, which the tests run.
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
-BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")  # S3's rule, which R2 shares
+# S3's rule. R2's is the same without the dot, so its names pass too (both read
+# on 2026-12-25).
+BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
 # botocore's own rule for a region, a host label, copied from validate_region_name
 # in botocore/utils.py, which raises on any other when the client is built.
 REGION_NAME = re.compile(r"^(?![0-9]+$)(?!-)[a-zA-Z0-9-]{,63}(?<!-)$")
@@ -129,12 +137,14 @@ def pem(key: RSAPublicKey) -> str:
 
 
 class DatabaseSettings(BaseSettings):
-    """The settings the migrations need: the database URL alone.
+    """The database URL alone, for the migrations and for the function that
+    queues people for scoring.
 
-    Read from the environment, then from a .env file in the working directory.
-    The database URL carries a password, so it is a secret: its repr, str and
-    serialized forms are masked, only ``get_secret_value()`` reveals it, and a
-    validation error never repeats it.
+    Read from the environment, then from a .env file in the working directory;
+    the scheduled functions pass the value instead. The database URL carries a
+    password, so it is a secret: its repr, str and serialized forms are masked,
+    only ``get_secret_value()`` reveals it, and a validation error never
+    repeats it.
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
@@ -148,7 +158,8 @@ class DatabaseSettings(BaseSettings):
 
 
 class ScoringSettings(DatabaseSettings):
-    """The settings the scoring command needs: the database URL and the model key encryption key.
+    """What scoring needs, by the command or by its scheduled function: the
+    database URL and the model key encryption key.
 
     The model key encryption key seals each person's model key in the
     database; losing it means everyone enters their key again.
@@ -171,7 +182,9 @@ class ScoringSettings(DatabaseSettings):
 
 
 class Settings(ScoringSettings):
-    """Everything the service needs to start; it refuses to start without any of it.
+    """Every setting of the web service. It refuses to start without the
+    database, the encryption key or any of the three Clerk settings; the resume
+    store and the pages' folder are optional.
 
     The Clerk settings say whose session tokens to accept: the instance that
     issues them, the public key that signs them, and the origins of the pages

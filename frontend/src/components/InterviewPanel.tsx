@@ -89,8 +89,8 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * one before it; the first read does not count, since the profile's own load
  * is current. `onTurnEnded` hears once of each turn the poll watched end,
  * however it ended, with the failure it ended in, or null. `provider` is whose
- * key is saved, or null where none is known: the introduction names it, and a
- * failed turn's sentence never does.
+ * key is saved, or null where none is known: the introduction names it, and
+ * `failureSentence` says what a failed turn's sentence may do with it.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request

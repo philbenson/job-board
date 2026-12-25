@@ -76,8 +76,8 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = "*"
       },
       {
-        # The second half is what Lambda asks of whoever creates a function from
-        # an image.
+        # The last three are what Lambda asks of whoever creates a function from an
+        # image.
         Sid    = "PushImage"
         Effect = "Allow"
         Action = [

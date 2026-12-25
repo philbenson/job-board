@@ -97,9 +97,11 @@ _DECLINED = frozenset(
     }
 )
 _NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is none
-# The status of a 400 for a project that has no billing, and of one for a country
-# that Google does not serve, which is judged by where this server stands. Only the
-# message tells them apart, in words that Google does not document.
+# The status of a 400 for a project that has no billing where the free tier is not
+# served, and of one for a country that Google does not serve at all, which is
+# judged by where this server stands. Only the message tells them apart, and Google
+# documents the first one's alone (https://aistudio.google.com/docs/api-errors,
+# read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
 
 
@@ -212,7 +214,9 @@ async def _close(chat: BaseChatModel) -> None:
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
-    """Asked for as structured output, and read here, as every reply in a set form is."""
+    """Asked for as structured output, and read by ``reading`` in
+    ``job_board/providers/set_form.py``, as OpenAI's is.
+    """
     schema = convert_to_openai_function(form)["parameters"]
     asked = chat.bind(response_mime_type="application/json", response_json_schema=schema)
     return asked | reading(form, _ending)
@@ -250,7 +254,8 @@ def _with_tools_not_to_call(
 
 
 def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
-    """Google does not say whether another key's signatures are taken, so none is sent.
+    """Google does not say whether another key's signatures are taken (read on
+    2026-12-25), so none is sent.
 
     A call without one is refused in the turn that is going on, and LangChain's
     package puts in its place the words that Google gives for that.
@@ -331,7 +336,7 @@ GOOGLE = Provider(
     usage_page=Page("Usage page", f"{STUDIO_ADDRESS}/usage"),
     model=MODEL,
     model_name="Gemini Neon",
-    slowest_tokens_per_second=25,  # assumed: Google publishes no speed
+    slowest_tokens_per_second=25,  # assumed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
@@ -347,9 +352,11 @@ GOOGLE = Provider(
     prices=PRICES,
     prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
-    characters_a_token=Decimal("4"),  # from https://aistudio.google.com/docs/tokens
+    # From https://aistudio.google.com/docs/tokens, read on 2026-12-25
+    characters_a_token=Decimal("4"),
     tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
-    # It keeps one where it can and promises none: https://aistudio.google.com/docs/caching
+    # It keeps one where it can and promises none:
+    # https://aistudio.google.com/docs/caching, read on 2026-12-25
     reads_an_opening_back=False,
     errors=_errors,
     failure_reason=_failure_reason,

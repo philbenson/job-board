@@ -23,6 +23,7 @@ BRIEFS_A_DAY = 10
 # died before it knows whose key any was on. No longer, since a person whose run died can
 # ask for no other until it would have been over.
 RUN_SECONDS = max(reply_seconds(provider) for provider in PROVIDERS.values()) + WRITE_SECONDS
-# An unfinished brief older than this is one whose process died before it could say so.
-# The minute over RUN_SECONDS is for the start of a run and the writing of its end.
+# An unfinished brief older than this has no run left to end it: its process died, or
+# its end could not be written. The minute over RUN_SECONDS is for the start of a run
+# and the writing of its end.
 STALE_AFTER = timedelta(seconds=RUN_SECONDS + 60)

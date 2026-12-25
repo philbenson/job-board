@@ -1,4 +1,6 @@
-"""A running service for the resume routes' tests, and a signed-in person to call it as."""
+"""A running service, with a store for resumes where a test gives it one, and a
+signed-in person to call it as.
+"""
 
 import secrets
 from collections.abc import AsyncIterator

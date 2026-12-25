@@ -4730,7 +4730,7 @@
           "marked"
         ],
         "title": "LinkedPosting",
-        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none.\nA job they marked is no longer rated for them, so \"not_yet\" is then for good\nunless they take the mark back."
+        "description": "What the board says of the posting, and how it is scored for the person.\n\nThe score and its reason are there exactly when ``scoring`` is \"scored\". The\nfit may still be null then: a rating made before it was asked for has none, and\nneither has one whose fit could not be used. A job they marked is no longer\nrated for them, so \"not_yet\" is then for good unless they take the mark back."
       },
       "Links": {
         "properties": {
@@ -5173,7 +5173,7 @@
           "source"
         ],
         "title": "NamedLead",
-        "description": "What an answer shows of a lead it names, as it was when the answer was written."
+        "description": "What the page shows of a lead that a question or its answer names: in an\nanswer, as it was when the answer was written."
       },
       "Office": {
         "properties": {

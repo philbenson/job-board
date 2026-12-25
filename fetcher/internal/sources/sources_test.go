@@ -13,8 +13,8 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
-// No other source documents a public address for a job's application form. To
-// stop reading forms, take Greenhouse's reader out and expect none here.
+// No other source documents a public address for a job's application form (read on
+// 2026-12-24).
 func TestAsksOnlyGreenhouseForApplicationForms(t *testing.T) {
 	var readers []string
 	for _, source := range (Clients{}).Configured(settings.Settings{}) {

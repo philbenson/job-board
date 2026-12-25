@@ -1,3 +1,5 @@
+"""The web service: its routes, what they share, and what starts and stops with it."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 

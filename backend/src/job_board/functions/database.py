@@ -20,11 +20,12 @@ from job_board.database import make_engine
 from job_board.functions.start import RunFailed
 
 ENCRYPTED_MODES = frozenset({"require", "verify-ca", "verify-full"})
-# The database's server asks after a silent client for 30 seconds, then every
-# 10, and ends its session after the third question. A function stopped at its
-# limit, or an environment AWS freezes or discards, may never close its
-# connection, and the server's own default is normally two hours: until the
-# session ends it holds the person's lock, and their next batch finds it held.
+# The database's server first asks after a client that has been silent for 30
+# seconds, then asks every 10, and ends its session once three questions have had
+# no answer. A function stopped at its limit, or an environment AWS freezes or
+# discards, may never close its connection, and the default, the operating
+# system's, is two hours on Linux: until the session ends it holds the person's
+# lock, and their next batch finds it held.
 KEEPALIVES = "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_keepalives_count=3"
 # A proxy in front of the server may answer those questions itself for a function
 # that has gone, so the server also ends a session that has asked for nothing for

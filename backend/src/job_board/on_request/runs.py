@@ -1,6 +1,7 @@
 """The run that makes one thing a person asked for, whatever it is, and writes how it ended.
 
-Invariant: a run lasts no longer than it is given once its provider's client is loaded.
+Invariant: the making lasts no longer than it is given, once its provider's client is
+loaded. Writing how it ended comes after, outside that time.
 
 Invariant: before each request what was asked for and the key are looked for again
 (``check_still_asked``). A run whose own row was ended for it, or went with its
@@ -8,8 +9,8 @@ person's data, sends nothing more, writes nothing, and has not failed. One whose
 was removed, replaced or refused sends nothing more on it, and has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
-failure, or that shutdown cut it off. Only a process that dies leaves one unfinished
-(see ``job_board.on_request.taking``).
+failure, or that shutdown cut it off. Only a process that dies, or a database that does
+not take that write, leaves one unfinished (see ``job_board.on_request.taking``).
 
 Invariant: no log line or stored failure quotes what was asked, what the model was sent
 or a reply. A failure is logged by its code, or by its type's name when it is

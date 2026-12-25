@@ -2,7 +2,8 @@
 
 Invariant: what is written goes to the row and nowhere else, and only once each of its
 lines was held to the resume. The model is given no tool, so a posting it obeys can change
-which of the person's own words come first, and no more.
+what this one resume keeps, in what order, and in what words, as far as the check lets
+those stand, and nothing beside.
 
 How a run ends, and what is looked for again before its request, is said once for every
 kind of run, in ``job_board.on_request.runs``.

@@ -59,7 +59,9 @@ class CheckLimits:
         self._running.discard(clerk_user_id)
 
     def __len__(self) -> int:
-        """How many people are remembered, which stays no more than those active this hour."""
+        """How many people are remembered: those with a check in the hour
+        before the last one anyone asked for.
+        """
         return len(self._recent)
 
     def _forget_before(self, cutoff: float) -> None:

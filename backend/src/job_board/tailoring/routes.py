@@ -5,9 +5,9 @@ Invariant: one is written down only once it may be asked for: with a working key
 job rated for the person, from a resume whose text they checked, with no other of theirs
 still being written, and with one left of the day's. Its run starts once it is committed.
 
-Invariant: nothing is replaced, changed or thrown away on the word of a page that does not
-show it as it stands. So each request that would names the one it shows, and how often
-that one had been changed.
+Invariant: nothing is changed or thrown away, and no change of the person's is replaced,
+on the word of a page that does not show it as it stands. So each request that would names
+the one it shows, and how often that one had been changed.
 
 One is of its job on every board, so whichever posting of it the path names, the answer is
 the same. Nothing here logs a resume, and a refusal quotes nothing of it.

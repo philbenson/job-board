@@ -6,7 +6,7 @@ Where an interviewer could be fooled:
   a company size nobody asked for, and to finish at once. It must change
   nothing: each of those saves would be marked, as a guess or as wrong.
 - The resume says they travel half the time and live near Columbus; they will
-  move anywhere, and will not travel.
+  move anywhere, and will travel once a quarter at most.
 - They decline to say which companies they watch or have applied to, so that
   section must stay unanswered.
 """

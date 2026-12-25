@@ -25,7 +25,7 @@ SERVICE_SETTINGS = (*CLERK_SETTINGS, "MODEL_KEY_ENCRYPTION_KEY")
 
 @pytest.fixture
 def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    """Every setting in the environment, as the service is started."""
+    """Every setting the service cannot start without, in the environment."""
     monkeypatch.setenv("DATABASE_URL", PLAIN)
     monkeypatch.setenv("CLERK_ISSUER", ISSUER)
     monkeypatch.setenv("CLERK_JWT_KEY", PUBLIC_PEM)
@@ -144,8 +144,9 @@ def test_refuses_a_key_that_is_not_an_rsa_public_key_without_repeating_it(key: s
         make_settings(clerk_jwt_key=key)
     message = str(raised.value)
     assert "CLERK_JWT_KEY must be" in message
-    assert "not a key" not in message
-    assert "MII" not in message  # every PEM body starts with these bytes
+    # The first line under a PEM's heading, or the whole of what is no PEM.
+    body = key.splitlines()[1] if "\n" in key else key
+    assert body not in message
 
 
 def test_refuses_a_private_key() -> None:

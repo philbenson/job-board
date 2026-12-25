@@ -1,5 +1,7 @@
-// Package run fetches each configured board in turn, stores it and records
-// the attempt, whichever source the board is on.
+// Package run is one run over every source. It reads the boards of the settings
+// and those that only pasted links name, stores the postings of each and records
+// the attempt. It closes the postings of a board whose last link went and those
+// that have expired, and it reads the application forms that are due.
 package run
 
 import (
@@ -33,10 +35,11 @@ const (
 )
 
 // Long enough to reconnect and run one short statement on a healthy database.
-// A board's record, and the closing of what has expired, each have a context of
-// their own, cut loose from the run's, so they are written after an interrupt
-// too, through a new connection if the old one closed; this bounds how long the
-// interrupt waits for each.
+// A board's record, the closing of what has expired, and the release of the lock
+// on forms or on a board that leaves no record each have a context of their own,
+// cut loose from the run's. So they happen after an interrupt too, through a new
+// connection if the old one closed; this bounds how long the interrupt waits for
+// each.
 const recordTimeout = 5 * time.Second
 
 // Feed fetches one board of one source whole: every open posting on it,
@@ -222,8 +225,8 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	recorded := r.Store.RecordRun(recordCtx, record) == nil
 	if lock != nil {
 		// Released after the record. Should the release fail, the lock is held
-		// only until the process exits and its session ends, and no run visits
-		// a source's board twice.
+		// only until the run's connection closes, and no run visits a source's
+		// board twice.
 		_ = r.Store.Unlock(recordCtx, lock)
 	}
 
@@ -258,7 +261,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 }
 
 // unlock releases the lock of a board that leaves no record, after an interrupt
-// too. Should it fail, the lock ends with the process.
+// too. Should it fail, the lock ends with the run's connection.
 func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()

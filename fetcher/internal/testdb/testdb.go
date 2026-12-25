@@ -5,8 +5,8 @@
 // creates a uniquely named database on the shared server and drops it at the
 // end, so several checkouts, and the backend's tests, can use one server at
 // once. The names have the backend's shape, job_board_test_<UTC time>_<hex>,
-// so whichever suite starts next clears the databases a killed run of either
-// left behind, but none that anything is still connected to.
+// so either suite, as it starts, clears the databases more than a day old that a
+// killed run of either left behind, but none that anything is still connected to.
 package testdb
 
 import (
@@ -57,8 +57,8 @@ func URL() string {
 }
 
 // Main creates and migrates the database, runs the tests, drops the database
-// and exits. Call it from TestMain. A server it cannot reach fails the run with
-// the command that starts the local one; it never skips the tests.
+// and exits. A package's TestMain calls it. A server it cannot reach fails the
+// run with the command that starts the local one; it never skips the tests.
 func Main(m *testing.M) {
 	os.Exit(run(m))
 }

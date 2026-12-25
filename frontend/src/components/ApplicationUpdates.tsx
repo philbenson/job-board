@@ -12,8 +12,8 @@ import { updateCount } from './updateText.ts'
  *
  * `onChange` sends one change and resolves to "made" once the page shows it. A
  * removed update leaves with the button that held focus: focus goes to the
- * update now in its place, or to the one before the last, or to the summary
- * once none is left.
+ * update now in its place, or, when it was the last, to the one before it, or to
+ * the summary once none is left.
  *
  * Invariant: one removal is asked about at a time, so focus sent to another
  * update never lands on the button that would remove it. Several can be

@@ -72,7 +72,7 @@ def scores_of(connection: Connection, person_id: int) -> list[tuple[str, int | N
 
 
 def add_detailed(connection: Connection, person_id: int, outcome: str, **details: Any) -> None:
-    """A score of a new posting holding these of the columns a newer rating fills."""
+    """A score of a new posting, with these of the columns that hold a rating's details."""
     rated = outcome == "scored"
     names = list(details)
     connection.execute(

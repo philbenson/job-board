@@ -9,9 +9,9 @@ resource "aws_sqs_queue" "scoring" {
   name                    = "${local.name}-scoring"
   sqs_managed_sse_enabled = true
 
-  # A message taken stays hidden this long. AWS asks for six times the function's
-  # timeout, so a batch still running, or waiting for room to run, is never
-  # handed out a second time.
+  # A message taken stays hidden this long. AWS asks for at least six times the
+  # function's timeout (read on 2026-12-24), so a batch still running, or waiting
+  # for room to run, is never handed out a second time.
   visibility_timeout_seconds = 6 * local.scoring_timeout_seconds
 
   # Longer than three tries take, so a message that keeps failing reaches the
@@ -38,8 +38,8 @@ resource "aws_lambda_event_source_mapping" "scoring" {
   # One person per run, so one person's failing key never holds up another.
   batch_size = 1
 
-  # At most two people at a time, the fewest AWS allows here. It bounds the load
-  # on the database and what the functions can cost.
+  # At most two people at a time, the fewest AWS allows here (read on 2026-12-24).
+  # It bounds the load on the database and what the functions can cost.
   scaling_config {
     maximum_concurrency = 2
   }

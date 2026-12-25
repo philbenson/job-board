@@ -13,12 +13,15 @@ import (
 )
 
 // A source that publishes forms answers for one job at a time, so a run asks for
-// few and slowly. No source documents how often it may be asked.
+// few and slowly. Greenhouse, the only source that publishes forms, says that
+// requests may be limited and not how many (its documentation, read on
+// 2026-12-24).
 //
 // Runs start once a day and are stopped after 15 minutes. The pauses between 300
 // forms are two and a half minutes of those, and forms come after every board, so
-// they only ever spend what the boards left. Jobs already stored when forms were
-// first read wait their turn, 300 a day.
+// they only ever spend what the boards left. After a revision empties
+// posting_forms, the forms are read again over as many days as that takes, 300 a
+// day.
 const (
 	mostForms      = 300                    // asked for in one run, over every source
 	betweenForms   = 500 * time.Millisecond // at least, between the starts of two requests, whatever their source
@@ -187,7 +190,7 @@ func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 }
 
 // unlockForms releases the lock on forms, after an interrupt too. Should it fail,
-// the lock ends with the process.
+// the lock ends with the run's connection.
 func (r *Runner) unlockForms(ctx context.Context, lock *store.FormsLock) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()

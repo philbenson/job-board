@@ -3,7 +3,8 @@ import type { ModelProvider, ModelProvidersBody } from '../api/modelProviders.ts
 export const MODEL_PROVIDERS_URL = '/api/model-providers'
 
 // The addresses are the service's own, since what the page links to is tested.
-// The costs are round, and differ from one provider to the next in every line.
+// The costs, in cents, are near the service's own and not held to them, and differ
+// from one provider to the next in every line.
 export const ANTHROPIC: ModelProvider = {
   code: 'anthropic',
   name: 'Anthropic',

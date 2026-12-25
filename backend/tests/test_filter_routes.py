@@ -294,7 +294,7 @@ async def test_a_preview_reads_only_open_postings_the_person_has_no_score_for(
 
 
 async def test_a_preview_reads_only_postings_the_person_searches_for(service: Service) -> None:
-    # The rest are never scored, so no word of theirs keeps them out or lets them back.
+    # A posting outside the search is put to no check, so no word keeps it out or lets it back.
     person = await service.person("night", profile='{"target_titles": ["Operations Coordinator"]}')
     sales = await service.posting("Sales Operations Associate")
     night = await service.posting("Night Operations Associate")

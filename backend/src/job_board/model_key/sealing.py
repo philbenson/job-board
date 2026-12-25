@@ -10,8 +10,7 @@ the ciphertext with its tag: AES-256-GCM, with a fresh random nonce for every
 seal. The key id names the service key that made the seal without revealing it,
 so a seal made under an earlier service key is told apart from a damaged one,
 and the person can be asked to enter their key again. The key id is bound into
-the associated data too. No deployment held a sealed key when the key id was
-added, so version 1 took it on without a new version byte.
+the associated data too.
 """
 
 import hashlib

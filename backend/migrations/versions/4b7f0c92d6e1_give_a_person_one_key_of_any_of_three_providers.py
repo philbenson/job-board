@@ -5,8 +5,8 @@ provider it is of. No row is lost on the way: until now the check let in one
 provider's keys, and a person had one of them.
 
 The constraint on a person and a provider stays, though the new one says more:
-the version still serving while this runs saves a key by it. A later deploy's
-revision removes it.
+the version still serving while this runs saves a key by it. It can go once no
+version that saves by it still serves.
 
 Going back deletes the keys of the two new providers, which the version before
 could neither open nor show, and their owners enter one again. It reads a turn, a

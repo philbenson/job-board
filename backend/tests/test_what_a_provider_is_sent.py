@@ -6,7 +6,7 @@ Each use asks through the code the service runs, and its real client answers to
 a local server or a fake transport. A request is held to the last character of
 its body, the order of its fields included, since a prompt that has changed is
 not read from the provider's cache; and to every header, but for the values that
-say which computer sent it.
+name the computer, the run, or the versions of Python and of the client.
 
 A change meant to alter what is sent rewrites its file, to be read in the diff:
 ``WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py``.
@@ -66,7 +66,7 @@ from job_board.tailoring.model import tailoring_model
 from job_board.tailoring.runs import write_resume
 
 KEY = "an invented key"
-# What tells one computer, or one run on it, from another.
+# The headers that name the computer, the run, or the versions of Python and of the client.
 THIS_COMPUTER = {
     "host",
     "user-agent",

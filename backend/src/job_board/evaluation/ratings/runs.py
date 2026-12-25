@@ -4,7 +4,9 @@ Which postings are rated, what the model is sent of each and how its answer is
 read are the service's own functions, given the row it would have read. Two
 things differ, both because a person labeled these postings to have each one
 rated: a job written twice in the file is rated twice, where the service picks
-one of its boards, and one failed request does not end the run.
+one of its boards, and a run goes on past more failed requests than a batch
+does, until ``FAILURES_IN_A_ROW`` come together, the key itself fails, or a
+request fails in a way the run does not know.
 
 Invariant: nothing here is traced, even when the code that calls it is. The
 postings and labels may be a real person's, and LangSmith is never sent them.

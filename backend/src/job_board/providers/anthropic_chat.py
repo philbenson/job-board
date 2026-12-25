@@ -2,7 +2,7 @@
 
 A class made from a client's own needs the client to be imported with it.
 ``anthropic`` is imported wherever the service names its providers, so it
-reaches for this module only when a chat model is first built.
+imports this module only inside the functions that need it.
 """
 
 from functools import cached_property

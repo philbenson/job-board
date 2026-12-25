@@ -527,6 +527,21 @@ class PushModeTest(RepositoryTestCase):
         self.assertIn(f"tag {tag[:12]} name: email-address: a***@m***", result.stdout)
         self.assertNotIn("jane", result.stdout)
 
+    def test_a_name_holding_an_unusual_separator_is_still_one_name(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        for separator in ("\u2028", "\u0085", "\u00a0"):
+            with self.subTest(separator=ascii(separator)):
+                name = f"refs/heads/one{separator}two"
+                result = self.push(f"{name} {self.head()} {name} {NO_COMMIT}")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("1 files, 1 commits, 1 refs, 0 findings", result.stdout)
+
+    def test_a_commit_named_with_a_space_in_it_is_still_one_field(self) -> None:
+        self.add_and_commit("a.md", "a\n", "first commit")
+        result = self.push(f"HEAD^{{/first commit}} {self.head()} refs/heads/main {NO_COMMIT}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("1 files, 1 commits, 1 refs, 0 findings", result.stdout)
+
     def test_a_malformed_line_is_a_usage_error(self) -> None:
         self.assertEqual(self.push("refs/heads/main only-two").returncode, 2)
 

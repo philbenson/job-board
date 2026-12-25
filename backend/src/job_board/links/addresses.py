@@ -5,12 +5,14 @@ person pasted. The address is matched whole against the forms below, and all
 that is kept of it is which source, which board and which posting. The fetcher
 builds every address it asks for itself, from those and its own fixed hosts.
 
-The whole address is matched by one pattern per source, rather than taken
-apart by a URL parser and checked in pieces: a parser drops tabs and line
-breaks, and different ones disagree about where a host ends. Only the query
-string and the fragment are cut off first, since neither says which job it is.
+The address is matched whole, by patterns written here: the scheme, a host out
+of a fixed list, and the path that host's source writes. No URL parser takes it
+apart: one drops tabs and line breaks, and different ones disagree about where
+a host ends. Only the query string and the fragment are cut off first, since
+neither says which job it is.
 
-Where each form comes from, read from each source's public boards:
+Where each form comes from, read from each source's public boards in December
+2026:
 
 - Greenhouse writes ``job-boards.greenhouse.io/<board>/jobs/<number>``, and
   ``boards.greenhouse.io`` redirects there. Its European boards have the same

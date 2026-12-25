@@ -6,8 +6,9 @@ and that say the most, the place and the description, must be there even when
 they are null, so a name mistyped is a fault and never a posting rated without
 its description.
 
-The whole file is checked before anything is sent, and every fault in it is
-named at once, with its posting's number, counted from 1.
+The whole file is checked before anything is sent, and its faults are named
+together, each with its posting's number, counted from 1. A rule over several
+names is checked once each of them is right.
 
 A real person's file holds their profile and what they think of real companies,
 and this repository is public, so a file inside a copy of the repository is
@@ -143,8 +144,9 @@ class LabeledSet(_Strict):
     def _somebody_the_service_rates_for(cls, profile: Profile) -> Profile:
         if not profile.target_titles:
             raise ValueError("must have a target title: nobody is rated for without one")
-        # A profile read back from the database is trusted to have passed the
-        # settings route's check. This one was typed by hand, so it passes it here.
+        # A profile read back from the database is trusted to have passed the check
+        # of ``TargetTitles`` when it was saved. This one was typed by hand, so it
+        # passes it here.
         try:
             titles = TargetTitles(titles=profile.target_titles).titles
         except ValidationError as error:
@@ -180,7 +182,7 @@ def _in_a_copy_of_the_repository(path: Path) -> bool:
 
 
 def read_labeled_set(path: Path) -> LabeledSet:
-    """The file at ``path``, whole and checked, or UnusableFile naming every fault."""
+    """The file at ``path``, whole and checked, or UnusableFile naming the faults found."""
     real = path.resolve()  # a link inside the repository or out of it is judged by its target
     if real != INVENTED.resolve() and _in_a_copy_of_the_repository(real):
         raise UnusableFile(

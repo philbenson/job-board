@@ -48,9 +48,10 @@ def text_of(file: bytes) -> tuple[str, bool]:
     """The file's text, cleaned, and whether pages were left unread.
 
     It reads at most ``MAX_RESUME_PAGES`` pages, and no further than the page
-    that takes the text past the length cap. Each page is cleaned once, and
-    the whole only once the pages are long enough to pass the cap, so a file
-    of many pages costs the cleaning no more than one page of its length.
+    that takes the text past the length cap. Each page is cleaned once. The
+    whole is cleaned at the end, and before that only while the pages are long
+    enough to pass the cap, so a file of many pages costs the cleaning little
+    more than one page of its length.
     """
     from pypdf import PasswordType, PdfReader
 

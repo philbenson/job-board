@@ -1,4 +1,6 @@
-"""The claim a run holds on an interview: every statement that takes, renews or releases it.
+"""The claim a run holds on an interview: the statements that take it again,
+renew it and release it. A start takes it as it makes the row
+(``start_interview`` in ``job_board/interview/routes.py``).
 
 Invariant: one run at a time per person. A run holds the interview while its
 row names the run's id; the run renews the claim around each model call and
