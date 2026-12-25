@@ -7,7 +7,7 @@ This folder holds one tool, the check that keeps private details out of this pub
 This repository is public. `public_check.py` keeps three things out of it:
 
 - the name of the private repository that holds this project's planning notes, in any spelling within one line: any case, hyphens, underscores, dots, spaces, inside a path, or run together. The script holds only SHA-256 hashes of the name, never the name itself;
-- email addresses, except documentation domains (`example.com`, `example.org`, `example.net` and their subdomains), GitHub's no-reply addresses (`…@users.noreply.github.com`), `noreply@github.com` and `git@github.com`. A URL with a user and password has the same shape as an address, so test and deployment URLs use `example.com` hosts. The domain may have accented letters;
+- email addresses, except documentation domains (`example.com`, `example.org`, `example.net` and their subdomains), GitHub's no-reply addresses (`…@users.noreply.github.com`), `noreply@github.com` and `git@github.com`. A URL with a user and password has the same shape as an address, so test and deployment URLs use `example.com` hosts. The name and the domain may have accented letters;
 - phone numbers: North American numbers whose area code and exchange start with 2 to 9, and `+` followed by 10 to 15 digits. The parts of a North American number are separated by a dot, a slash, a space or a dash, the no-break ones of word processors and web pages included. Numbers in the fictional range `555-0100` to `555-0199` are allowed, so test data uses those.
 
 It looks at:
