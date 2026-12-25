@@ -10,12 +10,14 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+import psycopg
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY, question_rows, save_key
 from profile_requests import run
 from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
+from sqlalchemy import Connection, event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
@@ -23,6 +25,7 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
+from job_board.on_request import runs as on_request_runs
 from job_board.on_request.runs import RunServices
 from job_board.providers.anthropic import ANTHROPIC, MODEL
 from job_board.providers.named import PROVIDERS
@@ -257,6 +260,31 @@ async def test_a_failed_run_says_why_and_leaves_no_answer(
     last = await asking.ask(reply)
     assert (last.running, last.answer, last.failure) == (False, None, failure)
     assert last.question == QUESTION
+
+
+@pytest.mark.parametrize(("drops", "failure"), [(2, None), (3, "unexpected")])
+async def test_an_answer_outlives_a_connection_dropped_as_it_is_kept_twice_and_no_more(
+    asking: Asking, monkeypatch: pytest.MonkeyPatch, drops: int, failure: str | None
+) -> None:
+    monkeypatch.setattr(on_request_runs, "KEPT_AGAIN_AFTER", (0, 0))
+    asking.model.script.append(AIMessage("Two of them."))
+    asked = await asking.take()
+    left = [None] * drops
+
+    def drop(connection: Connection, cursor: object, statement: str, *_: object) -> None:
+        if statement.startswith("UPDATE lead_questions") and left:
+            left.pop()
+            driver = connection.connection.driver_connection
+            assert isinstance(driver, psycopg.AsyncConnection)
+            driver.pgconn.finish()  # as when the database is restarted
+
+    event.listen(asking.sessions.kw["bind"].sync_engine, "before_cursor_execute", drop)
+    await answer_question(asking.services(), asked)
+
+    last = await asking.last()
+    assert (last.running, last.failure, left) == (False, failure, [])
+    assert (last.answer is None) == (failure is not None)
+    assert len(asking.model.requests) == 1
 
 
 async def test_a_key_anthropic_refuses_is_marked(
