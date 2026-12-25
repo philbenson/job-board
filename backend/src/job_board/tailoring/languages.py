@@ -6,12 +6,10 @@ is held to its own words like the rest.
 """
 
 from collections.abc import Sequence
-from itertools import pairwise
 
 from job_board.plain_words import plain
 from job_board.tailoring.word_lists import (
     ENGLISH_WORDS,
-    ONLY_IN_ENGLISH,
     SAID_ANYWHERE,
     TITLE_WORDS,
     WORDS_OF_OTHER_LANGUAGES,
@@ -51,37 +49,6 @@ def english_over_others(words: list[str]) -> int:
         - (word in WORDS_OF_OTHER_LANGUAGES)
         for word in words
     )
-
-
-def is_in_another_language(line: list[str], source: list[str]) -> bool:
-    """Whether the small words of a line, or where it has none, of its source, are not English.
-
-    This is for a line of another language in a resume in English. With no such word in either
-    it is held to the rules for English.
-    """
-    of_source = english_over_others(source)
-    if of_source > 0 and not ONLY_IN_ENGLISH.isdisjoint(map(str.casefold, source)):
-        line = _without_words_of_both(line, source)
-    return (english_over_others(line) or of_source) < 0
-
-
-def _without_words_of_both(line: list[str], english: list[str]) -> list[str]:
-    """The line without the "van" of "delivery van", where a source in English says that too.
-
-    The word beside it is asked for as well, or a line in Dutch on "drove a van", whose "van"
-    means "of", would lose the word that tells it from English. It has to be a telling one: the
-    "the par" of "set the par levels" is in the French "vente de thé par lots" too.
-    """
-    pairs = {
-        pair for pair in pairwise(plain(word) for word in english) if SAID_ANYWHERE.isdisjoint(pair)
-    }
-    around = ["", *(plain(word) for word in line), ""]
-    return [
-        word
-        for word, before, itself, after in zip(line, around, around[1:], around[2:], strict=False)
-        if word not in WORDS_OF_OTHER_LANGUAGES
-        or pairs.isdisjoint({(before, itself), (itself, after)})
-    ]
 
 
 def _may_be_in_any_english_resume(word: str) -> bool:

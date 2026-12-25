@@ -244,19 +244,16 @@ HOLDS_BACK = (
 # The small words of a language that say what a line is written in. English has the first
 # list; the second holds those of the other languages that write in the same letters, and
 # leaves out the commonest that are English words too, such as "a", "in", "on", "per" and
-# "die". Others that are both stay, because a short line may have nothing else to tell it by:
-# "den", "door", "med", "par", "pour", "till" and "van" (``is_in_another_language`` has when
-# they are read as English). "met" is a form of a verb too, so here it counts for neither. Off
-# this list it would count for English, in the Dutch "gewerkt met" (worked with).
+# "die". Others that are both stay, such as "door", "par" and "van", because a short line may
+# have nothing else to tell it by. So "Delivery van logs" is taken for another language, and
+# may use only its source's words. "met" is a form of a verb too, so here it counts for neither.
+# Off this list it would count for English, in the Dutch "gewerkt met" (worked with).
 ENGLISH_WORDS = frozenset(
     separate("""
         after all and are as at before both by for from has have into is its more of our other
         than that the their these this those through to using was were which while who with
     """)
 )
-# Two of them that tell English even from a language that shares others: Norwegian has "for",
-# and Dutch "is" and "was".
-ONLY_IN_ENGLISH = frozenset({"and", "the"})
 WORDS_OF_OTHER_LANGUAGES = frozenset(
     separate("""
         au aux avec chez dans de des du elle est et la le les leur ou par pour sur un une vers

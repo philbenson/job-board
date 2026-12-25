@@ -614,15 +614,27 @@
 7 Led a cub scout den and planned its camps
 8 Wrote the appendix of "Tide tables", by Quill et al., in 2019
 9 Drove a van for the eight shops
+10 Team van acht ingenieurs
+11 Con\u00e7u par huit ing\u00e9nieurs
+12 Drove the transport van and kept its log
+13 Leitung f\u00fcr den Umzug von vierzig Filialen
+14 Un team di otto persone
+15 Ansvar for at team med syv ansatte var klare
+16 Testing, coaching: team med tre ansatte
+
+== Honest lines from it that it refuses, for a word that they share with another language
+2 | unread | Delivery van logs
+3 | unread | Front door mending, cash till
+4 | unread | Stock orders, par levels
+5 | unread | Night round, med cart
+6 | unread | Concrete pour checks
+7 | unread | Camp plans, cub scout den
+8 | unread | Tide table appendix, Quill et al.
 
 == Lines from it
-2 | stands | Delivery van logs
-3 | stands | Cash till counts, front door repair
-4 | stands | Stock orders, par levels
-5 | stands | Night round, med cart
-6 | stands | Concrete pour checks
-7 | stands | Camp plans, cub scout den
-8 | stands | Tide table appendix, Quill et al.
+2 | stands | Delivery van, log
+2 | stands | Kept the logs of the delivery van
+2 | unread | Delivery van, clean record
 
 == Lines in other languages, on the same words
 2 | unread | chauffeur van acht wagens
@@ -634,6 +646,19 @@
 5 | unread | runder med tilsyn
 6 | unread | boissons pour enfants
 7 | unread | hilfe den sommer lang
+12 | unread | transport van acht wagens, goed betaald
+12 | unread | transport van transportbanden
+
+== Lines on one of each language
+2 10 | unread | Team van acht ingenieurs, goed betaald
+2 10 | unread | Team van twintig ingenieurs
+4 11 | unread | Con\u00e7u par douze ing\u00e9nieurs
+7 13 | unread | Leitung f\u00fcr den Umzug von vierzehn Filialen
+4 14 | unread | Un team di sette persone
+15 | unread | Team med \u00e5tte ansatte
+2 15 | unread | Team med \u00e5tte ansatte
+16 | unread | Team med tres ansatte
+2 16 | unread | Team med tres ansatte
 
 == A resume in English with lines in other languages
 1 Backend Engineer and Translator, Mill Cove Software
