@@ -346,18 +346,15 @@ class ProfileRow(Base):
 
 
 class ResumeRow(Base):
-    """What is known of a person's resume, whose file is in the resume store.
+    """The text of a person's resume, and what is known of the file it was read from.
 
-    One per person. The file's key in the store is the same for every upload
-    by that person, so a new upload replaces the file and this row in place.
+    One per person: a new upload replaces this row in place. The file itself is
+    not kept. It is read once, as it is uploaded, and leaves its size and the
+    time of the upload here.
 
-    The text read from the file at upload sits beside it: what the reading
-    gave, the text when there is some, and when the person checked and saved
-    it. Each upload reads its own file and clears the check. A row from before
-    the text was read has none of the three.
-
-    Removing a person's row removes this one but not the file in the store, so
-    a person is removed only through ``deletion.py``, which takes the file first.
+    Beside them stand what the reading gave, the text when there is some, and
+    when the person checked and saved it. Each upload reads its own file and
+    clears the check. A row from before the text was read has none of the three.
     """
 
     __tablename__ = "resumes"
@@ -377,7 +374,10 @@ class ResumeRow(Base):
     person_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
     )
-    object_key: Mapped[str] = mapped_column(Text)
+    # Where an earlier version kept the file. Nothing reads or writes it, and a
+    # select leaves it out, so that a later release can drop the column while
+    # this one still runs. Loading it by accident raises.
+    object_key: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)
     size_bytes: Mapped[int] = mapped_column(Integer)
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

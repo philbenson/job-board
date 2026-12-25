@@ -31,9 +31,8 @@ def new_person(database_url: str) -> int:
 def add_resume(database_url: str, person: int, size: int) -> None:
     run(
         database_url,
-        "INSERT INTO resumes (person_id, object_key, size_bytes) VALUES (:person, :key, :size)",
+        "INSERT INTO resumes (person_id, size_bytes) VALUES (:person, :size)",
         person=person,
-        key=f"resumes/{person}.pdf",
         size=size,
     )
 
@@ -44,12 +43,11 @@ def test_a_new_row_is_stamped_with_when_it_was_uploaded(migrated_database_url: s
 
     (row,) = run(
         migrated_database_url,
-        "SELECT object_key, size_bytes, uploaded_at FROM resumes WHERE person_id = :person",
+        "SELECT size_bytes, uploaded_at FROM resumes WHERE person_id = :person",
         person=person,
     )
     run(migrated_database_url, "DELETE FROM people WHERE id = :person", person=person)
 
-    assert row.object_key == f"resumes/{person}.pdf"
     assert row.size_bytes == LARGEST
     assert row.uploaded_at is not None
 

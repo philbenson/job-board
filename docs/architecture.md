@@ -7,8 +7,8 @@ This page is for someone about to read the code. It says what each part of the j
                        ^
                        | signs a person in
                        v
- a person <------> web app <------ /api ------> service ------> bucket
-                  (frontend/)  and the sign-in  (backend/)      resume files
+ a person <------> web app <------ /api ------> service
+                  (frontend/)  and the sign-in  (backend/)
                                                  ^     |
                         profiles, leads, answers |     | interview, questions,
                                                  v     v briefs, resumes
@@ -28,11 +28,10 @@ The fetcher, the service and scoring do not call each other: they meet only in t
 | Part | Where its code is | What it reads | What it hands on |
 | --- | --- | --- | --- |
 | Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, with the person's sign-in where one is needed |
-| Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, a resume's file to the bucket, and requests to a model |
+| Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, and requests to a model |
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
 | Fetcher, in Go | `fetcher/` | the job boards, and which boards people's links name | postings, how much writing their application forms ask for, and a row for each attempt |
 | Scoring, in Python | `backend/src/job_board/scoring/` | postings, profiles and sealed model keys | scores, and which postings a person's title filters dropped |
-| Bucket, any store that speaks S3 | `backend/src/job_board/resumes/store.py` | | nothing: the service puts files there and deletes them, and never reads one back |
 | Clerk | none here: `tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
 | Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how much it came to |
 
@@ -58,11 +57,11 @@ When the job board is deployed, the service hands out the built web app too, fro
 
 ## The path of a person's words
 
-1. A resume arrives as a PDF. The service has a child process read its text, with limits on time and memory, then stores the file in the bucket and the text in the database.
+1. A resume arrives as a PDF. The service has a child process read its text, with limits on time and memory, then stores the text in the database. The file itself is not kept.
 2. The person corrects that text and saves it. Only text they have checked goes to a model.
 3. The interviewer reads the checked resume, the profile and why the person passed on their latest jobs, and asks one question at a time. It saves what it learns into the profile, a section at a time, under the same rules as the forms on the page.
 4. Scoring reads the profile, and never the resume. Questions about leads read the profile too, and not the resume. Briefs and tailored resumes read the checked text.
-5. What is kept stays in the database and the bucket until the person replaces or deletes it. [Personal data](personal-data.md) says what is kept, what is sent, and what a deletion does not reach.
+5. What is kept stays in the database until the person replaces or deletes it. [Personal data](personal-data.md) says what is kept, what is sent, and what a deletion does not reach.
 
 ## What runs when
 

@@ -8,7 +8,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **FastAPI for the service.** Request and answer types are ordinary Python types, checked where a request comes in and published as a description of the API. The framework is asynchronous throughout, so one process serves many requests while others wait.
 
-**PostgreSQL, with Alembic for its migrations.** One dependable store holds everything but the resume files. Every change to a table is a versioned step that is reviewed and tested like code.
+**PostgreSQL, with Alembic for its migrations.** One dependable store holds everything. Every change to a table is a versioned step that is reviewed and tested like code.
 
 **SQLAlchemy on psycopg 3, asynchronous.** The service waits on the database without holding up other requests, and the queries stay readable as the tables grow.
 
@@ -36,7 +36,9 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 ## Resumes
 
-**The file as the raw body of the request, read after the sign-in.** The service checks the sign-in, the declared type and the declared length before it reads a byte, and refuses a file over 5 MB unread. It stops at the first bytes that are not a PDF, and holds no database connection while the file arrives.
+**The file as the raw body of the request, read after the sign-in.** The service checks the sign-in, the declared type and the declared length before it reads a byte, and refuses a file over 5 MB unread. It stops at the first bytes that are not a PDF, and holds no database connection while the file arrives. It takes a few files at once, so uploads cannot fill its memory.
+
+**The text kept, and not the file.** Nothing after the reading needs the PDF, and a file nobody uses is one more thing to guard and to delete. It gives up reading the same file again: if the reading improves, a person has to upload theirs again to gain from it.
 
 **The text read in a child process with limits.** A PDF can unpack to gigabytes, nest until a parser fails, or loop, so the service never reads one itself. The child starts with an empty environment and limits on processor time and, where the system allows, memory, and is ended after 15 seconds. It reads the text with pypdf, and the service keeps its answer only if it meets the rules a save by hand is held to.
 

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ResumeBody,
-  StorageRefusalBody,
   UploadedBody,
   UploadRefusalBody,
 } from '../api/resume.ts'
@@ -32,9 +31,8 @@ const REMOVING = 'Removing your resume…'
 const REMOVED = 'Resume removed'
 const TOO_LARGE = 'A resume can be at most 5 MB'
 const NOT_A_PDF = 'That file is not a PDF'
+const TEXT_ALONE_IS_KEPT = 'The service keeps the text of your resume, not the file.'
 const CHOOSE_FIRST = 'Choose a PDF first'
-const NOT_SET_UP = 'Resume storage is not set up on this service yet'
-const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 const NOT_UPLOADED = 'Could not upload your resume'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 const NOT_REMOVED = 'Could not remove your resume'
@@ -66,20 +64,17 @@ function recorded(sizeBytes: number, uploadedAt: string): UploadedBody {
 }
 
 const NONE = { resume: null } satisfies ResumeBody
-const STORAGE_NOT_SET_UP = {
-  detail: 'Resume storage is not set up',
-} satisfies StorageRefusalBody
-const DID_NOT_ANSWER = {
-  detail: 'Resume storage did not answer; try again later',
-} satisfies StorageRefusalBody
 const BUSY = {
   detail: 'Resume reading is busy; try again in a minute',
+} satisfies UploadRefusalBody
+const DATA_DELETED = {
+  detail: 'Your data was deleted while this was on its way, so nothing was saved',
 } satisfies UploadRefusalBody
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
-  body: ResumeBody | UploadedBody | StorageRefusalBody | UploadRefusalBody,
+  body: ResumeBody | UploadedBody | UploadRefusalBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -205,14 +200,18 @@ describe('ResumePanel', () => {
     expect(screen.getByRole('button', { name: 'Remove resume' })).toBeInTheDocument()
   })
 
-  it('says storage is not set up, and offers nothing to do, when the service has none', async () => {
-    service(() => answer(503, STORAGE_NOT_SET_UP))
+  it.each([
+    ['the first upload', NONE],
+    ['another', held(2064, EARLIER)],
+  ])('says before %s that the file itself is not kept', async (_case, body) => {
+    service(() => answer(200, body))
 
     render(<ResumePanel />)
+    await loaded()
 
-    expect(await screen.findByText(NOT_SET_UP)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Choose a PDF')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText(TEXT_ALONE_IS_KEPT)).toBeInTheDocument()
+    // Heard with the chooser too, by someone who goes from control to control.
+    expect(chooser()).toHaveAccessibleDescription(TEXT_ALONE_IS_KEPT)
   })
 
   it('says it could not load the resume when the service does not answer', async () => {
@@ -380,8 +379,7 @@ describe('ResumePanel', () => {
   })
 
   it.each([
-    ['storage is not set up', () => answer(503, STORAGE_NOT_SET_UP), NOT_SET_UP],
-    ['the store did not answer', () => answer(503, DID_NOT_ANSWER), STORAGE_DOWN],
+    ['their data went meanwhile', () => answer(409, DATA_DELETED), DATA_DELETED.detail],
     ['reading is busy', () => answer(503, BUSY), READING_BUSY],
     ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_UPLOADED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_UPLOADED],
@@ -476,8 +474,7 @@ describe('ResumePanel', () => {
   })
 
   it.each([
-    ['storage is not set up', () => answer(503, STORAGE_NOT_SET_UP), NOT_SET_UP],
-    ['the store did not answer', () => answer(503, DID_NOT_ANSWER), STORAGE_DOWN],
+    ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_REMOVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_REMOVED],
   ])('says so when a removal fails because %s, keeping the resume', async (_case, reply, said) => {
     service(() => answer(200, held(2064, EARLIER)), { remove: reply })
@@ -492,7 +489,7 @@ describe('ResumePanel', () => {
     expect(screen.getByRole('button', { name: 'Remove resume' })).toHaveAttribute('aria-disabled', 'false')
   })
 
-  it('gives up on an upload after two and a half minutes, the session token included', async () => {
+  it('gives up on an upload that takes too long, the session token included', async () => {
     vi.useFakeTimers()
     service(() => answer(200, NONE))
     render(<ResumePanel />)
@@ -502,7 +499,7 @@ describe('ResumePanel', () => {
 
     fireEvent.change(chooser(), { target: { files: [pdf(2064)] } })
     fireEvent.click(screen.getByRole('button', { name: 'Upload resume' }))
-    await act(() => vi.advanceTimersByTimeAsync(149_999))
+    await act(() => vi.advanceTimersByTimeAsync(104_999))
     expect(status()).toHaveTextContent(UPLOADING)
     await act(() => vi.advanceTimersByTimeAsync(1))
 

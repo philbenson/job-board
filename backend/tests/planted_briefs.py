@@ -1,7 +1,6 @@
 """A person with all that a brief needs, their earlier briefs, and a model that writes them."""
 
 import json
-import uuid
 from typing import Any
 
 from langchain_core.language_models import LanguageModelInput
@@ -62,11 +61,10 @@ def save_resume(
 ) -> None:
     run(
         planted.database_url,
-        "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text, text_checked_at)"
-        " VALUES (:person, :key, 9, 'found', :text, "
+        "INSERT INTO resumes (person_id, size_bytes, text_state, text, text_checked_at)"
+        " VALUES (:person, 9, 'found', :text, "
         "CASE WHEN CAST(:checked AS boolean) THEN now() END)",
         person=reader.id,
-        key=f"resumes/{uuid.uuid4()}.pdf",
         text=text,
         checked=checked,
     )

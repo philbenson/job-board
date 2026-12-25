@@ -27,11 +27,11 @@ How well each company's model judges a posting has not been compared.
 
 ## The resume
 
-A person uploads one PDF, which replaces any before it. They can see its size and when it was uploaded, and remove it.
+A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume.
 
-The service reads the text of the file and shows it, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
+The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
-The service reads one file at a time, for at most 15 seconds, while two more may wait their turn, one for each person. An upload past that is refused as busy, and so is one that waits 15 seconds without a turn; it has to be sent again.
+The service takes three files at once, one for each person, and reads one at a time, for at most 15 seconds. An upload past that is refused as busy before any of it is read, and so is one that waits 15 seconds without a turn. Either has to be sent again.
 
 ## The interview
 
@@ -225,9 +225,9 @@ The page shows the last 30 days, with about what they cost. That is an estimate 
 
 ## Deleting
 
-A person deletes everything the service keeps of them, once they have read what goes and what stays and have said yes. The file of the resume goes first, then every row of theirs, down to the counts of what their key was used for.
+A person deletes everything the service keeps of them, once they have read what goes and what stays and have said yes. Every row of theirs goes, down to the counts of what their key was used for.
 
-- If the bucket does not answer, no row goes. The service says so, and asking again finishes it.
+- If something of theirs is still being saved, the service tries three times. If that is not enough it deletes nothing and says so, and asking again finishes it.
 - Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
 - Their account to sign in with is Clerk's, and stays. Their model key goes on working until they turn it off with the company it is from.
 - The page then asks the service for nothing until they start again. If they do, they start from nothing. Their limits start again too, but for the hourly one on trying a key.

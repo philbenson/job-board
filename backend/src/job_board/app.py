@@ -27,7 +27,6 @@ from job_board.process_memory import close_own_memory
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
-from job_board.resumes.store import open_store
 from job_board.resumes.text_reading import ResumeTextReader
 from job_board.search_turns import SearchTurns
 from job_board.settings import Settings
@@ -46,8 +45,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     ``uvicorn job_board.app:create_app --factory`` calls it. The database
     engine and its session maker live exactly as long as the application:
     created at startup, disposed of at shutdown. So do the interview saver's
-    pool and the graph compiled over it, and the resume store's client, when
-    the settings name a store. Shutdown first ends the runs in flight
+    pool and the graph compiled over it. Shutdown first ends the runs in flight
     that ask a model, which still write what they have and how they ended.
 
     ``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
@@ -71,8 +69,6 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
         engine = make_engine(resolved.database_url.get_secret_value())
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
-        store = open_store(resolved.resume_storage())
-        app.state.resume_store = store
         pool = saver_pool(resolved.database_url.get_secret_value())
         await pool.open()
         saver = interview_saver(pool)
@@ -84,8 +80,6 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
             runs: ModelRuns = app.state.model_runs
             await runs.stop()
             await pool.close()
-            if store is not None:
-                store.close()
             await asyncio.gather(*app.state.health_probes, return_exceptions=True)
             await engine.dispose()
 

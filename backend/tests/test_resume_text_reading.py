@@ -426,11 +426,17 @@ async def test_two_readings_at_once_run_one_after_the_other(tmp_path: Path) -> N
     assert steps[0][1] == steps[1][1] and steps[2][1] == steps[3][1]
 
 
+async def placed(reader: ResumeTextReader, person: str) -> Reading:
+    """A reading of the person's, in a place of theirs."""
+    with reader.place(person):
+        return await reader.read(A_FILE)
+
+
 async def waiting(reader: HeldReader, *people: str) -> list[asyncio.Task[Reading]]:
     """A reading begun for the first of ``people``, and one waiting for each of the rest."""
-    first = asyncio.create_task(reader.read(A_FILE, people[0]))
+    first = asyncio.create_task(placed(reader, people[0]))
     await reader.reading_begins(reader.begun + 1)
-    rest = [asyncio.create_task(reader.read(A_FILE, person)) for person in people[1:]]
+    rest = [asyncio.create_task(placed(reader, person)) for person in people[1:]]
     await asyncio.sleep(0.05)  # each takes its place in the wait
     return [first, *rest]
 
@@ -438,7 +444,7 @@ async def waiting(reader: HeldReader, *people: str) -> list[asyncio.Task[Reading
 A_FILE = pdf(resume_lines())
 
 
-async def test_an_upload_past_the_ones_waiting_is_refused_at_once(
+async def test_an_upload_past_the_places_is_refused_at_once(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     reader = HeldReader()
@@ -446,11 +452,9 @@ async def test_an_upload_past_the_ones_waiting_is_refused_at_once(
 
     with caplog.at_level(logging.WARNING, logger=OURS), pytest.raises(ReadingBusy):
         async with asyncio.timeout(1):
-            await reader.read(A_FILE, "fourth")
+            await placed(reader, "fourth")
 
-    assert logged(caplog) == [
-        "resume text reading refused as busy: 2 uploads already wait for a turn"
-    ]
+    assert logged(caplog) == ["resume refused as busy: 3 uploads are under way"]
     reader.let_go.set()
     assert await asyncio.gather(*readings) == [Reading("found", FILLER)] * 3
 
@@ -464,16 +468,9 @@ async def test_a_second_upload_by_one_person_is_refused_while_theirs_is_read_or_
     with caplog.at_level(logging.WARNING, logger=OURS):
         for person in ("first", "second"):
             with pytest.raises(ReadingBusy):
-                await reader.read(A_FILE, person)
+                await placed(reader, person)
 
-    assert (
-        logged(caplog)
-        == [
-            "resume text reading refused as busy: that person's upload is already being read"
-            " or waiting"
-        ]
-        * 2
-    )
+    assert logged(caplog) == ["resume refused as busy: that person has an upload under way"] * 2
     reader.let_go.set()
     assert await asyncio.gather(*readings) == [Reading("found", FILLER)] * 2
 
@@ -486,11 +483,9 @@ async def test_an_upload_given_no_turn_within_the_wait_is_refused(
 
     with caplog.at_level(logging.WARNING, logger=OURS), pytest.raises(ReadingBusy):
         async with asyncio.timeout(5):
-            await reader.read(A_FILE, "second")
+            await placed(reader, "second")
 
-    assert logged(caplog) == [
-        "resume text reading refused as busy: no turn came within 0.2 seconds"
-    ]
+    assert logged(caplog) == ["resume refused as busy: no turn came within 0.2 seconds"]
     reader.let_go.set()
     assert await reading == Reading("found", FILLER)
 
@@ -501,7 +496,7 @@ async def test_the_wait_for_a_turn_is_not_counted_in_the_readings_wall_clock() -
 
     # The second waits 0.3 s for its turn and reads for 0.3 s more: past the
     # wall clock in all, within it for the reading alone.
-    readings = [reader.read(A_FILE, person) for person in ("first", "second")]
+    readings = [placed(reader, person) for person in ("first", "second")]
 
     assert await asyncio.gather(*readings) == [Reading("found", FILLER)] * 2
 
@@ -511,7 +506,7 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
     readings = await waiting(reader, "first", "second", "third")
     for person in ("first", "fourth"):  # one person twice, and one past the wait
         with pytest.raises(ReadingBusy):
-            await reader.read(A_FILE, person)
+            await placed(reader, person)
     # The two waiting are given no turn; the one being read is cancelled.
     for refused in readings[1:]:
         with pytest.raises(ReadingBusy):
@@ -522,7 +517,7 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
 
     # The same people, and as many, are read again, one at a time.
     reader.let_go.set()
-    again = [reader.read(A_FILE, person) for person in ("first", "second", "third")]
+    again = [placed(reader, person) for person in ("first", "second", "third")]
     assert await asyncio.gather(*again) == [Reading("found", FILLER)] * 3
 
 

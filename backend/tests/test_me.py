@@ -172,10 +172,7 @@ async def test_refuses_alike_whatever_the_reason_and_logs_only_the_reason(
         record.getMessage()
         for record in caplog.records
         if record.name.startswith(LOGGER_NAME) and record.levelno >= logging.INFO
-    ] == [
-        "resume storage is not set up: the resume routes answer 503",  # logged at start
-        f"sign-in refused: {reason}",
-    ]
+    ] == [f"sign-in refused: {reason}"]
     # An empty value is in every text, so only values with something in them are looked for.
     secrets_sent = [
         secret for value in sent.values() if (secret := value.removeprefix("Bearer ").strip())

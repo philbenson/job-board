@@ -1,6 +1,5 @@
 import { askWithin } from './askWithin.ts'
 import { fieldsOf } from './checks.ts'
-import { RESUME_REMOVE_TIMEOUT_MS } from './resume.ts'
 import type { paths } from './schema.ts'
 
 type DeleteOperation = paths['/me']['delete']
@@ -16,9 +15,10 @@ export type NotDeletedBody =
  */
 export type Deletion = 'deleted' | { notDeleted: string } | 'unavailable' | 'aborted'
 
-// The resume's file goes first, and takes as long as removing it alone does;
-// the rows after it go in one step of the database.
-export const DELETE_TIMEOUT_MS = RESUME_REMOVE_TIMEOUT_MS
+// The rows go in one step of the database, which can wait for work of the person's
+// that is still being saved, and which the service tries up to three times (TRIES in
+// the backend's deletion.py).
+export const DELETE_TIMEOUT_MS = 15_000
 
 /**
  * Has the service delete everything it keeps of the signed-in person. Resolves

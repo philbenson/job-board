@@ -164,7 +164,7 @@ export function DeleteMyDataPanel({
       {/* The status line stays on the page while the panel shows, and changes
           its words, which is what a screen reader announces. */}
       <p role="status">
-        {shown.kind === 'deleting' && 'Deleting your data… This can take up to a minute.'}
+        {shown.kind === 'deleting' && 'Deleting your data…'}
       </p>
     </section>
   )

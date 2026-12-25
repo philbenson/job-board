@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { StorageRefusalBody } from '../api/resume.ts'
+import type { UploadRefusalBody } from '../api/resume.ts'
 import type { ResumeTextBody, TextRefusalBody } from '../api/resumeText.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 
@@ -33,8 +33,6 @@ const REPLACED_LINE =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
 const NOT_LOADED = 'Could not load your resume’s text'
 const NOT_SAVED = 'Could not save your resume’s text'
-const NOT_SET_UP = 'Resume storage is not set up on this service yet'
-const STORAGE_DOWN = 'Could not reach resume storage; try again later'
 
 // Microseconds the browser's Date cannot hold, which must go back as they came.
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
@@ -58,7 +56,7 @@ function read(overrides: Partial<ResumeTextBody> = {}): ResumeTextBody {
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
-  body: ResumeTextBody | StorageRefusalBody | TextRefusalBody,
+  body: ResumeTextBody | UploadRefusalBody | TextRefusalBody,
 ): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -406,12 +404,6 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['storage is not set up', () => answer(503, { detail: 'Resume storage is not set up' }), NOT_SET_UP],
-    [
-      'the store did not answer',
-      () => answer(503, { detail: 'Resume storage did not answer; try again later' }),
-      STORAGE_DOWN,
-    ],
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_SAVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
   ])('says so when a save fails because %s', async (_case, reply, said) => {
@@ -427,12 +419,6 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['storage is not set up', () => answer(503, { detail: 'Resume storage is not set up' }), NOT_SET_UP],
-    [
-      'the store did not answer',
-      () => answer(503, { detail: 'Resume storage did not answer; try again later' }),
-      STORAGE_DOWN,
-    ],
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_LOADED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_LOADED],
   ])('says so, offering no box, when the read fails because %s', async (_case, reply, said) => {

@@ -15,7 +15,8 @@ services:
     # client, and 250 MB with OpenAI's and Google's loaded too, which it then keeps.
     # Reading a resume, a file made to be as costly as one can be, took it from there
     # to 427 MB, or to 478 with what its two processes share counted in each. One
-    # resume is read at a time, by a process with a limit of its own
+    # resume is read at a time, by a process with a limit of its own, while two more
+    # files of at most 5 MB may be arriving or waiting
     # (backend/src/job_board/resumes/text_reading.py).
     plan: 0.5c-512mb
     # In Virginia, as the database must be for the two to talk privately, and
@@ -80,18 +81,6 @@ services:
       # writes base64 in the alphabet the service refuses, and a key nobody holds
       # a copy of is lost with the service.
       - key: MODEL_KEY_ENCRYPTION_KEY
-        sync: false
-
-      # Where resumes are kept: all five, or none to run without uploads.
-      - key: S3_ENDPOINT_URL
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
         sync: false
 
 databases:

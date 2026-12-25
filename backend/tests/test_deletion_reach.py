@@ -11,8 +11,7 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-from local_s3 import LocalBucket
-from resume_service import Someone, run, service_for, storage_settings
+from resume_service import Someone, run, service_for
 from sqlalchemy import create_engine, text
 
 # What the service keeps that is nobody's, with every column of it. A table or a
@@ -154,8 +153,8 @@ PLANTS = {
         "VALUES (:person, jsonb_build_object('own_rules', CAST(:tag AS text)))"
     ),
     "resumes": (
-        "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text) "
-        "VALUES (:person, 'resumes/' || :person || '.pdf', 9, 'found', :tag)"
+        "INSERT INTO resumes (person_id, size_bytes, text_state, text) "
+        "VALUES (:person, 9, 'found', :tag)"
     ),
     "model_keys": (
         "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
@@ -246,7 +245,7 @@ def plant(database_url: str, person: Someone, posting: int, tag: str) -> Rows:
 
 
 async def test_nothing_of_the_person_is_left_and_everyone_elses_is(
-    module_database_url: str, local_s3: str, s3_bucket: LocalBucket
+    module_database_url: str,
 ) -> None:
     (posting,) = run(
         module_database_url,
@@ -260,19 +259,14 @@ async def test_nothing_of_the_person_is_left_and_everyone_elses_is(
     others = plant(module_database_url, staying, posting.id, secrets.token_hex(12))
     owned = set(columns_of(module_database_url)) - set(SHARED)
     assert set(theirs) == set(others) == owned, "PLANTS misses a table. " + A_NEW_TABLE
-    s3_bucket.put(leaving.key(), b"%PDF-1")
-    s3_bucket.put(staying.key(), b"%PDF-2")
     before = every_row(module_database_url)
 
-    async with service_for(
-        module_database_url, **storage_settings(local_s3, s3_bucket.name)
-    ) as service:
+    async with service_for(module_database_url) as service:
         deleted = await service.client.delete("/me", headers=leaving.headers)
 
     assert deleted.status_code == 204
     after = every_row(module_database_url)
     assert {table: after[table] for table in owned} == others
-    assert s3_bucket.stored_keys() == [staying.key()]
     shared = set(SHARED) - {"left_boards"}
     assert {table: after[table] for table in shared} == {table: before[table] for table in shared}
     # The one table a deletion writes to says which board, and nothing of who linked it.

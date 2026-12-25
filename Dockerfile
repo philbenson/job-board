@@ -72,9 +72,8 @@ EXPOSE 10000
 #   it sets (read on 2026-12-24), and nothing in the service reads a visitor's
 #   address or scheme.
 # - Requests in flight get 30 seconds to finish when the host says stop, longer
-#   than any takes but one that waits on a slow store, an upload or a removal,
-#   which is cut and can be asked for again. render.yaml adds up what follows that
-#   wait.
+#   than any takes but an upload on a slow line, which is cut and can be sent
+#   again. render.yaml adds up what follows that wait.
 # - No --limit-concurrency. Past it uvicorn answers everyone 503, the host's health
 #   check too, and it counts a connection that has sent half a header, which nothing
 #   ends. So it would let fewer held connections shut the service than the limit on

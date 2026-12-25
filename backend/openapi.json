@@ -262,7 +262,7 @@
       },
       "delete": {
         "summary": "Delete My Data",
-        "description": "Deletes everything kept of the signed-in person, their resume's file included.\n\nA person with nothing kept is answered alike, so asking twice is safe. Their\nsign-in is not touched, and their next request starts again from nothing.",
+        "description": "Deletes everything kept of the signed-in person.\n\nA person with nothing kept is answered alike, so asking twice is safe. Their\nsign-in is not touched, and their next request starts again from nothing.",
         "operationId": "delete_my_data_me_delete",
         "responses": {
           "204": {
@@ -279,7 +279,7 @@
             }
           },
           "503": {
-            "description": "Not deleted yet: resume storage did not answer or is not set up, or the data kept changing",
+            "description": "Not deleted yet: something of the person's was still being saved",
             "content": {
               "application/json": {
                 "schema": {
@@ -2532,16 +2532,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "Resume storage is not set up, or did not answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2552,7 +2542,7 @@
       },
       "put": {
         "summary": "Upload Resume",
-        "description": "Stores the PDF in the body as the signed-in person's resume, replacing any before it.",
+        "description": "Keeps the text of the PDF in the body as the signed-in person's resume.\n\nIt replaces any before it. The file itself is not kept.",
         "operationId": "upload_resume_resume_put",
         "requestBody": {
           "content": {
@@ -2637,7 +2627,7 @@
             }
           },
           "503": {
-            "description": "Resume storage is not set up, or did not answer, or reading is busy",
+            "description": "Reading resumes is busy",
             "content": {
               "application/json": {
                 "schema": {
@@ -2655,7 +2645,7 @@
       },
       "delete": {
         "summary": "Remove Resume",
-        "description": "Deletes the file, whether or not a row describes it, then the row.\n\nSo a removal also clears a file whose row was never written; if the store\ndoes not answer, the row stays and still describes the file.",
+        "description": "Removes the resume's text and what is known of its file, if there is any.",
         "operationId": "remove_resume_resume_delete",
         "responses": {
           "204": {
@@ -2663,16 +2653,6 @@
           },
           "401": {
             "description": "No valid session token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Resume storage is not set up, or did not answer",
             "content": {
               "application/json": {
                 "schema": {
@@ -2716,16 +2696,6 @@
           },
           "404": {
             "description": "No resume uploaded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Resume storage is not set up, or did not answer",
             "content": {
               "application/json": {
                 "schema": {
@@ -2802,16 +2772,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TextRefused"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Resume storage is not set up, or did not answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
