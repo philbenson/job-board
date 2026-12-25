@@ -45,7 +45,7 @@ export interface paths {
         post?: never;
         /**
          * Delete My Data
-         * @description Deletes everything kept of the signed-in person, their resume's file included.
+         * @description Deletes everything kept of the signed-in person.
          *
          *     A person with nothing kept is answered alike, so asking twice is safe. Their
          *     sign-in is not touched, and their next request starts again from nothing.
@@ -671,16 +671,15 @@ export interface paths {
         get: operations["read_resume_resume_get"];
         /**
          * Upload Resume
-         * @description Stores the PDF in the body as the signed-in person's resume, replacing any before it.
+         * @description Keeps the text of the PDF in the body as the signed-in person's resume.
+         *
+         *     It replaces any before it. The file itself is not kept.
          */
         put: operations["upload_resume_resume_put"];
         post?: never;
         /**
          * Remove Resume
-         * @description Deletes the file, whether or not a row describes it, then the row.
-         *
-         *     So a removal also clears a file whose row was never written; if the store
-         *     does not answer, the row stays and still describes the file.
+         * @description Removes the resume's text and what is known of its file, if there is any.
          */
         delete: operations["remove_resume_resume_delete"];
         options?: never;
@@ -2531,7 +2530,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Not deleted yet: resume storage did not answer or is not set up, or the data kept changing */
+            /** @description Not deleted yet: something of the person's was still being saved */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4319,15 +4318,6 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Resume storage is not set up, or did not answer */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
-                };
-            };
         };
     };
     upload_resume_resume_put: {
@@ -4363,6 +4353,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The file took too long to arrive */
+            408: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4406,7 +4405,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Resume storage is not set up, or did not answer, or reading is busy */
+            /** @description Reading resumes is busy */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4435,15 +4434,6 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
-                };
-            };
-            /** @description Resume storage is not set up, or did not answer */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4482,15 +4472,6 @@ export interface operations {
             };
             /** @description No resume uploaded */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
-                };
-            };
-            /** @description Resume storage is not set up, or did not answer */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4556,15 +4537,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TextRefused"];
-                };
-            };
-            /** @description Resume storage is not set up, or did not answer */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
                 };
             };
         };

@@ -1,6 +1,4 @@
-"""A running service, with a store for resumes where a test gives it one, and a
-signed-in person to call it as.
-"""
+"""A running service, and a signed-in person to call it as."""
 
 import secrets
 from collections.abc import AsyncIterator
@@ -19,8 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.app import create_app
 from job_board.database import get_session
 
-ACCESS_KEY_ID = "resume-test-access-key-id"
-SECRET_ACCESS_KEY = "resume-test-secret-access-key"
 A_PDF = pdf(resume_lines())
 A_PDF_TEXT = "\n".join(resume_lines())
 
@@ -52,13 +48,10 @@ class Someone:
         person_id: int = row.id
         return person_id
 
-    def key(self) -> str:
-        return f"resumes/{self.person_id()}.pdf"
-
     def rows(self) -> list[Any]:
         return run(
             self.database_url,
-            "SELECT r.object_key, r.size_bytes, r.uploaded_at "
+            "SELECT r.size_bytes, r.uploaded_at "
             "FROM resumes r JOIN people p ON p.id = r.person_id WHERE p.clerk_user_id = :user",
             user=self.clerk_user_id,
         )
@@ -97,19 +90,9 @@ class Service:
     sessions: list[AsyncSession] = field(default_factory=list)
 
 
-def storage_settings(endpoint: str, bucket: str) -> dict[str, str]:
-    return {
-        "s3_endpoint_url": endpoint,
-        "s3_region": "auto",  # R2's region, as the service is run against it
-        "s3_bucket": bucket,
-        "s3_access_key_id": ACCESS_KEY_ID,
-        "s3_secret_access_key": SECRET_ACCESS_KEY,
-    }
-
-
 @asynccontextmanager
-async def service_for(database_url: str, **storage: str) -> AsyncIterator[Service]:
-    app = create_app(make_settings(database_url=database_url, **storage))
+async def service_for(database_url: str) -> AsyncIterator[Service]:
+    app = create_app(make_settings(database_url=database_url))
     sessions: list[AsyncSession] = []
 
     async def recorded_session(request: Request) -> AsyncIterator[AsyncSession]:

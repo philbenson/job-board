@@ -1,24 +1,19 @@
 import os
-import secrets
 import socket
 from collections.abc import Iterator
 from pathlib import Path
 
-import boto3
-import botocore.config
-import botocore.session
 import pytest
 from alembic import command
 from alembic.config import Config
+from aws_stand_in import aws_stand_in
 from encrypted_database import encrypted_database
 from lambda_surroundings import Surroundings, lambda_surroundings
-from local_s3 import LocalBucket, local_s3_server
 from only_this_computer import reached_for, refuse_every_other_computer
 from per_run_database import per_run_database, server_url
 
 from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
 from job_board.providers.named import PROVIDERS
-from job_board.resumes.store import SETTINGS_FROM_NOWHERE
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 EACH_PROGRAM = Path(__file__).resolve().parent / "each_program"
@@ -109,41 +104,16 @@ def silent_port() -> Iterator[int]:
 
 
 @pytest.fixture(scope="session")
-def local_s3() -> Iterator[str]:
-    """The address of an S3 server on this machine, running for this test run only."""
-    with local_s3_server() as address:
+def local_aws() -> Iterator[str]:
+    """The address of a stand-in for AWS on this machine, running for this test run only."""
+    with aws_stand_in() as address:
         yield address
 
 
 @pytest.fixture
-def s3_bucket(local_s3: str) -> Iterator[LocalBucket]:
-    """A bucket of one test's own on the local S3 server, emptied and removed after."""
-    # Built as the service builds its own, reading nothing from the shell's
-    # AWS_ variables, ~/.aws or proxy variables, which a test may also set.
-    session = botocore.session.Session(session_vars=SETTINGS_FROM_NOWHERE)
-    client = boto3.session.Session(botocore_session=session).client(
-        "s3",
-        endpoint_url=local_s3,
-        region_name="us-east-1",
-        aws_access_key_id="local-s3-owner",
-        aws_secret_access_key="local-s3-owner-secret",
-        config=botocore.config.Config(proxies={}),
-    )
-    bucket = LocalBucket(f"resumes-{secrets.token_hex(6)}", client)
-    client.create_bucket(Bucket=bucket.name)
-    try:
-        yield bucket
-    finally:
-        for key in bucket.stored_keys():
-            client.delete_object(Bucket=bucket.name, Key=key)
-        client.delete_bucket(Bucket=bucket.name)
-        client.close()
-
-
-@pytest.fixture
-def surroundings(local_s3: str, tmp_path: Path) -> Iterator[Surroundings]:
-    """A new Lambda environment; moto's one server answers for every AWS service."""
-    with lambda_surroundings(local_s3, tmp_path) as made:
+def surroundings(local_aws: str, tmp_path: Path) -> Iterator[Surroundings]:
+    """A new Lambda environment, whose AWS services are the stand-in's."""
+    with lambda_surroundings(local_aws, tmp_path) as made:
         yield made
 
 

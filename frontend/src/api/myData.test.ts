@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deleteMyData, type NotDeletedBody } from './myData.ts'
 
 const TOKEN = 'header.payload.signature'
-const NOT_YET = 'Your data is not deleted yet: resume storage did not answer'
+const NOT_YET =
+  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
 
 function reply(answer: () => Promise<Response>) {
   const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())

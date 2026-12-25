@@ -1,5 +1,4 @@
 import { askWithin } from './askWithin.ts'
-import { storageRefusal, type NotSetUp, type StorageDown } from './resume.ts'
 import type { paths } from './schema.ts'
 
 type ReadOperation = paths['/resume/text']['get']
@@ -38,7 +37,7 @@ export type NoResume = 'no resume'
 /** A newer file replaced the one this text was read from. */
 export type Replaced = 'replaced'
 
-type Failure = NoResume | NotSetUp | StorageDown | 'unavailable' | 'aborted'
+type Failure = NoResume | 'unavailable' | 'aborted'
 
 export type TextRead = { kind: 'loaded'; resumeText: ResumeText } | Failure
 export type TextSave = { kind: 'saved'; resumeText: ResumeText } | TextRefused | Replaced | Failure
@@ -55,10 +54,9 @@ const STATES: readonly ReadState[] = ['found', 'cut', 'none_found', 'failed', nu
 /**
  * Reads the text the upload read from the signed-in person's resume, and
  * their check of it. Resolves to it only for a 200 of the contract's shape;
- * to "no resume" for a 404; to "not set up" or "storage down" for the
- * service's two storage answers; to "unavailable" for any other answer, a
- * failed request or no answer within RESUME_TEXT_TIMEOUT_MS; and to "aborted"
- * for the caller's abort. Never rejects.
+ * to "no resume" for a 404; to "unavailable" for any other answer, a failed
+ * request or no answer within RESUME_TEXT_TIMEOUT_MS; and to "aborted" for the
+ * caller's abort. Never rejects.
  */
 export function fetchResumeText(token: string, signal?: AbortSignal): Promise<TextRead> {
   return askWithin(RESUME_TEXT_TIMEOUT_MS, signal, async (requestSignal) => {
@@ -67,7 +65,7 @@ export function fetchResumeText(token: string, signal?: AbortSignal): Promise<Te
         headers: { Authorization: `Bearer ${token}` },
         signal: requestSignal,
       })
-      const refused = await refusalOf(response)
+      const refused = refusalOf(response)
       if (refused !== null) {
         return refused
       }
@@ -110,7 +108,7 @@ export function saveResumeText(
       if (response.status === 422) {
         return refusedFrom(await response.json())
       }
-      const refused = await refusalOf(response)
+      const refused = refusalOf(response)
       if (refused !== null) {
         return refused
       }
@@ -126,14 +124,9 @@ export function saveResumeText(
 }
 
 // The answers both routes give alike, or null for one to read further.
-async function refusalOf(
-  response: Response,
-): Promise<NoResume | NotSetUp | StorageDown | 'unavailable' | null> {
+function refusalOf(response: Response): NoResume | 'unavailable' | null {
   if (response.status === 404) {
     return 'no resume'
-  }
-  if (response.status === 503) {
-    return storageRefusal(response)
   }
   return response.status === 200 ? null : 'unavailable'
 }

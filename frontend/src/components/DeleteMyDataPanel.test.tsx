@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NotDeletedBody } from '../api/myData.ts'
+import { DELETE_TIMEOUT_MS, type NotDeletedBody } from '../api/myData.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { RESUME_REMOVE_TIMEOUT_MS } from '../api/resume.ts'
 import { GOOGLE } from '../test/providerAnswers.ts'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 
@@ -13,7 +12,8 @@ const clerk = vi.hoisted(() => ({
 
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: clerk.getToken }) }))
 
-const NOT_YET = 'Your data is not deleted yet: resume storage did not answer'
+const NOT_YET =
+  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
 const MAY_BE_DELETED = /may have been deleted or not, and the deletion may still be under way\./
 
 /** The service, answering each deletion as the next of `replies` says, the last one again. */
@@ -59,7 +59,7 @@ describe('DeleteMyDataPanel', () => {
 
     const lists = screen.getAllByRole('list')
     expect(lists).toHaveLength(2)
-    for (const goes of [/profile/, /resume/, /your model key/, /used for/, /interview/, /stars/, /last question/, /briefs.*resumes tailored/, /links/, /weights/]) {
+    for (const goes of [/profile/, /the text of your resume/, /your model key/, /used for/, /interview/, /stars/, /last question/, /briefs.*resumes tailored/, /links/, /weights/]) {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [
@@ -140,14 +140,14 @@ describe('DeleteMyDataPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('waits as long as the resume store may take, then says that it does not know', async () => {
+  it('waits as long as a deletion may take, then says that it does not know', async () => {
     vi.useFakeTimers()
     const fetchMock = stubService()
     show()
 
     fireEvent.click(ask())
     fireEvent.click(yes())
-    await act(() => vi.advanceTimersByTimeAsync(RESUME_REMOVE_TIMEOUT_MS - 1))
+    await act(() => vi.advanceTimersByTimeAsync(DELETE_TIMEOUT_MS - 1))
     expect(screen.getByRole('status')).toHaveTextContent('Deleting your data…')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.click(yes())

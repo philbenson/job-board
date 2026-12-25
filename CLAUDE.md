@@ -66,7 +66,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 - Small modules, each with one job.
 - Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
-- Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`, the resume tests a local S3 server. Front end tests mock `@clerk/react` and `fetch`.
+- Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`. Front end tests mock `@clerk/react` and `fetch`.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
 - Commit under the repository's configured identity; never pass `--author`.
 - Comments explain the code, by the rules in [Writing a comment](docs/changing-the-code.md#writing-a-comment), and commit messages say what changed; neither refers to documents outside this repository.
@@ -81,7 +81,7 @@ Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-pack
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
 - **A brief's fits** rest on words of the resume or of the profile's skills. A new section of the profile stays out until `skill_lines` in `briefs/copied_words.py` and the instructions in `briefs/prompt.py` name it.
 - **The interview's turns** run after the route has answered: tests wait with `ModelRuns.settle()`. A new version of the LangGraph saver needs its migration first.
-- **The resume store** is read from the five `S3_` settings alone, never `AWS_` variables or `~/.aws`. The child process that reads a PDF starts with an empty environment.
+- **A resume's file** is read once and never kept. The child process that reads it starts with an empty environment.
 - **The ratings' evaluation** sends what the service's own functions make, never a copy, turns tracing off around its calls, and has no LangSmith path. The evaluation's marking, report, data set and experiment modules know nothing of interviews, so that another part can be measured with them.
 
 When you add one of these, read its section before you start. Some of the places have no test behind them.

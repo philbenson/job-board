@@ -9,8 +9,11 @@ the library does runs without them. It writes one JSON object,
 non-zero with nothing written; the parent treats that, and any answer it
 cannot check, as a reading that failed.
 
-This module imports the standard library and the text's rules alone: the
-process holds the file and nothing that reaches the database or the secrets.
+This module imports the standard library and the text's rules alone, so the
+process starts with the file and none of the service's settings or connections.
+It runs as the service's own user and is not kept from the network or from the
+files that user may read. On Linux the settings the service itself started with
+are out of its reach too; see ``process_memory``.
 """
 
 import contextlib
