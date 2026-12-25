@@ -23,7 +23,6 @@ from job_board.on_request.failures import (
     ReplyCutOff,
     ReplyTimedOut,
 )
-from job_board.providers.failed_requests import UnreadableReply
 from job_board.providers.provider import Provider
 
 
@@ -40,7 +39,7 @@ def _stored(reason: str) -> InterviewFailure:
     """
     if reason == "spend-limit":
         return "no-credit"
-    if reason == UnreadableReply.reason:
+    if reason == "unreadable-reply":
         return "server-error"
     if reason.startswith("refused-"):
         return "refused"
