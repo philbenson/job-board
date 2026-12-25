@@ -271,8 +271,8 @@ run "functions_match_what_the_code_reads" {
   }
 
   assert {
-    condition     = [aws_lambda_function.fetcher.timeout, aws_lambda_function.dispatch.timeout, aws_lambda_function.scoring.timeout] == [900, 60, 900]
-    error_message = "The fetcher and scoring get fifteen minutes and dispatch one."
+    condition     = [aws_lambda_function.fetcher.timeout, aws_lambda_function.dispatch.timeout, aws_lambda_function.scoring.timeout] == [900, 300, 900]
+    error_message = "The fetcher and scoring get fifteen minutes and dispatch five."
   }
 
   assert {

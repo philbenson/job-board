@@ -76,7 +76,7 @@ Dispatch queues everyone with a posting left to rate, before the scoring functio
 | [Traffic out of AWS](https://aws.amazon.com/ec2/pricing/on-demand/) to the database and the job boards | a few gigabytes | 100 GB | not worked out | $0 |
 | [Budget](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) | 1 | budgets that only warn are free | | $0 |
 
-The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full minute adds 2,880 × 60 × 0.5 = 86,400, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 2,705,400, less the free 400,000: 2,305,400 × $0.0000133334 = **$30.74**, and the images make it about $31. The budget's emails would have come long before.
+The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full five minutes adds 2,880 × 300 × 0.5 = 432,000, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 3,051,000, less the free 400,000: 2,651,000 × $0.0000133334 = **$35.35**, and the images make it about $36. The budget's emails would have come long before.
 
 The pages and AWS's published price lists were read on 18 December 2026. Prices change, and a new account also starts with credits: see [the free plan](https://aws.amazon.com/free/).
 
