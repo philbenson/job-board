@@ -8,7 +8,12 @@ For each board it is given, it asks that source's public API once for every post
 - a posting it has seen is brought up to date, and marked as seen;
 - a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so there the fetcher asks before it closes one.
 
-A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. One board failing never stops the next, on its source or another, with one exception: a source that answers two of its boards in a row with 429, too many requests, is asked for nothing more in that run. One such answer is not enough, since a board that always gives it would keep the boards after it from ever being read. Any other answer from a board of that source starts the count again. Each of its boards still to come is left as it was, with a warning in the log that says `outcome=skipped reason=too-many-requests` and no row in `fetch_runs`. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. One board failing never stops the next, on its source or another, with two exceptions, after which a source is asked for nothing more in that run:
+
+- It answers two of its boards in a row with 429, too many requests.
+- It gives three of its boards in a row no whole answer within the 30 seconds each has. A source that is down would otherwise use up a scheduled run's 15 minutes, and the other sources' boards would not be read.
+
+One such board is not enough, since a board that is always like that would keep the boards after it from ever being read. Any other answer from a board of that source starts the count again. Each of its boards still to come is left as it was, with a warning in the log that says `outcome=skipped`, with `reason=too-many-requests` or `reason=not-answering`, and no row in `fetch_runs`. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
 
 Whoever fills in a board can write anything, so what is kept is bounded:
 
@@ -112,7 +117,7 @@ How the forms are read:
 - A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
 - An answer that cannot be counted, such as one with a kind of field the source's documentation does not name, or a job the source does not know, is stored as unknown. Any other failure is tried again the next day, and whatever was read before stays until then.
 - A job of a board the settings no longer name stays open and is still shown as a lead, so its form is read too. Emptying `GREENHOUSE_BOARDS` therefore does not stop Greenhouse being asked for the forms of the jobs already stored.
-- A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429. One that answered two boards in a row with 429 in that run is asked for no form at all, but one refused board does not stop the forms.
+- A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429. One that was asked for no more boards in that run is asked for no form at all, but one refused board does not stop the forms.
 - No form fails a run, and neither does running out of time while they are read: only the database does. Another run already reading forms leaves this one with none to read.
 
 Each source has one line in the log, or one line says why no form was read:
