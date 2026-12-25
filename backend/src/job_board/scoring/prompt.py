@@ -27,6 +27,7 @@ from job_board.scoring.model import (
     MAX_SCORE,
     MIN_SCORE,
 )
+from job_board.scoring.posting_text import UNREAD_PART
 
 INSTRUCTIONS = (
     "You rate how well one job posting fits one person's job search. "
@@ -41,7 +42,7 @@ INSTRUCTIONS = (
     f"a poor fit, to {MAX_SCORE}, a strong fit, and as its reason one plain sentence of at "
     f"most {MAX_REASON_LENGTH} characters, on one line, saying why.\n\n"
     "A Workplace or Pay line above the description comes from the job board itself, and wins "
-    "over what the description says.\n\n"
+    f"over what the description says. {UNREAD_PART}\n\n"
     "Then give the details:\n"
     f"- fit: the same judgement from 0 to {MAX_FIT}, made against the whole profile, not the "
     "job title alone: titles, skills and years, gaps, places, pay, deal-breakers and their own "

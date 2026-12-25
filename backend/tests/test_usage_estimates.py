@@ -14,7 +14,7 @@ from job_board.providers.provider import Provider
 from job_board.questions.prompt import INSTRUCTIONS as QUESTION_INSTRUCTIONS
 from job_board.questions.tools import TOOLS as QUESTION_TOOLS
 from job_board.scoring.model import Rating
-from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS
+from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
@@ -104,36 +104,42 @@ def test_a_question_sends_again_all_that_was_read_and_answered_before(provider: 
 def test_a_brief_is_one_request_with_the_posting_the_profile_and_the_resume(
     provider: Provider,
 ) -> None:
-    def written(profile: int, resume: int, reply_tokens: int) -> Decimal:
+    def written(profile: int, resume: int, posting: int, reply_tokens: int) -> Decimal:
         bill = Bill(provider)
         opening = bill.tokens(BRIEF_INSTRUCTIONS, Draft.model_json_schema())
         bill.opening(opening, sent_before=False)
-        for text in (profile, resume, MAX_POSTING_TEXT_CHARACTERS):
+        for text in (profile, resume, posting):
             bill.reads(bill.tokens(text))
         bill.writes(reply_tokens)
         return bill.cents
 
     figures = estimates(provider)
-    assert figures.brief == pytest.approx(written(1_600, 7_500, 3_500))
-    assert figures.longest_brief == pytest.approx(written(47_959, 15_000, 8_000))
+    assert figures.brief == pytest.approx(written(1_600, 7_500, MAX_POSTING_TEXT_CHARACTERS, 3_500))
+    assert figures.longest_brief == pytest.approx(
+        written(47_959, 15_000, MAX_POSTING_TO_WRITE_FROM, 8_000)
+    )
 
 
 @EACH_PROVIDER
 def test_a_tailored_resume_is_one_request_with_the_posting_and_the_resume(
     provider: Provider,
 ) -> None:
-    def tailored(resume: int, reply_tokens: int) -> Decimal:
+    def tailored(resume: int, posting: int, reply_tokens: int) -> Decimal:
         bill = Bill(provider)
         opening = bill.tokens(TAILORING_INSTRUCTIONS, ResumeDraft.model_json_schema())
         bill.opening(opening, sent_before=False)
-        for text in (resume, MAX_POSTING_TEXT_CHARACTERS):
+        for text in (resume, posting):
             bill.reads(bill.tokens(text))
         bill.writes(reply_tokens)
         return bill.cents
 
     figures = estimates(provider)
-    assert figures.tailored_resume == pytest.approx(tailored(7_500, 5_000))
-    assert figures.longest_tailored_resume == pytest.approx(tailored(15_000, 12_000))
+    assert figures.tailored_resume == pytest.approx(
+        tailored(7_500, MAX_POSTING_TEXT_CHARACTERS, 5_000)
+    )
+    assert figures.longest_tailored_resume == pytest.approx(
+        tailored(15_000, MAX_POSTING_TO_WRITE_FROM, 12_000)
+    )
 
 
 @EACH_PROVIDER
@@ -153,9 +159,9 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 @pytest.mark.parametrize(
     ("code", "cents"),
     [
-        ("anthropic", (330, 190, 8, 100, 10, 27, 13, 28, 2_120)),
-        ("openai", (143, 82, 3, 42, 5, 12, 6, 13, 880)),
-        ("google", (260, 140, 5, 66, 7, 18, 9, 20, 1_225)),
+        ("anthropic", (330, 190, 8, 100, 10, 30, 13, 31, 2_120)),
+        ("openai", (143, 82, 3, 42, 5, 13, 6, 14, 880)),
+        ("google", (260, 140, 5, 66, 7, 19, 9, 21, 1_225)),
     ],
 )
 def test_they_are_about_what_they_were_by_hand(code: str, cents: tuple[int, ...]) -> None:

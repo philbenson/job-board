@@ -126,6 +126,17 @@ async def test_one_is_written_from_the_lines_checked_and_the_posting_and_nothing
     assert (now.left, now.a_day) == (RESUMES_A_DAY - 1, RESUMES_A_DAY)
 
 
+async def test_a_long_posting_is_read_with_its_middle(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    middle = "You keep the cranes of three harbors running."
+    long = f"<p>{'We make maps. ' * 350}</p><p>{middle}</p><p>{'We ask for Go. ' * 280}</p>"
+
+    asked = await take(sessions, reader, lead(planted, reader, says=long))
+
+    assert middle in asked.posting
+
+
 async def test_without_a_checked_resume_there_is_nothing_to_cut(
     planted: Planted, sessions: Sessions
 ) -> None:

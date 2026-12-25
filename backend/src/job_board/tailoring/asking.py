@@ -19,7 +19,7 @@ from job_board.models import LeadWriting
 from job_board.on_request.checked_resume import checked_resume
 from job_board.on_request.runs import Taken
 from job_board.on_request.taking import turn_to_ask
-from job_board.scoring.batch import text_to_rate
+from job_board.scoring.batch import text_to_write_from
 from job_board.scoring.selection import whole_postings
 from job_board.tailoring.limits import RESUMES_A_DAY, STALE_AFTER
 from job_board.tailoring.listed import RESUME
@@ -106,7 +106,7 @@ async def take_resume(
         person_id,
         key,
         posting_id=posting_id,
-        posting=text_to_rate(posting),
+        posting=text_to_write_from(posting),
         own=own_lines(resume),
     )
 

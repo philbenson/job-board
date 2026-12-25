@@ -117,6 +117,8 @@ At most 100 postings are rated for a person in 24 hours, which holds down what a
 
 **A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Words hidden in another way, such as by a style sheet or in the color of the page behind them, cannot be told apart and reach the model.
 
+A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of it up to 24,000 characters.
+
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city.

@@ -28,7 +28,7 @@ from job_board.scoring.batch import BATCH_SIZE
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import MAX_TOKENS as LONGEST_RATING_REPLY
 from job_board.scoring.model import Rating
-from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS
+from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.model import MAX_TOKENS as LONGEST_TAILORING_REPLY
@@ -73,20 +73,26 @@ class _Writing:
     """Something written about one job, in one request."""
 
     opening: int
-    read_characters: int  # what is the person's; the posting is counted at its longest
+    read_characters: int  # the posting too, which is as long as a rating reads it for most
     reply_tokens: int
 
 
 # A guess at the reply: some 1,500 tokens of its own lines, and the thinking before them.
-_MOST_BRIEFS = _Writing(BRIEF_OPENING, PROFILE_CHARACTERS + RESUME_CHARACTERS, 3_500)
+_MOST_BRIEFS = _Writing(
+    BRIEF_OPENING, PROFILE_CHARACTERS + RESUME_CHARACTERS + MAX_POSTING_TEXT_CHARACTERS, 3_500
+)
 _LONGEST_BRIEF = _Writing(
-    BRIEF_OPENING, LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH, LONGEST_BRIEF_REPLY
+    BRIEF_OPENING,
+    LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH + MAX_POSTING_TO_WRITE_FROM,
+    LONGEST_BRIEF_REPLY,
 )
 # A guess at the reply: most of the resume again, each line with where it is from, which is
 # some 3,000 tokens, and the thinking before them. The numbers its lines are sent with are
 # in neither: they come to a few hundred characters.
-_MOST_RESUMES = _Writing(TAILORING_OPENING, RESUME_CHARACTERS, 5_000)
-_LONGEST_RESUME = _Writing(TAILORING_OPENING, MAX_RESUME_TEXT_LENGTH, LONGEST_TAILORING_REPLY)
+_MOST_RESUMES = _Writing(TAILORING_OPENING, RESUME_CHARACTERS + MAX_POSTING_TEXT_CHARACTERS, 5_000)
+_LONGEST_RESUME = _Writing(
+    TAILORING_OPENING, MAX_RESUME_TEXT_LENGTH + MAX_POSTING_TO_WRITE_FROM, LONGEST_TAILORING_REPLY
+)
 
 
 @dataclass(frozen=True)
@@ -194,7 +200,7 @@ def _writing(provider: Provider, asked: _Writing) -> Decimal:
         provider,
         first=_tokens(provider, asked.opening),
         again=Decimal(0),
-        rest=_tokens(provider, asked.read_characters + MAX_POSTING_TEXT_CHARACTERS),
+        rest=_tokens(provider, asked.read_characters),
         written=Decimal(asked.reply_tokens),
     )
 

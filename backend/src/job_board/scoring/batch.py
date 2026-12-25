@@ -78,7 +78,11 @@ from job_board.scoring.model import (
     reply_seconds,
 )
 from job_board.scoring.people import Candidate, candidate, eligible_people
-from job_board.scoring.posting_text import posting_text
+from job_board.scoring.posting_text import (
+    MAX_DESCRIPTION_CHARACTERS,
+    MAX_DESCRIPTION_TO_WRITE_FROM,
+    posting_text,
+)
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
 from job_board.searches.search import Outside
@@ -293,10 +297,20 @@ async def _unlock(lock: AsyncConnection, person_id: int) -> None:
 
 
 def text_to_rate(posting: ChosenPosting) -> str:
-    """What the model is sent of one posting, from every column that says something of it.
+    """What a model is sent of one posting to rate it, or to answer a question about it."""
+    return _text(posting, MAX_DESCRIPTION_CHARACTERS)
+
+
+def text_to_write_from(posting: ChosenPosting) -> str:
+    """What a model is sent of the one posting that it writes about, with more of a long one.
 
     A kept brief says that its posting has changed once this gives another text of it.
     """
+    return _text(posting, MAX_DESCRIPTION_TO_WRITE_FROM)
+
+
+def _text(posting: ChosenPosting, longest_description: int) -> str:
+    """The posting's text, from every column that says something of it."""
     return posting_text(
         title=posting.title,
         company=posting.company,
@@ -306,6 +320,7 @@ def text_to_rate(posting: ChosenPosting) -> str:
         pay_summary=posting.pay_summary,
         source_level=posting.source_level,
         content_html=posting.content_html,
+        longest_description=longest_description,
     )
 
 

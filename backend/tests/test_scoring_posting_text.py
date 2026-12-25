@@ -2,13 +2,19 @@ import time
 
 import pytest
 
+from job_board.briefs.prompt import INSTRUCTIONS as brief_prompt
+from job_board.questions.prompt import INSTRUCTIONS as question_prompt
 from job_board.scoring.posting_text import (
+    LEFT_OUT,
     MAX_DESCRIPTION_CHARACTERS,
+    MAX_DESCRIPTION_TO_WRITE_FROM,
     MAX_FIELD_CHARACTERS,
     MAX_POSTING_TEXT_CHARACTERS,
     plain_text,
     posting_text,
 )
+from job_board.scoring.prompt import INSTRUCTIONS as scoring_prompt
+from job_board.tailoring.prompt import INSTRUCTIONS as tailoring_prompt
 
 MEGABYTE = 1024 * 1024
 
@@ -113,6 +119,30 @@ def test_keeps_the_start_and_the_end_of_a_description_that_is_too_long() -> None
     text = plain_text(f"<p>{start}{middle}{end}</p>")
     assert text == f"{start} [part of the description is left out here] {end}"
     assert len(text) == MAX_DESCRIPTION_CHARACTERS
+
+
+def test_a_reader_with_more_room_is_given_the_middle_too() -> None:
+    long = "s" * 4500 + "m" * 18_000 + "e" * 1500
+    given = posting_text(
+        title="Engineer",
+        company="Example Co",
+        location=None,
+        content_html=long,
+        longest_description=MAX_DESCRIPTION_TO_WRITE_FROM,
+    )
+    assert given.endswith(f"Description: {long}")
+    assert plain_text(f"{long}d", MAX_DESCRIPTION_TO_WRITE_FROM) == (
+        f"{'s' * 4500} {LEFT_OUT} {'e' * 1499}d"
+    )
+
+
+@pytest.mark.parametrize(
+    "instructions", [scoring_prompt, question_prompt, brief_prompt, tailoring_prompt]
+)
+def test_every_model_that_reads_a_posting_is_told_what_the_mark_stands_for(
+    instructions: str,
+) -> None:
+    assert instructions.count(f'"{LEFT_OUT}"') == 1
 
 
 def test_keeps_a_description_of_the_longest_length_whole() -> None:
