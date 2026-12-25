@@ -18,7 +18,12 @@ from typing import Literal
 
 from job_board.profiles import Profile
 from job_board.searches.title_spelling import one_spelling
-from job_board.title_filters.languages import known_from, languages_in, names_any
+from job_board.title_filters.languages import (
+    known_by_what_it_is_written_in,
+    known_from,
+    languages_in,
+    names_any,
+)
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
 from job_board.titles import contains, role_part, words
@@ -134,13 +139,16 @@ def by_language(seeker: Seeker) -> Check:
     """Drops a title that names programming languages, none of them among the person's skills.
 
     It waits until their skills name a language this code knows: before that,
-    nothing says which ones they lack. A title that holds any of their skills
+    nothing says which ones they lack. Django says that they know Python, and
+    not that they know nothing else. A title that holds any of their skills
     as whole words is kept, so "C/C++" is for someone who knows C, and "Ruby on
     Rails" for someone who knows Rails.
     """
     listed = seeker.profile.skills.skills if seeker.profile.skills else []
     skills = [words(skill.name) for skill in listed]
     known = {language for skill in skills for language in known_from(skill)}
+    if known:
+        known = known.union(*map(known_by_what_it_is_written_in, skills))
 
     def check(posting: PostingHead) -> Drop | None:
         title = posting.title_words

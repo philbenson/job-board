@@ -63,6 +63,17 @@ _NOT_AFTER = {"go": frozenset({"and", "to", "no"})}
 # Spellings read only in a skill: in a title "node" may be a part of a network.
 _IN_A_SKILL = {("node",): "Node.js", ("objective", "c"): "Objective-C"}
 
+# What is written in a language, so that whoever knows it knows the language.
+_WRITTEN_IN = {
+    **dict.fromkeys(("react", "react.js", "reactjs"), "JavaScript"),
+    **dict.fromkeys(("angular", "angular.js", "angularjs"), "JavaScript"),
+    **dict.fromkeys(("vue", "vue.js", "vuejs", "next.js", "nextjs"), "JavaScript"),
+    **dict.fromkeys(("django", "flask"), "Python"),
+    "rails": "Ruby",
+    "spring": "Java",
+    "laravel": "PHP",
+}
+
 
 def languages_in(title_words: tuple[str, ...]) -> list[str]:
     """The languages a title asks for, in order."""
@@ -86,6 +97,15 @@ def known_from(skill_words: tuple[str, ...]) -> set[str]:
     }
     named |= {name for spelling, name in _IN_A_SKILL.items() if contains(skill_words, spelling)}
     return {counts_as(name) for name in named}
+
+
+def known_by_what_it_is_written_in(skill_words: tuple[str, ...]) -> set[str]:
+    """The languages of what a skill names, such as Python's for Django, as ``known_from`` has them.
+
+    Apart from ``known_from``, for a skill that names no language does not say
+    that the others are lacking.
+    """
+    return {counts_as(_WRITTEN_IN[word]) for word in skill_words if word in _WRITTEN_IN}
 
 
 def names_any(title_words: tuple[str, ...], known: set[str]) -> bool:

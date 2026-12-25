@@ -393,6 +393,30 @@ def test_languages_wait_for_skills_that_name_one(skills: tuple[str, ...] | None)
 @pytest.mark.parametrize(
     ("skill", "title"),
     [
+        ("React", "Frontend Engineer, TypeScript"),
+        ("React.js", "Software Engineer (JavaScript)"),
+        ("AngularJS", "JavaScript Developer"),
+        ("Angular", "JavaScript Developer"),
+        ("Vue.js", "Node.js Engineer"),
+        ("Vue", "JavaScript Developer"),
+        ("Next.js", "TypeScript Engineer"),
+        ("Django", "Python Engineer"),
+        ("Flask", "Python Engineer"),
+        ("Rails", "Ruby Engineer"),
+        ("Spring Boot", "Java Developer"),
+        ("Laravel", "PHP Developer"),
+    ],
+)
+def test_whoever_knows_a_framework_knows_its_language(skill: str, title: str) -> None:
+    assert drop(seeker(skills=(skill, "Rust")), title) is None
+    assert drop(seeker(skills=("Rust",)), title) is not None
+    # The framework alone says nothing of the languages they lack.
+    assert drop(seeker(skills=(skill,)), "Scala Engineer") is None
+
+
+@pytest.mark.parametrize(
+    ("skill", "title"),
+    [
         ("JavaScript", "TypeScript Engineer"),
         ("TypeScript", "JavaScript Engineer"),
         ("Node.js", "JavaScript Engineer"),
