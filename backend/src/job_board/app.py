@@ -35,7 +35,7 @@ from job_board.usage import routes as usage_routes
 from job_board.validation_answers import answer_refused_requests
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, routes_page: bool = True) -> FastAPI:
     """Build the application.
 
     With no settings it reads them from the environment, which is how
@@ -45,6 +45,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     pool and the graph compiled over it, and the resume store's client, when
     the settings name a store. Shutdown first ends the runs in flight
     that ask a model, which still write what they have and how they ended.
+
+    ``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
+    ``/redoc``. Their scripts come from another company's network, in whatever
+    version it holds, so they are left out where people sign in. The description
+    they show, ``/openapi.json``, is served either way.
 
     It refuses, before reading the settings, while any setting is on that could
     carry a person's text out (see ``environment_refusal``), raising
@@ -78,7 +83,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 store.close()
             await engine.dispose()
 
-    app = FastAPI(title="Job board", lifespan=lifespan)
+    app = FastAPI(
+        title="Job board",
+        lifespan=lifespan,
+        docs_url="/docs" if routes_page else None,
+        redoc_url="/redoc" if routes_page else None,
+    )
     app.state.settings = resolved
     app.state.check_limits = CheckLimits()
     # One per worker process, so each worker reads one resume's text at a time.
