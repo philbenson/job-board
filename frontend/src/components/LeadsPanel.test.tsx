@@ -29,11 +29,13 @@ const SESSION_TOKEN = 'header.payload.signature'
 
 const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
+const CHANGED_SINCE =
+  'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
   'No leads to show. Leads appear once your model key and at least one target title are saved and scoring next runs, and leave when you say you applied or pass. Only postings that match your titles and places are scored; if no new ones appear, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
-  'Each lead was rated against your profile as it was when the lead was scored. A change to your profile applies to postings rated after it.'
+  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =
@@ -193,6 +195,16 @@ describe('LeadsPanel', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${SESSION_TOKEN}`,
     )
+  })
+
+  it('says of a lead whose posting changed after it was rated that the rating is from before, and only of that one', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, changed_since_rated: true }, STAFF_ENGINEER))
+
+    render(<LeadsPanel />)
+
+    const [changed, other] = await shownLeads()
+    expect(changed).toHaveTextContent(CHANGED_SINCE)
+    expect(other).not.toHaveTextContent(CHANGED_SINCE)
   })
 
   describe('while the service works out a long list', () => {

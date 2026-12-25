@@ -131,6 +131,10 @@ describe('readLeads', () => {
     ['a form that is neither quick, slow nor unknown', () => withLead({ quick_apply: 1 })],
     ['a lead that does not say whether it has a brief', () => withLead({ has_brief: undefined })],
     ['a lead that does not say whether it has a resume', () => withLead({ has_resume: null })],
+    [
+      'a lead that does not say whether its posting changed since',
+      () => withLead({ changed_since_rated: undefined }),
+    ],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],
     ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],
