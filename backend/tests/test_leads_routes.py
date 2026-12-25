@@ -578,6 +578,22 @@ async def test_a_lead_on_another_board_is_dated_by_the_posting_shown(planted: Pl
     assert await seen() == [(shown, True)]
 
 
+async def test_a_posting_listed_after_the_rating_it_reads_is_not_called_changed(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    # A source that dates no change, then the same job on a board that dates them all.
+    rated = planted.posting(source="lever")
+    planted.score(reader, rated, scored_at=LATER)
+    listed = LATER + timedelta(days=19)
+    planted.change(rated, closed_at=listed)
+    shown = planted.posting(seen=listed)
+
+    [lead] = (await leads_for(planted, reader))["leads"]
+
+    assert (lead["posting_id"], lead["changed_since_rated"]) == (shown, False)
+
+
 async def test_refuses_a_request_without_a_session_token_before_the_database(
     closed_port: int,
 ) -> None:

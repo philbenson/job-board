@@ -41,7 +41,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
+from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
@@ -131,8 +131,9 @@ class ListedLead(Lead):
         description=(
             "Whether the job board dates a change of this posting later than the rating, which "
             "was then made from what it said before. The change may be one that no reader would "
-            "notice. Only Greenhouse gives such a date, so false says nothing of a job from "
-            "elsewhere."
+            "notice. False says nothing of a job from any source but Greenhouse, which alone "
+            "gives such a date, nor of a posting listed after its rating, which was then made "
+            "from another posting of the job."
         )
     )
 
@@ -181,8 +182,18 @@ def _changed_since_rated() -> ColumnElement[bool]:
 
     A change that its board made between the fetcher's last reading and the
     rating is missed: the rating read the older text, and is the later of the two.
+
+    A posting listed after its rating reads one made from another board's. Its
+    date is then no change since, so nothing is said of it, even of a change
+    that it has later.
     """
-    return func.coalesce(Posting.source_updated_at > Score.scored_at, False)
+    return func.coalesce(
+        and_(
+            Posting.first_seen_at <= Score.scored_at,
+            Posting.source_updated_at > Score.scored_at,
+        ),
+        False,
+    )
 
 
 def leads_statement(

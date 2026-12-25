@@ -1491,7 +1491,7 @@ export interface components {
             has_resume: boolean;
             /**
              * Changed Since Rated
-             * @description Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. Only Greenhouse gives such a date, so false says nothing of a job from elsewhere.
+             * @description Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. False says nothing of a job from any source but Greenhouse, which alone gives such a date, nor of a posting listed after its rating, which was then made from another posting of the job.
              */
             changed_since_rated: boolean;
         };
