@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -125,6 +126,20 @@ func TestDecodeStripsTheNULCharacterFromEveryTextField(t *testing.T) {
 	}
 }
 
+func TestDecodeKeepsEachShortTextShortAndOnOneLine(t *testing.T) {
+	long := "Data\nEngineer\u202e " + strings.Repeat("é", 1000)
+	want := "Data Engineer " + strings.Repeat("é", 486)
+	postings, err := Decode(feedWith(t, func(job map[string]any) {
+		job["title"], job["company_name"], job["location"] = long, long, map[string]any{"name": long}
+	}))
+	if err != nil || len(postings) != 1 {
+		t.Fatalf("Decode gave %d postings and error %v, want one posting", len(postings), err)
+	}
+	if got := postings[0]; got.Title != want || got.CompanyName != want || got.Location != want {
+		t.Errorf("decoded %+v, want 500 characters of each on one line", got)
+	}
+}
+
 func TestDecodeAcceptsABoardWithNoPostings(t *testing.T) {
 	postings, err := Decode([]byte(`{"jobs": [], "meta": {"total": 0}}`))
 	if err != nil {
@@ -170,6 +185,13 @@ func TestDecodeRefusesAnInvalidPostingNamingTheCheckItFailed(t *testing.T) {
 		{"no update time", "updated_at", func(job map[string]any) { delete(job, "updated_at") }},
 		{"an update time not RFC 3339", "updated_at", func(job map[string]any) { job["updated_at"] = "2026-10-02 09:00:00" }},
 		{"a publish time not RFC 3339", "first_published", func(job map[string]any) { job["first_published"] = "October 1st" }},
+		{"an update time past the last year there is", "updated_at", func(job map[string]any) { job["updated_at"] = "9999-12-31T23:59:59-05:00" }},
+		{"an update time before the first year there is", "updated_at", func(job map[string]any) { job["updated_at"] = "0001-01-01T00:00:00+01:00" }},
+		{"a publish time past the last year there is", "first_published", func(job map[string]any) { job["first_published"] = "9999-12-31T23:59:59-05:00" }},
+		{"a publish time before the first year there is", "first_published", func(job map[string]any) { job["first_published"] = "0001-01-01T00:00:00+01:00" }},
+		{"an address too long to keep", "absolute_url", func(job map[string]any) {
+			job["absolute_url"] = "https://jobs.example.com/" + strings.Repeat("9", 2048)
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

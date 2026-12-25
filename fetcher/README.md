@@ -8,7 +8,13 @@ For each board it is given, it asks that source's public API once for every post
 - a posting it has seen is brought up to date, and marked as seen;
 - a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so there the fetcher asks before it closes one.
 
-A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. A NUL character, which PostgreSQL cannot store, is dropped from a posting's text rather than failing the posting. One board failing never stops the next, on its source or another. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. One board failing never stops the next, on its source or another. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+
+Whoever fills in a board can write anything, so what is kept is bounded:
+
+- A title, a company's name, a place and the pay are each one line of at most 500 characters, or 300 for the pay in Lever's own words. Control characters are dropped, and so are the ones that turn the direction text is read in. Of a posting's places, as many whole ones are kept as fit in 5,000 characters.
+- An address of more than 2,048 characters fails its posting, and so the board, since part of an address leads somewhere else. So does a date outside the years 1 to 9999, which the backend could not read back.
+- A NUL character, which PostgreSQL cannot store, is dropped from the description, which is otherwise kept as written.
 
 A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 

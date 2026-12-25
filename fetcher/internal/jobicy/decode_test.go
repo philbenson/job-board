@@ -127,6 +127,19 @@ func TestDecodeReadsWhatAJobMayLeaveOutOrWriteAnotherWay(t *testing.T) {
 	}
 }
 
+func TestDecodeKeepsEachShortTextShortAndOnOneLine(t *testing.T) {
+	long := "Tide\nEditor\u202e " + strings.Repeat("é", 1000)
+	want := "Tide Editor " + strings.Repeat("é", 488)
+	got := decodeOne(t, func(job map[string]any) {
+		job["jobTitle"], job["companyName"], job["jobGeo"], job["jobLevel"] = long, long, long+", USA", long
+		job["salaryMin"], job["salaryPeriod"] = 3000, "per\u202e\ntide"
+	})
+	if got.Title != want || got.CompanyName != want || got.Location != want+"; USA" || got.SourceLevel != want ||
+		got.PaySummary != "from 3000 per tide" {
+		t.Errorf("decoded %+v, want 500 characters of each on one line", got)
+	}
+}
+
 func TestDecodePutsThePayPeriodInWords(t *testing.T) {
 	for period, want := range map[string]string{
 		"yearly": "USD 20 to 30 per year", "monthly": "USD 20 to 30 per month", "hourly": "USD 20 to 30 per hour",
@@ -181,6 +194,11 @@ func TestDecodeRefusesAnInvalidJobNamingTheCheckItFailed(t *testing.T) {
 		{"no time of publishing", "pubDate", nil},
 		{"a time of publishing in words", "pubDate", "yesterday"},
 		{"an expiry in words", "expiryDate", "soon"},
+		{"a time of publishing past the last year there is", "pubDate", "9999-12-31T23:59:59-05:00"},
+		{"a time of publishing before the first year there is", "pubDate", "0001-01-01T00:00:00+01:00"},
+		{"an expiry past the last year there is", "expiryDate", "9999-12-31T23:59:59-05:00"},
+		{"an expiry before the first year there is", "expiryDate", "0001-01-01T00:00:00+01:00"},
+		{"an address too long to keep", "url", "https://jobicy.com/jobs/" + strings.Repeat("7", 2048)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

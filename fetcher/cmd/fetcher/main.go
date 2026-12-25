@@ -25,7 +25,7 @@ import (
 
 const (
 	exitSucceeded   = 0
-	exitRunFailed = 1
+	exitRunFailed   = 1
 	exitCannotStart = 2
 )
 
