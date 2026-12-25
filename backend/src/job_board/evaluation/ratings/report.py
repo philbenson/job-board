@@ -27,7 +27,7 @@ from job_board.evaluation.ratings.figures import (
     within_one,
     without_a_fit,
 )
-from job_board.evaluation.ratings.labeled_set import LabeledPosting
+from job_board.evaluation.ratings.labeled_set import STATES_NONE, LabeledPosting
 from job_board.evaluation.ratings.runs import Outcomes, Plan, Rated
 from job_board.scoring.model import MAX_SCORE, MIN_SCORE, Rating
 
@@ -143,13 +143,19 @@ def _board_gives_pay(posting: LabeledPosting) -> bool:
     return bool(posting.pay_summary and posting.pay_summary.strip())
 
 
-def _marks(posting: LabeledPosting, rating: Rating) -> Marks:
-    """What the rating read from the posting's text, against what the file says is there."""
+def _expected(posting: LabeledPosting) -> dict[str, Expected]:
+    """What the file says of the posting's text, with None for what the text does not state."""
     expected: dict[str, Expected] = {}
-    if posting.stated_workplace is not None and posting.workplace is None:
-        expected["workplace"] = posting.stated_workplace
-    if posting.stated_pay is not None and not _board_gives_pay(posting):
-        expected["pay"] = (posting.stated_pay.low, posting.stated_pay.high)
+    workplace, stated = posting.stated_workplace, posting.stated_pay
+    if workplace is not None and posting.workplace is None:
+        expected["workplace"] = None if workplace == STATES_NONE else workplace
+    if stated is not None and not _board_gives_pay(posting):
+        expected["pay"] = None if stated == STATES_NONE else (stated.low, stated.high)
+    return expected
+
+
+def _marks(expected: dict[str, Expected], rating: Rating) -> Marks:
+    """What the rating read from the posting's text, against what the file says of it."""
     pay = (rating.posted_pay_low, rating.posted_pay_high)
     found = {"workplace": rating.workplace, "pay": None if pay == (None, None) else pay}
     return mark(expected, {name: found[name] for name in expected}, given=expected)
@@ -158,12 +164,18 @@ def _marks(posting: LabeledPosting, rating: Rating) -> Marks:
 def _read_from_the_text(plan: Plan, outcomes: Outcomes) -> list[str]:
     postings = dict(plan.labeled.numbered)
     counts = {"workplace": Counter[str](), "pay": Counter[str]()}
+    # Only a text that states none can show something made up. With no such text, a count of 0
+    # would claim what nobody looked for.
+    could_be_made_up = set[str]()
     for each in outcomes.rated:
-        for name, outcome in _marks(postings[each.number], each.rating).outcomes.items():
+        expected = _expected(postings[each.number])
+        could_be_made_up.update(name for name, value in expected.items() if value is None)
+        for name, outcome in _marks(expected, each.rating).outcomes.items():
             counts[name][outcome] += 1
     lines = [
         f"  {name}:  {_percent(Share(count['right'], count.total()))} right,"
         f" {count['wrong']} wrong, {count['missing']} missing"
+        + (f", {count['guess']} made up" if name in could_be_made_up else "")
         for name, count in counts.items()
         if count
     ]

@@ -52,12 +52,12 @@ It cannot say how well a question was asked.
 ## Measuring the ratings
 
 ```sh
-uv run python -m job_board.evaluation ratings                        # an invented person and 25 invented postings
+uv run python -m job_board.evaluation ratings                        # an invented person and 27 invented postings
 uv run python -m job_board.evaluation ratings ~/my-labels.json       # a file of your own
-uv run python -m job_board.evaluation ratings --times 3 --calls 69   # rates each three times, and says how much the ratings move
+uv run python -m job_board.evaluation ratings --times 3 --calls 75   # rates each three times, and says how much the ratings move
 ```
 
-This opens no database and sends nothing to LangSmith. The invented set makes 23 requests, since two of its postings never reach the model. A run that would make more than 30 is refused until `--calls` allows it.
+This opens no database and sends nothing to LangSmith. The invented set makes 25 requests, since two of its postings never reach the model. A run that would make more than 30 is refused until `--calls` allows it.
 
 **How it works.** A person labels postings from 1 to 5, and each posting is rated as the service would rate it. It passes the same search and title filters first, or neither for a posting the person pasted. Then it takes one request, with the same prompt and the same text of the posting.
 
@@ -67,7 +67,10 @@ This opens no database and sends nothing to LangSmith. The invented set makes 23
 - how far the ratings stand from the labels on average, and to which side;
 - the good postings rated low, and the poor ones rated high;
 - how often the fit puts two postings in the order of their labels, with a rating of 1 last, as in the list of leads;
+- the pay and the workplace it read in the text: how many are right, wrong or missing, and how many it made up for a posting that states none;
 - the postings furthest from their label, with the rating's own reason.
+
+The pay and the workplace are marked only where the file says what the text states, and only where the job board does not give them in a field of its own. A made-up one shows only for a posting whose file says `"none"`.
 
 A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
 
@@ -95,6 +98,7 @@ Each posting holds what the job board gave, and what you think of it:
 | `content_html` | the text of the posting; may be `null`, never left out |
 | `label` | your own rating, from 1 to 5 |
 | `workplace`, `pay_summary`, `source_level` | what the job board gave in fields of its own; may be left out |
-| `stated_workplace`, `stated_pay` | what you read in the text and want the rating held to; may be left out |
+| `stated_workplace` | the workplace you read in the text, to hold the rating to: `"remote"`, `"hybrid"`, `"on-site"`, or `"none"` when the text does not say; left out, it is not marked |
+| `stated_pay` | the yearly base pay you read there, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when the text does not say; left out, it is not marked |
 | `pasted` | `true` for a job you would add by its link, which is rated whatever its title and place |
 | `why` | your reason, printed beside a rating that disagrees |

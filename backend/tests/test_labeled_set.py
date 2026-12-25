@@ -9,11 +9,13 @@ import pytest
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import (
     INVENTED,
+    STATES_NONE,
     LabeledPosting,
     LabeledSet,
     UnusableFile,
     read_labeled_set,
 )
+from job_board.evaluation.ratings.runs import Plan
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.selection import drops_among
 from job_board.title_filters.checks import Drop, PostingHead, Seeker
@@ -126,7 +128,7 @@ def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() 
         ),
         (
             {"stated_workplace": "office"},
-            "posting 2: stated_workplace: Input should be 'remote', 'hybrid' or 'on-site'",
+            "posting 2: stated_workplace: Input should be 'remote', 'hybrid', 'on-site' or 'none'",
         ),
         (
             {"stated_pay": {"low": 2, "high": 1}},
@@ -137,6 +139,10 @@ def test_every_column_reaches_the_row_the_service_rates_and_the_one_it_checks() 
             "posting 2: stated_pay.low: Input should be greater than or equal to 1",
         ),
         ({"stated_pay": {"low": 2}}, "posting 2: stated_pay.high: Field required"),
+        (
+            {"stated_pay": "nothing"},
+            "posting 2: stated_pay: must be a low and a high, or 'none' where the text states none",
+        ),
         ({"pasted": "yes"}, "posting 2: pasted: Input should be a valid boolean"),
         ({"lable": 4}, "posting 2: lable: Extra inputs are not permitted"),
     ],
@@ -241,3 +247,14 @@ def test_the_invented_set_holds_a_pasted_posting_whose_title_would_be_dropped() 
     [pasted] = [each for each in labeled.postings if each.pasted]
     seeker = Seeker(labeled.profile, labeled.own_words)
     assert drops_among(seeker, [pasted.as_head(1)]) == {1: Drop("language", "Ruby")}
+
+
+def test_the_invented_set_rates_a_posting_that_states_no_pay_and_one_that_states_no_workplace() -> (
+    None
+):
+    plan = Plan(read_labeled_set(INVENTED))
+    postings = dict(plan.labeled.numbered)
+    asked = [postings[number] for number in plan.to_rate]
+    # What the board gives in a field of its own is shown to the model, so it would not be made up.
+    assert any(each.stated_pay == STATES_NONE and not each.pay_summary for each in asked)
+    assert any(each.stated_workplace == STATES_NONE and not each.workplace for each in asked)

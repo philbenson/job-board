@@ -149,6 +149,35 @@ def test_workplace_and_pay_are_marked_only_where_the_board_does_not_give_them() 
     )
 
 
+def test_a_pay_or_a_workplace_the_text_does_not_state_is_counted_as_made_up() -> None:
+    silent = {"label": 3, "stated_workplace": "none", "stated_pay": "none"}
+    plan = Plan(
+        labeled(
+            silent,
+            silent,
+            {"label": 3, "stated_pay": {"low": 180_000, "high": 200_000}},
+            {**silent, "workplace": "remote", "pay_summary": "$180,000"},
+        )
+    )
+    invented: dict[str, Any] = {
+        "workplace": "on-site",
+        "posted_pay_low": 250_000,
+        "posted_pay_high": 300_000,
+    }
+    ratings = [rated(1, 3, **invented), rated(2, 3), rated(3, 3), rated(4, 3, **invented)]
+    printed = lines(plan, Outcomes(calls=4, rated=ratings))
+    assert "workplace: 1 of 2 (50%) right, 0 wrong, 0 missing, 1 made up" in printed
+    assert "pay: 1 of 3 (33%) right, 0 wrong, 1 missing, 1 made up" in printed
+
+
+def test_a_file_that_notes_no_silent_posting_never_says_nothing_was_made_up() -> None:
+    plan = Plan(labeled({"label": 3, "stated_workplace": "remote"}, {"label": 3}))
+    ratings = [rated(1, 3, workplace="remote"), rated(2, 3, workplace="on-site")]
+    printed = lines(plan, Outcomes(calls=2, rated=ratings))
+    assert "workplace: 1 of 1 (100%) right, 0 wrong, 0 missing" in printed
+    assert not any(line.startswith("pay:") or "made up" in line for line in printed)
+
+
 def test_postings_left_out_before_any_rating_are_named_with_their_labels() -> None:
     plan = Plan(
         labeled(
