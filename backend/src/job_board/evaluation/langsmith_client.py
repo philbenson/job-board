@@ -3,8 +3,9 @@
 LangSmith's library reads variables of its own from the environment, which may be
 set for another project. Those it lets an argument overrule change nothing here;
 a run refuses to start under the others that would send a trace, or part of one,
-anywhere else. The list was read from langsmith 0.14.17. A proxy that the whole
-machine is given is still followed.
+anywhere else. The workspace is refused though an argument overrules it, to tell
+whoever chose one that the run would not go there. The list was read from langsmith
+0.14.17. A proxy that the whole machine is given is still followed.
 
 The service has no such list: it refuses tracing itself, so it sends no trace for
 these to redirect.
@@ -21,13 +22,9 @@ from langsmith import Client
 from job_board.evaluation.settings import LangSmithRunSettings
 
 _PREFIXES = ("LANGSMITH_", "LANGCHAIN_")  # the library reads each name under both
-_TELEMETRY = "can send the traces to an OpenTelemetry collector"
 _SENT_ELSEWHERE = {
     "RUNS_ENDPOINTS": "sends every trace to the addresses it holds, not to LANGSMITH_ENDPOINT",
-    "TRACING_MODE": _TELEMETRY,
-    "OTEL_ENABLED": _TELEMETRY,
-    "OTEL_ONLY": _TELEMETRY,
-    "WORKSPACE_ID": "keeps the run in the workspace it names, not in the key's own",
+    "WORKSPACE_ID": "names a workspace, and a run is kept in the key's own",
     "FAILED_TRACES_DIR": "keeps in files the traces that LangSmith does not take",
     "TEST_CACHE": "keeps in files what LangSmith is sent",
 }
@@ -70,6 +67,7 @@ def langsmith_client(
         api_url=settings.langsmith_endpoint,
         api_key=settings.langsmith_api_key.get_secret_value(),
         workspace_id="",  # left out, a profile saved on this computer can name one
+        tracing_mode="langsmith",  # left out, a variable can choose a telemetry collector
         tracing_error_callback=refused,
         # Left out, each is read from the environment. The client then drops traces or
         # their words before it sends them, with nothing to call back about. The people
@@ -79,4 +77,7 @@ def langsmith_client(
         hide_outputs=False,
         hide_metadata=False,
         anonymizer=_without_folders,
+        # Else each run holds the value of every LANGSMITH_ and LANGCHAIN_ variable whose
+        # name does not look like a secret's, such as headers that carry a credential.
+        omit_traced_runtime_info=True,
     )

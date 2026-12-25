@@ -20,6 +20,7 @@ from canned_anthropic import canned_anthropic, error, message
 from canned_langsmith import CannedLangSmith, canned_langsmith
 from canned_tool_use import tool_use
 from langsmith import Client
+from langsmith.env import get_langchain_env_var_metadata
 from langsmith.utils import get_env_var
 from per_run_database import server_url
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
@@ -196,9 +197,6 @@ def test_it_refuses_while_the_whole_process_is_traced(
 # Each sends a trace, or part of one, elsewhere than the settings say.
 ELSEWHERE = [
     "RUNS_ENDPOINTS",
-    "TRACING_MODE",
-    "OTEL_ENABLED",
-    "OTEL_ONLY",
     "WORKSPACE_ID",
     "FAILED_TRACES_DIR",
     "TEST_CACHE",
@@ -444,8 +442,10 @@ def environment_read_afresh() -> Iterator[None]:
     """LangSmith's library keeps what it read of the environment for the life of the process."""
     forget: Callable[[], None] = get_env_var.cache_clear  # type: ignore[attr-defined]
     forget()
+    get_langchain_env_var_metadata.cache_clear()
     yield
     forget()
+    get_langchain_env_var_metadata.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -455,6 +455,9 @@ def environment_read_afresh() -> Iterator[None]:
         ("LANGSMITH_HIDE_INPUTS", "true"),
         ("LANGSMITH_HIDE_OUTPUTS", "true"),
         ("LANGSMITH_HIDE_METADATA", "true"),
+        ("LANGSMITH_TRACING_MODE", "otel"),
+        ("LANGSMITH_OTEL_ENABLED", "true"),
+        ("LANGSMITH_OTEL_ONLY", "true"),
     ],
 )
 @pytest.mark.usefixtures("environment_read_afresh")
@@ -469,6 +472,17 @@ def test_settings_meant_for_another_project_leave_nothing_out_of_the_experiment(
     assert len(models) == len(good_run())
     assert all(each["inputs"] and each["outputs"] for each in models)
     assert all(each["extra"]["metadata"] for each in models)
+
+
+@pytest.mark.usefixtures("environment_read_afresh")
+def test_no_variable_of_another_project_is_written_into_a_trace(
+    environment: pytest.MonkeyPatch, langsmith: CannedLangSmith
+) -> None:
+    environment.setenv("LANGCHAIN_CUSTOM_HEADERS", "Authorization: Bearer a-token-of-its-own")
+    code, _ = run(replies=good_run())
+    assert code == EXIT_FINISHED
+    assert langsmith.runs
+    assert "a-token-of-its-own" not in langsmith.everything_sent()
 
 
 def test_a_langsmith_profile_on_this_computer_chooses_no_workspace(

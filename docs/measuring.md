@@ -62,7 +62,6 @@ A run kept in LangSmith refuses to start under a variable that would send a trac
 | Variable | What it would do |
 | --- | --- |
 | `LANGSMITH_RUNS_ENDPOINTS` | send every trace to other addresses, and none to the experiment |
-| `LANGSMITH_TRACING_MODE`, `LANGSMITH_OTEL_ENABLED`, `LANGSMITH_OTEL_ONLY` | send the traces to an OpenTelemetry collector |
 | `LANGSMITH_WORKSPACE_ID` | keep the run in another workspace than the key's own, so use a key made for one workspace |
 | `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith is sent |
 
