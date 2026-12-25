@@ -50,17 +50,22 @@ export function repeatKey(text: string): string {
   return text.normalize('NFC').toLowerCase()
 }
 
+// Digits alone, or with commas that group them in thousands.
+const WHOLE_NUMBER = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/
+
 /**
- * The whole number typed, with any commas dropped; null when it is blank, not
- * a whole number, or outside the range. The backend refuses one outside it
- * too, but in its library's words; checking here lets the page say the range.
+ * The whole number typed; null when it is blank, not a whole number, or outside
+ * the range. A comma is dropped only where it groups thousands: in many places
+ * "3,5" is three and a half, which must not be stored as 35. The backend refuses
+ * a number outside the range too, but in its library's words; checking here lets
+ * the page say the range.
  */
 export function wholeNumberFrom(typed: string, least: number, most: number): number | null {
-  const digits = typed.trim().replaceAll(',', '')
-  if (!/^\d+$/.test(digits)) {
+  const trimmed = typed.trim()
+  if (!WHOLE_NUMBER.test(trimmed)) {
     return null
   }
-  const number = Number(digits)
+  const number = Number(trimmed.replaceAll(',', ''))
   return number >= least && number <= most ? number : null
 }
 
