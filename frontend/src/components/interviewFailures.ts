@@ -13,14 +13,14 @@ import type { ModelProvider } from '../api/modelProviders.ts'
  * and the key may have been replaced by another provider's since, so that naming
  * the saved key's provider would lay the failure on one that was never asked.
  * `saved` is that provider, or null where none is known. What is said for one
- * provider alone holds "if it was" a key of that provider's.
+ * provider alone comes after an "if" that names a key of that provider's.
  */
 export function failureSentence(code: FailureCode, saved: ModelProvider | null): string {
   if (code === 'rate-limited' && saved?.code === 'google') {
     return `${SENTENCES[code]} ${GOOGLES_LIMITS}`
   }
   if (code === 'not-permitted' && saved !== null) {
-    return `${NOT_PERMITTED} If it was the ${saved.name} key saved above, that model is ${saved.model}. ${saved.not_permitted_advice || 'Save another key above.'}`
+    return `${NOT_PERMITTED} If you have saved another key since, just try again. If this ran on the ${saved.name} key saved above, the model it may not use is ${saved.model}. ${saved.not_permitted_advice || 'Save another key above.'}`
   }
   return SENTENCES[code]
 }

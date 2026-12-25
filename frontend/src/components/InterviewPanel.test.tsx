@@ -407,7 +407,7 @@ describe('InterviewPanel', () => {
       ],
       [
         'not-permitted',
-        `The key this ran on is not allowed to use the model this needs. If it was the Google key saved above, that model is Gemini Neon. ${GOOGLE.not_permitted_advice}`,
+        `The key this ran on is not allowed to use the model this needs. If you have saved another key since, just try again. If this ran on the Google key saved above, the model it may not use is Gemini Neon. ${GOOGLE.not_permitted_advice}`,
       ],
     ] as const)('says in the alert line why the last turn failed: %s', async (failure, sentence) => {
       stubInterviewService({

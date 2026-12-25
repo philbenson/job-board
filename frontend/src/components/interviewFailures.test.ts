@@ -59,14 +59,14 @@ describe('failureSentence', () => {
       `${refused} If it is still your key, save another above.`,
     )
     expect(failureSentence('not-permitted', ANTHROPIC)).toBe(
-      `${refused} If it was the Anthropic key saved above, that model is Claude Opus 5.5. Save another key above.`,
+      `${refused} If you have saved another key since, just try again. If this ran on the Anthropic key saved above, the model it may not use is Claude Opus 5.5. Save another key above.`,
     )
     expect(failureSentence('not-permitted', OPENAI)).toBe(
-      `${refused} If it was the OpenAI key saved above, that model is GPT-6.2 Sol. Save another key above.`,
+      `${refused} If you have saved another key since, just try again. If this ran on the OpenAI key saved above, the model it may not use is GPT-6.2 Sol. Save another key above.`,
     )
     expect(GOOGLE.not_permitted_advice).not.toBe('')
     expect(failureSentence('not-permitted', GOOGLE)).toBe(
-      `${refused} If it was the Google key saved above, that model is Gemini Neon. ${GOOGLE.not_permitted_advice}`,
+      `${refused} If you have saved another key since, just try again. If this ran on the Google key saved above, the model it may not use is Gemini Neon. ${GOOGLE.not_permitted_advice}`,
     )
   })
 })
