@@ -140,6 +140,12 @@
 127 Kept 13 of 14 accounts, and trained the staff of all 14
 128 Third of 200 in the harbour design prize of 2019
 129 French (beginner), Italian (fluent)
+130 Supported 200 users on Windows and macOS
+131 Helped 70 customers a week
+132 Helped design the tide gauge
+133 Studying for a diploma in crane maintenance
+134 Contributed to the design system
+135 Assisted the harbour pilots
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -560,6 +566,21 @@
 88 | claim | Built open-source projects, Django among them
 101 | claim | VP
 101 | stands | Helped the VP plan a trade fair
+130 | stands | Provided support to 200 Windows and macOS users
+130 | stands | Support for 200 Windows and macOS users
+131 | stands | Served 70 customers a week
+131 | stands | Provided help to 70 customers a week
+130 | claim | Ran Windows and macOS for 200 users
+130 | claim | Built support for 200 users on Windows and macOS
+135 | claim | Served as harbour pilot
+132 | claim | Support for the tide gauge that he designed
+132 | claim | Provided support to customers, and designed the tide gauge
+132 | claim | Provided support to customers, designing the tide gauge
+130 | claim | Served 200 users: design, tests and releases on Windows
+131 | claim | Served 70 customers a week, planner of each visit
+133 | claim | Provided support for crane maintenance
+134 | claim | Worked on the design system
+135 | claim | Worked on the harbour pilots' team
 
 == Other scripts and languages
 35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71

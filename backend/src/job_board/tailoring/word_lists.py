@@ -246,6 +246,16 @@ HOLDS_BACK = (
     r"|participate in|shadow)(?= (?:the|an?|our|its|their|with|in|to|build|run)\b))"
 )
 
+# The words of ``HOLDS_BACK`` that tell of a part in a thing, or of help given to people.
+HOLDS_BACK_A_PART = r"^\W*(?:help|assist|support|contribut|t(?:ook|aking) part|participat)"
+# How a line may open that says no more than those do: "supported 200 users" is "support for 200
+# users", and "helped customers" is "served customers". Not "served as" or "served on", which
+# tell of a post, nor "worked on", which on a team is to be one of it.
+GIVES_SUPPORT = (
+    r"^\W*(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)"
+    r"|served(?! (?:as|at|in|on|under|with)\b))\b"
+)
+
 # The small words of a language that say what a line is written in. English has the first
 # list; the second holds those of the other languages that write in the same letters, and
 # leaves out the commonest that are English words too, such as "a", "in", "on", "per" and
