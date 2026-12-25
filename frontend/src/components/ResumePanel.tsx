@@ -2,17 +2,12 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResume,
+  LONGEST_ARRIVAL_MS,
   removeResume,
-  RESUME_READ_TIMEOUT_MS,
-  RESUME_REMOVE_TIMEOUT_MS,
-  RESUME_UPLOAD_TIMEOUT_MS,
   uploadResume,
   type Resume,
-  type ResumeRead,
-  type ResumeRemoval,
-  type ResumeUpload,
 } from '../api/resume.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { timeOf } from './timeOf.ts'
@@ -29,11 +24,20 @@ const MEGABYTE = 1024 * 1024
 
 const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
+const TOO_SLOW =
+  'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
+// Of a change that had no answer and is not there yet: it may still be under way.
+const NOT_UPLOADED_YET = 'Your resume is not uploaded yet. Try again.'
+const NOT_REMOVED_YET = 'Your resume is not removed yet. Try again.'
+const UPLOAD_UNSURE =
+  'Could not tell whether your resume was uploaded. Reload the page to see.'
+const REMOVAL_UNSURE =
+  'Could not tell whether your resume was removed. Reload the page to see.'
 
 type Loading =
   | { kind: 'loading' }
   | { kind: 'loaded'; resume: Resume | null }
-  | { kind: 'unavailable' }
+  | { kind: 'failed'; why: NoAnswer }
 
 /** What the status line says, and whether a request is out. */
 type Shown =
@@ -51,9 +55,11 @@ type Shown =
  * what the interview is missing.
  *
  * Invariant: at most one of the panel's own requests is out at a time, and
- * what is shown after one answers is what the backend recorded. While one is
- * out the buttons are held with aria-disabled and guarded handlers rather than
- * disabled, which would drop keyboard focus to the page.
+ * what is shown after one answers is what the backend recorded. A change that
+ * had no answer may have been made, so the resume is read before anything is
+ * said of it. While one is out the buttons are held with aria-disabled and
+ * guarded handlers rather than disabled, which would drop keyboard focus to the
+ * page.
  */
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -71,23 +77,14 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    // No token to give is no answer either.
-    void withToken(
-      getToken,
-      RESUME_READ_TIMEOUT_MS,
-      controller.signal,
-      fetchResume,
-      'unavailable',
-    ).then((read: ResumeRead) => {
+    void fetchResume(getToken, controller.signal).then((read) => {
       // An aborted load belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
       if (read === 'aborted') {
         return
       }
       setLoading(
-        read === 'unavailable'
-          ? { kind: 'unavailable' }
-          : { kind: 'loaded', resume: read.resume },
+        failed(read) ? { kind: 'failed', why: read } : { kind: 'loaded', resume: read.resume },
       )
     })
     return () => {
@@ -114,7 +111,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     setShown({ kind: 'said', message })
   }
 
-  async function upload(): Promise<void> {
+  async function upload(resume: Resume | null): Promise<void> {
     if (held) {
       return
     }
@@ -142,22 +139,28 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say('That file is not a PDF')
       return
     }
-    const uploaded: ResumeUpload = await withToken(
-      getToken,
-      RESUME_UPLOAD_TIMEOUT_MS,
-      signal,
-      (token, tokenSignal) => uploadResume(token, file, tokenSignal),
-      'unavailable',
-    )
+    const began = performance.now()
+    const sent = await uploadResume(getToken, file, signal)
+    // The answer that a file came too slowly may not reach a browser that is
+    // still sending it.
+    const slow = performance.now() - began >= LONGEST_ARRIVAL_MS
+    const uploaded =
+      sent === 'unknown'
+        ? await uploadedAfterAll(getToken, signal, file, resume, slow ? TOO_SLOW : NOT_UPLOADED_YET)
+        : sent
     if (uploaded === 'aborted') {
       return
     }
-    if (typeof uploaded === 'string') {
-      say(uploaded === 'busy' ? READING_BUSY : 'Could not upload your resume')
+    if (uploaded === 'busy') {
+      say(READING_BUSY)
       return
     }
-    if (uploaded.kind === 'refused') {
-      say(uploaded.message)
+    if (uploaded === 'too slow') {
+      say(TOO_SLOW)
+      return
+    }
+    if (failed(uploaded)) {
+      say(whyNot(uploaded, 'Could not upload your resume'))
       return
     }
     setLoading({ kind: 'loaded', resume: uploaded.resume })
@@ -175,18 +178,13 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     const signal = begin('removing')
-    const removal: ResumeRemoval = await withToken(
-      getToken,
-      RESUME_REMOVE_TIMEOUT_MS,
-      signal,
-      removeResume,
-      'unavailable',
-    )
+    const sent = await removeResume(getToken, signal)
+    const removal = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (removal === 'aborted') {
       return
     }
-    if (removal !== 'removed') {
-      say('Could not remove your resume')
+    if (failed(removal)) {
+      say(whyNot(removal, 'Could not remove your resume'))
       return
     }
     setLoading({ kind: 'loaded', resume: null })
@@ -202,7 +200,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     <section ref={section} aria-labelledby={headingId}>
       <h2 id={headingId}>Resume</h2>
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
-      {loading.kind === 'unavailable' && <p role="alert">{NOT_LOADED}</p>}
+      {loading.kind === 'failed' && <p role="alert">{whyNot(loading.why, NOT_LOADED)}</p>}
       {loading.kind === 'loaded' && (
         <>
           <p>
@@ -233,7 +231,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
             type="button"
             aria-disabled={held}
             onClick={() => {
-              void upload()
+              void upload(loading.resume)
             }}
           >
             {loading.resume === null ? 'Upload' : 'Replace'}{' '}
@@ -269,6 +267,45 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       )}
     </section>
   )
+}
+
+// What an upload that had no answer came to, by the resume there is now: the
+// file sent is one of its size, uploaded at another time than the one shown.
+async function uploadedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  file: File,
+  shown: Resume | null,
+  notThere: string,
+): Promise<{ resume: Resume } | Refused | 'aborted'> {
+  const now = await fetchResume(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, UPLOAD_UNSURE) }
+  }
+  const { resume } = now
+  return resume !== null &&
+    resume.uploadedAt.getTime() !== shown?.uploadedAt.getTime() &&
+    resume.sizeBytes === file.size
+    ? { resume }
+    : { refused: notThere }
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await fetchResume(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVAL_UNSURE) }
+  }
+  return now.resume === null ? 'removed' : { refused: NOT_REMOVED_YET }
 }
 
 function statusLine(shown: Shown): string {

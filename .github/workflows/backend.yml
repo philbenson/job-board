@@ -12,8 +12,9 @@ on:
       - "render.yaml"
       # Another reads how many hours this page says the daily limit counts over.
       - "frontend/src/components/ModelKeyPanel.tsx"
-      # Another reads how long this file waits for the answer about one lead.
-      - "frontend/src/components/useMarking.ts"
+      # Another reads how long the page waits for the answer about one lead.
+      - "frontend/src/api/request.ts"
+      - "frontend/src/api/standing.ts"
       # Another compares the lists of what the image is made of.
       - ".dockerignore"
       - ".github/workflows/**"

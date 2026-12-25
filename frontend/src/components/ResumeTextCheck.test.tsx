@@ -33,6 +33,8 @@ const REPLACED_LINE =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
 const NOT_LOADED = 'Could not load your resume’s text'
 const NOT_SAVED = 'Could not save your resume’s text'
+const UNSURE =
+  'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 
 // Microseconds the browser's Date cannot hold, which must go back as they came.
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
@@ -403,9 +405,61 @@ describe('ResumeTextCheck', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  // What the service may hold after a save whose answer was lost, and what is said of it.
+  it.each([
+    ['saved', read({ text: 'Typed since.', checked_at: CHECKED_AT }), SAVED, 'Typed since.'],
+    ['not saved', read(), NOT_SAVED, 'Typed since. '],
+    ['saved with another text from elsewhere', read({ checked_at: CHECKED_AT }), NOT_SAVED, 'Typed since. '],
+    ['replaced', read({ uploaded_at: CHECKED_AT }), REPLACED_LINE, 'Typed since. '],
+    ['unreadable', null, UNSURE, 'Typed since. '],
+  ])('reads the text after a save with no answer, before it speaks: it was %s', async (_how, now, said, shown) => {
+    let reads = 0
+    const onChange = vi.fn()
+    service(
+      () => {
+        reads += 1
+        return reads === 1
+          ? answer(200, read())
+          : now === null
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : answer(200, now)
+      },
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck onChange={onChange} />)
+    await within(check()).findByText(FOUND_LINE)
+    fireEvent.change(box(), { target: { value: 'Typed since. ' } })
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(said)).toBe(said === SAVED ? status() : alertLine())
+    expect(box()).toHaveValue(shown)
+    expect(reads).toBe(2)
+    expect(onChange).toHaveBeenCalledTimes(said === SAVED ? 1 : 0)
+  })
+
+  it('says that a text is saved when it was checked already, word for word, and its new save was lost', async () => {
+    service(
+      () => answer(200, read({ checked_at: CHECKED_AT })),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(/^You checked this text on /)
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(SAVED)).toBe(status())
+    expect(alertLine()).toHaveTextContent(/^$/)
+  })
+
   it.each([
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_SAVED],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
+    [
+      'the sign-in has ended',
+      () => Promise.resolve(new Response('<html>', { status: 401 })),
+      'The service did not accept your sign-in. Sign in again.',
+    ],
   ])('says so when a save fails because %s', async (_case, reply, said) => {
     service(() => answer(200, read()), reply)
     const user = userEvent.setup()

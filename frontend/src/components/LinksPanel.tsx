@@ -10,24 +10,17 @@ import {
 import {
   addLink,
   type Link,
-  type LinkAdd,
-  type LinkRemoval,
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { scoreFacts } from './scoreText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
-
-// Each exchange touches a few rows, so a reply slower than this is no reply.
-const EXCHANGE_TIMEOUT_MS = 5_000
-
-// Without a session token there is nobody to ask for, which is no answer.
-const NO_ANSWER = 'unavailable'
+import { whenVisible } from './whenVisible.ts'
 
 const LOADING = 'Loading your links…'
 const ADDING = 'Adding the job…'
@@ -39,6 +32,10 @@ const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
+const ADD_UNSURE =
+  'Could not tell whether the job was added. Try again: it is safe to add it twice.'
+const REMOVE_UNSURE =
+  'Could not tell whether the job was removed. Try again: it is safe to press twice.'
 const NOTHING_PASTED = 'Paste the job’s address first.'
 
 const SOURCE_NAMES: Record<Link['source'], string> = {
@@ -66,7 +63,8 @@ const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked'
  * the page, so what a daily reading found shows in a tab left open. Only
  * the newest answer is ever shown: a change gives up any read sent before it,
  * whose list may not hold it. A list already shown stays until a new one
- * replaces it.
+ * replaces it. An add or a removal that had no answer may have been made, so
+ * the panel reads the list before it says anything of either.
  *
  * What was typed stays in the input until the job is added, and a refusal is
  * said beside it. Nothing of the pasted address is shown anywhere else: a job
@@ -86,17 +84,18 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   // The newest list the service gave, kept through any failure since.
   const [links, setLinks] = useState<Link[] | null>(null)
-  // Whether the newest read was a failure.
-  const [failed, setFailed] = useState(false)
+  // Why the newest read failed, if it did.
+  const [notRead, setNotRead] = useState<NoAnswer | null>(null)
   // The read the person is waiting on; a refresh keeps quiet.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   const [busy, setBusy] = useState<'adding' | 'removing' | null>(null)
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
   const [addProblem, setAddProblem] = useState('')
-  // The link the last removal failed for, said while that job is listed: a
-  // removal no answer came to may have been made, and a later list shows it.
-  const [notRemoved, setNotRemoved] = useState<number | null>(null)
+  // The link the last removal failed for, and what to say of it while that job
+  // is listed: a removal that neither an answer nor a read told of may have
+  // been made, and a later list shows it.
+  const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
   const headingId = useId()
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -110,22 +109,16 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     newestRead.current?.abort()
     const controller = new AbortController()
     newestRead.current = controller
-    void withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      controller.signal,
-      readLinks,
-      NO_ANSWER,
-    ).then((read) => {
+    void readLinks(getToken, controller.signal).then((read) => {
       if (read === 'aborted') {
         return
       }
       setReading(null)
-      if (read === 'unavailable') {
-        setFailed(true)
+      if (failed(read)) {
+        setNotRead(read)
         return
       }
-      setFailed(false)
+      setNotRead(null)
       setLinks(read.links)
       // Retry leaves the page with this answer; the heading stays.
       if (retryButton.current !== null && document.activeElement === retryButton.current) {
@@ -138,16 +131,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     const controller = new AbortController()
     lifetime.current = controller
 
-    function loadWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-
     load()
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stop = whenVisible(load)
     return () => {
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stop()
       controller.abort()
       newestRead.current?.abort()
     }
@@ -165,7 +152,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       return
     }
     setReading('retry')
-    setFailed(false)
+    setNotRead(null)
     load()
   }
 
@@ -186,20 +173,15 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setBusy('adding')
     setStatus(ADDING)
     setAddProblem('')
-    const outcome: LinkAdd | 'aborted' = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => addLink(token, address, requestSignal),
-      NO_ANSWER,
-    )
+    const sent = await addLink(getToken, address, signal)
+    const outcome = sent === 'unknown' ? await addedAfterAll(getToken, signal, address, links) : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable' || 'refused' in outcome) {
+    if (failed(outcome)) {
       setStatus('')
-      setAddProblem(outcome === 'unavailable' ? ADD_FAILED : outcome.refused)
+      setAddProblem(whyNot(outcome, ADD_FAILED))
       if (focusHere(form)) {
         addressInput.current?.focus()
       }
@@ -222,20 +204,16 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setAddProblem('')
     setNotRemoved(null)
     const button = document.activeElement
-    const outcome: LinkRemoval | 'aborted' = await withToken(
-      getToken,
-      EXCHANGE_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => removeLink(token, link.id, requestSignal),
-      NO_ANSWER,
-    )
+    const sent = await removeLink(getToken, link.id, signal)
+    const outcome =
+      sent === 'unknown' ? await removedAfterAll(getToken, signal, link.id) : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable') {
+    if (failed(outcome)) {
       setStatus('')
-      setNotRemoved(link.id)
+      setNotRemoved({ id: link.id, says: whyNot(outcome, REMOVE_FAILED) })
       return
     }
     setStatus(REMOVED)
@@ -248,10 +226,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   }
 
   const held = busy !== null
-  const removeFailed = links?.some(({ id }) => id === notRemoved) ?? false
+  const removeFailed = links?.some(({ id }) => id === notRemoved?.id) ?? false
   let readProblem = ''
-  if (failed) {
-    readProblem = links === null ? NOT_LOADED : NOT_REFRESHED
+  if (notRead !== null) {
+    readProblem = whyNot(notRead, links === null ? NOT_LOADED : NOT_REFRESHED)
   }
 
   return (
@@ -295,9 +273,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         </p>
       </form>
       <p role="status">{reading === null || busy !== null ? status : LOADING}</p>
-      <p role="alert">{removeFailed ? REMOVE_FAILED : ''}</p>
+      <p role="alert">{removeFailed ? notRemoved?.says : ''}</p>
       <p role="alert">{readProblem}</p>
-      {(failed || reading === 'retry') && (
+      {(notRead !== null || reading === 'retry') && (
         <button
           ref={retryButton}
           type="button"
@@ -332,6 +310,52 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         ))}
     </section>
   )
+}
+
+// What an add that had no answer came to, by whether the list there is now holds
+// the job of the address typed. Any other new job there may have been added from
+// another page, and an add whose job is not there may still land.
+async function addedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  address: string,
+  shown: Link[] | null,
+): Promise<{ link: Link; added: boolean } | Refused | 'aborted'> {
+  const now = await readLinks(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, ADD_UNSURE) }
+  }
+  const link = now.links.find((one) => isJobOf(address, one))
+  return link === undefined
+    ? { refused: ADD_UNSURE }
+    : { link, added: !(shown?.some(({ id }) => id === link.id) ?? false) }
+}
+
+// Whether an address is that of a link's job. Each form the service takes has the
+// board's name and the job's number as whole parts of its path (FORMS in the
+// backend's links/addresses.py), in any letter case on some sources.
+function isJobOf(address: string, { board, external_id }: Link): boolean {
+  const parts = address.trim().toLowerCase().split(/[/?#]/)
+  return parts.includes(board.toLowerCase()) && parts.includes(external_id.toLowerCase())
+}
+
+// What a removal that had no answer came to.
+async function removedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  id: number,
+): Promise<'removed' | Refused | 'aborted'> {
+  const now = await readLinks(getToken, signal)
+  if (now === 'aborted') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, REMOVE_UNSURE) }
+  }
+  return now.links.some((link) => link.id === id) ? { refused: REMOVE_FAILED } : 'removed'
 }
 
 function LinkItem({

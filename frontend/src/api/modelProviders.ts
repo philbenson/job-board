@@ -1,4 +1,5 @@
 import { type Check, isDay, isPageAddress, isText, passes, wholeFrom } from './checks.ts'
+import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 /** The providers whose keys a person can save, and the most a day asks of a key. */
@@ -15,8 +16,6 @@ export type ProviderCode = ModelProvider['code']
 export type LikelyCosts = ModelProvider['costs']
 
 type ProvidersPage = ModelProvider['keys_page']
-
-export type ModelProvidersRead = { offered: ModelProvidersBody } | 'unavailable'
 
 // Keyed by code, so one the backend adds fails the type check here.
 const CODES: Record<ProviderCode, true> = { anthropic: true, openai: true, google: true }
@@ -69,27 +68,19 @@ export function isProviderCode(value: unknown): value is ProviderCode {
 }
 
 /**
- * The providers a person can choose between: "unavailable" for a failed request
- * and for any answer outside the contract, which holds one that lacks a provider
- * this page knows. Never rejects; the caller sets the time limit.
+ * The providers a person can choose between. An answer that lacks one this page
+ * knows is outside the contract.
  */
-export async function readModelProviders(
-  token: string,
+export function readModelProviders(
+  getToken: GetToken,
   signal: AbortSignal,
-): Promise<ModelProvidersRead> {
-  try {
-    const response = await fetch('/api/model-providers', {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    })
-    if (response.status !== 200) {
-      return 'unavailable'
-    }
-    const body: unknown = await response.json()
-    return isOffered(body) ? { offered: body } : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<{ offered: ModelProvidersBody }>> {
+  return request({
+    getToken,
+    path: '/model-providers',
+    signal,
+    read: (status, body) => (status === 200 && isOffered(body) ? { offered: body } : null),
+  })
 }
 
 /** The provider of a code, which every answer that was read has. */

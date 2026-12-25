@@ -18,6 +18,7 @@ vi.mock('@clerk/react', () => ({
 }))
 
 const PAGE = 2
+const RULE = 'The text to look for cannot contain control characters'
 
 type Asked = LeadQuery & { offset: number }
 
@@ -26,7 +27,8 @@ type Asked = LeadQuery & { offset: number }
  * alone, turns the list about for any order but the best first, and puts the
  * starred leads first; the marks route, which takes the lead marked off them
  * and puts it back; the stars route; and how a lead stands after those. `fail`
- * answers the next request a 500, `lose` has the next star, mark or undo made
+ * answers the next request a 500, `refuse` the next search the rule its text
+ * breaks, `lose` has the next star, mark or undo made
  * but its answer lost,
  * `loseStanding` answers the next read of how a lead stands a 500, and `hold`
  * keeps the next search waiting until the function it gives is called, as
@@ -35,6 +37,7 @@ type Asked = LeadQuery & { offset: number }
 function service(leads: ListedLead[]) {
   let kept = leads
   let failing = false
+  let refusing = false
   let losing = false
   let losingStanding = false
   const marks = new Map<number, Mark>()
@@ -106,6 +109,13 @@ function service(leads: ListedLead[]) {
     const wait = holding
     holding = null
     await wait
+    if (refusing) {
+      refusing = false
+      return Response.json(
+        { detail: [{ type: 'text', loc: ['body', 'company'], msg: RULE }] },
+        { status: 422 },
+      )
+    }
     return fails
       ? new Response('{"detail": "down"}', { status: 500 })
       : Response.json({
@@ -123,6 +133,9 @@ function service(leads: ListedLead[]) {
     },
     fail: () => {
       failing = true
+    },
+    refuse: () => {
+      refusing = true
     },
     lose: () => {
       losing = true
@@ -246,6 +259,29 @@ describe('finding a lead', () => {
     expect(titles()).toEqual(['Job 4', 'Job 2'])
     expect(screen.getByRole('status')).toHaveTextContent(/^2 leads found$/)
     expect(find()).toHaveFocus()
+  })
+
+  it('looks for text pasted with tabs in it as if they were spaces', async () => {
+    const { user, api } = await shown(fourJobs())
+
+    await user.click(company())
+    await user.paste('Harbour\tExample')
+    await user.click(find())
+    await settle()
+
+    expect(api.asked[1]).toEqual({ ...EVERY_LEAD, company: 'Harbour Example', offset: 0 })
+    expect(titles()).toEqual(['Job 2', 'Job 4'])
+  })
+
+  it('gives the reason in the service’s words when it does not look for what was typed', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.refuse()
+
+    await user.type(company(), 'Harbour{Enter}')
+    await settle()
+
+    expect(screen.getAllByRole('alert').map((line) => line.textContent)).toContain(`${RULE}.`)
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
   })
 
   it('asks for nothing by a box left blank, and finds on Enter', async () => {

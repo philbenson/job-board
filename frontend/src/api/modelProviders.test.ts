@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { ANTHROPIC, GOOGLE, MODEL_PROVIDERS_URL, OFFERED, OPENAI } from '../test/providerAnswers.ts'
 import { isProviderCode, providerOf, readModelProviders } from './modelProviders.ts'
-
-const TOKEN = 'header.payload.signature'
 
 function serviceAnswers(status: number, body: string) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, { status }))
@@ -11,7 +10,7 @@ function serviceAnswers(status: number, body: string) {
 }
 
 function read() {
-  return readModelProviders(TOKEN, new AbortController().signal)
+  return readModelProviders(signedIn, new AbortController().signal)
 }
 
 describe('readModelProviders', () => {
@@ -59,18 +58,18 @@ describe('readModelProviders', () => {
       },
     ],
     ['no number of ratings a day', { ...OFFERED, ratings_a_day: null }],
-  ])('is unavailable for an answer with %s', async (_what, body) => {
+  ])('has no answer for an answer with %s', async (_what, body) => {
     serviceAnswers(200, JSON.stringify(body))
 
-    await expect(read()).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('not-sent')
   })
 
-  it('is unavailable for a failure and for no answer at all', async () => {
+  it('has no answer for a failure and for no answer at all', async () => {
     serviceAnswers(500, JSON.stringify(OFFERED))
-    await expect(read()).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('not-sent')
 
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
-    await expect(read()).resolves.toBe('unavailable')
+    await expect(read()).resolves.toBe('not-sent')
   })
 })
 

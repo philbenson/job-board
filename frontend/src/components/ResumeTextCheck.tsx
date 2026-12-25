@@ -3,18 +3,21 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResumeText,
   MAX_RESUME_TEXT_LENGTH,
-  RESUME_TEXT_TIMEOUT_MS,
   saveResumeText,
   type ReadState,
   type ResumeText,
-  type TextRead,
   type TextSave,
 } from '../api/resumeText.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
+import { sameWords } from './sameWords.ts'
 import { timeOf } from './timeOf.ts'
 
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
+const NOT_LOADED = 'Could not load your resume’s text'
+const NOT_SAVED = 'Could not save your resume’s text'
+const UNSURE =
+  'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 const REPLACED =
   'Your resume was replaced since this text was read. Reload the page to check the new text.'
 
@@ -41,7 +44,9 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * first render, empty, and only their words change, which is what a screen
  * reader announces. Save is held with aria-disabled and a guarded handler, as
  * the resume panel's buttons are, so focus stays on it; while a save is out
- * the box is held too, so what it shows after the answer is what was saved.
+ * the box is held too, so what it shows after the answer is what was saved. A
+ * save that had no answer may have been made, so the text is read before
+ * anything is said of it.
  */
 export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -59,20 +64,14 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    void withToken(
-      getToken,
-      RESUME_TEXT_TIMEOUT_MS,
-      controller.signal,
-      fetchResumeText,
-      'unavailable',
-    ).then((read: TextRead) => {
+    void fetchResumeText(getToken, controller.signal).then((read) => {
       // An aborted read belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
       if (read === 'aborted') {
         return
       }
-      if (typeof read === 'string') {
-        setAlerted('Could not load your resume’s text')
+      if (read === 'no resume' || failed(read)) {
+        setAlerted(read === 'no resume' ? NOT_LOADED : whyNot(read, NOT_LOADED))
         return
       }
       setHeld(read.resumeText)
@@ -106,26 +105,22 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     setSaid(SAVING)
     setAlerted('')
     const uploadedAt = held.uploadedAt
-    const saved: TextSave = await withToken(
-      getToken,
-      RESUME_TEXT_TIMEOUT_MS,
-      controller.signal,
-      (token, signal) => saveResumeText(token, text, uploadedAt, signal),
-      'unavailable',
-    )
+    const sent = await saveResumeText(getToken, text, uploadedAt, controller.signal)
+    const saved =
+      sent === 'unknown'
+        ? await savedAfterAll(getToken, controller.signal, text, uploadedAt)
+        : sent
     if (saved === 'aborted') {
       return
     }
     setSaving(false)
-    if (typeof saved === 'string' || saved.kind === 'refused') {
+    if (saved === 'replaced' || saved === 'no resume' || failed(saved)) {
       setSaid('')
-      setAlerted(
-        saved === 'replaced'
-          ? REPLACED
-          : typeof saved === 'string'
-            ? 'Could not save your resume’s text'
-            : saved.message,
-      )
+      if (saved === 'replaced') {
+        setAlerted(REPLACED)
+      } else {
+        setAlerted(saved === 'no resume' ? NOT_SAVED : whyNot(saved, NOT_SAVED))
+      }
       return
     }
     // What the backend kept, which it cleaned.
@@ -182,4 +177,29 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
       <p role="alert">{alerted}</p>
     </section>
   )
+}
+
+// What a save that had no answer came to, by the text there is now: one that is
+// checked and has these words is as good as this save, whoever made it.
+async function savedAfterAll(
+  getToken: GetToken,
+  signal: AbortSignal,
+  text: string,
+  uploadedAt: string,
+): Promise<Outcome<TextSave>> {
+  const now = await fetchResumeText(getToken, signal)
+  if (now === 'aborted' || now === 'no resume') {
+    return now
+  }
+  if (failed(now)) {
+    return { refused: whyNot(now, UNSURE) }
+  }
+  const { resumeText } = now
+  if (resumeText.uploadedAt !== uploadedAt) {
+    return 'replaced'
+  }
+  return resumeText.checkedAt !== null &&
+    sameWords(resumeText.text ?? '', text)
+    ? now
+    : { refused: NOT_SAVED }
 }

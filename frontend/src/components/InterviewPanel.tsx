@@ -4,24 +4,19 @@ import {
   answerInterview,
   deleteInterview,
   fetchInterview,
-  INTERVIEW_TIMEOUT_MS,
   retryInterview,
   startInterview,
   type FailureCode,
-  type InterviewAnswer,
   type InterviewBody,
-  type InterviewRead,
-  type InterviewRemoval,
-  type InterviewRetry,
-  type InterviewStart,
   type MissingItem,
 } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
 import { failureSentence } from './interviewFailures.ts'
+import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
@@ -29,9 +24,17 @@ const NOT_LOADED = 'Could not load your interview. Reload the page to try again.
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const REPLIED = 'The interviewer replied.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
+const START_UNSURE =
+  'Could not tell whether the interview started. Try again: it is safe to press twice.'
 const NOT_SENT = 'Could not send your answer. Try again.'
+const SEND_UNSURE =
+  'Could not tell whether your answer was sent. Send it again: it is safe to press twice.'
+const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
 const NOT_RETRIED = 'Could not try the turn again. Try again.'
+const RETRY_UNSURE = 'Could not tell whether the turn was tried again. Try again.'
 const NOT_DELETED = 'Could not delete the conversation. Try again.'
+const DELETE_UNSURE =
+  'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.'
 const CONFIRM = 'Delete this conversation? Your profile keeps what the interview saved.'
 const NO_INTERVIEW = 'No interview started'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
@@ -56,11 +59,11 @@ const BUSY_LINES: Record<Busy, string> = {
 
 type Shown =
   | { kind: 'loading' }
-  | { kind: 'unreadable' }
+  | { kind: 'unreadable'; why: NoAnswer }
   | { kind: 'interview'; interview: InterviewBody }
 
-// An answer the backend took, and how many entries the interview held when it
-// did; a read with more holds the answer itself.
+// An answer the person sent, and how many entries the interview held then; the
+// answer itself comes after those.
 type Sent = { text: string; after: number }
 
 // What a request's answer leaves to read: the interview it refused or found
@@ -80,8 +83,12 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * Reads the interview on mount, and again as `usePoll` does while a turn runs.
  * Every conflict and every "no interview"
  * reads it again, the backend's sentence staying in the alert line; after a
- * refused answer or a request that failed it is read only if a change came
- * while the request was out. `changes` counts the page's changes to the key
+ * refused answer or a request that was never sent it is read only if a change
+ * came while the request was out. A request that had no answer may have been
+ * taken, so the panel reads the interview before it says anything of it, and
+ * goes on as for an answer where it was. An answer was taken only if the
+ * conversation holds it: the question may have been answered from another page,
+ * and a turn that runs may be that one's. `changes` counts the page's changes to the key
  * and the resume: each new count reads the interview once more, unless a
  * turn's poll is reading it already; one that comes while a request is out
  * waits for the request's answer, and reads only if the answer brings no read
@@ -115,11 +122,12 @@ export function InterviewPanel({
   // A refusal or failure of the person's last request, until their next one.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
+  // The answer the service said it took, shown as said until a read holds it.
   const [sent, setSent] = useState<Sent | null>(null)
   // Whether the answer box stays, held, through the turn an answer started.
   const [boxKept, setBoxKept] = useState(false)
-  // Whether the newest read of a running turn failed.
-  const [lostTouch, setLostTouch] = useState(false)
+  // What to say while the newest read of a running turn has failed.
+  const [lostTouch, setLostTouch] = useState('')
   // Whether the poll watched the turn end waiting on the next answer.
   const [replied, setReplied] = useState(false)
   // Whether the delete is asking to be confirmed.
@@ -138,6 +146,8 @@ export function InterviewPanel({
   const readOnce = useRef<AbortController | null>(null)
   // Whether a change came while a request was out.
   const changeWaiting = useRef(false)
+  // An answer that got no reply, until a read tells whether it was taken.
+  const unsure = useRef<Sent | null>(null)
   // How many saved entries the last interview shown held; null before any.
   const savedCount = useRef<number | null>(null)
   // The page's latest callbacks, read when there is something to tell rather
@@ -185,12 +195,26 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    // The service puts an answer among the entries before it asks the model (_converse
+    // in the backend's interview/runs.py), so a running turn shows it too, but not from
+    // its first moment. After a failed turn it may show only once that is tried again.
+    // Until it shows, the text stays in the box, and is not shown as said.
+    const lost = unsure.current
+    if (lost !== null && holds(interview, lost)) {
+      unsure.current = null
+      setText('')
+    } else if (lost !== null && !running && interview.status !== 'failed') {
+      unsure.current = null
+      if (hasStarted(interview)) {
+        setProblem(GONE_ON)
+      }
+    }
     // The poll reads only while a turn runs, so this is the read that saw it end.
     if (polled && !running) {
       tellTurnEnded.current?.(interview.failure)
     }
     setShown({ kind: 'interview', interview })
-    setLostTouch(false)
+    setLostTouch('')
     setReplied(polled && interview.status === 'waiting')
     setBoxKept((kept) => kept && running)
     // A running turn holds the interview, so it cannot be deleted.
@@ -208,20 +232,14 @@ export function InterviewPanel({
     readOnce.current?.abort()
     const controller = new AbortController()
     readOnce.current = controller
-    void withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      controller.signal,
-      fetchInterview,
-      'unavailable',
-    ).then((read) => {
+    void fetchInterview(getToken, controller.signal).then((read) => {
       // An aborted read was replaced by a newer one, or belongs to a panel
       // that has gone; see ServiceStatus for why its answer must not be shown.
       if (read === 'aborted') {
         return
       }
-      if (read === 'unavailable') {
-        setShown((was) => (was.kind === 'loading' ? { kind: 'unreadable' } : was))
+      if (failed(read)) {
+        setShown((was) => (was.kind === 'loading' ? { kind: 'unreadable', why: read } : was))
       } else {
         show(read.interview, false)
       }
@@ -249,19 +267,13 @@ export function InterviewPanel({
   const running = shown.kind === 'interview' && shown.interview.status === 'running'
 
   usePoll(running, async (signal) => {
-    const got = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      fetchInterview,
-      'unavailable',
-    )
+    const got = await fetchInterview(getToken, signal)
     // Replaced by a newer read, or the poll has stopped.
     if (got === 'aborted') {
       return
     }
-    if (got === 'unavailable') {
-      setLostTouch(true)
+    if (failed(got)) {
+      setLostTouch(whyNot(got, LOST_TOUCH))
       return
     }
     show(got.interview, true)
@@ -302,6 +314,37 @@ export function InterviewPanel({
     }
   }, [changes, busy, running, readAgain])
 
+  // What a request that had no answer came to: the interview there is now, for
+  // the request to go on with, where `taken` says that it holds what was asked.
+  // The read is sent after the request, so it covers any change so far.
+  async function takenAfterAll(
+    signal: AbortSignal,
+    taken: (now: InterviewBody) => boolean,
+    notTaken: string,
+    unsure: string,
+  ): Promise<{ interview: InterviewBody } | Refused | 'aborted'> {
+    settle('covered')
+    const now = await fetchInterview(getToken, signal)
+    if (now === 'aborted') {
+      return now
+    }
+    if (failed(now)) {
+      return { refused: whyNot(now, unsure) }
+    }
+    if (taken(now.interview)) {
+      return now
+    }
+    show(now.interview, false)
+    return { refused: notTaken }
+  }
+
+  // The same of a delete, after which there is no interview that has started.
+  async function deletedAfterAll(signal: AbortSignal): Promise<'deleted' | Refused | 'aborted'> {
+    const gone = (now: InterviewBody): boolean => !hasStarted(now)
+    const found = await takenAfterAll(signal, gone, NOT_DELETED, DELETE_UNSURE)
+    return typeof found === 'object' && 'interview' in found ? 'deleted' : found
+  }
+
   async function start(): Promise<void> {
     const signal = lifetime.current?.signal
     if (signal === undefined || busy !== null) {
@@ -310,113 +353,124 @@ export function InterviewPanel({
     setBusy('starting')
     dropReadOnce()
     setProblem('')
-    const started: InterviewStart | 'aborted' = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      startInterview,
-      'unavailable',
-    )
+    const reply = await startInterview(getToken, signal)
+    const started =
+      reply === 'unknown'
+        ? await takenAfterAll(signal, hasStarted, NOT_STARTED, START_UNSURE)
+        : reply
     if (started === 'aborted') {
       return
     }
     setBusy(null)
-    if (started === 'unavailable') {
-      setProblem(NOT_STARTED)
+    if (failed(started)) {
+      setProblem(whyNot(started, NOT_STARTED))
       settle('read if changed')
       return
     }
-    if (started.kind === 'conflict') {
-      setProblem(started.message)
+    if ('conflict' in started) {
+      setProblem(started.conflict)
       settle('read')
       return
     }
     // Start leaves the page with the running interview, handing focus to the
     // heading; the poll reads it next.
     settle('covered')
-    show(started.interview, false)
+    show(started.interview, reply === 'unknown')
   }
 
   async function answer(): Promise<void> {
     const signal = lifetime.current?.signal
     // The step of the question on the page, which is the one the text answers.
-    const step = shown.kind === 'interview' ? shown.interview.step : null
-    if (signal === undefined || busy !== null || step === null) {
+    const asked = shown.kind === 'interview' ? shown.interview : null
+    const step = asked?.step ?? null
+    if (signal === undefined || busy !== null || asked === null || step === null) {
       return
     }
     const answered = text
     setBusy('answering')
+    unsure.current = null
     dropReadOnce()
     setProblem('')
     setReplied(false)
-    const outcome: InterviewAnswer | 'aborted' = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      (token, requestSignal) => answerInterview(token, answered, step, requestSignal),
-      'unavailable',
-    )
+    const reply = await answerInterview(getToken, answered, step, signal)
+    const outcome =
+      reply === 'unknown'
+        ? await takenAfterAll(
+            signal,
+            // By this answer or by one from another page, which `show` tells apart.
+            (now) => hasStarted(now) && (now.status === 'running' || now.step !== step),
+            NOT_SENT,
+            SEND_UNSURE,
+          )
+        : reply
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
-    if (outcome === 'unavailable') {
-      setProblem(NOT_SENT)
+    if (failed(outcome)) {
+      setProblem(whyNot(outcome, NOT_SENT))
       settle('read if changed')
     } else if (outcome === 'no interview') {
       setProblem(NO_INTERVIEW)
       settle('read')
-    } else if (outcome.kind === 'conflict') {
+    } else if ('conflict' in outcome) {
       // The text stays in the box for the question the read brings.
-      setProblem(outcome.message)
+      setProblem(outcome.conflict)
       settle('read')
-    } else if (outcome.kind === 'refused') {
-      setProblem(outcome.message)
-      settle('read if changed')
     } else {
       settle('covered')
-      // The box empties and stays, held, through the turn the answer starts,
-      // so focus on it or on Send stays where it is.
-      setText('')
+      // The box stays, held, through the turn, so focus on it or on Send stays
+      // where it is. It empties once the answer is known to be taken.
       setBoxKept(true)
-      setSent({ text: answered, after: outcome.interview.entries.length })
-      show(outcome.interview, false)
+      const lookedUp = reply === 'unknown'
+      if (lookedUp) {
+        unsure.current = { text: answered, after: asked.entries.length }
+      } else {
+        setText('')
+        setSent({ text: answered, after: outcome.interview.entries.length })
+      }
+      show(outcome.interview, lookedUp)
     }
   }
 
   async function retry(): Promise<void> {
     const signal = lifetime.current?.signal
-    if (signal === undefined || busy !== null) {
+    const ended = shown.kind === 'interview' ? shown.interview : null
+    if (signal === undefined || busy !== null || ended === null) {
       return
     }
     setBusy('retrying')
     dropReadOnce()
     setProblem('')
-    const retried: InterviewRetry | 'aborted' = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      retryInterview,
-      'unavailable',
-    )
+    const reply = await retryInterview(getToken, signal)
+    const retried =
+      reply === 'unknown'
+        ? await takenAfterAll(
+            signal,
+            (now) => hasStarted(now) && !endedAlike(now, ended),
+            // The turn may have been tried and have ended as it did before.
+            RETRY_UNSURE,
+            RETRY_UNSURE,
+          )
+        : reply
     if (retried === 'aborted') {
       return
     }
     setBusy(null)
-    if (retried === 'unavailable') {
-      setProblem(NOT_RETRIED)
+    if (failed(retried)) {
+      setProblem(whyNot(retried, NOT_RETRIED))
       settle('read if changed')
     } else if (retried === 'no interview') {
       setProblem(NO_INTERVIEW)
       settle('read')
-    } else if (retried.kind === 'conflict') {
-      setProblem(retried.message)
+    } else if ('conflict' in retried) {
+      setProblem(retried.conflict)
       settle('read')
     } else {
       // Try again leaves the page with the running interview, handing focus to
       // the heading; the poll reads it next.
       settle('covered')
-      show(retried.interview, false)
+      show(retried.interview, reply === 'unknown')
     }
   }
 
@@ -428,21 +482,16 @@ export function InterviewPanel({
     setBusy('deleting')
     dropReadOnce()
     setProblem('')
-    const removed: InterviewRemoval | 'aborted' = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      deleteInterview,
-      'unavailable',
-    )
+    const reply = await deleteInterview(getToken, signal)
+    const removed = reply === 'unknown' ? await deletedAfterAll(signal) : reply
     if (removed === 'aborted') {
       return
     }
     if (removed !== 'deleted') {
       setBusy(null)
-      if (removed === 'unavailable') {
+      if (failed(removed)) {
         // The question stays open, with focus on Delete it, to ask again.
-        setProblem(NOT_DELETED)
+        setProblem(whyNot(removed, NOT_DELETED))
         settle('read if changed')
         return
       }
@@ -454,7 +503,7 @@ export function InterviewPanel({
         setProblem(NO_INTERVIEW)
       } else {
         focusNext.current = 'delete'
-        setProblem(removed.message)
+        setProblem(removed.conflict)
       }
       settle('read')
       return
@@ -463,13 +512,7 @@ export function InterviewPanel({
     settle('covered')
     // The 204 carries no body, and what a start still needs is only the
     // backend's to say, so the panel reads the interview, not-started now.
-    const read: InterviewRead | 'aborted' = await withToken(
-      getToken,
-      INTERVIEW_TIMEOUT_MS,
-      signal,
-      fetchInterview,
-      'unavailable',
-    )
+    const read = await fetchInterview(getToken, signal)
     if (read === 'aborted') {
       return
     }
@@ -477,9 +520,9 @@ export function InterviewPanel({
     setConfirming(false)
     setText('')
     settle('read if changed')
-    if (read === 'unavailable') {
+    if (failed(read)) {
       focusNext.current = 'heading'
-      setShown({ kind: 'unreadable' })
+      setShown({ kind: 'unreadable', why: read })
       return
     }
     focusNext.current = read.interview.missing.length === 0 ? 'start' : 'heading'
@@ -495,14 +538,14 @@ export function InterviewPanel({
   } else if (shown.kind === 'loading') {
     statusLine = LOADING
   } else if (status === 'running') {
-    statusLine = lostTouch ? LOST_TOUCH : TAKING_TURN
+    statusLine = lostTouch || TAKING_TURN
   } else if (replied) {
     statusLine = REPLIED
   }
 
   let alertLine = problem
   if (alertLine === '' && shown.kind === 'unreadable') {
-    alertLine = NOT_LOADED
+    alertLine = whyNot(shown.why, NOT_LOADED)
   } else if (alertLine === '' && interview?.status === 'failed') {
     // The backend names a failed turn's cause; without one, it is its own.
     alertLine = failureSentence(interview.failure ?? 'unexpected', provider)
@@ -625,5 +668,26 @@ export function InterviewPanel({
           </button>
         ))}
     </section>
+  )
+}
+
+function hasStarted(interview: InterviewBody): boolean {
+  return interview.status !== 'not-started'
+}
+
+// Whether the person said this since: the same words in an older entry are another answer.
+function holds(now: InterviewBody, answer: Sent): boolean {
+  return now.entries
+    .slice(answer.after)
+    .some((entry) => entry.kind === 'person' && sameWords(entry.text, answer.text))
+}
+
+// Whether an interview whose turn had failed is as it was then.
+function endedAlike(now: InterviewBody, then: InterviewBody): boolean {
+  return (
+    now.status === then.status &&
+    now.failure === then.failure &&
+    now.model_calls === then.model_calls &&
+    now.entries.length === then.entries.length
   )
 }

@@ -1,5 +1,6 @@
 import { type Check, fieldsOf, isDate, isDay, isText, orNull } from './checks.ts'
-import { refusedSentence } from './refusedSentence.ts'
+import { refusalIn } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type AddRoute = paths['/marks/{posting_id}/updates']['post']
@@ -64,60 +65,49 @@ const UPDATE_FIELDS: Record<keyof Update, Check> = {
 /**
  * Adds, corrects or removes one update on the application for a posting. One
  * already gone counts as removed, as after a removal in another tab, so a
- * removal is refused only when the job is no longer marked. A refusal comes
- * back with a sentence to show; anything else is "unavailable". Never rejects;
- * the caller sets the time limit.
+ * removal is refused only when the job is no longer marked.
  */
-export async function changeUpdates(
-  token: string,
+export function changeUpdates(
+  getToken: GetToken,
   postingId: number,
   change: UpdateChange,
   signal: AbortSignal,
-): Promise<UpdateMade | { refused: string } | 'unavailable'> {
-  const all = `/api/marks/${postingId}/updates`
-  const authorization = { Authorization: `Bearer ${token}` }
-  try {
-    if (change.do === 'remove') {
-      const response = await fetch(`${all}/${change.id}`, {
-        method: 'DELETE',
-        headers: authorization,
-        signal,
-      })
-      if (response.status === 204) {
-        return { removed: change.id }
-      }
-      const body: unknown = await response.json()
-      const missing = response.status === 404 ? notThere(body) : null
-      if (missing === NOT_THERE[NO_SUCH_UPDATE]) {
-        return { removed: change.id }
-      }
-      return missing === null ? 'unavailable' : { refused: missing }
-    }
-    const adding = change.do === 'add'
-    const response = await fetch(adding ? all : `${all}/${change.id}`, {
-      method: adding ? 'POST' : 'PUT',
-      headers: { ...authorization, 'Content-Type': 'application/json' },
-      body: JSON.stringify(change.says),
+): Promise<Outcome<UpdateMade | Refused>> {
+  const all = `/marks/${postingId}/updates`
+  if (change.do === 'remove') {
+    return request<UpdateMade | Refused>({
+      getToken,
+      path: `${all}/${change.id}`,
+      method: 'DELETE',
       signal,
+      read: (status, body) => {
+        const missing = notThere(status, body)
+        const gone = missing !== null && missing.refused === NOT_THERE[NO_SUCH_UPDATE]
+        return status === 204 || gone ? { removed: change.id } : missing
+      },
     })
-    const body: unknown = await response.json()
-    if (response.ok) {
-      return isUpdate(body) ? { update: body } : 'unavailable'
-    }
-    const refused =
-      response.status === 404 ? notThere(body) : refusedSentence(response.status, body)
-    return refused === null ? 'unavailable' : { refused }
-  } catch {
-    return 'unavailable'
   }
+  const adding = change.do === 'add'
+  return request<UpdateMade | Refused>({
+    getToken,
+    path: adding ? all : `${all}/${change.id}`,
+    method: adding ? 'POST' : 'PUT',
+    json: change.says,
+    signal,
+    read: (status, body) => {
+      if (status === (adding ? 201 : 200)) {
+        return isUpdate(body) ? { update: body } : null
+      }
+      return notThere(status, body) ?? refusalIn(status, body)
+    },
+  })
 }
 
-/** The sentence for a 404 about an application or an update, or null for any other. */
-function notThere(body: unknown): string | null {
+/** The refusal of a 404 about an application or an update, or null for any other answer. */
+function notThere(status: number, body: unknown): Refused | null {
   const detail = fieldsOf<{ detail: string }>(body)?.detail
-  return typeof detail === 'string' && Object.hasOwn(NOT_THERE, detail)
-    ? (NOT_THERE[detail] ?? null)
-    : null
+  const says = status === 404 && typeof detail === 'string' ? NOT_THERE[detail] : undefined
+  return says === undefined ? null : { refused: says }
 }
 
 /** An application's updates once a change is made, in the order the service lists them. */

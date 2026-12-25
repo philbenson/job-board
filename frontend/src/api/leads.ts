@@ -9,6 +9,8 @@ import {
   orNull,
   wholeFrom,
 } from './checks.ts'
+import { refusalIn } from './refusals.ts'
+import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { components, paths } from './schema.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
@@ -99,41 +101,36 @@ const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
 /**
  * The signed-in person's leads that `query` finds, in the order it asks for,
  * from the `offset`-th on. What is looked for goes in the body and never in
- * the address, which servers write to their logs. "unavailable" for any answer
- * but a 200 with a body inside the contract, and for a failed request. Never
- * rejects; the caller sets the time limit.
+ * the address, which servers write to their logs. Refused, with the rule it
+ * breaks, for text the backend does not look for.
  */
-export async function readLeads(
-  token: string,
+export function readLeads(
+  getToken: GetToken,
   query: LeadQuery,
   offset: number,
   signal: AbortSignal,
-): Promise<LeadsPage | 'unavailable'> {
-  try {
-    const response = await fetch('/api/leads/search', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...query, offset }),
-      signal,
-    })
-    if (response.status !== 200) {
-      return 'unavailable'
-    }
-    const body = fieldsOf<LeadsBody>(await response.json())
-    const leads = body?.leads
-    const total = body?.total
-    if (!Array.isArray(leads) || !leads.every(isListedLead)) {
-      return 'unavailable'
-    }
-    return Number.isInteger(total) && (total as number) >= leads.length
-      ? { items: leads, total: total as number }
-      : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
+): Promise<Outcome<LeadsPage | Refused>> {
+  return request<LeadsPage | Refused>({
+    getToken,
+    path: '/leads/search',
+    method: 'POST',
+    onlyReads: true,
+    json: { ...query, offset },
+    signal,
+    read: (status, body) => (status === 200 ? pageIn(body) : refusalIn(status, body)),
+  })
+}
+
+function pageIn(body: unknown): LeadsPage | null {
+  const fields = fieldsOf<LeadsBody>(body)
+  const leads = fields?.leads
+  const total = fields?.total
+  return Array.isArray(leads) &&
+    leads.every(isListedLead) &&
+    Number.isInteger(total) &&
+    (total as number) >= leads.length
+    ? { items: leads, total: total as number }
+    : null
 }
 
 /** Whether a value is a lead the page can show. */

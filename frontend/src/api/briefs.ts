@@ -1,4 +1,5 @@
 import { type Check, isDate, isText, isYesOrNo, orNull, passes } from './checks.ts'
+import type { GetToken } from './request.ts'
 import type { paths } from './schema.ts'
 import {
   type Read,
@@ -52,28 +53,28 @@ const isBriefOfJob: Check = (body) => passes(body, BRIEF_FIELDS)
 
 /** Reads the signed-in person's brief about a job, as askHowItStands says. */
 export function fetchBrief(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   signal?: AbortSignal,
 ): Promise<Read<BriefOfJob>> {
-  return askHowItStands(token, { method: 'GET', path: `${postingId}/brief` }, isBriefOfJob, signal)
+  return askHowItStands(getToken, { method: 'GET', path: `${postingId}/brief` }, isBriefOfJob, signal)
 }
 
 /** Has a brief about a job written. Resolves to it as being written, or as askHowItStands says. */
 export function writeBrief(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   signal?: AbortSignal,
 ): Promise<Read<BriefOfJob>> {
-  return askHowItStands(token, { method: 'POST', path: `${postingId}/brief` }, isBriefOfJob, signal)
+  return askHowItStands(getToken, { method: 'POST', path: `${postingId}/brief` }, isBriefOfJob, signal)
 }
 
 /** Throws away the brief about a job that `briefId` names, and none written since. */
 export function throwBriefAway(
-  token: string,
+  getToken: GetToken,
   postingId: number,
   briefId: number,
   signal?: AbortSignal,
 ): Promise<ThrownAway> {
-  return askToThrowAway(token, `${postingId}/brief?brief=${briefId}`, signal)
+  return askToThrowAway(getToken, `${postingId}/brief?brief=${briefId}`, signal)
 }

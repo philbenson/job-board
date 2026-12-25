@@ -3,17 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { withToken } from '../api/withToken.ts'
-import {
-  type Failure,
-  type Read,
-  type Standing,
-  type ThrownAway,
-  WRITING_TIMEOUT_MS,
-} from '../api/writings.ts'
+import { failed, type GetToken, whyNot } from '../api/request.ts'
+import type { Read, Standing, ThrownAway } from '../api/writings.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
-import { usePoll } from './usePoll.ts'
+import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const NOT_READ = 'Could not load this. Close it and open it again to try.'
 const NOT_THROWN =
@@ -26,16 +20,16 @@ const NOT_THROWN =
 export type Kind<Of extends Standing, Written extends { id: number }> = {
   /** What one is called inside a sentence, as "brief"; more of them end in an s. */
   noun: string
-  read: (token: string, postingId: number, signal: AbortSignal) => Promise<Read<Of>>
+  read: (getToken: GetToken, postingId: number, signal: AbortSignal) => Promise<Read<Of>>
   /** `shown` is the one the page shows, which the next takes the place of. */
   write: (
-    token: string,
+    getToken: GetToken,
     postingId: number,
     shown: Written | null,
     signal: AbortSignal,
   ) => Promise<Read<Of>>
   throwAway: (
-    token: string,
+    getToken: GetToken,
     postingId: number,
     shown: Written,
     signal: AbortSignal,
@@ -64,8 +58,8 @@ export type Held<Of> = {
   /** It as the service last gave it, or null until it has. */
   of: Of | null
   doing: 'reading' | 'asking' | 'saving' | 'throwing' | null
-  /** Whether the newest read of one being written failed. */
-  lostTouch: boolean
+  /** What to say while the newest read of one being written has failed. */
+  lostTouch: string
   said: Said | null
   problem: string
   /** Whether the last two were not in sight as they came. */
@@ -78,7 +72,7 @@ export type Left = Pick<Standing, 'left' | 'a_day' | 'next_at'>
 /** A change to send, and what tells that it was made and says that it was not. */
 export type Change<Of> = {
   doing: 'asking' | 'saving'
-  ask: (token: string, signal: AbortSignal) => Promise<Read<Of>>
+  ask: (getToken: GetToken, signal: AbortSignal) => Promise<Read<Of>>
   /** Whether it was made, by how things stand after an answer that was lost. */
   wasMade: (now: Of) => boolean
   /**
@@ -192,7 +186,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   }
 
   function show(id: number, of: Of): void {
-    put(id, { of, doing: null, lostTouch: false })
+    put(id, { of, doing: null, lostTouch: '' })
     setLeft(of)
   }
 
@@ -208,17 +202,6 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     onEnded(of.failure)
   }
 
-  function send<T>(
-    signal: AbortSignal,
-    ask: (token: string, signal: AbortSignal) => Promise<T>,
-  ): Promise<T | Failure> {
-    return withToken(getToken, WRITING_TIMEOUT_MS, signal, ask, 'unavailable')
-  }
-
-  function read(id: number, signal: AbortSignal): Promise<Read<Of>> {
-    return send(signal, (token, requestSignal) => kind.read(token, id, requestSignal))
-  }
-
   /**
    * Says why the service would not do as it was asked, by how things stand: or
    * resolves to that, with nothing said, when `isDone` finds it done already.
@@ -229,15 +212,15 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     signal: AbortSignal,
     isDone: (now: Of) => boolean = () => false,
   ): Promise<Of | null> {
-    const now = await read(id, signal)
+    const now = await kind.read(getToken, id, signal)
     if (now === 'aborted') {
       return null
     }
-    if (now !== 'unavailable' && now.kind === 'stands') {
-      if (isDone(now.of)) {
-        return now.of
+    if (!failed(now)) {
+      if (isDone(now.stands)) {
+        return now.stands
       }
-      show(id, now.of)
+      show(id, now.stands)
     }
     tell(id, null, message)
     return null
@@ -250,20 +233,22 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   usePoll(running, async (signal) => {
     await Promise.all(
       beingWritten().map(async (id) => {
-        const got = await read(id, signal)
+        const got = await kind.read(getToken, id, signal)
         const { of } = newest.current.get(id) ?? { of: null }
         if (got === 'aborted') {
           return
         }
-        if (got === 'unavailable') {
-          put(id, { lostTouch: true })
-        } else if (got.kind === 'refused') {
-          put(id, { of: of && { ...of, running: false }, lostTouch: false })
-          tell(id, null, got.message)
-        } else if (got.of.running) {
-          show(id, got.of)
+        if (!failed(got)) {
+          if (got.stands.running) {
+            show(id, got.stands)
+          } else {
+            ended(id, got.stands)
+          }
+        } else if (typeof got === 'object') {
+          put(id, { of: of && { ...of, running: false }, lostTouch: '' })
+          tell(id, null, got.refused)
         } else {
-          ended(id, got.of)
+          put(id, { lostTouch: whyNot(got, LOST_TOUCH) })
         }
       }),
     )
@@ -273,7 +258,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   async function open(lead: Lead): Promise<void> {
     const id = lead.posting_id
     const before = newest.current.get(id)
-    const fresh = { of: null, doing: null, lostTouch: false, said: null, problem: '' } as const
+    const fresh = { of: null, doing: null, lostTouch: '', said: null, problem: '' } as const
     newest.current = new Map(newest.current).set(id, {
       ...(before ?? fresh),
       job: spokenPosting(lead),
@@ -286,16 +271,14 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     }
     const signal = newRequest(id)
     put(id, { doing: 'reading', problem: '' })
-    const got = await read(id, signal)
+    const got = await kind.read(getToken, id, signal)
     if (got === 'aborted') {
       return
     }
-    if (got === 'unavailable') {
-      put(id, { doing: null, problem: NOT_READ })
-    } else if (got.kind === 'refused') {
-      put(id, { doing: null, problem: got.message })
+    if (failed(got)) {
+      put(id, { doing: null, problem: whyNot(got, NOT_READ) })
     } else {
-      show(id, got.of)
+      show(id, got.stands)
     }
   }
 
@@ -317,20 +300,21 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   ): Promise<Of | null> {
     const signal = newRequest(id)
     put(id, { doing, said: null, problem: '' })
-    const outcome = await send(signal, ask)
-    const now = outcome === 'unavailable' ? await read(id, signal) : outcome
+    const outcome = await ask(getToken, signal)
+    const now = outcome === 'unknown' ? await kind.read(getToken, id, signal) : outcome
     if (now === 'aborted') {
       return null
     }
-    if (now === 'unavailable') {
-      tell(id, null, notKnown)
-    } else if (now.kind === 'refused') {
-      return refused(id, now.message, signal, mayBeMadeBefore ? wasMade : undefined)
-    } else if (outcome === 'unavailable' && !wasMade(now.of)) {
-      show(id, now.of)
+    if (failed(now)) {
+      if (typeof now === 'object') {
+        return refused(id, now.refused, signal, mayBeMadeBefore ? wasMade : undefined)
+      }
+      tell(id, null, outcome === 'unknown' ? notKnown : whyNot(now, notMade))
+    } else if (outcome === 'unknown' && !wasMade(now.stands)) {
+      show(id, now.stands)
       tell(id, null, notMade)
     } else {
-      return now.of
+      return now.stands
     }
     return null
   }
@@ -344,7 +328,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     }
     const now = await sent(id, {
       doing: 'asking',
-      ask: (token, signal) => kind.write(token, id, kind.writtenIn(before), signal),
+      ask: (getToken, signal) => kind.write(getToken, id, kind.writtenIn(before), signal),
       wasMade: (of) => wasAsked(of, before),
       notMade: `Could not ask for your ${kind.noun}. Try again.`,
       notKnown: `Could not tell whether your ${kind.noun} is being written. Close this and open it again to see before you ask again.`,
@@ -374,19 +358,17 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   async function throwAway(id: number, shown: Written): Promise<boolean> {
     const signal = newRequest(id)
     put(id, { doing: 'throwing', said: null, problem: '' })
-    const outcome = await send(signal, (token, requestSignal) =>
-      kind.throwAway(token, id, shown, requestSignal),
-    )
+    const outcome = await kind.throwAway(getToken, id, shown, signal)
     if (outcome === 'aborted') {
       return false
     }
-    if (outcome === 'unavailable') {
-      tell(id, null, NOT_THROWN)
-      return false
+    if (typeof outcome === 'object') {
+      await refused(id, outcome.refused, signal)
+      return true
     }
     if (outcome !== 'thrown-away') {
-      await refused(id, outcome.message, signal)
-      return true
+      tell(id, null, whyNot(outcome, NOT_THROWN))
+      return false
     }
     const { of } = newest.current.get(id) ?? { of: null }
     put(id, { of: of && { ...kind.without(of), failure: null } })

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   lastQuestionWith,
   namedLeadWith,
@@ -8,8 +9,6 @@ import {
   stubQuestionService,
 } from '../test/questionAnswers.ts'
 import { askQuestion, fetchQuestions } from './questions.ts'
-
-const TOKEN = 'header.payload.signature'
 
 describe('the questions routes', () => {
   afterEach(() => {
@@ -27,7 +26,7 @@ describe('the questions routes', () => {
     })
     const service = stubQuestionService({ read: [() => questionsAnswer(200, body)] })
 
-    expect(await fetchQuestions(TOKEN)).toEqual({ kind: 'questions', questions: body })
+    expect(await fetchQuestions(signedIn)).toEqual({ questions: body })
     const [, init] = service.reads()[0]!
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`)
   })
@@ -41,15 +40,14 @@ describe('the questions routes', () => {
     const body = { ...questionsWith(), last } as ReturnType<typeof questionsWith>
     stubQuestionService({ read: [() => questionsAnswer(200, body)] })
 
-    expect(await fetchQuestions(TOKEN)).toBe('unavailable')
+    expect(await fetchQuestions(signedIn)).toBe('not-sent')
   })
 
   it('asks a question about a job in the body, and gives it as running', async () => {
     const body = questionsWith({ last: runningQuestion(), left: 19 })
     const service = stubQuestionService({ ask: [() => questionsAnswer(202, body)] })
 
-    expect(await askQuestion(TOKEN, 'What does it pay?', 7)).toEqual({
-      kind: 'questions',
+    expect(await askQuestion(signedIn, 'What does it pay?', 7)).toEqual({
       questions: body,
     })
     expect(service.asked()).toEqual([{ question: 'What does it pay?', about: 7 }])
@@ -63,7 +61,7 @@ describe('the questions routes', () => {
   ])('says why a question was refused with a %i', async (status, detail, message) => {
     stubQuestionService({ ask: [() => questionsAnswer(status, { detail })] })
 
-    expect(await askQuestion(TOKEN, 'Which first?', null)).toEqual({ kind: 'refused', message })
+    expect(await askQuestion(signedIn, 'Which first?', null)).toEqual({ refused: message })
   })
 
   it('takes any other answer, and a request that failed, as none', async () => {
@@ -76,7 +74,7 @@ describe('the questions routes', () => {
     })
 
     for (let time = 0; time < 3; time += 1) {
-      expect(await askQuestion(TOKEN, 'Which first?', null)).toBe('unavailable')
+      expect(await askQuestion(signedIn, 'Which first?', null)).toBe('unknown')
     }
   })
 })

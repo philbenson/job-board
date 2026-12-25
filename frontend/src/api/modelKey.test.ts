@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   type ModelKeyRefusedBody,
   type NoModelKeyBody,
@@ -8,7 +9,6 @@ import {
   saveModelKey,
 } from './modelKey.ts'
 
-const TOKEN = 'header.payload.signature'
 const KEY = 'sk-ant-api03-placeholder-abcd'
 
 const SAVED = {
@@ -63,15 +63,6 @@ function serviceAnswers(response: () => Response) {
   return fetchMock
 }
 
-function serviceFails() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => {
-      throw new TypeError('Failed to fetch')
-    }),
-  )
-}
-
 const signal = () => new AbortController().signal
 
 describe('readModelKey', () => {
@@ -82,7 +73,7 @@ describe('readModelKey', () => {
   it('reads the saved key with the session token', async () => {
     const fetchMock = serviceAnswers(() => answer(200, SAVED))
 
-    await expect(readModelKey(TOKEN, signal())).resolves.toEqual({
+    await expect(readModelKey(signedIn, signal())).resolves.toEqual({
       saved: SAVED,
     })
     const [url, init] = fetchMock.mock.calls[0]
@@ -96,7 +87,7 @@ describe('readModelKey', () => {
   it.each(['openai', 'google'] as const)('reads a saved key of %s', async (provider) => {
     const saved = { ...SAVED, provider }
     serviceAnswers(() => answer(200, saved))
-    await expect(readModelKey(TOKEN, signal())).resolves.toEqual({ saved })
+    await expect(readModelKey(signedIn, signal())).resolves.toEqual({ saved })
   })
 
   it.each(['rejected', 'not-permitted', 'no-credit'] as const)(
@@ -104,7 +95,7 @@ describe('readModelKey', () => {
     async (failure) => {
       const failed = { ...SAVED, failure, failed_at: '2026-11-09T12:00:00Z' }
       serviceAnswers(() => answer(200, failed))
-      await expect(readModelKey(TOKEN, signal())).resolves.toEqual({
+      await expect(readModelKey(signedIn, signal())).resolves.toEqual({
         saved: failed,
       })
     },
@@ -112,12 +103,11 @@ describe('readModelKey', () => {
 
   it('reports none for a 404', async () => {
     serviceAnswers(() => answer(404, NONE))
-    await expect(readModelKey(TOKEN, signal())).resolves.toBe('none')
+    await expect(readModelKey(signedIn, signal())).resolves.toBe('none')
   })
 
   it.each([
     ['a 500', () => answerText(500, '{"detail": "down"}')],
-    ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
     [
       'a 200 of a provider the page does not know',
       () => answerText(200, JSON.stringify({ ...SAVED, provider: 'other' })),
@@ -153,14 +143,9 @@ describe('readModelKey', () => {
         answer(200, { ...SAVED, failure: 'rejected', failed_at: 'yesterday' }),
     ],
     ['a body that is not JSON', () => answerText(200, 'not json')],
-  ])('reports unavailable for %s', async (_case, response) => {
+  ])('has no answer for %s', async (_case, response) => {
     serviceAnswers(response)
-    await expect(readModelKey(TOKEN, signal())).resolves.toBe('unavailable')
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    serviceFails()
-    await expect(readModelKey(TOKEN, signal())).resolves.toBe('unavailable')
+    await expect(readModelKey(signedIn, signal())).resolves.toBe('not-sent')
   })
 })
 
@@ -172,7 +157,7 @@ describe('saveModelKey', () => {
   it('puts the key with the session token and answers the saved key', async () => {
     const fetchMock = serviceAnswers(() => answer(200, SAVED))
 
-    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toEqual({
+    await expect(saveModelKey(signedIn, 'openai', KEY, signal())).resolves.toEqual({
       saved: SAVED,
     })
     const [url, init] = fetchMock.mock.calls[0]
@@ -194,7 +179,7 @@ describe('saveModelKey', () => {
     ['a 409', 409, DATA_DELETED],
   ])('passes on the sentence of %s refusal', async (_case, status, body) => {
     serviceAnswers(() => answer(status, body))
-    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toEqual({
+    await expect(saveModelKey(signedIn, 'openai', KEY, signal())).resolves.toEqual({
       refused: body.detail,
     })
   })
@@ -209,20 +194,12 @@ describe('saveModelKey', () => {
         ),
     ],
     ['a 500', () => answerText(500, '{"detail": "down"}')],
-    ['a 401', () => answerText(401, '{"detail": "sign-in required"}')],
     ['a 200 outside the contract', () => answerText(200, '{}')],
     ['a body that is not JSON', () => answerText(503, 'Service Unavailable')],
-  ])('reports unavailable for %s', async (_case, response) => {
+  ])('has no answer for %s', async (_case, response) => {
     serviceAnswers(response)
-    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toBe(
-      'unavailable',
-    )
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    serviceFails()
-    await expect(saveModelKey(TOKEN, 'openai', KEY, signal())).resolves.toBe(
-      'unavailable',
+    await expect(saveModelKey(signedIn, 'openai', KEY, signal())).resolves.toBe(
+      'unknown',
     )
   })
 })
@@ -235,7 +212,7 @@ describe('removeModelKey', () => {
   it('deletes the key with the session token', async () => {
     const fetchMock = serviceAnswers(() => new Response(null, { status: 204 }))
 
-    await expect(removeModelKey(TOKEN, signal())).resolves.toBe('removed')
+    await expect(removeModelKey(signedIn, signal())).resolves.toBe('removed')
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/model-key')
     expect(init?.method).toBe('DELETE')
@@ -244,13 +221,8 @@ describe('removeModelKey', () => {
     )
   })
 
-  it('reports unavailable for any other answer', async () => {
+  it('has no answer for any other answer', async () => {
     serviceAnswers(() => answerText(500, '{"detail": "down"}'))
-    await expect(removeModelKey(TOKEN, signal())).resolves.toBe('unavailable')
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    serviceFails()
-    await expect(removeModelKey(TOKEN, signal())).resolves.toBe('unavailable')
+    await expect(removeModelKey(signedIn, signal())).resolves.toBe('unknown')
   })
 })

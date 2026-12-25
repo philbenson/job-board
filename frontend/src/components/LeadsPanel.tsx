@@ -10,6 +10,7 @@ import {
 } from '../api/leads.ts'
 import type { Mark, MarkToMake } from '../api/marks.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
+import { type GetToken, whyNot } from '../api/request.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
@@ -77,8 +78,8 @@ function postingId(lead: ListedLead): number {
   return lead.posting_id
 }
 
-function readPage(token: string, offset: number, signal: AbortSignal, query: LeadQuery) {
-  return readLeads(token, query, offset, signal)
+function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query: LeadQuery) {
+  return readLeads(getToken, query, offset, signal)
 }
 
 /**
@@ -172,7 +173,7 @@ export function LeadsPanel({
     setFound(searched ? total : null)
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failed, retry, more, search, changed } = usePages(
+  const { shown, reading, failure, retry, more, search, changed } = usePages(
     readPage,
     postingId,
     changes,
@@ -327,10 +328,10 @@ export function LeadsPanel({
   }
 
   let readProblem = ''
-  if (failed === 'list') {
-    readProblem = shown === null ? NOT_LOADED : NOT_REFRESHED
-  } else if (failed === 'search') {
-    readProblem = NOT_SEARCHED
+  if (failure?.of === 'list') {
+    readProblem = whyNot(failure.why, shown === null ? NOT_LOADED : NOT_REFRESHED)
+  } else if (failure?.of === 'search') {
+    readProblem = whyNot(failure.why, NOT_SEARCHED)
   }
   const problemOnList =
     shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
@@ -351,7 +352,7 @@ export function LeadsPanel({
       </h2>
       <p role="status">{joined(said, reading === null && writings.said)}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
-      {(failed === 'list' || reading === 'retry') && (
+      {(failure?.of === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
         </button>
@@ -408,7 +409,9 @@ export function LeadsPanel({
           <p ref={countLine} tabIndex={-1}>
             Showing {grouped(shown.items.length)} of {grouped(shown.total)}.
           </p>
-          {failed === 'more' && <p role="alert">Could not load more. Try again.</p>}
+          {failure?.of === 'more' && (
+            <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
+          )}
           {shown.items.length < shown.total && (
             <button
               ref={moreButton}
