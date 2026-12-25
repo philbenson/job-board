@@ -196,8 +196,8 @@ async def save_model_key(
         row = await _written(key, to_save.provider, person.id, session, settings)
         return saved(row, settings)
     finally:
-        # Not before the key is written: of two first saves that write at once, one can meet
-        # the constraint on a person and a provider, which the write does not answer for.
+        # Not before the key is written: a key sent later could be written first, and this
+        # one, though older, would then take its place.
         limits.done(person.clerk_user_id)
 
 

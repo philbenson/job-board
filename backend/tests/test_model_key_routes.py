@@ -314,26 +314,27 @@ async def a_save_held_at_its_write(
     engine.dispose()
 
 
-async def test_a_save_takes_the_place_of_another_providers_key_saved_at_the_same_instant(
-    service: Service, migrated_database_url: str
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+async def test_a_save_takes_the_place_of_a_key_of_any_provider_saved_at_the_same_instant(
+    provider: str, service: Service, migrated_database_url: str
 ) -> None:
     """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
     person = new_person()
     key = fake_key()
     async with a_save_held_at_its_write(
-        service, migrated_database_url, person, save(key, "openai")
+        service, migrated_database_url, person, save(key, provider)
     ) as saving:
         pass
 
     assert (await saving).status_code == 200
     (row,) = stored_rows(migrated_database_url, person)
-    assert (row.provider, row.last_four) == ("openai", key[-4:])
+    assert (row.provider, row.last_four) == (provider, key[-4:])
 
 
 async def test_refuses_a_second_save_until_the_first_is_written(
     service: Service, migrated_database_url: str
 ) -> None:
-    """Two that write at one instant can meet a constraint the write does not answer for."""
+    """Or the first, being slow, could be written after the second and take its place."""
     person = new_person()
     async with a_save_held_at_its_write(
         service, migrated_database_url, person, save(fake_key())

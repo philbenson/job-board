@@ -345,3 +345,20 @@ def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
 
     command.downgrade(config, "a4c81e5b907d")
     assert query(database_url, stored) == without_it
+
+
+def test_going_back_puts_the_constraint_on_a_person_and_a_provider_again(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    unique = (
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = 'model_keys'::regclass AND contype = 'u' ORDER BY 1"
+    )
+
+    command.upgrade(config, "8c3e5a90f2b7")
+    assert query(database_url, unique) == ["UNIQUE (person_id)"]
+
+    command.downgrade(config, "d2f6b8c41a97")
+    assert query(database_url, unique) == ["UNIQUE (person_id)", "UNIQUE (person_id, provider)"]
