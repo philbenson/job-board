@@ -6,7 +6,8 @@ be left out.
 
 Four make it looser: the words that may open a line, the endings of a name, the ways to say that
 support was given, and the words that say a line is in English, since only a line in another
-language is held to its source's own words. Before you add to one of these, look for the made-up line that would pass with it.
+language is held to its source's own words. Before you add to one of these, look for the made-up
+line that would pass with it.
 
 Of the verbs that may open a line, one better known as the name of a tool or a company is not
 listed as it stands: "Target", "Scale" and "Compose" are not, though "Targeted", "Scaled" and
