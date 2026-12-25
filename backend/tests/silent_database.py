@@ -12,17 +12,25 @@ from sqlalchemy import URL, make_url
 
 
 class Relay:
-    """Passes everything between the engine and the database, until told to be silent."""
+    """Passes everything between the engine and the database, until told otherwise."""
 
     def __init__(self, database: URL) -> None:
         self._database = database
         self._silent = False
+        self._away = False
         self._over = asyncio.Event()
         self.url = database
 
     def fall_silent(self) -> None:
         """From now on nothing is passed on, no new connection is answered, and none is closed."""
         self._silent = True
+
+    def turn_away(self) -> None:
+        """Until ``let_in``, a new connection is closed at once, as while a server restarts."""
+        self._away = True
+
+    def let_in(self) -> None:
+        self._away = False
 
     def hang_up(self) -> None:
         """Closes each connection held, so that what waits on it ends."""
@@ -41,6 +49,7 @@ class Relay:
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         if self._silent:
             await self._over.wait()
+        if self._silent or self._away:
             writer.close()
             return
         from_database, to_database = await asyncio.open_connection(
