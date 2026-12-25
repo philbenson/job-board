@@ -1,7 +1,12 @@
 """The words of a title with every spelling of one thing made the same, and which name a level.
 
 Both sides of a comparison go through ``spelled``: what a person typed, and
-what a posting says.
+what a posting says. A plural is read as one of them, by a rule, so what comes
+out may be no English word: "services" and "service" are both "service", and
+"series" is "sery" on both sides.
+
+What this gets wrong: "SDR" is always the sales role, so a firmware engineer for
+software-defined radio is sent to someone who sells.
 """
 
 from job_board.titles import role_part, words
@@ -12,6 +17,8 @@ _PAIRS = {
     ("front", "end"): "frontend",
     ("full", "stack"): "fullstack",
     ("on", "boarding"): "onboarding",
+    ("dev", "ops"): "devops",
+    ("accounts", "manager"): "account manager",
     ("entry", "level"): "entry-level",
     ("mid", "level"): "mid-level",
     ("go", "to"): "go-to",  # with the next, so that it names no language
@@ -33,26 +40,23 @@ _SPELLINGS = {
     "swe": "software engineer",
     "sre": "site reliability engineer",
     "golang": "go",
+    "ml": "machine learning",
+    "machine-learning": "machine learning",
+    "qa": "quality assurance",
+    "rn": "registered nurse",
+    "sdr": "sales development representative",
+    "rep": "representative",
     "internship": "intern",
-    "internships": "intern",
-    "interns": "intern",
-    "administrators": "administrator",
-    "analysts": "analyst",
-    "assistants": "assistant",
-    "associates": "associate",
-    "consultants": "consultant",
-    "coordinators": "coordinator",
-    "developers": "developer",
-    "engineers": "engineer",
-    "leads": "lead",
-    "managers": "manager",
-    "members": "member",
-    "partners": "partner",
-    "representatives": "representative",
-    "specialists": "specialist",
-    "implementations": "implementation",
     "post-implementation": "implementation",
 }
+# Words that say something else without their last letter: "Accounts Payable" is
+# no account manager's, and a securities analyst guards nothing.
+_NOT_A_PLURAL = frozenset(
+    {
+        *("accounts", "customs", "news", "operations", "products", "rails", "sales"),
+        "securities",
+    }
+)
 
 # An internship goes by its field as often as by who works in it: "Software
 # Engineering Intern", "Software Engineer Intern". Elsewhere the two differ, or
@@ -73,14 +77,26 @@ LEVELS_AT_AN_END = frozenset({"staff", "principal", "lead", "associate", "distin
 SMALL_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "the", "to", "with"})
 
 
+def _singular(word: str) -> str:
+    if (
+        len(word) < 4
+        or word in _NOT_A_PLURAL
+        or word.endswith(("ss", "us", "is", "'s", "ops"))  # "devops"
+    ):
+        return word
+    if word.endswith("ies"):
+        return f"{word[:-3]}y"
+    return word[:-2] if word.endswith(("ches", "shes", "sses")) else word.removesuffix("s")
+
+
 def spelled(title: str) -> tuple[str, ...]:
     """The title's words with every spelling of one thing made the same: "VP" is two words."""
     found: list[str] = []
-    for word in words(title):
+    for word in map(_singular, words(title)):
         if found and (joined := _PAIRS.get((found[-1], word))):
-            found[-1] = joined
+            found[-1:] = joined.split()
         else:
-            found.extend(_SPELLINGS.get(word, word).split())
+            found.extend(map(_singular, _SPELLINGS.get(word, word).split()))
     if "intern" in found:
         found = [_WHO_WORKS_IN.get(word, word) for word in found]
     return tuple(found)

@@ -90,6 +90,52 @@ def test_finds_a_searched_title_however_it_is_written(searched: str, title: str)
 
 
 @pytest.mark.parametrize(
+    ("one", "many"),
+    [
+        *(("Product Designer", "Product Designers"), ("Data Scientist", "Data Scientists")),
+        *(("Recruiter", "Senior Recruiters"), ("Accountant", "Accountants")),
+        *(("Paralegal", "Paralegals"), ("Registered Nurse", "Registered Nurses")),
+        *(("Attorney", "Attorneys"), ("Legal Secretary", "Legal Secretaries")),
+        *(("Career Coach", "Career Coaches"), ("Hostess", "Hostesses")),
+    ],
+)
+def test_a_title_finds_its_plural_and_the_plural_finds_it(one: str, many: str) -> None:
+    assert outside(titles_only(one), many) is None
+    assert outside(titles_only(many), one) is None
+
+
+@pytest.mark.parametrize(
+    ("short", "full"),
+    [
+        *(("ML Engineer", "Machine Learning Engineer"), ("RN", "Registered Nurse")),
+        ("Machine-Learning Engineer", "Machine Learning Engineer"),
+        ("QA Engineer", "Quality Assurance Engineer"),
+        ("SDR", "Sales Development Representative"),
+        ("Sales Development Reps", "Sales Development Representative"),
+        *(("Dev Ops Engineer", "DevOps Engineer"), ("Key Accounts Manager", "Key Account Manager")),
+    ],
+)
+def test_a_title_finds_its_short_form_and_the_short_form_finds_it(short: str, full: str) -> None:
+    assert outside(titles_only(short), full) is None
+    assert outside(titles_only(full), short) is None
+
+
+@pytest.mark.parametrize(
+    ("searched", "title"),
+    [
+        *(("Sales Manager", "Point of Sale Manager"), ("News Producer", "New Media Producer")),
+        ("Product Engineer", "Hardware Engineer, Data Products"),
+        ("Account Manager", "Accounts Payable Manager"),
+        ("Customs Broker", "Custom Home Broker"),
+        ("Security Analyst", "Securities Analyst"),
+        ("Rails Engineer", "Rail Engineer"),
+    ],
+)
+def test_a_word_that_means_something_else_with_its_s_keeps_it(searched: str, title: str) -> None:
+    assert outside(titles_only(searched), title) == "title"
+
+
+@pytest.mark.parametrize(
     ("searched", "title"),
     [
         ("Engineer", "Executive Assistant, Engineer Programs"),

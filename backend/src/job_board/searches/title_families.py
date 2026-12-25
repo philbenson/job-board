@@ -43,7 +43,6 @@ FAMILIES = (
         "client services",
         (
             "client services",
-            "client service",
             "client success",
             "client relations",
             "client relationship manager",
