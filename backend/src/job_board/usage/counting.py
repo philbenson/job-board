@@ -8,8 +8,11 @@ Invariant: a reply that reports its tokens is counted whatever becomes of it: cu
 off, declined, unreadable, empty, or dropped because its caller had lost the
 right to keep it. It was paid for. So the count is written as the block ends,
 before anything its caller does next, and whether or not the block raised. A
-request that failed reports nothing, and writes nothing, and neither does a reply
-that the client itself could not read, which it hands over to nobody.
+request that failed reports nothing, and writes nothing.
+
+A reply that the client itself could not read writes nothing either, though it may
+have been paid for: the client hands over none of it, its tokens included. What the
+person is shown is then too low.
 
 Invariant: counting changes nothing for its caller. A count that is not written
 in WRITE_SECONDS is given up, and one that cannot be is a warning, naming only the
