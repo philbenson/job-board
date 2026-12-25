@@ -1751,6 +1751,11 @@ export interface components {
              * @description The one model asked for everything, as its own page calls it.
              */
             model: string;
+            /**
+             * Not Permitted Advice
+             * @description What it may mean by refusing a key the model, and what to do about it. Empty where another key is the answer.
+             */
+            not_permitted_advice: string;
             keys_page: components["schemas"]["ProvidersPage"];
             turn_off_page: components["schemas"]["ProvidersPage"];
             limits_page: components["schemas"]["ProvidersPage"];

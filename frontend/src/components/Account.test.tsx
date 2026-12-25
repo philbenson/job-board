@@ -773,7 +773,7 @@ describe('Account', () => {
       const { key, keyReads } = await pageWithRun(run, 'rejected', keyMarked('rejected'))
 
       expect(
-        key.getByText('Anthropic stopped accepting this key. Save a new one to keep scoring.'),
+        key.getByText('Anthropic stopped accepting this key. Nothing more is asked of a model until you save a new one.'),
       ).toBeVisible()
       expect(key.getByText(STOPPED)).toBeVisible()
       expect(key.queryByText(CHECKED)).toBeNull()

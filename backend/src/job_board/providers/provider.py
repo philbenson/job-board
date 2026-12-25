@@ -144,8 +144,8 @@ class Provider:
     limits_page: Page
     usage_page: Page
     # The sentences that follow, for a person, when a key may not use the model: empty
-    # unless this provider refuses a sound key in the same way. A check that found no
-    # such model ends in them too, so they say only what the cause may be.
+    # unless this provider refuses a sound key in the same way. The refusal at a save and
+    # the pages about a saved key and a failed run all end in them.
     not_permitted_advice: str
 
     # The one model asked for everything, which a key is checked against.

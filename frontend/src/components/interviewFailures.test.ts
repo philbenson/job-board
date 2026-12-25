@@ -52,15 +52,21 @@ describe('failureSentence', () => {
     )
   })
 
-  it('sends the holder of a Google key to its Billing page before another key, and nobody else', () => {
-    const refused =
-      'The key this ran on is not allowed to use the model this needs. If it is still your key, save another above, or save it again to see which model that is.'
+  it('names the model that a refused key may not use, and says what its provider may mean', () => {
+    const refused = 'The key this ran on is not allowed to use the model this needs.'
 
-    expect(failureSentence('not-permitted', null)).toBe(refused)
-    expect(failureSentence('not-permitted', ANTHROPIC)).toBe(refused)
-    expect(failureSentence('not-permitted', OPENAI)).toBe(refused)
+    expect(failureSentence('not-permitted', null)).toBe(
+      `${refused} If it is still your key, save another above.`,
+    )
+    expect(failureSentence('not-permitted', ANTHROPIC)).toBe(
+      `${refused} If it was the Anthropic key saved above, that model is Claude Opus 5.5. Save another key above.`,
+    )
+    expect(failureSentence('not-permitted', OPENAI)).toBe(
+      `${refused} If it was the OpenAI key saved above, that model is GPT-6.2 Sol. Save another key above.`,
+    )
+    expect(GOOGLE.not_permitted_advice).not.toBe('')
     expect(failureSentence('not-permitted', GOOGLE)).toBe(
-      'The key this ran on is not allowed to use the model this needs. If it is still your key, the cause may be the key itself, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again: a new key of that project would be refused too. If it shows neither, save another above.',
+      `${refused} If it was the Google key saved above, that model is Gemini Neon. ${GOOGLE.not_permitted_advice}`,
     )
   })
 })

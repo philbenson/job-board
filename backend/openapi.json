@@ -5570,6 +5570,11 @@
             "title": "Model",
             "description": "The one model asked for everything, as its own page calls it."
           },
+          "not_permitted_advice": {
+            "type": "string",
+            "title": "Not Permitted Advice",
+            "description": "What it may mean by refusing a key the model, and what to do about it. Empty where another key is the answer."
+          },
           "keys_page": {
             "$ref": "#/components/schemas/ProvidersPage"
           },
@@ -5599,6 +5604,7 @@
           "code",
           "name",
           "model",
+          "not_permitted_advice",
           "keys_page",
           "turn_off_page",
           "limits_page",

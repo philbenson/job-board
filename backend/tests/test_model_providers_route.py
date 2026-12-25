@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import pytest
 from profile_requests import REFUSED_BODY, Someone, client_for
 
+from job_board.providers.google import GOOGLE
 from job_board.providers.named import PROVIDERS
 from job_board.usage.estimates import estimates
 
@@ -41,6 +42,7 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
         "code": "openai",
         "name": "OpenAI",
         "model": "GPT-6.2 Sol",
+        "not_permitted_advice": "",
         "keys_page": {
             "name": "API keys page",
             "address": "https://platform.openai.com/api-keys",
@@ -63,6 +65,8 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
         },
         "prices_read_on": "2026-12-24",
     }
+    # What a refusal at the save says is what the page says of one later.
+    assert answer["providers"][2]["not_permitted_advice"] == GOOGLE.not_permitted_advice != ""
     # Google's documentation makes a key in one place and turns it off in another.
     assert answer["providers"][2]["turn_off_page"] == {
         "name": "credentials page",

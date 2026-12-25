@@ -78,7 +78,7 @@ const NEWLY_SAVED = {
   failed_at: null,
 } satisfies SavedModelKeyBody
 const NEWLY_SAVED_LINE = 'Anthropic key ending in wxyz, checked Nov 8, 2026'
-// A key scoring stopped on is dated by when it stopped, not when it was checked.
+// A key no longer used is dated by when it stopped, not when it was checked.
 const STOPPED_LINE = 'Anthropic key ending in abcd, stopped working Nov 9, 2026'
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const DAILY_LIMIT =
@@ -249,18 +249,18 @@ describe('ModelKeyPanel', () => {
   it.each([
     [
       'rejected',
-      'Anthropic stopped accepting this key. Save a new one to keep scoring.',
+      'Anthropic stopped accepting this key. Nothing more is asked of a model until you save a new one.',
     ],
     [
       'not-permitted',
-      'This key can no longer use the model this app runs. Save a new one to keep scoring.',
+      'This key can no longer use Claude Opus 5.5, the model this app runs. Nothing more is asked of a model until you save a new one.',
     ],
     [
       'no-credit',
-      'This key’s account has run out of credit. Add credit, then save the key again to keep scoring.',
+      'This key’s account has run out of credit. Add credit, then save the key again: nothing more is asked of a model until you do.',
     ],
   ] as const)(
-    'says above the saved key why scoring stopped when the key is %s',
+    'says above the saved key why nothing more is asked on it when the key is %s',
     async (failure, sentence) => {
       service({
         get: () =>
@@ -281,7 +281,7 @@ describe('ModelKeyPanel', () => {
 
   it('says nothing of a failure once a new key is saved', async () => {
     const sentence =
-      'Anthropic stopped accepting this key. Save a new one to keep scoring.'
+      'Anthropic stopped accepting this key. Nothing more is asked of a model until you save a new one.'
     service({
       get: () =>
         answer(200, {
@@ -1019,7 +1019,7 @@ describe('ModelKeyPanel', () => {
 
       expect(
         await screen.findByText(
-          'OpenAI stopped accepting this key. Save a new one to keep scoring.',
+          'OpenAI stopped accepting this key. Nothing more is asked of a model until you save a new one.',
         ),
       ).toBeInTheDocument()
       expect(
@@ -1027,7 +1027,7 @@ describe('ModelKeyPanel', () => {
       ).toBeInTheDocument()
     })
 
-    it('says of a Google key that may not use the model that the billing of its project may be the cause', async () => {
+    it('says of a key that may not use the model what its provider may mean by it, in the service’s words', async () => {
       service({
         get: () =>
           answer(200, {
@@ -1040,7 +1040,7 @@ describe('ModelKeyPanel', () => {
 
       expect(
         await screen.findByText(
-          'This key can no longer use the model this app runs. The cause may be the key, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again to keep scoring: a new key of that project would be refused too. If it shows neither, save another key.',
+          `This key can no longer use Gemini Neon, the model this app runs. ${GOOGLE.not_permitted_advice} Nothing more is asked of a model until you save a key again.`,
         ),
       ).toBeInTheDocument()
     })

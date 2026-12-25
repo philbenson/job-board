@@ -12,13 +12,15 @@ import type { ModelProvider } from '../api/modelProviders.ts'
  * None names the provider that failed either. The backend keeps the code alone,
  * and the key may have been replaced by another provider's since, so that naming
  * the saved key's provider would lay the failure on one that was never asked.
- * `saved` is that provider, or null where none is known. What is said for Google
- * alone holds "if that was a Google key", or if the key is still the person's.
+ * `saved` is that provider, or null where none is known. What is said for one
+ * provider alone holds "if it was" a key of that provider's.
  */
 export function failureSentence(code: FailureCode, saved: ModelProvider | null): string {
-  if (saved?.code === 'google') {
-    if (code === 'rate-limited') return `${SENTENCES[code]} ${GOOGLES_LIMITS}`
-    if (code === 'not-permitted') return GOOGLES_NOT_PERMITTED
+  if (code === 'rate-limited' && saved?.code === 'google') {
+    return `${SENTENCES[code]} ${GOOGLES_LIMITS}`
+  }
+  if (code === 'not-permitted' && saved !== null) {
+    return `${NOT_PERMITTED} If it was the ${saved.name} key saved above, that model is ${saved.model}. ${saved.not_permitted_advice || 'Save another key above.'}`
   }
   return SENTENCES[code]
 }
@@ -29,21 +31,14 @@ export function failureSentence(code: FailureCode, saved: ModelProvider | null):
 const GOOGLES_LIMITS =
   'If that was a Google key and it goes on, check that its project has billing set up: Google may refuse one that has none in the same way.'
 
-// Google refuses a sound key in the same way for the billing of its project: see
-// _KEY_OR_BILLING in backend/src/job_board/providers/google.py. It stands in place of the
-// general sentence, whose advice to save another key would not help there.
-const GOOGLES_NOT_PERMITTED =
-  'The key this ran on is not allowed to use the model this needs. If it is still your key, the cause may be the key itself, or the billing of its project: none set up, or an unpaid balance. If Google’s Billing page shows either, put it right there and save the same key again: a new key of that project would be refused too. If it shows neither, save another above.'
+const NOT_PERMITTED = 'The key this ran on is not allowed to use the model this needs.'
 
 const SENTENCES: Record<FailureCode, string> = {
   'timed-out': 'The model’s provider took too long to answer.',
   'connection-error': 'Could not reach the model’s provider.',
   rejected:
     'The model’s provider did not accept the key this ran on. If it is still your key, save a working one above.',
-  // The page does not hold the model's name; a key refused as it is saved is
-  // told it by the service.
-  'not-permitted':
-    'The key this ran on is not allowed to use the model this needs. If it is still your key, save another above, or save it again to see which model that is.',
+  'not-permitted': `${NOT_PERMITTED} If it is still your key, save another above.`,
   'model-not-found':
     'The model’s provider did not find the model this needs. Either the key this ran on may not use it, or it is no longer offered. If a second key fails in the same way, it is the service that must change: tell whoever runs it.',
   'country-refused':

@@ -83,8 +83,7 @@ class SavedModelKey(BaseModel):
     # False when the key was sealed under a service key this service no longer
     # holds, so it cannot be opened and the person must enter it again.
     usable: bool
-    # Set when a request on the key found that its provider no longer accepts it; saving a
-    # key clears it.
+    # Set when a request on the key found that it cannot be used; saving a key clears it.
     failure: KeyFailure | None
     failed_at: datetime | None
 

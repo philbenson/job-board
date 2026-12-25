@@ -8,8 +8,8 @@ type ModelKeyRoute = paths['/model-key']
 
 /**
  * A saved key as the backend shows it: provider, last four characters, check
- * time, whether the service can still open it, and why scoring stopped using
- * it, with when, if it did.
+ * time, whether the service can still open it, and why the service stopped
+ * using it, with when, if it did.
  */
 export type SavedModelKeyBody =
   ModelKeyRoute['get']['responses'][200]['content']['application/json']
