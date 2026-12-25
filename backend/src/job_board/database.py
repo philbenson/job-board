@@ -19,10 +19,30 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+# How long a connection waits on a host that has gone without closing it. Such a
+# host only never answers, and Linux by itself goes on asking for some 15 minutes.
+# 15 seconds of that, and 10 to connect anew, end before a request that waits for
+# a place in the pool is refused, at SQLAlchemy's 30.
+#
+# A statement may still run for as long as it needs: a living host's system
+# acknowledges what it was sent while its database works. So a database that
+# hangs on a host that still acknowledges is not noticed here.
+CONNECTION_LIMITS = {
+    "connect_timeout": 10,  # seconds, as are the next two
+    "keepalives_idle": 30,
+    "keepalives_interval": 5,
+    "keepalives_count": 3,
+    # Milliseconds, for what was sent and never acknowledged, such as the pool's
+    # question whether an idle connection still answers. Only Linux keeps it.
+    "tcp_user_timeout": 15_000,
+}
+
 
 def make_engine(address: str | URL) -> AsyncEngine:
     """The engine for a database that holds what people say of themselves."""
-    return create_async_engine(address, pool_pre_ping=True, hide_parameters=True)
+    return create_async_engine(
+        address, pool_pre_ping=True, hide_parameters=True, connect_args=CONNECTION_LIMITS
+    )
 
 
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

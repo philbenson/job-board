@@ -128,6 +128,8 @@ async def found_interview(
     while the steps were read shows as running rather than its half-made step
     as the interview's state. A run that both started and ended between the
     two row reads, a few milliseconds apart, is not seen.
+
+    It ends the session's transaction, so a lock taken before it is let go.
     """
     before = (
         await session.execute(
@@ -138,6 +140,9 @@ async def found_interview(
     ).one_or_none()
     if before is None:
         return None
+    # The saver has connections of its own. Where they keep this read waiting, one
+    # held here as well would be taken from every other route.
+    await session.commit()
     snapshot = await interview_graph.aget_state(thread_config(before.thread_id))
     after = (
         await session.execute(
