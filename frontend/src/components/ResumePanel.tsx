@@ -253,9 +253,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
                 Remove <span className="visually-hidden">resume</span>
               </button>
               <p id={copiesId}>
-                Removing it, or replacing it, deletes that text here. Your interview and each
-                tailored resume keep a copy of all of it, and briefs keep the words they quote,
-                until you delete them. Your profile keeps what was taken from it.
+                Removing or replacing it leaves any copy in your interview, briefs and tailored
+                resumes until you delete those, and what your profile took from it.
               </p>
             </>
           )}
