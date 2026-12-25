@@ -1,6 +1,6 @@
 # The backend
 
-This folder holds the service that the web app asks, in Python with FastAPI, and the command that scores postings. This page is for whoever runs or changes them: their settings, their tests and what each package is for.
+This folder holds the service that the web app asks, in Python with FastAPI, and the commands that score postings and delete a person's data. This page is for whoever runs or changes them: their settings, their tests and what each package is for.
 
 The backend also owns the database's tables, through its Alembic migrations, and builds the image of two scheduled functions. [How the parts fit together](../docs/architecture.md) shows where it stands among the others. Before you change the code, read [Changing the code](../docs/changing-the-code.md): the rules each package holds to, and every place to touch when you add something.
 
@@ -40,6 +40,7 @@ Everything else you can run reads less, or settings of its own:
 | --- | --- |
 | Alembic's migrations | `DATABASE_URL` alone |
 | scoring, by hand | `DATABASE_URL` and `MODEL_KEY_ENCRYPTION_KEY` |
+| [deleting a person's data](#deleting-a-persons-data-by-hand), by hand | `DATABASE_URL` alone |
 | the scheduled functions | `SCORING_QUEUE_URL`, for the one that fills the queue. `DATABASE_URL_PARAMETER` and `MODEL_KEY_ENCRYPTION_KEY_PARAMETER` name encrypted parameters in AWS that hold the values. They read no `.env`, and refuse a database address that does not demand encryption. |
 | the evaluation of the interviewer and of the ratings | [its own settings](../docs/measuring.md) |
 | the tests | `DATABASE_URL`, or else the one in `.env.example`; never `.env` |
@@ -92,6 +93,22 @@ One posting's failure does not always stop a batch:
 - **The connection fails.** The batch stops at once.
 - **A reply is cut off** at the model's limit of length. It is logged, and the batch goes on.
 
+## Deleting a person's data by hand
+
+This deletes everything the service keeps of one person, as their own **Delete my data** does. It is for whoever runs the service, when the person cannot press that themselves. [Removing somebody](../docs/deploying.md#removing-somebody) has the steps that come before it. From `backend/`:
+
+```sh
+uv run python -m job_board.deletion --person 12
+```
+
+It takes the person's number here, or the id Clerk gives their account, which begins with `user_`. It takes nothing else, such as an email address, and does not repeat what it refuses. It asks nothing before it deletes, and deletes in the database that `DATABASE_URL` names.
+
+| Code | When |
+| --- | --- |
+| 0 | the person was deleted, and the line it prints gives their number |
+| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; something of theirs was still being saved, so run it again; or the database did not answer |
+| 2 | it refused to start: it was not told whom, or `DATABASE_URL` is missing or malformed |
+
 ## Testing it
 
 From `backend/`, with the database running:
@@ -140,6 +157,7 @@ Under `src/job_board/`, each larger feature has a package. The modules beside th
 | Package | What it is for |
 | --- | --- |
 | `briefs` | writes a page about one job when a person asks |
+| `deletion` | removes everything kept of one person, when they ask or when whoever runs the service does |
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |

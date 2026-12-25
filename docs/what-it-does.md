@@ -230,6 +230,7 @@ A person deletes everything the service keeps of them, once they have read what 
 - If something of theirs is still being saved, the service tries three times. If that is not enough it deletes nothing and says so, and asking again finishes it.
 - Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
 - Their account to sign in with is Clerk's, and stays. Their model key goes on working until they turn it off with the company it is from.
+- Closing that account deletes nothing here. After that, [only whoever runs the service can](personal-data.md#when-someone-closes-their-sign-in-account).
 - The page then asks the service for nothing until they start again. If they do, they start from nothing. Their limits start again too, but for the hourly one on trying a key.
 
 What stays, and what a deletion cannot reach, is in [Personal data](personal-data.md#what-a-deletion-does-not-reach).

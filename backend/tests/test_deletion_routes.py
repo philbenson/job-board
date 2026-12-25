@@ -15,9 +15,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from waiting_sessions import another_connection, until_waiting
 
-from job_board import deletion
-from job_board.deletion import TRIES
+from job_board.deletion import removal
+from job_board.deletion.removal import TRIES
 from job_board.late_writes import NOT_SAVED
+from job_board.logging_setup import LOGGER_NAME
 
 NOT_DELETED = {
     "detail": "Your data is not deleted yet: something of yours was still being saved. "
@@ -80,6 +81,22 @@ async def test_removes_the_person_and_their_resume_and_a_second_press_is_no_erro
     second = await delete_my_data(service, someone)
     assert second.status_code == 204
     assert not is_there(someone)
+
+
+async def test_a_deletion_is_logged_by_the_persons_number_alone(
+    service: Service, someone: Someone, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The one way to know whom to delete again in a database put back from a backup."""
+    caplog.set_level("INFO", LOGGER_NAME)
+    await service.client.get("/me", headers=someone.headers)
+    number = someone.person_id()
+
+    assert (await delete_my_data(service, someone)).status_code == 204
+
+    assert [said for said in caplog.messages if "deleted" in said] == [
+        f"person {number}: data deleted"
+    ]
+    assert someone.clerk_user_id not in caplog.text
 
 
 async def test_needs_sign_in(service: Service) -> None:
@@ -158,13 +175,13 @@ async def test_a_deadlock_with_an_interviews_pruning_is_one_of_the_tries(
             prunings.append(asyncio.create_task(prune(begun)))
             await begun.wait()
 
-    remove_person = deletion._remove_person
+    remove_person = removal._remove_person
 
-    async def after_a_pruning_begins(session: AsyncSession, person_id: int) -> None:
+    async def after_a_pruning_begins(session: AsyncSession, person_id: int) -> bool:
         await meet_a_pruning()
-        await remove_person(session, person_id)
+        return await remove_person(session, person_id)
 
-    monkeypatch.setattr(deletion, "_remove_person", after_a_pruning_begins)
+    monkeypatch.setattr(removal, "_remove_person", after_a_pruning_begins)
 
     deleted = await delete_my_data(service, someone)
 

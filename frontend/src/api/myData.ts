@@ -17,7 +17,7 @@ export type Deletion = 'deleted' | { notDeleted: string } | 'unavailable' | 'abo
 
 // The rows go in one step of the database, which can wait for work of the person's
 // that is still being saved, and which the service tries up to three times (TRIES in
-// the backend's deletion.py).
+// the backend's deletion/removal.py).
 export const DELETE_TIMEOUT_MS = 15_000
 
 /**

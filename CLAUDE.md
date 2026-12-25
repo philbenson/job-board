@@ -27,6 +27,7 @@ Database, from the repository root: `docker compose up -d --wait db` (PostgreSQL
 - `uv run uvicorn job_board.app:create_app --factory --reload` serves on port 8000
 - `uv run python -m job_board.openapi_description` rewrites `openapi.json`; a test fails while it is out of date
 - `uv run python -m job_board.scoring` rates postings once, on each person's own key, so it costs them money
+- `uv run python -m job_board.deletion --person <number or sign-in id>` deletes everything kept of one person, without asking first
 - `uv run python -m job_board.evaluation` and `uv run python -m job_board.evaluation ratings` cost money too: read [measuring](docs/measuring.md) before running either. A file of a real person's postings is refused inside any copy of this repository
 - `docker buildx build --platform linux/arm64 --provenance=false -f functions.Dockerfile -t job-board-functions .` builds the scheduled functions' image
 
@@ -90,7 +91,7 @@ When you add one of these, read its section before you start. Some of the places
 | --- | --- | --- |
 | a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
 | a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
-| a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
+| a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion/removal.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`. |
 | a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
 | a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |

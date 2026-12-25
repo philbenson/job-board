@@ -1,6 +1,6 @@
 # Deploying
 
-This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it. It is for the person who will run it, and costs about $14.50 a month on Render. [What it costs](#what-it-costs) says what else is billed.
+This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it and remove them. It is for the person who will run it, and costs about $14.50 a month on Render. [What it costs](#what-it-costs) says what else is billed.
 
 The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](../render.yaml) describes that service and its database to Render, which builds the image from the [`Dockerfile`](../Dockerfile).
 
@@ -14,7 +14,7 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 ## Before you start
 
-1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite the others once the service runs, since you have to send them its address.
+1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Then switch off **Allow users to delete their accounts**, in the part named User model of the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page: someone who closed their own account would leave [all their data here](#removing-somebody). Invite the others once the service runs, since you have to send them its address.
 2. **The encryption key.** Make it on your own machine:
 
    ```sh
@@ -60,6 +60,27 @@ The person gets an email from Clerk with a link of their own, which opens Clerk'
 
 The first thing they need is an API key of their own from Anthropic, OpenAI or Google, which [pays for all that a model does for them](what-it-does.md#the-model-key). For a person with no key saved, the model key panel opens with the choice between the three, and the steps for getting a key of the one they choose.
 
+## Removing somebody
+
+A person deletes their own data with **Delete my data**, once they are signed in. Closing their account at Clerk deletes nothing here. Their data stays, they can no longer sign in to delete it, and postings go on being rated on their model key, which they pay for.
+
+So when you remove somebody, or they ask you to delete their data, do all of this, in this order. Clerk's pages were as below on December 25, 2026.
+
+1. **Copy their user ID**, which begins with `user_`, from their page under [Users](https://dashboard.clerk.com/~/users) in the Clerk dashboard. You need it in step 4, and their page goes with the account.
+2. **Delete the user there.** This comes before the data, since a page they have open would otherwise make a row for them again at its next request.
+3. **Wait at least 65 seconds.** A page can go on using the last token Clerk gave it, which [runs out after 60 seconds](https://clerk.com/docs/guides/how-clerk-works/overview) and cannot be called back. The service allows 5 more, for clocks that differ.
+4. **Delete the data.** Run this on your own machine, in `backend/` of a copy of this repository, with [`uv`](https://docs.astral.sh/uv/) installed. The first line waits for you to paste the database's address and press Return. That is its external URL on Render, with [the ending that encrypts the connection](../infra/README.md#4-the-two-secrets). It is not shown, and does not reach your shell's history.
+
+   ```sh
+   read -rs DATABASE_URL && export DATABASE_URL
+   uv run python -m job_board.deletion --person user_THEIR_ID
+   unset DATABASE_URL
+   ```
+
+   It prints `person 12: data deleted`, with their own number. Write that number down and keep it for as long as you keep a backup from before that day: [putting one back](#putting-the-database-back-from-a-backup) needs it, and this line is in no log. If it prints anything else, [nothing was deleted](../backend/README.md#deleting-a-persons-data-by-hand).
+
+**If the account is closed already** and nobody wrote the ID down, run `SELECT id, clerk_user_id, created_at FROM people` on the database. Theirs is the ID that is no longer under Users in Clerk. The number in `id` works in the command too.
+
 ## After the first deploy
 
 **A push to `main`** that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
@@ -75,6 +96,21 @@ If you run the scheduled functions on AWS, a migration must suit them too. They 
 **With a domain of your own**, add its address to `CLERK_AUTHORIZED_PARTIES`, separated by a comma.
 
 **An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
+
+## Putting the database back from a backup
+
+A backup holds everyone who has deleted their data since it was made, with their model keys. Once the service or the scheduled functions use it, those keys rate postings again. So delete these people again first.
+
+Render [puts back a moment you choose](https://render.com/docs/postgresql-backups) as a new database, beside the one you have, which leaves time for this. The steps rest on its pages as read on December 25, 2026, and have not been tried on a real account.
+
+1. **Stop what uses the database.** Switch off the two schedules of the scheduled functions, [if you run them](../infra/README.md#taking-it-all-down), and suspend the web service, so that nobody deletes their data while you do the rest.
+2. **Write down who has deleted their data.** Search the web service's log for `data deleted`, from the moment you will go back to until now. Each line gives a person's number. Add the numbers of those you deleted by the command since that moment. Do this first, because the log is only as old as Render keeps it: [7 days](https://render.com/docs/logging) on its smallest workspace plan. Someone whose line is gone cannot be found again.
+3. **Restore the database**, and wait until Render says it is available.
+4. **Delete those people from the new database**, before anything else uses it. Run the command as in [the steps above](#removing-somebody), with the new database's address, and `--person` with each number in turn. "Nobody here has that number" means that they came after the moment you went back to. Leave no number for later: new people are numbered on from where the backup stood, so it could soon be somebody else's.
+5. **Point everything at the new database**: `DATABASE_URL` on the web service's Environment page, and [the functions' copy of the address](../infra/README.md#changing-a-secret). In `render.yaml`, put `sync: false` in place of the `fromDatabase` of `DATABASE_URL`, or the next sync returns the service to the old database.
+6. **Start them again**: resume the web service, then switch the schedules on.
+
+The old database still holds everything. Delete it once you are sure of the new one.
 
 ## What it costs
 
