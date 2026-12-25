@@ -18,8 +18,8 @@ from job_board.providers.provider import Provider
 from job_board.scoring.model import Rating, RatingModel, ReplyCutOff, reply_seconds
 from job_board.scoring.prompt import prompt_messages
 
-# Why a reply gave no rating: it could not be read as one, or it was cut off at
-# the token limit, which says the limit is wrong rather than the reply.
+# Why a reply gave no rating: it could not be read as one, or it stopped
+# before it was whole, which mostly says that the token limit is wrong.
 type NoRating = Literal["unreadable", "cut-off"]
 
 

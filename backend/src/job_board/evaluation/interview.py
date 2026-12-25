@@ -24,7 +24,7 @@ from job_board.evaluation.player import Chooser, NoChoice, Player
 from job_board.evaluation.profile_fields import expected_fields, found_fields
 from job_board.evaluation.report import Case
 from job_board.evaluation.settings import MEASURED
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
+from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
 from job_board.interview.graph import (
     Context,
     InterviewGraph,
@@ -139,7 +139,7 @@ class Interviews:
             except MEASURED.errors() as error:
                 reason, key_failure = failure_reason(MEASURED, error)
                 ended = FAILED + reason
-            except (ReplyCutOff, ModelDeclined, EmptyReply) as error:
+            except (ReplyCutOff, ModelDeclined, EmptyReply, ReplyTimedOut) as error:
                 ended = FAILED + error.code
             except NoChoice:
                 ended = FAILED + "no answer was picked"

@@ -23,7 +23,7 @@ it is unexpected, since an error's text may quote the request.
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -31,25 +31,35 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import release_claim, renew_claim
-from job_board.interview.failures import InterviewFailure, LostClaim
+from job_board.interview.failures import (
+    EmptyReply,
+    InterviewFailure,
+    LostClaim,
+    ModelDeclined,
+    ReplyCutOff,
+)
 from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
-from job_board.interview.model import InterviewModelFactory, interview_model
+from job_board.interview.model import interview_model
 from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import open_sealed
+from job_board.on_request.runs import ChatModelFactory
 from job_board.run_failures import marking_a_failed_key, run_failure
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class RunServices:
-    """What every run reaches the world through."""
+class InterviewServices:
+    """What an interview's runs reach the world through.
+
+    The runs of a question, a brief and a resume have ``on_request.runs.RunServices``.
+    """
 
     graph: InterviewGraph = field(repr=False)
     saver: BaseCheckpointSaver[str] = field(repr=False)  # the graph's own, to prune its steps
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     service_key: bytes = field(repr=False)  # opens the person's sealed key
-    model_factory: InterviewModelFactory | None = field(repr=False)
+    model_factory: ChatModelFactory | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -72,7 +82,7 @@ def _lost_its_claim(turn: Turn) -> None:
     )
 
 
-async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
+async def _has_lost_its_claim(services: InterviewServices, turn: Turn) -> bool:
     """Whether the claim is known to be gone; False when the database will not say."""
     try:
         return not await renew_claim(services.sessionmaker, turn.person_id, turn.run_id)
@@ -80,8 +90,21 @@ async def _has_lost_its_claim(services: RunServices, turn: Turn) -> bool:
         return False  # the failure that led here is the one to record
 
 
-async def _converse(services: RunServices, turn: Turn) -> None:
+async def _converse(services: InterviewServices, turn: Turn) -> None:
+    """Runs the graph until it waits or ends.
+
+    An answer is saved first, by the ``ask`` step alone, before anything that can
+    fail for a reason of its own: the client, the sealed key, the model. The page
+    has let go of the words by now, so a run that failed without them would lose
+    them, and a retry goes on from the last saved step.
+    """
     provider = turn.key.provider
+    config = thread_config(turn.thread_id)
+    context = Context(turn.person_id, turn.run_id, None, services.sessionmaker, provider, turn.key)
+    graph_input = turn.graph_input
+    if isinstance(graph_input, Command):
+        await services.graph.ainvoke(graph_input, config, context=context, interrupt_after=["ask"])
+        graph_input = None
     # In a thread: the first turn with a provider waits for its client to load, and
     # the event loop has everybody else's requests to answer meanwhile.
     await asyncio.to_thread(provider.load_client)
@@ -94,15 +117,28 @@ async def _converse(services: RunServices, turn: Turn) -> None:
         marking_a_failed_key(services.sessionmaker, turn.person_id, turn.key),
         opening as model,
     ):
-        context = Context(
-            turn.person_id, turn.run_id, model, services.sessionmaker, provider, turn.key
-        )
-        await services.graph.ainvoke(
-            turn.graph_input, thread_config(turn.thread_id), context=context
+        await services.graph.ainvoke(graph_input, config, context=replace(context, model=model))
+
+
+async def _count_unkept(services: InterviewServices, turn: Turn) -> None:
+    """Counts a reply that was paid for and could not be kept, in the interview's own count.
+
+    The failed step keeps nothing, so without this neither the page nor the limit
+    on an interview would know of it, however often it was tried again. It is
+    written as though by the ``ask`` step, after which the interviewer comes next
+    as before. A failure to write is logged and changes nothing else.
+    """
+    config = thread_config(turn.thread_id)
+    try:
+        calls = (await services.graph.aget_state(config)).values["model_calls"]
+        await services.graph.aupdate_state(config, {"model_calls": calls + 1}, as_node="ask")
+    except Exception as error:
+        logger.warning(
+            "person %d: could not count a reply: %s", turn.person_id, type(error).__name__
         )
 
 
-async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
+async def _run(services: InterviewServices, turn: Turn) -> InterviewFailure | None:
     """Runs the graph. Gives the code of the failure that ended it, logged, or None.
 
     Whatever fails, the claim is asked for before it is called a failure. Every
@@ -117,13 +153,16 @@ async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
         raise
     except Exception as error:
         code, reason = run_failure(turn.key.provider, error)
+        unkept = isinstance(error, ReplyCutOff | ModelDeclined | EmptyReply)
     if await _has_lost_its_claim(services, turn):
         raise LostClaim
     logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason)
+    if unkept:
+        await _count_unkept(services, turn)
     return code
 
 
-async def _prune(services: RunServices, turn: Turn) -> None:
+async def _prune(services: InterviewServices, turn: Turn) -> None:
     """Drops every step of the thread but the last, keeping that step's pending pause.
 
     A failure is logged and changes nothing else: the steps stay, and the next
@@ -145,7 +184,7 @@ async def _prune(services: RunServices, turn: Turn) -> None:
         )
 
 
-async def run_interview(services: RunServices, turn: Turn) -> None:
+async def run_interview(services: InterviewServices, turn: Turn) -> None:
     """Runs the interview until it waits, ends or fails, prunes, then releases the claim.
 
     It raises only when cancelled, after recording the run as interrupted.

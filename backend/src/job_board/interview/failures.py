@@ -21,7 +21,7 @@ InterviewFailure = Literal[
     "rate-limited",
     "server-error",
     "refused",
-    # The reply reached the token limit, the model declined to give one, or
+    # The reply stopped before it was whole, the model declined to give one, or
     # nothing in it could be used.
     "cut-off",
     "declined",
@@ -31,7 +31,8 @@ InterviewFailure = Literal[
     "unopenable",
     # The key was removed, replaced or refused while the run asked on it.
     "key-gone",
-    # The service stopped while the run was in flight.
+    # The service stopped while the run was in flight, or the run could not record how
+    # it ended. Its reply may have come, and an interview may have kept it.
     "interrupted",
     # Anything else, logged by its type's name.
     "unexpected",
@@ -46,7 +47,10 @@ def failure_is_known(column: str) -> str:
 
 
 class ReplyCutOff(Exception):
-    """The model's reply stopped at the token limit; nothing of it is kept."""
+    """The model's reply stopped before it was whole; nothing of it is kept.
+
+    It reached the token limit, or it called tools with nothing that can be read.
+    """
 
     code: InterviewFailure = "cut-off"
 
@@ -70,6 +74,12 @@ class EmptyReply(Exception):
     """
 
     code: InterviewFailure = "empty-reply"
+
+
+class ReplyTimedOut(Exception):
+    """The model's reply was not whole within the time one is given; nothing of it is kept."""
+
+    code: InterviewFailure = "timed-out"
 
 
 class KeyGone(Exception):

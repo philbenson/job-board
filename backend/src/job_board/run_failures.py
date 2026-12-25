@@ -18,6 +18,7 @@ from job_board.interview.failures import (
     KeyGone,
     ModelDeclined,
     ReplyCutOff,
+    ReplyTimedOut,
 )
 from job_board.model_errors import failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey
@@ -51,7 +52,7 @@ def run_failure(provider: Provider, error: Exception) -> tuple[InterviewFailure,
             code = "not-sealed-here"
         case SealBroken():
             code = "unopenable"
-        case ReplyCutOff() | ModelDeclined() | EmptyReply() | KeyGone():
+        case ReplyCutOff() | ModelDeclined() | EmptyReply() | ReplyTimedOut() | KeyGone():
             code = error.code
         case _ if isinstance(error, provider.errors()):
             reason, _ = failure_reason(provider, error)

@@ -191,8 +191,17 @@ ENDED = {
         ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"), "declined"
     ),
     "MAX_TOKENS": "cut-off",
-    "MALFORMED_FUNCTION_CALL": "whole",
-    "OTHER": "whole",
+    # Of no refusal by the model, and of no whole reply either.
+    **dict.fromkeys(
+        (
+            "MALFORMED_FUNCTION_CALL",
+            "OTHER",
+            "LANGUAGE",
+            "MALFORMED_RESPONSE",
+            "UNEXPECTED_TOOL_CALL",
+        ),
+        "cut-off",
+    ),
 }
 
 
@@ -206,6 +215,16 @@ async def test_a_reply_that_came_to_nothing_says_why(reply: Reply, ending: str) 
         async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
             answer = await model.ainvoke("Go on.")
     assert (answer.text, GOOGLE.ending(answer)) == ("", ending)
+
+
+@pytest.mark.parametrize(("reason", "ending"), [*ENDED.items(), ("STOP", "whole")])
+async def test_a_reply_that_holds_words_is_whole_only_when_google_says_it_stopped(
+    reason: str, ending: str
+) -> None:
+    with canned_server(said("Let me look at", reason)) as server:
+        async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
+            answer = await model.ainvoke("Go on.")
+    assert (answer.text, GOOGLE.ending(answer)) == ("Let me look at", ending)
 
 
 async def test_the_tools_arrive_as_they_are_written_and_nothing_is_said_of_them(

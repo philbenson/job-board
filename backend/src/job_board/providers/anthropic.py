@@ -36,6 +36,7 @@ from job_board.providers.provider import (
     RefusedSetting,
     TokenCounts,
     Tool,
+    only_broken_calls,
 )
 
 # The one model asked for on a key of Anthropic's; a key that cannot use it is no use here.
@@ -203,9 +204,9 @@ def _cached_system(text: str) -> SystemMessage:
 
 def _ending(reply: AIMessage) -> Ending:
     stop_reason = reply.response_metadata.get("stop_reason")
-    if stop_reason == CUT_OFF:
-        return "cut-off"
-    return "declined" if stop_reason == DECLINED else "whole"
+    if stop_reason == DECLINED:
+        return "declined"
+    return "cut-off" if stop_reason == CUT_OFF or only_broken_calls(reply) else "whole"
 
 
 def _token_counts(usage: UsageMetadata) -> TokenCounts:

@@ -94,7 +94,7 @@ def _calls(plan: Plan, outcomes: Outcomes) -> list[str]:
     ]
     apart = [
         ("no rating in the answer (refusals are here)", outcomes.no_rating["unreadable"], ""),
-        ("answer cut off at the token limit", outcomes.no_rating["cut-off"], ""),
+        ("answer cut off", outcomes.no_rating["cut-off"], ""),
         ("request failed", outcomes.failed.total(), f" ({_counted(outcomes.failed)})"),
         ("never answered", outcomes.never_answered, ""),
     ]

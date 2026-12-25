@@ -26,6 +26,9 @@ as_data = tag_breaker("resume", "profile", "passed")
 # Marks the service's own lines, which the screen shows as notices. It goes in a
 # message's additional_kwargs, which no provider is sent.
 _NOTICE = "job_board_notice"
+# An answer as the person typed it, kept there too where it held a tag that is broken for
+# the model.
+_TYPED = "job_board_typed"
 
 INSTRUCTIONS = """\
 You interview one person to fill in their job-search profile for this service, \
@@ -66,11 +69,24 @@ that would keep such jobs away, and save it only if they agree. One pass alone i
 not a pattern."""
 
 LIMIT_REACHED = (
-    "This interview has reached its limit, so it stops here. Everything saved so far "
-    "is in your profile, and you can edit any section of it by hand."
+    "This interview has reached its limit, so it stops here, and a question still open above "
+    "needs no answer. Everything saved so far is in your profile, and you can edit any section "
+    "of it by hand."
+)
+ANSWER_UNREAD = (
+    "This interview has reached its limit, so it stops here, and your last answer was not used. "
+    "Everything saved before it is in your profile, and you can edit any section of it by hand."
 )
 SAY_IT_AGAIN = (
     "Sorry, I could not work that answer into your profile. Could you say it again, more simply?"
+)
+SAVED_SO_FAR = (
+    "I have saved what I could of that answer, as the lines above show. Is anything missing, "
+    "or shall we go on?"
+)
+NO_FIRST_QUESTION = (
+    "Sorry, I could not put my first question. Tell me which jobs you are after, and we go on "
+    "from there."
 )
 
 
@@ -103,10 +119,21 @@ def opening_message(profile_json: str, passes: Sequence[PassedOn] = ()) -> Human
 
 def answer_message(answer: str, profile_json: str | None) -> HumanMessage:
     """The person's answer as the first block, then the profile when it changed elsewhere."""
-    blocks: list[str | dict[str, Any]] = [{"type": "text", "text": as_data(answer)}]
+    given = as_data(answer)
+    blocks: list[str | dict[str, Any]] = [{"type": "text", "text": given}]
     if profile_json is not None:
         blocks.append(_profile_block(profile_json))
-    return HumanMessage(blocks)
+    return HumanMessage(blocks, additional_kwargs={} if given == answer else {_TYPED: answer})
+
+
+def typed(message: HumanMessage) -> str:
+    """The answer of an ``answer_message`` as the person typed it, without the profile."""
+    as_typed = message.additional_kwargs.get(_TYPED)
+    if isinstance(as_typed, str):
+        return as_typed
+    first = message.content[0]
+    text = first.get("text") if isinstance(first, dict) else None
+    return text if isinstance(text, str) else ""
 
 
 def notice(text: str) -> AIMessage:

@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from planted_briefs import DRAFT, RESUME, asked_for, brief_rows, lead, person_ready, save_resume
@@ -136,6 +137,21 @@ async def test_without_a_checked_resume_nothing_is_written(
     with pytest.raises(NoCheckedResume):
         await take(sessions, unready, lead(planted, unready))
     assert brief_rows(planted, unready) == []
+
+
+async def test_a_brief_is_written_from_the_readers_own_resume_and_never_a_neighbors(
+    planted: Planted, sessions: Sessions
+) -> None:
+    """The neighbor's is saved first, so a read that named nobody would find it."""
+    save_resume(planted, planted.person(), text="Harbour pilot at Example Port.")
+    reader = planted.person()
+    save_key(planted, reader)
+    job = lead(planted, reader)
+    with pytest.raises(NoCheckedResume):
+        await take(sessions, reader, job)
+
+    save_resume(planted, reader)
+    assert (await take(sessions, reader, job)).resume == RESUME
 
 
 async def test_a_brief_is_of_a_job_rated_for_its_person_and_no_other(
@@ -392,6 +408,32 @@ async def test_a_brief_being_written_goes_on_as_the_one_before_it_is_thrown_away
     ended = Brief.model_validate({**DRAFT, "fits": [], "job": ["The second."], "dropped": 0})
     assert await end_brief(sessions, second, ended)
     assert (await of_job(sessions, reader, job)).brief is not None
+
+
+async def test_a_brief_finished_as_the_one_before_it_is_thrown_away_is_left_standing(
+    planted: Planted, sessions: Sessions, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It ends between the look at what stands and the write that empties it."""
+    job = lead(planted, reader)
+    first = await write(sessions, reader, job, "The first.")
+    second = await take(sessions, reader, job)
+    ended = Brief.model_validate({**DRAFT, "fits": [], "job": ["The second."], "dropped": 0})
+
+    async with sessions() as session:
+        look = session.scalar
+
+        async def look_and_be_overtaken(*arguments: Any) -> Any:
+            found = await look(*arguments)
+            assert await end_brief(sessions, second, ended)
+            return found
+
+        monkeypatch.setattr(session, "scalar", look_and_be_overtaken)
+        assert await throw_away(session, BRIEFS, reader.id, job, first)
+        await session.commit()
+
+    shown = (await of_job(sessions, reader, job)).brief
+    assert shown is not None
+    assert (shown.id, shown.job) == (second.id, ["The second."])
 
 
 async def test_the_last_asked_for_is_told_by_its_number_whatever_became_of_it(
