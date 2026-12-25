@@ -38,7 +38,7 @@ from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
 MAX_PREVIEWED = 50  # of each kind of change: enough to see what a word does
 MAX_DROPPED = 100  # as many as a page of leads
 
-CHECKING_BUSY = "Too many lists are being checked; try again in a moment"
+CHECKING_BUSY = "A check is already running; try again in a moment"
 
 
 class FilteredPosting(BaseModel):
@@ -154,7 +154,10 @@ async def _first(session: AsyncSession, drops: dict[int, Drop]) -> FilteredPosti
     "/filters/words/preview",
     responses={
         **SIGN_IN_REQUIRED,
-        503: {"model": Refused, "description": "Too many lists are being checked at once"},
+        503: {
+            "model": Refused,
+            "description": "The person has a check running, or too many people do",
+        },
     },
 )
 async def preview_filter_words(
@@ -168,7 +171,7 @@ async def preview_filter_words(
     profile = await read_profile(person, session)
     now = Seeker(profile, await stored_words(session, person.id))
     _, heads = await left_to_rate(session, person.id)
-    # Searching every title and judging it twice takes most of a second at
+    # Searching every title and judging it twice takes half a second or more at
     # 10,000 of them: long enough to hold neither a database connection, while
     # it waits for its turn too, nor the other requests.
     person_id = person.id

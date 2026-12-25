@@ -30,8 +30,10 @@ after.
 What it costs: every open title still to be rated is read on each run, and put
 to the search and then the checks, so that the record is whole and a change to
 the rules shows on the next one. For 10,000 open postings, none yet rated, that
-is under two megabytes read and 0.4 to 0.6 seconds for each person, most of it
-the search's reading of titles and places. Measured on a laptop, with the
+is under two megabytes read, and half a second for a person with two titles and
+one office. For a full profile it is three quarters of a second: 40 titles, 20
+offices, 20 companies to move for, 100 skills and 50 words ruled out. Most of it
+is the search's reading of titles and places. Measured on a laptop, with the
 planner's statistics gathered and without. Descriptions, the bulk of a posting,
 are read for the postings chosen alone.
 """

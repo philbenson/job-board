@@ -3,22 +3,37 @@
 Pure functions of text: no database, no profile and no list of words.
 
 Invariant: words are compared whole and folded as the profile folds its texts,
-so "unity" is not in "Opportunity", and case or the way an accent was typed
-never matters. Both sides of a comparison go through ``words``.
+so "unity" is not in "Opportunity", and case, a Latin letter's accents or a
+character that is drawn as nothing never matters. Both sides of a comparison go through ``words``.
+
+Every reading starts from ``shown``, so none reads more than ``LONGEST_TITLE``
+characters of a title. What is kept, shown and sent to a model is the whole of it.
 
 What this reading gets wrong: "front-end", "front end" and "frontend" are three
 different readings, a typing slip such as "Jr.Engineer" is one word, and a
 title that puts the place first ("Remote - Engineer") has the place for its
-role part.
+role part. A title longer than ``LONGEST_TITLE`` may end in half a word.
 """
 
 import re
 import unicodedata
 
 from job_board.profile_rules import fold
+from job_board.unseen_characters import UNSEEN
 
-# Other characters that show as a hyphen or an apostrophe, written as the plain one.
-_PLAIN = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2019": "'"})
+# A board may send a title of any length, and some readings compare each of its
+# words with every other. No job's title is as long as this.
+LONGEST_TITLE = 500
+
+# Other characters that show as a hyphen, an apostrophe or a dash, and the wide
+# signs that Japanese and Chinese boards write, each as the plain one.
+_PLAIN = str.maketrans(
+    {
+        **{"\u2010": "-", "\u2011": "-", "\u2019": "'", "\u2015": "\u2014"},
+        **{"\uff08": "(", "\uff09": ")", "\uff3b": "[", "\uff3d": "]"},
+        **{"\uff0c": ",", "\uff1a": ":", "\uff1b": ";", "\uff5c": "|"},
+    }
+)
 
 # One character of a word's body, once _separated has left only letters,
 # digits, marks, white space and the five characters that can join or end a word.
@@ -32,14 +47,40 @@ _WORD = re.compile(
 
 _BRACKETS = {"(": ")", "[": "]", "{": "}"}
 # What ends the role part. A hyphen does only with white space beside it or
-# doubled, and not when it hangs for a second half: "Front- and Back-End".
-_ROLE_END = re.compile(r"[,:|(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
-_BEFORE_A_ROLE = " \t\r\n\u00a0,:|-\u2013\u2014)]}"
+# doubled, and not when it hangs for a second half: "Front- and Back-End". A
+# middle dot does unless it stands between two letters, where Catalan writes it,
+# and a semicolon unless it is the end of an ampersand written for a web page.
+_ROLE_END = re.compile(
+    r"[,:|@(\[{\u2013\u2014\u2022]|(?<!\w)\u00b7|\u00b7(?!\w)|(?<!&amp)(?<!&#038);"
+    r"|\s-|-\s(?!\s*(?:and|or)\b)|--",
+    re.IGNORECASE,
+)
+_BETWEEN_PARTS = re.compile(rf"{_ROLE_END.pattern}|[)\]}}]", re.IGNORECASE)
+_BEFORE_A_ROLE = " \t\r\n\u00a0,:;|@-\u2013\u2014\u2022\u00b7)]}"
 
 
-def _shown(title: str) -> str:
-    """The title without format characters, which show nothing, and with plain hyphens."""
-    return "".join(c for c in title if unicodedata.category(c) != "Cf").translate(_PLAIN)
+def shown(title: str) -> str:
+    """As much of the title as is read, with plain signs and nothing that is drawn as nothing."""
+    return "".join(c for c in title[:LONGEST_TITLE] if c not in UNSEEN).translate(_PLAIN)
+
+
+def _without_accents(text: str) -> str:
+    """The text with each Latin letter bare, since a title is typed with its accents or not.
+
+    Another script's marks stay: without its vowel signs a Hindi word is another word.
+    """
+    if text.isascii():
+        return text
+    kept: list[str] = []
+    on_a_latin_letter = False
+    for character in unicodedata.normalize("NFD", text):
+        if unicodedata.combining(character):
+            if on_a_latin_letter:
+                continue
+        else:
+            on_a_latin_letter = unicodedata.name(character, "").startswith("LATIN ")
+        kept.append(character)
+    return unicodedata.normalize("NFC", "".join(kept))
 
 
 def _separated(text: str) -> str:
@@ -57,22 +98,23 @@ def _separated(text: str) -> str:
 
 
 def words(title: str) -> tuple[str, ...]:
-    """The title's whole words in order, folded.
+    """The title's whole words in order, folded, with no accent on a Latin letter.
 
     ``c++``, ``c#``, ``.net``, ``node.js`` and hyphenated words are one word
     each, so "go-to-market" never holds the word "go". A slash separates.
     """
-    return tuple(_WORD.findall(_separated(fold(_shown(title)))))
+    return tuple(_WORD.findall(_separated(_without_accents(fold(shown(title))))))
 
 
 def role_part(title: str) -> str:
     """The title up to where a team, a place or a remark begins, as it was written.
 
-    It ends at the first comma, spaced hyphen, dash, colon, bar or opening bracket.
+    It ends at the first comma, colon, semicolon, bar, at sign, bullet, spaced
+    hyphen, dash or opening bracket.
     Brackets a title starts with ("[Remote] Engineer") are passed over first.
     A title that is nothing but brackets is read from inside the first.
     """
-    rest = _shown(title).lstrip(_BEFORE_A_ROLE)
+    rest = shown(title).lstrip(_BEFORE_A_ROLE)
     inside = ""
     while rest and rest[0] in _BRACKETS:
         # The first closing bracket of its kind; one left over from brackets
@@ -85,6 +127,11 @@ def role_part(title: str) -> str:
     rest = rest or inside.lstrip(_BEFORE_A_ROLE + "".join(_BRACKETS))
     end_of_role = _ROLE_END.search(rest)
     return (rest if end_of_role is None else rest[: end_of_role.start()]).strip()
+
+
+def parts(title: str) -> list[str]:
+    """What stands between the signs that end a role part, in order, as it was written."""
+    return [part for part in _BETWEEN_PARTS.split(shown(title)) if part.strip()]
 
 
 def contains(title_words: tuple[str, ...], phrase_words: tuple[str, ...]) -> bool:

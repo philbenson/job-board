@@ -69,7 +69,7 @@ Scoring reads every section.
 
 Of everything the boards list, only the postings that a person's titles and places reach are scored. The one exception is [a job they pasted the link of](#links), which is scored whatever its title and place.
 
-**Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering.
+**Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering. Software work is also found where a title names it by a language or a framework, as "Rust Engineer" and "React Developer" do. A title that names an internship finds only internships. One entry may hold several titles, with a slash, a bar, a semicolon or "or" between them, and words that share a role may share it there too: "AI/ML Engineer" finds AI engineers and ML engineers.
 
 **Places.** They narrow a search only once a person has said where they will work. A posting whose place is missing or cannot be read is kept.
 
@@ -87,10 +87,10 @@ The filters drop a posting by its title alone, before any model reads it. They j
 
 | Dropped for | When | Kept all the same |
 | --- | --- | --- |
-| A word | the part of the title that names the role holds a word or phrase the person ruled out | that part also holds one of their target or nearby titles |
-| A training level | the title names an internship or other training | one of their target or nearby titles names training too |
-| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or they said that a lower level is fine, or one of their titles names such a level |
-| A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or their skills name no language yet |
+| A word | the part of the title that names the role holds a word or phrase the person ruled out, its plural and its common short forms among them | that part also holds the role of one of their target or nearby titles, and the rest of that title, such as its team, is somewhere in the posting's |
+| A training level | the title names an internship or other training | one of their target or nearby titles names training too, or the title is a recruiter's and names whom they hire |
+| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or is a recruiter's and names whom they hire, or they said that a lower level is fine, or one of their titles names such a level |
+| A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or the language that a framework among them is written in, or their skills name no language yet |
 
 Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list or their profile, never for one posting alone:
 

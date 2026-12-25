@@ -1,4 +1,4 @@
-"""Five made-up people and the invented postings their searches should and should not reach.
+"""Six made-up people and the invented postings their searches should and should not reach.
 
 Every person, title and place here is invented, so this measures the rules
 against what they were written for. A saved day of real postings is the better
@@ -236,6 +236,16 @@ BACK_END_ENGINEER = Example(
         ("Product Engineer", "Boston, Massachusetts, United States"),
         ("Python/Django Backend Developer", "Remote (US or Canada)"),
         ("Software Engineers, All Levels", "Remote - Springfield"),
+        ("Rust Engineer", "Boston, MA"),
+        ("Senior React Engineer", "Boston, MA"),
+        ("React Developer", "Remote - US"),
+        ("Node.js Developer", "Boston, MA"),
+        (".NET Developer", "Boston, MA"),
+        ("C++ Developer", "Boston, MA"),
+        ("JavaScript Engineer", "Boston, MA"),
+        ("Senior Golang Developer", "Boston, MA"),
+        ("Rails Engineer", "Boston, MA"),
+        ("Senior SRE, Storage", "Boston, MA"),
     ),
     other_titles=(
         ("Machine Learning Engineer", "Boston, MA"),
@@ -247,6 +257,11 @@ BACK_END_ENGINEER = Example(
         ("Sales Engineer", "Boston, MA"),
         ("Mechanical Engineer", "Boston, MA"),
         ("Production Engineer", "Boston, MA"),
+        ("Rail Systems Engineer", "Boston, MA"),
+        ("Go To Market Engineer", "Boston, MA"),
+        ("Go-to-Market Engineer", "Boston, MA"),
+        ("SAP ABAP Developer", "Boston, MA"),
+        ("Controls Engineer (MATLAB)", "Boston, MA"),
         ("Software Engineering Manager", "Boston, MA"),
         ("Product Manager, Backend", "Boston, MA"),
         ("Software Account Executive", "Boston, MA"),
@@ -317,12 +332,44 @@ STAFF_ENGINEER = Example(
     other_places=(("Software Engineer", "Remote - Texas"),),
 )
 
+INTERN = Example(
+    document={
+        "target_titles": ["Software Engineering Intern"],
+        "places": _places("Boston", remote=True, states=["MA"]),
+    },
+    kept=(
+        ("Software Engineering Intern", "Boston, MA"),
+        ("Software Engineer Intern", "Boston, MA"),
+        ("Software Engineer, Intern", "Remote"),
+        ("Intern, Software Engineering", "Boston, MA"),
+        ("Backend Engineer Intern", "Boston, MA"),
+        ("Software Engineering Internship", "Boston, MA"),
+        ("Software Development Intern", "Remote"),
+        ("Software Developer Internship", "Boston, MA"),
+        ("Web Development Internship", "Boston, MA"),
+        ("SWE Intern", "Boston, MA"),
+        ("Summer 2027 Software Engineering Interns", "Boston, MA"),
+    ),
+    other_titles=(
+        ("Senior Software Engineer", "Boston, MA"),
+        ("Staff Backend Engineer", "Boston, MA"),
+        ("Software Engineer, Internal Tools", "Boston, MA"),
+        ("Software Engineering Manager", "Boston, MA"),
+        ("Director, Software Engineering", "Boston, MA"),
+        ("Mechanical Engineering Intern", "Boston, MA"),
+        ("Internship Program Manager", "Boston, MA"),
+        ("Marketing Internship", "Boston, MA"),
+    ),
+    other_places=(("Software Engineer Intern", "Remote - Texas"),),
+)
+
 EXAMPLES = {
     "operations coordinator": OPERATIONS_COORDINATOR,
     "client services": CLIENT_SERVICES,
     "implementation manager": IMPLEMENTATION_MANAGER,
     "back-end engineer": BACK_END_ENGINEER,
     "staff engineer": STAFF_ENGINEER,
+    "intern": INTERN,
 }
 
 
@@ -497,6 +544,22 @@ CITIES = (
         untold=("London", "Toronto, ON"),
         elsewhere=("London, UK",),
     ),
+    City(
+        "Toronto, ON",
+        near=("Toronto, Ontario, CA", "CA, Ontario, Toronto"),
+        untold=("Ontario", "Ontario, CA", "Ontario, Canada"),
+        elsewhere=("Ontario, CA, USA",),
+    ),
+    # Typed, it may be either.
+    City(
+        "Ontario, CA",
+        near=(
+            *("Ontario, CA", "Ontario", "Ontario, Canada", "Toronto, ON", "Ottawa, ON"),
+            *("Kitchener, Ontario, CA", "Los Angeles, CA"),
+        ),
+        elsewhere=("New York, NY", "San Francisco, CA", "London, UK"),
+    ),
+    City("New York, NY", elsewhere=("Ontario, CA", "Ontario")),
     City("Vancouver", near=("Vancouver, BC",), untold=("Vancouver, WA",)),
     City("Vancouver, Canada", near=("Vancouver, BC",), elsewhere=("Vancouver, WA",)),
     City("Manchester, UK", near=("Manchester",), elsewhere=("Manchester, NH",)),
@@ -530,9 +593,17 @@ CITIES = (
     ),
     City(
         "Los Angeles, CA",
-        near=("Venice Beach, LA, CA", "West LA", "East LA", "South LA"),
+        near=(
+            *("Venice Beach, LA, CA", "West LA", "East LA", "South LA"),
+            # A city of its area with the name of a province of Canada, whose code is CA.
+            *("Ontario, CA", "Ontario CA", "CA - Ontario", "Ontario, CA 91761"),
+            "Ontario, CA, USA",
+        ),
         untold=("Baton Rouge, LA", "Hollywood, LA"),
-        elsewhere=("Lagos, LA", "Lagos, LA, Nigeria"),
+        elsewhere=(
+            *("Lagos, LA", "Lagos, LA, Nigeria"),
+            *("Ontario", "Toronto, Ontario, CA", "CA, Ontario, Toronto", "London, Ontario"),
+        ),
     ),
     City(
         "New York", near=("New York, NY",), untold=("Syracuse, New York", "Ithaca, New York, USA")
@@ -581,6 +652,19 @@ CITIES = (
         untold=("Leverkusen, Germany", "Germany"),
         elsewhere=("Leipzig, Germany", "Frankfurt, Germany"),
     ),
+    # Cities by their own names, and by the ones they had.
+    City("Wien", near=("Vienna, Austria",), elsewhere=("Berlin, Germany",)),
+    City("Praha", near=("Prague, Czech Republic",), elsewhere=("Brno, Czechia",)),
+    City("Genève", near=("Geneva, Switzerland",), elsewhere=("Zürich, CH",)),
+    City("Bruxelles", near=("Brussels, Belgium",), elsewhere=("Antwerp, Belgium",)),
+    City("København", near=("Copenhagen, Denmark", "Kobenhavn"), elsewhere=("Aarhus, Denmark",)),
+    City("Den Haag", near=("The Hague, Netherlands",), elsewhere=("Amsterdam",)),
+    City("Göteborg", near=("Gothenburg, Sweden",), elsewhere=("Stockholm, Sweden",)),
+    City("Torino", near=("Turin, Italy",), elsewhere=("Milano, Italy",)),
+    City("Frankfurt am Main", near=("Frankfurt, Germany",), elsewhere=("Berlin, Germany",)),
+    City("Saigon", near=("Ho Chi Minh City, Vietnam",), elsewhere=("Hanoi, Vietnam",)),
+    City("Bombay", near=("Mumbai, India",), elsewhere=("Delhi, India",)),
+    City("Vienna, Austria", near=("Wien",), elsewhere=("Vienna, VA",)),
     City("Düsseldorf", near=("Cologne, Germany", "Düsseldorf"), elsewhere=("Berlin, Germany",)),
     City(
         "Leipzig, Germany",

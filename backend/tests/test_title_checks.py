@@ -1,5 +1,6 @@
 """What drops a posting by its title: the person's own words, its level, its languages."""
 
+import time
 from pathlib import Path
 from typing import Any, get_args
 
@@ -7,6 +8,7 @@ import pytest
 
 from job_board.profiles import Profile
 from job_board.scoring.selection import drops_among
+from job_board.searches.search import search_for
 from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
 
 KINDS: dict[str, DropKind] = {kind: kind for kind in get_args(DropKind.__value__)}
@@ -76,6 +78,45 @@ def invented_day() -> list[tuple[str, dict[str, Drop]]]:
     return day
 
 
+@pytest.mark.parametrize(
+    ("own_word", "title"),
+    [
+        ("senior", "Sr. Backend Engineer"),
+        ("sr", "Senior Backend Engineer"),
+        ("backend engineer", "Backend Engineers"),
+        ("backend engineers", "Back-End Engineer"),
+        ("front end", "Front-End Developer"),
+        ("operations manager", "Ops Mgr"),
+        *(("contract", "Contract Recruiter"), ("contracts", "Contracts Manager")),
+        ("entry-level", "Entry Level Technician"),
+    ],
+)
+def test_a_word_of_their_own_drops_its_other_spellings(own_word: str, title: str) -> None:
+    assert drop(seeker(own_word, lower_level_ok=True), title) == Drop("word", own_word)
+
+
+@pytest.mark.parametrize(
+    ("own_word", "title"),
+    [
+        ("sales", "SDR"),
+        ("president", "VP of Engineering"),
+        ("human", "HR Partner"),
+        ("engineer", "Engineering Manager"),
+        ("new", "News Editor"),
+        # Temporary work is ruled out, and work on contracts is not.
+        *(("contract", "Contracts Manager"), ("contract", "Commercial Contracts Counsel")),
+        ("security", "Securities Analyst"),
+        ("account", "Accounts Payable Clerk"),
+        ("golang", "Grab and Go Attendant"),
+        ("intern", "Internship Coordinator"),
+        ("implementation", "Post-Implementation Consultant"),
+        ("end", "Backend Developer"),
+    ],
+)
+def test_a_word_of_their_own_drops_no_other_word(own_word: str, title: str) -> None:
+    assert drop(seeker(own_word, lower_level_ok=True), title) is None
+
+
 def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
     day = invented_day()
     assert len(day) >= 150
@@ -88,6 +129,51 @@ def test_the_invented_day_of_titles_is_judged_as_marked() -> None:
         if (judged := drop(person, title)) != expected.get(name)
     ]
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize(
+    ("start", "repeated"),
+    [
+        ("Recruiter, Hiring ", "Interns "),
+        ("Recruiter, Hiring ", "Jr. "),
+        ("Nurse, ", "MLK Jr. "),
+        ("Junior Engineer ", "or "),
+        ("Junior ", "Engineer / "),
+        ("Senior / ", "Engineer / Junior "),
+        ("", "Senior x / Junior x "),
+        ("", "Senior Engineer / Junior Engineer x / "),
+    ],
+)
+def test_a_title_eight_times_as_long_takes_no_square_of_that(start: str, repeated: str) -> None:
+    # A board may send one of any length, and a title is judged while others wait.
+    person = seeker(nearby=())
+
+    def takes(length: int) -> float:
+        title = start + repeated * (length // len(repeated))
+        times: list[float] = []
+        for _ in range(3):
+            began = time.thread_time()  # of this thread alone, so a busy machine adds little
+            drop(person, title)
+            times.append(time.thread_time() - began)
+        return min(times)
+
+    assert takes(24_000) < 30 * takes(3_000)  # its square would be 64
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Junior Engineer",
+        "Junior Engineer / Senior Engineer",
+        "Recruiter, Hiring Interns",
+        "Nurse, MLK Jr. Hospital",
+        "Data Scientist, Internship",
+    ],
+)
+def test_a_title_is_judged_as_before_whatever_is_written_after_it(title: str) -> None:
+    person = seeker(nearby=())
+
+    assert drop(person, title + ", our own team" * 2_000) == drop(person, title)
 
 
 def test_a_person_with_nothing_but_a_title_loses_only_training() -> None:
@@ -167,6 +253,19 @@ def test_a_level_word_still_drops_where_it_is_the_level(title: str, word: str) -
         "Software Engineer (Junior, Mid-Level, and Staff)",
         "Entry Level to Senior Software Engineer",
         "Junior to Principal Engineer",
+        "Junior & Senior Software Engineers",
+        "Junior through Senior Software Engineer",
+        "Junior thru Senior Software Engineer",
+        "Software Engineer (Junior - Senior)",
+        "Software Engineer (Junior- Senior)",
+        "Software Engineer (Junior\u2013Senior)",
+        "Software Engineer, Senior \u2014 Junior",
+        "Jr.-Sr. Software Engineer",
+        "Junior + Senior Software Engineers",
+        "Junior+ Software Engineer",
+        "Entry-Level+ Software Engineer",
+        "Junior/Senior Housing Officer",
+        "Junior & Senior Care Assistants",
     ],
 )
 def test_a_title_open_from_junior_up_to_a_higher_level_is_kept(title: str) -> None:
@@ -201,6 +300,13 @@ def test_a_title_that_names_one_job_at_two_levels_is_kept(title: str) -> None:
         "Junior Engineer / Senior Designer",
         "Junior Software Engineer / Senior Engineer",
         "Junior Engineer Senior Engineer",
+        # A higher word that names a field, after a comma or a dash.
+        "Caregiver, Junior, Senior Living",
+        "Junior \u2013 Lead Generation Specialist",
+        "Caregiver (Junior) - Senior Care",
+        "Junior C++ Engineer",
+        "Junior Engineer + Bonus",
+        "Junior - Mid Engineer",
         "Junior Engineer / Mid-Level Engineer",
         "Junior Engineer, Platform / Senior Engineer",
     ],
@@ -238,9 +344,123 @@ def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() ->
     assert drop(person, "Sales Platform Lead, Java") == Drop("language", "Java")
 
 
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title"),
+    [
+        ("sales", "Sales Engineer / Solutions Engineer", "Sales Engineer"),
+        ("sales", "Sales Engineer / Solutions Engineer", "Enterprise Sales Engineer"),
+        ("account", "Account Executive (B2B SaaS)", "Account Executive"),
+        ("staff", "Frontend Engineer", "Staff Front-End Engineer"),
+        ("staff", "Frontend Engineer", "Staff Front End Engineer"),
+        ("staff", "Frontend Engineer", "Staff Frontend Engineers"),
+        ("regional", "Operations Manager", "Regional Ops Manager"),
+        ("regional", "Operations Manager", "Regional Operations Mgr"),
+        ("litigation", "Paralegal/Legal Assistant", "Litigation Paralegal II"),
+        ("ai", "AI/ML Engineer", "AI Engineer"),
+    ],
+)
+def test_their_words_never_drop_a_title_the_search_reads_as_wanted(
+    own_word: str, wanted: str, title: str
+) -> None:
+    person = seeker(own_word, titles=(wanted,))
+
+    assert search_for(person.profile).outside(title, None, None, None) is None
+    assert drop(person, title) is None
+
+
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title"),
+    [
+        ("sales", "Sales Engineer / Solutions Engineer", "Sales Development Engineer"),
+        ("staff", "Frontend Engineer", "Staff Software Engineer"),
+        ("ai", "AI/ML Engineer", "AI Account Executive"),
+        ("ai", "AI/ML Engineer", "AI Research Scientist"),
+        ("associate", "Sales/Marketing Manager", "Sales Associate"),
+        ("account", "Operations Manager", "Account Manager, Operations"),
+    ],
+)
+def test_a_title_that_only_resembles_a_wanted_one_is_still_dropped(
+    own_word: str, wanted: str, title: str
+) -> None:
+    assert drop(seeker(own_word, titles=(wanted,)), title) == Drop("word", own_word)
+
+
+def test_a_remark_that_names_a_level_still_asks_for_it() -> None:
+    person = seeker(titles=("Software Engineer (New Grad)",), nearby=())
+
+    assert drop(person, "Junior Software Engineer") is None
+
+
+WITH_A_TEAM_OR_A_PLACE = (
+    "Account Executive, Sales",
+    "Partner Manager - EMEA",
+    "Senior Sales Lead (Remote)",
+    "Manager, Customer Success",
+    "VP, Engineering",
+)
+
+
+@pytest.mark.parametrize("wanted", WITH_A_TEAM_OR_A_PLACE)
+def test_a_posting_whose_whole_title_they_added_is_let_back(wanted: str) -> None:
+    person = seeker("account", "partner", "sales", "manager", "vp", nearby=(wanted,))
+
+    assert drop(person, wanted) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Account Executive, EMEA",
+        "Partner Manager - APAC",
+        "Manager, Client Services",
+        "Account Manager",
+        "VP, Sales",
+    ],
+)
+def test_a_title_added_with_a_team_or_a_place_still_needs_them(title: str) -> None:
+    person = seeker(
+        *("account", "partner", "sales", "manager", "vp"), nearby=WITH_A_TEAM_OR_A_PLACE
+    )
+
+    assert drop(person, title) is not None
+
+
+def test_a_remark_typed_beside_a_title_is_needed_only_by_a_role_of_one_word() -> None:
+    person = seeker("sales", nearby=("Senior Sales Lead (Remote)", "Engineer (Backend)"))
+
+    assert drop(person, "Senior Sales Lead") is None
+
+    assert drop(person, "Backend Sales Engineer") is None
+    assert drop(person, "Sales Engineer") == Drop("word", "sales")
+
+
 @pytest.mark.parametrize("skills", [None, (), ("React", "PostgreSQL", "C", "Go to market")])
 def test_languages_wait_for_skills_that_name_one(skills: tuple[str, ...] | None) -> None:
     assert drop(seeker(skills=skills), "Java Engineer") is None
+
+
+@pytest.mark.parametrize(
+    ("skill", "title"),
+    [
+        ("React", "Frontend Engineer, TypeScript"),
+        ("React.js", "Software Engineer (JavaScript)"),
+        ("AngularJS", "JavaScript Developer"),
+        ("Angular", "JavaScript Developer"),
+        ("Vue.js", "Node.js Engineer"),
+        ("Vue", "JavaScript Developer"),
+        ("Next.js", "TypeScript Engineer"),
+        ("Django", "Python Engineer"),
+        ("Flask", "Python Engineer"),
+        ("Rails", "Ruby Engineer"),
+        ("Spring Boot", "Java Developer"),
+        ("Laravel", "PHP Developer"),
+    ],
+)
+def test_whoever_knows_a_framework_knows_its_language(skill: str, title: str) -> None:
+    assert drop(seeker(skills=(skill, "Rust")), title) is None
+    assert drop(seeker(skills=("Rust",)), title) is not None
+    # The framework alone says nothing of the languages they lack.
+    assert drop(seeker(skills=(skill,)), "Scala Engineer") is None
 
 
 @pytest.mark.parametrize(

@@ -111,7 +111,7 @@ Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in
 
 ## Adding a title family or a place
 
-Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language added to `title_filters/languages.py` joins the software titles too, so if it belongs to another trade, name it in `_OTHER_TRADES` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
 
 ## Adding a purpose of usage
 
@@ -124,7 +124,7 @@ A model is priced once, in its provider's module. What a key is likely to cost i
 
 ## Adding a kind of drop
 
-The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 189 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 215 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
 1. `DropKind` in `title_filters/checks.py`;
 2. the check on `dropped_postings` in `models.py`, with a migration. No test compares the two lists;

@@ -23,7 +23,7 @@ const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 const NOT_LOADED = 'Could not load your words.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
-  'The service is busy checking other lists. Try again in a moment; your changes are still here.'
+  'A check is already running. Try again in a moment; your changes are still here.'
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
@@ -269,8 +269,10 @@ export function FilterWords() {
         <>
           <p>
             Each is matched as whole words against the part of a title that names the role, up to its
-            first comma, colon, bracket, dash or upright bar; a hyphen inside a word ends nothing. A
-            role that holds one of your target or nearby titles is never dropped by these words.
+            first comma, colon, semicolon, bracket, dash, bullet, at sign or upright bar; a hyphen
+            inside a word ends nothing. A plural and a common short form count as the word itself, so
+            “senior” drops “Sr.” too. A posting for one of your target or nearby titles is never
+            dropped by these words.
           </p>
           <UnaddedContext value={unadded}>
             <TextListEditor

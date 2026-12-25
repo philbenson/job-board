@@ -81,6 +81,24 @@ async def test_a_city_finds_its_suburbs_and_a_state_its_cities(planted: Planted)
     assert await found(planted, reader, place="Atlantis") == []
 
 
+async def test_remote_finds_what_is_marked_remote_whatever_place_it_names(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    austin = lead(planted, reader, location="Austin, TX", workplace="remote", score=5)
+    nowhere = lead(planted, reader, location=None, workplace="remote", score=4)
+    # Only the rating says so, as the page shows it.
+    rated = planted.posting(title="Harbour Pilot", location="United States")
+    planted.score(reader, rated, score=3, workplace="remote")
+    abroad = lead(planted, reader, location="Toronto, Canada", workplace="remote", score=2)
+    hybrid = lead(planted, reader, location="Austin, TX", workplace="hybrid", score=1)
+
+    assert await found(planted, reader, place="Remote") == [austin, nowhere, rated, abroad]
+    assert await found(planted, reader, place="Remote, Austin") == [austin]
+    assert await found(planted, reader, place="Remote, US") == [austin, rated]
+    assert await found(planted, reader, place="Austin") == [austin, hybrid]
+
+
 async def test_finds_a_company_by_any_part_of_its_name_as_the_page_shows_it(
     planted: Planted,
 ) -> None:
@@ -106,6 +124,33 @@ async def test_finds_a_company_whatever_its_accents_and_apostrophes(planted: Pla
     assert await found(planted, reader, company="o'hara") == [curly]
     # Nothing is left of it to look for.
     assert await found(planted, reader, company="'") == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "company"),
+    [
+        *(("orsted", "Ørsted"), ("maersk", "Mærsk"), ("ilovoda", "Iłovođa"), ("coeur", "Cœur")),
+        *(("Østerlund", "Osterlund"), ("o'reilly", "O\u2018Reilly"), ("o\u2019reilly", "O`Reilly")),
+        ("acme", "Ac\u00adme"),
+    ],
+)
+async def test_finds_a_company_by_the_plain_letters_of_its_name(
+    planted: Planted, typed: str, company: str
+) -> None:
+    reader = planted.person()
+    named = lead(planted, reader, company=company, score=5)
+    lead(planted, reader, company="Otter Hill", score=4)
+
+    assert await found(planted, reader, company=typed) == [named]
+
+
+async def test_finds_a_place_by_the_plain_letters_of_its_name(planted: Planted) -> None:
+    reader = planted.person()
+    lodz = lead(planted, reader, location="Łódź, Poland", score=5)
+    wroclaw = lead(planted, reader, location="Wrocław, Poland", score=4)
+
+    assert await found(planted, reader, place="Lodz") == [lodz]
+    assert await found(planted, reader, place="wroclaw") == [wroclaw]
 
 
 async def test_a_search_that_fails_says_nothing_of_what_was_looked_for(
