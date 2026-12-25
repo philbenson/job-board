@@ -25,7 +25,7 @@ import (
 
 const (
 	exitSucceeded   = 0
-	exitBoardFailed = 1
+	exitRunFailed = 1
 	exitCannotStart = 2
 )
 
@@ -44,8 +44,8 @@ func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, 
 	switch {
 	case err == nil:
 		return exitSucceeded
-	case errors.Is(err, fetch.ErrBoardFailed): // each board's own line is already in the log
-		return exitBoardFailed
+	case errors.Is(err, fetch.ErrRunFailed): // the log already says where and why
+		return exitRunFailed
 	default:
 		fmt.Fprintln(stderr, err)
 		return exitCannotStart

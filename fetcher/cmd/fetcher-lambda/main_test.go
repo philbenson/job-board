@@ -165,8 +165,8 @@ func TestFetchesTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
 func TestAFailedBoardFailsTheInvocationAndTheOthersAreStillFetched(t *testing.T) {
 	s := schedule(t, "larkspur,ottermere", holding(encryptedDatabaseURL(t)))
 	err := s.handle(context.Background())
-	if !errors.Is(err, fetch.ErrBoardFailed) {
-		t.Errorf("error %v, want %v", err, fetch.ErrBoardFailed)
+	if !errors.Is(err, fetch.ErrRunFailed) {
+		t.Errorf("error %v, want %v", err, fetch.ErrRunFailed)
 	}
 	if got := recorded(t); !slices.Equal(got, []string{"larkspur failed status", "ottermere succeeded"}) {
 		t.Errorf("recorded %q", got)
@@ -181,8 +181,8 @@ func TestTheBoardInHandIsRecordedAsInterruptedBeforeTheFunctionsDeadline(t *test
 	if ctx.Err() != nil {
 		t.Fatal("the run outlasted the function's deadline")
 	}
-	if !errors.Is(err, fetch.ErrBoardFailed) {
-		t.Errorf("error %v, want %v", err, fetch.ErrBoardFailed)
+	if !errors.Is(err, fetch.ErrRunFailed) {
+		t.Errorf("error %v, want %v", err, fetch.ErrRunFailed)
 	}
 	if got := recorded(t); !slices.Equal(got, []string{"stillwater failed interrupted"}) {
 		t.Errorf("recorded %q", got)
@@ -210,7 +210,7 @@ func TestRefusesToRunWithoutADatabaseItMayUse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := schedule(t, "ottermere", holding(address))
 			err := s.handle(context.Background())
-			if err == nil || errors.Is(err, fetch.ErrBoardFailed) {
+			if err == nil || errors.Is(err, fetch.ErrRunFailed) {
 				t.Fatalf("error %v, want a refusal before any board", err)
 			}
 			everything := err.Error() + s.logs.String()

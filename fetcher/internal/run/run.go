@@ -175,7 +175,7 @@ const (
 	read        result = iota // fetched, stored and recorded
 	boardFailed               // the board did not give a usable answer, or another run holds it
 	runFailed                 // the database failed, or the run was interrupted at this board
-	skipped                   // the run was interrupted before this board
+	skipped                   // not tried: the run was interrupted before this board, or its source is none it knows
 	heldBack                  // the board's last start was too recent for its source, so it was not asked
 )
 
