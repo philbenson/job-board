@@ -310,6 +310,13 @@ ANTHROPIC = Provider(
             "send another credential beside each person's own key; unset it",
             refused_when_empty=True,
         ),
+        # LangChain's package sends through it, wherever it is given none.
+        RefusedSetting(
+            "ANTHROPIC_PROXY",
+            "names a proxy, which could be handed every request to Anthropic and "
+            "each person's own key with it; unset it",
+            refused_when_empty=False,
+        ),
         # At debug, it writes every request's whole body.
         RefusedSetting(
             "ANTHROPIC_LOG",

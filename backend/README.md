@@ -56,7 +56,7 @@ The service sends people's words and keys to the model providers, through librar
 | `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes`, in capitals or not | send every request and reply to LangSmith |
 | `LANGSMITH_GATEWAY` | at anything but `false`, `0`, `no` or empty | send requests, with the person's key, to LangSmith's gateway or another address |
 | `ANTHROPIC_CUSTOM_HEADERS`, `OPENAI_CUSTOM_HEADERS` | even empty | add headers to each request |
-| `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
+| `ANTHROPIC_PROXY`, `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
 | `ANTHROPIC_LOG`, `OPENAI_LOG`, `GOOGLE_GENAI_DEBUG` | unless empty | write what is sent to the log |
 | `GOOGLE_GENAI_CLIENT_MODE` | unless empty | keep requests in files |
 | `GOOGLE_GENAI_DEFAULT_HEADERS` | unless empty | add headers to each request |

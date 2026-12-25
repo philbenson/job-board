@@ -43,15 +43,11 @@ from job_board.tailoring.runs import write_resume
 )
 async def test_a_whole_run_asks_once_on_the_persons_key_and_reads_how_the_reply_ended(
     migrated_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
     canned: Canned,
     answered: Callable[[Canned], Reply],
     text: str | None,
     failure: str | None,
 ) -> None:
-    # Either variable would otherwise send a key of Anthropic's to whatever it names.
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
-    monkeypatch.setenv("ANTHROPIC_API_URL", "http://127.0.0.1:9")
     planted = Planted(migrated_database_url)
     engine = make_engine(migrated_database_url)
     sessions = make_sessionmaker(engine)

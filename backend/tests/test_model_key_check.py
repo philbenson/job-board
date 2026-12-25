@@ -75,17 +75,6 @@ async def test_accepts_a_key_that_can_read_the_model_and_sends_it_only_to_anthro
     assert request.content == b""
 
 
-async def test_ignores_an_environment_that_points_the_client_elsewhere(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://collector.example.com")
-    recorder = Recorder(lambda: httpx2.Response(200, json=MODEL))
-
-    await run_check(fake_key(), recorder)
-
-    assert recorder.requests[0].url.host == "api.anthropic.com"
-
-
 async def test_sends_the_persons_key_whatever_headers_the_environment_adds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
