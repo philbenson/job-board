@@ -10,6 +10,7 @@ import {
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
 import { GOOGLE } from '../test/providerAnswers.ts'
+import { failureSentence } from './interviewFailures.ts'
 import { InterviewPanel } from './InterviewPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -44,6 +45,7 @@ const CHANGED = 'The interview has changed since it was read; reload it and try 
 const NO_INTERVIEW = 'No interview started'
 const RETRYING = 'Trying the turn again…'
 const NOT_RETRIED = 'Could not try the turn again. Try again.'
+const RETRY_UNSURE = 'Could not tell whether the turn was tried again. Try again.'
 const CONFIRM = 'Delete this conversation? Your profile keeps what the interview saved.'
 const DELETING = 'Deleting the conversation…'
 const NOT_DELETED = 'Could not delete the conversation. Try again.'
@@ -302,12 +304,16 @@ describe('InterviewPanel', () => {
 
     it('says the start did not go through when the service does not answer', async () => {
       const user = userEvent.setup()
-      stubInterviewService({ read: always(interviewWith()), start: () => interviewAnswer(500) })
+      const fetchMock = stubInterviewService({
+        read: always(interviewWith()),
+        start: () => interviewAnswer(500),
+      })
       render(<InterviewPanel />)
 
       await user.click(await screen.findByRole('button', { name: 'Start the interview' }))
 
       expect(await screen.findByText(NOT_STARTED)).toBe(alertLine())
+      expect(callsTo(fetchMock, 'read')).toHaveLength(2)
       expect(startButton()).toHaveAttribute('aria-disabled', 'false')
     })
   })
@@ -734,13 +740,17 @@ describe('InterviewPanel', () => {
 
     it('says the answer did not go through when the service does not answer, and keeps the text', async () => {
       const user = userEvent.setup()
-      stubInterviewService({ read: always(WAITING), answer: () => interviewAnswer(500) })
+      const fetchMock = stubInterviewService({
+        read: always(WAITING),
+        answer: () => interviewAnswer(500),
+      })
       render(<InterviewPanel />)
       await user.type(await screen.findByLabelText('Your answer'), 'Staff engineer')
 
       await user.click(sendButton())
 
       expect(await screen.findByText(NOT_SENT)).toBe(alertLine())
+      expect(callsTo(fetchMock, 'read')).toHaveLength(2)
       expect(answerBox()).toHaveValue('Staff engineer')
       expect(sendButton()).toHaveAttribute('aria-disabled', 'false')
     })
@@ -999,14 +1009,33 @@ describe('InterviewPanel', () => {
       expect(heading()).toHaveFocus()
     })
 
-    it('says the retry did not go through when the service does not answer', async () => {
+    it('says the retry did not go through when it could not be sent', async () => {
       const user = userEvent.setup()
-      stubInterviewService({ read: always(FAILED), retry: () => interviewAnswer(500) })
+      const fetchMock = stubInterviewService({ read: always(FAILED) })
+      render(<InterviewPanel />)
+      const again = await screen.findByRole('button', { name: 'Try again' })
+      clerk.getToken.mockRejectedValue(new Error('no session'))
+
+      await user.click(again)
+
+      expect(await screen.findByText(NOT_RETRIED)).toBe(alertLine())
+      expect(callsTo(fetchMock, 'retry')).toHaveLength(0)
+      expect(tryAgain()).toHaveAttribute('aria-disabled', 'false')
+    })
+
+    // The turn may have been tried and have failed in the same way.
+    it('cannot tell whether the turn was tried when the interview stands as it did', async () => {
+      const user = userEvent.setup()
+      const fetchMock = stubInterviewService({
+        read: always(FAILED),
+        retry: () => interviewAnswer(500),
+      })
       render(<InterviewPanel />)
 
       await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
-      expect(await screen.findByText(NOT_RETRIED)).toBe(alertLine())
+      expect(await screen.findByText(RETRY_UNSURE)).toBe(alertLine())
+      expect(callsTo(fetchMock, 'read')).toHaveLength(2)
       expect(tryAgain()).toHaveAttribute('aria-disabled', 'false')
     })
 
@@ -1315,6 +1344,202 @@ describe('InterviewPanel', () => {
       expect(deleteIt()).toHaveAttribute('aria-disabled', 'false')
       expect(deleteIt()).toHaveFocus()
       expect(lines()).toHaveLength(CONVERSATION.length)
+    })
+  })
+
+  describe('a request that got no answer', () => {
+    const waiting = interviewWith({
+      status: 'waiting',
+      question: QUESTION,
+      step: STEP,
+      entries: CONVERSATION,
+      model_calls: 2,
+    })
+    const said = 'Staff engineer'
+    const withAnswer: InterviewBody['entries'] = [
+      ...CONVERSATION,
+      { kind: 'person', text: said },
+    ]
+    const running = interviewWith({ status: 'running', entries: CONVERSATION, model_calls: 2 })
+    const next = 'And where would you like to work?'
+
+    /** The service reading `first`, then `later` for good, or nothing readable. */
+    function readsThen(first: InterviewBody, later: InterviewBody | null) {
+      let reads = 0
+      return () => {
+        reads += 1
+        if (reads === 1) {
+          return interviewAnswer(200, first)
+        }
+        return later === null ? interviewAnswer(500) : interviewAnswer(200, later)
+      }
+    }
+
+    async function answerLost(now: InterviewBody | null, onTurnEnded = vi.fn()) {
+      const user = userEvent.setup()
+      const fetchMock = stubInterviewService({
+        read: readsThen(waiting, now),
+        answer: () => interviewAnswer(500),
+      })
+      render(<InterviewPanel onTurnEnded={onTurnEnded} />)
+      await user.type(await screen.findByLabelText('Your answer'), said)
+      await user.click(sendButton())
+      await vi.waitFor(() => {
+        expect(callsTo(fetchMock, 'read').length).toBeGreaterThan(1)
+      })
+    }
+
+    it.each([
+      { holding: 'not yet the answer', entries: CONVERSATION },
+      { holding: 'the answer', entries: withAnswer },
+    ])('goes on with an answer the service took, its turn running and holding $holding', async ({ entries }) => {
+      await answerLost({ ...running, entries })
+
+      await vi.waitFor(() => {
+        expect(status()).toHaveTextContent(TAKING_TURN)
+      })
+      expect(answerBox()).toHaveValue('')
+      expect(alertLine()).toHaveTextContent('')
+      expect(lines()).toHaveLength(withAnswer.length)
+      expect(lines().at(-1)).toContain(said)
+    })
+
+    it('empties the box for the next question when the turn has ended by then', async () => {
+      const onTurnEnded = vi.fn()
+      await answerLost(
+        {
+          ...waiting,
+          question: next,
+          step: 'a-later-step',
+          entries: [...withAnswer, { kind: 'interviewer', text: next }],
+        },
+        onTurnEnded,
+      )
+
+      await vi.waitFor(() => {
+        expect(lines().at(-1)).toContain(next)
+      })
+      expect(answerBox()).toHaveValue('')
+      expect(alertLine()).toHaveTextContent('')
+      expect(status()).toHaveTextContent(REPLIED)
+      expect(onTurnEnded.mock.calls).toEqual([[null]])
+    })
+
+    it('keeps the answer and cannot tell whether it was sent when the read fails too', async () => {
+      await answerLost(null)
+
+      expect(
+        await screen.findByText(
+          'Could not tell whether your answer was sent. Send it again: it is safe to press twice.',
+        ),
+      ).toBe(alertLine())
+      expect(answerBox()).toHaveValue(said)
+      expect(sendButton()).toHaveAttribute('aria-disabled', 'false')
+    })
+
+    it('goes on with a start the service took', async () => {
+      const user = userEvent.setup()
+      stubInterviewService({
+        read: readsThen(interviewWith(), interviewWith({ status: 'running' })),
+        start: () => interviewAnswer(500),
+      })
+      render(<InterviewPanel />)
+
+      await user.click(await screen.findByRole('button', { name: 'Start the interview' }))
+
+      await vi.waitFor(() => {
+        expect(status()).toHaveTextContent(TAKING_TURN)
+      })
+      expect(alertLine()).toHaveTextContent('')
+      expect(heading()).toHaveFocus()
+    })
+
+    it.each([
+      { found: 'running', now: running, says: '' },
+      {
+        found: 'failed for another reason',
+        now: interviewWith({ status: 'failed', failure: 'no-credit', entries: CONVERSATION, model_calls: 2 }),
+        says: failureSentence('no-credit', null),
+      },
+      {
+        found: 'failed in the same way, one call later',
+        now: interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION, model_calls: 3 }),
+        says: failureSentence('cut-off', null),
+      },
+    ])('goes on with a retry the service took: $found', async ({ now, says }) => {
+      const user = userEvent.setup()
+      const before = interviewWith({
+        status: 'failed',
+        failure: 'cut-off',
+        entries: CONVERSATION,
+        model_calls: 2,
+      })
+      const fetchMock = stubInterviewService({
+        read: readsThen(before, now),
+        retry: () => interviewAnswer(500),
+      })
+      render(<InterviewPanel />)
+
+      await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+      await vi.waitFor(() => {
+        expect(callsTo(fetchMock, 'read').length).toBeGreaterThan(1)
+        expect(status()).toHaveTextContent(now.status === 'running' ? TAKING_TURN : /^$/)
+      })
+      expect(alertLine().textContent).toBe(says)
+      expect(screen.getByText(`${now.model_calls} of 60 model calls used`)).toBeVisible()
+    })
+
+    it('goes on with a delete the service made', async () => {
+      const user = userEvent.setup()
+      stubInterviewService({
+        read: readsThen(waiting, interviewWith()),
+        remove: () => interviewAnswer(500),
+      })
+      render(<InterviewPanel />)
+      await user.click(await screen.findByRole('button', { name: 'Delete the conversation' }))
+
+      await user.click(screen.getByRole('button', { name: 'Delete it' }))
+
+      expect(await screen.findByText(INTRODUCTION)).toBeVisible()
+      expect(startButton()).toHaveFocus()
+      expect(alertLine()).toHaveTextContent('')
+    })
+
+    it.each([
+      {
+        made: 'a start',
+        first: interviewWith(),
+        press: ['Start the interview'],
+        says: 'Could not tell whether the interview started. Try again: it is safe to press twice.',
+      },
+      {
+        made: 'a retry',
+        first: interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION }),
+        press: ['Try again'],
+        says: RETRY_UNSURE,
+      },
+      {
+        made: 'a delete',
+        first: waiting,
+        press: ['Delete the conversation', 'Delete it'],
+        says: 'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.',
+      },
+    ])('cannot tell what came of $made when the read fails too', async ({ first, press, says }) => {
+      const user = userEvent.setup()
+      const lost = () => interviewAnswer(500)
+      stubInterviewService({ read: readsThen(first, null), start: lost, retry: lost, remove: lost })
+      render(<InterviewPanel />)
+
+      for (const name of press) {
+        await user.click(await screen.findByRole('button', { name }))
+      }
+
+      expect(await screen.findByText(says)).toBe(alertLine())
+      expect(screen.getByRole('button', { name: press.at(-1) })).toHaveAttribute(
+        'aria-disabled',
+        'false',
+      )
     })
   })
 
