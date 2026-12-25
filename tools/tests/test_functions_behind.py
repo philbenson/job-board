@@ -98,8 +98,8 @@ class NoticeTest(RepositoryTestCase):
         self.commit("change a file", GIT_COMMITTER_DATE=f"{NOW - age} +0000")
         return self.head()
 
-    def look(self) -> str:
-        return functions_behind.look(self.repository, NOW)
+    def look(self, later: int = 0) -> str:
+        return functions_behind.look(self.repository, NOW + later)
 
     def short(self, commit: str) -> str:
         return self.git("rev-parse", "--short", commit)
@@ -141,7 +141,8 @@ gh workflow run deploy-aws.yml --ref main
 ```
 
 Before you do, read *Deploying a change* in `infra/README.md`: the web service has to have the \
-change first. This issue closes by itself once a daily look finds no difference.
+change first. This issue closes by itself. The workflow **functions behind** compares the functions with \
+`main` once a day, and closes it when no change has been waiting for more than a day.
 """,
         )
 
@@ -175,6 +176,20 @@ change first. This issue closes by itself once a daily look finds no difference.
         self.change("infra/app/queue.tf", 2 * DAY)
         self.look()
         self.assertEqual([issue["number"] for issue in self.github.open_issues()], [2])
+
+    def test_the_issue_closes_after_a_deployment_though_more_was_merged_since(self) -> None:
+        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.look()
+        deployed = self.head()
+        self.github.deployed(deployed)
+        self.change("backend/src/job_board/titles.py", HOUR)
+        self.assertIn("Closed issue 1", self.look())
+        self.assertEqual(self.github.open_issues(), [])
+
+        self.look(later=7 * DAY)
+        [issue] = self.github.open_issues()
+        self.assertEqual(issue["number"], 2)
+        self.assertIn(f"the functions ran `{self.short(deployed)}`", str(issue["body"]))
 
     def test_somebody_elses_issue_of_the_same_title_is_neither_counted_nor_closed(self) -> None:
         theirs = self.github.opened_by("somebody", functions_behind.TITLE)
@@ -317,9 +332,11 @@ class RepositoryAgreesTest(unittest.TestCase):
                 any(f"{path}/".startswith(f"{place}/") for place in functions_behind.MADE_OF), path
             )
 
-    def test_the_deployment_is_called_what_the_issue_says(self) -> None:
+    def test_the_workflows_are_called_what_the_issue_says(self) -> None:
         deployment = (WORKFLOWS / functions_behind.DEPLOYMENT_FILE).read_text()
         self.assertTrue(deployment.startswith(f"name: {functions_behind.DEPLOYMENT_NAME}\n"))
+        daily_look = (WORKFLOWS / "functions-behind.yml").read_text()
+        self.assertTrue(daily_look.startswith("name: functions behind\n"))
 
     def test_the_workflow_may_do_no_more_than_it_needs(self) -> None:
         workflow = (WORKFLOWS / "functions-behind.yml").read_text()

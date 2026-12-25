@@ -82,7 +82,7 @@ sh tools/install-hooks.sh
 
 ## The notice about the scheduled functions
 
-The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while they have been behind for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
+The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while a change to them has waited for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
 
 It compares `main` with the commit of the last deployment that succeeded, over the files that the functions are made of: `MADE_OF` in the script names them, and `LEFT_OUT` the tests and pages among them. Then:
 
@@ -90,8 +90,10 @@ It compares `main` with the commit of the last deployment that succeeded, over t
 | --- | --- |
 | no deployment has succeeded yet | nothing |
 | no file differs | closes its issue, if one is open |
-| a file differs, and the oldest change was merged less than a day ago | nothing |
-| a file differs, and the oldest change was merged more than a day ago | opens the issue, unless it is open already |
+| files differ, and the oldest change to them was merged less than a day ago | closes its issue, if one is open |
+| files differ, and the oldest change to them was merged more than a day ago | opens the issue, unless it is open already |
+
+So after a deployment the issue closes even when newer changes are waiting. GitHub sends no message about an issue that stays open, so the next change that waits too long needs a new one.
 
 It knows its own issue by the title and by who opened it, so an issue of the same title that somebody else opened is left alone. An open issue is never rewritten: it says what was true when it was opened. If you close it while the functions are still behind, the next look opens another.
 

@@ -1,8 +1,9 @@
 name: functions behind
 
-# Once a day, opens an issue when the scheduled functions on AWS run older code than
-# main, and closes it when they no longer do. tools/README.md says how it decides, and
-# infra/README.md what to do then. It deploys nothing and cannot sign in to AWS.
+# Once a day, opens an issue when a change to the scheduled functions has waited on main
+# for more than a day without being deployed to AWS, and closes it when none has.
+# tools/README.md says how it decides, and infra/README.md what to do then. It deploys
+# nothing and cannot sign in to AWS.
 on:
   schedule:
     - cron: "41 11 * * *"  # in UTC, and off the hour, when GitHub is busiest and may drop a run

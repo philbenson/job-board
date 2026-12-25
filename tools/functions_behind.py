@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep one issue open while the scheduled functions on AWS run older code than main.
+"""Keep one issue open while a change to the scheduled functions waits to be deployed.
 
 The web service deploys each change to main by itself, and the functions only when a
 person runs their workflow, so the two can follow different rules for as long as that
@@ -117,7 +117,8 @@ gh workflow run {DEPLOYMENT_FILE} --ref main
 ```
 
 Before you do, read *Deploying a change* in `infra/README.md`: the web service has to have the \
-change first. This issue closes by itself once a daily look finds no difference.
+change first. This issue closes by itself. The workflow **functions behind** compares the functions with \
+`main` once a day, and closes it when no change has been waiting for more than a day.
 """
 
 
@@ -133,20 +134,24 @@ def look(repository: Path, now: float) -> str:
     compared = (f"{deployed}..HEAD", "--", *MADE_OF, *LEFT_OUT)
     listing = _git(repository, "diff", "--name-only", "--no-renames", "-z", *compared)
     files = listing.split("\0")[:-1]
+    found = "Nothing that the functions are made of differs from main."
+    late = False
+    if files:
+        # Only merges into main are read, so a branch's own older commits do not count.
+        times = _git(repository, "log", "--first-parent", "--format=%ct", *compared)
+        late = now - min(map(int, times.split())) > WAIT_SECONDS
+        age = "more" if late else "less"
+        found = f"Files that differ from main: {len(files)}, the oldest change {age} than a day old."
+
     ours = _our_open_issues()
-    if not files:
+    if not late:
+        # An issue left open here would keep the next one from being opened, and only a
+        # new one tells the owner anything.
         for number in ours:
             github("PATCH", f"issues/{number}", {"state": "closed"})
-        closed = "".join(f" Closed issue {number}." for number in ours)
-        return f"Nothing that the functions are made of differs from main.{closed}"
-
-    found = f"The functions are behind main; files that differ: {len(files)}"
-    # Only merges into main are read, so a branch's own older commits do not count.
-    times = _git(repository, "log", "--first-parent", "--format=%ct", *compared).split()
-    if now - min(map(int, times)) <= WAIT_SECONDS:
-        return f"{found}. The oldest change is less than a day old."
+        return found + "".join(f" Closed issue {number}." for number in ours)
     if ours:
-        return f"{found}. Issue {ours[0]} says so already."
+        return f"{found} Issue {ours[0]} says so already."
 
     counts = {place: sum(f"{file}/".startswith(f"{place}/") for file in files) for place in MADE_OF}
     body = _body(
@@ -155,7 +160,7 @@ def look(repository: Path, now: float) -> str:
         counts={place: count for place, count in counts.items() if count},
     )
     issue = github("POST", "issues", {"title": TITLE, "body": body})
-    return f"{found}. Opened issue {issue['number']}."
+    return f"{found} Opened issue {issue['number']}."
 
 
 def main() -> int:
