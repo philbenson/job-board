@@ -16,11 +16,12 @@ const DIRECTION_CONTROL = /^[\u202A-\u202E\u2066-\u2069]$/u
 const BLACK_FLAG = '\u{1F3F4}'
 const REGION_IN_TAGS = /^[\u{E0020}-\u{E007E}]+\u{E007F}/u
 
-// A character that shows something alone: none of the white space, formats and
-// marks, nor of the rest that Unicode has a program ignore, some of which it calls
-// a letter, nor the blank braille pattern. The backend's test is its own, over the
-// list in its `unseen_characters.py`.
-const SHOWS_SOMETHING = /[^\s\p{Cf}\p{Mn}\p{Me}\p{Default_Ignorable_Code_Point}\u2800]/u
+// A character that is not drawn as nothing: none of the white space, of the
+// characters that Unicode has a program ignore, some of which it calls a letter, nor
+// the blank braille pattern. The backend refuses marks alone too, which the page
+// sends on: a browser may know a mark that the backend's Unicode does not have yet,
+// and takes.
+const SHOWS_SOMETHING = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u
 
 function trimsAway(character: string): boolean {
   return (
@@ -33,7 +34,7 @@ function trimsAway(character: string): boolean {
  * The text as the backend stores it: trimmed of whitespace and invisible
  * format characters at both ends, but with a flag spelled in tags whole, then
  * composed (NFC), so a letter and its accent count as one character. Empty for
- * one that shows nothing, which the backend refuses as blank.
+ * one drawn as nothing, which the backend refuses as blank.
  */
 export function composed(text: string): string {
   if (!SHOWS_SOMETHING.test(text)) {
