@@ -17,7 +17,6 @@ from job_board.profile_sections import (
     Gaps,
     Office,
     OwnRules,
-    Pace,
     Places,
     Skill,
     Skills,
@@ -161,12 +160,6 @@ ANSWERS = (
         gives=("companies.watch", "companies.applied"),
     ),
     Answer(
-        topic="pace",
-        about="how many leads a day they would like, and from what score they would like a brief",
-        says="Show me 3 a day. And no written briefs at all, please; I'll read the posting.",
-        gives=("pace.leads_per_day", "pace.brief_from_score"),
-    ),
-    Answer(
         topic="own rules",
         about="rules of their own for close calls, or anything no other section covers",
         says="Just one rule: nothing with overnight shifts.",
@@ -217,7 +210,6 @@ EXPECTED = Profile(
             Application(company="Bellwether Cold Storage", title="Facilities Manager"),
         ],
     ),
-    pace=Pace(leads_per_day=3, brief_from_score=None),
     own_rules=OwnRules(rules=["Nothing with overnight shifts"]),
 )
 

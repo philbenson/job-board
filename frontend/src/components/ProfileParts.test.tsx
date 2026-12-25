@@ -240,37 +240,6 @@ describe('the profile parts', () => {
       ])
     })
 
-    it('pace, no briefs sent as none', async () => {
-      const sent = await sentBy(
-        '/profile/pace',
-        async () => {
-          await type('Pace', 'Leads a day', '12')
-          expect(
-            part('Pace').getByRole('combobox', { name: 'Write a brief for postings scored at least' }),
-          ).toHaveValue('')
-        },
-        'Pace',
-      )
-
-      expect(sent).toEqual([{ leads_per_day: 12, brief_from_score: null }])
-    })
-
-    it('pace, with a score for briefs', async () => {
-      const sent = await sentBy(
-        '/profile/pace',
-        async () => {
-          await type('Pace', 'Leads a day', '5')
-          await user.selectOptions(
-            part('Pace').getByRole('combobox', { name: 'Write a brief for postings scored at least' }),
-            '4',
-          )
-        },
-        'Pace',
-      )
-
-      expect(sent).toEqual([{ leads_per_day: 5, brief_from_score: 4 }])
-    })
-
     it('your own rules', async () => {
       const sent = await sentBy(
         '/profile/own-rules',
@@ -415,36 +384,6 @@ describe('the profile parts', () => {
     })
   })
 
-  it('says above the two fields of the pace that neither is used yet', async () => {
-    stubProfileService(profileWith([]))
-    render(<ProfilePanel />)
-    await loaded()
-
-    const said = part('Pace').getByText(
-      'Neither of these is used yet: every lead is listed, and a brief is written when you ask for one under a lead.',
-    )
-    const leads = part('Pace').getByRole('textbox', { name: 'Leads a day' })
-    expect(said.compareDocumentPosition(leads)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-  })
-
-  it('holds a pace save whose leads a day is blank, not whole or out of range, saying what it can be', async () => {
-    const fetchMock = stubProfileService(profileWith([]))
-    render(<ProfilePanel />)
-    await loaded()
-    const [notice] = part('Pace').getAllByRole('status')
-
-    await save('Pace')
-    expect(notice).toHaveTextContent(/^Leads a day must be a whole number from 1 to 50$/)
-    for (const typed of ['ten', '0', '51', '99999999999999999']) {
-      await user.clear(part('Pace').getByRole('textbox', { name: 'Leads a day' }))
-      await type('Pace', 'Leads a day', typed)
-      await save('Pace')
-      expect(notice, typed).toHaveTextContent(/^Leads a day must be a whole number from 1 to 50$/)
-    }
-
-    expect(sentTo(fetchMock, '/profile/pace')).toEqual([])
-  })
-
   it('refuses a job applied to twice, by company and title together', async () => {
     stubProfileService(profileWith([]))
     render(<ProfilePanel />)
@@ -481,8 +420,6 @@ describe('the profile parts', () => {
     expect(part('Deal-breakers').getByRole('checkbox', { name: 'No recruiting agencies' })).toBeChecked()
     expect(shownIn('Companies', 'Companies you watch')).toEqual(['Example Corp'])
     expect(shownIn('Companies', 'Your applications')).toEqual(['Data Analyst at Example Corp'])
-    expect(part('Pace').getByRole('textbox', { name: 'Leads a day' })).toHaveValue('10')
-    expect(part('Pace').getByRole('combobox', { name: 'Write a brief for postings scored at least' })).toHaveValue('4')
     expect(shownIn('Your own rules', 'Your rules')).toEqual(['No on-call rota'])
     expect(screen.queryByText('Not answered yet.')).not.toBeInTheDocument()
   })
@@ -790,18 +727,6 @@ describe('the profile parts, past the first visit', () => {
       shows: () => {
         expect(shownIn('Companies', 'Companies you watch')).toEqual(['Example Corp'])
         expect(shownIn('Companies', 'Your applications')).toEqual(['Senior Data Analyst at Example Corp'])
-      },
-    },
-    {
-      heading: 'Pace',
-      route: '/profile/pace',
-      edit: async () => {
-        await type('Pace', 'Leads a day', '12')
-      },
-      answered: { pace: { leads_per_day: 10, brief_from_score: 3 } },
-      shows: () => {
-        expect(part('Pace').getByRole('textbox', { name: 'Leads a day' })).toHaveValue('10')
-        expect(part('Pace').getByRole('combobox', { name: 'Write a brief for postings scored at least' })).toHaveValue('3')
       },
     },
     {
@@ -1128,7 +1053,6 @@ describe('the profile parts, past the first visit', () => {
       'Save gaps and trade-offs',
       'Save deal-breakers',
       'Save companies',
-      'Save pace',
       'Save your own rules',
     ]
     const adds = [

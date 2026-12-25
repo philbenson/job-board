@@ -15,7 +15,6 @@ from job_board.profile_sections import (
     Gaps,
     Office,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skill,
@@ -41,7 +40,6 @@ COMPANIES = {
     "watch": ["Example Company"],
     "applied": [{"company": "Example Company", "title": "Designer"}],
 }
-PACE = {"leads_per_day": 10, "brief_from_score": 4}
 OWN_RULES = {"rules": ["No roles that need a car"]}
 COMPANY_SIZES = [
     "1-10",
@@ -418,16 +416,12 @@ def test_each_list_past_ten_times_its_cap_is_refused_before_any_item_is_checked(
             0,
             60,
         ),
-        (Pace, lambda leads: {**PACE, "leads_per_day": leads}, ("leads_per_day",), 1, 50),
-        (Pace, lambda score: {**PACE, "brief_from_score": score}, ("brief_from_score",), 1, 5),
     ],
     ids=[
         "days in the office",
         "pay floor",
         "pay ask",
         "years of a skill",
-        "leads a day",
-        "lowest score for a brief",
     ],
 )
 def test_each_number_takes_its_range_and_refuses_past_either_end(
@@ -495,11 +489,6 @@ def test_companies_applied_to_are_the_same_job_only_when_company_and_title_both_
     assert saved(Companies, {**COMPANIES, "applied": applied})["applied"] == applied[:2]
 
 
-def test_pace_takes_no_lowest_score_as_never_writing_a_brief() -> None:
-    assert saved(Pace, {**PACE, "brief_from_score": None})["brief_from_score"] is None
-    assert refusal(Pace, {"leads_per_day": 10})["type"] == "missing"
-
-
 @pytest.mark.parametrize(
     "model",
     [
@@ -514,7 +503,6 @@ def test_pace_takes_no_lowest_score_as_never_writing_a_brief() -> None:
         DealBreakers,
         Application,
         Companies,
-        Pace,
         OwnRules,
         Profile,
     ],

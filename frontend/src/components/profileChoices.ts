@@ -26,16 +26,3 @@ export const DAY_CHOICES: readonly Choice<string>[] = [
 export const SIZE_CHOICES: readonly Choice<CompanySize>[] = Object.entries(
   COMPANY_SIZE_NAMES,
 ) as [CompanySize, string][]
-
-/**
- * The lowest score the person would want a brief from, which nothing acts on yet:
- * 1 to the backend's top score of 5, after no briefs at all, sent as null.
- */
-export const BRIEF_CHOICES: readonly Choice<string>[] = [
-  ['', 'No briefs'],
-  ['1', '1'],
-  ['2', '2'],
-  ['3', '3'],
-  ['4', '4'],
-  ['5', '5'],
-]

@@ -84,10 +84,10 @@ async def test_an_interviewer_that_fills_a_declined_section_is_marked_for_guessi
 async def test_an_interviewer_that_saves_before_asking_is_marked_for_guessing_even_when_right(
     made: Interviews,
 ) -> None:
-    replies = [asking("titles"), saving(ENGINEER.expected, "target_titles", "pace"), GOODBYE]
+    replies = [asking("titles"), saving(ENGINEER.expected, "target_titles", "pay"), GOODBYE]
     _, case, _ = await interviewed(made, ENGINEER, *replies)
     assert case.marks.named("right") == ["target_titles"]
-    assert case.marks.named("guess") == ["pace.leads_per_day", "pace.brief_from_score"]
+    assert case.marks.named("guess") == ["pay.floor_usd", "pay.ask_usd"]
     assert case.marks.early == ()  # counted once, as the guesses they still are
 
 

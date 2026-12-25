@@ -481,11 +481,10 @@ describe('ProfilePanel, as parts', () => {
       'Gaps and trade-offs',
       'Deal-breakers',
       'Companies',
-      'Pace',
       'Your own rules',
     ])
     expect(
-      screen.getByText('Scoring reads every section except pace.'),
+      screen.getByText('Scoring reads every section.'),
     ).toBeInTheDocument()
   })
 
@@ -598,7 +597,6 @@ describe('ProfilePanel, as parts', () => {
       'Gaps and trade-offs',
       'Deal-breakers',
       'Companies',
-      'Pace',
       'Your own rules',
     ]) {
       const region = screen.getByRole('region', { name: heading })
@@ -718,7 +716,6 @@ describe('ProfilePanel, after a save made elsewhere', () => {
     { heading: 'Gaps and trade-offs', section: 'gaps', shows: () => expect(listed('Gaps and trade-offs', 'Gaps you would apply with')).toEqual(['No degree']) },
     { heading: 'Deal-breakers', section: 'deal_breakers', shows: () => expect(listed('Deal-breakers', 'Industries you will not work in')).toEqual(['Gambling']) },
     { heading: 'Companies', section: 'companies', shows: () => expect(listed('Companies', 'Companies you watch')).toEqual(['Example Corp']) },
-    { heading: 'Pace', section: 'pace', shows: () => expect(part('Pace').getByRole('textbox', { name: 'Leads a day' })).toHaveValue('10') },
     { heading: 'Your own rules', section: 'own_rules', shows: () => expect(listed('Your own rules', 'Your rules')).toEqual(['No on-call rota']) },
   ]
 

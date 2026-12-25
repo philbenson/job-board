@@ -21,7 +21,7 @@ from job_board.providers.anthropic import ANTHROPIC, ANTHROPIC_API, CUT_OFF
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 # A conversation as the graph keeps it: the opener, a question, the service's
 # notice and the answer that follows it.
 CONVERSATION: list[BaseMessage] = [
@@ -54,7 +54,7 @@ async def test_one_request_carries_the_settings_the_tools_the_cached_system_bloc
     assert body["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert body["output_config"] == {"effort": "medium"}
     assert body["tools"] == list(TOOLS)
-    assert len(body["tools"]) == 11
+    assert len(body["tools"]) == 10
     [system] = body["system"]
     assert system["cache_control"] == {"type": "ephemeral"}
     assert RESUME in system["text"]
@@ -72,13 +72,13 @@ async def test_a_failed_request_is_sent_once() -> None:
 
 
 async def test_a_tool_use_reply_comes_back_as_a_tool_call() -> None:
-    with canned_anthropic(tool_use("save_pace", PACE)) as server:
+    with canned_anthropic(tool_use("save_gaps", GAPS)) as server:
         async with anthropic_interviewer(fake_key(), base_url=server.url) as model:
             reply = await model.bind_tools(TOOLS).ainvoke([system_message(RESUME), *CONVERSATION])
 
     assert isinstance(reply, AIMessage)
     assert reply.tool_calls == [
-        {"name": "save_pace", "args": PACE, "id": CALL_ID, "type": "tool_call"}
+        {"name": "save_gaps", "args": GAPS, "id": CALL_ID, "type": "tool_call"}
     ]
 
 

@@ -77,7 +77,7 @@ THIS_COMPUTER = {
     "x-stainless-runtime",
     "x-stainless-runtime-version",
 }
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 
 each_provider = pytest.mark.parametrize(
     "canned", EVERY, ids=[canned.provider.code for canned in EVERY]
@@ -149,7 +149,7 @@ async def interviewed(
         service.app.dependency_overrides[interview_model_factory] = lambda: factory
         assert (await start(service, who)).status_code == 202
         await service.settled()
-        assert (await answer(service, who, "Ten leads a day.")).status_code == 202
+        assert (await answer(service, who, "Without Kubernetes.")).status_code == 202
         await service.settled()
     return server
 
@@ -166,8 +166,8 @@ async def test_the_interview(module_database_url: str, canned: Canned) -> None:
                 service,
                 who,
                 provider,
-                canned.said("How many leads a day?"),
-                canned.calling("save_pace", PACE),
+                canned.said("What would you apply without?"),
+                canned.calling("save_gaps", GAPS),
                 canned.said("Saved. Where will you work?"),
             )
         assert len(server.received) == 3

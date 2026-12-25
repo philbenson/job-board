@@ -97,12 +97,6 @@ SECTIONS = {
             ],
         },
     ),
-    "pace": Section(
-        "/profile/pace",
-        "pace",
-        {"leads_per_day": 12, "brief_from_score": None},
-        {"leads_per_day": 12, "brief_from_score": None},
-    ),
     "own rules": Section(
         "/profile/own-rules",
         "own_rules",
@@ -156,22 +150,25 @@ async def test_saves_each_section_as_its_rules_leave_it_and_reads_it_back(
 
 
 @pytest.mark.parametrize("section", SECTIONS.values(), ids=SECTIONS.keys())
-async def test_saving_a_section_leaves_every_other_section_and_an_unknown_key_untouched(
+async def test_a_document_with_keys_this_code_does_not_know_reads_and_a_save_leaves_them_be(
     someone: Someone, migrated_database_url: str, section: Section
 ) -> None:
     others = {other.key: other.answer for other in SECTIONS.values() if other != section}
-    before = {"target_titles": ["Designer"], **others, "later": {"anything": [1, 2]}}
+    before = {
+        "target_titles": ["Designer"],
+        **others,
+        "later": {"anything": [1, 2]},  # a section of newer code
+        "pace": {"leads_per_day": 10, "brief_from_score": 4},  # one of older code, since taken out
+    }
     async with client_for(migrated_database_url) as client:
         await client.get("/me", headers=someone.headers)  # adds the person's row
         store(someone, before)
+        read = await client.get("/profile", headers=someone.headers)
         saved = await client.put(section.path, json=section.sent, headers=someone.headers)
 
-    assert saved.json() == {
-        **NEW_PROFILE,
-        "target_titles": ["Designer"],
-        **others,
-        section.key: section.answer,
-    }
+    known = {**NEW_PROFILE, "target_titles": ["Designer"], **others}
+    assert read.json() == known
+    assert saved.json() == {**known, section.key: section.answer}
     assert [row.document for row in someone.stored()] == [{**before, section.key: section.answer}]
 
 
@@ -206,7 +203,7 @@ async def test_a_save_beside_a_stored_section_todays_rules_refuse_fails_and_stor
 ) -> None:
     # Written under a looser rule, say, before a limit was tightened without
     # migrating the stored documents.
-    before = {"pace": {"leads_per_day": 0, "brief_from_score": None}}
+    before = {"skills": {"skills": [{"name": "Python", "years": 61}]}}
     async with client_for(migrated_database_url, raise_app_exceptions=False) as client:
         await client.get("/me", headers=someone.headers)
         store(someone, before)
@@ -308,10 +305,10 @@ def section_body(name: str, **changes: Any) -> dict[str, Any]:
             "A job title cannot be blank",
         ),
         (
-            "/profile/pace",
-            {"leads_per_day": 51, "brief_from_score": 3},
-            ["body", "leads_per_day"],
-            "Input should be less than or equal to 50",
+            "/profile/pay",
+            {"floor_usd": 150_000, "ask_usd": 10_000_001},
+            ["body", "ask_usd"],
+            "Input should be less than or equal to 10000000",
         ),
         (
             "/profile/own-rules",
@@ -331,7 +328,7 @@ def section_body(name: str, **changes: Any) -> dict[str, Any]:
         "a blank trade-off",
         "too many industries",
         "a blank job title applied for",
-        "too many leads a day",
+        "an ask past the highest there can be",
         "a rule too long",
     ],
 )
@@ -416,12 +413,6 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
             ["body", "no_agencies"],
             "bool_type",
         ),
-        (
-            "/profile/pace",
-            {"leads_per_day": 12, "brief_from_score": "3"},
-            ["body", "brief_from_score"],
-            "int_type",
-        ),
     ],
     ids=[
         "a number as text",
@@ -437,7 +428,6 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
         "a size that is not a choice",
         "a number for a choice",
         "a number as a boolean",
-        "a number as text where null is allowed",
     ],
 )
 async def test_refuses_a_value_of_another_type_without_converting_it(

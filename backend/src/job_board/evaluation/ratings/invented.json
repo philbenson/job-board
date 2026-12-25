@@ -85,10 +85,6 @@
         }
       ]
     },
-    "pace": {
-      "leads_per_day": 5,
-      "brief_from_score": 4
-    },
     "own_rules": {
       "rules": [
         "Skip any posting that asks for a take-home assignment",

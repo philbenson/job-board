@@ -1,4 +1,4 @@
-"""The person's profile as the model reads it: every saved section but pace, in order."""
+"""The person's profile as the model reads it: every saved section, in order."""
 
 from typing import Any
 
@@ -43,7 +43,6 @@ FULL: dict[str, Any] = {
         "watch": ["Example Labs"],
         "applied": [{"company": "Example Co", "title": "Staff Engineer"}],
     },
-    "pace": {"leads_per_day": 10, "brief_from_score": 4},
     "own_rules": {"rules": ["No on-call rotation more often than one week in six."]},
 }
 
@@ -134,8 +133,9 @@ def test_leaves_out_a_section_nobody_has_saved(section: str, heading: str) -> No
     assert rendered(unsaved) == "\n\n".join(kept)
 
 
-def test_gives_only_the_titles_when_only_the_titles_and_pace_are_saved() -> None:
-    assert rendered({"target_titles": TITLES, "pace": FULL["pace"]}) == TITLES_TEXT
+def test_says_nothing_of_a_stored_section_the_profile_no_longer_has() -> None:
+    pace = {"leads_per_day": 10, "brief_from_score": 4}
+    assert rendered({"target_titles": TITLES, "pace": pace}) == TITLES_TEXT
 
 
 def test_leaves_out_a_section_left_with_nothing_to_say() -> None:

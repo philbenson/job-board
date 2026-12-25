@@ -1,10 +1,8 @@
 """The person's profile as the model reads it: a heading per section, a fact per line.
 
-Invariant: the model reads every saved section but pace, and nothing
-unanswered. Pace says how many leads they would like, not whether a posting
-fits, so it is never read. A section nobody has saved is left out, as is an
-empty list and a section left with nothing to say, so no empty answer reads as
-a rule.
+Invariant: the model reads every saved section, and nothing unanswered. A
+section nobody has saved is left out, as is an empty list and a section left
+with nothing to say, so no empty answer reads as a rule.
 
 Saved text holds no control character, but a Unicode line or paragraph
 separator passes; every item is put on one line, so a person's text cannot

@@ -600,26 +600,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/profile/pace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save Pace
-         * @description Replaces the signed-in person's pace and answers the profile as stored.
-         */
-        put: operations["save_pace_profile_pace_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/profile/own-rules": {
         parameters: {
             query?: never;
@@ -1637,22 +1617,6 @@ export interface components {
             rules: string[];
         };
         /**
-         * Pace
-         * @description How many leads a person would like a day, and from what score a brief: kept, not used yet.
-         */
-        Pace: {
-            /**
-             * Leads Per Day
-             * @description How many leads they would like a day, from 1 to 50. Kept, and not used yet: every lead is listed, whatever is saved here.
-             */
-            leads_per_day: number;
-            /**
-             * Brief From Score
-             * @description The lowest score, from 1 to 5, they would like a written brief from; null for no briefs. Kept, and not used yet: a brief is written only when they ask for one under a lead, whatever is saved here.
-             */
-            brief_from_score: number | null;
-        };
-        /**
          * Passed
          * @description The body that passes on a lead, with why if they care to say.
          */
@@ -1763,8 +1727,6 @@ export interface components {
             deal_breakers: components["schemas"]["DealBreakers"] | null;
             /** @description Null until the person saves this section. */
             companies: components["schemas"]["Companies"] | null;
-            /** @description Null until the person saves this section. */
-            pace: components["schemas"]["Pace"] | null;
             /** @description Null until the person saves this section. */
             own_rules: components["schemas"]["OwnRules"] | null;
         };
@@ -1937,7 +1899,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "target_titles" | "title_range" | "places" | "pay" | "skills" | "gaps" | "deal_breakers" | "companies" | "pace" | "own_rules";
+            section: "target_titles" | "title_range" | "places" | "pay" | "skills" | "gaps" | "deal_breakers" | "companies" | "own_rules";
         };
         /** SavedModelKey */
         SavedModelKey: {
@@ -4139,57 +4101,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Companies"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Profile"];
-                };
-            };
-            /** @description No valid session token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
-                };
-            };
-            /** @description The person's data was deleted while this was on its way */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_pace_profile_pace_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Pace"];
             };
         };
         responses: {

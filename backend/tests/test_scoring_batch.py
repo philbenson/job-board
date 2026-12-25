@@ -78,7 +78,6 @@ WHOLE_PROFILE = {
     },
     "pay": {"floor_usd": 150000, "ask_usd": 180000},
     "deal_breakers": {"industries": ["Gambling"], "company_sizes": [], "no_agencies": True},
-    "pace": {"leads_per_day": 10, "brief_from_score": None},
     "own_rules": {"rules": [RULE]},
 }
 START = datetime(2026, 9, 1, tzinfo=UTC)

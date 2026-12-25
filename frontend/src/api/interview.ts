@@ -103,7 +103,6 @@ const SECTIONS: Record<SavedSection, true> = {
   gaps: true,
   deal_breakers: true,
   companies: true,
-  pace: true,
   own_rules: true,
 }
 

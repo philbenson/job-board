@@ -7,7 +7,6 @@ import { DealBreakersPart } from './DealBreakersPart.tsx'
 import { GapsPart } from './GapsPart.tsx'
 import { NearbyTitlesPart } from './NearbyTitlesPart.tsx'
 import { OwnRulesPart } from './OwnRulesPart.tsx'
-import { PacePart } from './PacePart.tsx'
 import { PayPart } from './PayPart.tsx'
 import { PlacesPart } from './PlacesPart.tsx'
 import { SkillsPart } from './SkillsPart.tsx'
@@ -150,7 +149,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       {loading.kind === 'unavailable' && <p role="alert">Could not load your profile. Reload the page to try again.</p>}
       {loading.kind === 'loaded' && (
         <>
-          <p>Scoring reads every section except pace.</p>
+          <p>Scoring reads every section.</p>
           <TargetTitlesPart stored={loading.profile.target_titles} reads={reads} />
           <NearbyTitlesPart stored={loading.profile.title_range} reads={reads} />
           <PlacesPart stored={loading.profile.places} reads={reads} />
@@ -159,7 +158,6 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
           <GapsPart stored={loading.profile.gaps} reads={reads} />
           <DealBreakersPart stored={loading.profile.deal_breakers} reads={reads} />
           <CompaniesPart stored={loading.profile.companies} reads={reads} />
-          <PacePart stored={loading.profile.pace} reads={reads} />
           <OwnRulesPart stored={loading.profile.own_rules} reads={reads} />
         </>
       )}

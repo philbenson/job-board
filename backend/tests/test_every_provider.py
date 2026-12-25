@@ -26,7 +26,7 @@ from job_board.scoring.model import Rating, rating_model
 
 PROFILE = "Wants work in Lisbon."
 POSTING = "A platform engineer in Porto."
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 WHOLE = json.dumps({"score": 4, "reason": "A close match."})
 HALF = '{"score": 4, "reason": "A close'
 
@@ -92,7 +92,7 @@ async def test_a_reply_that_is_no_rating_says_why(canned: Canned) -> None:
 async def test_a_reply_says_how_it_ended(canned: Canned) -> None:
     for reply, ending in (
         (canned.said("Where will you work?"), "whole"),
-        (canned.calling("save_pace", PACE), "whole"),
+        (canned.calling("save_gaps", GAPS), "whole"),
         (canned.cut_off("Where will"), "cut-off"),
         (canned.declined(), "declined"),
     ):
@@ -104,11 +104,11 @@ async def test_a_reply_says_how_it_ended(canned: Canned) -> None:
 
 @every_provider
 async def test_a_reply_that_calls_a_tool_gives_its_name_and_arguments(canned: Canned) -> None:
-    with canned_server(canned.calling("save_pace", PACE)) as server:
+    with canned_server(canned.calling("save_gaps", GAPS)) as server:
         async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
             answer = await canned.provider.with_tools(chat, TOOLS).ainvoke("Go on.")
     (call,) = answer.tool_calls
-    assert (call["name"], call["args"]) == ("save_pace", PACE)
+    assert (call["name"], call["args"]) == ("save_gaps", GAPS)
     assert call["id"]
 
 

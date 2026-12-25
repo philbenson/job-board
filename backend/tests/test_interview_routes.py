@@ -27,7 +27,7 @@ import httpx2
 import pytest
 from canned_anthropic import EMPTY_BALANCE, OWN_LIMIT, TIER_CAP, TIER_CAP_CODE
 from fastapi import FastAPI
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 from planted_questions import KEY_GOES
 from profile_requests import Someone, run
 from psycopg.errors import DeadlockDetected
@@ -73,8 +73,8 @@ SAVED_SENTINEL = "saved-sentinel-e86b"  # in the profile as the interviewer's to
 RESUME = f"Staff engineer at Example Co since 2019, writing Python and Go. {RESUME_SENTINEL}"
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"
 NEXT_QUESTION = "Saved. Where will you work?"
-ANSWER = "Staff or principal engineer, ten leads a day."
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+ANSWER = "Staff or principal engineer, and without Kubernetes."
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 SAVER_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 
 
@@ -420,8 +420,8 @@ async def test_an_answer_runs_on_and_the_entries_show_the_conversation_without_t
 ) -> None:
     await waiting_on_the_first_question(service, ready)
     service.script(
-        calling(("save_pace", {"leads_per_day": "ten", "brief_from_score": None})),  # refused
-        calling(("save_pace", PACE), text="Saving your pace."),
+        calling(("save_gaps", {"apply_with": "Kubernetes", "trade_offs": []})),  # refused
+        calling(("save_gaps", GAPS), text="Saving your gaps."),
         AIMessage(NEXT_QUESTION),
     )
     answered = await answer(service, ready, ANSWER)
@@ -434,20 +434,49 @@ async def test_an_answer_runs_on_and_the_entries_show_the_conversation_without_t
     assert interview["entries"] == [
         said("interviewer", FIRST_QUESTION),
         said("person", ANSWER),
-        said("interviewer", "Saving your pace."),
-        saved("pace"),
+        said("interviewer", "Saving your gaps."),
+        saved("gaps"),
         said("interviewer", NEXT_QUESTION),
     ]
     assert interview["model_calls"] == 4
     profile = await service.client.get("/profile", headers=ready.headers)
-    assert profile.json()["pace"] == PACE
+    assert profile.json()["gaps"] == GAPS
+
+
+async def test_an_interview_that_saved_a_section_no_longer_there_reads_without_it_and_goes_on(
+    service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def saved_as_it_was(call: ToolCall, *_: object) -> ToolMessage:
+        return ToolMessage(json.dumps(call["args"]), tool_call_id=call["id"], name=call["name"])
+
+    await waiting_on_the_first_question(service, ready)
+    pace = ("save_pace", {"leads_per_day": 10, "brief_from_score": None})
+    service.script(calling(pace, text="Saving that."), AIMessage(NEXT_QUESTION))
+    with monkeypatch.context() as before:
+        before.setattr(graph, "save", saved_as_it_was)
+        await answer(service, ready, ANSWER)
+        await service.settled()
+
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", NEXT_QUESTION)
+    assert interview["entries"] == [
+        said("interviewer", FIRST_QUESTION),
+        said("person", ANSWER),
+        said("interviewer", "Saving that."),
+        said("interviewer", NEXT_QUESTION),
+    ]
+
+    service.script(AIMessage("What pay are you after?"))
+    assert (await answer(service, ready, "In Lisbon.")).status_code == 202
+    await service.settled()
+    assert (await read(service, ready))["question"] == "What pay are you after?"
 
 
 async def test_a_question_asked_with_a_save_and_followed_by_nothing_is_shown_once(
     service: Service, ready: Someone
 ) -> None:
     await waiting_on_the_first_question(service, ready)
-    service.script(calling(("save_pace", PACE), text=NEXT_QUESTION), AIMessage(""))
+    service.script(calling(("save_gaps", GAPS), text=NEXT_QUESTION), AIMessage(""))
     await answer(service, ready, ANSWER)
     await service.settled()
 
@@ -457,7 +486,7 @@ async def test_a_question_asked_with_a_save_and_followed_by_nothing_is_shown_onc
         said("interviewer", FIRST_QUESTION),
         said("person", ANSWER),
         said("interviewer", NEXT_QUESTION),
-        saved("pace"),
+        saved("gaps"),
     ]
 
 
@@ -655,9 +684,9 @@ async def test_an_answer_with_no_interview_is_not_found(service: Service, ready:
 @pytest.mark.parametrize(
     ("sent", "stored"),
     [
-        ("Staff engineer.\nTen a day.\nRemote.", "Staff engineer.\nTen a day.\nRemote."),
-        ("Staff engineer.\r\nTen a day.\rRemote.", "Staff engineer.\nTen a day.\nRemote."),
-        ("Staff engineer,\tten a day.", "Staff engineer,\tten a day."),
+        ("Staff engineer.\nNo travel.\nRemote.", "Staff engineer.\nNo travel.\nRemote."),
+        ("Staff engineer.\r\nNo travel.\rRemote.", "Staff engineer.\nNo travel.\nRemote."),
+        ("Staff engineer,\tno travel.", "Staff engineer,\tno travel."),
         ("x" * 4000, "x" * 4000),
         # 4,001 characters sent, 4,000 once its line ending is one.
         ("x" * 2000 + "\r\n" + "x" * 1999, "x" * 2000 + "\n" + "x" * 1999),
@@ -698,7 +727,7 @@ async def test_an_answer_over_several_lines_still_cannot_open_or_close_a_block(
 
 @pytest.mark.parametrize(
     "text",
-    ["", "   ", " \r\n\t ", "x" * 4001, "Ten a day.\x00", "Ten‮ a day.", "Ten a day.\ud800"],
+    ["", "   ", " \r\n\t ", "x" * 4001, "No travel.\x00", "No‮ travel.", "No travel.\ud800"],
     ids=repr,
 )
 async def test_an_answer_breaking_the_text_rules_is_refused_quoting_nothing(
@@ -789,7 +818,7 @@ async def test_a_turn_whose_key_goes_as_the_model_answers_stops_and_a_retry_goes
     service: Service, ready: Someone, goes: str
 ) -> None:
     await waiting_on_the_first_question(service, ready)
-    held = Hold(calling(("save_pace", PACE)))
+    held = Hold(calling(("save_gaps", GAPS)))
     service.script(held, AIMessage(NEXT_QUESTION))
     await answer(service, ready, ANSWER)
     await held.reached.wait()
@@ -800,7 +829,7 @@ async def test_a_turn_whose_key_goes_as_the_model_answers_stops_and_a_retry_goes
     stopped = await read(service, ready)
     assert (stopped["status"], stopped["failure"]) == ("failed", "key-gone")
     # What the reply said was paid for, so what it saved is kept.
-    assert stopped["entries"][-1] == saved("pace")
+    assert stopped["entries"][-1] == saved("gaps")
     assert len(service.model.requests) == 2
 
     run(ready.database_url, KEY_GOES["removed"], person=ready.person_id())
@@ -1091,7 +1120,7 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
 # model calls, and before the tool's save. Nought is before the run does anything.
 # The first call can fail as well, after the first renewal, or answer after the
 # second with a reply that fails the run.
-SAVES_AND_ASKS = calling(("save_pace", PACE), text="Saved.")
+SAVES_AND_ASKS = calling(("save_gaps", GAPS), text="Saved.")
 
 
 @pytest.mark.parametrize(

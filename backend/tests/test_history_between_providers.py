@@ -23,7 +23,7 @@ from job_board.interview.tools import TOOLS
 from job_board.providers.history import noted
 
 FIRST, SECOND = "2026-12-01T09:00:00+00:00", "2026-12-02T09:00:00+00:00"
-PACE = {"leads_per_day": 10, "brief_from_score": None}
+GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 QUESTION = "Where will you work?"
 PLACE = "In Lisbon."
 OPENING = [opening_message("{}"), notice(LIMIT_REACHED), answer_message("Go on.", None)]
@@ -35,16 +35,19 @@ OF_THE_MAKER = {
 }
 
 
-async def replies_of(maker: Canned) -> list[AIMessage]:
+async def replies_of(
+    maker: Canned, tool: str = "save_gaps", arguments: dict[str, Any] = GAPS
+) -> list[AIMessage]:
     """One that calls a tool and one that asks a question, as they were read."""
-    with canned_server(maker.calling("save_pace", PACE), maker.said(QUESTION)) as server:
+    with canned_server(maker.calling(tool, arguments), maker.said(QUESTION)) as server:
         async with interview_model(maker.provider, "an invented key", base_url=server.url) as chat:
             return [await chat.ainvoke("Go on.") for _ in range(2)]
 
 
 def conversation(calling: AIMessage, asking: AIMessage, *, answered: bool) -> list[BaseMessage]:
     """Between two questions, or up to the result of the tool the last reply called."""
-    saved = ToolMessage("Saved.", tool_call_id=calling.tool_calls[0]["id"], name="save_pace")
+    (call,) = calling.tool_calls
+    saved = ToolMessage("Saved.", tool_call_id=call["id"], name=call["name"])
     if answered:
         return [*OPENING, calling, saved, asking, answer_message(PLACE, None)]
     return [*OPENING, asking, answer_message(PLACE, None), calling, saved]
@@ -79,11 +82,29 @@ async def test_another_providers_replies_go_as_their_words_and_tool_calls_alone(
     plain = conversation(plain_call, AIMessage(QUESTION), answered=answered)
     assert body == await sent(reader, plain, SECOND)
     said = json.dumps(body)
-    for words in (QUESTION, PLACE, LIMIT_REACHED, "Saved.", '"leads_per_day": 10'):
+    for words in (QUESTION, PLACE, LIMIT_REACHED, "Saved.", '"apply_with": ["Kubernetes"]'):
         assert words in said.replace('\\"', '"')
     for mark in OF_THE_MAKER[maker.provider.code]:
         assert mark not in said
     assert [calling, asking] == kept  # what is saved of the conversation stays as it was
+
+
+@pytest.mark.parametrize("answered", [True, False], ids=["between questions", "after a tool"])
+@pytest.mark.parametrize("reader", EVERY, ids=[f"to {one.provider.code}" for one in EVERY])
+@pytest.mark.parametrize("maker", EVERY, ids=[one.provider.code for one in EVERY])
+async def test_a_call_of_a_tool_no_longer_offered_goes_back_with_its_answer(
+    maker: Canned, reader: Canned, answered: bool
+) -> None:
+    """An interview may have saved a section that the profile has since lost."""
+    pace = {"leads_per_day": 10, "brief_from_score": None}
+    calling, asking = [noted(reply, FIRST) for reply in await replies_of(maker, "save_pace", pace)]
+
+    body = await sent(reader, conversation(calling, asking, answered=answered), FIRST)
+
+    assert "save_pace" not in json.dumps(body.pop("tools"))
+    said = json.dumps(body).replace('\\"', '"')
+    for words in ("save_pace", '"leads_per_day": 10', "Saved.", QUESTION):
+        assert words in said
 
 
 @pytest.mark.parametrize("canned", [OPENAIS, GOOGLES], ids=lambda canned: canned.provider.code)
@@ -115,8 +136,8 @@ async def test_anthropics_replies_go_back_whole_whichever_of_its_keys_made_them(
 
 async def test_a_call_whose_input_was_not_whole_is_left_out_of_what_goes_back() -> None:
     """It got no result, and OpenAI refuses a conversation that holds a call without one."""
-    unread = canned_openai.calling("save_pace", '{"leads_per_day": 1')
-    whole = canned_openai.calling("save_pace", json.dumps(PACE))
+    unread = canned_openai.calling("save_gaps", '{"apply_with": ["Kub')
+    whole = canned_openai.calling("save_gaps", json.dumps(GAPS))
     unread.body["output"][-1]["call_id"] = "call_unread"
     whole.body["output"].append(unread.body["output"][-1])
     with canned_server(whole) as server:

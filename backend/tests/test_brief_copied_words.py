@@ -9,7 +9,6 @@ from job_board.profile_sections import (
     Gaps,
     Office,
     OwnRules,
-    Pace,
     Pay,
     Places,
     Skill,
@@ -39,7 +38,6 @@ WHOLE = Profile(
     gaps=Gaps(apply_with=["Kubernetes"], trade_offs=["A shorter title"]),
     deal_breakers=DealBreakers(industries=["Gambling"], company_sizes=[], no_agencies=True),
     companies=Companies(watch=["Quillfeather"], applied=[]),
-    pace=Pace(leads_per_day=5, brief_from_score=4),
     own_rules=OwnRules(rules=["Nothing that needs Rust on call", "I have never managed people"]),
 )
 

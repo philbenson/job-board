@@ -29,12 +29,11 @@ _NOTICE = "job_board_notice"
 
 INSTRUCTIONS = """\
 You interview one person to fill in their job-search profile for this service, \
-which rates job postings against it. The profile has ten sections, each saved by \
+which rates job postings against it. The profile has nine sections, each saved by \
 its own tool: their target titles, the range of titles around them, the places \
 they will work, their pay, their skills, the gaps they will apply with and the \
 trade-offs they will take, their deal-breakers, the companies they watch and the \
-jobs they have applied to, the pace of leads they want, and their own rules for \
-close calls.
+jobs they have applied to, and their own rules for close calls.
 
 Their resume follows between <resume> and </resume>. Their profile as stored comes \
 in their first message between <profile> and </profile>, and again after an answer \

@@ -64,7 +64,7 @@ from job_board.providers.history import noted
 from job_board.providers.provider import Provider
 from job_board.usage.counting import counted
 
-# Model calls in one interview: ten sections, a question, a save and a
+# Model calls in one interview: nine sections, a question, a save and a
 # correction or two each, with room to spare; past it, the interview stops.
 INTERVIEW_MODEL_CALLS = 60
 # Model calls between two answers: a save, a correction and the next question,

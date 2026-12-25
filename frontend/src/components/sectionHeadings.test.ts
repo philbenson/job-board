@@ -6,7 +6,7 @@ describe('SECTION_HEADINGS', () => {
   it('heads every section the interviewer can save, each apart from the others', () => {
     const headings = SAVED_SECTIONS.map((section) => SECTION_HEADINGS[section])
 
-    expect(SAVED_SECTIONS).toHaveLength(10)
+    expect(SAVED_SECTIONS).toHaveLength(9)
     for (const heading of headings) {
       expect(heading).toMatch(/\S/)
     }
