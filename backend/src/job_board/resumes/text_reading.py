@@ -139,7 +139,9 @@ class ResumeTextReader:
 
         ``person`` is whose upload it is, of whom one upload may be read or
         waiting at once; None for a reading that is no one's upload. Raises
-        ``ReadingBusy``, logged with the bound that refused it, past the wait.
+        ``ReadingBusy``, logged with the bound that refused it: at once where
+        the person has one already or too many wait, or once the wait for a
+        turn is over.
         """
         if person is not None and person in self._people:
             raise _busy("that person's upload is already being read or waiting")

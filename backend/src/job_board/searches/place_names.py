@@ -400,7 +400,9 @@ COUNTRIES = (
     Country("NZ", "asia pacific", ("new zealand",), ("auckland", "wellington")),
 )
 
-# Second names of the cities above, and places beside one of them.
+# Second names of the cities of ``COUNTRIES``, and places beside one of them. A
+# second name of an American city goes among the names of its area in ``METROS``:
+# here it would not be read.
 OTHER_NAMES: Mapping[str, str] = {
     "munchen": "munich",
     "koln": "cologne",

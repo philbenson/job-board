@@ -339,7 +339,7 @@ OPENAI = Provider(
     usage_page=Page("Usage page", f"{PLATFORM_ADDRESS}/settings/organization/usage"),
     model=MODEL,
     model_name="GPT-6.2 Sol",
-    slowest_tokens_per_second=25,  # assumed: OpenAI publishes no speed
+    slowest_tokens_per_second=25,  # assumed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
@@ -355,7 +355,8 @@ OPENAI = Provider(
     prices=PRICES,
     prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
-    # "Approximately", says https://developers.openai.com/api/docs/concepts
+    # "Approximately", says https://developers.openai.com/api/docs/concepts, read on
+    # 2026-12-25
     characters_a_token=Decimal("4"),
     tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
     reads_an_opening_back=True,

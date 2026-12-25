@@ -1,4 +1,5 @@
-"""The settings under which neither the web service nor the scoring command runs.
+"""The settings under which the web service, the scoring command, the scheduled
+functions and the evaluation do not run.
 
 The rule: a setting is refused if, whatever the code passes, it could send a
 person's text or key elsewhere, add a credential or a header to a request, or
@@ -39,7 +40,9 @@ log = logging.getLogger(__name__)
 
 
 class RefusedEnvironment(RuntimeError):
-    """The web service will not start under these settings, named in ``names``."""
+    """Raised instead of starting under these settings, named in ``names``, by the web
+    service and the scheduled functions.
+    """
 
     def __init__(self, names: list[str]) -> None:
         super().__init__(f"refusing to start under {', '.join(names)}; see the log for why")

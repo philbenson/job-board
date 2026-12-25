@@ -7,8 +7,9 @@ unfinished.
 
 Invariant: an unfinished one is ended by its run, once. Whatever ends it first
 stays, and a run that finds it ended, or gone with its person, has nothing left to
-do. One older than any run can be is one whose process died: it reads as
-interrupted, blocks nothing, and is written so as the next is taken.
+do. One older than any run can be is one whose run is over and could not say so, as
+when its process died: it reads as interrupted, blocks nothing, and is written so
+as the next is taken.
 """
 
 from collections.abc import Sequence
@@ -63,7 +64,7 @@ class Kind:
         return self.table.person_id == person_id
 
     def died(self) -> ColumnElement[bool]:
-        """Whether a row was left unfinished by a run whose process died."""
+        """Whether a row was left unfinished by a run that is over, as one whose process died."""
         return left_by_a_dead_run(self.table, self.stale_after)
 
 
@@ -96,7 +97,8 @@ async def turn_to_ask(
     """The key to ask on, once the person may ask for one more; raises why they may not.
 
     Holds the person's row until the transaction ends, so the one asked for is
-    written in the same transaction. Whoever is refused leaves it unfinished.
+    written in the same transaction. A refusal is raised before anything is
+    committed, so it leaves nothing written.
     """
     await take_turn(session, person_id)
     key = await working_key(session, person_id)

@@ -1,9 +1,10 @@
-"""Who is scored, and which postings each person's next batch rates.
+"""Who is scored, and the open postings left to rate for each;
+``job_board.scoring.selection`` picks a batch from those.
 
-A person is scored when they have a key with no recorded failure and at
-least one target title. No profile, a profile without titles and an
-empty list of titles all mean no titles. A person scored is rated against their
-whole profile.
+A person is scored when they have a key of a provider known here, with no
+recorded failure, and at least one target title. No profile, a profile without
+titles and an empty list of titles all mean no titles. A person scored is rated
+against their whole profile.
 """
 
 import logging

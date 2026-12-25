@@ -1,12 +1,12 @@
 """``python -m job_board.scoring``: one batch for each person to be scored.
 
-Exits 0 when every batch finished, or had nothing it could do (another run held
-the person, they were at their daily limit, their data was deleted, or that one
-key was sealed under another service key); 1 when any batch stopped on a
-failure, or when no person's key was sealed under this service key, which is the
-operator's mistake rather than theirs; 2 when it refused to start. It needs only
-DATABASE_URL and MODEL_KEY_ENCRYPTION_KEY, read from the environment or a .env
-file in the working directory, and refuses to start under any setting that
+Exits 0 when every batch finished, or ended for want of anything it could do,
+which is no failure (``BatchResult`` in ``job_board.scoring.batch`` says which
+ends those are); 1 when any batch stopped on a failure, or when no person's key
+was sealed under this service key, which is the operator's mistake rather than
+theirs; 2 when it refused to start. It needs only DATABASE_URL and
+MODEL_KEY_ENCRYPTION_KEY, read from the environment or a .env file in the
+working directory, and refuses to start under any setting that
 ``environment_refusal`` names.
 """
 

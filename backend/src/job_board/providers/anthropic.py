@@ -38,7 +38,8 @@ from job_board.providers.provider import (
     Tool,
 )
 
-MODEL = "claude-opus-5-5"  # the model the app runs; a key that cannot use it is no use here
+# The one model asked for on a key of Anthropic's; a key that cannot use it is no use here.
+MODEL = "claude-opus-5-5"
 # Named here so that no environment variable can send people's keys anywhere else.
 ANTHROPIC_API = "https://api.anthropic.com"
 CONSOLE_ADDRESS = "https://platform.claude.com"
@@ -75,15 +76,17 @@ _CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_in
 
 # How the message of a 400 opens when the account's prepaid balance is empty, and
 # when a spending limit its owner set is reached, on the whole account or on the
-# key's workspace. Anthropic documents no code for any, so if the wording changes
-# they are read as a plain refusal again.
+# key's workspace. Anthropic's page on rate limits gives the words of the two
+# limits (read on 2026-12-25) and no page gives those of an empty balance. None
+# has a code, so if the wording changes they are read as a plain refusal again.
 _EMPTY_BALANCE = "Your credit balance is too low"
 _OWN_LIMIT_REACHED = (
     "You have reached your specified API usage limits",
     "You have reached your specified workspace API usage limits",
 )
 # The code of the 429 an account gets for the rest of the month once it has spent the
-# most its usage tier allows. Its type is that of a rate limit, which passes in a minute.
+# most its usage tier allows (read on 2026-12-25). Its type is that of a rate limit,
+# which passes in a minute.
 _TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
@@ -101,10 +104,11 @@ def _errors() -> tuple[type[Exception], ...]:
 def _only_this_key(key: str) -> Mapping[str, str]:
     """Headers that carry the person's key and no other credential.
 
-    The client's own headers win over those ``ANTHROPIC_CUSTOM_HEADERS`` adds, so
-    the key and the removal of ``X-Api-Key`` hold whatever the environment says.
-    They are set on the client rather than on the request: the client logs a
-    request's own headers at debug level, and the key must never reach a log.
+    The headers given to the client here win over those
+    ``ANTHROPIC_CUSTOM_HEADERS`` adds, so the key and the removal of
+    ``X-Api-Key`` hold whatever the environment says. They are set on the client
+    rather than on the request: the client logs a request's own headers at debug
+    level, and the key must never reach a log.
     """
     import anthropic
 
@@ -168,7 +172,7 @@ async def _close(chat: BaseChatModel) -> None:
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
-    """As structured output rather than a forced tool call, which the model does not support."""
+    """As structured output, since the model refuses a forced tool call (read on 2026-12-25)."""
     answering = chat.with_structured_output(form, method="json_schema", include_raw=True)
     return cast(Runnable[LanguageModelInput, dict[str, Any]], answering)
 
@@ -266,7 +270,7 @@ ANTHROPIC = Provider(
     usage_page=Page("Usage page", f"{CONSOLE_ADDRESS}/spending/api-usage"),
     model=MODEL,
     model_name="Claude Opus 5.5",
-    slowest_tokens_per_second=25,  # assumed: Anthropic publishes no speed
+    slowest_tokens_per_second=25,  # assumed
     load_client=_load_client,
     ask_whether_the_key_works=_ask_for_the_models_metadata,
     key_refusal=_key_refusal,
@@ -282,8 +286,9 @@ ANTHROPIC = Provider(
     prices=PRICES,
     prices_page=PRICES_PAGE,
     prices_read_on=PRICES_READ_ON,
-    # From https://platform.claude.com/docs/en/about-claude/glossary: about 3.5 on models
-    # before 4.7, and about 30 percent more tokens for the same text since.
+    # From https://platform.claude.com/docs/en/about-claude/glossary, read on 2026-12-25:
+    # about 3.5 on models before 4.7, and about 30 percent more tokens for the same text
+    # since.
     characters_a_token=Decimal("2.7"),
     tool_tokens=286,  # from the same page as the prices
     reads_an_opening_back=True,
@@ -293,7 +298,9 @@ ANTHROPIC = Provider(
     # installed; with an OpenTelemetry SDK added and their content mode set to "content",
     # they would carry the prompts, and that setting would belong here.
     refused_settings=(
-        # The client adds these headers to every request, over its own.
+        # The client adds these headers to every request, over its own. Only those
+        # given to it win, and only a key's check gives it the two that carry a
+        # credential (``_only_this_key``).
         RefusedSetting(
             "ANTHROPIC_CUSTOM_HEADERS",
             "adds headers to every request to Anthropic, which could "

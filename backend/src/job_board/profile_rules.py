@@ -1,4 +1,5 @@
-"""The rules every piece of text and every list in the profile keeps.
+"""The rules of every piece of text and every list in the profile, which other
+short text a person types, such as a search or a note, keeps as well.
 
 A text is trimmed of whitespace and invisible format characters at both ends,
 then normalised to NFC, and every rule measures that form: an accented letter

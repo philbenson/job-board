@@ -2,9 +2,8 @@
 
 Each provider is one module beside this one, which alone knows its client and
 gives one ``Provider``; ``named`` gives the provider for its code. The rest of
-the service holds a ``Provider`` and asks it. So a new provider is its module, a
-line in ``named``, its code below, and the check on ``model_keys.provider``,
-which needs a migration.
+the service holds a ``Provider`` and asks it. Every place a new one is written
+is in ``docs/changing-the-code.md``, *Adding a model provider*.
 
 Invariant: importing these modules loads no provider's client. Every process
 that names the providers imports them all, and most use one or none, while each
@@ -46,7 +45,7 @@ from pydantic import BaseModel
 
 from job_board.model_key.failure import KeyFailure
 
-# As the seal binds it and the table and the routes name it: never change one.
+# As the seal binds it and the table and the routes name it, so a code never changes.
 ProviderCode = Literal["anthropic", "openai", "google"]
 # How a reply ended: at the token limit, by the model declining to go on, or neither.
 Ending = Literal["whole", "cut-off", "declined"]
@@ -133,7 +132,8 @@ class Provider:
     # The one model asked for everything, which a key is checked against.
     model: str
     model_name: str  # as its own page calls it, for people
-    # In tokens a second, what it thinks included: a speed it is sure to beat.
+    # In tokens a second, what it thinks included: a speed it is taken to beat,
+    # assumed for each provider.
     slowest_tokens_per_second: int
 
     # Loads the client, once in a process. Whatever here needs it loads it as well,
@@ -209,5 +209,7 @@ class Provider:
             await self.close(chat)
 
     def longest_reply(self, max_tokens: int) -> float:
-        """The seconds within which a reply of all these tokens is sure to have arrived."""
+        """The seconds a reply of all these tokens is waited for, by the slowest speed
+        assumed of the model.
+        """
         return max_tokens / self.slowest_tokens_per_second + INPUT_READING_SECONDS

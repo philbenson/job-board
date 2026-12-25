@@ -1,11 +1,11 @@
 """What the page shows of an answer: the model's words, and the leads it names.
 
 Invariant: whatever a lead in an answer shows came from the database, and only a
-lead that a tool of the same run gave is shown. The model names one by a marker
-holding its id, ``[lead 123]``, and writes nothing else of it that is kept as a
-lead. A marker holding any other id is dropped with no trace of it, while words in
-brackets that hold no number name no lead and stay. An address the model writes
-stays words, which nothing makes a link of.
+lead that a tool of the same run gave, or the job the question is about, is shown.
+The model names one by a marker holding its id, ``[lead 123]``, and writes nothing
+else of it that is kept as a lead. A marker holding any other id is dropped with
+no trace of it, while words in brackets that hold no number name no lead and stay.
+An address the model writes stays words, which nothing makes a link of.
 
 Invariant: the parts are kept as the page shows them, so an answer reads the
 same after a posting changes or closes.
@@ -35,7 +35,9 @@ _MOST_DIGITS = 19  # as many as the largest id the database can hold
 
 
 class NamedLead(BaseModel):
-    """What an answer shows of a lead it names, as it was when the answer was written."""
+    """What the page shows of a lead that a question or its answer names: in an
+    answer, as it was when the answer was written.
+    """
 
     posting_id: int
     title: str

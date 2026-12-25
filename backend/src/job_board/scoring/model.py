@@ -41,12 +41,12 @@ MAX_FIT_FROM_SCORE = MAX_FIT // 2
 MAX_LINES = 5  # matches, and gaps: enough to judge a posting by without opening it
 MAX_LINE_LENGTH = 120  # a few words naming one fact
 MAX_OFFICE_DAYS = 5
-# A rating is a small judgement, paid for from the person's own key; raise it
-# only if a measured set of postings rates better at a higher one.
+# A rating is a small judgement, paid for from the person's own key, so a higher effort has to
+# be shown to rate a measured set of postings better.
 EFFORT: Effort = "low"
-# Thinking counts toward the limit on this model: this leaves room for short
-# thinking at that effort, and for the longest rating the rules below allow,
-# some 1,700 characters, and still bounds what a runaway reply costs.
+# What the model thinks counts toward the limit as well as what it writes. The limit leaves room
+# for short thinking at that effort, and for the longest rating the rules below allow, some
+# 1,700 characters, and still bounds what a runaway reply costs.
 MAX_TOKENS = 5120
 # A rating that runs past its timeout is passed over, or stops the person's
 # batch, and records nothing, so the same posting would be asked for, and paid
@@ -111,9 +111,9 @@ Dollars = Annotated[int, Field(ge=1, le=MAX_PAY_USD)]
 class Rating(BaseModel):
     """How well one posting fits the person's profile, and why."""
 
-    # The schema sent to the model carries the bounds only as descriptions, so
-    # the rules here are what hold a reply to them. Strict, so a score sent as
-    # text or as a fraction is no score.
+    # The rules here are what hold a reply to its bounds: the schema sent to the model gives
+    # most of them in the descriptions alone. Strict, so a score sent as text or as a fraction
+    # is no score.
     #
     # The score and the reason are the rating: a reply that breaks a rule of
     # either is no rating. Everything after them is a detail, and the person

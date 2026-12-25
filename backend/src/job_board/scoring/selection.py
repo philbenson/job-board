@@ -15,23 +15,25 @@ place in the batch like any other. Its twins on other boards are out of this
 batch, with no row and no count, and read its rating afterwards.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
-postings still to be rated, inside their search, that the checks drop today,
-one to a posting however many boards list its job. A posting they let back has
-no row and can be picked; one already scored is never dropped. An open posting
-with neither a score nor a row is outside the search, or waiting for a later
-batch, or its job is rated by a twin on another board, or it is an old copy on a
-board nobody reads any more (``job_board.duplicates`` has both).
+postings still to be rated, inside their search, that the checks drop, one to a
+posting however many boards list its job. A posting they let back has no row and
+can be picked; one already scored is never dropped. An open posting with neither
+a score nor a row is outside the search, or waiting for a later batch, or its
+job is marked by the person or rated by a twin on another board, or it is an old
+copy on a board nobody reads any more (``job_board.duplicates`` has the last
+three).
 
 Invariant: a job is picked once, by the first board whose posting is inside the
 search and kept by the checks. So both come before the choice of a board, never
 after.
 
-What it costs: every open title is read and judged on each run, so that the
-record is whole and a change to the rules shows on the next one. For 10,000
-open postings, none yet rated, that is under two megabytes read and 0.4 to 0.6
-seconds for each person, most of it the search's reading of titles and places.
-Measured on a laptop, with the planner's statistics gathered and without.
-Descriptions, the bulk of a posting, are read for the postings chosen alone.
+What it costs: every open title still to be rated is read on each run, and put
+to the search and then the checks, so that the record is whole and a change to
+the rules shows on the next one. For 10,000 open postings, none yet rated, that
+is under two megabytes read and 0.4 to 0.6 seconds for each person, most of it
+the search's reading of titles and places. Measured on a laptop, with the
+planner's statistics gathered and without. Descriptions, the bulk of a posting,
+are read for the postings chosen alone.
 """
 
 from collections import Counter

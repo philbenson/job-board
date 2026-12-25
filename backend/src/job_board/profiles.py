@@ -8,7 +8,7 @@ strict instead: a body with a key it does not name is refused.
 
 Invariant: a section nobody has saved reads as unanswered, null, never as an
 empty answer; a saved section is an answer even when its lists are empty. The
-target titles predate this and read as an empty list until saved.
+target titles are the exception: they read as an empty list until saved.
 
 Invariant: a write changes only its own section, and only in the signed-in
 person's row. It sets that one key inside the stored document in the database,
@@ -133,8 +133,9 @@ async def save_section(
         },
     ).returning(ProfileRow.document)
     document = await session.scalar(save)
-    # Read before committing: a stored section today's rules refuse fails the
-    # save here, and it is rolled back, so a failed answer means nothing changed.
+    # Read before committing: a stored section that its rules refuse fails the
+    # save here, and it is rolled back, so a failed answer means nothing
+    # changed.
     profile = stored_profile(document)
     await session.commit()
     return profile

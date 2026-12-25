@@ -1,10 +1,11 @@
 """Turns for judging a preview, one at a time.
 
-A preview judges every open title twice, in a thread that shares the
-interpreter with every other request, so a few at once slow the whole service
-and its health check with it. One is judged at a time, a few wait for a turn,
-each for a while, one person has one preview in it, and past any of these the
-preview is refused as busy.
+A preview puts every open title still to be rated to the person's search, and
+judges those inside it twice, in a thread that shares the interpreter with
+every other request, so a few at once slow the whole service and its health
+check with it. One is judged at a time, a few wait for a turn, each for a
+while, one person has one preview in it, and past any of these the preview is
+refused as busy.
 
 Nothing can stop a thread. A preview whose request is cancelled is still being
 judged, so its place is freed when the thread ends and not when the request does.
@@ -38,7 +39,8 @@ class PreviewTurns:
     """
 
     waiting_previews: int = 2
-    # A judging takes a second or two, and the page gives up on its answer after 15.
+    # A judging takes most of a second at 10,000 postings, and the page gives
+    # up on its answer after 15 seconds.
     turn_wait_seconds: float = 5
     _one_at_a_time: asyncio.Semaphore = field(
         default_factory=lambda: asyncio.Semaphore(1), init=False

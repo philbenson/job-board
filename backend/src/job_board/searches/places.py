@@ -67,8 +67,8 @@ from job_board.searches.place_names import METRO_STATES, NAMES, REGION_CODES, US
 type Meanings = tuple[Place, ...]
 
 # The rank reads every lead's place while a person waits for the page, in time
-# that grows with the text, and a board may send one of any length. Every US
-# state in full, on one line, is 551 characters.
+# that grows with the text, and a board may send one of any length. The names of all the
+# US states on one line come to about 540 characters.
 LONGEST_FOR_THE_RANK = 1_000
 
 

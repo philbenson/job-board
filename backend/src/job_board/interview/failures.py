@@ -1,6 +1,7 @@
 """Why a run that asks a model stopped short, as one list the tables and the answers share.
 
-Named for the interview, whose runs came first.
+Named for the interview, and used by every run of ``job_board.on_request`` as
+well.
 """
 
 from typing import Literal, get_args
@@ -20,8 +21,8 @@ InterviewFailure = Literal[
     "rate-limited",
     "server-error",
     "refused",
-    # The reply reached the token limit, the model declined to give one, or it
-    # held neither text nor a tool call.
+    # The reply reached the token limit, the model declined to give one, or
+    # nothing in it could be used.
     "cut-off",
     "declined",
     "empty-reply",
@@ -60,10 +61,12 @@ class ModelDeclined(Exception):
 
 
 class EmptyReply(Exception):
-    """The model's reply held neither text nor a tool call; nothing of it is kept.
+    """The model's reply came to nothing that can be used: no text and no tool
+    call, a set form that cannot be read, or one with nothing in it to show.
+    Nothing of it is kept.
 
-    Not raised for such a reply after tool calls whose reply asked a question:
-    the interview waits on that question instead.
+    Not raised by the interview for such a reply after tool calls whose reply
+    asked a question: it waits on that question instead.
     """
 
     code: InterviewFailure = "empty-reply"

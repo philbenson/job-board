@@ -1,9 +1,9 @@
 """Reading a failed request to a model, and recording what it says of the person's key.
 
-Shared by scoring and the interviewer, which both call the model on the
-person's own key. A reason names the failure's kind and never quotes the
-error's message, which may quote the request. What each error of a provider's
-says is read by its own module, in ``job_board.providers``.
+Shared by everything that asks a model on a person's own key, and by the
+evaluation. A reason names the failure's kind and never quotes the error's
+message, which may quote the request. What each error of a provider's says is
+read by its own module, in ``job_board.providers``.
 """
 
 from sqlalchemy import func, update

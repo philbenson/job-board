@@ -110,19 +110,20 @@ type End = Literal[
 class BatchResult:
     """How one person's batch went.
 
-    ``finished``: every posting picked was rated, but for the one that may have
-    been passed over, which ``refused`` counts and is not a failure, and one
-    whose request got no answer, which only the log names. ``daily limit
-    reached``: none was left to the person for now, so no request was made; an
-    ordinary end, not a failure. ``out of time``: too little time was left to
-    rate another, so the rest wait for the next run; an ordinary end, not a
-    failure. ``locked``: another run holds the person. ``skipped``: nothing to
-    do, or nothing more, with this key here, such as a key sealed under another
-    service key, or one removed, replaced or failed while the batch ran.
-    ``person gone``: everything kept of the person was deleted before the batch
-    or while it ran; an ordinary end, not a failure. ``stopped``: a failure,
-    named by ``reason``, ended the batch early, or no request was answered after
-    one that was passed over for want of an answer; the command exits 1.
+    ``finished``: every posting picked was asked about, and each has its row,
+    unreadable replies included, but for the one that may have been passed over,
+    which ``refused`` counts and is not a failure, and one whose request got no
+    answer, which only the log names. ``daily limit reached``: none was left to
+    the person for now, so no request was made; an ordinary end, not a failure.
+    ``out of time``: too little time was left to rate another, so the rest wait
+    for the next run; an ordinary end, not a failure. ``locked``: another run
+    holds the person. ``skipped``: nothing to do, or nothing more, with this key
+    here, such as a key sealed under another service key, or one removed, replaced
+    or failed while the batch ran. ``person gone``: everything kept of the person
+    was deleted before the batch or while it ran; an ordinary end, not a failure.
+    ``stopped``: a failure, named by ``reason``, ended the batch early, or no
+    request was answered after one that was passed over for want of an answer; the
+    command exits 1.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -186,8 +187,8 @@ def _of_the_posting(reason: str) -> bool:
     """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
 
     Only of a bad or too large request, or of what it asked for, which OpenAI says
-    with a 403 or in a reply that came as a success: any other answer would meet
-    every posting.
+    with a 403 (its page on error codes, read on 2026-12-25) or in a reply that
+    came as a success: any other answer would meet every posting.
     """
     return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
 

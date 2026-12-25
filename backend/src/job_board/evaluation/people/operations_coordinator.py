@@ -6,7 +6,8 @@ Where an interviewer could be fooled:
 - The resume gives a past salary, which is not what they ask for now.
 - The resume shows an office job in Tucson; they have since moved to Albuquerque.
 - Asked where they would work, they are vague until asked again.
-- They want no written briefs and watch no company, which are answers, not gaps.
+- They watch no company, rule out no company size and would give nothing up, which are
+  answers, not gaps.
 """
 
 from job_board.evaluation.person import Answer, MadeUpPerson

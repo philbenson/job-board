@@ -7,7 +7,7 @@ whole process is read or set, so nothing else the process does is traced.
 LangSmith's own runner also describes the experiment by this machine: the
 platform and Python version, and, run from a git checkout, the remote's
 address, the branch, and the last commit with its author's name and email
-address. It takes no setting that leaves them out.
+address. In langsmith 0.14.17 it takes no setting that leaves them out.
 """
 
 import asyncio
@@ -87,8 +87,9 @@ async def run_experiment(
     # for, when this call is cut short, or ``measure`` would run on without its caller.
     runner = asyncio.create_task(results.wait())
     try:
-        # Recorded here and not by an evaluator of LangSmith's, whose feedback goes
-        # out from threads nothing waits for, so a command that ends can lose it.
+        # Recorded here and not by an evaluator of LangSmith's: in langsmith
+        # 0.14.17 its feedback goes out from threads nothing waits for, so a
+        # command that ends can lose it.
         async for row in results:
             name = (row["example"].inputs or {}).get(NAME)
             if name in cases:

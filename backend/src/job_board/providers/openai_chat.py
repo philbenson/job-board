@@ -1,8 +1,8 @@
 """LangChain's OpenAI as this service asks it: apart from ``openai``, to be imported when used.
 
 A class made from a client's own needs the client to be imported with it.
-``openai`` is imported wherever the service names its providers, so it reaches
-for this module only when a chat model is first built.
+``openai`` is imported wherever the service names its providers, so it imports
+this module only inside the functions that need it.
 """
 
 from typing import Any

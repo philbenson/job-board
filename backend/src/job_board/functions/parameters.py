@@ -14,7 +14,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from job_board.functions.start import RunFailed
 
-# A store that does not answer should fail the run, not use up its time.
+# A parameter store or a queue that does not answer should fail the run, not use up its
+# time.
 AWS_LIMITS = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 3})
 
 

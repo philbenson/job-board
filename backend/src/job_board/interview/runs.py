@@ -1,22 +1,24 @@
 """The interview's runs: each a task of the service's own, holding the interview's claim.
 
 Invariant: every run ends with its claim released, recording why it failed
-when it did, or abandoned to staleness when the process dies. A run that lost
-its claim, to another run or with an interview that was deleted, releases
-nothing: it never writes over the other run's claim, and it has not failed.
+when it did, or left to go stale when the process dies or the release itself
+fails. A run that lost its claim, to another run or with an interview that was
+deleted, releases nothing: it never writes over the other run's claim, and it
+has not failed.
 
 Invariant: a run that finished or failed leaves its thread one saved step,
 the last, pruned while it still holds the claim, so each later request reads
 the conversation once rather than once per step. A run cut off by shutdown or
-taken over leaves its steps, and the next run to end prunes them.
+taken over leaves its steps, as does one whose pruning fails, and the next run
+to end prunes them.
 
 A turn asks on the key it started with and on no other. Once that key is
 removed, replaced or refused it sends nothing more and has failed, and a retry
 goes on from the last saved step on the key saved by then, or refuses without one.
 
-Invariant: no log line, recorded failure or answer quotes the resume, an
-answer, the profile or a reply. A failure is logged by its code, or by its
-type's name when it is unexpected, since an error's text may quote the request.
+Invariant: no log line or recorded failure quotes the resume, an answer, the
+profile or a reply. A failure is logged by its code, or by its type's name when
+it is unexpected, since an error's text may quote the request.
 """
 
 import asyncio

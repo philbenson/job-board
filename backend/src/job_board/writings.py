@@ -171,9 +171,9 @@ async def throw_away(
 ) -> bool:
     """Empties the one named, and any before it; False, with nothing changed, if a later stands.
 
-    True too when there was nothing to do: it is gone already, or the number is of none that
-    the person has about the posting's job. Only those are looked at, so the answer says
-    nothing of whose another number is.
+    True too when there was nothing to do: none stands, or the number is above the one that
+    does. The number is compared with the person's own about the posting's job alone, so
+    the answer says nothing of whose another number is.
 
     Why the next was not written goes too, or it would be said again of nothing at the next
     read. One being written goes on, and is kept when it is finished. Whoever calls commits.

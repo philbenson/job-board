@@ -1,7 +1,7 @@
 """The marks of several cases as a plain table: a line each, an overall line, then what went wrong.
 
 A measure is anything counted or noted about a case beside its marks. Overall,
-a number is added up, and a word is counted: "2 finished, 1 at the limit".
+a number is added up, and a word is counted: "2 finished, 1 hit the limit".
 """
 
 from collections import Counter
