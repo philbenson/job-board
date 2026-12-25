@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import type { Choice } from './profileChoices.ts'
 import { composed } from './profileText.ts'
 import { useUnadded } from './unadded.ts'
-
-// Where focus goes after the last item is removed.
-const FIRST_INPUT = Symbol('the first input')
+import { useRemoveFocus } from './useRemoveFocus.ts'
 
 // A row's own key: its exact fields. Two stored items can share `keyOf`
 // where this browser folds case further than the backend, which kept them
@@ -84,11 +82,7 @@ export function PairsEditor<Item>({
   const secondStart = second.kind === 'select' ? (second.options[0]?.[0] ?? '') : ''
   const [first, setFirst] = useState('')
   const [secondValue, setSecondValue] = useState(secondStart)
-  // After a Remove, the row key of the item whose Remove takes focus once
-  // the list has redrawn, or the first input.
-  const focusNext = useRef<string | typeof FIRST_INPUT | null>(null)
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
-  const firstInput = useRef<HTMLInputElement>(null)
+  const { input: firstInput, removeButton, removing } = useRemoveFocus(items)
   const firstId = useId()
   const secondId = useId()
   const firstTyped = composed(first) !== ''
@@ -99,23 +93,13 @@ export function PairsEditor<Item>({
     secondAlone ? firstLabel : undefined,
   )
 
-  useEffect(() => {
-    const target = focusNext.current
-    focusNext.current = null
-    if (target === FIRST_INPUT) {
-      firstInput.current?.focus()
-    } else if (target !== null) {
-      removeButtons.current.get(target)?.focus()
-    }
-  }, [items])
-
   function remove(item: Item): void {
     if (held) {
       return
     }
     const at = items.indexOf(item)
     const next = items[at + 1] ?? items[at - 1]
-    focusNext.current = next === undefined ? FIRST_INPUT : rowKey(next)
+    removing(next === undefined ? null : rowKey(next))
     onChange(items.filter((listed) => listed !== item))
   }
 
@@ -165,13 +149,7 @@ export function PairsEditor<Item>({
                   type="button"
                   aria-label={`Remove ${nameOf(item)}`}
                   aria-disabled={held}
-                  ref={(button) => {
-                    if (button === null) {
-                      removeButtons.current.delete(key)
-                    } else {
-                      removeButtons.current.set(key, button)
-                    }
-                  }}
+                  ref={removeButton(key)}
                   onClick={() => {
                     remove(item)
                   }}

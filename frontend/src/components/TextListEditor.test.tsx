@@ -129,4 +129,60 @@ describe('TextListEditor', () => {
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual(['x'.repeat(12), '\u2066No nights'])
   })
+
+  describe('when the list is replaced from outside', () => {
+    function given(items: string[]) {
+      return (
+        <>
+          <TextListEditor
+            items={items}
+            onChange={() => {}}
+            onNotice={() => {}}
+            held={false}
+            inputLabel="Add a rule"
+            listLabel="Your own rules"
+            oneNoun="A rule"
+            itemNoun="rule"
+            pluralNoun="rules"
+            cap={3}
+            maxLength={12}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      )
+    }
+
+    it('moves focus to the input when the Remove that had it went with its item', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      screen.getByRole('button', { name: 'Remove No nights' }).focus()
+
+      rerender(given(['No travel']))
+
+      expect(screen.getByRole('textbox', { name: 'Add a rule' })).toHaveFocus()
+    })
+
+    it('leaves focus on a Remove whose item stays', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      const kept = screen.getByRole('button', { name: 'Remove No travel' })
+      kept.focus()
+
+      rerender(given(['No travel']))
+
+      expect(kept).toHaveFocus()
+    })
+
+    it('takes no focus when none was on a Remove that went', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      screen.getByRole('button', { name: 'Remove No nights' }).focus()
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+      elsewhere.focus()
+
+      rerender(given(['No travel']))
+      expect(elsewhere).toHaveFocus()
+
+      elsewhere.blur()
+      rerender(given([]))
+      expect(document.body).toHaveFocus()
+    })
+  })
 })
