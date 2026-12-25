@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ModelKeyRefusedBody,
   NoModelKeyBody,
+  RemovalRefusedBody,
   SavedModelKeyBody,
 } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
@@ -751,6 +752,22 @@ describe('ModelKeyPanel', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove key' }))
 
     expect(await screen.findByText(REMOVE_FAILED)).toBeInTheDocument()
+    expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+  })
+
+  it('shows why a key is not removed while another is checked, and keeps showing it', async () => {
+    const detail = 'A check of a key of yours is still running, so nothing was removed.'
+    service({
+      get: () => answer(200, SAVED),
+      delete: () => answer(409, { detail } satisfies RemovalRefusedBody),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
+
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(screen.getByRole('status').textContent).toBe('')
     expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
   })
 

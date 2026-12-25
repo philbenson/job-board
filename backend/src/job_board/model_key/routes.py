@@ -12,11 +12,12 @@ Nothing is written unless the check accepts the key; a refused key leaves an
 earlier one in place.
 
 Invariant: a person has one key at a time, whichever provider it is of, and
-Remove leaves them none. A saved key takes the earlier one's place in one
-statement, so there is no moment with neither, and of two saved at the same
-instant the later one stays. All of it holds for a key of a provider this build
-does not name, which another build may have saved: left there, that build would go
-on spending on a key its owner had replaced or removed.
+Remove leaves them none. So Remove is refused while a key of theirs is being
+checked, which would be written after it. A saved key takes the earlier one's
+place in one statement, so there is no moment with neither, and of two saved at
+the same instant the later one stays. All of it holds for a key of a provider this
+build does not name, which another build may have saved: left there, that build
+would go on spending on a key its owner had replaced or removed.
 """
 
 from datetime import datetime
@@ -45,6 +46,12 @@ from job_board.settings import Settings
 RefusalReason = Literal[
     "malformed", "rejected", "not-permitted", "unavailable", "check-running", "too-many-checks"
 ]
+
+# The wait is a little more than CHECK_CEILING_SECONDS in check.py.
+CHECK_STILL_RUNNING = (
+    "A check of a key of yours is still running, so nothing was removed. "
+    "Wait half a minute, then press Remove again."
+)
 
 LONGEST_KEY = 512
 # Well above four, so that showing a saved key's last four characters never shows
@@ -237,11 +244,21 @@ async def _written(
     return row
 
 
-@router.delete("/model-key", status_code=status.HTTP_204_NO_CONTENT, responses={**SIGN_IN_REQUIRED})
+@router.delete(
+    "/model-key",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **SIGN_IN_REQUIRED,
+        409: {"model": Refused, "description": "A key of this person's is being checked"},
+    },
+)
 async def remove_model_key(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    limits: Annotated[CheckLimits, Depends(get_check_limits)],
 ) -> Response:
+    if limits.running(person.clerk_user_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, CHECK_STILL_RUNNING)
     await session.execute(delete(ModelKey).where(ModelKey.person_id == person.id))
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

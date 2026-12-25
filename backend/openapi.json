@@ -1737,6 +1737,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A key of this person's is being checked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           }
         },
         "security": [

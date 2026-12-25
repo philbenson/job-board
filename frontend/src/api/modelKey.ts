@@ -22,6 +22,10 @@ export type NoModelKeyBody =
 export type ModelKeyRefusedBody =
   ModelKeyRoute['put']['responses'][409 | 422 | 429 | 503]['content']['application/json']
 
+/** A removal the backend refused, since a key was being checked. */
+export type RemovalRefusedBody =
+  ModelKeyRoute['delete']['responses'][409]['content']['application/json']
+
 /** What a save sends: the provider and the key itself. */
 export type ModelKeyToSaveBody =
   ModelKeyRoute['put']['requestBody']['content']['application/json']
@@ -90,13 +94,18 @@ export function saveModelKey(
 export function removeModelKey(
   getToken: GetToken,
   signal: AbortSignal,
-): Promise<Outcome<'removed'>> {
-  return request({
+): Promise<Outcome<'removed' | Refused>> {
+  return request<'removed' | Refused>({
     getToken,
     path: '/model-key',
     method: 'DELETE',
     signal,
-    read: (status) => (status === 204 ? 'removed' : null),
+    read: (status, body) => {
+      if (status === 409) {
+        return refusedFor(body)
+      }
+      return status === 204 ? 'removed' : null
+    },
   })
 }
 

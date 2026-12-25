@@ -4,6 +4,7 @@ import {
   type ModelKeyRefusedBody,
   type NoModelKeyBody,
   readModelKey,
+  type RemovalRefusedBody,
   removeModelKey,
   type SavedModelKeyBody,
   saveModelKey,
@@ -219,6 +220,14 @@ describe('removeModelKey', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${TOKEN}`,
     )
+  })
+
+  it('hears why a key is not removed', async () => {
+    const body: RemovalRefusedBody = { detail: 'A check is running.' }
+    serviceAnswers(() => answer(409, body))
+    await expect(removeModelKey(signedIn, signal())).resolves.toEqual({
+      refused: 'A check is running.',
+    })
   })
 
   it('has no answer for any other answer', async () => {

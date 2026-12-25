@@ -3,8 +3,9 @@
 Each check is a request to the provider from the service's own address, and its
 answer says whether a key is live, so checks are limited per person: one at a
 time, and at most ten in any rolling hour. A check lasts until its key is refused
-or written, so two saves of one person's never write at once in one process. Only
-checks that go to a provider are counted; a key refused as malformed never gets here.
+or written, so two saves of one person's never write at once in one process, and
+Remove can tell that a key may still be written. Only checks that go to a provider
+are counted; a key refused as malformed never gets here.
 
 The counts are kept in this process's memory. A service run as several
 processes keeps one count in each, so it lets each person check that many
@@ -54,6 +55,9 @@ class CheckLimits:
         recent.append(self._clock())
         self._running.add(clerk_user_id)
         return None
+
+    def running(self, clerk_user_id: str) -> bool:
+        return clerk_user_id in self._running
 
     def done(self, clerk_user_id: str) -> None:
         self._running.discard(clerk_user_id)
