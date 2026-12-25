@@ -1,14 +1,9 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
+import { failed, type Outcome, type Refused, SIGN_IN_AGAIN } from '../api/request.ts'
 import { readStanding, type Standing } from '../api/standing.ts'
-import { withToken } from '../api/withToken.ts'
 
-// A mark, a star or an update on an application touches a few rows, so a reply
-// slower than this is no reply. The read after a lost answer has as long again,
-// since the change may have used all of its own.
-const EXCHANGE_TIMEOUT_MS = 5_000
-
-type Send<T> = (token: string, signal: AbortSignal) => Promise<T>
+type Send<T> = (signal: AbortSignal) => Promise<T | 'aborted'>
 
 /**
  * How the lead stands after a change that had no answer: "unsent" when the
@@ -39,15 +34,13 @@ export function useMarking() {
     }
   }, [])
 
-  async function holding<T>(
-    run: (signal: AbortSignal) => Promise<T | 'aborted'>,
-  ): Promise<T | null> {
+  async function ask<T>(send: Send<T>): Promise<T | null> {
     const signal = lifetime.current?.signal
     if (signal === undefined || held) {
       return null
     }
     setHeld(true)
-    const outcome = await run(signal)
+    const outcome = await send(signal)
     if (outcome === 'aborted') {
       return null
     }
@@ -55,39 +48,28 @@ export function useMarking() {
     return outcome
   }
 
-  function exchange<T>(signal: AbortSignal, send: Send<T>) {
-    return withToken(getToken, EXCHANGE_TIMEOUT_MS, signal, send, 'unavailable')
-  }
-
-  function ask<T>(send: Send<T>): Promise<T | 'unavailable' | null> {
-    return holding<T | 'unavailable'>((signal) => exchange(signal, send))
-  }
-
   function askOrLook<T>(
     postingId: number,
-    send: Send<T | 'unavailable'>,
-  ): Promise<T | Looked | null> {
-    return holding<T | Looked>(async (signal) => {
-      const change = { sent: false }
-      const outcome = await exchange(signal, (token, askSignal) => {
-        change.sent = true
-        return send(token, askSignal)
-      })
-      if (outcome !== 'unavailable') {
-        return outcome
+    send: (signal: AbortSignal) => Promise<Outcome<T>>,
+  ): Promise<T | Refused | Looked | null> {
+    return ask<T | Refused | Looked>(async (signal) => {
+      const outcome = await send(signal)
+      if (outcome === 'signed-out') {
+        return { refused: SIGN_IN_AGAIN }
       }
-      if (!change.sent) {
+      if (outcome === 'not-sent') {
         return { stands: 'unsent' }
       }
-      const standing = await exchange(signal, (token, askSignal) =>
-        readStanding(token, postingId, askSignal),
-      )
+      if (outcome !== 'unknown') {
+        return outcome
+      }
+      const standing = await readStanding(getToken, postingId, signal)
       if (standing === 'aborted') {
         return standing
       }
-      return { stands: standing === 'unavailable' ? 'unknown' : standing }
+      return { stands: failed(standing) ? 'unknown' : standing }
     })
   }
 
-  return { held, ask, askOrLook }
+  return { getToken, held, ask, askOrLook }
 }

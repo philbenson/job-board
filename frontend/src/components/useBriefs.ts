@@ -14,9 +14,9 @@ export type Briefs = Writings<BriefOfJob, WrittenBrief>
 const BRIEF: Kind<BriefOfJob, WrittenBrief> = {
   noun: 'brief',
   read: fetchBrief,
-  write: (token, postingId, _shown, signal) => writeBrief(token, postingId, signal),
-  throwAway: (token, postingId, shown, signal) =>
-    throwBriefAway(token, postingId, shown.id, signal),
+  write: (getToken, postingId, _shown, signal) => writeBrief(getToken, postingId, signal),
+  throwAway: (getToken, postingId, shown, signal) =>
+    throwBriefAway(getToken, postingId, shown.id, signal),
   writtenIn: (of) => of.brief,
   without: (of) => ({ ...of, brief: null }),
 }

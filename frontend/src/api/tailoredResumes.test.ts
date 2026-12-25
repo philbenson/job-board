@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   resumeAnswer,
   resumeOfJobWith,
@@ -14,7 +15,6 @@ import {
   writeResume,
 } from './tailoredResumes.ts'
 
-const TOKEN = 'header.payload.signature'
 const NOT_RATED = 'This job is no longer among those rated for you.'
 const SHOWN = writtenResumeWith({ id: 21, edits: 2 })
 const NOT_SAVED =
@@ -29,7 +29,7 @@ describe('the routes of a tailored resume', () => {
     const body = resumeOfJobWith({ resume: writtenResumeWith({ edited: 'Mine', edits: 1 }) })
     const service = stubResumeService({ read: [() => resumeAnswer(200, body)] })
 
-    expect(await fetchResume(TOKEN, 7)).toEqual({ kind: 'stands', of: body })
+    expect(await fetchResume(signedIn, 7)).toEqual({ stands: body })
     expect(service.asked).toEqual(['GET 7/resume'])
     expect([...service.tokens]).toEqual([`Bearer ${TOKEN}`])
   })
@@ -50,16 +50,16 @@ describe('the routes of a tailored resume', () => {
     const body = { ...resumeOfJobWith(), resume } as ResumeOfJob
     stubResumeService({ read: [() => resumeAnswer(200, body)] })
 
-    expect(await fetchResume(TOKEN, 7)).toBe('unavailable')
+    expect(await fetchResume(signedIn, 7)).toBe('not-sent')
   })
 
   it('asks for the first with no resume named, and for the next with the one that is shown', async () => {
     const body = resumeOfJobWith({ running: true, left: 9 })
     const service = stubResumeService({ write: [() => resumeAnswer(202, body)] })
 
-    expect(await writeResume(TOKEN, 7, null)).toEqual({ kind: 'stands', of: body })
+    expect(await writeResume(signedIn, 7, null)).toEqual({ stands: body })
     expect(service.sent).toEqual([])
-    await writeResume(TOKEN, 7, SHOWN)
+    await writeResume(signedIn, 7, SHOWN)
 
     expect(service.asked).toEqual(['POST 7/resume', 'POST 7/resume'])
     expect(service.sent).toEqual([{ resume: 21, edits: 2 }])
@@ -72,7 +72,7 @@ describe('the routes of a tailored resume', () => {
     const body = resumeOfJobWith({ resume: writtenResumeWith({ edited: text, edits: 3 }) })
     const service = stubResumeService({ save: [() => resumeAnswer(200, body)] })
 
-    expect(await saveResumeEdit(TOKEN, 7, SHOWN, text)).toEqual({ kind: 'stands', of: body })
+    expect(await saveResumeEdit(signedIn, 7, SHOWN, text)).toEqual({ stands: body })
     expect(service.asked).toEqual(['PUT 7/resume/text'])
     expect(service.sent).toEqual([{ resume: 21, edits: 2, text }])
   })
@@ -83,19 +83,19 @@ describe('the routes of a tailored resume', () => {
   ])('says why a text was refused with a %i', async (status, detail, message) => {
     stubResumeService({ save: [() => resumeAnswer(status, { detail })] })
 
-    expect(await saveResumeEdit(TOKEN, 7, SHOWN, 'x')).toEqual({ kind: 'refused', message })
+    expect(await saveResumeEdit(signedIn, 7, SHOWN, 'x')).toEqual({ refused: message })
   })
 
   it('says of a job that is not rated any longer that it is not', async () => {
     stubResumeService({ read: [() => resumeAnswer(404, { detail: 'no such lead' })] })
 
-    expect(await fetchResume(TOKEN, 7)).toEqual({ kind: 'refused', message: NOT_RATED })
+    expect(await fetchResume(signedIn, 7)).toEqual({ refused: NOT_RATED })
   })
 
   it('throws away the resume that it names, as often changed as it was', async () => {
     const service = stubResumeService({ remove: [thrownAway] })
 
-    expect(await throwResumeAway(TOKEN, 7, SHOWN)).toBe('thrown-away')
+    expect(await throwResumeAway(signedIn, 7, SHOWN)).toBe('thrown-away')
     expect(service.asked).toEqual(['DELETE 7/resume?resume=21&edits=2'])
   })
 })

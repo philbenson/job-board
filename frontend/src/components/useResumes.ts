@@ -96,7 +96,7 @@ export function useResumes(
       id,
       {
         doing: 'saving',
-        ask: (token, signal) => saveResumeEdit(token, id, shown, text, signal),
+        ask: (getToken, signal) => saveResumeEdit(getToken, id, shown, text, signal),
         wasMade: ({ resume }) =>
           resume !== null &&
           resume.id === shown.id &&

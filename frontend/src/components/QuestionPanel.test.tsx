@@ -28,6 +28,7 @@ vi.mock('@clerk/react', () => ({
 }))
 
 const NOT_ASKED = 'Could not ask your question. Try again.'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const ANSWER = 'The one with the most in common with your profile.'
 
 const JOB = leadWith()
@@ -305,6 +306,19 @@ describe('the panel to ask about the leads', () => {
     const ended = screen.getByRole('status').textContent === 'Your question is answered, below.'
     expect(onEnded).toHaveBeenCalledTimes(ended ? 1 : 0)
     expect(ended).toBe(left === '' && screen.queryByText(ANSWER) !== null)
+  })
+
+  it('says to sign in again when a question is refused for the sign-in, keeping it', async () => {
+    stubQuestionService({
+      read: [gives(before)],
+      ask: [() => Promise.resolve(new Response('<html>', { status: 401 }))],
+    })
+    await mount()
+
+    await ask('Which first?')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(SIGN_IN_AGAIN)
+    expect(box()).toHaveValue('Which first?')
   })
 
   it('says it lost touch while a read fails, and goes on reading', async () => {

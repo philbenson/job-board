@@ -37,9 +37,17 @@ const COPIES_STAY =
   'you delete those, and what your profile took from it.'
 const CHOOSE_FIRST = 'Choose a PDF first'
 const NOT_UPLOADED = 'Could not upload your resume'
+const NOT_UPLOADED_YET = 'Your resume is not uploaded yet. Try again.'
+const UPLOAD_UNSURE =
+  'Could not tell whether your resume was uploaded. Reload the page to see.'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
-const NOT_REMOVED = 'Could not remove your resume'
+const NOT_REMOVED_YET = 'Your resume is not removed yet. Try again.'
+const REMOVAL_UNSURE =
+  'Could not tell whether your resume was removed. Reload the page to see.'
 const NOT_READ = 'Could not read that file; choose it again'
+const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
+const TOO_SLOW =
+  'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
 
 const EARLIER = '2026-11-01T09:30:00Z'
 const LATER = '2026-11-07T20:29:59.747970Z'
@@ -85,6 +93,21 @@ function answer(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
+}
+
+// The answer of what stands before the service, once the sign-in has ended.
+function signInEnded(): Promise<Response> {
+  return Promise.resolve(new Response('<html>', { status: 401 }))
+}
+
+// A connection that dropped before the answer came.
+function lostAnswer(): Promise<Response> {
+  return Promise.reject(new TypeError('Failed to fetch'))
+}
+
+// Each reply once, in order, and then the last again and again.
+function inTurn(...replies: Reply[]): Reply {
+  return (init) => ((replies.length > 1 ? replies.shift() : replies[0]) ?? lostAnswer)(init)
 }
 
 // A request that never answers, and fails the way fetch does when aborted.
@@ -328,7 +351,7 @@ describe('ResumePanel', () => {
   })
 
   it.each([
-    ['fails', () => answer(503, { detail: 'down' }), NOT_UPLOADED, EARLIER],
+    ['fails', () => answer(503, { detail: 'down' }), NOT_UPLOADED_YET, EARLIER],
     ['succeeds', () => answer(200, recorded(2064, LATER)), UPLOADED, LATER],
   ])('sends a file chosen while an upload is out when the first %s', async (_case, first, said, shownAt) => {
     let answerFirst: () => void = () => {}
@@ -405,8 +428,10 @@ describe('ResumePanel', () => {
   it.each([
     ['their data went meanwhile', () => answer(409, DATA_DELETED), DATA_DELETED.detail],
     ['reading is busy', () => answer(503, BUSY), READING_BUSY],
-    ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_UPLOADED],
-    ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_UPLOADED],
+    ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_UPLOADED_YET],
+    ['the request failed', lostAnswer, NOT_UPLOADED_YET],
+    ['the sign-in has ended', signInEnded, SIGN_IN_AGAIN],
+    ['the file took too long to arrive', () => answer(408, { detail: 'too slow' }), TOO_SLOW],
   ])('says so when an upload fails because %s, keeping what was there', async (_case, reply, said) => {
     service(() => answer(200, held(2064, EARLIER)), { upload: reply })
     const user = userEvent.setup()
@@ -498,8 +523,9 @@ describe('ResumePanel', () => {
   })
 
   it.each([
-    ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_REMOVED],
-    ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_REMOVED],
+    ['the service answered something else', () => answer(503, { detail: 'down' }), NOT_REMOVED_YET],
+    ['the request failed', lostAnswer, NOT_REMOVED_YET],
+    ['the sign-in has ended', signInEnded, SIGN_IN_AGAIN],
   ])('says so when a removal fails because %s, keeping the resume', async (_case, reply, said) => {
     service(() => answer(200, held(2064, EARLIER)), { remove: reply })
     const user = userEvent.setup()
@@ -511,6 +537,82 @@ describe('ResumePanel', () => {
     expect(await screen.findByText(said)).toBeInTheDocument()
     expect(screen.getByText(`2 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove resume' })).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it.each([
+    ['on the 500 of a service that kept it', () => Promise.resolve(new Response('{"detail": "down"}', { status: 500 }))],
+    ['on a dropped connection', lostAnswer],
+  ])('shows the file that was uploaded although its answer was lost, %s', async (_how, reply) => {
+    const onChange = vi.fn()
+    service(inTurn(() => answer(200, held(2064, EARLIER)), () => answer(200, held(4096, LATER))), {
+      upload: reply,
+    })
+    const user = userEvent.setup()
+    render(<ResumePanel onChange={onChange} />)
+    await loaded()
+
+    await user.upload(chooser(), pdf(4096))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+
+    expect(await screen.findByText(UPLOADED)).toBeInTheDocument()
+    expect(screen.getByText(`4 KB, uploaded ${shownTime(LATER)}`)).toBeInTheDocument()
+    expect(chooser().files).toHaveLength(0)
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['another file came since', () => answer(200, held(9000, LATER)), NOT_UPLOADED_YET],
+    ['the resume is the one before, of the same size', () => answer(200, held(4096, EARLIER)), NOT_UPLOADED_YET],
+    ['the resume cannot be read', lostAnswer, UPLOAD_UNSURE],
+  ])('does not say that an upload with no answer was made when %s', async (_how, now, said) => {
+    service(inTurn(() => answer(200, held(4096, EARLIER)), now), { upload: lostAnswer })
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    await loaded()
+
+    await user.upload(chooser(), pdf(4096))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(screen.getByText(`4 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
+  })
+
+  it.each([
+    [69_000, TOO_SLOW],
+    [68_999, NOT_UPLOADED_YET],
+  ])('says whether the line was too slow for an upload that failed after %d ms', async (after, said) => {
+    vi.useFakeTimers()
+    service(() => answer(200, NONE), {
+      upload: () =>
+        new Promise<Response>((_resolve, reject) => {
+          setTimeout(() => {
+            reject(new TypeError('Failed to fetch'))
+          }, after)
+        }),
+    })
+    render(<ResumePanel />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    fireEvent.change(chooser(), { target: { files: [pdf(2064)] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload resume' }))
+    await act(() => vi.advanceTimersByTimeAsync(after))
+
+    expect(status()).toHaveTextContent(said)
+  })
+
+  it.each([
+    ['gone', () => answer(200, NONE), REMOVED, NONE_YET],
+    ['unreadable', lostAnswer, REMOVAL_UNSURE, `2 KB, uploaded ${shownTime(EARLIER)}`],
+  ])('reads the resume after a removal with no answer, before it speaks: it is %s', async (_how, now, said, shown) => {
+    service(inTurn(() => answer(200, held(2064, EARLIER)), now), { remove: lostAnswer })
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    await loaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
   })
 
   it('gives up on an upload that takes too long, the session token included', async () => {
@@ -596,7 +698,7 @@ describe('ResumePanel', () => {
     const onChange = vi.fn()
     let uploads = 0
     let removals = 0
-    service(() => answer(200, NONE), {
+    service(() => answer(200, uploads < 2 ? NONE : held(4096, uploads === 2 ? EARLIER : LATER)), {
       upload: () => {
         uploads += 1
         return uploads === 1
@@ -618,7 +720,7 @@ describe('ResumePanel', () => {
 
     await user.upload(chooser(), pdf(4096))
     await user.click(screen.getByRole('button', { name: 'Upload resume' }))
-    expect(await screen.findByText(NOT_UPLOADED)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_UPLOADED_YET)).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Upload resume' }))
     expect(await screen.findByText(`4 KB, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
@@ -630,7 +732,7 @@ describe('ResumePanel', () => {
     expect(onChange).toHaveBeenCalledTimes(2)
 
     await user.click(screen.getByRole('button', { name: 'Remove resume' }))
-    expect(await screen.findByText(NOT_REMOVED)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_REMOVED_YET)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
     await user.click(screen.getByRole('button', { name: 'Remove resume' }))
     expect(await screen.findByText(REMOVED)).toBeInTheDocument()

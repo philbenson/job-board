@@ -4,6 +4,8 @@ This page is for whoever is about to change the job board's code. It gives the r
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
+Before your first commit, turn on [the git hooks](../tools/README.md#the-git-hooks), once in each clone: `sh tools/install-hooks.sh`. They refuse a commit that holds a private name, a personal email address or a phone number, and a push of commits made under such an address. Without them, the check runs only on GitHub, when the commit is already public.
+
 You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
 
 ## Before you change a package

@@ -1,18 +1,22 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { withToken } from '../api/withToken.ts'
+import { failed, type GetToken, type NoAnswer, type Outcome, type Refused } from '../api/request.ts'
 import { showKeepingFocus } from './showKeepingFocus.ts'
+import { whenVisible } from './whenVisible.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
 
 /** Reads the page that starts after the first `offset` of what `query` finds. */
 export type ReadPage<Item, Query> = (
-  token: string,
+  getToken: GetToken,
   offset: number,
   signal: AbortSignal,
   query: Query,
-) => Promise<Page<Item> | 'unavailable'>
+) => Promise<Outcome<Page<Item> | Refused>>
+
+/** Why the newest read showed nothing, and what it was a read of. */
+export type ReadFailure = { of: 'list' | 'more' | 'search'; why: NoAnswer | Refused }
 
 // What the person is waiting on: the first load, a read they asked for with
 // Retry, the next page, or a search. A refresh of the page's own keeps quiet.
@@ -30,9 +34,6 @@ export type PageRefs = {
 }
 
 const NOTHING = { items: [], total: 0 }
-
-// One limit for each page, Clerk's session token included.
-const EXCHANGE_TIMEOUT_MS = 5_000
 
 /**
  * A list read a page at a time: on mount, again each time the page comes back
@@ -66,8 +67,7 @@ export function usePages<Item, Query>(
   const { getToken } = useAuth()
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
   const [reading, setReading] = useState<Reading>('first')
-  // What the newest answer was a failure of.
-  const [failed, setFailed] = useState<'list' | 'more' | 'search' | null>(null)
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
   // The read under way, if any is.
   const newest = useRef<AbortController | null>(null)
   // `reading`, for a read to look at when it ends.
@@ -87,30 +87,24 @@ export function usePages<Item, Query>(
       // A change of what is wanted always starts a new read, so these hold.
       const { query, pages } = wanted.current
       const askPage = (offset: number) =>
-        withToken(
-          getToken,
-          EXCHANGE_TIMEOUT_MS,
-          controller.signal,
-          (token, signal) => readPage(token, offset, signal, query),
-          'unavailable',
-        )
+        readPage(getToken, offset, controller.signal, query)
       const toRead = start === null ? pages : pages - held.current.pages
       void readOn(start ?? NOTHING, toRead, keyOf, askPage).then((found) => {
         // An aborted read has been replaced by a newer one, or the list has gone.
         if (found === 'aborted') {
           return
         }
-        if (found !== 'unavailable' && start !== null && found.total !== start.total) {
+        if (!failed(found) && start !== null && found.total !== start.total) {
           read(null)
           return
         }
         newest.current = null
         const asked = waitedOn.current
         waitedOn.current = null
-        if (found === 'unavailable') {
+        if (failed(found)) {
           wanted.current = { ...held.current, pages: Math.max(held.current.pages, 1) }
           setReading(null)
-          setFailed(asked === 'more' || asked === 'search' ? asked : 'list')
+          setFailure({ of: asked === 'more' || asked === 'search' ? asked : 'list', why: found })
           return
         }
         held.current = { query, pages }
@@ -119,7 +113,7 @@ export function usePages<Item, Query>(
           moreButton.current !== null && document.activeElement === moreButton.current
         showKeepingFocus(onMore ? countLine.current : heading.current, () => {
           setReading(null)
-          setFailed(null)
+          setFailure(null)
           setShown({ ...found, query })
           onList?.(found, asked === 'search')
         })
@@ -129,16 +123,13 @@ export function usePages<Item, Query>(
   )
 
   useEffect(() => {
-    function readWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        read(null)
-      }
+    const readAll = () => {
+      read(null)
     }
-
-    read(null)
-    document.addEventListener('visibilitychange', readWhenVisible)
+    readAll()
+    const stop = whenVisible(readAll)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       newest.current?.abort()
     }
   }, [read, changes])
@@ -146,7 +137,7 @@ export function usePages<Item, Query>(
   const ask = (what: Reading, start: Page<Item> | null): void => {
     waitedOn.current = what
     setReading(what)
-    setFailed(null)
+    setFailure(null)
     read(start)
   }
 
@@ -219,7 +210,7 @@ export function usePages<Item, Query>(
     read(null)
   }
 
-  return { shown, reading, failed, retry, more, search, refresh, changed, change, drop }
+  return { shown, reading, failure, retry, more, search, refresh, changed, change, drop }
 }
 
 /**
@@ -230,12 +221,12 @@ async function readOn<Item>(
   start: Page<Item>,
   pages: number,
   keyOf: (item: Item) => number,
-  askPage: (offset: number) => Promise<Page<Item> | 'unavailable' | 'aborted'>,
-): Promise<Page<Item> | 'unavailable' | 'aborted'> {
+  askPage: (offset: number) => Promise<Outcome<Page<Item> | Refused>>,
+): Promise<Outcome<Page<Item> | Refused>> {
   let found = start
   for (let page = 0; page < pages && (page === 0 || found.items.length < found.total); page++) {
     const next = await askPage(found.items.length)
-    if (next === 'unavailable' || next === 'aborted') {
+    if (next === 'aborted' || failed(next)) {
       return next
     }
     const known = new Set(found.items.map(keyOf))

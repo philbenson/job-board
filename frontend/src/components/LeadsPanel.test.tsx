@@ -1117,7 +1117,7 @@ const WHY = { name: 'Why pass? (optional)' }
     }
   })
 
-  it('says a mark is not saved yet, and asks nothing, when the session gave no token to send it with', async () => {
+  it('says to sign in, and asks nothing of the service, when the session gave no token to send it with', async () => {
     const user = userEvent.setup()
     const { asked } = marksService()
     render(<LeadsPanel />)
@@ -1127,7 +1127,7 @@ const WHY = { name: 'Why pass? (optional)' }
     await user.click(button(`I applied to ${ON_PLATFORM}`))
     await settle()
 
-    expect(screen.getByText('That is not saved yet. Try again.')).toBeInTheDocument()
+    expect(screen.getByText(SIGN_IN_AGAIN)).toBeInTheDocument()
     expect(asked).toEqual([])
   })
 

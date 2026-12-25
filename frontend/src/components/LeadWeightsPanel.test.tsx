@@ -16,6 +16,8 @@ vi.mock('@clerk/react', () => ({
 
 const LOADING = 'Loading your weights…'
 const NOT_LOADED = 'Could not load your weights.'
+const SAVE_UNSURE =
+  'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_SAVED = 'Could not save your weights; your changes are still here'
 const BY_LIST =
   'Nearness is judged from a list of cities and their areas, not by distance: a suburb on the ' +
@@ -343,7 +345,10 @@ describe('LeadWeightsPanel', () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     const changed = { ...OWN, pay: 45 }
-    const fetchMock = service({ saves: [down, stored(changed)] })
+    const fetchMock = service({
+      reads: [stored(OWN), stored(OWN)],
+      saves: [down, stored(changed)],
+    })
     render(<LeadWeightsPanel onSaved={onSaved} />)
     await screen.findByRole('textbox', { name: 'Pay' })
     await type(user, 'Pay', '45')
@@ -359,6 +364,39 @@ describe('LeadWeightsPanel', () => {
     await screen.findByText('Weights saved')
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     expect(sentBodies(fetchMock)).toEqual([changed, changed])
+  })
+
+  it('goes on with a save that had no answer once the weights read are those sent', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    service({ reads: [stored(OWN), stored({ ...OWN, pay: 45 })], saves: [down] })
+    render(<LeadWeightsPanel onSaved={onSaved} />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '45')
+
+    await user.click(save())
+
+    expect(await screen.findByText('Weights saved')).toBe(screen.getByRole('status'))
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the read fails too', down],
+    ['the weights read are neither those sent nor those before', stored({ ...OWN, pay: 50 })],
+  ])('cannot tell whether a save with no answer was made when %s', async (_name, found) => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    service({ reads: [stored(OWN), found], saves: [down] })
+    render(<LeadWeightsPanel onSaved={onSaved} />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '45')
+
+    await user.click(save())
+
+    expect(await screen.findByText(SAVE_UNSURE)).toBe(screen.getByRole('alert'))
+    expect(input('Pay')).toHaveValue('45')
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('holds every control while a save is out, keeping focus', async () => {

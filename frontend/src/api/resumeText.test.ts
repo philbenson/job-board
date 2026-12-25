@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { signedIn, TOKEN } from '../test/signedIn.ts'
 import type { UploadRefusalBody } from './resume.ts'
 import {
   fetchResumeText,
@@ -8,7 +9,6 @@ import {
   type TextRefusalBody,
 } from './resumeText.ts'
 
-const TOKEN = 'header.payload.signature'
 // Microseconds the browser's Date cannot hold, which must go back as they came.
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 const CHECKED_AT = '2026-11-07T21:00:00.123456Z'
@@ -47,51 +47,29 @@ function answerText(status: number, text: string): Response {
   })
 }
 
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(_url: string, init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
 function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
   const fetchMock = vi.fn(reply)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
 
-// Resolves to what `start` resolves to, recording whether it has yet.
-function watched<T>(start: () => Promise<T>): { result: T | undefined } {
-  const seen: { result: T | undefined } = { result: undefined }
-  void start().then((result) => {
-    seen.result = result
-  })
-  return seen
-}
-
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 // The answers that every function here reads alike, whichever route gave them.
 const FAILURES = [
-  ['a 503', 'unavailable', () => answerText(503, '{"detail": "down"}')],
-  ['a 404', 'no resume', () => answer(404, NO_RESUME)],
-  ['a 401', 'unavailable', () => answerText(401, '{"detail": "sign-in required"}')],
-  ['a 500', 'unavailable', () => answerText(500, 'Internal Server Error')],
+  ['a 503', () => answerText(503, '{"detail": "down"}')],
+  ['a 500', () => answerText(500, 'Internal Server Error')],
 ] as const
 
 describe('fetchResumeText', () => {
   it('reads the text from a 200 with the bearer token, keeping the upload time as sent', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(answer(200, CHECKED)))
 
-    const read = await fetchResumeText(TOKEN)
+    const read = await fetchResumeText(signedIn)
 
     expect(read).toEqual({
-      kind: 'loaded',
       resumeText: {
         uploadedAt: UPLOADED_AT,
         state: 'found',
@@ -101,7 +79,7 @@ describe('fetchResumeText', () => {
     })
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/resume/text')
-    expect(init?.method).toBeUndefined()
+    expect(init?.method).toBe('GET')
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`)
   })
 
@@ -111,16 +89,22 @@ describe('fetchResumeText', () => {
       const body = { ...FOUND, state, text: state === 'cut' ? TEXT : null } satisfies ResumeTextBody
       stubFetch(() => Promise.resolve(answer(200, body)))
 
-      const read = await fetchResumeText(TOKEN)
+      const read = await fetchResumeText(signedIn)
 
-      expect(read).toMatchObject({ kind: 'loaded', resumeText: { state, checkedAt: null } })
+      expect(read).toMatchObject({ resumeText: { state, checkedAt: null } })
     },
   )
 
-  it.each(FAILURES)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('has no answer for %s', async (_case, reply) => {
     stubFetch(() => Promise.resolve(reply()))
 
-    await expect(fetchResumeText(TOKEN)).resolves.toBe(outcome)
+    await expect(fetchResumeText(signedIn)).resolves.toBe('not-sent')
+  })
+
+  it('reports no resume for a 404', async () => {
+    stubFetch(() => Promise.resolve(answer(404, NO_RESUME)))
+
+    await expect(fetchResumeText(signedIn)).resolves.toBe('no resume')
   })
 
   it.each([
@@ -132,39 +116,10 @@ describe('fetchResumeText', () => {
     ['text that is not text', JSON.stringify({ ...FOUND, text: 7 })],
     ['a check time that is not a time', JSON.stringify({ ...FOUND, checked_at: 'yesterday' })],
     ['a body that does not parse', '{'],
-  ])('reports unavailable for a 200 with %s', async (_case, body) => {
+  ])('has no answer for a 200 with %s', async (_case, body) => {
     stubFetch(() => Promise.resolve(answerText(200, body)))
 
-    await expect(fetchResumeText(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('reports unavailable when the request fails', async () => {
-    stubFetch(async () => {
-      throw new TypeError('Failed to fetch')
-    })
-
-    await expect(fetchResumeText(TOKEN)).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable, not aborted', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    const read = watched(() => fetchResumeText(TOKEN, new AbortController().signal))
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(read.result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(read.result).toBe('unavailable')
-  })
-
-  it('reports aborted when the caller aborts', async () => {
-    stubFetch(answerOnlyAbort)
-    const controller = new AbortController()
-
-    const result = fetchResumeText(TOKEN, controller.signal)
-    controller.abort()
-
-    await expect(result).resolves.toBe('aborted')
+    await expect(fetchResumeText(signedIn)).resolves.toBe('not-sent')
   })
 })
 
@@ -172,10 +127,9 @@ describe('saveResumeText', () => {
   it('puts the text and the upload time exactly as read, and reads back what was saved', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(answer(200, CHECKED)))
 
-    const saved = await saveResumeText(TOKEN, TEXT, UPLOADED_AT)
+    const saved = await saveResumeText(signedIn, TEXT, UPLOADED_AT)
 
     expect(saved).toEqual({
-      kind: 'saved',
       resumeText: {
         uploadedAt: UPLOADED_AT,
         state: 'found',
@@ -196,15 +150,14 @@ describe('saveResumeText', () => {
   it('reports replaced for a 409', async () => {
     stubFetch(() => Promise.resolve(answer(409, REPLACED)))
 
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe('replaced')
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toBe('replaced')
   })
 
   it('reports the first rule the text broke for a 422', async () => {
     stubFetch(() => Promise.resolve(answer(422, TOO_LONG)))
 
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toEqual({
-      kind: 'refused',
-      message: 'The resume text can be at most 15,000 characters',
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toEqual({
+      refused: 'The resume text can be at most 15,000 characters',
     })
   })
 
@@ -213,44 +166,27 @@ describe('saveResumeText', () => {
     ['a problem with no message', '{"detail": [{"type": "x", "loc": ["body"]}]}'],
     ['an empty message', '{"detail": [{"type": "x", "loc": ["body"], "msg": ""}]}'],
     ['a body that does not parse', 'Unprocessable'],
-  ])('reports unavailable for a 422 with %s', async (_case, body) => {
+  ])('has no answer for a 422 with %s', async (_case, body) => {
     stubFetch(() => Promise.resolve(answerText(422, body)))
 
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe('unavailable')
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toBe('unknown')
   })
 
-  it.each(FAILURES)('reports %s as %s', async (_case, outcome, reply) => {
+  it.each(FAILURES)('has no answer for %s', async (_case, reply) => {
     stubFetch(() => Promise.resolve(reply()))
 
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe(outcome)
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toBe('unknown')
   })
 
-  it('reports unavailable for a 200 holding no text, which a save never answers', async () => {
+  it('reports no resume for a 404', async () => {
+    stubFetch(() => Promise.resolve(answer(404, NO_RESUME)))
+
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toBe('no resume')
+  })
+
+  it('has no answer for a 200 holding no text, which a save never answers', async () => {
     stubFetch(() => Promise.resolve(answer(200, { ...FOUND, text: null })))
 
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT)).resolves.toBe('unavailable')
-  })
-
-  it('gives up after five seconds and reports unavailable', async () => {
-    vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
-    const save = watched(() => saveResumeText(TOKEN, TEXT, UPLOADED_AT))
-
-    await vi.advanceTimersByTimeAsync(4_999)
-    expect(save.result).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(save.result).toBe('unavailable')
-  })
-
-  it('reports aborted, not saved, for an answer that lands after the caller aborts', async () => {
-    const controller = new AbortController()
-    stubFetch(async () => {
-      controller.abort()
-      return answer(200, CHECKED)
-    })
-
-    await expect(saveResumeText(TOKEN, TEXT, UPLOADED_AT, controller.signal)).resolves.toBe(
-      'aborted',
-    )
+    await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toBe('unknown')
   })
 })

@@ -242,8 +242,10 @@ async def test_a_mark_waits_for_its_turn_past_the_limit_of_the_question(
 
 def test_waits_less_than_the_page_does() -> None:
     """The page gives the question so long, its session token included."""
-    page = REPOSITORY / "frontend" / "src" / "components" / "useMarking.ts"
-    written = re.search(r"^const EXCHANGE_TIMEOUT_MS = ([\d_]+)$", page.read_text(), re.M)
+    clients = REPOSITORY / "frontend" / "src" / "api"
+    assert "limitMs" not in (clients / "standing.ts").read_text()  # so it has the usual limit
+    usual = (clients / "request.ts").read_text()
+    written = re.search(r"^const USUAL_LIMIT_MS = ([\d_]+)$", usual, re.M)
     assert written is not None
     assert 0 < LONGEST_WAIT_SECONDS < int(written.group(1)) / 1000
 

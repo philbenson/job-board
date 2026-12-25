@@ -2,14 +2,13 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchDropped,
-  FILTERS_TIMEOUT_MS,
-  type DroppedRead,
   type FilteredPosting,
   type FilteredPostings,
 } from '../api/filters.ts'
-import { withToken } from '../api/withToken.ts'
+import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { LOWER_LEVEL } from './NearbyTitlesPart.tsx'
+import { whenVisible } from './whenVisible.ts'
 
 const MAX_DROPPED = 100 // MAX_DROPPED in the backend's title_filters/routes.py
 
@@ -36,8 +35,8 @@ const NOT_REFRESHED = 'Could not refresh the postings filtered out.'
 export function DroppedPostings() {
   const { getToken } = useAuth()
   const [dropped, setDropped] = useState<FilteredPostings | null>(null)
-  // Whether the newest answer was a failure.
-  const [failed, setFailed] = useState(false)
+  // Why the newest read failed, or null when it did not.
+  const [failure, setFailure] = useState<NoAnswer | null>(null)
   // What the person is waiting on; a refresh is not it.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   // Bumped by Retry, to run the loading effect again.
@@ -52,20 +51,14 @@ export function DroppedPostings() {
     function load() {
       controller?.abort()
       controller = new AbortController()
-      void withToken(
-        getToken,
-        FILTERS_TIMEOUT_MS,
-        controller.signal,
-        fetchDropped,
-        'unavailable',
-      ).then((read: DroppedRead) => {
+      void fetchDropped(getToken, controller.signal).then((read) => {
         if (read === 'aborted') {
           return
         }
         setReading(null)
-        setFailed(read === 'unavailable')
-        if (read !== 'unavailable') {
-          setDropped(read.dropped)
+        setFailure(failed(read) ? read : null)
+        if (!failed(read)) {
+          setDropped(read)
           // The heading stays, so it can take focus now, before Retry goes.
           if (retryButton.current !== null && document.activeElement === retryButton.current) {
             heading.current?.focus()
@@ -74,16 +67,10 @@ export function DroppedPostings() {
       })
     }
 
-    function loadWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-
     load()
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stop = whenVisible(load)
     return () => {
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [getToken, attempt])
@@ -93,7 +80,7 @@ export function DroppedPostings() {
       return
     }
     setReading('retry')
-    setFailed(false)
+    setFailure(null)
     setAttempt((count) => count + 1)
   }
 
@@ -107,8 +94,8 @@ export function DroppedPostings() {
         when there are more. A change to your words, titles or skills shows here after the next run.
       </p>
       <p role="status">{reading === null ? '' : LOADING}</p>
-      <p role="alert">{failed ? (dropped === null ? NOT_LOADED : NOT_REFRESHED) : ''}</p>
-      {(failed || reading === 'retry') && (
+      <p role="alert">{failure === null ? '' : whyNot(failure, dropped === null ? NOT_LOADED : NOT_REFRESHED)}</p>
+      {(failure !== null || reading === 'retry') && (
         <button
           ref={retryButton}
           type="button"

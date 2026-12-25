@@ -41,8 +41,8 @@ export function LeadFilter({ onFind }: { onFind: (query: LeadQuery) => void }) {
         event.preventDefault()
         onFind({
           ...typed,
-          company: typed.company?.trim() || null,
-          place: typed.place?.trim() || null,
+          company: tidied(typed.company),
+          place: tidied(typed.place),
         })
       }}
     >
@@ -156,4 +156,9 @@ function TextField({
       )}
     </p>
   )
+}
+
+// Pasted text can hold tabs and line breaks, which the service refuses.
+function tidied(text: string | null): string | null {
+  return text?.trim().replace(/\s+/g, ' ') || null
 }

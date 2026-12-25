@@ -29,7 +29,7 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
    - Render makes the service's address from `name` in `render.yaml`, which is `job-board`. Change it there for another address.
    - Open the Actions tab and turn workflows on. GitHub leaves them off in a fork, and Render deploys a push only once its checks have passed.
-   - Commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check fails on any other, and a failing check stops the deploy.
+   - Commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check fails on any other, and a failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public.
 
 2. In the Render dashboard choose New, then Blueprint, and connect the repository.
 3. Render asks for the values the blueprint names but does not hold:
