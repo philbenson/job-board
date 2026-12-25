@@ -16,7 +16,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **Clerk for sign-in, with its proofs checked here.** Accounts and their security are a product of their own, so Clerk runs them, and the service keeps one row for each person. The service checks every sign-in itself, against the public key, the issuer and the web addresses it was started with, so no request waits on a call to Clerk.
 
-**The leads searched on the server.** The list is cut into pages of 100, so a search in the browser would miss every lead past the page it holds. What is asked for goes in the request's body, since an address is written to access logs and a body is not. That gives up an address a person could bookmark for a search.
+**The leads searched on the server.** The list is cut into pages of 100, so a search in the browser would miss every lead past the page it holds. What is asked for goes in the request's body, since servers on the way may log a request's address, and seldom its body. That gives up an address a person could bookmark for a search.
 
 **The order of the leads worked out at each read.** The model rates how well a posting fits once, and the database adds newness, pay and place under the person's own weights. A change of weights, pay or places therefore reorders the list with no call to a model.
 

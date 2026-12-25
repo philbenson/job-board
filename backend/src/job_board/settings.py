@@ -5,7 +5,6 @@ value, which may be a secret.
 """
 
 import base64
-import binascii
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,24 +82,28 @@ def sqlalchemy_url(url: str) -> str:
     """The database URL as SQLAlchemy needs it, naming the psycopg driver.
 
     Hosts hand out ``postgresql://`` and ``postgres://`` URLs, so both are
-    accepted, as is the driver's own form. Any other scheme, or a URL that
-    SQLAlchemy cannot parse, is refused with a message that names
-    DATABASE_URL and the form expected but never the value, which carries a
-    password.
+    accepted, as is the driver's own form. Any other scheme, a URL without a
+    host or a database, or one that SQLAlchemy cannot parse, is refused with a
+    message that names DATABASE_URL and the form expected but never the value,
+    which carries a password.
     """
     refusal = ValueError(f"DATABASE_URL must have the form {EXPECTED_FORM}")
-    scheme, separator, rest = url.partition("://")
+    scheme, separator, rest = url.strip().partition("://")
     if not separator or scheme.lower() not in ACCEPTED_SCHEMES:
         raise refusal
     converted = f"{DRIVER_SCHEME}://{rest}"
     try:
-        make_url(converted)
+        parsed = make_url(converted)
     except ArgumentError, ValueError:
         raise refusal from None  # SQLAlchemy's own message quotes part of the URL
+    if not parsed.host or not parsed.database:
+        raise refusal
     return converted
 
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
+# A name or an IPv4 address, or an IPv6 address, which alone holds a colon.
+HOST = re.compile(r"[a-z0-9._-]+|[0-9a-f:.]+")
 
 
 def origin(value: str, schemes: frozenset[str]) -> str | None:
@@ -108,28 +111,32 @@ def origin(value: str, schemes: frozenset[str]) -> str | None:
 
     A scheme's default port is dropped, since neither writes it. None for
     anything else: another scheme, a path beyond a trailing slash, a query, a
-    fragment, a user name or a port that is not a number. Clerk writes the
-    issuer and the requesting origin in this form, and the token check compares
-    them as exact strings, so a value that only looks alike would refuse every
-    sign-in.
+    fragment, a user name, a port that is not a number, or a host that holds a
+    wildcard or a letter outside ASCII, which a browser writes in its ``xn--``
+    form. Clerk writes the issuer and the requesting origin in this form, and
+    the token check compares them as exact strings, so a value that only looks
+    alike would refuse every sign-in.
     """
     try:
         parts = urlsplit(value.strip())
         port = parts.port
     except ValueError:
         return None
+    host = parts.hostname or ""
     if (
         parts.scheme not in schemes
-        or not parts.hostname
+        or HOST.fullmatch(host) is None
         or parts.path not in ("", "/")
         or parts.query
         or parts.fragment
         or parts.username is not None
     ):
         return None
+    if ":" in host:
+        host = f"[{host}]"
     if port is None or port == DEFAULT_PORTS[parts.scheme]:
-        return f"{parts.scheme}://{parts.hostname}"
-    return f"{parts.scheme}://{parts.hostname}:{port}"
+        return f"{parts.scheme}://{host}"
+    return f"{parts.scheme}://{host}:{port}"
 
 
 def pem(key: RSAPublicKey) -> str:
@@ -174,7 +181,7 @@ class ScoringSettings(DatabaseSettings):
         # silently dropped; the refusal never repeats the value.
         try:
             key = base64.b64decode(str(value).strip(), altchars=b"-_", validate=True)
-        except binascii.Error:
+        except ValueError:
             raise ValueError(ENCRYPTION_KEY_REFUSAL) from None
         if len(key) != ENCRYPTION_KEY_BYTES:
             raise ValueError(ENCRYPTION_KEY_REFUSAL)
@@ -261,14 +268,11 @@ class Settings(ScoringSettings):
     def _endpoint_origin(cls, value: str | None) -> str | None:
         if value is None:
             return None
+        endpoint = origin(value, frozenset({"http", "https"}))
         parts = urlsplit(value)
-        if origin(value, frozenset({"http", "https"})) is None or (
-            parts.scheme == "http" and parts.hostname not in LOOPBACK_HOSTS
-        ):
+        if endpoint is None or (parts.scheme == "http" and parts.hostname not in LOOPBACK_HOSTS):
             raise ValueError(ENDPOINT_REFUSAL)
-        # Kept as given rather than as origin() writes it, which drops the
-        # brackets around an IPv6 address.
-        return value.rstrip("/")
+        return endpoint
 
     @field_validator("s3_region")
     @classmethod

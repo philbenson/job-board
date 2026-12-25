@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -13,6 +15,7 @@ from test_marks_routes import KEPT_LEAD, mark, marks, undo
 
 from job_board.standing import LONGEST_WAIT_SECONDS
 
+REPOSITORY = Path(__file__).resolve().parents[2]
 UNTOUCHED = {"mark": None, "starred": False}
 APPLIED = {"kind": "applied"}
 PASSED = {"kind": "passed", "reason": "Too much travel."}
@@ -238,8 +241,11 @@ async def test_a_mark_waits_for_its_turn_past_the_limit_of_the_question(
 
 
 def test_waits_less_than_the_page_does() -> None:
-    """The page gives the question five seconds, its session token included."""
-    assert 0 < LONGEST_WAIT_SECONDS < 5
+    """The page gives the question so long, its session token included."""
+    page = REPOSITORY / "frontend" / "src" / "components" / "useMarking.ts"
+    written = re.search(r"^const EXCHANGE_TIMEOUT_MS = ([\d_]+)$", page.read_text(), re.M)
+    assert written is not None
+    assert 0 < LONGEST_WAIT_SECONDS < int(written.group(1)) / 1000
 
 
 @pytest.mark.parametrize("posting", [0, -1, 2**63, "one"])
