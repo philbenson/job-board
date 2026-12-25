@@ -365,8 +365,9 @@ export function LeadsPanel({
       {shown !== null && shown.items.length === 0 && lookedFor === '' && (
         <p>
           No leads to show. Leads appear once your model key and at least one
-          target title are saved and scoring next runs, and leave when you say
-          you applied or pass. Only postings that match your titles and places
+          target title are saved and your profile has gone half an hour without
+          a change, when scoring next runs. They leave when you say you applied
+          or pass. Only postings that match your titles and places
           are scored; if no new ones appear, try a shorter or more common
           title.
         </p>

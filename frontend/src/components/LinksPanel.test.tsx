@@ -96,7 +96,7 @@ describe('LinksPanel', () => {
       'Paste the whole address of a job on Greenhouse, Lever or Ashby, which starts with https://.',
     )
     expect(screen.getByText(/working model key/)).toHaveTextContent(
-      'Jobs are scored once you have saved a working model key and a target title; past the limit for 24 hours, they wait for a later run.',
+      'Jobs are scored once you have saved a working model key and a target title and your profile has gone half an hour without a change; past the limit for 24 hours, they wait for a later run.',
     )
   })
 

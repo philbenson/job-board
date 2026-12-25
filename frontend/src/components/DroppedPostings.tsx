@@ -91,7 +91,8 @@ export function DroppedPostings() {
       </h3>
       <p>
         As the last scoring run found them; the {MAX_DROPPED} filtered out most recently are shown
-        when there are more. A change to your words, titles or skills shows here after the next run.
+        when there are more. A change to your words shows here after the next run, and one to your
+        titles or skills once your profile has gone half an hour without a change.
       </p>
       <p role="status">{reading === null ? '' : LOADING}</p>
       <p role="alert">{failure === null ? '' : whyNot(failure, dropped === null ? NOT_LOADED : NOT_REFRESHED)}</p>

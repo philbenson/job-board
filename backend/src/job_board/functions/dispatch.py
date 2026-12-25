@@ -1,14 +1,17 @@
-"""The dispatch function: one queued message for each person with postings left to rate.
+"""The dispatch function: one queued message for each person who is ready to be scored.
 
 Invariants:
 
 - A message is ``{"person_id": <id>}`` and nothing else: nobody's words, no
   address and no key ever enter the queue.
-- Every message is tried, and one that was not taken fails the run.
+- Every message is tried, and one that was not taken fails the run. So does a
+  profile that could not be read, once the messages are sent: its person is not
+  scored, and nothing else tells the operator.
 - A person is queued while ``duplicates.still_to_be_rated`` has a posting for
-  them. What the batch then leaves out in plain code is not known here: the
-  postings outside their search by title or by place, those their title filters
-  drop, and an old copy of a job on a board nobody reads any more.
+  them, unless their profile changed within ``people.SETTLED_AFTER``. What the
+  batch then leaves out in plain code is not known here: the postings outside
+  their search by title or by place, those their title filters drop, and an old
+  copy of a job on a board nobody reads any more.
   Someone with nothing else left is queued every time, for a run that asks the
   model nothing, and so is someone at their daily limit, whose run still
   records the postings dropped.
@@ -25,6 +28,7 @@ import asyncio
 import json
 import logging
 from contextlib import closing
+from dataclasses import dataclass
 from itertools import batched
 
 import boto3
@@ -38,25 +42,36 @@ from job_board.functions.database import one_runs_engine
 from job_board.functions.function_settings import database_address
 from job_board.functions.parameters import AWS_LIMITS
 from job_board.functions.start import RunFailed, failing_by_kind, setting, start
-from job_board.scoring.people import eligible_people
+from job_board.scoring.people import SETTLED_AFTER, people_on_schedule
 
 MESSAGES_PER_REQUEST = 10  # the most SendMessageBatch takes
 
 log = logging.getLogger(__name__)
 
 
-async def people_to_score(session: AsyncSession) -> list[int]:
-    """Everyone to score with a posting ``still_to_be_rated`` gives, in order of id."""
+@dataclass(frozen=True)
+class _Found:
+    to_queue: list[int]
+    held_back: int  # with postings left too, but a profile that changed lately
+    unreadable: int
+
+
+async def _with_postings_left(session: AsyncSession, people: list[int]) -> list[int]:
     return [
         person
-        for person in await eligible_people(session)
+        for person in people
         if await session.scalar(select(exists(select(still_to_be_rated(person)))))
     ]
 
 
-async def _find(address: URL) -> list[int]:
+async def _find(address: URL) -> _Found:
     async with one_runs_engine(address) as engine, make_sessionmaker(engine)() as session:
-        return await people_to_score(session)
+        people = await people_on_schedule(session)
+        return _Found(
+            to_queue=await _with_postings_left(session, people.ready),
+            held_back=len(await _with_postings_left(session, people.changing)),
+            unreadable=len(people.unreadable),
+        )
 
 
 def _send(people: list[int], queue_url: str) -> int:
@@ -93,13 +108,22 @@ def handler(event: object, context: object) -> None:
     with failing_by_kind():
         start()
         queue_url = setting("SCORING_QUEUE_URL")
-        people = asyncio.run(_find(database_address()))
-        failed = _send(people, queue_url)
+        found = asyncio.run(_find(database_address()))
+        queued = len(found.to_queue)
+        failed = _send(found.to_queue, queue_url)
         log.info(
             "%d people with postings left to rate, before their search and title filters; "
-            "%d messages sent",
-            len(people),
-            len(people) - failed,
+            "%d messages sent; "
+            "%d more wait until their profile has gone %d minutes without a change",
+            queued,
+            queued - failed,
+            found.held_back,
+            SETTLED_AFTER.total_seconds() / 60,
         )
+        wrong = []
         if failed:
-            raise RunFailed(f"{failed} of {len(people)} messages were not sent")
+            wrong.append(f"{failed} of {queued} messages were not sent")
+        if found.unreadable:
+            wrong.append(f"{found.unreadable} profiles could not be read")
+        if wrong:
+            raise RunFailed("; ".join(wrong))

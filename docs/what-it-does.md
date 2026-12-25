@@ -106,6 +106,8 @@ The filters read words, not meaning, and they do not read the level that a job b
 
 Scoring rates each open posting left for a person against their profile, with a model on their own key. It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
 
+Each job is rated once, against the profile as it was then. So where scoring runs on a schedule, it waits until the profile has gone half an hour without a change. An interview left alone for longer than that is rated on what it has saved so far. A person who runs the scoring command themselves does not wait.
+
 For each posting it keeps:
 
 - a score from 1 to 5 and a one-line reason;
@@ -179,7 +181,7 @@ Undoing the mark removes the updates too. So the service refuses an undo that wo
 A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
 
 1. The next run of the fetcher reads that job's board.
-2. The person's next run of scoring with room under the daily limit rates the job before any other. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
+2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
 
 Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
 

@@ -33,7 +33,7 @@ const CHANGED_SINCE =
   'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
-  'No leads to show. Leads appear once your model key and at least one target title are saved and scoring next runs, and leave when you say you applied or pass. Only postings that match your titles and places are scored; if no new ones appear, try a shorter or more common title.'
+  'No leads to show. Leads appear once your model key and at least one target title are saved and your profile has gone half an hour without a change, when scoring next runs. They leave when you say you applied or pass. Only postings that match your titles and places are scored; if no new ones appear, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
   'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again.'
 const NEWER_FIRST =

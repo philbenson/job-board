@@ -82,6 +82,8 @@ It rates postings for each person who has a working model key and at least one t
 
 It logs one line for each person, and says how many postings their search left out by title and by place. Those are counted in the log alone and recorded nowhere. With nobody ready, it prints nothing and exits 0.
 
+The command rates a profile saved a moment ago. The wait of half an hour after a change belongs to the schedule on AWS, so a schedule of your own that starts this command has none.
+
 | Code | When |
 | --- | --- |
 | 0 | every batch finished or had nothing to do: no posting left, the day's limit reached, another run at work for that person, their data deleted meanwhile, or that one key sealed under another `MODEL_KEY_ENCRYPTION_KEY` |

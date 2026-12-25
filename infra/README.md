@@ -59,7 +59,7 @@ The fetcher's four minutes are one for the job boards and three for the applicat
 
 A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
-Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again.
+Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
@@ -233,7 +233,7 @@ Do not start the workflow sooner. The functions could run new code on old tables
 
 A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration. A rename is an addition and then a removal: add the new column first, in the ordinary order, and remove the old one this way.
 
-Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
+Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`. Each run of dispatch then fails, once it has queued everyone else, so its errors alarm rings.
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
 
@@ -306,7 +306,7 @@ Terraform does not see what was added beside its own work, such as a second poli
 
 | The alarm's name | What happened | Where to look |
 |---|---|---|
-| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
+| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough, and for dispatch, one profile. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
 | `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
 | `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
@@ -325,6 +325,12 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 ```
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
+
+No alarm says that the runs found nothing to rate. A day with no new job in anybody's search looks the same as a fault that nobody has thought of. If people say that no new leads come, look at what each run of the last day did:
+
+```sh
+aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
+```
 
 ### When the fetcher fails
 
@@ -398,7 +404,7 @@ Find the cause in the log and mend it. Then delete the messages:
 aws sqs purge-queue --queue-url "$QUEUE"
 ```
 
-Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate. To try the old messages again instead, move them back:
+Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate, once their profile has gone half an hour without a change. To try the old messages again instead, move them back:
 
 ```sh
 aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --queue-url "$QUEUE" \

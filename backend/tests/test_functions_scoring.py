@@ -7,6 +7,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from dataclasses import dataclass
+from datetime import timedelta
 
 import anthropic
 import pytest
@@ -443,7 +444,8 @@ async def test_one_key_sealed_under_another_service_key_is_a_warning(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
     person = await add_person(engine, sealed=sealed_elsewhere)
-    await add_person(engine)
+    # Dispatch holds the other back, and their key still shows that the service key is right.
+    await add_person(engine, profile_age=timedelta(0))
     await add_posting(engine)
     await run(person, Fake(GOOD))
     [line] = [r for r in caplog.records if r.getMessage().startswith(f"person {person}:")]

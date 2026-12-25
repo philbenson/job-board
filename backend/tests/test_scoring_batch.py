@@ -110,9 +110,11 @@ async def add_person(
     provider: str = "anthropic",
     failure: str | None = None,
     sealed: Callable[[str, int], bytes] | None = None,
+    profile_age: timedelta = timedelta(hours=1),
 ) -> int:
     """A person with this profile document (None: no profile row) and a sealed key.
 
+    The profile was last saved ``profile_age`` ago, by default long enough for dispatch.
     ``key`` defaults to a fresh one; pass ``sealed`` to seal it some other way.
     Pass ``key=""`` for a person with no key at all.
     """
@@ -125,8 +127,11 @@ async def add_person(
         ).scalar_one()
         if document is not None:
             await connection.execute(
-                text("INSERT INTO profiles (person_id, document) VALUES (:person, :document)"),
-                {"person": person, "document": json.dumps(document)},
+                text(
+                    "INSERT INTO profiles (person_id, document, updated_at) "
+                    "VALUES (:person, :document, now() - CAST(:age AS interval))"
+                ),
+                {"person": person, "document": json.dumps(document), "age": profile_age},
             )
         if key != "":
             plain = key or new_key()
