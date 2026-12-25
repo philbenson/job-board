@@ -123,6 +123,9 @@ class MaskTest(unittest.TestCase):
             joined("write to jane.alpha-bravo-charlie.doe", "@", "mail.invalid end"): (
                 "write to *** end"
             ),
+            joined("docs/jos\u00e9.silva", "@", "mail.invalid/x.md"): "docs/***/x.md",
+            joined("docs/\u00e9lise", "@", "mail.xn--p1ai/x.md"): "docs/***/x.md",
+            joined("docs/jane", "@", "mail.invalid", "@", "other.invalid/x.md"): "docs/***/x.md",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -144,6 +147,15 @@ class EmailTest(unittest.TestCase):
             joined("jane", "@", "caf\u00e9.invalid"),
             joined("jane", "@", "\u00e9cole.mail.invalid"),
             joined("jane", "@", "mail.\u0440\u0444"),
+            joined("jane", "@", "mail.xn--p1ai"),
+            joined("jane", "@", "example.com.XN--P1AI"),
+            joined("ren\u00e9", "@", "mail.invalid"),
+            joined("jos\u00e9.silva", "@", "mail.invalid"),
+            joined("\u00e9lise", "@", "mail.invalid"),
+            joined("rene\u0301", "@", "mail.invalid"),
+            joined("jane", "@", "cafe\u0301.invalid"),
+            joined("ren\u00e9", "@", "example.com", "@", "mail.invalid"),
+            joined("jane", "@", "example.com", "@", "mail.invalid"),
         ]:
             with self.subTest(address=address):
                 self.assertEqual(rules("contact " + address + " today"), ["email-address"])
@@ -153,6 +165,7 @@ class EmailTest(unittest.TestCase):
             joined("jane", "@", "example.com"),
             joined("jane", "@", "mail.example.org"),
             joined("jane", "@", "example.net"),
+            joined("ren\u00e9", "@", "example.com"),
             joined("12345+someone", "@", "users.noreply.github.com"),
             joined("noreply", "@", "github.com"),
             joined("git", "@", "github.com"),
@@ -167,10 +180,25 @@ class EmailTest(unittest.TestCase):
             "go run example/cmd/tool@v1.7.12",
             "@pytest.fixture",
             "a @ b.com",
+            "uses: actions/caf\u00e9@v7",
+            "@caf\u00e9.fixture",
+            "\u00e9 @ b.com",
+            "largeur_\u00e9@matrice.T",
+            "package@1.2.3-xn--p1ai",
+            "see mail.xn--p1ai",
+            joined("jane", "@", "mail.xn--"),
             joined("git clone git", "@", "github.com:someone/job-board.git"),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(rules(text), [])
+
+    def test_prints_the_first_letter_of_an_accented_name_and_domain(self) -> None:
+        for address, redacted in {
+            joined("ren\u00e9", "@", "mail.invalid"): "r***@m***",
+            joined("\u00e9lise.d", "@", "\u00e9cole.invalid"): "\u00e9***@\u00e9***",
+        }.items():
+            with self.subTest(address=address):
+                self.assertEqual([finding.redacted for finding in scan(address)], [redacted])
 
     def test_prints_only_a_redacted_form(self) -> None:
         findings = scan(joined("jane.doe", "@", "gmail.invalid"))
@@ -193,6 +221,9 @@ class PhoneTest(unittest.TestCase):
             joined("212", "/555-0234"),
             joined("(212)", "/555-0234"),
             joined("+1/212", "/555/0234"),
+            joined("(212)", "-555-0234"),
+            joined("(212)", ".555.0234"),
+            joined("+1-(212)", "-555-0234"),
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), ["phone-number"])
@@ -203,9 +234,8 @@ class PhoneTest(unittest.TestCase):
             with self.subTest(separator=ascii(separator)):
                 self.assertEqual(rules(number), ["phone-number"])
                 self.assertEqual(rules(f"+1{separator}{number}"), ["phone-number"])
-        for space in "\u00a0\u202f":
-            with self.subTest(space=ascii(space)):
-                self.assertEqual(rules(joined("(212)", space, "555\u20110234")), ["phone-number"])
+                bracketed = separator.join(("(212)", "555", "0234"))
+                self.assertEqual(rules(bracketed), ["phone-number"])
 
     def test_allows_the_fictional_range(self) -> None:
         for number in [
@@ -215,6 +245,7 @@ class PhoneTest(unittest.TestCase):
             joined("+1212", "5550142"),
             "212\u00a0555\u20110199",
             "212/555/0100",
+            "(212)-555-0100",
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), [])
@@ -239,6 +270,14 @@ class PhoneTest(unittest.TestCase):
             "between 200\u2013300 and 2025\u20132026",
             "sizes 212\u2013555",
             "212\n555\n0234",
+            "range(212)-555-0234",
+            "total(212).555.0234",
+            "width: Literal(212)-555-0234 = 1",
+            "sizes[2](212)-555-02",
+            "size = (212) - 555 - 1234",
+            "size = (212)-555",
+            "(212)-555-02345",
+            "(212)\n555-0234",
         ]:
             with self.subTest(text=text):
                 self.assertEqual(rules(text), [])

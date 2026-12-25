@@ -43,10 +43,14 @@ PRIVATE_NAME_WORDS = 3
 BINARY_SNIFF_BYTES = 8192  # git's own heuristic: a NUL in the first 8 KB marks a binary file
 MASK = "***"
 
+# Letters of any alphabet, digits and the underscore. An accent may be a
+# character of its own after its letter, which \w does not hold.
+_LETTER = r"\w\u0300-\u036f"
 EMAIL = re.compile(
-    r"(?<![A-Za-z0-9._%+-])"
-    r"(?P<local>[A-Za-z0-9._%+-]+)@"
-    r"(?P<domain>[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,})"  # a domain may have accented letters
+    rf"(?<![{_LETTER}.%+-])"
+    rf"(?P<local>[{_LETTER}.%+-]+)@"
+    rf"(?P<domain>[{_LETTER}-]+(?:\.[{_LETTER}-]+)*"
+    r"\.(?:[xX][nN]--[A-Za-z0-9-]+|[^\W\d_]{2,}))"  # xn-- begins an ending written in ASCII
     r"(?![A-Za-z0-9-])"
 )
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
@@ -62,13 +66,15 @@ _BEFORE = r"(?<![\w+])(?<!\d\.)"
 _AFTER = r"(?![\w])(?!\.\d)"
 # Word processors and web pages write a number with no-break and other
 # typographic spaces and dashes. None of these characters ends a line.
-_SPACE = r" \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"
-_SEPARATOR = rf"[{_SPACE}\u2010-\u2015\u2212\uff0d./-]"
+_SEPARATOR = (
+    r"[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"  # spaces
+    r"\u2010-\u2015\u2212\uff0d./-]"  # dashes, the dot and the slash
+)
 PHONE = re.compile(
     _BEFORE
     + r"(?:"
     # North American
-    + rf"(?:\+1{_SEPARATOR}?)?(?:\([2-9]\d\d\)[{_SPACE}/]?|[2-9]\d\d{_SEPARATOR})"
+    + rf"(?:\+1{_SEPARATOR}?)?(?:\([2-9]\d\d\){_SEPARATOR}?|[2-9]\d\d{_SEPARATOR})"
     + rf"[2-9]\d\d{_SEPARATOR}\d{{4}}"
     + r"|\+\d{10,15}"  # international, digits only
     + r")"
@@ -156,7 +162,11 @@ def _email_allowed(local: str, domain: str) -> bool:
 
 
 def _email_matches(text: str) -> Iterator[Match]:
-    for email in EMAIL.finditer(text):
+    position = 0
+    while email := EMAIL.search(text, position):
+        # In a@b.com@c.com the first domain is also the name of a second address,
+        # which finditer() would step over.
+        position = email.start("domain")
         local, domain = email.group("local"), email.group("domain")
         if not _email_allowed(local, domain):
             yield Match(
