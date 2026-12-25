@@ -7,7 +7,8 @@ searched title that belongs to a family searches for the whole family. A
 searched title of one word ("Engineer") is broad, and matches only in the part
 of a title that names the role, never in a team's name. With a level beside it
 ("Staff Engineer") it is software work, the family it names: to search for, and
-to find.
+to find. A searched internship is one everywhere: it searches for its family's
+titles only where they say "intern" too.
 
 A person may type a remark, or several titles as one. Of what they typed, the
 text in brackets is left out, and what a slash, a bar, a semicolon or the word
@@ -59,6 +60,9 @@ _SPELLINGS = {
     "swe": "software engineer",
     "sre": "site reliability engineer",
     "golang": "go",
+    "internship": "intern",
+    "internships": "intern",
+    "interns": "intern",
     "administrators": "administrator",
     "analysts": "analyst",
     "assistants": "assistant",
@@ -75,6 +79,17 @@ _SPELLINGS = {
     "specialists": "specialist",
     "implementations": "implementation",
     "post-implementation": "implementation",
+}
+
+# An internship goes by its field as often as by who works in it: "Software
+# Engineering Intern", "Software Engineer Intern". Elsewhere the two differ, or
+# a software engineer would be sent every "Software Engineering Manager".
+_WHO_WORKS_IN = {"engineering": "engineer", "development": "developer"}
+
+# Fields a person types for the work itself, though no posting's title is read so.
+_FIELDS = {
+    frozenset({"software", "engineering"}): "software engineer",
+    frozenset({"software", "development"}): "software developer",
 }
 
 # Words that only ever say how senior a role is.
@@ -104,6 +119,8 @@ def _spelled(title: str) -> tuple[str, ...]:
             found[-1] = joined
         else:
             found.extend(_SPELLINGS.get(word, word).split())
+    if "intern" in found:
+        found = [_WHO_WORKS_IN.get(word, word) for word in found]
     return tuple(found)
 
 
@@ -186,7 +203,13 @@ def title_search(typed: Iterable[str]) -> TitleSearch:
         named = _without_levels(title)
         if not named:  # nothing but signs: no word to look for
             continue
-        families = [family for family in _FAMILIES if family.holds(title, named)]
+        work = _without_levels(_FIELDS.get(named, title))
+        families = [family for family in _FAMILIES if family.holds(title, work)]
+        if "intern" in named:
+            # Every software job there is would come with the family alone.
+            searched.update(member | {"intern"} for family in families for member in family.titles)
+            searched.add(named)
+            continue
         for family in families:
             searched.update(family.titles)
             whole_roles.update(family.with_a_level)

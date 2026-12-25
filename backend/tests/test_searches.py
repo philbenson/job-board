@@ -47,6 +47,9 @@ def test_reaches_the_postings_each_made_up_person_wants(
         ("SWE", "Software Engineer"),
         ("SRE", "Site Reliability Engineer"),
         ("Go To Market Lead", "Go-to-Market Lead"),
+        ("Marketing Intern", "Marketing Internship"),
+        ("Marketing Interns", "Intern - Marketing"),
+        ("Mechanical Engineering Internship", "Mechanical Engineer Intern"),
         ("Data Analyst", "Data Analysts"),
         ("Legal Associate", "Legal Associates"),
         ("Tax Consultant", "Tax Consultants"),
@@ -161,6 +164,15 @@ def test_searches_for_nearby_titles_as_for_target_titles() -> None:
     profile = titles_only("Data Analyst", nearby=("Onboarding Manager",))
     assert outside(profile, "Implementation Specialist") is None
     assert outside(titles_only("Data Analyst"), "Implementation Specialist") == "title"
+
+
+@pytest.mark.parametrize("typed", ["Software Engineering", "Software Development"])
+def test_the_field_typed_as_a_title_searches_for_who_works_in_it(typed: str) -> None:
+    profile = titles_only(typed)
+    assert outside(profile, "Software Engineer") is None
+    assert outside(profile, "Backend Developer") is None
+    assert outside(profile, "Mechanical Engineer") == "title"
+    assert outside(profile, "Engineering Recruiter") == "title"
 
 
 def test_software_work_is_found_by_every_language_but_those_of_other_trades() -> None:

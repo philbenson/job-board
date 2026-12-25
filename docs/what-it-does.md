@@ -65,7 +65,7 @@ Scoring reads every section.
 
 Of everything the boards list, only the postings that a person's titles and places reach are scored. The one exception is [a job they pasted the link of](#links), which is scored whatever its title and place.
 
-**Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering. Software work is also found where a title names it by a language or a framework, as "Rust Engineer" and "React Developer" do.
+**Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering. Software work is also found where a title names it by a language or a framework, as "Rust Engineer" and "React Developer" do. A title that names an internship finds only internships.
 
 **Places.** They narrow a search only once a person has said where they will work. A posting whose place is missing or cannot be read is kept.
 

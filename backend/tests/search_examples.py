@@ -1,4 +1,4 @@
-"""Five made-up people and the invented postings their searches should and should not reach.
+"""Six made-up people and the invented postings their searches should and should not reach.
 
 Every person, title and place here is invented, so this measures the rules
 against what they were written for. A saved day of real postings is the better
@@ -335,12 +335,44 @@ STAFF_ENGINEER = Example(
     other_places=(("Software Engineer", "Remote - Texas"),),
 )
 
+INTERN = Example(
+    document={
+        "target_titles": ["Software Engineering Intern"],
+        "places": _places("Boston", remote=True, states=["MA"]),
+    },
+    kept=(
+        ("Software Engineering Intern", "Boston, MA"),
+        ("Software Engineer Intern", "Boston, MA"),
+        ("Software Engineer, Intern", "Remote"),
+        ("Intern, Software Engineering", "Boston, MA"),
+        ("Backend Engineer Intern", "Boston, MA"),
+        ("Software Engineering Internship", "Boston, MA"),
+        ("Software Development Intern", "Remote"),
+        ("Software Developer Internship", "Boston, MA"),
+        ("Web Development Internship", "Boston, MA"),
+        ("SWE Intern", "Boston, MA"),
+        ("Summer 2027 Software Engineering Interns", "Boston, MA"),
+    ),
+    other_titles=(
+        ("Senior Software Engineer", "Boston, MA"),
+        ("Staff Backend Engineer", "Boston, MA"),
+        ("Software Engineer, Internal Tools", "Boston, MA"),
+        ("Software Engineering Manager", "Boston, MA"),
+        ("Director, Software Engineering", "Boston, MA"),
+        ("Mechanical Engineering Intern", "Boston, MA"),
+        ("Internship Program Manager", "Boston, MA"),
+        ("Marketing Internship", "Boston, MA"),
+    ),
+    other_places=(("Software Engineer Intern", "Remote - Texas"),),
+)
+
 EXAMPLES = {
     "operations coordinator": OPERATIONS_COORDINATOR,
     "client services": CLIENT_SERVICES,
     "implementation manager": IMPLEMENTATION_MANAGER,
     "back-end engineer": BACK_END_ENGINEER,
     "staff engineer": STAFF_ENGINEER,
+    "intern": INTERN,
 }
 
 
