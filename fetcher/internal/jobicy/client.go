@@ -2,9 +2,12 @@
 // employers posted, and asks it which of the jobs seen before are still open.
 // Neither needs a key.
 //
-// Jobicy's terms for the feed, which this package and its settings in package
-// sources keep: one pass over it an hour at most, no more than 30 requests a
-// second, and each job shown with Jobicy's name and a link to its page there.
+// Jobicy's terms for the feed (the README of github.com/Jobicy/remote-jobs-api,
+// read on 2026-12-24): one pass over it an hour at most and no more than 30
+// requests a second, which this package and package sources keep; no pass started
+// on the hour, which infra/app/schedules.tf keeps; and each job shown with
+// Jobicy's name and a link to its page there, which
+// frontend/src/components/SourceCredit.tsx does.
 package jobicy
 
 import (

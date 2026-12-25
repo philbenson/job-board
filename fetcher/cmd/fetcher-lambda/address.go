@@ -5,11 +5,13 @@ import (
 	"net/url"
 )
 
-// The database's server asks after a silent client for this many seconds,
-// then this often, this many times, and then ends its session. A function
-// stopped at its limit, or an environment AWS freezes or discards, may never
-// close its connection, and the server's own default is normally two hours:
-// until the session ends it holds the lock on the board it was fetching.
+// The database's server first asks after a client that has been silent for
+// tcp_keepalives_idle seconds, then asks every tcp_keepalives_interval seconds,
+// and ends its session once tcp_keepalives_count questions have had no answer. A
+// function stopped at its limit, or an environment AWS freezes or discards, may
+// never close its connection, and the default, the operating system's, is two
+// hours on Linux: until the session ends it holds the lock on the board it was
+// fetching.
 const keepalives = "tcp_keepalives_idle=30&tcp_keepalives_interval=10&tcp_keepalives_count=3"
 
 // A proxy in front of the server may answer those probes itself for a function

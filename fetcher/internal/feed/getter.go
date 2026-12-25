@@ -16,7 +16,7 @@ const (
 	// UserAgent tells the board's operator what is asking and where to read about it.
 	UserAgent           = "job-board-fetcher (+https://github.com/philbenson/job-board)"
 	DefaultTimeout      = 30 * time.Second // the whole request, body included; a large board is a few megabytes
-	DefaultMaxBodyBytes = 64 << 20         // ten times the largest board seen, so a runaway answer cannot exhaust memory
+	DefaultMaxBodyBytes = 64 << 20         // ten times the largest board seen (in November 2026), so a runaway answer cannot exhaust memory
 )
 
 // httpClient is the fetcher's own, rather than the process-wide default. It

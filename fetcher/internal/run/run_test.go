@@ -49,7 +49,8 @@ func answer(body []byte) http.HandlerFunc {
 }
 
 // harness is a Runner wired to a stand-in for Greenhouse and the test database,
-// with its log captured. Both tables are emptied when the test ends.
+// with its log captured. The postings, all that refers to them and the record of
+// runs are emptied when the test ends.
 type harness struct {
 	runner *Runner
 	client greenhouse.Client

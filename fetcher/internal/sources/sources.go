@@ -22,8 +22,9 @@ type Clients struct {
 }
 
 // Configured is every source with the boards config names on it, in the fixed
-// order a run reads them. A source with no boards is read not at all. Jobicy has
-// one board, whichever places config names, and none when it names no place.
+// order a run reads them. A source with no boards is still here, since a pasted
+// link may name one on any of them but Jobicy. Jobicy has one board, whichever
+// places config names, and none when it names no place.
 func (c Clients) Configured(config settings.Settings) []run.Source {
 	ofPlaces := c.Jobicy
 	ofPlaces.Places = config.JobicyPlaces

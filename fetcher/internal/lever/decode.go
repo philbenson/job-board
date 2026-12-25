@@ -120,8 +120,8 @@ func (j job) pay() string {
 }
 
 // workplace reads both spellings of on-site: the API's documentation gives
-// on-site and its answers say onsite. "unspecified", and a word not known
-// here, are a workplace the source did not say.
+// on-site (read on 2026-12-24) and its answers say onsite. "unspecified", and a
+// word not known here, are a workplace the source did not say.
 func workplace(said string) posting.Workplace {
 	switch strings.ToLower(said) {
 	case "remote":

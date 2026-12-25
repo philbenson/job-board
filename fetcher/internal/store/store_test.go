@@ -36,7 +36,8 @@ type row struct {
 	ClosedAt         *time.Time `db:"closed_at"`
 }
 
-// open connects to the test database and empties both tables when the test ends.
+// open connects to the test database, and empties the postings, all that refers
+// to them and the record of runs when the test ends.
 func open(t *testing.T) *Store {
 	t.Helper()
 	ctx := context.Background()

@@ -88,12 +88,12 @@ func Count(questions []Question) *Counts {
 // an address, a link, a resume or a cover letter, and smallWords those that may
 // stand among them. A label asks for one of those only when every word of it is
 // in one list or the other, and at least one is a contact word. "Name a project
-// you are proud of" has four words that are in neither.
+// you are proud of" has three words that are in neither.
 //
-// Add a word only if the questions that can be made of it and the others here
-// still ask for nothing to be written. One that asks for nothing only in some
-// company goes in knownWith too. Either way the stored counts have to go: see the
-// package's comment.
+// A word belongs here only if the questions that can be made of it and the others
+// here still ask for nothing to be written. One that asks for nothing only in
+// some company is in knownWith too. A change to either comes with a revision that
+// empties the stored counts, as the package's comment says.
 var (
 	contactWords = words(`
 		name names first last middle full legal preferred given family surname nickname

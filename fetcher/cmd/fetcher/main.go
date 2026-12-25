@@ -1,6 +1,7 @@
-// Command fetcher reads the configured Greenhouse, Lever and Ashby boards and
-// Jobicy's feed once into PostgreSQL, then the application forms that are due
-// from a source that publishes them, and exits.
+// Command fetcher makes one run and exits: it reads the Greenhouse, Lever and
+// Ashby boards that its settings or pasted links name, and Jobicy's feed, into
+// PostgreSQL, then the application forms that are due from a source that
+// publishes them.
 //
 // It exits 0 when every board its settings name was fetched and stored, or left
 // alone because its source was asked too recently, 1 when any of those failed
