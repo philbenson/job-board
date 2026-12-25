@@ -1,9 +1,12 @@
 import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from settings_for_tests import make_settings
 from silent_database import database_that_can_fall_silent
 
@@ -19,12 +22,48 @@ def unreachable_url(port: int) -> str:
     return f"postgresql://job_board:s3cret@127.0.0.1:{port}/job_board"
 
 
-async def get_health(database_url: str) -> httpx.Response:
+@asynccontextmanager
+async def serving(database_url: str) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient]]:
     app = create_app(make_settings(database_url=database_url))
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            return await client.get("/health")
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+    ):
+        yield app, client
+
+
+async def get_health(database_url: str) -> httpx.Response:
+    async with serving(database_url) as (_app, client):
+        return await client.get("/health")
+
+
+class HeldDatabase:
+    """Stands in for the engine. Each question waits to be let through, and is counted."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+        self.failure: Exception | None = None
+        self.answers = asyncio.Event()
+        self.takes_connections_back = asyncio.Event()
+        self.takes_connections_back.set()
+
+    @asynccontextmanager
+    async def connect(self) -> AsyncIterator[HeldDatabase]:
+        self.asked += 1
+        yield self
+        await self.takes_connections_back.wait()
+
+    async def execute(self, _statement: object) -> None:
+        await self.answers.wait()
+        if self.failure is not None:
+            raise self.failure
+
+
+async def everything_waits() -> None:
+    """Lets each request just made get as far as it can."""
+    for _ in range(100):
+        await asyncio.sleep(0)
 
 
 async def test_ok_when_the_database_answers(database_url: str) -> None:
@@ -59,12 +98,7 @@ async def test_unavailable_within_the_ceiling_when_a_database_that_answered_fall
     async with database_that_can_fall_silent(database_url) as database:
         # As the service's own setting names it, without the driver.
         address = database.url.set(drivername="postgresql").render_as_string(hide_password=False)
-        app = create_app(make_settings(database_url=address))
-        transport = httpx.ASGITransport(app=app)
-        async with (
-            app.router.lifespan_context(app),
-            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
-        ):
+        async with serving(address) as (app, client):
             assert (await client.get("/health")).json() == OK
             monkeypatch.setattr(health, "HEALTH_CHECK_TIMEOUT_SECONDS", 0.3)
             database.fall_silent()
@@ -76,7 +110,7 @@ async def test_unavailable_within_the_ceiling_when_a_database_that_answered_fall
     assert waited < 1.3  # the driver takes ten seconds more to let go of what it asked
     assert response.status_code == 503
     assert response.json() == UNAVAILABLE
-    assert app.state.health_probes == set()
+    assert app.state.database_probe.asking == set()
 
 
 async def test_a_failure_leaks_nothing_about_why(
@@ -93,3 +127,74 @@ async def test_a_failure_leaks_nothing_about_why(
     ] == ["database health check failed: OperationalError"]
     for leak in ("127.0.0.1", str(closed_port), "s3cret", "postgresql"):
         assert leak not in caplog.text
+
+
+async def test_many_requests_at_once_take_one_connection(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(health, "HEALTH_CHECK_TIMEOUT_SECONDS", 0.3)
+    async with database_that_can_fall_silent(database_url) as database:
+        address = database.url.set(drivername="postgresql").render_as_string(hide_password=False)
+        async with serving(address) as (app, client):
+            database.fall_silent()
+            asking = [asyncio.create_task(client.get("/health")) for _ in range(50)]
+            await everything_waits()
+            taken = app.state.engine.pool.checkedout()
+            responses = await asyncio.gather(*asking)
+            database.hang_up()
+
+    assert taken == 1
+    assert [response.status_code for response in responses] == [503] * 50
+
+
+async def test_a_request_that_gives_up_leaves_the_others_their_answer() -> None:
+    database = HeldDatabase()
+    async with serving(unreachable_url(1)) as (app, client):
+        app.state.engine = database
+        # The first is the one that put the question to the database.
+        asking = [asyncio.create_task(client.get("/health")) for _ in range(3)]
+        await everything_waits()
+        asking[0].cancel()
+        await everything_waits()
+        database.answers.set()
+        gave_up, *others = await asyncio.gather(*asking, return_exceptions=True)
+
+    assert isinstance(gave_up, asyncio.CancelledError)
+    assert [other.json() for other in others if isinstance(other, httpx.Response)] == [OK, OK]
+    assert database.asked == 1
+
+
+async def test_a_failure_is_told_to_everybody_who_waited_and_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    database = HeldDatabase()
+    database.failure = OSError("no way to 127.0.0.1")
+    async with serving(unreachable_url(1)) as (app, client):
+        app.state.engine = database
+        asking = [asyncio.create_task(client.get("/health")) for _ in range(3)]
+        await everything_waits()
+        with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+            database.answers.set()
+            responses = await asyncio.gather(*asking)
+
+    assert [response.status_code for response in responses] == [503] * 3
+    assert [response.json() for response in responses] == [UNAVAILABLE] * 3
+    assert [record.getMessage() for record in caplog.records] == [
+        "database health check failed: OSError"
+    ]
+
+
+async def test_a_request_made_after_the_database_answered_asks_again() -> None:
+    database = HeldDatabase()
+    database.takes_connections_back.clear()
+    database.answers.set()
+    async with serving(unreachable_url(1)) as (app, client):
+        app.state.engine = database
+        first = await asyncio.wait_for(client.get("/health"), 1)
+        # The first question is answered, and its connection is still on its way back.
+        database.failure = OSError()
+        second = await client.get("/health")
+        database.takes_connections_back.set()
+
+    assert (first.status_code, second.status_code) == (200, 503)
+    assert database.asked == 2

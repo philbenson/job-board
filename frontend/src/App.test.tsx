@@ -134,6 +134,19 @@ describe('App', () => {
     },
   )
 
+  it.each([undefined, PUBLISHABLE_KEY])(
+    'links to the licenses at its foot, with the key %j',
+    (publishableKey) => {
+      serviceNeverAnswers()
+
+      render(<App publishableKey={publishableKey} />)
+
+      expect(
+        screen.getByRole('link', { name: 'Licenses of the software used here' }),
+      ).toHaveAttribute('href', '/licenses.txt')
+    },
+  )
+
   it('offers Clerk sign-in, reachable by Tab, when signed out', async () => {
     serviceNeverAnswers()
     const user = userEvent.setup()
