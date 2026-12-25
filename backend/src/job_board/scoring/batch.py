@@ -469,29 +469,32 @@ async def score_person(
     ``time_left`` gives the seconds until the caller is cut off; without it
     nothing cuts the batch off, as when the scoring command runs it.
     """
-    async with engine.connect() as connection:
-        lock = await connection.execution_options(isolation_level="AUTOCOMMIT")
-        if not await lock.scalar(select(func.pg_try_advisory_lock(LOCK_CLASS, person_id))):
-            return _logged(BatchResult(person_id, 0, 0, "locked"))
-        tally = _Tally()
-        try:
-            await _rate_batch(
-                lock,
-                sessionmaker,
-                person_id,
-                tally,
-                service_key=service_key,
-                model_factory=model_factory,
-                time_left=time_left,
-            )
-        except _Stopped as stopped:
-            result = tally.result(person_id, stopped.end, stopped.reason)
-        except Exception as error:  # named by kind only: its text may quote the key
-            result = tally.result(person_id, "stopped", f"unexpected: {type(error).__name__}")
-        else:
-            result = tally.result(person_id, "finished")
-        finally:
-            await _unlock(lock, person_id)
+    tally = _Tally()
+    # The connection is taken in here too, so that one the database refuses ends this
+    # person's batch and not the run.
+    try:
+        async with engine.connect() as connection:
+            lock = await connection.execution_options(isolation_level="AUTOCOMMIT")
+            if not await lock.scalar(select(func.pg_try_advisory_lock(LOCK_CLASS, person_id))):
+                return _logged(BatchResult(person_id, 0, 0, "locked"))
+            try:
+                await _rate_batch(
+                    lock,
+                    sessionmaker,
+                    person_id,
+                    tally,
+                    service_key=service_key,
+                    model_factory=model_factory,
+                    time_left=time_left,
+                )
+            finally:
+                await _unlock(lock, person_id)
+    except _Stopped as stopped:
+        result = tally.result(person_id, stopped.end, stopped.reason)
+    except Exception as error:  # named by kind only: its text may quote the key
+        result = tally.result(person_id, "stopped", f"unexpected: {type(error).__name__}")
+    else:
+        result = tally.result(person_id, "finished")
     if result.end != "finished" and await _is_gone(sessionmaker, person_id):
         # A deletion shows as a rating the database will not take, or as a key no longer saved.
         result = replace(result, end="person gone", reason=None)

@@ -39,7 +39,8 @@ from resume_service import run as sql
 from scripted_model import Openings
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import create_engine, text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from usage_rows import counted_for, of_calls, reporting
 from waiting_sessions import until_waiting
 from with_anthropic import anthropic_model
@@ -1779,6 +1780,29 @@ async def test_stops_a_batch_that_fails_in_an_unforeseen_way_naming_only_the_kin
     assert f"person {person}: 0 rated, 0 unreadable, stopped: unexpected: RuntimeError" in (
         caplog.messages
     )
+
+
+async def test_a_connection_the_database_refuses_stops_that_person_alone(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    people = [await add_person(engine) for _ in range(3)]
+    await add_posting(engine)
+    connect, asked = AsyncEngine.connect, iter(range(3))
+
+    def second_refused(self: AsyncEngine) -> AsyncConnection:
+        if next(asked) == 1:
+            raise OperationalError("too many connections", None, Exception())
+        return connect(self)
+
+    monkeypatch.setattr(AsyncEngine, "connect", second_refused)
+    results = await score_everyone(
+        engine, make_sessionmaker(engine), service_key=SERVICE_KEY, model_factory=Fake(GOOD)
+    )
+    assert results == [
+        BatchResult(people[0], 1, 0, "finished"),
+        BatchResult(people[1], 0, 0, "stopped", "unexpected: OperationalError"),
+        BatchResult(people[2], 1, 0, "finished"),
+    ]
 
 
 # The time a function has
