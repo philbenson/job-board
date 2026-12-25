@@ -366,6 +366,12 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
             "extra_forbidden",
         ),
         (
+            "/profile/target-titles",
+            {"titles": ["Designer"], "nearby_titles": []},
+            ["body"],
+            "extra_forbidden",
+        ),
+        (
             "/profile/places",
             section_body("places", remote_ok="true"),
             ["body", "remote_ok"],
@@ -420,6 +426,7 @@ async def test_refuses_a_section_breaking_a_rule_quoting_nothing_and_storing_not
         "a boolean as a number",
         "a missing field",
         "a field it does not name",
+        "a field the target titles do not name",
         "a boolean as text",
         "a number as text inside a list",
         "a field it does not name inside a list",
