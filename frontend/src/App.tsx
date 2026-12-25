@@ -41,6 +41,12 @@ function Page({ children }: { children: ReactNode }) {
       </p>
       <ServiceStatus />
       {children}
+      {/* The build writes the file (vite.config.ts), so the development server has none. */}
+      <footer>
+        <a href="/licenses.txt" target="_blank" rel="noopener noreferrer">
+          Licenses of the software used here
+        </a>
+      </footer>
     </main>
   )
 }

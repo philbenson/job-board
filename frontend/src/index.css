@@ -47,6 +47,11 @@ h1 {
   font-size: 2rem;
 }
 
+footer {
+  margin-top: 3rem;
+  font-size: 0.875rem;
+}
+
 /* The headings of a brief or a tailored resume, and of its parts, which a
    browser would draw smaller than the text under them. */
 h5,

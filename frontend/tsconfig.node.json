@@ -21,6 +21,7 @@
   },
   "include": [
     "vite.config.ts",
-    "src/components/numberLimits.test.ts"
+    "src/components/numberLimits.test.ts",
+    "src/licenses.test.ts"
   ]
 }

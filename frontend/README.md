@@ -1,6 +1,6 @@
 # Front end
 
-The job board's web app: React and TypeScript, built with Vite. It shows the app's name, whether the backend service answers, and sign-in through Clerk. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves.
+The job board's web app: React and TypeScript, built with Vite. It shows the app's name, whether the backend service answers, sign-in through Clerk, and a link to the licenses of the packages in it. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves.
 
 Once a person is signed in, the page says whether the service recognised them. Below that is everything they can do, a panel for each, in this order:
 
@@ -64,7 +64,7 @@ Open the dev server at `http://localhost:5173`: the backend accepts session toke
 | `npm run lint` | Lints with oxlint; a warning fails the run. |
 | `npm run typecheck` | Type checks with the TypeScript compiler, writing no output. |
 | `npm test` | Runs the tests once with Vitest and Testing Library on jsdom. Tests replace the network and Clerk, so neither a backend nor a Clerk application is needed. |
-| `npm run build` | Type checks, then writes the production build to `dist/`. |
+| `npm run build` | Type checks, then writes the production build to `dist/`. In it is `licenses.txt`, the license of each package in the bundle, which the foot of the page links to. Vite makes it anew at each build, so a new package needs nothing written. Under `npm run dev` there is no such file, and the link opens the app again. |
 | `npm run preview` | Serves the production build locally. |
 | `npm run api:types` | Regenerates `src/api/schema.ts`, the request and response types, from the backend's OpenAPI description in `../backend/openapi.json`. Run it after the backend rewrites that file, and commit both together. Install the generator first with `npm ci --prefix codegen`, and again after each change to `codegen/package-lock.json`, since an older install writes different output. |
 

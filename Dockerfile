@@ -66,6 +66,8 @@ USER 10001:10001
 EXPOSE 10000
 # - exec makes uvicorn the container's first process, so it gets the signal to
 #   stop itself; a shell in front of it would not pass the signal on.
+# - --http names uvicorn's own protocol with a limit added: a connection whose reader
+#   has stopped taking the answer is ended (backend/src/job_board/unread_answers.py).
 # - The host says which port to listen on; 10000 is Render's own default.
 # - One worker: the runs that ask a model, the turns for reading a resume and for
 #   previewing title filters, and the limits on model key checks each live in one
@@ -83,4 +85,4 @@ EXPOSE 10000
 #   (backend/src/job_board/body_limit.py), and a resume's after 69 seconds
 #   (resumes/upload.py beside it). Nothing ends a connection that goes on sending
 #   a body slowly after its answer, such as a 401 or a 413.
-CMD ["/bin/sh", "-c", "exec uvicorn job_board.pages:create_site --factory --host 0.0.0.0 --port \"${PORT:-10000}\" --workers 1 --no-proxy-headers --timeout-graceful-shutdown 30"]
+CMD ["/bin/sh", "-c", "exec uvicorn job_board.pages:create_site --factory --http job_board.unread_answers:UnreadAnswerLimit --host 0.0.0.0 --port \"${PORT:-10000}\" --workers 1 --no-proxy-headers --timeout-graceful-shutdown 30"]
