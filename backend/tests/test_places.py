@@ -58,6 +58,9 @@ KEPT = [
     (REMOTE_IN_MA, "Canada; Remote"),
     (REMOTE_IN_MA, "Remote - CA, MA, NY, or TX"),
     (REMOTE_IN_MA, "Remote - Massachusetts"),
+    (REMOTE_IN_MA, "Hybrid / Remote, Boston, MA"),  # a choice of the two
+    (REMOTE_IN_MA, "Boston, MA - Hybrid - Remote"),
+    (REMOTE_IN_MA, "Hybrid remote"),  # says nothing of where
     (REMOTE_IN_MA, "Remote - New England"),
     (REMOTE_IN_MA, "Remote OK"),
     (REMOTE_IN_MA, "Remote (OK)"),
@@ -67,6 +70,18 @@ KEPT = [
     (REMOTE_IN_MA, "New York, NY or Remote"),
     (REMOTE_IN_MA, "Austin, TX (Remote)"),  # the team's city as likely as a limit
     (REMOTE_IN_MA, "Remote - Pacific time"),  # a limit in words is not read
+    # A time zone as American boards write it, as likely as the place of two letters.
+    (REMOTE_IN_MA, "Remote (PT)"),
+    (REMOTE_IN_MA, "Remote - PT"),
+    (REMOTE_IN_MA, "Remote, PT"),
+    (REMOTE_IN_MA, "Remote (MT / PT)"),
+    (REMOTE_IN_MA, "Remote (CT)"),
+    (REMOTE_IN_MA, "Remote (PT, MT, CT, ET)"),
+    (REMOTE_IN_MA, "Remote (PST, CT)"),
+    (REMOTE_IN_MA, "Remote - US (PT)"),
+    (answer("Lisbon", remote=True), "Remote - PT"),
+    (answer(remote=True, states=("CT",)), "Remote, CT"),
+    (answer(remote=True, states=("CT",)), "Remote - NY, NJ, CT"),
     (answer(remote=True), "Remote - Texas"),  # no state of theirs to hold against it
     (answer(remote=True), "Remote - Germany"),
     (LONDON, "Remote - UK"),
@@ -141,6 +156,19 @@ LEFT_OUT = [
     (REMOTE_IN_MA, "Remote - Texas"),
     (REMOTE_IN_MA, "Remote (CA, NY, or WA only)"),
     (REMOTE_IN_MA, "Remote - Canada"),
+    # Beside another place, or for an office, the two letters are only the place.
+    (REMOTE_IN_MA, "Remote - NY, NJ, CT"),
+    (REMOTE_IN_MA, "Remote (MT, WY, ID)"),
+    (REMOTE_IN_MA, "Remote - ES, PT"),
+    (REMOTE_IN_MA, "Lisbon, PT"),
+    (REMOTE_IN_MA, "Remote - NO"),  # Norway in capitals
+    # The word is there to say that the work is not remote.
+    (REMOTE_IN_MA, "Boston, MA (not remote)"),
+    (REMOTE_IN_MA, "Boston, MA (Non-Remote)"),
+    (REMOTE_IN_MA, "Boston, MA - Remote not available"),
+    (REMOTE_IN_MA, "Boston, MA. Remote: No"),
+    (REMOTE_IN_MA, "No remote; Boston, MA"),
+    (REMOTE_IN_MA, "Hybrid remote in Boston, MA"),
     (REMOTE_IN_MA, "Remote - OK, TX"),  # in a list, it is Oklahoma
     (REMOTE_IN_MA, "Remote - Oklahoma"),
     (REMOTE_IN_MA, "Tulsa, OK"),
@@ -426,4 +454,4 @@ def test_reads_every_name_it_lists() -> None:
     read = {name for name in NAMES if any(offer.sure for offer in offers(name))}
 
     # Small words until they are in capitals.
-    assert NAMES.keys() - read == {"at", "in", "on", "or"}
+    assert NAMES.keys() - read == {"at", "in", "no", "on", "or"}

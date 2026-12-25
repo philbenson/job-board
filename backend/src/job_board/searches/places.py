@@ -39,7 +39,9 @@ What this misses:
   as anywhere in it. Beside a code that is a state's too, such a town may be in
   either: "Walldorf, DE" is kept for a person in Germany and one in Delaware.
 - A limit in words ("Pacific time", "within 50 miles") is not read, nor is a
-  limit given only in the posting's description.
+  limit given only in the posting's description. PT, MT and CT beside "remote"
+  are a time zone as often as a place, so "Remote, CT" is Connecticut or anywhere
+  in the United States.
 - "US, CA" reads as California, never as the United States and Canada.
 - "Boston, Texas" reads as a Boston in Texas, and "London, Ireland" as a London
   in Ireland, though either may be a list of two places.
@@ -93,6 +95,13 @@ class Offer:
 # Between two places a person may choose from. A comma is not among them: it
 # also joins a city to its state. "OR" in capitals after a comma is Oregon.
 _CHOICE = re.compile(r"[;|/\\+&\n\r\u2022\u00b7]|\s(?:or|and)\s|(?<!,)\s(?:OR|AND|Or|And)\s")
+# What says that the work is not remote. "Hybrid remote" is an office some days.
+_NOT_REMOTE = re.compile(
+    r"\b(?:not|non|no|hybrid)[ -]remote\b"
+    r"|\bremote (?:is |work )?not (?:available|possible|allowed|offered)\b"
+    r"|\bremote\s?[:-]\s?(?-i:[Nn]o)\b",  # in capitals it is Norway
+    re.IGNORECASE,
+)
 _STEP = re.compile(r"[,:()\[\]{}\u2010-\u2015\-]")
 
 # Words that say the work is remote.
@@ -101,9 +110,19 @@ _REMOTE = re.compile(
     r"|global(?:ly)?|distributed|virtual|telecommut(?:e|ing)|home[ -]based)\b",
     re.IGNORECASE,
 )
+# Time zones as American boards write them. Of these ``NAMES`` knows PT, MT and
+# CT, as Portugal, Montana and Connecticut.
+_CLOCKS = frozenset(
+    {"pt", "mt", "ct", "et"} | {f"{zone}{half}t" for zone in "pmce" for half in "sd"}
+)
 # Words that name no place. Those of two letters only as written here: in
-# capitals they are Indiana and Oregon.
-_SMALL_WORDS = frozenset({"in", "or", "at", "on", "of", "to", "In", "Or", "At", "On", "and", "the"})
+# capitals they are Indiana, Oregon and Norway.
+_SMALL_WORDS = frozenset(
+    {
+        *("in", "or", "at", "on", "of", "to", "no", "and", "the"),
+        *("In", "Or", "At", "On", "No"),
+    }
+)
 _NOISE = frozenset(
     {
         *("only", "based", "within", "from", "the", "greater", "metro", "metropolitan", "area"),
@@ -283,14 +302,25 @@ def _in_its_own_region(city: str, code: str) -> Meanings:
     return tuple(place for place in NAMES[city] if code in REGION_CODES[place.country])
 
 
+def _clocks_in(names: list[str]) -> frozenset[str]:
+    """The names that are a time zone as likely as a place, of all those beside "remote".
+
+    None when another place is among them: "Remote - NY, NJ, CT" lists states.
+    """
+    if all(name in _CLOCKS or NAMES.get(name) == (Place(US),) for name in names):
+        return _CLOCKS.intersection(names) & NAMES.keys()
+    return frozenset()
+
+
 def _offer(text: str, *, typed: bool) -> Offer:
     parts = [
         [name for step in _STEP.split(part) for name in _names(_without_noise(step), typed=typed)]
-        for part in _REMOTE.split(_HYPHENATED_NOISE.sub(" ", text))
+        for part in _REMOTE.split(_HYPHENATED_NOISE.sub(" ", _NOT_REMOTE.sub(",", text)))
     ]
     remote = len(parts) > 1
     if remote and list(chain(*parts)) == ["ok"]:
         parts = []  # "Remote OK" says remote is fine, not that it is in Oklahoma
+    clocks = _clocks_in(list(chain(*parts))) if remote else frozenset()
     places: list[Meanings] = []
     unread: list[str] = []
     alone: dict[int, str | None] = {}  # the city each place is, while no state is beside it
@@ -301,6 +331,9 @@ def _offer(text: str, *, typed: bool) -> Offer:
         # the word "remote" is not: "Boston, Remote - TX" is a list.
         city: str | None = None
         for name in part:
+            if name in clocks:
+                places.append((*NAMES[name], Place(US)))
+                continue
             meanings = NAMES.get(name)
             if meanings is None:
                 unread.append(name)
