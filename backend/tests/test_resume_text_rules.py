@@ -159,6 +159,11 @@ def test_text_with_fewer_than_fifty_letters_is_none_found() -> None:
     assert reading_of(fifty) == Reading("found", fifty)
 
 
+def test_letters_that_show_nothing_do_not_make_a_text_read() -> None:
+    # A Hangul filler is a letter to Unicode and is drawn as nothing, so a save would be refused.
+    assert reading_of("\u3164" * 50) == Reading("none_found", None)
+
+
 def test_text_over_the_cap_is_cut_to_it_and_trimmed_again() -> None:
     # Every word is five characters and a space, so the cut lands on a space.
     text = cleaned("words " * 3000)

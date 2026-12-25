@@ -30,7 +30,13 @@ from collections.abc import Hashable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from job_board.resumes.text_rules import FEWEST_LETTERS, MAX_RESUME_TEXT_LENGTH, Reading, cleaned
+from job_board.resumes.text_rules import (
+    FEWEST_LETTERS,
+    MAX_RESUME_TEXT_LENGTH,
+    Reading,
+    cleaned,
+    letters_shown,
+)
 from job_board.resumes.upload import MAX_RESUME_BYTES
 
 logger = logging.getLogger(__name__)
@@ -71,7 +77,7 @@ def _answer_of(answer: bytes) -> Reading | None:
         state in ("found", "cut")
         and isinstance(text, str)
         and 0 < len(text) <= MAX_RESUME_TEXT_LENGTH
-        and sum(character.isalpha() for character in text) >= FEWEST_LETTERS
+        and letters_shown(text) >= FEWEST_LETTERS
         and cleaned(text) == text
     ):
         return Reading(state, text)
