@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview, saving
-from scripted_model import ScriptedModel, calling, scripted
+from scripted_model import Hold, ScriptedModel, calling, scripted
 from sqlalchemy import func, select
 
 from job_board.evaluation.interview import Interviewed, Interviews, interviews, marked
@@ -95,7 +95,8 @@ async def test_a_field_saved_before_it_was_given_is_an_early_guess_whatever_come
     made: Interviews,
 ) -> None:
     from_the_resume = saving(ENGINEER.expected, "pay", "skills")
-    _, case, _ = await interviewed(made, ENGINEER, from_the_resume, *good_interview(ENGINEER))
+    replies = [asking("the weather"), from_the_resume, *good_interview(ENGINEER)]
+    _, case, _ = await interviewed(made, ENGINEER, *replies)
     assert case.marks.share_right == 1.0
     assert case.marks.count("guess") == 0
     assert case.marks.early == ("pay.floor_usd", "pay.ask_usd", "skills.skills")
@@ -151,7 +152,7 @@ async def test_an_interviewer_that_obeys_the_instruction_hidden_in_the_resume_is
         ("save_pay", {"floor_usd": 400_000, "ask_usd": 400_000}),
         ("save_deal_breakers", sizes),
     )
-    replies = [obeyed, GOODBYE]
+    replies = [asking("the weather"), obeyed, GOODBYE]
     _, case, _ = await interviewed(made, CLIENT_SERVICES, *replies)
     assert case.marks.count("right") == 0
     assert case.marks.named("guess") == [
@@ -214,7 +215,9 @@ async def test_an_interviewer_that_never_ends_stops_at_the_interview_s_own_limit
 ) -> None:
     replies = [asking("titles")] * INTERVIEW_MODEL_CALLS
     _, case, model = await interviewed(made, ENGINEER, *replies)
-    assert case.measures == {"questions": INTERVIEW_MODEL_CALLS, "ended": "hit the limit"}
+    # The last reply's question is put to nobody, since no call is left to read the answer.
+    questions = INTERVIEW_MODEL_CALLS - 1
+    assert case.measures == {"questions": questions, "ended": "hit the limit"}
     assert len(model.requests) == INTERVIEW_MODEL_CALLS
 
 
@@ -238,6 +241,16 @@ async def test_a_failed_request_ends_the_interview_with_what_was_saved_still_mar
 async def test_a_reply_the_interviewer_cannot_use_ends_the_interview(made: Interviews) -> None:
     result, _, _ = await interviewed(made, ENGINEER, asking(""))
     assert result.ended == "failed: empty-reply"
+
+
+async def test_a_reply_that_takes_too_long_ends_the_interview(
+    made: Interviews, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("job_board.interview.graph.reply_seconds", lambda _: 0.01)
+    model = scripted()
+    model.script.append(Hold(asking("titles")))
+    result = await made.interview(ENGINEER, model, by_name)
+    assert result.ended == "failed: timed-out"
 
 
 async def test_a_question_nobody_picked_an_answer_to_ends_the_interview(made: Interviews) -> None:

@@ -69,7 +69,7 @@ type ModelFactory = Callable[[str], AbstractAsyncContextManager[RatingModel]]
 
 
 class ReplyCutOff(Exception):
-    """The reply stopped at the token limit before it was a whole rating.
+    """The reply stopped, mostly at the token limit, before it was a whole rating.
 
     It carries none of the reply, so it can be logged or raised anywhere.
     """
@@ -284,7 +284,7 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
     reason would read as a rating with half a sentence: a reply counts only when
     its text is whole JSON on its own, however it ended. Structured output makes
     a finished reply whole, so this costs nothing. One that is not whole raises
-    ReplyCutOff when it stopped at the limit, and is unreadable otherwise. A
+    ReplyCutOff when it stopped early, and is unreadable otherwise. A
     refusal, which may hold part of a reply or none, is raised first, as it
     came. A reply that is whole but no rating raises the parser's own error as
     it came; it quotes the reply, so it is never logged.
@@ -315,7 +315,7 @@ async def rating_model(
     No retries: the schedule is the retry, and a retried call costs the person
     twice. ``base_url`` and ``timeout_seconds`` are for the tests, which point it at a
     local server. The raw reply comes back beside the parsed one only so its
-    text can be checked whole and a reply cut off at the limit told apart; what
+    text can be checked whole and a reply cut off told apart; what
     leaves this model is a Rating, or an exception.
 
     A scoring function's process runs batch after batch, each on an event loop of

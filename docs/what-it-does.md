@@ -37,10 +37,14 @@ The service takes three files at once, one for each person, and reads one at a t
 
 The interviewer is a model on the person's own key, which fills in the profile by asking. It can start once the person has a working key and has checked their resume's text.
 
-- It reads the resume, the profile and the latest reasons the person gave for passing on a job.
-- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand.
+- It reads the resume, the profile and the latest reasons the person gave for passing on a job, each with the job's title and company.
+- It asks one question at a time, and saves what it learns into the profile, a section at a time. Each save is held to the same rules as a save by hand, and nothing is saved before the person's first answer.
+- What the person changes in the profile by hand meanwhile is shown to it with their next answer.
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
-- A turn that failed can be tried again, and goes on from the last step saved.
+- An answer goes only to the question it was written for. One sent from a page that still shows a question answered since is refused, and asks the model nothing.
+- A turn that failed can be tried again, and goes on from the last step saved. The person's answer is saved first, so a turn that fails after that does not ask for it twice.
+- The interviewer has four replies for each answer, for saving, correcting a save and asking on. After the fourth the interview waits on its question. If the fourth asked none, or a save beside it was refused, the service says instead whether anything of the answer was saved.
+- An interview stops at [its limit](#limits), and says so. It does not wait on a question it could no longer read the answer to. An answer sent with no request left is said to be unused.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.
 
 ## The profile
@@ -237,7 +241,7 @@ What stays, and what a deletion cannot reach, is in [Personal data](personal-dat
 
 ## Limits
 
-A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for.
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none.
 
 | What | Limit |
 | --- | --- |

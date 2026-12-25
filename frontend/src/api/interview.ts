@@ -154,7 +154,8 @@ export function startInterview(token: string, signal?: AbortSignal): Promise<Int
 }
 
 /**
- * Sends `text` as the answer to the question the interview waits on. Resolves
+ * Sends `text` as the answer to the question of `step`, the one the interview
+ * named beside it, so it is refused when that question was answered since. Resolves
  * to the running interview for a 202, holding the entries from before the
  * answer; to "no interview" for a 404; to the backend's sentence for a 409;
  * to the first rule the answer broke for a 422; and like fetchInterview
@@ -163,9 +164,10 @@ export function startInterview(token: string, signal?: AbortSignal): Promise<Int
 export function answerInterview(
   token: string,
   text: string,
+  step: string,
   signal?: AbortSignal,
 ): Promise<InterviewAnswer> {
-  const body: AnswerBody = { text }
+  const body: AnswerBody = { text, step }
   return ask(signal, async (requestSignal) => {
     const response = await send('POST', '/api/interview/answer', token, requestSignal, body)
     if (response.status === 422) {
@@ -297,6 +299,7 @@ function isInterview(body: unknown): body is InterviewBody {
     missing,
     failure,
     question,
+    step,
     entries,
     model_calls: calls,
     model_call_limit: limit,
@@ -307,6 +310,7 @@ function isInterview(body: unknown): body is InterviewBody {
     missing.every((item) => isOneOf(MISSING, item)) &&
     (failure === null || isFailureCode(failure)) &&
     (question === null || typeof question === 'string') &&
+    (step === null || typeof step === 'string') &&
     Array.isArray(entries) &&
     entries.every(isEntry) &&
     Number.isInteger(calls) &&

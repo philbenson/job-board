@@ -42,6 +42,7 @@ from job_board.providers.provider import (
     RefusedSetting,
     TokenCounts,
     Tool,
+    only_broken_calls,
 )
 from job_board.providers.set_form import reading
 
@@ -82,9 +83,9 @@ PRICES: Mapping[str, Price] = {
 }
 
 # https://aistudio.google.com/api-reference/generate-content, read on 2026-12-24. Any
-# other reason that is not STOP is of a reply that came to nothing without the model
-# having declined, a tool called with what cannot be read among them.
-_CUT_OFF = frozenset({"MAX_TOKENS", "CONTINUATION"})
+# other reason that is not STOP is of a reply that is not whole, without the model
+# having declined: one at the token limit, or a tool called with what cannot be read.
+_WHOLE = "STOP"
 _DECLINED = frozenset(
     {
         "SAFETY",
@@ -288,10 +289,11 @@ def _ending(reply: AIMessage) -> Ending:
     bills none for one: https://aistudio.google.com/docs/billing, read on 2026-12-24.
     """
     reason = reply.response_metadata.get("finish_reason")
-    if reason in _CUT_OFF:
-        return "cut-off"
     blocked = reason is None and reply.response_metadata.get("prompt_feedback") is not None
-    return "declined" if blocked or reason in _DECLINED else "whole"
+    if blocked or reason in _DECLINED:
+        return "declined"
+    unfinished = reason is not None and reason != _WHOLE
+    return "cut-off" if unfinished or only_broken_calls(reply) else "whole"
 
 
 def _token_counts(usage: UsageMetadata) -> TokenCounts:

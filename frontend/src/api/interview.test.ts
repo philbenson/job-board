@@ -12,12 +12,14 @@ import {
 } from './interview.ts'
 
 const TOKEN = 'header.payload.signature'
+const STEP = '1f0a-first-question'
 
 const WAITING = {
   status: 'waiting',
   missing: [],
   failure: null,
   question: 'Which titles are you after?',
+  step: STEP,
   entries: [
     { kind: 'notice', text: 'The interviewer has read your resume.' },
     { kind: 'saved', section: 'skills' },
@@ -26,7 +28,7 @@ const WAITING = {
   model_calls: 3,
   model_call_limit: 60,
 } satisfies InterviewBody
-const RUNNING = { ...WAITING, status: 'running', question: null } satisfies InterviewBody
+const RUNNING = { ...WAITING, status: 'running', question: null, step: null } satisfies InterviewBody
 const NOT_WAITING = { detail: 'The interview is not waiting on an answer' } satisfies ConflictBody
 const NO_INTERVIEW = { detail: 'No interview started' } satisfies ConflictBody
 const BLANK = {
@@ -91,6 +93,8 @@ describe('fetchInterview', () => {
     ['a missing item named after a property every object inherits', { ...WAITING, missing: ['constructor'] }],
     ['a question that is not text', { ...WAITING, question: 7 }],
     ['no question, not even null', { ...WAITING, question: undefined }],
+    ['a step that is not text', { ...WAITING, step: 7 }],
+    ['no step, not even null', { ...WAITING, step: undefined }],
     ['an entry of a kind it does not know', { ...WAITING, entries: [{ kind: 'aside', text: 'Hi' }] }],
     ['a line without its text', { ...WAITING, entries: [{ kind: 'interviewer' }] }],
     ['a saved section it does not know', { ...WAITING, entries: [{ kind: 'saved', section: 'hobbies' }] }],
@@ -163,30 +167,30 @@ describe('startInterview', () => {
 })
 
 describe('answerInterview', () => {
-  it('posts the answer as typed, line breaks and all, and reads the 202', async () => {
+  it('posts the answer as typed, line breaks and all, with the step of its question, and reads the 202', async () => {
     const fetchMock = stubFetch(() => answer(202, RUNNING))
     const text = 'Staff engineer\n\tor principal'
 
-    await expect(answerInterview(TOKEN, text)).resolves.toEqual({ kind: 'interview', interview: RUNNING })
+    await expect(answerInterview(TOKEN, text, STEP)).resolves.toEqual({ kind: 'interview', interview: RUNNING })
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe('/api/interview/answer')
     expect(init?.method).toBe('POST')
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
-    expect(JSON.parse(init?.body as string)).toEqual({ text } satisfies AnswerBody)
+    expect(JSON.parse(init?.body as string)).toEqual({ text, step: STEP } satisfies AnswerBody)
   })
 
   it("reports a 404 as no interview, a 409's sentence and a 422's first rule", async () => {
     stubFetch(() => answer(404, NO_INTERVIEW))
-    await expect(answerInterview(TOKEN, 'Hi')).resolves.toBe('no interview')
+    await expect(answerInterview(TOKEN, 'Hi', STEP)).resolves.toBe('no interview')
 
     stubFetch(() => answer(409, NOT_WAITING))
-    await expect(answerInterview(TOKEN, 'Hi')).resolves.toEqual({
+    await expect(answerInterview(TOKEN, 'Hi', STEP)).resolves.toEqual({
       kind: 'conflict',
       message: NOT_WAITING.detail,
     })
 
     stubFetch(() => answer(422, BLANK))
-    await expect(answerInterview(TOKEN, ' ')).resolves.toEqual({
+    await expect(answerInterview(TOKEN, ' ', STEP)).resolves.toEqual({
       kind: 'refused',
       message: 'An answer cannot be blank',
     })
@@ -195,14 +199,14 @@ describe('answerInterview', () => {
   it('reports unavailable for a 422 naming no rule', async () => {
     stubFetch(() => Promise.resolve(answerText(422, '{"detail": []}')))
 
-    await expect(answerInterview(TOKEN, 'Hi')).resolves.toBe('unavailable')
+    await expect(answerInterview(TOKEN, 'Hi', STEP)).resolves.toBe('unavailable')
   })
 
   it('gives up after five seconds', async () => {
     vi.useFakeTimers()
     stubFetch(answerOnlyAbort)
 
-    const sent = watched(() => answerInterview(TOKEN, 'Hi'))
+    const sent = watched(() => answerInterview(TOKEN, 'Hi', STEP))
     await vi.advanceTimersByTimeAsync(4_999)
     expect(sent.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
@@ -235,6 +239,21 @@ describe('retryInterview', () => {
     expect(retried.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
     expect(retried.result).toBe('unavailable')
+  })
+})
+
+describe('a well-shaped body under a status the contract does not give it', () => {
+  it.each([
+    ['a read', 202, () => fetchInterview(TOKEN)],
+    ['a read', 500, () => fetchInterview(TOKEN)],
+    ['an answer', 200, () => answerInterview(TOKEN, 'Hi', STEP)],
+    ['an answer', 500, () => answerInterview(TOKEN, 'Hi', STEP)],
+    ['a retry', 200, () => retryInterview(TOKEN)],
+    ['a retry', 500, () => retryInterview(TOKEN)],
+  ])('is unavailable to %s that answers %i', async (_request, status, send) => {
+    stubFetch(() => answer(status, RUNNING))
+
+    await expect(send()).resolves.toBe('unavailable')
   })
 })
 

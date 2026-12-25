@@ -8,6 +8,7 @@ export function interviewWith(overrides: Partial<InterviewBody> = {}): Interview
     missing: [],
     failure: null,
     question: null,
+    step: null,
     entries: [],
     model_calls: 0,
     model_call_limit: 60,

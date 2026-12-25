@@ -40,6 +40,7 @@ from job_board.providers.provider import (
     RefusedSetting,
     TokenCounts,
     Tool,
+    only_broken_calls,
 )
 from job_board.providers.set_form import reading
 
@@ -266,7 +267,7 @@ def _ending(reply: AIMessage) -> Ending:
     if any(isinstance(block, dict) and block.get("type") == "refusal" for block in content):
         return "declined"
     if reply.response_metadata.get("status") != "incomplete":
-        return "whole"
+        return "cut-off" if only_broken_calls(reply) else "whole"
     details = reply.response_metadata.get("incomplete_details") or {}
     return "declined" if details.get("reason") == "content_filter" else "cut-off"
 

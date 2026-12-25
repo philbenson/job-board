@@ -905,7 +905,7 @@ async def test_records_a_reply_cut_off_at_the_limit_as_unreadable_logs_it_and_go
         if record.name.startswith("job_board.scoring") and record.levelno >= logging.INFO
     ]
     assert [(record.levelno, record.getMessage()) for record in ours] == [
-        (logging.WARNING, f"person {person}, posting {second}: reply cut off at the token limit"),
+        (logging.WARNING, f"person {person}, posting {second}: reply cut off"),
         (logging.INFO, f"person {person}: 2 rated, 1 unreadable, finished"),
     ]
     assert quoted not in caplog.text

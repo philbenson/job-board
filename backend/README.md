@@ -91,7 +91,7 @@ One posting's failure does not always stop a batch:
 - **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting, records nothing of it, and logs it. A second such refusal stops the batch.
 - **A request gets no answer**, because it ran out of time or the provider failed. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
 - **The connection fails.** The batch stops at once.
-- **A reply is cut off** at the model's limit of length. It is logged, and the batch goes on.
+- **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 
 ## Deleting a person's data by hand
 

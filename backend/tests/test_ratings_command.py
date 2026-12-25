@@ -239,7 +239,7 @@ def test_a_failed_request_leaves_the_next_posting_to_be_rated_and_exits_1(
     assert "4 calls planned, 1 rated" in printed
     assert "request failed: 1 (1 server-error)" in printed
     assert "no rating in the answer (refusals are here): 1" in printed
-    assert "answer cut off at the token limit: 1" in printed
+    assert "answer cut off: 1" in printed
     # Three answers of ten and ten: a failed request names no tokens, an unreadable one does.
     assert "Tokens: 30 read (0 of them from the cache), 30 written" in printed
     assert "posting 1: the request failed: server-error" in caplog.messages
