@@ -128,9 +128,10 @@ _LONGEST_SHORT_FORM = 3
 _NEW_YORK = "ny"
 # Read as a state, and all of it is one city: "Georgetown, DC" is in Washington.
 _DISTRICT = "DC"
-# Tried from the first of a run of spaces and marks alone. Tried from each, a long run, which
-# a board may send, would take the square of its length.
-_COMPANY_ENDINGS = re.compile(rf"(?<![{company_names.BREAKS}]){company_names.ENDINGS}")
+_COMPANY_ENDINGS = re.compile(company_names.ENDINGS)
+# The endings take the square of a name's length, and a board may send one of any
+# length. A company a person lists has at most 100 characters.
+_LONGEST_COMPANY = 500
 _HYPHENATED_NOISE = re.compile(r"\b(on|in)-(site|office|person)\b", re.IGNORECASE)
 
 
@@ -422,7 +423,9 @@ class _Company:
 
 
 def _company(name: str) -> _Company:
-    words = " ".join(_COMPANY_ENDINGS.sub("", folded(name)).replace(",", " ").split())
+    words = " ".join(
+        _COMPANY_ENDINGS.sub("", folded(name[:_LONGEST_COMPANY])).replace(",", " ").split()
+    )
     return _Company(f" {words} ", "".join(filter(str.isalnum, words)))
 
 

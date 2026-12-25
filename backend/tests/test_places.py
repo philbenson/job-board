@@ -311,11 +311,12 @@ def test_holds_every_other_company_to_their_places(company: str | None) -> None:
     assert place_suits(places, company, "New York, NY")
 
 
-def test_a_company_named_with_a_long_run_of_marks_is_read_at_once() -> None:
+@pytest.mark.parametrize("run", ["-", "-co", "-llc-"])
+def test_a_company_named_with_a_long_run_of_marks_is_read_at_once(run: str) -> None:
     # A board sends the name at any length, and one pattern at work holds up every other person.
     places = answer("New York", moves_for=("Ottermere LLC",))
     started = time.monotonic()
-    assert not place_suits(places, f"Otter{'-' * 20_000}x", "Austin, TX")
+    assert not place_suits(places, f"Otter{run * (20_000 // len(run))}x", "Austin, TX")
     assert time.monotonic() - started < 1
 
 

@@ -5,6 +5,7 @@ sent: for a missing field, or a body that is not an object, that is the whole
 body, and a body can carry a secret such as a person's model key. This answer
 keeps only each problem's type, location and message, and of the location of a
 field nobody knows, only where it stood: its name is whatever the sender wrote.
+A message that would quote a value is said without it.
 
 The answer is written in ASCII alone, with every other character escaped. JSON
 can spell half of a surrogate pair, and no UTF-8 text can hold one. The
@@ -21,6 +22,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 KEPT = ("type", "loc", "msg")  # "input" and "ctx" can quote what was sent
+# The kinds whose message, as the validation library writes it, quotes what was
+# sent, or a character of it. The names in braces are the rule's own values.
+WITHOUT_THE_INPUT = {
+    "union_tag_invalid": "Input should have one of the expected tags: {expected_tags}",
+    "uuid_parsing": "Input should be a valid UUID",
+    "bytes_invalid_encoding": "Data should be valid {encoding}",
+}
 
 
 class AsciiJSONResponse(JSONResponse):
@@ -32,6 +40,8 @@ def _told(problem: dict[str, Any]) -> dict[str, Any]:
     told = {name: problem[name] for name in KEPT if name in problem}
     if problem["type"] == "extra_forbidden":
         told["loc"] = problem["loc"][:-1]
+    if problem["type"] in WITHOUT_THE_INPUT:
+        told["msg"] = WITHOUT_THE_INPUT[problem["type"]].format(**problem["ctx"])
     return told
 
 
