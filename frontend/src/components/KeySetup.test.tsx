@@ -301,6 +301,14 @@ describe('KeySetup', () => {
       expect(step(4)).toHaveTextContent('Permissions at All')
     })
 
+    it('says that a key held to a list of addresses is refused, and a new one like it too', () => {
+      show('openai')
+
+      expect(trouble(/list of allowed IP addresses/)).toHaveTextContent(
+        'a new key like it would be refused too',
+      )
+    })
+
     it.each([
       [/refused or stopped/, 4],
       [/run out of credit/, 2],
