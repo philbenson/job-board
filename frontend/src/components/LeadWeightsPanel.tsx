@@ -13,6 +13,7 @@ import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { withToken } from '../api/withToken.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
+import { whenVisible } from './whenVisible.ts'
 
 // One limit for each exchange, Clerk's session token included, so a token
 // that never comes is no reply too.
@@ -141,10 +142,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     }
     let controller: AbortController | null = null
 
-    function readWhenVisible(): void {
-      if (document.visibilityState !== 'visible') {
-        return
-      }
+    const stop = whenVisible(() => {
       controller?.abort()
       controller = new AbortController()
       void withToken(
@@ -159,11 +157,10 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
           show(read)
         }
       })
-    }
+    })
 
-    document.addEventListener('visibilitychange', readWhenVisible)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [getToken, held, unsaved, show])

@@ -12,6 +12,7 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { dayText, todayHere } from './day.ts'
 import { Outside } from './Outside.tsx'
+import { whenVisible } from './whenVisible.ts'
 
 const ALL = new Intl.ListFormat('en', { type: 'conjunction' })
 
@@ -78,16 +79,10 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
       })
     }
 
-    function loadWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-
     load()
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stop = whenVisible(load)
     return () => {
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [getToken, attempt, changes])

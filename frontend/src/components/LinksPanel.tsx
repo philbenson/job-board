@@ -22,6 +22,7 @@ import { focusHere } from './focusHere.ts'
 import { scoreFacts } from './scoreText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
+import { whenVisible } from './whenVisible.ts'
 
 // Each exchange touches a few rows, so a reply slower than this is no reply.
 const EXCHANGE_TIMEOUT_MS = 5_000
@@ -138,16 +139,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     const controller = new AbortController()
     lifetime.current = controller
 
-    function loadWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-
     load()
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stop = whenVisible(load)
     return () => {
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stop()
       controller.abort()
       newestRead.current?.abort()
     }

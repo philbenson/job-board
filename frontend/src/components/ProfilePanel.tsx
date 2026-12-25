@@ -12,6 +12,7 @@ import { PlacesPart } from './PlacesPart.tsx'
 import { SkillsPart } from './SkillsPart.tsx'
 import { TargetTitlesPart } from './TargetTitlesPart.tsx'
 import { EXCHANGE_TIMEOUT_MS, type ProfileReads } from './useProfilePart.ts'
+import { whenVisible } from './whenVisible.ts'
 
 type Loading =
   | { kind: 'loading' }
@@ -122,18 +123,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
     readAgain()
   }, [saves, readAgain])
 
-  useEffect(() => {
-    function readWhenVisible(): void {
-      if (document.visibilityState === 'visible') {
-        readAgain()
-      }
-    }
-
-    document.addEventListener('visibilitychange', readWhenVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
-    }
-  }, [readAgain])
+  useEffect(() => whenVisible(readAgain), [readAgain])
 
   return (
     <section aria-labelledby={headingId}>

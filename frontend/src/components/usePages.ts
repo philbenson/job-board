@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { withToken } from '../api/withToken.ts'
 import { showKeepingFocus } from './showKeepingFocus.ts'
+import { whenVisible } from './whenVisible.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
@@ -129,16 +130,13 @@ export function usePages<Item, Query>(
   )
 
   useEffect(() => {
-    function readWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        read(null)
-      }
+    const readAll = () => {
+      read(null)
     }
-
-    read(null)
-    document.addEventListener('visibilitychange', readWhenVisible)
+    readAll()
+    const stop = whenVisible(readAll)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       newest.current?.abort()
     }
   }, [read, changes])

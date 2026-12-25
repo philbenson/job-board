@@ -10,6 +10,7 @@ import {
 import { withToken } from '../api/withToken.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { LOWER_LEVEL } from './NearbyTitlesPart.tsx'
+import { whenVisible } from './whenVisible.ts'
 
 const MAX_DROPPED = 100 // MAX_DROPPED in the backend's title_filters/routes.py
 
@@ -74,16 +75,10 @@ export function DroppedPostings() {
       })
     }
 
-    function loadWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-
     load()
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stop = whenVisible(load)
     return () => {
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [getToken, attempt])

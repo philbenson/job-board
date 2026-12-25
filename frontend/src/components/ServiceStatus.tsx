@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth, type ServiceHealth } from '../api/health.ts'
+import { whenVisible } from './whenVisible.ts'
 
 type Shown = ServiceHealth | 'checking'
 
@@ -33,19 +34,13 @@ export function ServiceStatus() {
       })
     }
 
-    // A page left open in a background tab would otherwise go on saying the
-    // service is up long after it stopped.
-    function checkWhenVisible() {
-      if (document.visibilityState === 'visible') {
-        setShown('checking')
-        check()
-      }
-    }
-
     check()
-    document.addEventListener('visibilitychange', checkWhenVisible)
+    const stop = whenVisible(() => {
+      setShown('checking')
+      check()
+    })
     return () => {
-      document.removeEventListener('visibilitychange', checkWhenVisible)
+      stop()
       controller?.abort()
     }
   }, [])

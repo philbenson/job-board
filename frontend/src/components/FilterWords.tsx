@@ -17,6 +17,7 @@ import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
 import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { whenVisible } from './whenVisible.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
@@ -133,16 +134,10 @@ export function FilterWords() {
       })
     }
 
-    function readWhenVisible(): void {
-      if (document.visibilityState === 'visible') {
-        read()
-      }
-    }
-
     read()
-    document.addEventListener('visibilitychange', readWhenVisible)
+    const stop = whenVisible(read)
     return () => {
-      document.removeEventListener('visibilitychange', readWhenVisible)
+      stop()
       reading.current?.abort()
     }
   }, [getToken, attempt])
