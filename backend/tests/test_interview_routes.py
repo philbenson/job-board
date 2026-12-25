@@ -177,7 +177,7 @@ def save_key(
     )
 
 
-def save_resume_text(who: Someone, *, checked: bool = True) -> None:
+def save_resume_text(who: Someone, *, text: str = RESUME, checked: bool = True) -> None:
     run(
         who.database_url,
         "INSERT INTO resumes (person_id, object_key, size_bytes, text_state, text, text_checked_at)"
@@ -185,7 +185,7 @@ def save_resume_text(who: Someone, *, checked: bool = True) -> None:
         "CASE WHEN CAST(:checked AS boolean) THEN now() END)",
         person=who.person_id(),
         key=f"resumes/{uuid.uuid4()}.pdf",
-        text=RESUME,
+        text=text,
         checked=checked,
     )
 
@@ -737,6 +737,23 @@ async def test_a_start_without_a_working_key_or_a_checked_resume_text_is_refused
     interview = await read(service, someone)
     assert (interview["status"], interview["missing"]) == ("not-started", missing)
     assert interview_row(someone) is None
+
+
+async def test_an_interview_is_of_the_persons_own_resume_and_never_a_neighbors(
+    service: Service, someone: Someone, someone_else: Someone
+) -> None:
+    """The neighbor's is saved first, so a read that named nobody would find it."""
+    save_resume_text(someone_else, text="Harbour pilot at Example Port.")
+    save_key(someone)
+    refused = await start(service, someone)
+    assert (refused.status_code, refused.json()) == (409, {"detail": NO_CHECKED_TEXT})
+    assert (await read(service, someone))["missing"] == ["checked-resume-text"]
+
+    save_resume_text(someone)
+    await waiting_on_the_first_question(service, someone)
+    [[instructions, *_]] = service.model.requests
+    assert RESUME in instructions.text
+    assert "Harbour pilot" not in instructions.text
 
 
 async def test_two_starts_at_once_make_one_interview_and_one_refusal(
