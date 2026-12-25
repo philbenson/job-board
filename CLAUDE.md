@@ -128,6 +128,6 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 - The list of what the image is made of is in `.dockerignore`, `.github/workflows/image.yml` and `render.yaml`'s `buildFilter`: change all three. `backend/tests/test_what_is_deployed.py` compares them.
 - `maxShutdownDelaySeconds` in `render.yaml` stays above the 30 seconds that requests get at shutdown and the 20 more that the runs that ask a model get.
 - `.github/workflows/main.yml` calls the workflows that must pass before a deploy, on every push to `main`; on other branches each runs by its own path filter. A new one whose failure must stop a deploy is added there.
-- The base images in `Dockerfile` are pinned by digest, Python's twice; `docker buildx imagetools inspect <image>:<tag>` prints the current one.
+- The base images in `Dockerfile` and `backend/functions.Dockerfile` are pinned by digest. [Updating the base images](docs/deploying.md#updating-the-base-images) says how to look for newer ones and what to change.
 - A new kind of resource in `infra/app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second.
 - The two roots of `infra/` repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them.
