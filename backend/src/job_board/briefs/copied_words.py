@@ -16,7 +16,15 @@ difference (see ``job_board.plain_words``).
 
 from typing import Literal
 
-from job_board.plain_words import holds, in_a_word, is_money, on_one_line, plain, unbroken
+from job_board.plain_words import (
+    holds,
+    holds_over_breaks,
+    in_a_word,
+    is_money,
+    on_one_line,
+    plain,
+    with_breaks_marked,
+)
 from job_board.profiles import Profile
 from job_board.scoring.profile_text import profile_text
 
@@ -47,7 +55,7 @@ class OwnWords:
     """The resume and the skills of one person, read once for all the words held to them."""
 
     def __init__(self, *, resume: str, skills: str) -> None:
-        self._resume = [on_one_line(reading) for reading in unbroken(plain(resume))]
+        self._resume = with_breaks_marked(plain(resume))
         self._skills = on_one_line(plain(skills))
 
     def source_of(self, words: str) -> Source | None:
@@ -55,7 +63,7 @@ class OwnWords:
         bare = _without_what_is_around(on_one_line(plain(words)))
         if _SAY_NOTHING.issuperset(bare.split()):  # as it is of no words at all
             return None
-        if any(holds(reading, bare) for reading in self._resume):
+        if holds_over_breaks(self._resume, bare):
             return "resume"
         return "profile" if holds(self._skills, bare) else None
 

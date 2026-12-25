@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -221,6 +222,9 @@ async def test_keeps_what_the_address_names_and_answers_the_link(planted: Plante
     [
         ("https://jobs.example.com/1", "not-a-job-address", "Greenhouse, Lever or Ashby"),
         ("https://jobs.example.com/1", "not-a-job-address", "cannot read yet"),
+        # A real job's address, but for its scheme.
+        ("http://jobs.lever.co/larkspur/1", "not-a-job-address", "starts with https://"),
+        ("jobs.lever.co/larkspur/1", "not-a-job-address", "starts with https://"),
         ("https://jobs.example.com/?gh_jid=1001", "employer-page", "which Greenhouse board"),
         ("https://jobs.eu.lever.co/larkspur/1", "european-lever", "not read yet"),
         ("https://" + "a" * 3000, "too-long", "too long"),
@@ -239,6 +243,27 @@ async def test_refuses_an_address_with_a_sentence_and_never_repeats_it(
     assert says in response.json()["detail"]
     assert address not in response.text
     assert listed == []
+
+
+async def test_a_pasted_address_is_kept_out_of_the_logs(
+    planted: Planted, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    reader = planted.person()
+    for number in range(1, MOST_LIVE_LINKS):
+        planted.link(reader, number, pasted=EARLIER - timedelta(days=3))
+
+    async with client_for(planted.database_url) as client:
+        # The service sets a level on its own loggers as it starts, which would hide their finest.
+        caplog.set_level(logging.DEBUG, logger="job_board")
+        answers = [
+            await add(client, reader, planted.address(501) + "?gh_src=a-private-code"),
+            await add(client, reader, "https://jobs.example.com/a-private-code"),
+            await add(client, reader, planted.address(502) + "?gh_src=a-private-code"),
+        ]
+
+    assert [answer.status_code for answer in answers] == [201, 422, 409]
+    assert "a-private-code" not in caplog.text
 
 
 async def test_refuses_a_body_with_anything_but_an_address(planted: Planted) -> None:
@@ -489,6 +514,30 @@ async def test_says_when_they_marked_the_job_on_this_board_or_another(
     assert anothers["posting"]["marked"] is None
 
 
+async def test_says_the_mark_on_the_very_posting_before_an_older_one_on_its_job(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    planted.link(reader, 1001)
+    planted.link(reader, 7)
+    for number, kind in ((1001, "passed"), (7, "applied")):
+        planted.run(
+            "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "VALUES (:person, :posting, :kind, '{}')",
+            person=reader.id,
+            posting=planted.posting(number),
+            kind=kind,
+        )
+
+    async with client_for(planted.database_url) as client:
+        links = await links_of(client, reader)
+
+    assert {link["external_id"]: link["posting"]["marked"] for link in links} == {
+        "1001": "passed",
+        "7": "applied",
+    }
+
+
 async def test_a_score_that_is_not_for_this_job_is_not_the_link_s(planted: Planted) -> None:
     reader, other = planted.person(), planted.person()
     planted.link(reader)
@@ -560,13 +609,13 @@ async def test_a_reading_that_finds_an_empty_board_is_a_reading(planted: Planted
     assert (await only_link(planted, reader))["state"] == "not_listed"
 
 
-async def test_is_unreadable_while_every_attempt_since_has_failed(planted: Planted) -> None:
+async def test_is_not_reached_while_every_attempt_since_has_failed(planted: Planted) -> None:
     reader = planted.person()
     planted.link(reader)
     planted.attempt(EARLIER - timedelta(hours=1))
     planted.attempt(EARLIER + timedelta(hours=1), "failed")
 
-    assert (await only_link(planted, reader))["state"] == "unreadable"
+    assert (await only_link(planted, reader))["state"] == "not_reached"
 
 
 async def test_waits_while_only_attempts_before_it_was_pasted_are_known(planted: Planted) -> None:

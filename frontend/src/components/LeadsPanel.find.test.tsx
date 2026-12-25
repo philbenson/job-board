@@ -83,7 +83,7 @@ function service(leads: ListedLead[]) {
       if (fails) {
         return late(await marksAnswer(500, { detail: 'down' }))
       }
-      const id = Number(url.split('/').at(-1))
+      const id = Number(/\d+/.exec(url)?.[0])
       const undone = marks.get(id)
       if (init?.method === 'DELETE' && undone !== undefined) {
         marks.delete(id)

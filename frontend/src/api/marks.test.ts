@@ -4,6 +4,8 @@ import {
   leadWith,
   marksAnswer,
   markWith,
+  NEWER,
+  newerMark,
   undoneAnswer,
   undoRefused,
   updateWith,
@@ -139,12 +141,16 @@ describe('markLead', () => {
 })
 
 describe('undoMark', () => {
-  it('takes back the mark on a posting', async () => {
+  // As the service writes a time that is not in UTC, whose + means a space in a query.
+  const MARK = { posting_id: 7, marked_at: '2026-11-07T12:00:00.123456+01:00' }
+  const URL_OF_MARK = '/api/marks/7?marked_at=2026-11-07T12%3A00%3A00.123456%2B01%3A00'
+
+  it('takes back the mark the person was shown, by when it was made', async () => {
     const fetchMock = reply(undoneAnswer)
 
-    expect(await undoMark(signedIn, 7, signal())).toBe('undone')
+    expect(await undoMark(signedIn, MARK, signal())).toBe('undone')
     const [url, init] = fetchMock.mock.calls[0] ?? []
-    expect(url).toBe('/api/marks/7')
+    expect(url).toBe(URL_OF_MARK)
     expect(init?.method).toBe('DELETE')
     expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
   })
@@ -152,23 +158,32 @@ describe('undoMark', () => {
   it('says how many updates the person was told would go, when there are any', async () => {
     const fetchMock = reply(undoneAnswer)
 
-    expect(await undoMark(signedIn, 7, signal(), 2)).toBe('undone')
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/marks/7?losing=2')
+    expect(await undoMark(signedIn, MARK, signal(), 2)).toBe('undone')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${URL_OF_MARK}&losing=2`)
   })
 
   it('gives the sentence and the count when more would go than that', async () => {
     reply(() => undoRefused(3))
 
-    expect(await undoMark(signedIn, 7, signal(), 2)).toEqual({
+    expect(await undoMark(signedIn, MARK, signal(), 2)).toEqual({
       refused: 'This application has 3 updates.',
       updates: 3,
+    })
+  })
+
+  it('gives the sentence and the kind when a newer mark is there', async () => {
+    reply(() => newerMark('passed'))
+
+    expect(await undoMark(signedIn, MARK, signal())).toEqual({
+      refused: NEWER.passed,
+      newer: 'passed',
     })
   })
 
   it('is undone when the mark had already gone', async () => {
     reply(() => marksAnswer(404, { detail: 'no such mark' }))
 
-    expect(await undoMark(signedIn, 7, signal())).toBe('undone')
+    expect(await undoMark(signedIn, MARK, signal())).toBe('undone')
   })
 
   it.each<[string, () => Promise<Response>]>([
@@ -176,11 +191,13 @@ describe('undoMark', () => {
     ['a 404 that is not JSON', text(404, '<html>')],
     ['another status', () => marksAnswer(500, { detail: 'no' })],
     ['a refusal that does not say how many', () => marksAnswer(409, { detail: 'no' })],
+    ['a mark of a kind it does not know', () => Promise.resolve(Response.json({ detail: 'no', marked: 'kept' }, { status: 409 }))],
+    ['a mark of a kind every object inherits', () => Promise.resolve(Response.json({ detail: 'no', marked: 'toString' }, { status: 409 }))],
     ['a refusal that is not JSON', text(409, '<html>')],
     ['no connection', down],
   ])('has no answer for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await undoMark(signedIn, 7, signal())).toBe('unknown')
+    expect(await undoMark(signedIn, MARK, signal())).toBe('unknown')
   })
 })

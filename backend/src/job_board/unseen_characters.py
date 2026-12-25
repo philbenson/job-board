@@ -4,8 +4,9 @@ They are every character Unicode asks a program to ignore when it cannot show it
 (its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800,
 which is drawn as an empty cell. Some do show at times: a soft hyphen at the end of a
 line, and a joiner or a variation selector in the shape of the emoji or the letter
-beside it. So a text that is kept or shown keeps them, and this set is for a comparison,
-where a person would not know that the two texts differ.
+beside it. So a text that is kept or shown keeps them. The set is for a comparison, where a
+person would not know that the two texts differ, and ``as_seen`` is for a stranger's text that
+a model reads, where they could spell words that no person sees.
 
 Not in it, though a person sees nothing of them either: control characters such as
 U+0008 and U+007F, the marks around a note between lines, U+FFF9 to U+FFFB, and white
@@ -20,3 +21,16 @@ _RANGES = (
     *((0x1D173, 0x1D17A), (0xE0000, 0xE0FFF)),
 )
 UNSEEN = frozenset(chr(code) for first, last in _RANGES for code in range(first, last + 1))
+
+# A script joins or parts its letters with the first two, and an emoji takes its form by the rest.
+_NEEDED = frozenset("\u200c\u200d\ufe0e\ufe0f")
+_DRAWN_AS_A_SPACE = frozenset("\u2800\u3164\uffa0")
+_AS_SEEN = {
+    ord(character): " " if character in _DRAWN_AS_A_SPACE else None
+    for character in UNSEEN - _NEEDED
+}
+
+
+def as_seen(text: str) -> str:
+    """The text without the characters a person does not see, and a space for those drawn as one."""
+    return text.translate(_AS_SEEN)

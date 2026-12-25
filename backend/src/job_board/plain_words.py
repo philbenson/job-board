@@ -32,6 +32,9 @@ _BETWEEN_WORDS = re.compile(r"\.{2,}|[.,;:!?\u3001\u3002]+(?!\w)|(?<!\w)-+|-+(?!
 # A word broken over two lines. Never between digits: "3-5" would read as 35.
 _BROKEN_WORD = re.compile(r"(?<=[^\W\d_])-\n\s*(?=[^\W\d_])")
 _BROKEN_AT_A_HYPHEN = re.compile(r"(?<=\w)-\n\s*(?=\w)")
+_BREAK = "\ue000"  # stands for such a break: a private character, and ``plain`` leaves none
+_TWO_LETTERS = re.compile(r"[^\W\d_]{2}")
+_BOTH_IN_WORDS = re.compile(r"\w{2}")
 # How the characters are named of the scripts that put no space between words.
 WITHOUT_SPACES = (
     "CJK ",
@@ -78,6 +81,44 @@ def unbroken(text: str) -> tuple[str, ...]:
     return text, _BROKEN_WORD.sub("", text), _BROKEN_AT_A_HYPHEN.sub("-", text)
 
 
+def with_breaks_marked(text: str) -> str:
+    """Plain text on one line, for ``holds_over_breaks``: marked where a line broke at a hyphen."""
+    return on_one_line(_BROKEN_AT_A_HYPHEN.sub(_BREAK, text))
+
+
+def holds_over_breaks(marked: str, words: str) -> bool:
+    """Whether the text holds the words, whole, with each of its breaks read in its own way.
+
+    The hyphen at a break may be the word's own, as in "full-stack", only the line's, or one
+    that ends a word, as in "front- and back-end". One line can end in each of them.
+    """
+    padded = f"  {marked.replace(_BREAK, ' ')}  "
+    return any(
+        _stands_alone(padded, found.start(1) + 2, found.end(1) + 2)
+        for found in _over_breaks(words).finditer(marked)
+    )
+
+
+def _over_breaks(words: str) -> re.Pattern[str]:
+    """Finds the words wherever they begin, with a break in the place of a hyphen or a space.
+
+    A break is nothing at all between two letters, or beside a script that puts no space
+    between words, but never between digits, since "3-5" would read as 35.
+    """
+    pattern = ""
+    for place, character in enumerate(words):
+        if character in "- ":
+            pattern += f"[{re.escape(character)}{_BREAK}]"
+        else:
+            pattern += re.escape(character)
+        beside = words[place : place + 2]
+        if _TWO_LETTERS.fullmatch(beside) or (
+            _BOTH_IN_WORDS.fullmatch(beside) and any(is_of(side, WITHOUT_SPACES) for side in beside)
+        ):
+            pattern += f"{_BREAK}?"
+    return re.compile(f"(?=({pattern}))")
+
+
 def on_one_line(text: str) -> str:
     """The text with a space alone between its words, and nothing where their script puts none."""
     kept: list[str] = []
@@ -98,15 +139,19 @@ def holds(text: str, words: str) -> bool:
     padded = f"  {text}  "  # so that two characters stand on each side of whatever is found
     start = padded.find(words)
     while start != -1:
-        end = start + len(words)
-        begun_before = _goes_on(padded[start], padded[start - 1], padded[start - 2])
-        goes_on_after = _SIGNED.match(padded, end - 1) or _goes_on(
-            padded[end - 1], padded[end], padded[end + 1], unspaced=WITHOUT_SPACES_AFTER
-        )
-        if not begun_before and not goes_on_after:
+        if _stands_alone(padded, start, start + len(words)):
             return True
         start = padded.find(words, start + 1)
     return False
+
+
+def _stands_alone(padded: str, start: int, end: int) -> bool:
+    """Whether no word goes on past either end of what stands there."""
+    begun_before = _goes_on(padded[start], padded[start - 1], padded[start - 2])
+    goes_on_after = _SIGNED.match(padded, end - 1) or _goes_on(
+        padded[end - 1], padded[end], padded[end + 1], unspaced=WITHOUT_SPACES_AFTER
+    )
+    return not begun_before and not goes_on_after
 
 
 def _goes_on(

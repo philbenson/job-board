@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from job_board.interview.failures import INTERVIEW_FAILURES
+from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.writing_kinds import WRITING_KINDS
 
 

@@ -1,14 +1,22 @@
-"""The text of one posting as the model reads it.
+"""The text of one posting as a model reads it.
 
-A posting's description arrives as HTML. The model gets its words only: tags
-gone, entities decoded, scripts and styles dropped with their contents, and
-whitespace collapsed to single spaces. Every field is cut, the description at
-its own length and the rest at a shorter one, so the whole text never passes
-MAX_POSTING_TEXT_CHARACTERS and one long posting costs no more than any other.
+A posting's description arrives as HTML. The model gets only the words a reader
+sees (see ``shown_words.py``), with whitespace collapsed to single spaces.
+Characters that are drawn as nothing go from every field, since they can spell
+words that a model reads and a person does not see. Every field is cut, the
+description at its own length and the rest at a shorter one, so one long posting
+costs no more than any other.
+
+There are two lengths for a description. A rating is made for every lead and a
+question reads several, so for them the text never passes
+MAX_POSTING_TEXT_CHARACTERS. A brief and a tailored resume are each asked for by
+hand, about one job, so they read up to MAX_POSTING_TO_WRITE_FROM.
 
 A description that is too long loses its middle, and a mark says where. Its
 start says what the work is, and its last paragraphs are often where a posting
-states the pay and the days in the office.
+states the pay and the days in the office. UNREAD_PART tells a model what the mark
+stands for, and is in the instructions of each one that reads a posting: without it a
+model says that the posting leaves out what was only left out for it.
 
 The workplace, the pay and the source's level tag are lines of their own only
 when the source gives them, which most postings do not. "Not given" would say
@@ -21,13 +29,20 @@ line says so, because that name is often the company's run together, and at
 times not the company's at all.
 """
 
-from html.parser import HTMLParser
+from job_board.scoring.shown_words import shown_words
+from job_board.unseen_characters import as_seen
 
 # What is kept of a long description: its substance, at a bounded cost.
 KEPT_FROM_THE_START = 4500
 KEPT_FROM_THE_END = 1500
-_LEFT_OUT = " [part of the description is left out here] "
-MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(_LEFT_OUT) + KEPT_FROM_THE_END
+LEFT_OUT = "[part of the description is left out here]"
+MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(LEFT_OUT) + 2 + KEPT_FROM_THE_END
+# Four times what a rating reads. One longer than this is cut to the same two parts.
+MAX_DESCRIPTION_TO_WRITE_FROM = 24_000
+UNREAD_PART = (
+    f'Where a posting says "{LEFT_OUT}", it goes on in a part that you were not given. '
+    "Call nothing missing or not said that may stand in that part."
+)
 MAX_FIELD_CHARACTERS = 300  # every other field; far past any real one
 NOT_GIVEN = "not given"
 _LABELS = (
@@ -49,60 +64,28 @@ MAX_POSTING_TEXT_CHARACTERS = (
     + MAX_DESCRIPTION_CHARACTERS
     + 6
 )
-
-# Elements whose contents are never words a reader sees.
-_HIDDEN = frozenset({"script", "style", "template", "noscript"})
-# Elements that start a new block, so the words either side stay apart.
-_BLOCKS = frozenset(
-    {
-        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt",
-        "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header",
-        "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "td", "th",
-        "tr", "ul",
-    }
-)  # fmt: skip
+MAX_POSTING_TO_WRITE_FROM = (
+    MAX_POSTING_TEXT_CHARACTERS - MAX_DESCRIPTION_CHARACTERS + MAX_DESCRIPTION_TO_WRITE_FROM
+)
 
 
-class _Words(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-        self._hidden_depth = 0
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _HIDDEN:
-            self._hidden_depth += 1
-        elif tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in _HIDDEN:
-            self._hidden_depth = max(0, self._hidden_depth - 1)
-        elif tag in _BLOCKS:
-            self.parts.append(" ")
-
-    def handle_data(self, data: str) -> None:
-        if not self._hidden_depth:
-            self.parts.append(data)
+def _on_one_line(text: str) -> str:
+    return " ".join(as_seen(text).split())
 
 
-def plain_text(html: str) -> str:
-    """The words of an HTML description on one line, without the middle when it is too long."""
-    words = _Words()
-    words.feed(html)
-    words.close()
-    text = " ".join("".join(words.parts).split())
-    if len(text) <= MAX_DESCRIPTION_CHARACTERS:
-        return text
-    return text[:KEPT_FROM_THE_START] + _LEFT_OUT + text[-KEPT_FROM_THE_END:]
+def plain_text(html: str, longest: int = MAX_DESCRIPTION_CHARACTERS) -> str:
+    """The words of an HTML description on one line, without the middle when past ``longest``."""
+    return _without_the_middle(_on_one_line(shown_words(html)), longest)
+
+
+def _without_the_middle(words: str, longest: int) -> str:
+    if len(words) <= longest:
+        return words
+    return words[:KEPT_FROM_THE_START] + f" {LEFT_OUT} " + words[-KEPT_FROM_THE_END:]
 
 
 def _field(value: str | None) -> str:
-    return " ".join(value.split())[:MAX_FIELD_CHARACTERS] if value else ""
+    return _on_one_line(value)[:MAX_FIELD_CHARACTERS] if value else ""
 
 
 def posting_text(
@@ -115,6 +98,7 @@ def posting_text(
     pay_summary: str | None = None,
     source_level: str | None = None,
     company_is_the_board: bool = False,
+    longest_description: int = MAX_DESCRIPTION_CHARACTERS,
 ) -> str:
     """The posting's fields and description, one to a line, each cut."""
     named = _field(company)
@@ -127,8 +111,19 @@ def posting_text(
         _field(workplace),
         _field(pay_summary),
         _field(source_level),
-        (plain_text(content_html) if content_html else "") or NOT_GIVEN,
+        (plain_text(content_html, longest_description) if content_html else "") or NOT_GIVEN,
     )
     return "\n".join(
         f"{label}{value}" for label, value in zip(_LABELS, values, strict=True) if value
     )
+
+
+def cut_to_rate(text: str) -> str:
+    """The text that a rating reads of a posting, from the longer one that a brief reads.
+
+    So the HTML is read once for both, which is the slow part. The description is the last
+    line, and no field holds a line break.
+    """
+    label = f"\n{_LABELS[-1]}"
+    fields, _, description = text.partition(label)
+    return fields + label + _without_the_middle(description, MAX_DESCRIPTION_CHARACTERS)

@@ -15,7 +15,7 @@ the same. Nothing here logs a resume, and a refusal quotes nothing of it.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import AfterValidator, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,11 +27,11 @@ from job_board.models import Person
 from job_board.on_request.checked_resume import NoCheckedResume
 from job_board.on_request.refusals import NOT_A_LEAD, Refusals, refused_as
 from job_board.on_request.runs import ChatModelFactory, RunServices
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.on_request.services import services_with
+from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
 from job_board.resumes.text_routes import TextRefused
 from job_board.resumes.text_rules import checked_resume_text
-from job_board.settings import Settings
 from job_board.tailoring.asking import (
     AsShown,
     ChangedSince,
@@ -86,16 +86,7 @@ def tailoring_model_factory() -> ChatModelFactory | None:
     return None
 
 
-def resume_services(
-    request: Request,
-    settings: Annotated[Settings, Depends(get_settings)],
-    model_factory: Annotated[ChatModelFactory | None, Depends(tailoring_model_factory)],
-) -> RunServices:
-    return RunServices(
-        sessionmaker=request.app.state.sessionmaker,
-        service_key=settings.model_key_encryption_key.get_secret_value(),
-        model_factory=model_factory,
-    )
+resume_services = services_with(tailoring_model_factory)
 
 
 async def _resume_of(session: AsyncSession, person_id: int, posting_id: int) -> ResumeOfJob:
@@ -145,7 +136,7 @@ async def ask_for_resume(
 
 
 @router.get("/leads/{posting_id}/resume", responses={**SIGN_IN_REQUIRED, **NOT_A_LEAD})
-async def read_resume(
+async def read_tailored_resume(
     posting_id: PostingId,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -200,7 +191,7 @@ async def save_their_text(
         409: {"model": Refused, "description": "The one that stands is not as it was named"},
     },
 )
-async def throw_away(
+async def throw_tailored_resume_away(
     posting_id: PostingId,
     shown: Annotated[AsShown, Query()],
     person: Annotated[Person, Depends(current_person)],

@@ -34,7 +34,7 @@ from itertools import takewhile
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
@@ -45,14 +45,6 @@ from langgraph.types import interrupt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import renew_claim
-from job_board.interview.failures import (
-    EmptyReply,
-    KeyGone,
-    LostClaim,
-    ModelDeclined,
-    ReplyCutOff,
-    ReplyTimedOut,
-)
 from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import (
     ANSWER_UNREAD,
@@ -68,10 +60,18 @@ from job_board.interview.prompt import (
 from job_board.interview.tools import FINISH, TOOLS, finished, save, saved_section
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.on_request.failures import (
+    EmptyReply,
+    KeyGone,
+    LostClaim,
+    ModelDeclined,
+    ReplyCutOff,
+    ReplyTimedOut,
+)
 from job_board.profiles import profile_of, stored_profile
 from job_board.providers.history import noted
 from job_board.providers.provider import Provider
-from job_board.tool_calls import refused
+from job_board.tool_calls import refused, unread_calls
 from job_board.usage.counting import counted
 
 # Model calls in one interview: nine sections, a question, a save and a
@@ -274,19 +274,6 @@ def _after_interviewer(state: InterviewState) -> str:
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else "ask"
 
 
-def _unread(reply: AIMessage) -> list[ToolMessage]:
-    """An answer to each of the reply's calls whose input was not whole.
-
-    ``providers.history`` shows such a call as one with an empty input. It is never
-    run as one: some saves take an empty input, and would empty their section.
-    """
-    return [
-        refused(ToolCall(name=call["name"], args={}, id=call["id"]), NOT_WHOLE)
-        for call in reply.invalid_tool_calls
-        if call["name"] is not None and call["id"] is not None
-    ]
-
-
 def _profile_after(shown: str, answers: Sequence[ToolMessage]) -> str:
     """The profile as the model knows it: what it was ``shown``, with each section saved since."""
     known = json.loads(shown)
@@ -326,7 +313,7 @@ async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewS
         for call in last.tool_calls
         if call["name"] != FINISH
     ]
-    answers += _unread(last)
+    answers += unread_calls(last, NOT_WHOLE)
     all_kept = all(answer.status == "success" for answer in answers)
     ending = [call for call in last.tool_calls if call["name"] == FINISH]
     answers += [finished(call) if all_kept else refused(call, NOT_ENDED) for call in ending]

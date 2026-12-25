@@ -2,7 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.interview.answers import readiness
+from job_board.on_request.readiness import readiness
 
 
 class NoCheckedResume(Exception):

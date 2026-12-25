@@ -12,7 +12,7 @@ from job_board.briefs.prompt import INSTRUCTIONS, prompt_messages
 from job_board.profile_sections import Skill, Skills
 from job_board.profiles import Profile
 from job_board.providers.anthropic import ANTHROPIC
-from job_board.scoring.posting_text import posting_text
+from job_board.scoring.posting_text import MAX_DESCRIPTION_TO_WRITE_FROM, posting_text
 from job_board.scoring.profile_text import profile_text
 
 BLOCKS = ("posting", "profile", "resume")
@@ -65,6 +65,7 @@ def test_a_tag_a_line_break_splits_in_a_field_of_the_posting_is_broken(
         pay_summary=None,
         source_level=None,
         content_html=None,
+        longest_description=MAX_DESCRIPTION_TO_WRITE_FROM,
     )
 
     assert len(tags_in(sent(posting=text))) == 2 * len(BLOCKS)

@@ -6,7 +6,7 @@ fields: each problem is said by its place in the input and its kind.
 
 from typing import Any
 
-from langchain_core.messages import ToolCall, ToolMessage
+from langchain_core.messages import AIMessage, ToolCall, ToolMessage
 from pydantic import BaseModel, ValidationError
 
 NO_SUCH_TOOL = "No tool has that name; the tools are the ones listed."
@@ -42,6 +42,19 @@ def call_id(call: ToolCall) -> str:
 
 def refused(call: ToolCall, why: str) -> ToolMessage:
     return ToolMessage(why, tool_call_id=call_id(call), name=call["name"], status="error")
+
+
+def unread_calls(reply: AIMessage, why: str) -> list[ToolMessage]:
+    """A refusal, saying why, of each of the reply's calls whose input was not whole.
+
+    ``job_board.providers.history`` shows such a call as one with an empty input. It is
+    never run as one, since a tool may take an empty input and do what nobody asked for.
+    """
+    return [
+        refused(ToolCall(name=call["name"], args={}, id=call["id"]), why)
+        for call in reply.invalid_tool_calls
+        if call["name"] is not None and call["id"] is not None
+    ]
 
 
 def problems(refusal: ValidationError) -> str:

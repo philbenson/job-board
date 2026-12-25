@@ -109,8 +109,8 @@ Other facts have one home each:
 Read [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) first. It is written in each of these that applies:
 
 1. the fetcher's list, with its setting: `fetcher/internal/sources/sources.go` and `internal/settings/settings.go`
-2. `_LISTS_OTHERS_JOBS` in `backend/src/job_board/duplicates.py`, if it lists other employers' jobs; nothing notices it missing
-3. `frontend/src/components/SourceCredit.tsx`, if it asks to be credited; nothing notices it missing
+2. `_LISTS_OTHERS_JOBS` in `backend/src/job_board/duplicates.py`, if it lists other employers' jobs. It holds one name today: for a second, make it a set, and change both functions that compare with it. Nothing notices it missing
+3. `frontend/src/components/SourceCredit.tsx`, if it asks to be credited. It knows one source today. Nothing notices it missing
 4. `Source` in `backend/src/job_board/links/addresses.py`, if a person can paste a link to it, and the sentences that name such sources; nothing notices those
 5. the `source_is_known` check on `pasted_links`, with a migration
 6. the deployment: `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml`

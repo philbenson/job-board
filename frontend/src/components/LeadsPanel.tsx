@@ -35,6 +35,11 @@ const STARRED = 'Starred'
 const STARRED_TO_MOVE = 'Starred. It moves up when the list next loads.'
 const UNSTARRED = 'Star removed'
 
+// What is known and no more: a date of the last change, which may be one that no
+// reader would notice. Only Greenhouse gives it, so of the rest nothing is said.
+const CHANGED_SINCE =
+  'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
+
 const NO_MARKS: ReadonlyMap<number, Mark> = new Map()
 const NO_STARS: ReadonlyMap<number, boolean> = new Map()
 
@@ -448,6 +453,7 @@ function LeadList({
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
         <LeadRating lead={lead} />
+        {lead.changed_since_rated && <p>{CHANGED_SINCE}</p>}
         <LeadForm quick={lead.quick_apply} />
         {children(lead, level)}
       </li>
@@ -455,10 +461,11 @@ function LeadList({
   return (
     <>
       {/* Scoring rates each posting once per person, so a change of profile
-          re-scores nothing already rated. */}
+          or of a posting re-scores nothing already rated. */}
       <p>
-        Each lead was rated against your profile as it was when the lead was
-        scored. A change to your profile applies to postings rated after it.
+        Each lead was rated against your profile and its posting as they were
+        when the lead was scored. A change to your profile applies to postings
+        rated after it. A posting that its employer rewords is not rated again.
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
           ModelKeyPanel.tsx, from what the service sends. */}
