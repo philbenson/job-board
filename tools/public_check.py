@@ -479,8 +479,10 @@ def check_pushed(remote: str, lines: Iterable[str], tally: Tally) -> Iterator[Fi
     for line in lines:
         if not line:
             continue
-        # A ref's name may hold a space of another kind, where split() would cut it.
-        fields = line.split(" ")
+        # A ref's name may hold a space of another kind, where a split on any space would cut it.
+        # What is pushed is given as it was typed, and may hold a plain one, as in
+        # ``HEAD^{/first commit}``, so the line is cut from its end.
+        fields = line.rsplit(" ", 3)
         if len(fields) != 4:
             raise UsageError(
                 "each line on standard input must be "
