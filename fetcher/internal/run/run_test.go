@@ -279,6 +279,52 @@ func TestOneBoardFailingNeverStopsAnother(t *testing.T) {
 	}
 }
 
+func TestASourceThatAnswersTooManyRequestsIsAskedForNothingMoreInThatRun(t *testing.T) {
+	h := withForms(t)
+	var asked []string
+	h.feeds["larkspur"] = func(w http.ResponseWriter, _ *http.Request) {
+		asked = append(asked, "larkspur")
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+	}
+	for _, board := range []string{"ottermere", "quillfeather", "bramblewick"} {
+		h.feeds[board] = func(w http.ResponseWriter, r *http.Request) {
+			asked = append(asked, board)
+			answer(fixture)(w, r)
+		}
+	}
+	h.paste(t, "bramblewick", 5, false)
+	h.open(t, greenhouse.Source, 1)
+	forms := &reader{answer: shortForm}
+	refusing := h.greenhouse("larkspur", "ottermere")
+	refusing.Forms = forms
+	other := h.greenhouse("quillfeather")
+	other.Name = "lever"
+
+	if ok := h.runner.Boards(context.Background(), refusing, other); ok {
+		t.Error("Boards reported success though a board of the settings was refused")
+	}
+
+	if want := []string{"larkspur", "quillfeather"}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked for %q, want %q", asked, want)
+	}
+	if len(forms.asked) != 0 {
+		t.Errorf("asked for the forms of %q of a source that had said it was asked too much", forms.asked)
+	}
+	want := []string{"larkspur failed status 0/0/0", "quillfeather succeeded - 3/3/0"}
+	if got := h.runs(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("runs %q, want %q", got, want)
+	}
+	for _, board := range []string{"ottermere", "bramblewick"} {
+		h.expectLog(t, `level=WARN msg="board not fetched" source=greenhouse board=`+board+" outcome=skipped reason=too-many-requests")
+	}
+
+	asked = nil
+	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
+	if want := []string{"ottermere", "bramblewick"}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("the next run asked for %q, want %q", asked, want)
+	}
+}
+
 func TestAnInterruptedRunRecordsTheBoardItWasOnAndStartsNoOther(t *testing.T) {
 	h := newHarness(t)
 	ctx, interrupt := context.WithCancel(context.Background())

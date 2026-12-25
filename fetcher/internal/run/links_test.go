@@ -260,6 +260,30 @@ func TestOnceItsLastLinkIsRemovedABoardIsReadNoMoreAndItsPostingsClose(t *testin
 	}
 }
 
+func TestALinkRemovedWhileTheSettingsBoardsAreReadCountsInThatRun(t *testing.T) {
+	h := newHarness(t)
+	h.feeds["larkspur"] = answer(fixture)
+	h.paste(t, "larkspur", 5, false)
+	h.runner.Boards(context.Background(), h.greenhouse())
+	h.feeds["ottermere"] = func(w http.ResponseWriter, r *http.Request) {
+		if _, err := h.conn.Exec(context.Background(), "UPDATE pasted_links SET removed_at = now()"); err != nil {
+			t.Error(err)
+		}
+		answer(fixture)(w, r)
+	}
+
+	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
+		t.Errorf("Boards reported a failure; log:\n%s", h.log)
+	}
+
+	if got, want := h.boardsRead(t), []string{"larkspur", "ottermere"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("read %q, want %q", got, want)
+	}
+	if got := h.openOn(t, "larkspur"); got != 0 {
+		t.Errorf("%d postings are open on a board whose last link was removed, want none", got)
+	}
+}
+
 func TestARemovedLinkClosesNothingWhileALiveOneNamesItsBoard(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
