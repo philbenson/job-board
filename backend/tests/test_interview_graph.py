@@ -44,6 +44,7 @@ from usage_rows import METADATA, counted_for, of_calls, reporting
 from with_anthropic import anthropic_interviewer, system_message
 
 from job_board.database import make_sessionmaker
+from job_board.interview import graph as interview_graph
 from job_board.interview.claims import renew_claim
 from job_board.interview.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
 from job_board.interview.graph import (
@@ -60,8 +61,11 @@ from job_board.interview.graph import (
 )
 from job_board.interview.prompt import (
     ABOUT_THE_PASSED,
+    ANSWER_UNREAD,
     INSTRUCTIONS,
     LIMIT_REACHED,
+    NO_FIRST_QUESTION,
+    SAVED_SO_FAR,
     SAY_IT_AGAIN,
     answer_message,
     is_notice,
@@ -729,20 +733,134 @@ async def test_what_was_said_is_made_ready_for_the_key_that_asks_next_and_stays_
 # Limits and endings
 
 
-async def test_four_calls_without_an_answer_give_the_notice_and_wait(interview: Run) -> None:
+def test_the_limits_are_the_ones_the_pages_state() -> None:
+    assert INTERVIEW_MODEL_CALLS == 60  # nine sections, with a correction or two each
     assert ANSWER_MODEL_CALLS == 4  # a save, a correction and the next question, and one to spare
-    script(interview, *(calling(("save_gaps", GAPS)) for _ in range(ANSWER_MODEL_CALLS)))
+
+
+def four_saves(text: str = "") -> list[AIMessage]:
+    """Four replies that each save another section, ``text`` said beside the last."""
+    return [
+        calling(("save_gaps", GAPS)),
+        calling(("save_own_rules", {"rules": ["No ads."]})),
+        calling(("save_target_titles", {"titles": ["Staff Engineer"]})),
+        calling(("save_pay", {"floor_usd": 120_000, "ask_usd": 150_000}), text=text),
+    ]
+
+
+def refused_save(text: str = "") -> AIMessage:
+    return calling(("save_pay", {"floor_usd": "fair"}), text=text)
+
+
+async def test_four_saves_in_a_row_wait_on_the_question_the_last_one_asked(interview: Run) -> None:
+    question = "Saved all four. Which companies do you watch?"
+    script(interview, AIMessage(FIRST_QUESTION), *four_saves(question))
+    await interview.start()
+    await interview.answer("Without Kubernetes, no ads, 120,000 and no on-call.")
+
+    assert len(interview.model.requests) == 1 + ANSWER_MODEL_CALLS
+    assert await interview.question() == question
+    assert not any(is_notice(message) for message in await interview.messages())
+
+    script(interview, AIMessage("Thanks. And your skills?"))
+    await interview.answer("Example Corp.")
+    assert await interview.question() == "Thanks. And your skills?"
+
+
+@pytest.mark.parametrize(
+    ("replies", "line"),
+    [
+        (four_saves(), SAVED_SO_FAR),
+        (four_saves("Saved your pay."), SAVED_SO_FAR),
+        # A question said beside a refused save rests on a save that never was.
+        ([*four_saves()[:3], refused_save("Saved your pay. Your skills?")], SAVED_SO_FAR),
+        ([refused_save() for _ in range(ANSWER_MODEL_CALLS)], SAY_IT_AGAIN),
+    ],
+    ids=["four good saves", "no question beside them", "the last refused", "all refused"],
+)
+async def test_four_calls_without_a_question_say_what_became_of_the_answer_and_wait(
+    interview: Run, replies: list[AIMessage], line: str
+) -> None:
+    script(interview, AIMessage(FIRST_QUESTION), *replies)
+    await interview.start()
+    await interview.answer("Without Kubernetes, no ads, 120,000 and no on-call.")
+
+    assert len(interview.model.requests) == 1 + ANSWER_MODEL_CALLS
+    [*_, last] = await interview.messages()
+    assert is_notice(last)
+    assert await interview.question() == last.text == line
+
+    script(interview, AIMessage("Thanks. Your pay?"))
+    await interview.answer("Go on.")
+    assert await interview.question() == "Thanks. Your pay?"
+
+
+async def test_a_save_of_an_earlier_answer_is_not_said_to_be_of_this_one(interview: Run) -> None:
+    script(
+        interview,
+        AIMessage(FIRST_QUESTION),
+        calling(("save_gaps", GAPS)),
+        AIMessage("Saved your gaps. What pay?"),
+        *(refused_save() for _ in range(ANSWER_MODEL_CALLS)),
+    )
+    await interview.start()
+    await interview.answer("Without Kubernetes.")
+    await interview.answer("A fair one.")
+    assert await interview.question() == SAY_IT_AGAIN
+
+
+async def test_four_calls_before_any_answer_ask_the_first_question_in_the_services_words(
+    interview: Run,
+) -> None:
+    script(interview, *four_saves())
     await interview.start()
 
     assert len(interview.model.requests) == ANSWER_MODEL_CALLS
     [*_, last] = await interview.messages()
     assert is_notice(last)
-    assert last.text == SAY_IT_AGAIN
-    assert await interview.question() == SAY_IT_AGAIN
+    assert await interview.question() == last.text == NO_FIRST_QUESTION
 
-    script(interview, AIMessage("Thanks. Your pay?"))
+
+@pytest.mark.parametrize(
+    "replies",
+    [
+        [AIMessage("Noted. What about being on call?")],
+        [calling(("save_gaps", GAPS), text="Saved your gaps. What about being on call?")],
+        [calling(("save_gaps", GAPS), text="Saved your gaps. Your pay?"), AIMessage("")],
+    ],
+    ids=["a question", "a question beside a save", "nothing after a question beside a save"],
+)
+async def test_the_last_call_stops_the_interview_and_waits_for_no_answer(
+    interview: Run, monkeypatch: pytest.MonkeyPatch, replies: list[AIMessage]
+) -> None:
+    """An answer to its question would be read by nobody."""
+    monkeypatch.setattr(interview_graph, "INTERVIEW_MODEL_CALLS", 1 + len(replies))
+    script(interview, AIMessage(FIRST_QUESTION), *replies)
+    await interview.start()
     await interview.answer("Without Kubernetes.")
-    assert await interview.question() == "Thanks. Your pay?"
+
+    snapshot = await interview.snapshot()
+    assert (snapshot.next, snapshot.values["ended"]) == ((), "stopped")
+    assert snapshot.values["model_calls"] == 1 + len(replies)
+    [*_, last] = snapshot.values["messages"]
+    assert (is_notice(last), last.text) == (True, LIMIT_REACHED)
+    assert len(interview.model.requests) == 1 + len(replies)
+
+
+async def test_an_answer_that_comes_with_no_call_left_is_said_to_be_unused(
+    interview: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reply that could not be kept may use up the last call, its answer still unread."""
+    script(interview, AIMessage(FIRST_QUESTION))
+    await interview.start()
+    monkeypatch.setattr(interview_graph, "INTERVIEW_MODEL_CALLS", 1)
+    await interview.answer("Without Kubernetes.")
+
+    snapshot = await interview.snapshot()
+    assert (snapshot.next, snapshot.values["ended"]) == ((), "stopped")
+    [*_, last] = snapshot.values["messages"]
+    assert (is_notice(last), last.text) == (True, ANSWER_UNREAD)
+    assert len(interview.model.requests) == 1
 
 
 async def test_the_interview_stops_after_its_last_model_call(interview: Run) -> None:
@@ -1164,7 +1282,7 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
 ) -> None:
     replies = [
         message(FIRST_QUESTION),
-        *(tool_use("save_gaps", GAPS) for _ in range(ANSWER_MODEL_CALLS)),  # then the notice
+        *(tool_use("save_gaps", GAPS) for _ in range(ANSWER_MODEL_CALLS)),  # then a notice
         message("Thanks. Your pay?"),
     ]
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
@@ -1195,5 +1313,5 @@ async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_an
         if block["type"] == "thinking"
     ]
     assert signatures == ["c2lnbmVk"] * (len(replies) - 1)  # every reply sent back, as it came
-    assert SAY_IT_AGAIN in json.dumps(last)
+    assert SAVED_SO_FAR in json.dumps(last)
     assert [body for body in bodies if "job_board_notice" in json.dumps(body)] == []

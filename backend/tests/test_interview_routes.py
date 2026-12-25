@@ -552,17 +552,18 @@ async def test_the_last_model_call_stops_the_interview_with_the_services_own_not
     service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(graph, "INTERVIEW_MODEL_CALLS", 1)
-    await waiting_on_the_first_question(service, ready)
-    await answer(service, ready, ANSWER)
+    service.script(AIMessage(FIRST_QUESTION))
+    await start(service, ready)
     await service.settled()
 
     interview = await read(service, ready)
     assert (interview["status"], interview["question"]) == ("stopped", None)
     assert interview["entries"] == [
         said("interviewer", FIRST_QUESTION),
-        said("person", ANSWER),
         said("notice", LIMIT_REACHED),
     ]
+    refused = await answer(service, ready, ANSWER)
+    assert (refused.status_code, refused.json()) == (409, {"detail": NOT_WAITING})
     assert len(service.model.requests) == 1
 
 

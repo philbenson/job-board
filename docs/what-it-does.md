@@ -43,6 +43,8 @@ The interviewer is a model on the person's own key, which fills in the profile b
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
 - An answer goes only to the question it was written for. One sent from a page that still shows a question answered since is refused, and asks the model nothing.
 - A turn that failed can be tried again, and goes on from the last step saved. The person's answer is saved first, so a turn that fails after that does not ask for it twice.
+- The interviewer has four replies for each answer, for saving, correcting a save and asking on. After the fourth the interview waits on its question. If the fourth asked none, or a save beside it was refused, the service says instead whether anything of the answer was saved.
+- An interview stops at [its limit](#limits), and says so. It does not wait on a question it could no longer read the answer to. An answer sent with no request left is said to be unused.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.
 
 ## The profile

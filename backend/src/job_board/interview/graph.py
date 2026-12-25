@@ -30,6 +30,7 @@ import asyncio
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import takewhile
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
@@ -54,7 +55,10 @@ from job_board.interview.failures import (
 )
 from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import (
+    ANSWER_UNREAD,
     LIMIT_REACHED,
+    NO_FIRST_QUESTION,
+    SAVED_SO_FAR,
     SAY_IT_AGAIN,
     answer_message,
     notice,
@@ -74,7 +78,8 @@ from job_board.usage.counting import counted
 # correction or two each, with room to spare; past it, the interview stops.
 INTERVIEW_MODEL_CALLS = 60
 # Model calls between two answers: a save, a correction and the next question,
-# with one to spare. More means the model is stuck on what it was told.
+# with one to spare. More means the model is stuck on what it was told, or saves
+# one section a reply.
 ANSWER_MODEL_CALLS = 4
 
 # What the model hears of a call that saved or ended nothing.
@@ -154,6 +159,39 @@ def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
     return bool(calling.text.strip())
 
 
+def _has_answered(messages: Sequence[AnyMessage]) -> bool:
+    """Whether the person has said anything yet; the first message is the service's own."""
+    return any(isinstance(message, HumanMessage) for message in messages[1:])
+
+
+def _said_at_the_limit(messages: Sequence[AnyMessage]) -> InterviewState:
+    """What ends the interview: the service's line, which owns up to an answer nobody read."""
+    unread = isinstance(messages[-1], HumanMessage) and _has_answered(messages)
+    return {
+        "messages": [notice(ANSWER_UNREAD if unread else LIMIT_REACHED)],
+        "ended": "stopped",
+    }
+
+
+def _said_after_too_many_calls(messages: Sequence[AnyMessage]) -> InterviewState:
+    """What the interview waits on once the model has had all its calls for one answer.
+
+    That is the last reply's own question where it asked one and every call beside
+    it did as it was told. Otherwise it is a line of the service's, which says the
+    answer was lost only when nothing of it was saved.
+    """
+    since = list(takewhile(lambda message: not isinstance(message, HumanMessage), messages[::-1]))
+    at = next(place for place, message in enumerate(since) if isinstance(message, AIMessage))
+    refusals = [
+        each for each in since[:at] if isinstance(each, ToolMessage) and each.status == "error"
+    ]
+    if "?" in since[at].text and not refusals:
+        return {}
+    if any(isinstance(message, ToolMessage) and saved_section(message) for message in since):
+        return {"messages": [notice(SAVED_SO_FAR)]}
+    return {"messages": [notice(SAY_IT_AGAIN if _has_answered(messages) else NO_FIRST_QUESTION)]}
+
+
 async def _whole_reply(
     asked: Runnable[LanguageModelInput, AIMessage], request: LanguageModelInput, seconds: float
 ) -> AIMessage:
@@ -180,14 +218,18 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     question: the model had nothing to add, so the interview waits on that
     question, with the empty reply counted as a call and kept out of the
     conversation.
+
+    The interview's last call ends it there, unless its reply made tool calls,
+    which run first. A question in that reply is not waited on, since no call
+    would be left to read the answer.
     """
     context = runtime.context
     await _renew_claim(context)
     calls = state["model_calls"]
     if calls >= INTERVIEW_MODEL_CALLS:
-        return {"messages": [notice(LIMIT_REACHED)], "ended": "stopped"}
+        return _said_at_the_limit(state["messages"])
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
-        return {"messages": [notice(SAY_IT_AGAIN)]}
+        return _said_after_too_many_calls(state["messages"])
     await _look_for_the_key(context)
     # Who wrote the replies so far may be another provider, or this one for another key.
     saved_key = "" if context.key is None else context.key.mark
@@ -211,12 +253,18 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if not reply.tool_calls and not reply.text.strip():
         if not _asked_with_the_tool_calls(state["messages"]):
             raise EmptyReply
-        return {"model_calls": calls + 1, "calls_since_answer": state["calls_since_answer"] + 1}
-    return {
-        "messages": [noted(reply, saved_key)],
+        kept: list[AnyMessage] = []
+    else:
+        kept = [noted(reply, saved_key)]
+    update: InterviewState = {
+        "messages": kept,
         "model_calls": calls + 1,
         "calls_since_answer": state["calls_since_answer"] + 1,
     }
+    if calls + 1 >= INTERVIEW_MODEL_CALLS and not reply.tool_calls:
+        update["messages"] = [*kept, notice(LIMIT_REACHED)]
+        update["ended"] = "stopped"
+    return update
 
 
 def _after_interviewer(state: InterviewState) -> str:
@@ -224,11 +272,6 @@ def _after_interviewer(state: InterviewState) -> str:
         return END
     last = state["messages"][-1]
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else "ask"
-
-
-def _has_answered(messages: Sequence[AnyMessage]) -> bool:
-    """Whether the person has said anything yet; the first message is the service's own."""
-    return any(isinstance(message, HumanMessage) for message in messages[1:])
 
 
 def _unread(reply: AIMessage) -> list[ToolMessage]:

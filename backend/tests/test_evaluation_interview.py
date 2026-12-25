@@ -215,7 +215,9 @@ async def test_an_interviewer_that_never_ends_stops_at_the_interview_s_own_limit
 ) -> None:
     replies = [asking("titles")] * INTERVIEW_MODEL_CALLS
     _, case, model = await interviewed(made, ENGINEER, *replies)
-    assert case.measures == {"questions": INTERVIEW_MODEL_CALLS, "ended": "hit the limit"}
+    # The last reply's question is put to nobody, since no call is left to read the answer.
+    questions = INTERVIEW_MODEL_CALLS - 1
+    assert case.measures == {"questions": questions, "ended": "hit the limit"}
     assert len(model.requests) == INTERVIEW_MODEL_CALLS
 
 

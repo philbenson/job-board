@@ -66,11 +66,24 @@ that would keep such jobs away, and save it only if they agree. One pass alone i
 not a pattern."""
 
 LIMIT_REACHED = (
-    "This interview has reached its limit, so it stops here. Everything saved so far "
-    "is in your profile, and you can edit any section of it by hand."
+    "This interview has reached its limit, so it stops here, and a question still open above "
+    "needs no answer. Everything saved so far is in your profile, and you can edit any section "
+    "of it by hand."
+)
+ANSWER_UNREAD = (
+    "This interview has reached its limit, so it stops here, and your last answer was not used. "
+    "Everything saved before it is in your profile, and you can edit any section of it by hand."
 )
 SAY_IT_AGAIN = (
     "Sorry, I could not work that answer into your profile. Could you say it again, more simply?"
+)
+SAVED_SO_FAR = (
+    "I have saved what I could of that answer, as the lines above show. Is anything missing, "
+    "or shall we go on?"
+)
+NO_FIRST_QUESTION = (
+    "Sorry, I could not put my first question. Tell me which jobs you are after, and we go on "
+    "from there."
 )
 
 
