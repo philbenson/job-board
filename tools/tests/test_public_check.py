@@ -115,6 +115,9 @@ class MaskTest(unittest.TestCase):
             joined("fatal: path 'alpha-bravo-charlie.jane.doe", "@", "mail.invalid' is gone"): (
                 "fatal: path '***' is gone"
             ),
+            joined("write to jane.alpha-bravo-charlie.doe", "@", "mail.invalid end"): (
+                "write to *** end"
+            ),
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
