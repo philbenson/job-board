@@ -48,9 +48,10 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
  * otherwise save its old list over the new. An unsaved edit is kept, and the
- * page says so until the edit is saved or undone to the stored list. Two pages in view at once, or a save pressed before this read
- * has answered, can still replace a newer list, since the service takes the
- * last save without asking what it replaces.
+ * page says so until the edit is saved or undone to the stored list. Two pages
+ * in view at once, or a save pressed before this read has answered, can still
+ * replace a newer list, since the service takes the last save without asking
+ * what it replaces.
  *
  * A list that could not be read offers Retry and nothing to change: a save made
  * from an empty page would drop the words unseen. The controls are held with
