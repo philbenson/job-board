@@ -26,10 +26,12 @@ from planted_leads import Planted, Reader
 from planted_questions import KEY, KEY_GOES, SERVICE_KEY
 from profile_requests import run
 from scripted_model import Hold, Openings
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_deletion_reach import every_row
 from test_interview_routes import cut_off, declined, status_error, timed_out
 from usage_rows import METADATA, counted_for, of_calls
+from waiting_sessions import another_connection, until_waiting
 
 from job_board.briefs import runs
 from job_board.briefs.asking import AskedBrief, BriefOfJob, brief_of, take_brief
@@ -39,7 +41,7 @@ from job_board.briefs.model import reply_seconds
 from job_board.briefs.runs import write_brief
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.on_request.runs import RunServices
+from job_board.on_request.runs import KEPT_WITHIN_SECONDS, RunServices
 from job_board.providers.anthropic import MODEL
 from job_board.providers.named import PROVIDERS
 
@@ -250,7 +252,8 @@ async def test_loading_the_providers_client_takes_none_of_a_briefs_time(
 def test_a_dead_run_lets_go_of_its_person_in_seven_minutes() -> None:
     # The client's own limit ends a slow reply first, and says so, whoever is asked.
     assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
-    assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 7 * 60
+    last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
+    assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 7 * 60
 
 
 async def test_a_run_shutdown_cuts_off_is_written_as_interrupted(briefs: Writing, job: int) -> None:
@@ -287,6 +290,31 @@ async def test_a_run_whose_person_is_deleted_writes_nothing_and_is_no_fault(
 
     assert brief_rows(planted, reader) == []
     assert counted_for(planted.database_url, reader.id) == {}
+    assert warnings(caplog) == []
+
+
+async def test_a_brief_kept_as_its_person_is_deleted_waits_and_ends_neither(
+    briefs: Writing, planted: Planted, reader: Reader, job: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    await briefs.write(job, drafted())
+    ((earlier, *_),) = brief_rows(planted, reader)
+    task, held = await briefs.under_way(job, drafted())
+
+    with another_connection(planted.database_url) as deletion:
+        # In a deadlock it is the deletion that PostgreSQL ends, since it looks first.
+        deletion.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
+        for reached in (  # the order of a deletion, whose cascade comes to the earlier brief first
+            text("SELECT id FROM people WHERE id = :id FOR UPDATE").bindparams(id=reader.id),
+            text("SELECT id FROM lead_writings WHERE id = :id FOR UPDATE").bindparams(id=earlier),
+        ):
+            deletion.execute(reached)
+        held.released.set()
+        await until_waiting(planted.database_url, 1)
+        deletion.execute(text("DELETE FROM people WHERE id = :id").bindparams(id=reader.id))
+        deletion.commit()
+
+    await task
+    assert brief_rows(planted, reader) == []
     assert warnings(caplog) == []
 
 

@@ -1,3 +1,4 @@
+import os
 import secrets
 import socket
 from collections.abc import Iterator
@@ -12,6 +13,7 @@ from alembic.config import Config
 from encrypted_database import encrypted_database
 from lambda_surroundings import Surroundings, lambda_surroundings
 from local_s3 import LocalBucket, local_s3_server
+from only_this_computer import reached_for, refuse_every_other_computer
 from per_run_database import per_run_database, server_url
 
 from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
@@ -19,6 +21,25 @@ from job_board.providers.named import PROVIDERS
 from job_board.resumes.store import SETTINGS_FROM_NOWHERE
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+EACH_PROGRAM = Path(__file__).resolve().parent / "each_program"
+
+# As this file is read, so before any test's module is.
+refuse_every_other_computer(but=server_url().host)
+os.environ["PYTHONPATH"] = os.pathsep.join(
+    filter(None, (str(EACH_PROGRAM), os.environ.get("PYTHONPATH")))
+)
+
+
+@pytest.fixture(autouse=True)
+def stays_on_this_computer() -> Iterator[None]:
+    """A test that reached for another computer fails, even where it expected a refusal.
+
+    The list is not emptied before the test: what is in it then came late from
+    the test before, and is better told of beside the wrong name than lost.
+    """
+    yield
+    refused = reached_for()
+    assert not refused, f"a test may reach this computer alone, not {', '.join(refused)}"
 
 
 @pytest.fixture(autouse=True)

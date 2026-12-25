@@ -1,5 +1,6 @@
 import asyncio
 import json
+import traceback
 from collections.abc import Iterator
 
 import pytest
@@ -7,6 +8,7 @@ from profile_requests import NEW_PROFILE, REFUSED_BODY, Someone, client_for, run
 from settings_for_tests import make_settings
 
 from job_board.app import create_app
+from job_board.unreadable_documents import Unreadable
 
 
 @pytest.fixture
@@ -86,6 +88,27 @@ async def test_saving_titles_changes_no_other_section_and_touches_the_update_tim
     assert row.document == {"target_titles": ["New title"], "later": later_section}
     assert row.created_at.isoformat() == "2026-01-01T00:00:00+00:00"
     assert row.updated_at > row.created_at
+
+
+async def test_a_kept_profile_that_no_longer_reads_is_logged_without_its_words(
+    someone: Someone, migrated_database_url: str
+) -> None:
+    async with client_for(migrated_database_url) as client:
+        await client.get("/me", headers=someone.headers)  # adds the person's row
+        run(
+            migrated_database_url,
+            "INSERT INTO profiles (person_id, document) VALUES (:person, CAST(:kept AS jsonb))",
+            person=someone.person_id(),
+            kept=json.dumps({"own_rules": {"rules": "let go in Zanzibar"}, "pay": {"low": 61234}}),
+        )
+        with pytest.raises(Unreadable) as failure:  # nothing catches it, so it is logged
+            await client.get("/profile", headers=someone.headers)
+
+    logged = "".join(traceback.format_exception(failure.value))
+    assert "Zanzibar" not in logged
+    assert "61234" not in logged
+    assert "in stored_profile" in logged  # where it was read
+    assert "own_rules.rules (list_type)" in str(failure.value)
 
 
 async def test_each_person_reads_and_saves_only_their_own_profile(

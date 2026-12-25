@@ -126,7 +126,7 @@ async def test_a_search_that_fails_says_nothing_of_what_was_looked_for(
                 headers=reader.headers,
             )
 
-    assert "division by zero" in str(failure.value)
+    assert "DivisionByZero" in str(failure.value)
     assert "Zanzibar" not in str(failure.value)
     assert "Denver" not in str(failure.value)
 

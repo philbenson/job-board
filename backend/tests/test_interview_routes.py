@@ -53,6 +53,7 @@ from job_board.interview.routes import (
     RUNNING,
     interview_model_factory,
 )
+from job_board.interview.saver import POOL_MAX_SIZE
 from job_board.interview.tools import FINISH
 from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
@@ -1335,6 +1336,71 @@ async def test_a_delete_is_refused_while_running_and_otherwise_takes_the_intervi
     assert (await read(service, ready))["status"] == "not-started"
     gone = await delete(service, ready)
     assert (gone.status_code, gone.json()) == (404, {"detail": NO_INTERVIEW})
+
+
+# A database that keeps a read waiting
+
+
+class DeadConnections:
+    """Once ``dead``, holds up what the saver's pool asks of a connection before lending it.
+
+    A connection whose other end vanished does the same: it only never answers.
+    """
+
+    def __init__(self, at_most: int) -> None:
+        self.dead = False
+        self.one_held = asyncio.Event()
+        self._left = at_most
+        self._found_out = asyncio.Event()
+
+    async def check(self, connection: Any) -> None:
+        if self.dead and self._left:
+            self._left -= 1
+            self.one_held.set()
+            await self._found_out.wait()
+
+    async def found_out(self, *reads: asyncio.Task[dict[str, Any]]) -> None:
+        self._found_out.set()
+        await asyncio.gather(*reads)
+
+
+async def test_one_read_on_a_dead_connection_holds_up_nobody_elses(
+    migrated_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    ready: Someone,
+    someone_else: Someone,
+) -> None:
+    connections = DeadConnections(at_most=1)
+    monkeypatch.setattr(AsyncConnectionPool, "check_connection", connections.check)
+    save_key(someone_else)
+    save_resume_text(someone_else)
+    async with interview_service(migrated_database_url) as service:
+        for who in (ready, someone_else):
+            await waiting_on_the_first_question(service, who)
+        connections.dead = True
+        held_up = asyncio.create_task(read(service, ready))
+        await connections.one_held.wait()
+        try:
+            async with asyncio.timeout(2):
+                assert (await read(service, someone_else))["status"] == "waiting"
+        finally:
+            await connections.found_out(held_up)
+
+
+async def test_reads_held_up_at_the_steps_leave_the_service_its_own_connections(
+    migrated_database_url: str, monkeypatch: pytest.MonkeyPatch, ready: Someone
+) -> None:
+    connections = DeadConnections(at_most=POOL_MAX_SIZE)
+    monkeypatch.setattr(AsyncConnectionPool, "check_connection", connections.check)
+    async with interview_service(migrated_database_url) as service:
+        await waiting_on_the_first_question(service, ready)
+        connections.dead = True
+        reads = [asyncio.create_task(read(service, ready)) for _ in range(20)]
+        await asyncio.sleep(0.5)  # each goes as far as it can
+        try:
+            assert (await service.client.get("/health")).status_code == 200
+        finally:
+            await connections.found_out(*reads)
 
 
 # What the service keeps to itself

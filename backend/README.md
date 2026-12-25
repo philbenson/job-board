@@ -128,6 +128,8 @@ The tests need no account and no key, and reach no company's servers:
 | the resume store | a local S3 server, from the `moto` package, started once a run |
 | LangSmith | a local server, which the real client asks |
 
+A guard holds them to that. `tests/only_this_computer.py` refuses a connection to any other computer, except the server `DATABASE_URL` names, and fails the test that tried one, even a test that expected a failure. A new test that fails this way needs a stand-in from the table. The file's opening says what the guard does not see.
+
 Resume text is read in a child process with limits on its time and memory. macOS refuses the memory limit, so the tests of it run on Linux alone, in the continuous integration.
 
 The [web app](../frontend/README.md), the [fetcher](../fetcher/README.md#testing-it), the [functions' infrastructure](../infra/README.md#working-on-these-files) and the [public-content check](../tools/README.md) have their commands on their own pages. A change to this page alone starts the backend's checks, and no deploy.

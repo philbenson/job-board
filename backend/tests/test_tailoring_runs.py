@@ -24,7 +24,7 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.on_request.runs import RunServices
+from job_board.on_request.runs import KEPT_WITHIN_SECONDS, RunServices
 from job_board.providers.anthropic import MODEL
 from job_board.providers.named import PROVIDERS
 from job_board.tailoring import runs
@@ -233,7 +233,8 @@ async def test_a_run_past_its_time_is_ended_as_timed_out(
 def test_a_dead_run_lets_go_of_its_person_in_eleven_minutes() -> None:
     # The client's own limit ends a slow reply first, and says so, whoever is asked.
     assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
-    assert RUN_SECONDS + 30 <= STALE_AFTER.total_seconds() <= 11 * 60
+    last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
+    assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 11 * 60
 
 
 @pytest.mark.parametrize(

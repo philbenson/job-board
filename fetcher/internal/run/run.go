@@ -35,11 +35,10 @@ const (
 )
 
 // Long enough to reconnect and run one short statement on a healthy database.
-// A board's record, the closing of what has expired, and the release of the lock
-// on forms or on a board that leaves no record each have a context of their own,
-// cut loose from the run's. So they happen after an interrupt too, through a new
-// connection if the old one closed; this bounds how long the interrupt waits for
-// each.
+// A board's record, the closing of what has expired, and the release of a lock
+// each have a context of their own, cut loose from the run's. So they happen after
+// an interrupt too, the first two through a new connection if the old one closed;
+// this bounds how long the interrupt waits for each.
 const recordTimeout = 5 * time.Second
 
 // Feed fetches one board of one source whole: every open posting on it,
@@ -81,6 +80,7 @@ type Runner struct {
 	Log   *slog.Logger
 
 	betweenForms time.Duration // zero, outside the tests, means betweenForms
+	lockNotHeld  bool          // the run now under way released a lock it did not hold
 }
 
 // Boards fetches every board in turn, source by source in the order given,
@@ -116,10 +116,14 @@ type Runner struct {
 //
 // Last of all come the application forms of the open postings, so that a slow
 // form never costs a board its reading. Only the database can fail the run there.
+//
+// A lock the run turns out not to have held when it lets go of it fails the run.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
+	r.lockNotHeld = false
 	allSucceeded := r.everyBoard(ctx, sources)
 	allSucceeded = r.closeExpired(ctx) && allSucceeded
-	return r.forms(ctx, sources) && allSucceeded
+	allSucceeded = r.forms(ctx, sources) && allSucceeded
+	return allSucceeded && !r.lockNotHeld
 }
 
 // everyBoard is Boards without its last two steps.
@@ -192,7 +196,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	if err == nil && source.Every > 0 {
 		record.ID, err = r.Store.StartRun(ctx, lock, source.Every)
 		if errors.Is(err, store.ErrTooSoon) {
-			r.unlock(ctx, lock)
+			r.unlock(ctx, lock, source.Name, board)
 			r.Log.Info("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "too-soon")
 			return heldBack
 		}
@@ -224,10 +228,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	defer cancel()
 	recorded := r.Store.RecordRun(recordCtx, record) == nil
 	if lock != nil {
-		// Released after the record. Should the release fail, the lock is held
-		// only until the run's connection closes, and no run visits a source's
-		// board twice.
-		_ = r.Store.Unlock(recordCtx, lock)
+		r.unlock(ctx, lock, source.Name, board) // after the record
 	}
 
 	attributes := []any{"source", source.Name, "board", board, "outcome", record.Outcome}
@@ -260,12 +261,23 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	return ended
 }
 
-// unlock releases the lock of a board that leaves no record, after an interrupt
-// too. Should it fail, the lock ends with the run's connection.
-func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock) {
+// unlock releases a board's lock, after an interrupt too.
+func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock, source, board string) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
-	_ = r.Store.Unlock(unlockCtx, lock)
+	r.released(r.Store.Unlock(unlockCtx, lock), "source", source, "board", board)
+}
+
+// released logs a lock whose release gave ErrNotHeld and has it fail the run,
+// since the owner hears only of runs that fail. Two runs may have been at the
+// same work, and the lock may still be on a session that is no run's, so that
+// every later run finds the work locked. After any other error the lock ends with
+// the run's connection.
+func (r *Runner) released(err error, attributes ...any) {
+	if errors.Is(err, store.ErrNotHeld) {
+		r.Log.Error("lock not held at its release", attributes...)
+		r.lockNotHeld = true
+	}
 }
 
 // fetchAndWrite fetches one board and stores it while holding its lock, once

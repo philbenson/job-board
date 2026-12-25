@@ -28,7 +28,8 @@ the one statement that ranks them. A posting whose place changes between the
 two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
 a list of cities misses. What a place or a company looked for names is worked
 out the same way. Reading them is plain code over every lead of theirs, so it
-runs in a thread, and the service answers others meanwhile.
+runs in a thread, and the service answers others meanwhile. A person's searches
+wait for each other, by ``search_turns``.
 """
 
 import asyncio
@@ -38,7 +39,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +55,7 @@ from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
 from job_board.scoring.model import Workplace
+from job_board.search_turns import SearchTurns
 from job_board.searches.places import found_for
 from job_board.tailoring.listed import has_resume
 
@@ -341,8 +343,14 @@ async def leads_found(
 @router.post("/leads/search", responses=SIGN_IN_REQUIRED)
 async def search_leads(
     search: LeadSearch,
+    request: Request,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Leads:
     """The signed-in person's leads that the search asks for: open postings rated for them."""
-    return await leads_found(session, person.id, search)
+    # Gives back the connection that signing in used, so that a search waiting for
+    # its turn keeps none.
+    await session.commit()
+    turns: SearchTurns = request.app.state.search_turns
+    async with turns.of(person.id):
+        return await leads_found(session, person.id, search)

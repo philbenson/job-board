@@ -5,6 +5,7 @@ import time
 import httpx
 import pytest
 from settings_for_tests import make_settings
+from silent_database import database_that_can_fall_silent
 
 from job_board import health
 from job_board.app import create_app
@@ -50,6 +51,32 @@ async def test_unavailable_within_the_ceiling_when_the_server_hangs(
     assert time.monotonic() - started < 1.5
     assert response.status_code == 503
     assert response.json() == UNAVAILABLE
+
+
+async def test_unavailable_within_the_ceiling_when_a_database_that_answered_falls_silent(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with database_that_can_fall_silent(database_url) as database:
+        # As the service's own setting names it, without the driver.
+        address = database.url.set(drivername="postgresql").render_as_string(hide_password=False)
+        app = create_app(make_settings(database_url=address))
+        transport = httpx.ASGITransport(app=app)
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+        ):
+            assert (await client.get("/health")).json() == OK
+            monkeypatch.setattr(health, "HEALTH_CHECK_TIMEOUT_SECONDS", 0.3)
+            database.fall_silent()
+            started = time.monotonic()
+            response = await client.get("/health")
+            waited = time.monotonic() - started
+            database.hang_up()  # or the end of the service would wait for the driver to give up
+
+    assert waited < 1.3  # the driver takes ten seconds more to let go of what it asked
+    assert response.status_code == 503
+    assert response.json() == UNAVAILABLE
+    assert app.state.health_probes == set()
 
 
 async def test_a_failure_leaks_nothing_about_why(

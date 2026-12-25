@@ -10,7 +10,9 @@ was removed, replaced or refused sends nothing more on it, and has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
 failure, or that shutdown cut it off. Only a process that dies, or a database that does
-not take that write, leaves one unfinished (see ``job_board.on_request.taking``).
+not take that write, leaves one unfinished (see ``job_board.on_request.taking``). What
+it made has been paid for, so a database that fails as it is kept is tried again
+(``KEPT_AGAIN_AFTER``).
 
 Invariant: no log line or stored failure quotes what was asked, what the model was sent
 or a reply. A failure is logged by its code, or by its type's name when it is
@@ -24,6 +26,8 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 
 from langchain_core.language_models import BaseChatModel
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as NoConnectionToSpare
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.failures import InterviewFailure, KeyGone
@@ -34,6 +38,17 @@ from job_board.providers.provider import Provider
 from job_board.run_failures import marking_a_failed_key, run_failure
 
 logger = logging.getLogger(__name__)
+
+# The seconds before each further try at keeping what a run made, for a database that is
+# being restarted or whose every connection is taken.
+KEPT_AGAIN_AFTER = (2, 5)
+# How long all the tries may take together. The driver needs up to ten seconds more to let
+# go of a statement whose database has fallen silent, so the last try is over within 50,
+# inside the minute a run has past its time to write its end (``STALE_AFTER`` of each
+# kind). Later than that, the person may already have asked, and paid, again. The 20
+# seconds a shutdown waits for a run are enough only where the database refuses at once:
+# with a slower one, the shutdown ends the run and what it made is lost.
+KEPT_WITHIN_SECONDS = 40
 
 # Opens the chat model for one run on the person's key. Only the tests give one: None
 # in its place asks for the real model of the provider the key is of.
@@ -88,6 +103,22 @@ async def check_still_asked(services: RunServices, kind: Kind, taken: Taken) -> 
             raise KeyGone
 
 
+async def _keep[Made](keep: Callable[[Made], Awaitable[object]], made: Made) -> None:
+    """Keeps what was made, or raises why the last try could not, or that time ran out.
+
+    A try whose answer was lost, or that was cut off, may have been kept all the same.
+    The row has then ended, and neither the next try nor a failure changes it.
+    """
+    async with asyncio.timeout(KEPT_WITHIN_SECONDS):
+        for wait in KEPT_AGAIN_AFTER:
+            try:
+                await keep(made)
+                return
+            except OperationalError, InterfaceError, NoConnectionToSpare:
+                await asyncio.sleep(wait)
+        await keep(made)
+
+
 async def _run[Made](
     services: RunServices,
     kind: Kind,
@@ -109,7 +140,7 @@ async def _run[Made](
             ends = asyncio.get_running_loop().time() + seconds
             limit.reschedule(ends)
             made = await make(ends)
-        await keep(made)
+        await _keep(keep, made)
         return
     except NoLongerAsked:
         return
@@ -153,7 +184,8 @@ async def carry_out[Made](
     """Makes what was asked for and writes how it ended. It raises only when cancelled.
 
     ``make`` is told when it must be over by, on the loop's clock, and has
-    ``seconds`` until then. ``keep`` ends the row with what it made.
+    ``seconds`` until then. ``keep`` ends the row with what it made, only while the row is
+    unfinished, since it may be called again.
     """
     try:
         await _run(services, kind, taken, seconds, make, keep)

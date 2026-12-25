@@ -222,7 +222,9 @@ def test_it_refuses_when_no_database_can_be_made(
 
 
 def test_the_module_runs_the_command_and_refuses_without_keys(tmp_path: Path) -> None:
-    kept = {name: value for name, value in os.environ.items() if name in ("PATH", "HOME")}
+    kept = {
+        name: value for name, value in os.environ.items() if name in ("PATH", "HOME", "PYTHONPATH")
+    }
     finished = subprocess.run(
         [sys.executable, "-m", "job_board.evaluation"],
         cwd=tmp_path,

@@ -1,5 +1,6 @@
 """The web service: its routes, what they share, and what starts and stops with it."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -27,10 +28,12 @@ from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.store import open_store
 from job_board.resumes.text_reading import ResumeTextReader
+from job_board.search_turns import SearchTurns
 from job_board.settings import Settings
 from job_board.tailoring import routes as tailoring_routes
 from job_board.title_filters import routes as filter_routes
 from job_board.title_filters.preview_turns import PreviewTurns
+from job_board.unreadable_documents import log_unreadable_documents_without_their_words
 from job_board.usage import routes as usage_routes
 from job_board.validation_answers import answer_refused_requests
 
@@ -81,6 +84,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
             await pool.close()
             if store is not None:
                 store.close()
+            await asyncio.gather(*app.state.health_probes, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(
@@ -94,10 +98,13 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     # One per worker process, so each worker reads one resume's text at a time.
     app.state.resume_text_reader = ResumeTextReader()
     app.state.preview_turns = PreviewTurns()  # one per worker process too
+    app.state.search_turns = SearchTurns()  # and this
     app.state.model_runs = ModelRuns()
+    app.state.health_probes = set()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
     answer_late_writes(app)
+    log_unreadable_documents_without_their_words(app)
     app.include_router(brief_routes.router)
     app.include_router(deletion.router)
     app.include_router(filter_routes.router)

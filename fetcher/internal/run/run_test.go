@@ -420,6 +420,51 @@ func interruptOnceWaiting(t *testing.T, interrupt context.CancelFunc) {
 	interrupt()
 }
 
+func TestALockTheRunDidNotHoldAtItsReleaseFailsTheRun(t *testing.T) {
+	for _, lock := range []struct{ written, line string }{
+		{"fetch_runs", `level=ERROR msg="lock not held at its release" source=greenhouse board=ottermere`},
+		{"posting_forms", `level=ERROR msg="lock not held at its release" lock=forms`},
+	} {
+		t.Run(lock.written, func(t *testing.T) {
+			h := withForms(t)
+			h.feeds["ottermere"] = answer(fixture)
+			h.loseLocksWhenWriting(t, lock.written)
+			source := h.greenhouse("ottermere")
+			source.Forms = &reader{answer: shortForm}
+
+			if ok := h.runner.Boards(context.Background(), source); ok {
+				t.Error("Boards reported success")
+			}
+
+			if got := len(h.forms(t)); got != 3 {
+				t.Errorf("read %d forms, want all 3: the run goes on", got)
+			}
+			if log := h.log.String(); strings.Count(log, "level=ERROR") != 1 || !strings.Contains(log, lock.line) {
+				t.Errorf("log does not hold %q as its one error:\n%s", lock.line, log)
+			}
+		})
+	}
+}
+
+// loseLocksWhenWriting has whichever session writes a row of the table let go of
+// its locks, which leaves the run as a pooler does that sends its statements to
+// several sessions.
+func (h *harness) loseLocksWhenWriting(t *testing.T, table string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := h.conn.Exec(ctx, `
+		CREATE FUNCTION lose_locks() RETURNS trigger LANGUAGE plpgsql AS
+		$$ BEGIN PERFORM pg_advisory_unlock_all(); RETURN NULL; END $$;
+		CREATE TRIGGER lose_locks AFTER INSERT ON `+table+` EXECUTE FUNCTION lose_locks()`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := h.conn.Exec(ctx, "DROP FUNCTION lose_locks CASCADE"); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 func TestABoardAnotherRunIsFetchingIsRecordedAsLockedAndNotFetched(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
