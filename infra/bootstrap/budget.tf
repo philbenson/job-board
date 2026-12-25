@@ -1,4 +1,4 @@
-# Applied before anything else in this folder: see the README's first step.
+# Applied before anything else in this folder: see the README's second step.
 #
 # A budget warns, some hours after the spending. It stops nothing.
 resource "aws_budgets_budget" "monthly" {

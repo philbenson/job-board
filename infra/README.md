@@ -2,7 +2,7 @@
 
 Three pieces of job-board run on a schedule instead of in the web service: reading the job boards once a day, finding who has postings waiting for a score, and scoring them. This folder describes the AWS side of that in Terraform, and a workflow a person starts deploys it.
 
-Nothing here is needed to run job-board on your own machine. The web service, the front end and the database live elsewhere; the functions only need an address for the database.
+Nothing here is needed to run job-board on your own machine. The web service, the front end and the database live elsewhere, as [deploying it](../docs/deploying.md) says; the functions only need an address for the database.
 
 ```
  once a day                        every 15 minutes
@@ -55,9 +55,9 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: four minutes for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
 
-The fetcher's four minutes are one for the job boards and three for the application forms it reads after them: at most 300 forms a run, half a second or more apart, which is at least two and a half minutes. Those three minutes are for the first runs alone, while the jobs already stored wait to have their forms read. After that a run reads only the forms of new and changed jobs, and should take little more than a minute: 30 × 60 s × 1 GB = 1,800 gigabyte-seconds a month. The table counts every run as one of the first.
+The fetcher's four minutes are one for the job boards and three for the application forms it reads after them. It reads at most 300 forms a run, half a second or more apart, which is at least two and a half minutes. Those three minutes are for the first runs alone, while the jobs already stored wait to have their forms read. After that a run reads only the forms of new and changed jobs, and should take little more than a minute: 30 × 60 s × 1 GB = 1,800 gigabyte-seconds a month. The table counts every run as one of the first.
 
-A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches: if all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
+A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
 Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again.
 
@@ -82,7 +82,7 @@ The pages and AWS's published price lists were read on 18 December 2026. Prices 
 
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. For a copy of your own you also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 3. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
@@ -361,7 +361,11 @@ for root in bootstrap app; do
   terraform -chdir=$root validate
   terraform -chdir=$root test
 done
+tflint --init
+tflint --recursive --config "$PWD/.tflint.hcl"
 ```
+
+The last two need [tflint](https://github.com/terraform-linters/tflint); the workflow runs version 0.66.0.
 
 The stand-in accepts anything that is well formed. It cannot tell that AWS would refuse a permission, a quota or an image, so the first deployment of a change is what proves it.
 
