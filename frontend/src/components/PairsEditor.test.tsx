@@ -104,11 +104,14 @@ describe('PairsEditor', () => {
     expect(days).toHaveValue('2')
   })
 
-  it('adds nothing with the first part blank, and names it', async () => {
+  it.each([
+    ['blank', '   '],
+    ['a letter filler, which shows nothing', '\u3164'],
+  ])('adds nothing with the first part %s, and names it', async (_name, typed) => {
     const user = userEvent.setup()
     render(<Offices initial={[]} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'City' }), '   {Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'City' }), `${typed}{Enter}`)
 
     expect(shown()).toEqual([])
     expect(screen.getByRole('status')).toHaveTextContent('Fill in “City” first')

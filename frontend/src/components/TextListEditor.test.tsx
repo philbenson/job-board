@@ -106,6 +106,18 @@ describe('TextListEditor', () => {
     expect(input).toHaveValue('No nights')
   })
 
+  it('takes a letter filler alone, which shows nothing, as blank', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={[]} />)
+    const input = screen.getByRole('textbox', { name: 'Add a rule' })
+
+    await user.type(input, '\u3164{Enter}')
+
+    expect(shownRules()).toEqual([])
+    expect(input).toHaveValue('')
+    expect(screen.getByRole('status')).toHaveTextContent('Type a rule first')
+  })
+
   it('trims invisible format characters with the whitespace at both ends, as the backend does', async () => {
     const user = userEvent.setup()
     render(<Rules initial={[]} />)

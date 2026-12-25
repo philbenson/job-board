@@ -1,3 +1,4 @@
+import { composed } from './profileText.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { WritingBox } from './WritingBox.tsx'
 
@@ -20,7 +21,7 @@ type Props = {
  * left with words in it.
  */
 export function AnswerBox({ text, onText, held, questionId, onSend }: Props) {
-  useAskBeforeLeaving(/\S/.test(text))
+  useAskBeforeLeaving(composed(text) !== '')
   return (
     <WritingBox
       label="Your answer"

@@ -17,6 +17,15 @@ describe('AnswerBox', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'false')
   })
 
+  it('holds Send, and has nothing to ask before the page is left, with a text that shows nothing', () => {
+    render(
+      <AnswerBox text={'\u2800\u200B'} onText={ignore} held={false} questionId={null} onSend={ignore} />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true')
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
   it('has the browser ask before the page is left with words in it, and not with none', () => {
     const boxWith = (text: string) => (
       <AnswerBox text={text} onText={ignore} held={false} questionId={null} onSend={ignore} />
