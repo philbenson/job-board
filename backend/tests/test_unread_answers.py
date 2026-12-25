@@ -173,6 +173,22 @@ async def test_a_reader_who_stops_near_the_end_is_dropped_too(headers: tuple[str
         assert await all_gone(server, within=1 + 3 * LIMIT)
 
 
+async def test_small_answers_are_dropped_too_though_a_next_request_was_begun() -> None:
+    async with serving() as server, connected(server) as reader:
+        _, asks_for_a_pause = reader.transport.get_write_buffer_limits()
+        asked = 0
+        while reader.left_in_the_service() < asks_for_a_pause / 2:
+            asked += 1
+            await reader.ask(10_000)
+            assert await comes_true(lambda: server.server_state.total_requests == asked, within=5)
+            assert await comes_true(lambda: not server.server_state.tasks, within=5)
+        assert reader.left_in_the_service() < asks_for_a_pause
+        # Any byte ends uvicorn's own limit on an idle connection.
+        await asyncio.get_running_loop().sock_sendall(reader.end, b"G")
+
+        assert await all_gone(server, within=1 + 3 * LIMIT)
+
+
 @pytest.mark.parametrize("system_keeps", [65_536, 400_000])
 async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
     # Bytes leave the service in steps, and each step has to take less than the limit.
@@ -205,6 +221,25 @@ async def test_a_reader_who_goes_on_just_before_the_limit_gets_the_whole_answer(
         size += await reader.read_the_rest()
 
     assert size > LARGE_ANSWER
+
+
+async def test_a_reader_who_waits_before_each_of_several_answers_gets_them_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two answers can leave the same number of bytes, and then look like one that stands
+    # still. How many the systems take varies, so here every answer leaves the same number.
+    monkeypatch.setattr(
+        unread_answers, "untaken", lambda transport: min(transport.get_write_buffer_size(), 1)
+    )
+    async with serving() as server, connected(server) as reader:
+        for _ in range(4):
+            await reader.ask(LARGE_ANSWER)
+            await asyncio.sleep(0.7 * LIMIT)
+            size = 0
+            while size < LARGE_ANSWER:
+                some = await reader.read(65_536)
+                assert some, "ended by the service"
+                size += some
 
 
 async def test_a_connection_whose_answer_was_read_is_kept_for_another() -> None:

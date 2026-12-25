@@ -1,12 +1,11 @@
 """The end of a connection whose reader has stopped taking the answer it asked for.
 
-Invariant: a connection that owes its reader bytes, and waits for nothing else, is
-ended once the reader has taken none for ``LONGEST_STILL_SECONDS``, and within a
-quarter more than that. The limit is on standing still, not on how long an answer
-takes: a reader who goes on taking it, down to about 2 KB a second, is never cut
-off here. uvicorn 0.54 has no such limit. The unread answer would stay in the memory
-of the one process everybody uses, and so would the connection, for as long as a
-stranger liked.
+Invariant: a connection that owes its reader bytes is ended once the reader has taken
+none for ``LONGEST_STILL_SECONDS``, and within a quarter more than that. The limit is
+on standing still, not on how long an answer takes: a reader who goes on taking it,
+down to about 2 KB a second, is never cut off here. uvicorn 0.54 has no such limit.
+The unread answer would stay in the memory of the one process everybody uses, and so
+would the connection, for as long as a stranger liked.
 
 The connection is aborted and not closed. Closing waits until everything written
 has been taken, which is what the reader is not doing.
@@ -34,14 +33,12 @@ class UnreadAnswerLimit(H11Protocol):
     """uvicorn's own protocol, with the limit. ``--http`` names it.
 
     Each look at the connection compares what is still to be taken with what was at
-    the last one. The two can be compared only while nothing more is written, which
-    is while the transport has asked for a pause, or once it is closing. At other
-    times uvicorn's own limit on an idle connection closes it, or an answer is
-    being made.
+    the last one, however little it is. uvicorn's own limit on an idle connection is
+    not enough for small answers: any byte the reader sends takes it away, and only
+    the end of another answer brings it back.
     """
 
     _next_look: asyncio.TimerHandle | None = None
-    _paused = False
     _left = 0
     _same_since = 0.0
 
@@ -54,21 +51,15 @@ class UnreadAnswerLimit(H11Protocol):
             self._next_look.cancel()  # or it would hold the ended connection in memory
         super().connection_lost(exc)
 
-    def pause_writing(self) -> None:
-        self._paused = True
-        super().pause_writing()
-
     def resume_writing(self) -> None:
-        self._paused = False
-        self._left = 0  # the next pause may begin at the same number
+        self._left = 0  # the next answer may leave the same number
         super().resume_writing()
 
     def _look_later(self) -> None:
         self._next_look = self.loop.call_later(LONGEST_STILL_SECONDS / 10, self._look)
 
     def _look(self) -> None:
-        closing = self.transport.is_closing()
-        left = untaken(self.transport) if self._paused or closing else 0
+        left = untaken(self.transport)
         now = self.loop.time()
         if left != self._left:
             self._left = left
@@ -76,7 +67,7 @@ class UnreadAnswerLimit(H11Protocol):
         elif left and now - self._same_since >= LONGEST_STILL_SECONDS:
             self.transport.abort()
             return
-        if left or not closing:
+        if left or not self.transport.is_closing():
             self._look_later()
 
 
