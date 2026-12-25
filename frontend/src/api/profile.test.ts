@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   fetchProfile,
+  fetchSection,
+  holdsSent,
   saveSection,
   type ProfileBody,
   type SaveRefusalBody,
@@ -256,5 +258,45 @@ describe('saveSection', () => {
     await expect(
       saveSection(signedIn, '/profile/target-titles', { titles: ['Designer'] }),
     ).resolves.toBe('unknown')
+  })
+})
+
+describe('fetchSection', () => {
+  it('reads the one section a route saves, null before its first save', async () => {
+    stubFetch(async () => answer(200, { ...profileWith(['Designer']), pay: FULL.pay }))
+
+    await expect(fetchSection(signedIn, '/profile/pay')).resolves.toEqual({ section: FULL.pay })
+    await expect(fetchSection(signedIn, '/profile/places')).resolves.toEqual({ section: null })
+  })
+
+  it('has no section when the profile could not be read', async () => {
+    stubFetch(async () => answerText(503, 'Service Unavailable'))
+
+    await expect(fetchSection(signedIn, '/profile/pay')).resolves.toBe('not-sent')
+  })
+})
+
+describe('holdsSent', () => {
+  it('knows a section sent with its fields in another order', () => {
+    const { remote_ok, offices, ...others } = FULL.places
+    const turned = offices.map(({ city, days_a_week }) => ({ days_a_week, city }))
+
+    expect(holdsSent<'/profile/places'>(FULL.places, { ...others, offices: turned, remote_ok })).toBe(
+      true,
+    )
+  })
+
+  it('knows target titles, which are read back without their name', () => {
+    expect(holdsSent<'/profile/target-titles'>(['Designer'], { titles: ['Designer'] })).toBe(true)
+  })
+
+  it.each([
+    ['nothing', null],
+    ['them in other words', ['designer']],
+    ['them in another order', ['Writer', 'Designer']],
+  ])('is false of a section holding %s', (_case, section) => {
+    const body = { titles: ['Designer', 'Writer'] }
+
+    expect(holdsSent<'/profile/target-titles'>(section, body)).toBe(false)
   })
 })

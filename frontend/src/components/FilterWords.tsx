@@ -9,6 +9,7 @@ import {
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import type { RefusedAt } from '../api/profile.ts'
 import { FilteredList } from './FilteredList.tsx'
+import { isLost, lookedUp } from './lostSave.ts'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
 import { TextListEditor } from './TextListEditor.tsx'
@@ -36,6 +37,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
  * the last answer off the page. After a save the list shown is the one stored.
+ * A save that had no answer may have been made, so the words are read before
+ * anything is said of it.
  *
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
@@ -200,12 +203,24 @@ export function FilterWords() {
     if (held || refused('save')) {
       return
     }
-    const saved = await saveFilterWords(getToken, words, start('save'))
+    const signal = start('save')
+    const sent = await saveFilterWords(getToken, words, signal)
+    const saved =
+      sent === 'unknown'
+        ? await lookedUp(
+            fetchFilterWords(getToken, signal),
+            (now) => sameWords(now.words, words),
+            (now) => stored !== null && sameWords(now.words, stored),
+            NOT_SAVED,
+          )
+        : sent
     if (saved === 'aborted') {
       return
     }
     setOut(null)
-    if (failed(saved)) {
+    if (isLost(saved)) {
+      setSaid(saved.lost)
+    } else if (failed(saved)) {
       setSaid(sentence(saved, NOT_SAVED))
     } else {
       // A list read while the save was out may be the one it replaced.

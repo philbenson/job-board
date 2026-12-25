@@ -1,5 +1,5 @@
 import { firstProblem } from './refusals.ts'
-import { type GetToken, type Outcome, type Refused, request } from './request.ts'
+import { failed, type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { components, paths } from './schema.ts'
 
 type Schemas = components['schemas']
@@ -139,6 +139,40 @@ export function fetchProfile(
     signal,
     read: (status, body) => (status === 200 && isProfile(body) ? { profile: body } : null),
   })
+}
+
+/** Reads the profile for one section, null until it is first saved. */
+export async function fetchSection<Route extends SectionRoute>(
+  getToken: GetToken,
+  route: Route,
+  signal?: AbortSignal,
+): Promise<Outcome<{ section: StoredSection<Route> | null }>> {
+  const read = await fetchProfile(getToken, signal)
+  if (read === 'aborted' || failed(read)) {
+    return read
+  }
+  return { section: read.profile[SECTION_OF[route]] as StoredSection<Route> | null }
+}
+
+/**
+ * Whether a stored section is what `body` asks for, word for word: the backend
+ * may keep a body in other words, and this is then false of its own save.
+ */
+export function holdsSent<Route extends SectionRoute>(
+  section: StoredSection<Route> | null,
+  body: SectionBody<Route>,
+): boolean {
+  // Only the target titles are read back without the name they are sent under.
+  return inOneOrder(section) === inOneOrder('titles' in body ? body.titles : body)
+}
+
+// A value as text, the same whatever order its fields were written in.
+function inOneOrder(value: unknown): string {
+  return JSON.stringify(value, (_key, part: unknown) =>
+    typeof part === 'object' && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([one], [other]) => (one < other ? -1 : 1)))
+      : part,
+  )
 }
 
 /**

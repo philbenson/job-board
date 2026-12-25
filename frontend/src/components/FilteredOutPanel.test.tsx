@@ -25,6 +25,8 @@ const SAVED =
 const NOT_SAVED = 'Could not save your words; your changes are still here'
 const KEPT_YOURS =
   'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+const SAVE_UNSURE =
+  'Could not tell whether that was saved. Your changes are still here: save them again.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'
 const CHECKS_BUSY =
   'The service is busy checking other lists. Try again in a moment; your changes are still here.'
@@ -296,7 +298,8 @@ describe('the words', () => {
     ['save', save, SAVE, 'Saving…'],
   ])('holds the list while a %s is out, keeping focus', async (_name, button, route, line) => {
     const later = laterAnswer()
-    const sent = service({ [WORDS]: [() => list('sales')], [route]: [() => later.reply] }).sent
+    const words = () => list('sales')
+    const sent = service({ [WORDS]: [words, words], [route]: [() => later.reply] }).sent
     const user = await opened()
 
     await user.click(button())
@@ -319,7 +322,7 @@ describe('the words', () => {
     ['check', check, CHECK, NOT_CHECKED],
     ['save', save, SAVE, NOT_SAVED],
   ])('keeps an unsaved change when a %s fails, and says so', async (_name, button, route, line) => {
-    service({ [WORDS]: [() => list('sales')], [route]: [down] })
+    service({ [WORDS]: [() => list('sales'), () => list('sales')], [route]: [down] })
     const user = await opened()
     await add(user, 'manager')
 
@@ -327,6 +330,21 @@ describe('the words', () => {
     await settle()
 
     expect(within(wordsPart()).getByText(line)).toBeVisible()
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+  })
+
+  it('goes on with a save that had no answer once the words read are those sent', async () => {
+    service({
+      [WORDS]: [() => list('sales'), () => list('sales', 'manager')],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+
+    await user.click(save())
+    await settle()
+
+    expect(within(wordsPart()).getByText(/^Saved\. /)).toBeVisible()
     expect(wordsShown()).toEqual(['sales', 'manager'])
   })
 
@@ -466,21 +484,21 @@ describe('the words', () => {
 
   it('says nothing of a list saved elsewhere that is the one it shows', async () => {
     service({
-      [WORDS]: [() => list('sales'), () => list('sales', 'manager')],
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
       [SAVE]: [down],
     })
     const user = await opened()
     await add(user, 'manager')
     await user.click(save())
     await settle()
-    expect(within(wordsPart()).getByText(NOT_SAVED)).toBeVisible()
+    expect(within(wordsPart()).getByText(SAVE_UNSURE)).toBeVisible()
 
     showPage('visible')
     await settle()
 
     expect(wordsShown()).toEqual(['sales', 'manager'])
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
-    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument()
+    expect(screen.queryByText(SAVE_UNSURE)).not.toBeInTheDocument()
   })
 
   it('shows a first list that could not be read once a read on return brings it', async () => {
@@ -551,10 +569,11 @@ describe('the words', () => {
     expect(screen.queryByText(KEPT_YOURS)).not.toBeInTheDocument()
   })
 
-  it('says both that a save failed and that the list was saved elsewhere meanwhile', async () => {
+  it('says both that it cannot tell of a save and that the list was saved elsewhere meanwhile', async () => {
     const saving = laterAnswer()
+    const elsewhere = () => list('sales', 'recruiter')
     service({
-      [WORDS]: [() => list('sales'), () => list('sales', 'recruiter')],
+      [WORDS]: [() => list('sales'), elsewhere, elsewhere],
       [SAVE]: [() => saving.reply],
     })
     const user = await opened()
@@ -566,7 +585,7 @@ describe('the words', () => {
     saving.send(down())
     await settle()
 
-    expect(within(wordsPart()).getByText(NOT_SAVED)).toBeVisible()
+    expect(within(wordsPart()).getByText(SAVE_UNSURE)).toBeVisible()
     expect(within(wordsPart()).getByText(KEPT_YOURS)).toBeVisible()
   })
 

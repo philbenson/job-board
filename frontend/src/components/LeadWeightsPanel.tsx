@@ -10,6 +10,7 @@ import {
 } from '../api/leadWeights.ts'
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { failed, whyNot } from '../api/request.ts'
+import { isLost, lookedUp } from './lostSave.ts'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
 import { whenVisible } from './whenVisible.ts'
@@ -59,7 +60,8 @@ type Busy = 'loading' | 'retrying' | 'saving' | null
  * and never while a weight on the page is unsaved or a save is out: an edit or
  * a save abandons such a read, so no answer replaces an edit or undoes a save.
  *
- * A failed or refused save keeps what was typed. "Use the defaults" only fills
+ * A failed or refused save keeps what was typed, and one that had no answer is
+ * looked up before anything is said of it. "Use the defaults" only fills
  * the inputs in: the leads keep their order until Save. `onSaved` is called
  * after each save, for the page to have the leads read again.
  *
@@ -180,11 +182,25 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setBusy('saving')
     setStatus(SAVING)
     setProblem('')
-    const outcome = await saveLeadWeights(getToken, weights, signal)
+    const sent = await saveLeadWeights(getToken, weights, signal)
+    const outcome =
+      sent === 'unknown'
+        ? await lookedUp(
+            fetchLeadWeights(getToken, signal),
+            (now) => sameWeights(now.weights, weights),
+            (now) => stored !== null && sameWeights(now.weights, stored),
+            NOT_SAVED,
+          )
+        : sent
     if (outcome === 'aborted') {
       return
     }
     setBusy(null)
+    if (isLost(outcome)) {
+      setStatus('')
+      setProblem(outcome.lost)
+      return
+    }
     if (failed(outcome)) {
       setStatus('')
       setProblem(typeof outcome === 'object' ? refusal(outcome) : whyNot(outcome, NOT_SAVED))
@@ -280,4 +296,8 @@ function shareWords(typed: Typed, part: Part): string {
 function refusal({ refused, part }: WeightsRefused): string {
   const about = PARTS.find((known) => known.part === part)
   return about === undefined ? refused : `${refused}: ${about.label}`
+}
+
+function sameWeights(one: Weights, other: Weights): boolean {
+  return PARTS.every(({ part }) => one[part] === other[part])
 }

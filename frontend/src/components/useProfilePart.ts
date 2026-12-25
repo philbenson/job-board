@@ -1,12 +1,15 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
 import {
+  fetchSection,
+  holdsSent,
   saveSection,
   type SectionBody,
   type SectionRoute,
   type StoredSection,
 } from '../api/profile.ts'
 import { failed, whyNot } from '../api/request.ts'
+import { isLost, lookedUp } from './lostSave.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
 
 /**
@@ -75,6 +78,13 @@ export type ProfilePart<Route extends SectionRoute> = {
  * answer, which settles whether it is older. Nor does a read replace what the
  * person has typed: a part with unsaved edits keeps them and says the section
  * was saved elsewhere.
+ *
+ * A save that had no answer may have been made, so the part reads its section
+ * before it says anything of it. When that read does not find it, a later one
+ * may, and the save is then said to have been made, not to be somebody else's.
+ * The backend may keep a body in other words than were sent, which the part
+ * cannot tell from somebody else's: that alone is still said to have been saved
+ * elsewhere.
  */
 export function useProfilePart<Route extends SectionRoute>(
   route: Route,
@@ -97,6 +107,9 @@ export function useProfilePart<Route extends SectionRoute>(
   // The newest read sent when the part's own save last answered; 0, the
   // first load, before any save.
   const [savedAfter, setSavedAfter] = useState(0)
+  // The last save, while it is not known whether it was made, and whether the
+  // part has been edited since.
+  const [lost, setLost] = useState<{ body: SectionBody<Route>; edited: boolean } | null>(null)
   const held = save.kind === 'saving'
 
   // A newer read of the profile, taken in render as a prop change is, so the
@@ -104,15 +117,22 @@ export function useProfilePart<Route extends SectionRoute>(
   // while a save is out is judged once the save has answered. After a save that
   // was stored the read is older and dropped, so a section saved elsewhere
   // just after that save landed is not shown until the next read. After one
-  // that failed or was refused it counts as any other. A save whose answer was
-  // lost may have been stored all the same, and a read that brings it back is
-  // then said to have been saved elsewhere.
+  // that failed or was refused it counts as any other.
   if (!held && reads.version !== seenVersion) {
     setSeenVersion(reads.version)
     if (reads.version > savedAfter && stored !== null && !sameSection(stored, known)) {
       setKnown(stored)
       setAnswered(true)
-      if (unsaved) {
+      if (lost !== null && holdsSent(stored, lost.body)) {
+        setLost(null)
+        // Edits made since are unsaved, and nobody else's save is under them.
+        if (!lost.edited) {
+          take(stored)
+          setUnsaved(false)
+          setNotice('')
+          setSave({ kind: 'said', message: 'Saved' })
+        }
+      } else if (unsaved) {
         // The save's line still holds: that the last save failed, say.
         setNotice(KEPT_YOURS)
       } else {
@@ -138,6 +158,7 @@ export function useProfilePart<Route extends SectionRoute>(
     }
     apply()
     setUnsaved(true)
+    setLost((save) => save && { ...save, edited: true })
     setNotice('')
     setSave({ kind: 'idle' })
   }
@@ -159,25 +180,45 @@ export function useProfilePart<Route extends SectionRoute>(
     // The notice was about the last edit; Save is a new act.
     setNotice('')
     setSave({ kind: 'saving' })
-    void saveSection(getToken, route, body, ask.signal).then((saved) => {
+    setLost(null)
+    void sentOrFound(body, ask.signal).then((saved) => {
       if (saved === 'aborted') {
         return
       }
-      if (failed(saved)) {
+      if (isLost(saved)) {
+        setLost({ body, edited: false })
+        setSave({ kind: 'said', message: saved.lost })
+      } else if (failed(saved)) {
         const message =
           typeof saved === 'object'
             ? refusalSentence(saved.refused, saved.at, named)
             : whyNot(saved, notSaved)
         setSave({ kind: 'said', message })
       } else {
-        setKnown(saved.section)
+        // Never null: the answer to a save, or a section found as it was sent.
+        const section = saved.section as StoredSection<Route>
+        setKnown(section)
         setSavedAfter(reads.newestSent())
-        take(saved.section)
+        take(section)
         setUnsaved(false)
         setAnswered(true)
         setSave({ kind: 'said', message: 'Saved' })
       }
     })
+  }
+
+  // The save's answer or, when it had none, what the section is found to be.
+  async function sentOrFound(body: SectionBody<Route>, signal: AbortSignal) {
+    const saved = await saveSection(getToken, route, body, signal)
+    if (saved !== 'unknown') {
+      return saved
+    }
+    return lookedUp(
+      fetchSection(getToken, route, signal),
+      ({ section }) => holdsSent(section, body),
+      ({ section }) => sameSection(section, known),
+      notSaved,
+    )
   }
 
   return {
