@@ -239,6 +239,20 @@ A change in `bootstrap/` is applied by you, from your machine, with `terraform a
 
 If a run was killed halfway, the next one may say the state is locked. Make sure no other run is going, then use the number it prints: `terraform force-unlock NUMBER` in `app/`, after the `terraform init` shown under *Taking it all down*.
 
+## Looking for security holes in the functions' image
+
+AWS scans each image once, when it is pushed, and tells nobody what it found. It does not look again by itself, so a hole made public later is found only if you ask. Do that once a month, when you [look for newer base images](../docs/deploying.md#updating-the-base-images). This scans the image in use again and lists what it found:
+
+```sh
+IMAGE=$(aws lambda get-function --function-name job-board-scoring --query Code.ImageUri --output text)
+aws ecr start-image-scan --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}"
+aws ecr wait image-scan-complete --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}"
+aws ecr describe-image-scan-findings --repository-name job-board-functions --image-id "imageTag=${IMAGE##*:}" \
+  --query 'imageScanFindings.findings[].[severity,name,uri]' --output text
+```
+
+AWS scans an image at most once in 24 hours. If it refuses the second command for that reason, the last one shows the result of the scan before. No output from the last command means that nothing was found. The scan covers the packages of the system and not Python's libraries. A newer base image is what mends most of what it finds.
+
 ## Changing a secret
 
 Store the new value with the command of step 4 and `--overwrite` added. A function reads its secrets when a fresh copy of it starts, and keeps them while that copy lives, so make every copy fresh:

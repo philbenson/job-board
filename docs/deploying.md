@@ -80,6 +80,21 @@ If you run the scheduled functions on AWS, a migration must suit them too. They 
 
 **An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
 
+## Updating the base images
+
+Nothing tells you when a base image gets a security update. `Dockerfile` and `backend/functions.Dockerfile` name each one by its digest, which stands for one exact build, so building again brings in nothing new. Look for a newer one once a month, and whenever you hear of a hole in Debian, Python or Node. From the root of the repository:
+
+```sh
+for image in node:24-trixie-slim python:3.14-slim-trixie public.ecr.aws/lambda/python:3.14-arm64; do
+  echo "$image $(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image")"
+done
+grep -h '^FROM .*@' Dockerfile backend/functions.Dockerfile
+```
+
+The first three lines give the newest build of each image, and the lines after them give the builds in use. The image of uv is not in the first list, because uv only installs the libraries and is in neither finished image.
+
+Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
+
 ## What it costs
 
 These are Render's prices as read on December 18, 2026, for the plans in `render.yaml`:
