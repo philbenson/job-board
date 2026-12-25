@@ -18,6 +18,7 @@ space. A text that must be free of those needs a check of its own.
 """
 
 import re
+import unicodedata
 
 _RANGES = (
     *((0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160)),
@@ -53,6 +54,7 @@ _HIDDEN_OR_NOT = re.compile(
         | (?<={_OF_TWO_FORMS})[\ufe0e\ufe0f]
         | (?<=[0-9\#*])\ufe0f(?=\u20e3)  # a key with a digit on it
     )
+    | (?P<gives_a_side>(?<![{_IN_SET}])[\u200e\u200f\u061c](?![{_IN_SET}]))
     | (?P<blank>[{"".join(sorted(_DRAWN_AS_A_SPACE))}])
     | [{_IN_SET}\ufff9-\ufffb]
     """,
@@ -66,11 +68,20 @@ def without_hidden(text: str) -> str:
     What stays is at most one such character after each that is shown, and the letters of a
     flag, so no word can be spelled in them within a line of ordinary ones. A Chinese character
     loses the mark that picks one of its drawings, and shows in its usual one: there are 240
-    of those marks, so one after each character could spell a sentence.
+    of those marks, so one after each character could spell a sentence. A mark that sets which
+    side the sign beside it is drawn on, as in "C++" within a line of Hebrew, stays only in a
+    text with a letter that is written from right to left.
     """
-    return _HIDDEN_OR_NOT.sub(
-        lambda found: found["gives_a_form"] or (" " if found["blank"] else ""), text
+    has_two_sides = any(
+        letter.isalpha() and unicodedata.bidirectional(letter) in ("R", "AL") for letter in text
     )
+
+    def kept(found: re.Match[str]) -> str:
+        if found["gives_a_side"] and has_two_sides:
+            return found[0]
+        return found["gives_a_form"] or (" " if found["blank"] else "")
+
+    return _HIDDEN_OR_NOT.sub(kept, text)
 
 
 def as_seen(text: str) -> str:

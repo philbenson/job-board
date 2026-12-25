@@ -57,3 +57,20 @@ def test_what_would_spell_something_unseen_is_taken_out(hidden: str) -> None:
 )
 def test_what_shows_is_kept_with_each_character_that_gives_it_its_form(shown: str) -> None:
     assert keepable(f"a {shown} b") == f"a {shown} b"
+
+
+@pytest.mark.parametrize("mark", ["\u200e", "\u200f", "\u061c"], ids=ascii)
+def test_a_mark_that_puts_a_sign_on_its_side_is_kept_only_in_writing_from_right_to_left(
+    mark: str,
+) -> None:
+    hebrew = "\u05db\u05ea\u05d1\u05ea\u05d9"  # "I wrote"
+
+    assert keepable(f"{hebrew} C++{mark}, Go") == f"{hebrew} C++{mark}, Go"
+    assert keepable(f"{hebrew} C++{mark}") == f"{hebrew} C++{mark}"
+    assert keepable(f"Wrote C++{mark}, Go") == "Wrote C++, Go"
+
+
+def test_marks_in_a_row_are_taken_out_of_writing_from_right_to_left_too() -> None:
+    kept = keepable("\u05d0" + "\u200e\u200f\u061c" * 8 + "\u05d1" + IN_TAGS)
+
+    assert kept == "\u05d0\u05d1"
