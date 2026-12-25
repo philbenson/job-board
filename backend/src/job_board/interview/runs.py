@@ -31,7 +31,13 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.interview.claims import release_claim, renew_claim
-from job_board.interview.failures import InterviewFailure, LostClaim
+from job_board.interview.failures import (
+    EmptyReply,
+    InterviewFailure,
+    LostClaim,
+    ModelDeclined,
+    ReplyCutOff,
+)
 from job_board.interview.graph import Context, InterviewGraph, InterviewState, thread_config
 from job_board.interview.model import InterviewModelFactory, interview_model
 from job_board.model_key.saved_key import SavedKey
@@ -110,6 +116,24 @@ async def _converse(services: RunServices, turn: Turn) -> None:
         await services.graph.ainvoke(graph_input, config, context=replace(context, model=model))
 
 
+async def _count_unkept(services: RunServices, turn: Turn) -> None:
+    """Counts a reply that was paid for and could not be kept, in the interview's own count.
+
+    The failed step keeps nothing, so without this neither the page nor the limit
+    on an interview would know of it, however often it was tried again. It is
+    written as though by the ``ask`` step, after which the interviewer comes next
+    as before. A failure to write is logged and changes nothing else.
+    """
+    config = thread_config(turn.thread_id)
+    try:
+        calls = (await services.graph.aget_state(config)).values["model_calls"]
+        await services.graph.aupdate_state(config, {"model_calls": calls + 1}, as_node="ask")
+    except Exception as error:
+        logger.warning(
+            "person %d: could not count a reply: %s", turn.person_id, type(error).__name__
+        )
+
+
 async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
     """Runs the graph. Gives the code of the failure that ended it, logged, or None.
 
@@ -125,9 +149,12 @@ async def _run(services: RunServices, turn: Turn) -> InterviewFailure | None:
         raise
     except Exception as error:
         code, reason = run_failure(turn.key.provider, error)
+        unkept = isinstance(error, ReplyCutOff | ModelDeclined | EmptyReply)
     if await _has_lost_its_claim(services, turn):
         raise LostClaim
     logger.warning("person %d: the interview's run failed: %s", turn.person_id, reason)
+    if unkept:
+        await _count_unkept(services, turn)
     return code
 
 

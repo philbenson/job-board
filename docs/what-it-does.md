@@ -238,7 +238,7 @@ What stays, and what a deletion cannot reach, is in [Personal data](personal-dat
 
 ## Limits
 
-A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for.
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none.
 
 | What | Limit |
 | --- | --- |

@@ -1042,6 +1042,66 @@ async def test_a_failed_run_records_why_leaves_the_key_and_can_be_retried(
     assert (interview["status"], interview["question"]) == ("waiting", FIRST_QUESTION)
 
 
+@pytest.mark.parametrize(
+    "reply", [cut_off(), declined(), AIMessage("")], ids=["cut off", "declined", "empty"]
+)
+@pytest.mark.parametrize("failing", ["the first turn", "an answer's turn", "after a save"])
+async def test_a_reply_that_was_paid_for_and_could_not_be_kept_is_counted(
+    service: Service, ready: Someone, reply: AIMessage, failing: str
+) -> None:
+    before: list[AIMessage] = []
+    if failing != "the first turn":
+        await waiting_on_the_first_question(service, ready)
+        before.append(AIMessage(FIRST_QUESTION))
+    if failing == "after a save":
+        before.append(calling(("save_gaps", GAPS)))
+    service.script(*before[1:], reply, reply, AIMessage(NEXT_QUESTION))
+    await (answer(service, ready, ANSWER) if before else start(service, ready))
+    await service.settled()
+
+    failed = await read(service, ready)
+    assert (failed["status"], failed["model_calls"]) == ("failed", len(before) + 1)
+    for _ in range(2):
+        assert (await retry(service, ready)).status_code == 202
+        await service.settled()
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", NEXT_QUESTION)
+    # The page shows what the person's key was asked, and the limit counts the same.
+    assert interview["model_calls"] == len(service.model.requests) == len(before) + 3
+
+
+async def test_a_request_no_reply_came_to_is_not_counted(service: Service, ready: Someone) -> None:
+    service.script(status_error(500), timed_out(), AIMessage(FIRST_QUESTION))
+    await start(service, ready)
+    await service.settled()
+    for _ in range(2):
+        await retry(service, ready)
+        await service.settled()
+
+    interview = await read(service, ready)
+    assert (interview["status"], interview["model_calls"]) == ("waiting", 1)
+
+
+async def test_a_count_that_cannot_be_written_leaves_the_failure_as_it_was(
+    service: Service,
+    ready: Someone,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def gone(*_: object, **__: object) -> None:
+        raise ConnectionError(f"the database went away with {REPLY_SENTINEL}")
+
+    monkeypatch.setattr(service.app.state.interview_graph, "aupdate_state", gone)
+    service.script(cut_off())
+    await start(service, ready)
+    await service.settled()
+
+    failed = await read(service, ready)
+    assert (failed["status"], failed["failure"], failed["model_calls"]) == ("failed", "cut-off", 0)
+    assert "could not count a reply: ConnectionError" in caplog.text
+    assert REPLY_SENTINEL not in caplog.text
+
+
 async def test_an_answer_given_under_a_key_that_will_not_open_is_kept_and_a_retry_goes_on_with_it(
     service: Service, ready: Someone
 ) -> None:
