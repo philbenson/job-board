@@ -425,7 +425,7 @@ That removes the budget too. The last days' spending can still arrive on the bil
 
 ## Working on these files
 
-No AWS account is needed. The tests put a stand-in in place of AWS, and `infrastructure.yml` runs the same checks on every push that touches this folder. From `infra/`:
+No AWS account is needed. The tests put a stand-in in place of AWS, and `infrastructure.yml` runs the same checks on every push that touches this folder, or one of the files outside it that the tests read. From `infra/`:
 
 ```sh
 terraform fmt -check -recursive
