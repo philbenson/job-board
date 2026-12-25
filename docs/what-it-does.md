@@ -31,7 +31,7 @@ A person uploads one PDF, which replaces any before it. The service reads its te
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
-The service takes three files at once, one for each person, and reads one at a time, for at most 15 seconds. An upload past that is refused as busy before any of it is read, and so is one that waits 15 seconds without a turn. Either has to be sent again.
+The service takes three files at once, one for each person, and reads one at a time, for at most 15 seconds. An upload past that is refused as busy before any of it is read, and so is one that waits 15 seconds without a turn. A file that takes more than 69 seconds to arrive is given up. Each has to be sent again.
 
 ## The interview
 

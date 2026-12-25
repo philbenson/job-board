@@ -7,7 +7,7 @@ from datetime import datetime
 
 import httpx
 import pytest
-from held_reader import HeldReader
+from held_reader import FILLER, HeldReader
 from pdf_files import pdf, resume_lines
 from resume_service import (
     A_PDF,
@@ -21,6 +21,7 @@ from settings_for_tests import make_settings
 from starlette.types import Message
 
 from job_board.app import create_app
+from job_board.resumes import upload
 from job_board.resumes.text_reading import ResumeTextReader
 from job_board.resumes.text_rules import Reading
 
@@ -33,6 +34,7 @@ SEND_THE_LENGTH = {"detail": "Send the file's length"}
 TOO_LARGE = {"detail": "A resume can be at most 5 MB"}
 LONGER_THAN_DECLARED = {"detail": "The file is longer than its declared length"}
 ENDED_EARLY = {"detail": "The file ended before its declared length"}
+TOO_SLOW = {"detail": "The file took too long to arrive"}
 READING_BUSY = {"detail": "Resume reading is busy; try again in a minute"}
 
 
@@ -224,6 +226,33 @@ async def test_a_fourth_upload_is_refused_unread_while_three_are_arriving(
     finally:
         for person in people:
             person.remove()
+
+
+async def test_a_file_that_takes_too_long_is_given_up_and_its_place_is_free_again(
+    service: Service, someone: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(upload, "LONGEST_ARRIVAL_SECONDS", 0.2)
+
+    answer = await (await half_uploaded(service, someone, HeldBody()))
+
+    assert (answer.status_code, answer.json()) == (408, TOO_SLOW)
+    assert answer.headers["Connection"] == "close"  # or it could go on as slowly
+    assert someone.rows() == []
+    assert not await refused_unread(service, someone)
+
+
+async def test_the_reading_is_not_counted_in_the_time_a_file_has_to_arrive(
+    service: Service, someone: Someone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(upload, "LONGEST_ARRIVAL_SECONDS", 0.2)
+    reader = HeldReader(takes=0.4)
+    reader.let_go.set()
+    service.app.state.resume_text_reader = reader
+
+    answer = await service.client.put("/resume", headers=pdf_headers(someone), content=A_PDF)
+
+    assert answer.status_code == 200
+    assert tuple(someone.text_row()) == ("found", FILLER, None)
 
 
 async def test_an_upload_given_no_turn_to_be_read_changes_nothing(
@@ -493,6 +522,7 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
         "200",
         "400",
         "401",
+        "408",
         "409",
         "411",
         "413",
@@ -505,7 +535,7 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
         "required": True,
         "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
     }
-    for status in ("400", "409", "411", "413", "415", "503"):
+    for status in ("400", "408", "409", "411", "413", "415", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
         assert refusal == {"$ref": "#/components/schemas/Refused"}
     assert schemas["Resume"]["required"] == ["resume"]

@@ -205,6 +205,7 @@ describe('uploadResume', () => {
   it.each([
     ['a 409 with no sentence', () => answerText(409, '{"detail": []}')],
     ['a 200 with no resume', () => answer(200, RECORDED_NONE)],
+    ['a 408', () => answerText(408, '{"detail": "The file took too long to arrive"}')],
     ['a 413', () => answerText(413, '{"detail": "A resume can be at most 5 MB"}')],
     ['a 415', () => answerText(415, '{"detail": "That file is not a PDF"}')],
     ['a 200 that does not parse', () => answerText(200, 'kept')],

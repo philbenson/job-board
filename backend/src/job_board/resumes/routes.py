@@ -69,6 +69,7 @@ async def read_resume(
         **SIGN_IN_REQUIRED,
         400: {"model": Refused, "description": "The file ended before its declared length"},
         409: {"model": Refused, "description": DATA_DELETED},
+        408: {"model": Refused, "description": "The file took too long to arrive"},
         411: {"model": Refused, "description": "No declared length"},
         413: {"model": Refused, "description": "Over 5 MB, or longer than declared"},
         415: {"model": Refused, "description": "Not sent as a PDF, or not a PDF"},

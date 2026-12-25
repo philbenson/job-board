@@ -36,7 +36,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 ## Resumes
 
-**The file as the raw body of the request, read after the sign-in.** The service checks the sign-in, the declared type and the declared length before it reads a byte, and refuses a file over 5 MB unread. It stops at the first bytes that are not a PDF, and holds no database connection while the file arrives. It takes a few files at once, so uploads cannot fill its memory.
+**The file as the raw body of the request, read after the sign-in.** The service checks the sign-in, the declared type and the declared length before it reads a byte, and refuses a file over 5 MB unread. It stops at the first bytes that are not a PDF, and holds no database connection while the file arrives. It takes a few files at once and gives each a limited time to arrive, so uploads cannot fill its memory.
 
 **The text kept, and not the file.** Nothing after the reading needs the PDF, and a file nobody uses is one more thing to guard and to delete. It gives up reading the same file again: if the reading improves, a person has to upload theirs again to gain from it.
 

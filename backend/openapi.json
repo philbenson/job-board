@@ -2596,6 +2596,16 @@
               }
             }
           },
+          "408": {
+            "description": "The file took too long to arrive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
           "411": {
             "description": "No declared length",
             "content": {
