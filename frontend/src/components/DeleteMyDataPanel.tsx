@@ -11,14 +11,24 @@ import { Outside } from './Outside.tsx'
 // so the question warns of it always.
 const QUESTION =
   'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
+const MAY_BE_DELETED =
+  'The service did not say that it was done, so your data may have been deleted or not, and the ' +
+  'deletion may still be under way.'
+const PRESS_AGAIN = `${MAY_BE_DELETED} Pressing “Delete everything” again is safe, and finishes it.`
 const NO_ANSWER: Record<NoAnswer, string> = {
   'signed-out':
     'Nothing was deleted: you are signed out. Sign in again, then delete your data.',
   'not-sent': 'Nothing was deleted: the service could not be asked. Try again.',
-  unknown:
-    'The service did not say that it was done, so your data may have been deleted or not, and ' +
-    'the deletion may still be under way. Pressing “Delete everything” again is safe, and ' +
-    'finishes it.',
+  unknown: PRESS_AGAIN,
+}
+// Once a try had no answer, a later one that was refused or never sent says
+// nothing of what that one did.
+const NO_ANSWER_AFTER_UNKNOWN: Record<NoAnswer, string> = {
+  'signed-out':
+    `${MAY_BE_DELETED} You are signed out. Sign in again, then delete your data again: that is ` +
+    'safe, and finishes it.',
+  'not-sent': PRESS_AGAIN,
+  unknown: PRESS_AGAIN,
 }
 
 /** Whether the question is asked, what became of the last try, and whether one is out. */
@@ -51,6 +61,9 @@ export function DeleteMyDataPanel({
   const [shown, setShown] = useState<Shown>({ kind: 'closed' })
   const askButton = useRef<HTMLButtonElement>(null)
   const request = useRef<AbortController>(null)
+  // Whether some try of this panel had no answer. It stays true when the question
+  // is closed and asked again.
+  const mayBeDeleted = useRef(false)
 
   // A deletion still out when the panel goes is not called back; only its
   // answer has nobody to tell.
@@ -74,7 +87,12 @@ export function DeleteMyDataPanel({
       onDeleted()
       return
     }
-    const problem = typeof deletion === 'string' ? NO_ANSWER[deletion] : `${deletion.notDeleted}.`
+    if (deletion === 'unknown') {
+      mayBeDeleted.current = true
+    }
+    // The service's own "not deleted yet" is true whatever an earlier try did.
+    const sentences = mayBeDeleted.current ? NO_ANSWER_AFTER_UNKNOWN : NO_ANSWER
+    const problem = typeof deletion === 'string' ? sentences[deletion] : `${deletion.notDeleted}.`
     setShown({ kind: 'asking', problem })
   }
 

@@ -159,6 +159,67 @@ describe('DeleteMyDataPanel', () => {
     expect(heard.onDeleted).not.toHaveBeenCalled()
   })
 
+  it('says that nothing was deleted when the service was not asked, and nothing was sent before', async () => {
+    const user = userEvent.setup()
+    clerk.getToken.mockRejectedValue(new Error('offline'))
+    const fetchMock = stubService(deleted)
+    const heard = show()
+
+    await user.click(ask())
+    await user.click(yes())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Nothing was deleted: the service could not be asked\. Try again\.$/,
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(heard.onDeleted).not.toHaveBeenCalled()
+  })
+
+  describe('after a deletion whose answer was lost', () => {
+    const lost = () => Promise.reject(new TypeError('failed to fetch'))
+    const refused = () => Promise.resolve(new Response('<html>', { status: 401 }))
+    const FINISHES = /Pressing “Delete everything” again is safe, and finishes it\.$/
+    const SIGN_IN_FIRST =
+      /You are signed out\. Sign in again, then delete your data again: that is safe, and finishes it\.$/
+
+    it.each([
+      ['the service is not asked', () => clerk.getToken.mockRejectedValue(new Error('offline')), FINISHES],
+      ['there is no session token', () => clerk.getToken.mockResolvedValue(null), SIGN_IN_FIRST],
+      ['the service does not accept the sign-in', () => {}, SIGN_IN_FIRST],
+    ])('never says that nothing was deleted at a later try: %s', async (_how, goWrong, ending) => {
+      const user = userEvent.setup()
+      stubService(lost, refused)
+      show()
+      await user.click(ask())
+      await user.click(yes())
+      expect(await screen.findByRole('alert')).toHaveTextContent(MAY_BE_DELETED)
+
+      goWrong()
+      for (const again of ['at once', 'after the question was closed and asked again']) {
+        if (again !== 'at once') {
+          await user.click(keep())
+          await user.click(ask())
+        }
+        await user.click(yes())
+        const alert = await screen.findByText(MAY_BE_DELETED)
+        expect(alert, again).toHaveTextContent(ending)
+        expect(alert, again).not.toHaveTextContent('Nothing was deleted')
+      }
+    })
+
+    it('still gives the sentence of a service that has not deleted it yet', async () => {
+      const user = userEvent.setup()
+      stubService(lost, storeDown)
+      show()
+      await user.click(ask())
+      await user.click(yes())
+      await screen.findByText(MAY_BE_DELETED)
+
+      await user.click(yes())
+      expect(await screen.findByText(`${NOT_YET}.`)).toBeInTheDocument()
+    })
+  })
+
   it('waits as long as a deletion may take, then says that it does not know', async () => {
     vi.useFakeTimers()
     const fetchMock = stubService()
