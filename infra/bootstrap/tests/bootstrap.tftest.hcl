@@ -35,8 +35,9 @@ mock_provider "aws" {
 }
 
 variables {
-  aws_region  = "us-east-1"
-  alarm_email = "owner@example.com"
+  aws_region            = "us-east-1"
+  alarm_email           = "owner@example.com"
+  github_subject_prefix = "repo:example-owner@1234567/job-board@7654321"
 }
 
 run "budget_warns_early_and_counts_what_credits_hide" {
@@ -105,7 +106,7 @@ run "deploy_role_trusts_one_environment_of_one_repository_on_main" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:philbenson@8495663/job-board@1447180778:environment:aws"
+            "token.actions.githubusercontent.com:sub" = "repo:example-owner@1234567/job-board@7654321:environment:aws"
             "token.actions.githubusercontent.com:ref" = "refs/heads/main"
           }
         }
@@ -125,10 +126,20 @@ run "subject_prefix_refuses_a_wildcard" {
   command = plan
 
   variables {
-    github_subject_prefix = "repo:philbenson@8495663/*"
+    github_subject_prefix = "repo:example-owner@1234567/*"
   }
 
   expect_failures = [var.github_subject_prefix]
+}
+
+# Read as text, since a test cannot expect the refusal of a variable left out.
+run "the_repository_that_may_deploy_has_to_be_named" {
+  command = plan
+
+  assert {
+    condition     = !strcontains(regex("(?s)variable \"github_subject_prefix\" \\{\n.*?\n\\}\n", file("${path.module}/variables.tf")), "default")
+    error_message = "With a default, a copy set up without this line would let another repository's workflows into its owner's account."
+  }
 }
 
 run "deploy_role_stays_inside_the_project" {
@@ -199,5 +210,49 @@ run "deploy_role_cannot_give_itself_or_a_function_more" {
   assert {
     condition     = !strcontains(aws_iam_role_policy.deploy.policy, "iam:DeleteRolePermissionsBoundary") && !strcontains(aws_iam_role_policy.deploy.policy, "ssm:")
     error_message = "The deploy role may neither lift a boundary nor touch the parameters."
+  }
+}
+
+run "the_boundary_allows_what_is_written_here_and_nothing_more" {
+  # Compared whole, so a new statement, a wider action or resource, or a condition
+  # taken away shows here as a change that someone has to write.
+  assert {
+    condition = jsondecode(aws_iam_policy.function_boundary.policy) == jsondecode(jsonencode({
+      Version = "2012-10-17"
+      Statement = [
+        {
+          Sid      = "WriteLogs"
+          Effect   = "Allow"
+          Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+          Resource = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/job-board-*:*"
+        },
+        {
+          Sid      = "ReadParameters"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter"]
+          Resource = "arn:aws:ssm:us-east-1:123456789012:parameter/job-board/*"
+        },
+        {
+          Sid       = "DecryptParameters"
+          Effect    = "Allow"
+          Action    = ["kms:Decrypt"]
+          Resource  = "arn:aws:kms:us-east-1:123456789012:key/*"
+          Condition = { StringEquals = { "kms:ViaService" = "ssm.us-east-1.amazonaws.com" } }
+        },
+        {
+          Sid      = "UseQueues"
+          Effect   = "Allow"
+          Action   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:SendMessage"]
+          Resource = "arn:aws:sqs:us-east-1:123456789012:job-board-*"
+        },
+        {
+          Sid      = "StartFunctions"
+          Effect   = "Allow"
+          Action   = ["lambda:InvokeFunction"]
+          Resource = "arn:aws:lambda:us-east-1:123456789012:function:job-board-*"
+        },
+      ]
+    }))
+    error_message = "The boundary must allow exactly what is written here: it is the most any role a deployment creates can do."
   }
 }

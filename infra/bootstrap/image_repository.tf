@@ -4,6 +4,8 @@ resource "aws_ecr_repository" "functions" {
   name                 = "${local.name}-functions"
   image_tag_mutability = "IMMUTABLE"
 
+  # Nothing reads the result by itself. infra/README.md says how to, under Looking
+  # for security holes in the functions' image.
   image_scanning_configuration {
     scan_on_push = true
   }

@@ -83,7 +83,7 @@ So when you remove somebody, or they ask you to delete their data, do all of thi
 
 ## After the first deploy
 
-**A push to `main`** that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's and the image's checks, whatever it changed, so a push cannot ship what an earlier one broke. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
+**A push to `main`** that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's, the image's and the fetcher's checks, whatever it changed, so a push cannot ship what an earlier one broke. The fetcher's are among them because it writes to the tables that a deploy may change. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
 
 **A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. One that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
 
@@ -111,6 +111,21 @@ Render [puts back a moment you choose](https://render.com/docs/postgresql-backup
 6. **Start them again**: resume the web service, then switch the schedules on.
 
 The old database still holds everything. Delete it once you are sure of the new one.
+
+## Updating the base images
+
+Nothing tells you when a base image gets a security update. `Dockerfile` and `backend/functions.Dockerfile` name each one by its digest, which stands for one exact build, so building again brings in nothing new. Look for a newer one once a month, and whenever you hear of a hole in Debian, Python or Node. From the root of the repository:
+
+```sh
+for image in node:24-trixie-slim python:3.14-slim-trixie public.ecr.aws/lambda/python:3.14-arm64; do
+  echo "$image $(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image")"
+done
+grep -h '^FROM .*@' Dockerfile backend/functions.Dockerfile
+```
+
+The first three lines give the newest build of each image, and the lines after them give the builds in use. The image of uv is not in the first list, because uv only installs the libraries and is in neither finished image.
+
+Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --pull always --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --pull always --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
 
 ## What it costs
 
