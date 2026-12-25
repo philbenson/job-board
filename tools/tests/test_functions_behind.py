@@ -10,6 +10,7 @@ import contextlib
 import io
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -210,6 +211,8 @@ change first. This issue closes by itself. The workflow **functions behind** com
             "fetcher/README.md",
             "fetcher/internal/run/run_test.go",
             "fetcher/internal/lever/testdata/board.json",
+            "fetcher/internal/testdb/testdb.go",
+            "fetcher/cmd/fetcher/main.go",
             "infra/app/tests/app.tftest.hcl",
             "infra/bootstrap/deploy_role.tf",
         ):
@@ -332,15 +335,48 @@ class RepositoryAgreesTest(unittest.TestCase):
         for path in functions_behind.MADE_OF:
             self.assertTrue((REPOSITORY / path).exists(), path)
 
-    def test_all_that_the_image_copies_is_looked_at(self) -> None:
-        dockerfile = (REPOSITORY / "backend" / "functions.Dockerfile").read_text()
-        copied = re.findall(r"^COPY (?!--from)(.+) \S+$", dockerfile, re.MULTILINE)
-        paths = [f"backend/{path}" for line in copied for path in line.split()]
-        self.assertTrue(paths)
-        for path in paths:
-            self.assertTrue(
-                any(f"{path}/".startswith(f"{place}/") for place in functions_behind.MADE_OF), path
-            )
+    def test_all_that_the_deployment_names_is_looked_at(self) -> None:
+        deployment = f".github/workflows/{functions_behind.DEPLOYMENT_FILE}"
+        steps = (REPOSITORY / deployment).read_text()
+        named = re.findall(r"(?:working-directory:|go-version-file:|--file) (\S+)", steps)
+        [image] = re.findall(r"--file (\S+)", steps)
+        copied = re.findall(
+            r"^COPY (?!--from)(.+) \S+$", (REPOSITORY / image).read_text(), re.MULTILINE
+        )
+        self.assertTrue(copied)
+        folder = Path(image).parent
+        for path in (
+            *(deployment, *named, f"{image}.dockerignore"),
+            *(f"{folder}/{path}" for line in copied for path in line.split()),
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(
+                    any(f"{path}/".startswith(f"{place}/") for place in functions_behind.MADE_OF)
+                )
+
+    def test_of_the_fetcher_only_what_the_function_is_built_from_is_looked_at(self) -> None:
+        built, unread = set(), {"fetcher/cmd/fetcher-lambda"}
+        while unread:
+            package = unread.pop()
+            built.add(package)
+            for file in (REPOSITORY / package).glob("*.go"):
+                if not file.name.endswith("_test.go"):
+                    imports = re.findall(r'"[^"]+/job-board/(fetcher/[^"]+)"', file.read_text())
+                    unread |= set(imports) - built
+        looked_at = subprocess.run(
+            [
+                *("git", "ls-files", "-z", "--"),
+                *functions_behind.MADE_OF,
+                *functions_behind.LEFT_OUT,
+            ],
+            cwd=REPOSITORY,
+            env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split("\0")
+        folders = {str(Path(file).parent) for file in looked_at if file.endswith(".go")}
+        self.assertEqual(folders, built)
 
     def test_the_workflows_are_called_what_the_issue_says(self) -> None:
         deployment = (WORKFLOWS / functions_behind.DEPLOYMENT_FILE).read_text()

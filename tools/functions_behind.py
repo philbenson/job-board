@@ -34,9 +34,11 @@ DEPLOYMENT_NAME = "deploy to AWS"
 # may open an issue here under any title, so the title alone does not make it ours.
 OPENED_BY = "github-actions[bot]"
 
-# What a deployment builds the functions from.
+# What a deployment builds the functions from, and the workflow that deploys them.
 MADE_OF = (
+    f".github/workflows/{DEPLOYMENT_FILE}",
     "backend/functions.Dockerfile",
+    "backend/functions.Dockerfile.dockerignore",
     "backend/pyproject.toml",
     "backend/uv.lock",
     "backend/src",
@@ -48,6 +50,8 @@ LEFT_OUT = (
     ":(exclude,glob)**/*.md",
     ":(exclude,glob)fetcher/**/*_test.go",
     ":(exclude,glob)fetcher/**/testdata/**",
+    ":(exclude)fetcher/internal/testdb",
+    ":(exclude)fetcher/cmd/fetcher",  # the program that is run by hand
     ":(exclude)infra/app/tests",
 )
 

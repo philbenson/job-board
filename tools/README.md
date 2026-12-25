@@ -84,7 +84,7 @@ sh tools/install-hooks.sh
 
 The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while a change to them has waited for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
 
-It compares `main` with the commit of the last deployment that succeeded, over the files that the functions are made of: `MADE_OF` in the script names them, and `LEFT_OUT` the tests and pages among them. Then:
+It compares `main` with the commit of the last deployment that succeeded, over the files that the functions are made of: `MADE_OF` in the script names them, and `LEFT_OUT` what lies among them and is in no function, such as the tests and the pages. Then:
 
 | What it finds | What it does |
 | --- | --- |
