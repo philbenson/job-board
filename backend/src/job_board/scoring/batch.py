@@ -33,6 +33,10 @@ Invariants:
   cannot keep every other from being rated. A second refusal with no reply
   between the two says something is wrong with more than the posting, and stops
   the batch as any other failure does.
+- A batch stops when none of its first FIRST_REPLIES replies holds a rating. An
+  unreadable reply is paid for and its posting never asked about again, so a
+  change in how the model answers would otherwise use up every posting unsaid.
+  A batch of fewer postings than that never stops for it.
 - What a reply came to is counted, by ``usage.counting``, before anything is done
   with it, so one that is unreadable or can no longer be kept is counted too.
 - A posting whose request gets no answer, for want of time or by a fault of the
@@ -98,6 +102,8 @@ BATCH_SIZE = 25
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
+# Replies that all lack a rating before the prompt, the form or the client is to blame.
+FIRST_REPLIES = 5
 MARGIN_SECONDS = 15  # to record an answer and let go of the lock
 # The reasons that may be one posting's alone, which only the next request tells. A reply
 # that cannot be read is no answer either.
@@ -449,6 +455,8 @@ async def _rate_each(
             tally.unreadable += 1
         else:
             tally.rated += 1
+        if tally.rated == 0 and tally.unreadable == FIRST_REPLIES:
+            raise _Stopped("unusable-replies")
 
 
 async def _is_gone(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> bool:

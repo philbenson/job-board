@@ -36,6 +36,7 @@ from test_scoring_batch import (
     add_answered,
     add_person,
     add_posting,
+    add_postings,
     connection_error,
     deletes,
     failure_of,
@@ -52,7 +53,7 @@ from job_board.providers import anthropic_chat
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.failed_requests import UnreadableReply
 from job_board.scoring import batch, graph
-from job_board.scoring.batch import LOCK_CLASS, time_for_one_rating
+from job_board.scoring.batch import BATCH_SIZE, LOCK_CLASS, time_for_one_rating
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating
 
@@ -250,6 +251,13 @@ async def test_one_unreadable_reply_with_nothing_else_to_ask_about_fails_one_run
     await run(person, fake)
     assert fake.calls == 1
     assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, finished"
+
+
+async def test_five_first_replies_with_no_rating_in_them_fail_the_run(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, BATCH_SIZE)
+    with pytest.raises(RunFailed, match=f"^person {person}: unusable-replies$"):
+        await run(person, Fake(UNREADABLE))
 
 
 async def test_a_refusal_that_is_not_anthropics_own_fails_the_run_and_leaves_the_key(

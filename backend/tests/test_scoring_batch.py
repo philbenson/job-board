@@ -993,6 +993,30 @@ async def test_records_a_reply_cut_off_at_the_limit_as_unreadable_logs_it_and_go
     assert quoted not in caplog.text
 
 
+async def test_stops_when_none_of_the_first_five_replies_holds_a_rating(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, BATCH_SIZE)
+    fake = Fake(UNREADABLE)
+    result = await run(engine, person, fake)
+    assert result == BatchResult(
+        person, rated=0, unreadable=5, end="stopped", reason="unusable-replies"
+    )
+    assert fake.calls == len(await scores_of(engine, person)) == 5
+    assert caplog.records[-1].levelno == logging.WARNING
+
+
+async def test_one_rating_among_the_first_five_replies_lets_a_batch_finish(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, BATCH_SIZE)
+    fake = Fake(UNREADABLE, UNREADABLE, UNREADABLE, UNREADABLE, GOOD, UNREADABLE)
+    result = await run(engine, person, fake)
+    assert result == BatchResult(person, rated=1, unreadable=BATCH_SIZE - 1, end="finished")
+
+
 @pytest.mark.parametrize(
     ("status", "failure"),
     [(401, "rejected"), (403, "not-permitted"), (402, "no-credit")],

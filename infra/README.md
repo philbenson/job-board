@@ -348,6 +348,23 @@ The error in its log gives the number of the person whose rating stopped, and th
 | `blocked-403` or `blocked-401` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. |
 | `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
 | `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
+| `unusable-replies` | The first five replies of a batch were read, and none held a rating. [What to do](#when-no-reply-holds-a-rating) cannot wait. |
+
+### When no reply holds a rating
+
+The model has probably changed how it answers, or an update here has changed how a reply is read. Each run then asks about five more postings for every person. Each person pays for those replies, and the postings are never asked about again. So:
+
+1. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
+2. Find what changed and mend it.
+3. Delete the empty answers from the service's database, from when it began. Their postings can then be rated:
+
+   ```sql
+   DELETE FROM scores WHERE outcome = 'unreadable' AND scored_at > '<when the first run failed>';
+   ```
+
+4. [Deploy](#deploying-a-change). That has the function read the queue again.
+
+A batch of fewer than five postings never stops for this reason, so a person with little left to rate does not ring the alarm.
 
 ### A company's board that lists nothing
 
