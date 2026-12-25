@@ -43,8 +43,9 @@ PRIVATE_NAME_WORDS = 3
 BINARY_SNIFF_BYTES = 8192  # git's own heuristic: a NUL in the first 8 KB marks a binary file
 MASK = "***"
 
-# Letters of any alphabet, digits and the underscore. An accent may be a
-# character of its own after its letter, which \w does not hold.
+# Letters, digits and the underscore, and an accent that is a character of its
+# own after its letter, which \w does not hold. Nor does \w hold the vowel signs
+# of Hindi, Thai and other scripts, so a name in one of those is read in part.
 _LETTER = r"\w\u0300-\u036f"
 EMAIL = re.compile(
     rf"(?<![{_LETTER}.%+-])"
@@ -85,13 +86,11 @@ FICTIONAL_LINES = range(100, 200)  # 555-0100 to 555-0199 are reserved for ficti
 
 _WORD = re.compile(r"[A-Za-z0-9]+")
 _LINE = re.compile(r"[^\n]+")
-# git commit --verbose puts these lines in the editor, above the diff, and
-# leaves them and everything below out of the commit. The scissors line alone
-# is not enough, since a person may have typed or pasted it.
-VERBOSE_CUT = (
-    "# ------------------------ >8 ------------------------\n"
-    "# Do not modify or remove the line above.\n"
-)
+# git commit --verbose puts this line in the editor, above the diff, and leaves
+# it and everything below out of the commit. A note in the person's own language
+# follows it, so any comment line there counts as the note. The scissors line
+# alone is not enough, since a person may have typed or pasted it.
+VERBOSE_CUT = "# ------------------------ >8 ------------------------\n# "
 
 
 @dataclass(frozen=True)
@@ -151,6 +150,11 @@ def _name_matches_in_line(
 
 
 def _email_allowed(local: str, domain: str) -> bool:
+    # EMAIL reads a domain on through other alphabets and the underscore, so a
+    # private host with such a character after it can run on into an allowed one.
+    # Asked before lower(), which turns some characters into ASCII letters.
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", domain):
+        return False
     domain = domain.lower()
     if f"{local.lower()}@{domain}" in ALLOWED_EMAIL_ADDRESSES:
         return True

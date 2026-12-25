@@ -156,6 +156,12 @@ class EmailTest(unittest.TestCase):
             joined("jane", "@", "cafe\u0301.invalid"),
             joined("ren\u00e9", "@", "example.com", "@", "mail.invalid"),
             joined("jane", "@", "example.com", "@", "mail.invalid"),
+            # What joins a private domain to an allowed one, with no space.
+            joined("jane", "@", "private.test\u6216www.example.com"),
+            joined("jane", "@", "private.test_www.example.com"),
+            joined("jane", "@", "x.invalid\u00e9.example.com"),
+            joined("jane", "@", "private.test\u212a.example.com"),  # lower() makes this sign a k
+            joined("jane", "@", "private.test_x.users.noreply.github.com"),
         ]:
             with self.subTest(address=address):
                 self.assertEqual(rules("contact " + address + " today"), ["email-address"])
@@ -453,6 +459,13 @@ class MessageModeTest(RepositoryTestCase):
         self.write("message.txt", self.message_with_a_cut(*CUT_NOTE))
         result = self.check("--message-file", "message.txt")
         self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message:2: phone-number: ***34", result.stdout)
+        self.assertIn("1 findings", result.stdout)
+
+    def test_ignores_the_diff_below_a_note_in_another_language(self) -> None:
+        note = "# \u00c4ndern oder entfernen Sie nicht die obige Zeile."
+        self.write("message.txt", self.message_with_a_cut(note).encode())
+        result = self.check("--message-file", "message.txt")
         self.assertIn("commit message:2: phone-number: ***34", result.stdout)
         self.assertIn("1 findings", result.stdout)
 
