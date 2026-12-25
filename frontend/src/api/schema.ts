@@ -833,10 +833,15 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AnswerPart: components["schemas"]["TextPart"] | components["schemas"]["LeadPart"];
-        /** AnswerToSend */
+        /**
+         * AnswerToSend
+         * @description An answer, and the step of the question it answers, as the interview was read.
+         */
         AnswerToSend: {
             /** Text */
             text: string;
+            /** Step */
+            step: string;
         };
         /**
          * Application
@@ -1103,8 +1108,8 @@ export interface components {
          * @description The signed-in person's interview, as the screen shows it.
          *
          *     ``missing`` is what a start still needs, empty when nothing is. ``failure``
-         *     is set only when the interview failed, and ``question`` only while it waits
-         *     on an answer.
+         *     is set only when the interview failed; ``question``, and the ``step`` an
+         *     answer to it names, only while it waits on one.
          */
         Interview: {
             /**
@@ -1118,6 +1123,8 @@ export interface components {
             failure: ("timed-out" | "connection-error" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "billing-or-country" | "no-credit" | "rate-limited" | "server-error" | "refused" | "cut-off" | "declined" | "empty-reply" | "not-sealed-here" | "unopenable" | "key-gone" | "interrupted" | "unexpected") | null;
             /** Question */
             question: string | null;
+            /** Step */
+            step: string | null;
             /** Entries */
             entries: (components["schemas"]["Said"] | components["schemas"]["Saved"])[];
             /** Model Calls */

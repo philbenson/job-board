@@ -3399,14 +3399,20 @@
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "text"
+          "text",
+          "step"
         ],
-        "title": "AnswerToSend"
+        "title": "AnswerToSend",
+        "description": "An answer, and the step of the question it answers, as the interview was read."
       },
       "Application": {
         "properties": {
@@ -3974,6 +3980,17 @@
             ],
             "title": "Question"
           },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
           "entries": {
             "items": {
               "oneOf": [
@@ -4012,12 +4029,13 @@
           "missing",
           "failure",
           "question",
+          "step",
           "entries",
           "model_calls",
           "model_call_limit"
         ],
         "title": "Interview",
-        "description": "The signed-in person's interview, as the screen shows it.\n\n``missing`` is what a start still needs, empty when nothing is. ``failure``\nis set only when the interview failed, and ``question`` only while it waits\non an answer."
+        "description": "The signed-in person's interview, as the screen shows it.\n\n``missing`` is what a start still needs, empty when nothing is. ``failure``\nis set only when the interview failed; ``question``, and the ``step`` an\nanswer to it names, only while it waits on one."
       },
       "LastQuestion": {
         "properties": {

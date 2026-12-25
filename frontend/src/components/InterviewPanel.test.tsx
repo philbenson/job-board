@@ -49,6 +49,7 @@ const DELETING = 'Deleting the conversation…'
 const NOT_DELETED = 'Could not delete the conversation. Try again.'
 
 const QUESTION = 'Which titles are you aiming for next?'
+const STEP = '1f0a-second-question'
 
 // A conversation with one line of each kind, as the backend reads it.
 const CONVERSATION: InterviewBody['entries'] = [
@@ -312,7 +313,7 @@ describe('InterviewPanel', () => {
   describe('the conversation', () => {
     it('names each speaker in words, and each saved section by its profile heading', async () => {
       stubInterviewService({
-        read: always(interviewWith({ status: 'waiting', question: QUESTION, entries: CONVERSATION })),
+        read: always(interviewWith({ status: 'waiting', question: QUESTION, step: STEP, entries: CONVERSATION })),
       })
 
       render(<InterviewPanel />)
@@ -334,7 +335,7 @@ describe('InterviewPanel', () => {
         { kind: 'interviewer', text: QUESTION },
       ]
       stubInterviewService({
-        read: always(interviewWith({ status: 'waiting', question: QUESTION, entries })),
+        read: always(interviewWith({ status: 'waiting', question: QUESTION, step: STEP, entries })),
       })
 
       render(<InterviewPanel />)
@@ -418,6 +419,7 @@ describe('InterviewPanel', () => {
     const WAITING = interviewWith({
       status: 'waiting',
       question: QUESTION,
+      step: STEP,
       entries: CONVERSATION,
       model_calls: 3,
     })
@@ -482,7 +484,7 @@ describe('InterviewPanel', () => {
       const [init] = callsTo(fetchMock, 'answer')
       expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${SESSION_TOKEN}`)
       expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
-      expect(JSON.parse(String(init?.body))).toEqual({ text: 'Staff engineer\nor principal' })
+      expect(JSON.parse(String(init?.body))).toEqual({ text: 'Staff engineer\nor principal', step: STEP })
       expect(status()).toHaveTextContent(SENDING)
       expect(sendButton()).toHaveFocus()
       expect(sendButton()).toHaveAttribute('aria-disabled', 'true')
@@ -500,7 +502,7 @@ describe('InterviewPanel', () => {
       stubInterviewService({
         read: read.reply,
         answer: () =>
-          interviewAnswer(202, { ...WAITING, status: 'running', question: null }),
+          interviewAnswer(202, { ...WAITING, status: 'running', question: null, step: null }),
       })
       render(<InterviewPanel />)
       await act(() => vi.advanceTimersByTimeAsync(0))
@@ -542,7 +544,7 @@ describe('InterviewPanel', () => {
       const read = heldInterviewReply()
       stubInterviewService({
         read: read.reply,
-        answer: () => interviewAnswer(202, { ...WAITING, status: 'running', question: null }),
+        answer: () => interviewAnswer(202, { ...WAITING, status: 'running', question: null, step: null }),
       })
       render(<InterviewPanel />)
       await act(() => vi.advanceTimersByTimeAsync(0))
@@ -558,6 +560,7 @@ describe('InterviewPanel', () => {
           ...WAITING,
           status: ending,
           question: ending === 'waiting' ? QUESTION : null,
+          step: ending === 'waiting' ? STEP : null,
           entries: [...CONVERSATION, { kind: 'person', text: 'Staff engineer' }],
         }),
       )
@@ -570,7 +573,7 @@ describe('InterviewPanel', () => {
       const read = heldInterviewReply()
       stubInterviewService({
         read: read.reply,
-        answer: () => interviewAnswer(202, { ...WAITING, status: 'running', question: null }),
+        answer: () => interviewAnswer(202, { ...WAITING, status: 'running', question: null, step: null }),
       })
       render(<InterviewPanel />)
       await act(() => vi.advanceTimersByTimeAsync(0))
@@ -581,7 +584,7 @@ describe('InterviewPanel', () => {
       await act(() => vi.advanceTimersByTimeAsync(2_000))
 
       await act(() =>
-        read.finish(200, { ...WAITING, status: 'failed', failure: 'interrupted', question: null }),
+        read.finish(200, { ...WAITING, status: 'failed', failure: 'interrupted', question: null, step: null }),
       )
 
       expect(lines()).toHaveLength(CONVERSATION.length)
@@ -596,7 +599,7 @@ describe('InterviewPanel', () => {
       const fetchMock = stubInterviewService({
         read: () => {
           reads += 1
-          return interviewAnswer(200, reads === 2 ? { ...WAITING, status: 'running', question: null } : WAITING)
+          return interviewAnswer(200, reads === 2 ? { ...WAITING, status: 'running', question: null, step: null } : WAITING)
         },
         answer: () => interviewAnswer(409, { detail: sentence }),
       })
@@ -621,7 +624,7 @@ describe('InterviewPanel', () => {
       const fetchMock = stubInterviewService({
         read: () => {
           reads += 1
-          return interviewAnswer(200, reads === 1 ? WAITING : { ...WAITING, status: 'finished', question: null })
+          return interviewAnswer(200, reads === 1 ? WAITING : { ...WAITING, status: 'finished', question: null, step: null })
         },
         answer: () => interviewAnswer(409, { detail: sentence }),
       })
@@ -651,6 +654,7 @@ describe('InterviewPanel', () => {
               : {
                   ...WAITING,
                   question: newest,
+                  step: 'the-newest-step',
                   entries: [...CONVERSATION, { kind: 'interviewer', text: newest }],
                 },
           )
@@ -669,6 +673,9 @@ describe('InterviewPanel', () => {
       expect(callsTo(fetchMock, 'read')).toHaveLength(2)
       expect(answerBox()).toHaveValue('Staff engineer')
       expect(answerBox()).toHaveAccessibleDescription(`${newest} 14 of 4,000 characters`)
+      await user.click(sendButton())
+      const steps = callsTo(fetchMock, 'answer').map((init) => JSON.parse(String(init?.body)).step)
+      expect(steps).toEqual([STEP, 'the-newest-step'])
     })
 
     it('shows the first rule a refused answer broke, and keeps the text', async () => {
@@ -776,7 +783,7 @@ describe('InterviewPanel', () => {
       await act(() => vi.advanceTimersByTimeAsync(2_000))
 
       await act(() =>
-        read.finish(200, { ...RUNNING, status: 'waiting', question: QUESTION, entries: CONVERSATION }),
+        read.finish(200, { ...RUNNING, status: 'waiting', question: QUESTION, step: STEP, entries: CONVERSATION }),
       )
 
       expect(status()).toHaveTextContent(REPLIED)
@@ -788,7 +795,7 @@ describe('InterviewPanel', () => {
 
     it('says nothing of a reply when it first reads a waiting interview, or reads it for a change', async () => {
       const fetchMock = stubInterviewService({
-        read: always(interviewWith({ status: 'waiting', question: QUESTION, entries: CONVERSATION })),
+        read: always(interviewWith({ status: 'waiting', question: QUESTION, step: STEP, entries: CONVERSATION })),
       })
       const { rerender } = render(<InterviewPanel changes={0} />)
       expect(await screen.findByLabelText('Your answer')).toBeVisible()
@@ -943,7 +950,7 @@ describe('InterviewPanel', () => {
           reads += 1
           return interviewAnswer(
             200,
-            reads === 1 ? FAILED : interviewWith({ status: 'waiting', question: QUESTION, entries: CONVERSATION }),
+            reads === 1 ? FAILED : interviewWith({ status: 'waiting', question: QUESTION, step: STEP, entries: CONVERSATION }),
           )
         },
         retry: () => interviewAnswer(409, { detail: sentence }),
@@ -1009,7 +1016,7 @@ describe('InterviewPanel', () => {
     }
 
     it.each([
-      interviewWith({ status: 'waiting', question: QUESTION, entries: CONVERSATION }),
+      interviewWith({ status: 'waiting', question: QUESTION, step: STEP, entries: CONVERSATION }),
       interviewWith({ status: 'failed', failure: 'cut-off', entries: CONVERSATION }),
       FINISHED_INTERVIEW,
       interviewWith({ status: 'stopped', entries: CONVERSATION }),
@@ -1345,7 +1352,7 @@ describe('InterviewPanel', () => {
       },
       {
         made: 'an answer',
-        before: interviewWith({ status: 'waiting', entries: CONVERSATION, question: QUESTION }),
+        before: interviewWith({ status: 'waiting', entries: CONVERSATION, question: QUESTION, step: STEP }),
         route: 'answer',
         accepted: {
           status: 202,
@@ -1376,7 +1383,7 @@ describe('InterviewPanel', () => {
           expect(status()).toHaveTextContent(TAKING_TURN)
         },
         refusal: 'The interview has not failed, so there is nothing to retry',
-        refused: interviewWith({ status: 'waiting', entries: CONVERSATION, question: QUESTION }),
+        refused: interviewWith({ status: 'waiting', entries: CONVERSATION, question: QUESTION, step: STEP }),
       },
       {
         made: 'a delete',

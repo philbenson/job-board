@@ -51,14 +51,15 @@ class Interview(BaseModel):
     """The signed-in person's interview, as the screen shows it.
 
     ``missing`` is what a start still needs, empty when nothing is. ``failure``
-    is set only when the interview failed, and ``question`` only while it waits
-    on an answer.
+    is set only when the interview failed; ``question``, and the ``step`` an
+    answer to it names, only while it waits on one.
     """
 
     status: InterviewStatus
     missing: list[Missing]
     failure: InterviewFailure | None
     question: str | None
+    step: str | None
     entries: list[Entry]
     model_calls: int
     model_call_limit: int
@@ -237,6 +238,7 @@ def interview_answer(
         missing=missing,
         failure=failure,
         question=question,
+        step=found.step if found is not None and status == "waiting" else None,
         entries=_entries(values.get("messages", [])),
         model_calls=values.get("model_calls", 0),
         model_call_limit=graph.INTERVIEW_MODEL_CALLS,  # read here, so a test may lower it

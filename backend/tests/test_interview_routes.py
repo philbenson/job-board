@@ -50,6 +50,7 @@ from job_board.interview.routes import (
     NO_WORKING_KEY,
     NOT_FAILED,
     NOT_WAITING,
+    PAGE_TOO_OLD,
     RUNNING,
     interview_model_factory,
 )
@@ -194,11 +195,16 @@ async def start(service: Service, who: Someone) -> httpx.Response:
     return await service.client.post("/interview", headers=who.headers)
 
 
-async def answer(service: Service, who: Someone, text: str) -> httpx.Response:
+async def answer(
+    service: Service, who: Someone, text: str, step: str | None = None
+) -> httpx.Response:
+    """Answers the question of ``step``, or the one the interview waits on as it is read now."""
+    if step is None:
+        step = (await read(service, who))["step"] or "no step"
     # Escaped to ASCII, so a half of a surrogate pair can be sent at all.
     headers = {**who.headers, "Content-Type": "application/json"}
     return await service.client.post(
-        "/interview/answer", headers=headers, content=json.dumps({"text": text})
+        "/interview/answer", headers=headers, content=json.dumps({"text": text, "step": step})
     )
 
 
@@ -258,6 +264,16 @@ def steps_kept(who: Someone) -> int:
     return count
 
 
+def last_step(who: Someone) -> str:
+    rows = run(
+        who.database_url,
+        "SELECT max(checkpoint_id) AS step FROM checkpoints WHERE thread_id = :t",
+        t=interview_row(who).thread_id,
+    )
+    step: str = rows[0].step
+    return step
+
+
 def status_error(
     status: int, said: str = "refused", code: str | None = None
 ) -> anthropic.APIStatusError:
@@ -304,6 +320,7 @@ async def test_before_a_start_the_interview_is_not_started_and_says_what_a_start
         "missing": ["working-key", "checked-resume-text"],
         "failure": None,
         "question": None,
+        "step": None,
         "entries": [],
         "model_calls": 0,
         "model_call_limit": INTERVIEW_MODEL_CALLS,
@@ -328,6 +345,7 @@ async def test_a_start_answers_running_and_the_run_waits_on_the_first_question(
         "missing": [],
         "failure": None,
         "question": FIRST_QUESTION,
+        "step": last_step(ready),
         "entries": [said("interviewer", FIRST_QUESTION)],
         "model_calls": 1,
         "model_call_limit": INTERVIEW_MODEL_CALLS,
@@ -657,6 +675,26 @@ async def test_an_answer_read_before_another_turn_ran_is_refused_as_changed(
     assert len(service.model.requests) == 2
 
 
+async def test_an_answer_to_a_question_answered_since_is_refused_and_asks_nothing(
+    service: Service, ready: Someone
+) -> None:
+    await waiting_on_the_first_question(service, ready)
+    seen = (await read(service, ready))["step"]
+    service.script(AIMessage(NEXT_QUESTION))
+    assert (await answer(service, ready, ANSWER, seen)).status_code == 202
+    await service.settled()
+
+    # As from a second page, which still shows the first question.
+    refused = await answer(service, ready, "Principal, for the first question.", seen)
+
+    assert (refused.status_code, refused.json()) == (409, {"detail": CHANGED})
+    await service.settled()
+    interview = await read(service, ready)
+    assert (interview["status"], interview["question"]) == ("waiting", NEXT_QUESTION)
+    assert [line["text"] for line in interview["entries"] if line["kind"] == "person"] == [ANSWER]
+    assert len(service.model.requests) == 2
+
+
 async def test_a_retry_read_before_another_retry_ran_is_refused_as_changed(
     service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -766,6 +804,31 @@ async def test_an_answer_breaking_the_text_rules_is_refused_quoting_nothing(
     assert set(problem) == {"type", "loc", "msg"}
     assert (await read(service, ready))["status"] == "waiting"
     assert len(service.model.requests) == 1
+
+
+async def test_an_answer_from_a_page_that_names_no_step_is_told_to_reload_and_starts_nothing(
+    service: Service, ready: Someone
+) -> None:
+    await waiting_on_the_first_question(service, ready)
+    refused = await service.client.post(
+        "/interview/answer", headers=ready.headers, json={"text": ANSWER}
+    )
+
+    assert refused.status_code == 422
+    # The one line an older page shows, which keeps the answer in its box beside it.
+    assert refused.json()["detail"][0]["msg"] == PAGE_TOO_OLD
+    assert (await read(service, ready))["question"] == FIRST_QUESTION
+    assert len(service.model.requests) == 1
+
+
+@pytest.mark.parametrize("body", ["[]", '"text"', "{", "null"])
+async def test_a_body_that_is_no_answer_at_all_is_refused(
+    service: Service, ready: Someone, body: str
+) -> None:
+    headers = {**ready.headers, "Content-Type": "application/json"}
+    refused = await service.client.post("/interview/answer", headers=headers, content=body)
+
+    assert refused.status_code == 422
 
 
 # Failures and retries
@@ -1513,7 +1576,9 @@ def test_the_description_declares_each_route_and_answer() -> None:
         "missing",
         "failure",
         "question",
+        "step",
         "entries",
         "model_calls",
         "model_call_limit",
     ]
+    assert schemas["AnswerToSend"]["required"] == ["text", "step"]
