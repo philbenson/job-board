@@ -67,6 +67,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const headingId = useId()
   const chooserId = useId()
   const keptId = useId()
+  const copiesId = useId()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -243,6 +244,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               {' '}
               <button
                 type="button"
+                aria-describedby={copiesId}
                 aria-disabled={held}
                 onClick={() => {
                   void remove()
@@ -250,6 +252,11 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               >
                 Remove <span className="visually-hidden">resume</span>
               </button>
+              <p id={copiesId}>
+                Removing it, or replacing it, deletes that text here. Your interview and each
+                tailored resume keep a copy of all of it, and briefs keep the words they quote,
+                until you delete them. Your profile keeps what was taken from it.
+              </p>
             </>
           )}
           {/* The status line stays on the page while the panel shows, and

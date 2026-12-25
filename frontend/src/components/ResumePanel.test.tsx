@@ -32,6 +32,10 @@ const REMOVED = 'Resume removed'
 const TOO_LARGE = 'A resume can be at most 5 MB'
 const NOT_A_PDF = 'That file is not a PDF'
 const TEXT_ALONE_IS_KEPT = 'The service keeps the text of your resume, not the file.'
+const COPIES_STAY =
+  'Removing it, or replacing it, deletes that text here. Your interview and each tailored resume ' +
+  'keep a copy of all of it, and briefs keep the words they quote, until you delete them. Your ' +
+  'profile keeps what was taken from it.'
 const CHOOSE_FIRST = 'Choose a PDF first'
 const NOT_UPLOADED = 'Could not upload your resume'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
@@ -198,6 +202,27 @@ describe('ResumePanel', () => {
     expect(screen.getByText(`${shown}, uploaded ${shownTime(EARLIER)}`)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Replace resume' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove resume' })).toBeInTheDocument()
+  })
+
+  it('says beside the button what keeps the text once the resume is removed', async () => {
+    service(() => answer(200, held(2064, EARLIER)))
+
+    render(<ResumePanel />)
+    await loaded()
+
+    expect(screen.getByText(COPIES_STAY)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove resume' })).toHaveAccessibleDescription(
+      COPIES_STAY,
+    )
+  })
+
+  it('says nothing of removing a resume while there is none', async () => {
+    service(() => answer(200, NONE))
+
+    render(<ResumePanel />)
+    await loaded()
+
+    expect(screen.queryByText(COPIES_STAY)).not.toBeInTheDocument()
   })
 
   it.each([

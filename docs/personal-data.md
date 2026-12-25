@@ -10,7 +10,7 @@ Everything is in the database.
 | --- | --- | --- |
 | The person's row | the id Clerk gives their account, and when they first came; no name and no email address | until they delete their data |
 | The model key | the key, sealed, with its company, its last four characters and when it was tried | until they replace or remove it |
-| The resume | its text, when the person checked it, and the size of the PDF it was read from and when that was uploaded; not the PDF, nor its name | until they replace or remove it |
+| The resume | its text, when the person checked it, and the size of the PDF it was read from and when that was uploaded; not the PDF, nor its name | until they replace or remove it, though [copies of it stay](#copies-of-the-resumes-text) |
 | The profile | what they or the interviewer saved | until they change it |
 | The interview | the whole conversation, with the text of the resume, the profile and the passed jobs it was given | until they delete the interview |
 | Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or for a drop, until the filters let the posting back |
@@ -18,12 +18,23 @@ Everything is in the database.
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the job board, the employer's board and the job; never the address they pasted | until they delete their data, a removed link too |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
-| Briefs and tailored resumes | the last of each for each job; of an earlier one, when it was asked for and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one, once it is a day old |
+| Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of an earlier one, when it was asked for and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
 
 **The resume's file is read once, as it is uploaded, and is not kept.** The service holds it in memory until its text is read, and writes it nowhere.
 
-The interview keeps its own copy of the resume's text. Removing the resume leaves that copy, and deleting the interview takes it away.
+### Copies of the resume's text
+
+Removing the resume, or replacing it, takes its text from its own place alone. What was made from it stays:
+
+| What stays | What it holds of the resume | What takes it away |
+| --- | --- | --- |
+| The interview | the whole text | deleting the interview |
+| Each tailored resume | the whole text, with the lines it left out too, by which the page says when the resume has changed since | throwing it away, or having another written for that job |
+| A brief | the words it quotes to show where the person fits | throwing it away, or having another written for that job |
+| The profile | what the interview or the person put there | changing the profile |
+
+Deleting all their data takes every one of these at once.
 
 **The model key is sealed** with AES-256-GCM, under a key that only the service's settings hold. The seal is bound to the person and the company, so a sealed key copied to another person's row does not open. Someone with the database alone cannot read a key; someone with the database and the service's settings can.
 

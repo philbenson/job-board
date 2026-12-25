@@ -27,7 +27,7 @@ How well each company's model judges a posting has not been compared.
 
 ## The resume
 
-A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume.
+A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume. Removing it leaves the copies that the interview and the tailored resumes keep, and what the briefs quote, and the page says that too. [Personal data](personal-data.md#copies-of-the-resumes-text) says what takes each away.
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
@@ -215,7 +215,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 
 So the page asks the person to read each line against their own before they send it. They can change the text, and go back to what was written. Their own changes are not checked.
 
-The tailored resume stays with its job, with the lines it came from, until the person throws it away or has another written. It stays even if the resume itself is removed, and says when that has changed since. It is text to copy, and no file is made.
+The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 
 ## Usage
 
