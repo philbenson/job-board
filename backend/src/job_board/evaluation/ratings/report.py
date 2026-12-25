@@ -10,7 +10,7 @@ as private as the labels it quotes, and its last line says so.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 
 from job_board.evaluation.marking import Expected, Marks, mark
@@ -18,6 +18,7 @@ from job_board.evaluation.ratings.figures import (
     GOOD,
     Compared,
     Share,
+    best_fixed_answer,
     equal,
     good_labels_found,
     good_ratings_deserved,
@@ -57,6 +58,13 @@ def _percent(share: Share) -> str:
 
 def _share(share: Share) -> str:
     return _percent(share) if share.of else "nothing to count"
+
+
+def _beside_a_fixed_answer(
+    ratings: Sequence[Compared], share: Callable[[Sequence[Compared]], Share]
+) -> str:
+    answer, fixed = best_fixed_answer(ratings, share)
+    return f"{_share(share(ratings))}; always answering {answer} gives {int(fixed.count)}"
 
 
 def _lean(lean: float) -> str:
@@ -100,8 +108,8 @@ def _agreement(ratings: Sequence[Compared]) -> list[str]:
     found, deserved = good_labels_found(ratings), good_ratings_deserved(ratings)
     lines = [
         "How far the ratings agree with the labels",
-        f"  equal to the label:  {_share(equal(ratings))}",
-        f"  within one of it:    {_share(within_one(ratings))}",
+        f"  equal to the label:  {_beside_a_fixed_answer(ratings, equal)}",
+        f"  within one of it:    {_beside_a_fixed_answer(ratings, within_one)}",
         f"  distance from it:    {distance:.2f} on average over {len(ratings)} ratings",
         f"  lean:                {_lean(lean)} on average over {len(ratings)} ratings",
         f"  labeled {_GOOD} and rated so:  {_share(found)}"

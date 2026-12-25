@@ -49,8 +49,9 @@ def test_each_figure_stands_with_its_count() -> None:
     printed = lines(plan, outcomes)
     for line in (
         "4 postings in the file, 4 to rate: 4 calls planned, 4 rated",
-        "equal to the label: 2 of 4 (50%)",
-        "within one of it: 3 of 4 (75%)",
+        "equal to the label: 2 of 4 (50%); always answering 1 gives 1",
+        # Always 4 is within one of 5 and 4, and always 2 of 2 and 1.
+        "within one of it: 3 of 4 (75%); always answering 1 gives 2",
         "distance from it: 0.75 on average over 4 ratings",
         # 0, -1, +2 and 0 add up to +1 over four.
         "lean: 0.25 too high on average over 4 ratings",
@@ -79,7 +80,7 @@ def test_a_percentage_is_cut_and_never_rounded_up_or_a_whole_one_short() -> None
     for equal, share in ((58, "58 of 200 (29%)"), (199, "199 of 200 (99%)")):
         ratings = [rated(each, 3 if each <= equal else 5) for each in range(1, 201)]
         printed = lines(plan, Outcomes(calls=200, rated=ratings))
-        assert f"equal to the label: {share}" in printed
+        assert f"equal to the label: {share}; always answering 3 gives 200" in printed
 
 
 def test_a_count_keeps_every_digit_and_its_half() -> None:
@@ -122,7 +123,7 @@ def test_a_rating_that_never_came_is_counted_apart_and_is_no_disagreement() -> N
     assert "answer cut off at the token limit: 1" in printed
     assert "request failed: 2 (1 server-error, 1 timed-out)" in printed
     assert "never answered: 1" in printed
-    assert "equal to the label: 1 of 1 (100%)" in printed
+    assert "equal to the label: 1 of 1 (100%); always answering 3 gives 1" in printed
 
 
 def test_with_nothing_to_count_it_says_so_instead_of_a_share() -> None:

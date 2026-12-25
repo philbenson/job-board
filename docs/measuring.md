@@ -65,7 +65,7 @@ This opens no database and sends nothing to LangSmith. The invented set makes 25
 
 **What it prints:**
 
-- how many ratings equal the label, and how many stand within one of it;
+- how many ratings equal the label, and how many stand within one of it, each beside what the best single score, given to every posting, would do;
 - how far the ratings stand from the labels on average, and to which side;
 - the good postings rated low, and the poor ones rated high;
 - how often the fit puts two postings in the order of their labels, with a rating of 1 last, as in the list of leads;
@@ -75,6 +75,8 @@ This opens no database and sends nothing to LangSmith. The invented set makes 25
 The pay and the workplace are marked only where the file says what the text states, and only where the job board does not give them in a field of its own. A made-up one shows only for a posting whose file says `"none"`.
 
 A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
+
+**What a figure is worth.** The scale has only five steps, so one score given to every posting can already look good: on the invented set, always answering 2 is within one of 18 labels of 25. Judge the first two figures by how far they stand above the count printed beside them. Judge the order of pairs against half, which is what chance gives.
 
 A few dozen labels can show a fault, but cannot settle whether a small change helped.
 
