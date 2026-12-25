@@ -221,7 +221,7 @@ The tailored resume stays with its job, with the lines it came from, until the p
 
 For each reply that a person's key paid for, the service adds to that day's counts of requests and of tokens, the units in which a model's reading and writing are billed. It counts by purpose: scoring, the interview, questions, briefs and tailored resumes. It keeps nothing of what was asked or said.
 
-The page shows the last 30 days, with about what they cost. That is an estimate from the published prices of the company, with the date they were read, and not what the person is billed. Other uses of the key are not counted, and neither is a request whose reply never came. The counts limit nothing.
+The page shows the last 30 days, with about what they cost. That is an estimate from the published prices of each company whose key was used, with the date they were read, and not what the person is billed. Other uses of the key are not counted, and neither is a request whose reply never came. The counts limit nothing.
 
 ## Deleting
 
