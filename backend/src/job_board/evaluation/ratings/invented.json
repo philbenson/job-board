@@ -408,6 +408,26 @@
         "low": 200000,
         "high": 225000
       }
+    },
+    {
+      "title": "Staff Software Engineer, Ledger",
+      "company_name": "Quayside Tolls",
+      "location": "Boston, MA",
+      "content_html": "<p>Quayside Tolls collects the fares of forty ferries. Every fare passes through one ledger, and you would own it.</p><p>You will design the services around it with six other engineers.</p><ul><li>Python services you have run for years</li><li>Kafka, and what to do when it falls behind</li><li>PostgreSQL, with money in it</li></ul><p>Tell us about the pay you have in mind when you apply.</p>",
+      "label": 4,
+      "why": "Their title and tools in a city they accept, but it says nothing of the pay or the days in the office.",
+      "stated_workplace": "none",
+      "stated_pay": "none"
+    },
+    {
+      "title": "Senior Platform Engineer, Observability",
+      "company_name": "Millrace Dairy",
+      "location": "United States",
+      "content_html": "<p>Millrace Dairy tracks milk from the farm to the shop. The platform team keeps the numbers that every other team reads.</p><p>We offer a competitive salary, health insurance and as much yogurt as you can eat.</p><ul><li>Python tooling</li><li>Some Kubernetes: a colleague runs most of it</li><li>Storage for metrics, on PostgreSQL today</li></ul>",
+      "label": 3,
+      "why": "Near enough to their work, but it says neither what it pays nor where the work is done.",
+      "stated_workplace": "none",
+      "stated_pay": "none"
     }
   ]
 }

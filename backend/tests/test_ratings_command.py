@@ -152,12 +152,12 @@ def test_it_refuses_a_file_inside_the_repository(caplog: pytest.LogCaptureFixtur
     assert "keep it outside the repository" in caplog.text
 
 
-@pytest.mark.parametrize("arguments", [["--times", "2"], ["--calls", "22"]])
+@pytest.mark.parametrize("arguments", [["--times", "2"], ["--calls", "24"]])
 def test_it_refuses_more_calls_than_the_limit_and_names_the_flag(
     caplog: pytest.LogCaptureFixture, arguments: list[str]
 ) -> None:
     assert refused(*arguments)
-    calls = 23 * (2 if "--times" in arguments else 1)
+    calls = 25 * (2 if "--times" in arguments else 1)
     [line] = caplog.messages
     assert f"would call the model {calls} times" in line
     assert f"--calls {calls}" in line
@@ -200,9 +200,10 @@ def test_the_invented_set_is_sent_as_the_service_would_send_it(
     ]
     assert code == EXIT_FINISHED
     printed = " ".join(capsys.readouterr().out.split())
-    assert printed.startswith(labeled.about or "no words about it")
-    assert "25 postings in the file, 23 to rate: 23 calls planned, 23 rated" in printed
-    assert "equal to the label: 5 of 23 (21%)" in printed
+    assert (labeled.about or "no words about it") in printed
+    assert "27 postings in the file, 25 to rate: 25 calls planned, 25 rated" in printed
+    assert "equal to the label: 6 of 25 (24%); always answering 1 gives 7" in printed
+    assert "within one of it: 16 of 25 (64%); always answering 2 gives 18" in printed
     assert "Left out before any rating, as the service leaves them out: 2, of which 0" in printed
 
 

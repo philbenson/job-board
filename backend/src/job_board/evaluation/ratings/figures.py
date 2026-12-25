@@ -6,8 +6,8 @@ all, so it is never counted as a disagreement.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 from job_board.scoring.model import MAX_FIT, MAX_SCORE, MIN_SCORE
@@ -67,6 +67,22 @@ def equal(ratings: Sequence[Compared]) -> Share:
 
 def within_one(ratings: Sequence[Compared]) -> Share:
     return _share(each.distance <= 1 for each in ratings)
+
+
+def best_fixed_answer(
+    ratings: Sequence[Compared], share: Callable[[Sequence[Compared]], Share]
+) -> tuple[int, Share]:
+    """The score that, given to every posting, would do best by ``share``, and how it does.
+
+    A model that read nothing could do as well, so this is what ``share`` is
+    judged against. Of two scores that do as well, the lower one is given.
+    """
+    fixed = {
+        score: share([replace(each, score=score) for each in ratings])
+        for score in range(MIN_SCORE, MAX_SCORE + 1)
+    }
+    best = max(fixed, key=lambda score: fixed[score].count)
+    return best, fixed[best]
 
 
 def mean_distance(ratings: Sequence[Compared]) -> float | None:

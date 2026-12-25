@@ -7,7 +7,9 @@ whole process is read or set, so nothing else the process does is traced.
 LangSmith's own runner also describes the experiment by this machine: the
 platform and Python version, and, run from a git checkout, the remote's
 address, the branch, and the last commit with its author's name and email
-address. In langsmith 0.14.17 it takes no setting that leaves them out.
+address. In langsmith 0.14.17 it takes no setting that leaves them out. It
+asks the git command, so ``GIT_DIR=/dev/null`` in the environment leaves out all
+that comes from the checkout.
 """
 
 import asyncio

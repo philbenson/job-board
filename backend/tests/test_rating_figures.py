@@ -6,6 +6,7 @@ from job_board.evaluation.ratings.figures import (
     Compared,
     Moved,
     Share,
+    best_fixed_answer,
     equal,
     good_labels_found,
     good_ratings_deserved,
@@ -36,6 +37,16 @@ TABLE = [
 def test_equal_and_within_one_of_the_label() -> None:
     assert equal(TABLE) == Share(2, 7)  # 1 and 4
     assert within_one(TABLE) == Share(6, 7)  # all but 2
+
+
+def test_the_best_that_one_answer_given_every_time_would_do() -> None:
+    # Labels 5, 4, 3, 2, 1, 4 and 3. Always 3 or always 4 equals two of them and is
+    # within one of five; of two that do as well, the lower one is named.
+    assert best_fixed_answer(TABLE, equal) == (3, Share(2, 7))
+    assert best_fixed_answer(TABLE, within_one) == (3, Share(5, 7))
+    low = [rated(number, label, score=5, fit=90) for number, label in enumerate((1, 1, 2, 3), 1)]
+    assert best_fixed_answer(low, equal) == (1, Share(2, 4))
+    assert best_fixed_answer(low, within_one) == (2, Share(4, 4))
 
 
 def test_the_mean_distance_and_which_way_the_ratings_lean() -> None:

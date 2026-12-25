@@ -9,11 +9,13 @@ A run kept in LangSmith needs LANGSMITH_API_KEY beside ANTHROPIC_API_KEY, read
 like DATABASE_URL from the environment or a .env file in the working
 directory; ``--without-langsmith`` needs no LangSmith key, sends LangSmith
 nothing and traces nothing. Tracing is turned on in code for the interviews
-alone, so the settings that trace a whole process are refused here too.
+alone, so the settings that trace a whole process are refused here too, and so
+are those that would send a trace elsewhere (``langsmith_client``).
 
 A person is interviewed at most once a run, however often the data set holds
-them, and an interview that breaks leaves the next person's to go on. The marks
-got so far are printed whatever ends the run, Ctrl-C included.
+them, and an interview that breaks leaves the next person's to go on. Once the
+key itself fails, nobody else is interviewed. The marks got so far are printed
+whatever ends the run, Ctrl-C included.
 
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
@@ -30,6 +32,7 @@ import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 
 from langchain_core.language_models import BaseChatModel
@@ -43,11 +46,13 @@ from job_board.evaluation.chooser import model_chooser
 from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.experiment import Measured, run_experiment
 from job_board.evaluation.interview import as_row, interviews, marked
+from job_board.evaluation.langsmith_client import langsmith_client, refused_langsmith_settings
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.ratings.command import CannotStart, add_arguments, measure, planned
 from job_board.evaluation.report import Case, report
 from job_board.evaluation.run_database import NoDatabase, run_database
+from job_board.evaluation.run_line import run_line
 from job_board.evaluation.settings import (
     MEASURED,
     AnthropicSettings,
@@ -55,7 +60,8 @@ from job_board.evaluation.settings import (
     LangSmithRunSettings,
 )
 from job_board.interview.graph import INTERVIEW_MODEL_CALLS
-from job_board.interview.model import InterviewModelFactory, interview_model
+from job_board.interview.model import EFFORT, InterviewModelFactory, interview_model
+from job_board.interview.prompt import INSTRUCTIONS
 from job_board.logging_setup import configure_logging
 from job_board.models import Base
 from job_board.scoring.model import ModelFactory, rating_model
@@ -131,6 +137,10 @@ class _Opening:
     chooser: AbstractAsyncContextManager[Chooser]
 
 
+class _KeyFailed(Exception):
+    """The key failed earlier in the run, so another request on it would be refused too."""
+
+
 async def _interview_everyone(
     database_url: str,
     opening: _Opening,
@@ -139,10 +149,12 @@ async def _interview_everyone(
 ) -> bool:
     """Interviews each person, adding their marks to ``cases``; True when an interview failed.
 
-    One that breaks, for a reason no interview is meant to end for, adds none.
+    One that breaks, for a reason no interview is meant to end for, adds none,
+    and neither does anybody left when the key itself fails.
     """
     people = {person.slug: person for person in PEOPLE}
     failed = False
+    key_failed = False
     begun: set[str] = set()
     measured: dict[str, Measured] = {}
     async with (
@@ -152,17 +164,25 @@ async def _interview_everyone(
     ):
 
         async def measure(slug: str) -> Measured:
-            nonlocal failed
+            nonlocal failed, key_failed
             # A data set can hold a person twice, but what a run may cost counts them once.
             if slug in measured:
                 return measured[slug]
             if slug in begun:
                 raise RuntimeError(f"the interview of {slug} broke earlier in this run")
+            if key_failed:
+                raise _KeyFailed(f"{slug} is not interviewed: the key failed earlier in this run")
             begun.add(slug)
             interviewed = await made.interview(people[slug], interviewer, choose)
             case = marked(people[slug], interviewed)
             cases.append(case)
             failed = failed or interviewed.failed
+            if interviewed.key_failure is not None:
+                key_failed = True
+                log.error(
+                    "the key itself failed (%s), so nobody else is interviewed",
+                    interviewed.key_failure,
+                )
             profile = interviewed.profile.model_dump(mode="json")
             measured[slug] = Measured(case, {"profile": profile})
             return measured[slug]
@@ -171,6 +191,8 @@ async def _interview_everyone(
             for slug in people:
                 try:
                     await measure(slug)
+                except _KeyFailed:
+                    break
                 except Exception as error:  # LangSmith's own runner goes on to the next too
                     log.error("the interview of %s failed: %s", slug, _kind(error))
         else:
@@ -186,12 +208,13 @@ async def _interview_everyone(
 
 def _tell(cases: Sequence[Case], refusals: Sequence[str]) -> list[str]:
     """Prints the marks there are and logs what is missing; gives the people with no marks."""
-    if cases:
-        print(report(cases))
-    if refusals:
-        log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))
     marked_people = {case.name for case in cases}
     unmarked = [person.slug for person in PEOPLE if person.slug not in marked_people]
+    if cases:
+        print(run_line(MEASURED.model, EFFORT, INSTRUCTIONS, date.today()))
+        print(report(cases, unmarked))
+    if refusals:
+        log.error("LangSmith refused part of the run: %s", ", ".join(sorted(set(refusals))))
     if unmarked:
         log.error("no marks for %s", ", ".join(unmarked))
     return unmarked
@@ -255,6 +278,8 @@ def main(
         return EXIT_REFUSED
     if arguments.part == "ratings":
         return _measure_ratings(arguments, rating_model_factory)
+    if not arguments.without_langsmith and refused_langsmith_settings():
+        return EXIT_REFUSED
     settings = _settings(
         EvaluationSettings if arguments.without_langsmith else LangSmithRunSettings
     )
@@ -266,11 +291,7 @@ def main(
     # from that thread instead, once it has given up, and before a flush returns.
     refusals: list[str] = []
     if isinstance(settings, LangSmithRunSettings):
-        client = Client(
-            api_url=settings.langsmith_endpoint,
-            api_key=settings.langsmith_api_key.get_secret_value(),
-            tracing_error_callback=lambda error: refusals.append(_kind(error)),
-        )
+        client = langsmith_client(settings, lambda error: refusals.append(_kind(error)))
     key = settings.anthropic_api_key.get_secret_value()
     try:
         opening = _Opening(
