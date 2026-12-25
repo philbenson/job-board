@@ -34,6 +34,7 @@ _BRACKETS = {"(": ")", "[": "]", "{": "}"}
 # What ends the role part. A hyphen does only with white space beside it or
 # doubled, and not when it hangs for a second half: "Front- and Back-End".
 _ROLE_END = re.compile(r"[,:|(\[{\u2013\u2014]|\s-|-\s(?!\s*(?:and|or)\b)|--", re.IGNORECASE)
+_BETWEEN_PARTS = re.compile(rf"{_ROLE_END.pattern}|[)\]}}]", re.IGNORECASE)
 _BEFORE_A_ROLE = " \t\r\n\u00a0,:|-\u2013\u2014)]}"
 
 
@@ -85,6 +86,11 @@ def role_part(title: str) -> str:
     rest = rest or inside.lstrip(_BEFORE_A_ROLE + "".join(_BRACKETS))
     end_of_role = _ROLE_END.search(rest)
     return (rest if end_of_role is None else rest[: end_of_role.start()]).strip()
+
+
+def parts(title: str) -> list[str]:
+    """What stands between the signs that end a role part, in order, as it was written."""
+    return [part for part in _BETWEEN_PARTS.split(_shown(title)) if part.strip()]
 
 
 def contains(title_words: tuple[str, ...], phrase_words: tuple[str, ...]) -> bool:

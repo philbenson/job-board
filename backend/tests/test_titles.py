@@ -2,7 +2,7 @@
 
 import pytest
 
-from job_board.titles import contains, role_part, words
+from job_board.titles import contains, parts, role_part, words
 
 
 @pytest.mark.parametrize(
@@ -75,6 +75,13 @@ def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
 )
 def test_the_role_part_ends_where_the_team_or_place_begins(title: str, expected: str) -> None:
     assert role_part(title) == expected
+
+
+def test_the_parts_of_a_title_are_what_stands_between_its_signs() -> None:
+    assert [
+        part.strip() for part in parts("[NYC] ICU - Front- and Back-End Nurse, Nights (II)")
+    ] == [*("NYC", "ICU", "Front- and Back-End Nurse", "Nights", "II")]
+    assert parts("(,)") == []
 
 
 @pytest.mark.parametrize(

@@ -156,6 +156,44 @@ def test_engineer_alone_stays_every_kind_of_engineer() -> None:
     assert outside(titles_only("Engineers"), "Sales Engineer") is None
 
 
+@pytest.mark.parametrize(
+    ("searched", "title"),
+    [
+        ("Paralegal", "Remote - Paralegal"),
+        ("Paralegal", "Litigation: Paralegal"),
+        ("Paralegal", "NYC | Senior Paralegal II"),
+        ("Nurse", "ICU - Nurse"),
+        ("Nurse", "Night Shift, Lead Nurse"),
+        ("Nurse", "Lead - Nurse"),  # a level alone names no role
+        ("Teacher", "High School - Math Teacher"),
+        ("Barista", "Downtown Store - Barista"),
+        ("Principal", "Elementary School - Principal"),
+        ("Engineer", "Remote - Engineer"),
+        ("Marketing", "Remote - Marketing"),
+    ],
+)
+def test_a_title_of_one_word_is_found_after_a_place_or_a_team(searched: str, title: str) -> None:
+    assert outside(titles_only(searched), title) is None
+
+
+@pytest.mark.parametrize(
+    ("searched", "title"),
+    [
+        ("Engineer", "Account Executive, Engineer Tools"),
+        ("Marketing", "Executive Assistant, Marketing"),
+        ("Marketing", "Data Analyst - Marketing"),
+        ("Marketing", "Director of Sales, Marketing"),  # its role is the director's
+        ("Security", "Recruiter, Security"),
+        ("Security", "Attorney - Security"),
+        ("Principal", "Accountant, Principal"),
+        ("Nurse", "Recruiter, Nurse Staffing"),
+        ("Teacher", "Sales Associate - Teacher"),
+    ],
+)
+def test_a_title_of_one_word_is_not_found_after_another_role(searched: str, title: str) -> None:
+    assert outside(titles_only(searched), title) == "title"
+
+
 def test_a_bare_level_and_engineer_is_no_other_familys_work() -> None:
     assert outside(titles_only("Implementation Engineer"), "Staff Engineer, Payments") == "title"
 
