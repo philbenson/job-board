@@ -609,13 +609,13 @@ async def test_a_reading_that_finds_an_empty_board_is_a_reading(planted: Planted
     assert (await only_link(planted, reader))["state"] == "not_listed"
 
 
-async def test_is_unreadable_while_every_attempt_since_has_failed(planted: Planted) -> None:
+async def test_is_not_reached_while_every_attempt_since_has_failed(planted: Planted) -> None:
     reader = planted.person()
     planted.link(reader)
     planted.attempt(EARLIER - timedelta(hours=1))
     planted.attempt(EARLIER + timedelta(hours=1), "failed")
 
-    assert (await only_link(planted, reader))["state"] == "unreadable"
+    assert (await only_link(planted, reader))["state"] == "not_reached"
 
 
 async def test_waits_while_only_attempts_before_it_was_pasted_are_known(planted: Planted) -> None:

@@ -108,7 +108,7 @@ describe('LinksPanel', () => {
     [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
     [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
     [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
-    [linkWith({ state: 'unreadable' }), 'Its board could not be read. It is tried again each day. Check the address if this lasts.'],
+    [linkWith({ state: 'not_reached' }), 'Its board could not be read. It is tried again each day. Check the address if this lasts.'],
   ])('says how each link stands in a plain sentence (%#)', async (link, sentence) => {
     service({ get: [listed(link)] })
 

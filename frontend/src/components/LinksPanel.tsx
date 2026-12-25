@@ -402,7 +402,7 @@ function standing(link: Link): string {
       return 'Closed. Its board no longer lists it.'
     case 'not_listed':
       return 'Not found. Its board was read and does not list this job.'
-    case 'unreadable':
+    case 'not_reached':
       return 'Its board could not be read. It is tried again each day. Check the address if this lasts.'
   }
 }

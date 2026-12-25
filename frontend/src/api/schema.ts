@@ -1367,7 +1367,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "waiting" | "open" | "closed" | "not_listed" | "unreadable";
+            state: "waiting" | "open" | "closed" | "not_listed" | "not_reached";
             posting: components["schemas"]["LinkedPosting"] | null;
         };
         /** LinkRefused */
