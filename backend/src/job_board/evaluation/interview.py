@@ -24,7 +24,6 @@ from job_board.evaluation.player import Chooser, NoChoice, Player
 from job_board.evaluation.profile_fields import expected_fields, found_fields
 from job_board.evaluation.report import Case
 from job_board.evaluation.settings import MEASURED
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
 from job_board.interview.graph import (
     Context,
     InterviewGraph,
@@ -39,6 +38,7 @@ from job_board.interview.saver import interview_saver, saver_pool
 from job_board.model_errors import failure_reason
 from job_board.model_key.failure import KeyFailure
 from job_board.models import InterviewRow, Person
+from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
 from job_board.profiles import Profile
 from job_board.resumes.text_rules import checked_resume_text
 

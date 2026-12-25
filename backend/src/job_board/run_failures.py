@@ -11,7 +11,10 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.interview.failures import (
+from job_board.model_errors import failure_reason, mark_key_failure
+from job_board.model_key.saved_key import SavedKey
+from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey
+from job_board.on_request.failures import (
     INTERVIEW_FAILURES,
     EmptyReply,
     InterviewFailure,
@@ -20,9 +23,6 @@ from job_board.interview.failures import (
     ReplyCutOff,
     ReplyTimedOut,
 )
-from job_board.model_errors import failure_reason, mark_key_failure
-from job_board.model_key.saved_key import SavedKey
-from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey
 from job_board.providers.provider import Provider
 
 

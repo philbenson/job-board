@@ -3,6 +3,7 @@ asks a model for them.
 """
 
 import base64
+import json
 import secrets
 from typing import Any
 
@@ -46,17 +47,19 @@ def asked_before(
     seconds_ago: float,
     failure: str | None = None,
     finished: bool = True,
+    answer: list[dict[str, Any]] | None = None,
 ) -> int:
     """An earlier question's row, with its words still in it."""
     (row,) = run(
         planted.database_url,
         "INSERT INTO lead_questions (person_id, asked_at, question, answer, finished_at, failure) "
         "VALUES (:person, now() - make_interval(secs => :ago), 'An earlier question', "
-        """CASE WHEN :answered THEN '[{"text": "An earlier answer"}]'::jsonb END, """
+        "CASE WHEN :answered THEN CAST(:answer AS jsonb) END, "
         "CASE WHEN :finished THEN now() END, CAST(:failure AS text)) RETURNING id",
         person=reader.id,
         ago=seconds_ago,
         answered=finished and failure is None,
+        answer=json.dumps(answer or [{"text": "An earlier answer"}]),
         finished=finished,
         failure=failure,
     )

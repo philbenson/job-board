@@ -6,8 +6,8 @@ from typing import Any
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.messages import AIMessage
 
-from job_board.interview.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.model_words import keepable
+from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.providers.provider import Provider
 
 

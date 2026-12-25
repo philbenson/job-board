@@ -40,9 +40,10 @@ from job_board.profiles import profile_of
 from job_board.questions.answer import NamedLead, named_lead
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
-from job_board.scoring.batch import text_to_rate
+from job_board.scoring.batch import read_apart, text_to_rate
 from job_board.scoring.selection import whole_postings
 from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
+from job_board.unseen_characters import as_seen
 
 LARGEST_ID = 2**63 - 1  # PostgreSQL's own
 MOST_LISTED = 25  # far past what a short answer names, and about a fifth of MAX_TEXT_READ
@@ -159,9 +160,9 @@ def _day(moment: datetime | None) -> str | None:
 def _said_of(lead: Lead) -> dict[str, Any]:
     return {
         "id": lead.posting_id,
-        "title": lead.title,
-        "company": lead.company,
-        "location": lead.location,
+        "title": as_seen(lead.title),
+        "company": as_seen(lead.company),
+        "location": as_seen(lead.location or "") or None,
         "workplace": lead.workplace,
         "published": _day(lead.published_at),
         "score": lead.score,
@@ -217,7 +218,7 @@ async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) ->
         "still_open": still_open,
         "matches": lead.matches,
         "gaps": lead.gaps,
-        "posting": text_to_rate(posting),
+        "posting": await read_apart(text_to_rate, posting),
     }
     return _Found(whole, [named_lead(lead)])
 

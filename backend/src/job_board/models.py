@@ -33,7 +33,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 from job_board import company_names
-from job_board.interview.failures import failure_is_known
+from job_board.on_request.failures import failure_is_known
 from job_board.usage.purposes import purpose_is_known
 from job_board.writing_kinds import writing_kind_is_known
 
@@ -668,7 +668,7 @@ class LeadQuestion(Base):
         BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
 
 
 class LeadWriting(Base):
@@ -703,7 +703,7 @@ class LeadWriting(Base):
     kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
     # What was written, in the shape its kind has, once it is finished.
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
@@ -730,7 +730,7 @@ class InterviewRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     run_id: Mapped[str | None] = mapped_column(Text)
     running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of interview.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
 
 
 # The checkpoint saver's tables, as its own setup would leave them after its

@@ -19,6 +19,9 @@ class CheckedFit(Fit):
     found_in: Source
 
 
+# Invariant: a kept brief (``LeadWriting.document``) is read back as this model however
+# old it is. A new field, here or in a model it holds, takes a default, and a field or
+# one of its values goes only with a migration of the kept ones.
 class Brief(BaseModel):
     """What a model wrote about one job for one person, as lines of plain text."""
 

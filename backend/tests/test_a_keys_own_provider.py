@@ -28,11 +28,11 @@ from usage_rows import METADATA, counted_for
 from job_board.app import create_app
 from job_board.briefs.draft import Draft
 from job_board.database import make_engine, make_sessionmaker
-from job_board.interview.answers import readiness
 from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.sealing import seal
 from job_board.model_runs import ModelRuns
+from job_board.on_request.readiness import readiness
 from job_board.providers import anthropic
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS

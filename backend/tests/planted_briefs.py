@@ -96,9 +96,10 @@ def asked_for(
     failure: str | None = None,
     finished: bool = True,
     kind: WritingKind = "brief",
+    document: dict[str, Any] | None = None,
 ) -> int:
     """An earlier one's row, a brief's or another kind's: written, unless failed or unfinished."""
-    document = {
+    document = document or {
         **DRAFT,
         "fits": [],
         "job": ["An earlier brief."],

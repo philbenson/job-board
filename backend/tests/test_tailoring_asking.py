@@ -1,6 +1,7 @@
 """When a resume may be cut for a job, what it is written from, and what becomes of its changes."""
 
 import asyncio
+import threading
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 
@@ -9,6 +10,7 @@ from planted_briefs import lead, person_ready, save_resume
 from planted_leads import Planted, Reader
 from planted_questions import save_key
 from planted_resumes import AS_TEXT, DRAFT, OWN, kept_resumes, one_line
+from posting_readings import readings
 from profile_requests import run
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -124,6 +126,26 @@ async def test_one_is_written_from_the_lines_checked_and_the_posting_and_nothing
     now = await of_job(sessions, reader, job)
     assert (now.resume, now.running, now.last_asked) == (None, True, asked.id)
     assert (now.left, now.a_day) == (RESUMES_A_DAY - 1, RESUMES_A_DAY)
+
+
+async def test_a_long_posting_is_read_with_its_middle(
+    planted: Planted, sessions: Sessions, reader: Reader
+) -> None:
+    middle = "You keep the cranes of three harbors running."
+    long = f"<p>{'We make maps. ' * 350}</p><p>{middle}</p><p>{'We ask for Go. ' * 280}</p>"
+
+    asked = await take(sessions, reader, lead(planted, reader, says=long))
+
+    assert middle in asked.posting
+
+
+async def test_a_posting_is_read_out_of_the_way_of_everyone_else(
+    sessions: Sessions, reader: Reader, job: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads = readings(monkeypatch)
+    await take(sessions, reader, job)
+    assert len(threads) == 1
+    assert threading.current_thread() not in threads
 
 
 async def test_without_a_checked_resume_there_is_nothing_to_cut(
