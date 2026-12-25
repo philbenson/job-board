@@ -218,7 +218,7 @@ Two emails come soon after the first deployment, saying that the fetcher and dis
 
 Merge it to `main`, and wait for the web service before you run the workflow again. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
 
-1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **fetcher**, **infrastructure**, **blueprint** and **public check** has finished and passed.
+1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **infrastructure**, **blueprint** and **public check** has finished and passed. The run named **main** holds the backend's, the web app's, the image's and the fetcher's checks.
 2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
 
    ```sh

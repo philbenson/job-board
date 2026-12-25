@@ -2,6 +2,7 @@ name: fetcher
 
 on:
   push:
+    branches-ignore: [main]
     paths:
       - "fetcher/**"
       # The fetcher's tests migrate their database with the backend's migrations.
@@ -9,6 +10,7 @@ on:
       - "backend/pyproject.toml"
       - "backend/uv.lock"
       - ".github/workflows/fetcher.yml"
+  workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
 permissions:

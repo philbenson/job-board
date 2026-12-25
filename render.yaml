@@ -22,9 +22,9 @@ services:
     # near Amazon's us-east-1. Neither can be moved once it is made.
     region: virginia
     # A deploy waits for the checks that ran on its commit, and only those. So on
-    # main the backend's, the front end's and the image's run on every commit, whatever
-    # it changed (.github/workflows/main.yml): one that still carries an earlier
-    # commit's fault fails too.
+    # main the backend's, the fetcher's, the front end's and the image's run on every
+    # commit, whatever it changed (.github/workflows/main.yml): one that still carries
+    # an earlier commit's fault fails too.
     autoDeployTrigger: checksPass
     # Only a commit that changes what the image is made of is deployed, since a deploy
     # restarts the service. The same list is in .github/workflows/image.yml. A change
