@@ -3,6 +3,7 @@
 import pytest
 
 from job_board.titles import contains, parts, role_part, words
+from job_board.unseen_characters import UNSEEN
 
 
 @pytest.mark.parametrize(
@@ -27,6 +28,9 @@ from job_board.titles import contains, parts, role_part, words
         ("snake_case", ("snake", "case")),
         ("Engi\u00adneer", ("engineer",)),  # a soft hyphen shows nothing
         ("\U0001f3f3\ufe0f Pilot", ("pilot",)),  # an emoji's own mark is no word
+        ("Postgre\u200bSQL Engineer", ("postgresql", "engineer")),  # a zero-width space
+        ("Engi\u034fneer", ("engineer",)),  # a mark that joins, and shows nothing
+        ("\u3164 Engineer\u115f \u2800", ("engineer",)),  # blank letters, and a blank of braille
         ("", ()),
         ("-- / ++ ##", ()),
     ],
@@ -36,10 +40,12 @@ def test_words_are_whole_and_folded(title: str, expected: tuple[str, ...]) -> No
 
 
 def test_letters_beyond_ascii_fold_however_they_were_typed() -> None:
-    assert words("CAFE\u0301 Manager") == words("café manager") == ("café", "manager")
+    assert words("CAFE\u0301 Manager") == words("café manager") == ("cafe", "manager")
+    assert words("Ingénieur logiciel") == words("Ingenieur logiciel")
     assert words("STRASSE") == words("Straße")
     # A vowel sign is part of its word, though it is a mark and not a letter.
     assert words("हिन्दी Editor") == ("हिन्दी", "editor")
+    assert words("Русский Editor") == ("русский", "editor")  # й is a letter of its own
 
 
 @pytest.mark.parametrize(
@@ -119,3 +125,11 @@ def test_a_phrase_is_found_as_consecutive_whole_words(
     title: str, phrase: str, expected: bool
 ) -> None:
     assert contains(words(title), words(phrase)) is expected
+
+
+def test_the_unseen_characters_are_none_that_a_person_sees() -> None:
+    # A sign that shows, a space and an accent are not among them.
+    assert UNSEEN.isdisjoint("a1 .-\t\n\u00a0\u0301\u3000\u0600\U0001f3f3")
+    assert not any(character.isspace() for character in UNSEEN)
+    # An end of a range mistyped by one shows here.
+    assert len(UNSEEN) == 4175

@@ -3,8 +3,8 @@
 Pure functions of text: no database, no profile and no list of words.
 
 Invariant: words are compared whole and folded as the profile folds its texts,
-so "unity" is not in "Opportunity", and case or the way an accent was typed
-never matters. Both sides of a comparison go through ``words``.
+so "unity" is not in "Opportunity", and case, a Latin letter's accents or a
+character that is drawn as nothing never matters. Both sides of a comparison go through ``words``.
 
 What this reading gets wrong: "front-end", "front end" and "frontend" are three
 different readings, a typing slip such as "Jr.Engineer" is one word, and a
@@ -16,6 +16,7 @@ import re
 import unicodedata
 
 from job_board.profile_rules import fold
+from job_board.unseen_characters import UNSEEN
 
 # Other characters that show as a hyphen, an apostrophe or a dash, and the wide
 # signs that Japanese and Chinese boards write, each as the plain one.
@@ -52,8 +53,27 @@ _BEFORE_A_ROLE = " \t\r\n\u00a0,:;|@-\u2013\u2014\u2022\u00b7)]}"
 
 
 def _shown(title: str) -> str:
-    """The title without format characters, which show nothing, and with plain signs."""
-    return "".join(c for c in title if unicodedata.category(c) != "Cf").translate(_PLAIN)
+    """The title without the characters that are drawn as nothing, and with plain signs."""
+    return "".join(c for c in title if c not in UNSEEN).translate(_PLAIN)
+
+
+def _without_accents(text: str) -> str:
+    """The text with each Latin letter bare, since a title is typed with its accents or not.
+
+    Another script's marks stay: without its vowel signs a Hindi word is another word.
+    """
+    if text.isascii():
+        return text
+    kept: list[str] = []
+    on_a_latin_letter = False
+    for character in unicodedata.normalize("NFD", text):
+        if unicodedata.combining(character):
+            if on_a_latin_letter:
+                continue
+        else:
+            on_a_latin_letter = unicodedata.name(character, "").startswith("LATIN ")
+        kept.append(character)
+    return unicodedata.normalize("NFC", "".join(kept))
 
 
 def _separated(text: str) -> str:
@@ -71,12 +91,12 @@ def _separated(text: str) -> str:
 
 
 def words(title: str) -> tuple[str, ...]:
-    """The title's whole words in order, folded.
+    """The title's whole words in order, folded, with no accent on a Latin letter.
 
     ``c++``, ``c#``, ``.net``, ``node.js`` and hyphenated words are one word
     each, so "go-to-market" never holds the word "go". A slash separates.
     """
-    return tuple(_WORD.findall(_separated(fold(_shown(title)))))
+    return tuple(_WORD.findall(_separated(_without_accents(fold(_shown(title))))))
 
 
 def role_part(title: str) -> str:

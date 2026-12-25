@@ -230,6 +230,18 @@ def test_a_word_before_a_slash_shares_the_role_that_follows(
     assert [title for title in other if not outside(profile, title)] == []
 
 
+@pytest.mark.parametrize(
+    ("typed", "title"),
+    [
+        ("Ingénieur logiciel", "Ingenieur logiciel, Paris"),
+        ("Ingenieur logiciel", "INGÉNIEUR LOGICIEL (H/F)"),
+        ("PostgreSQL Administrator", "Postgre\u200bSQL Administrator"),
+    ],
+)
+def test_a_title_is_found_however_its_accents_are_typed(typed: str, title: str) -> None:
+    assert outside(titles_only(typed), title) is None
+
+
 def test_a_level_before_a_slash_shares_it_too() -> None:
     profile = titles_only("Staff/Principal Engineer")
     assert outside(profile, "Backend Engineer") is None
