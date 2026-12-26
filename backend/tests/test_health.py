@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
@@ -9,6 +9,7 @@ import pytest
 from fastapi import FastAPI
 from settings_for_tests import make_settings
 from silent_database import database_that_can_fall_silent
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from job_board import health
 from job_board.app import create_app
@@ -60,10 +61,31 @@ class HeldDatabase:
             raise self.failure
 
 
-async def everything_waits() -> None:
-    """Lets each request just made get as far as it can."""
-    for _ in range(100):
-        await asyncio.sleep(0)
+class CountingProbe(health.DatabaseProbe):
+    """Counts the requests that wait for the database's answer.
+
+    A request passes through worker threads on its way there, so no number of turns of the
+    event loop says that it has arrived.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.waiting = 0
+
+    async def failure(self, engine: AsyncEngine) -> Exception | None:
+        self.waiting += 1
+        try:
+            return await super().failure(engine)
+        finally:
+            self.waiting -= 1
+
+
+async def until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(5):
+        while True:
+            if condition():
+                return
+            await asyncio.sleep(0.005)
 
 
 async def test_ok_when_the_database_answers(database_url: str) -> None:
@@ -129,19 +151,18 @@ async def test_a_failure_leaks_nothing_about_why(
         assert leak not in caplog.text
 
 
-async def test_many_requests_at_once_take_one_connection(
-    database_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(health, "HEALTH_CHECK_TIMEOUT_SECONDS", 0.3)
+async def test_many_requests_at_once_take_one_connection(database_url: str) -> None:
     async with database_that_can_fall_silent(database_url) as database:
         address = database.url.set(drivername="postgresql").render_as_string(hide_password=False)
         async with serving(address) as (app, client):
+            probe = app.state.database_probe = CountingProbe()
+            pool = app.state.engine.pool
             database.fall_silent()
             asking = [asyncio.create_task(client.get("/health")) for _ in range(50)]
-            await everything_waits()
-            taken = app.state.engine.pool.checkedout()
-            responses = await asyncio.gather(*asking)
+            await until(lambda: probe.waiting == 50 and pool.checkedout() > 0)
+            taken = pool.checkedout()
             database.hang_up()
+            responses = await asyncio.gather(*asking)
 
     assert taken == 1
     assert [response.status_code for response in responses] == [503] * 50
@@ -151,16 +172,20 @@ async def test_a_request_that_gives_up_leaves_the_others_their_answer() -> None:
     database = HeldDatabase()
     async with serving(unreachable_url(1)) as (app, client):
         app.state.engine = database
-        # The first is the one that put the question to the database.
-        asking = [asyncio.create_task(client.get("/health")) for _ in range(3)]
-        await everything_waits()
-        asking[0].cancel()
-        await everything_waits()
+        probe = app.state.database_probe = CountingProbe()
+        first = asyncio.create_task(client.get("/health"))  # puts the question to the database
+        await until(lambda: database.asked == 1)
+        others = [asyncio.create_task(client.get("/health")) for _ in range(2)]
+        await until(lambda: probe.waiting == 3)
+        first.cancel()
+        await until(first.done)
+        still_waiting = probe.waiting
         database.answers.set()
-        gave_up, *others = await asyncio.gather(*asking, return_exceptions=True)
+        answers = await asyncio.gather(*others)
 
-    assert isinstance(gave_up, asyncio.CancelledError)
-    assert [other.json() for other in others if isinstance(other, httpx.Response)] == [OK, OK]
+    assert first.cancelled()
+    assert still_waiting == 2
+    assert [answer.json() for answer in answers] == [OK, OK]
     assert database.asked == 1
 
 
@@ -171,8 +196,9 @@ async def test_a_failure_is_told_to_everybody_who_waited_and_logged_once(
     database.failure = OSError("no way to 127.0.0.1")
     async with serving(unreachable_url(1)) as (app, client):
         app.state.engine = database
+        probe = app.state.database_probe = CountingProbe()
         asking = [asyncio.create_task(client.get("/health")) for _ in range(3)]
-        await everything_waits()
+        await until(lambda: probe.waiting == 3)
         with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
             database.answers.set()
             responses = await asyncio.gather(*asking)
