@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Standing } from '../api/writings.ts'
+import type { WritingStanding } from '../api/writings.ts'
 import { never, type Reply } from './requests.ts'
 
 /** The answer to one that was thrown away. */
@@ -10,7 +10,7 @@ export const thrownAway: Reply = () => Promise.resolve(new Response(null, { stat
  * for in every answer once there was one, so a test that says one is being
  * written, or was not, says which.
  */
-export type Stands<Of extends Standing> = Partial<Of> &
+export type Stands<Of extends WritingStanding> = Partial<Of> &
   ({ running?: false; failure?: null } | { last_asked: number })
 
 export type Others = (url: string, init?: RequestInit) => Promise<Response>

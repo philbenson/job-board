@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
-import type { Standing } from '../api/writings.ts'
+import type { WritingStanding } from '../api/writings.ts'
 import { Confirm } from './Confirm.tsx'
 import { copyText } from './copyText.ts'
 import { focusHere } from './focusHere.ts'
@@ -44,7 +44,7 @@ export type Words = {
 /** What is asked before one that was paid for, or changed by hand, is lost. */
 type Asking = 'throwing' | 'replacing' | null
 
-const doingText = (doing: NonNullable<Held<Standing>['doing']>, noun: string): string =>
+const doingText = (doing: NonNullable<Held<WritingStanding>['doing']>, noun: string): string =>
   ({
     reading: 'Loading…',
     asking: `Asking for your ${noun}…`,
@@ -86,7 +86,7 @@ const saidText = (said: Said, noun: string): string =>
  * where the buttons would, and says for itself what came of saving. `onward` is
  * given the heading, for focus to go to from there.
  */
-export function LeadWriting<Of extends Standing, Written extends { id: number }>({
+export function LeadWriting<Of extends WritingStanding, Written extends { id: number }>({
   lead,
   listed,
   under,
@@ -337,7 +337,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
   )
 }
 
-function statusOf({ of, doing, lostTouch, said }: Held<Standing>, noun: string): string {
+function statusOf({ of, doing, lostTouch, said }: Held<WritingStanding>, noun: string): string {
   if (doing !== null) {
     return doingText(doing, noun)
   }
