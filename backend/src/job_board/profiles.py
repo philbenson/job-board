@@ -1,10 +1,13 @@
 """A person's profile: one document per person, written a section at a time.
 
 The document grows by sections. Every section has a default, so a document
-written before a section existed still reads, and reading ignores keys it does
-not know, inside a section as at the top, so a document written by newer code,
-or by older code with a section since taken out, still reads. Requests are
-strict instead: a body with a key it does not name is refused.
+written before a section existed still reads. Reading ignores keys it does not
+know, inside a section as at the top, so a section or a field that only newer
+code has, or one since taken out, does not stop it. A value is not ignored: one
+choice that this code does not know, or one text or list over its limits, and
+the whole document is refused, so ``profile_sections.py`` says how to ship a
+new choice or a higher limit. Requests are strict instead: a body with a key
+it does not name is refused.
 
 Invariant: a section nobody has saved reads as unanswered, null, never as an
 empty answer; a saved section is an answer even when its lists are empty. The
@@ -77,9 +80,13 @@ class Profile(BaseModel):
 
 
 def stored_profile(document: Any) -> Profile:
-    """The profile a stored document holds, ignoring every key this code does not know."""
+    """The profile a stored document holds, ignoring every key this code does not know.
+
+    A value this code refuses, under a key it does know, raises pydantic's ``ValidationError``
+    for the whole document.
+    """
     # A section's own body refuses keys it does not name; reading overrides
-    # that at every depth, so a section saved by newer code still reads here.
+    # that at every depth, so a field that only newer code has is left out here.
     return Profile.model_validate(document, extra="ignore", context=STORED)
 
 

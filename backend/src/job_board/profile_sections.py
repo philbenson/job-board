@@ -8,6 +8,11 @@ reading the model's schema as a tool's.
 Every section but the target titles is read back through these same rules, but for the
 one on blank texts, so tightening another rule or a limit needs the stored documents
 migrated first. Stored titles are read as they are.
+
+Raising a limit or adding a choice has the same trouble the other way round: a version
+without the change cannot read a profile saved with it. So either it ships in two steps,
+first a version that reads the new values and then one that lets them be saved, or the
+service is never put back to a version before it.
 """
 
 from typing import Annotated, Literal, get_args

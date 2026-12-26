@@ -118,6 +118,8 @@ A test or the type check fails while any of those is missing. Nothing notices th
 | `evaluation/people/` | an answer that gives the section, for an interview to be measured on it |
 | [what the job board does](what-it-does.md) and [the web app's page](../frontend/README.md) | the number of sections, and what each holds |
 
+A stored profile is read through today's rules, and one value they refuse makes the whole of it unreadable. So a tighter limit needs the stored profiles migrated first. A higher limit, or a new choice in a list, ships in two steps, a version that reads it and then one that lets it be saved. If it ships in one, do not go back to a version before it.
+
 ## Adding a source of postings
 
 | Where | What | If you forget |
