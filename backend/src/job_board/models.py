@@ -598,13 +598,14 @@ class FilterWordsRow(Base):
 
 
 class UnratedRequest(Base):
-    """A request for a person's rating of a posting that brought none, and why.
+    """A request for a person's rating of a posting that brought none but may be billed, and why.
 
     ``posting_waits`` says that the fault may be the posting's own, so that it is
     not asked about again for a day. The reasons are the words of the batch's log.
 
-    Invariant: a request has a row here or its rating or unreadable reply has one
-    in ``scores``, never both. ``job_board.scoring.unrated_requests`` alone writes
+    Invariant: a request whose rating or unreadable reply is in ``scores`` has no row
+    here, since both are counted. One refused before the model started on it has
+    neither. ``job_board.scoring.unrated_requests`` alone writes
     here, and deletes what is more than a day old.
     """
 

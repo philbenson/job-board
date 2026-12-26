@@ -15,15 +15,7 @@ from langchain_core.outputs import ChatResult
 from langchain_openai import ChatOpenAI
 from openai.types.responses import ResponseError
 
-from job_board.providers.failed_requests import naming_an_unreadable_reply
-
-
-class ReplyFailed(Exception):
-    """A request answered as a success, with a reply that says it failed. Holds the code alone."""
-
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+from job_board.providers.failed_requests import ReplyFailed, naming_an_unreadable_reply
 
 
 class NamesItsFailures(ChatOpenAI):

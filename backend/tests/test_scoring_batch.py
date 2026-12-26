@@ -377,6 +377,12 @@ def status_error(status: int) -> anthropic.APIStatusError:
     return kinds.get(status, anthropic.APIStatusError)("refused", response=response, body=body)
 
 
+def blocked_error(status: int) -> anthropic.APIStatusError:
+    """A refusal that is not in Anthropic's own words, as of whatever stands before its API."""
+    refusal = status_error(status)
+    return type(refusal)("refused", response=refusal.response, body="<p>Blocked</p>")
+
+
 def connection_error(kind: type[anthropic.APIConnectionError]) -> anthropic.APIConnectionError:
     return kind(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
 
@@ -578,14 +584,14 @@ async def test_the_last_batch_before_the_daily_limit_rates_only_what_is_left(
     [
         connection_error(anthropic.APITimeoutError),
         connection_error(anthropic.APIConnectionError),
-        status_error(429),
+        status_error(500),
         status_error(400),
         UnreadableReply("TypeError"),
         RuntimeError("no such thing"),
     ],
-    ids=["timeout", "connection", "429", "400", "unreadable", "unforeseen"],
+    ids=["timeout", "connection", "500", "400", "unreadable", "unforeseen"],
 )
-async def test_every_request_counts_toward_the_daily_limit_whatever_came_of_it(
+async def test_a_request_that_brought_no_rating_counts_toward_the_daily_limit(
     engine: AsyncEngine, failing: Exception
 ) -> None:
     person = await add_person(engine)
@@ -599,6 +605,29 @@ async def test_every_request_counts_toward_the_daily_limit_whatever_came_of_it(
     assert (await run(engine, person, Fake(GOOD))).rated == 5
     # What says nothing of today any more is not kept.
     assert await unrated_of(engine, person) == []
+
+
+@pytest.mark.parametrize(
+    ("refusal", "reason"),
+    [
+        (status_error(429), "rate-limited"),
+        (status_error(404), "model-not-found"),
+        (status_error(422), "refused-422"),
+        (blocked_error(403), "blocked-403"),
+    ],
+    ids=["rate-limited", "model-not-found", "422", "blocked"],
+)
+async def test_a_day_of_refusals_before_any_answer_takes_nothing_from_the_daily_limit(
+    engine: AsyncEngine, refusal: Exception, reason: str
+) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, BATCH_SIZE + 5)
+    fake = Fake(refusal)
+    a_days_runs = DAILY_LIMIT + 5  # more than the schedule's 96, as when messages come again
+    ends = {(await run(engine, person, fake)).reason for _ in range(a_days_runs)}
+    assert (ends, fake.calls) == ({reason}, a_days_runs)
+    assert await unrated_of(engine, person) == []
+    assert (await run(engine, person, Fake(GOOD))).rated == BATCH_SIZE
 
 
 async def test_a_reply_that_came_after_the_lock_was_lost_counts_too(
@@ -1089,9 +1118,10 @@ async def test_stops_and_leaves_the_posting_for_the_next_run_when_the_request_fa
     assert await failure_of(engine, person) == (None, False)
 
     # What may be the posting's own fault waits a day, so that it cannot keep the others
-    # waiting for ever; the rest is tried again at once.
+    # waiting for ever; the rest is tried again at once. A refusal cost nothing.
     waits = reason in ("server-error", "timed-out")
-    assert await unrated_of(engine, person) == [(second, reason, waits)]
+    counted = waits or reason == "connection-error"
+    assert await unrated_of(engine, person) == ([(second, reason, waits)] if counted else [])
     if waits:
         assert (await run(engine, person, Fake(GOOD))).rated == 0
         await a_day_later(engine)

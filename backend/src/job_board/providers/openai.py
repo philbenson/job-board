@@ -27,6 +27,7 @@ from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import (
+    ReplyFailed,
     UnreadableReply,
     blocked,
     never_connected,
@@ -110,8 +111,6 @@ def _load_client() -> None:
 
 def _errors() -> tuple[type[Exception], ...]:
     import openai
-
-    from job_board.providers.openai_chat import ReplyFailed
 
     return (openai.APIError, ReplyFailed, UnreadableReply)
 
@@ -312,8 +311,6 @@ def _token_counts(usage: UsageMetadata) -> TokenCounts:
 
 def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     import openai
-
-    from job_board.providers.openai_chat import ReplyFailed
 
     if isinstance(error, openai.APITimeoutError):  # a kind of connection error
         return "connection-error" if never_connected(error) else "timed-out", None

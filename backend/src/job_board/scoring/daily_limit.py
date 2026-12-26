@@ -2,8 +2,8 @@
 
 It bounds what scoring spends from the person's own key, however often it runs.
 So it counts requests and not ratings: each that brought a row in ``scores``, an
-unreadable reply's included, and each that brought none, which
-``unrated_requests`` keeps.
+unreadable reply's included, and each that brought none and may have been billed,
+which ``unrated_requests`` keeps.
 
 Invariant: read under the person's scoring lock, so two batches never both
 spend what is left.

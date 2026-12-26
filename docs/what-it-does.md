@@ -118,7 +118,7 @@ For each posting it keeps:
 
 The posted pay is the model's reading of the posting, which can be wrong, and the page says so.
 
-At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that brought no rating counts as one of them, since the company may bill it all the same. A posting that the company refused, or gave no answer about, waits a day and is then asked about again.
+At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that brought no rating counts as one of them where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted. A posting that the company refused for what it holds, or gave no answer about, waits a day and is then asked about again.
 
 **A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
@@ -278,7 +278,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Reasons for passing that the interviewer reads | the latest 20 |
 | Target titles, and nearby titles | 20 of each |
 | Words that a person rules out of titles | 50 |
-| Postings rated | 25 a run, and 100 a day, where a request that brought no rating counts as one |
+| Postings rated | 25 a run, and 100 a day, where a request that brought no rating but may be billed counts as one |
 | Leads, marked jobs or filtered postings shown at once | 100 |
 | Updates on one application | 50, each with a note of 500 characters |
 | A reason for passing | 200 characters |

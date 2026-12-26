@@ -75,7 +75,7 @@ Scoring is a command that a schedule can start. From `backend/`, with `.env` in 
 uv run python -m job_board.scoring
 ```
 
-It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, where a request that brought no rating counts as one. They come in this order:
+It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, where a request that brought no rating counts as one if it may have been billed. They come in this order:
 
 1. the postings whose links they pasted, whatever their title, place or title filters say;
 2. the newest of the others that are inside [their search](../docs/what-it-does.md#searches) and pass [their title filters](../docs/what-it-does.md#title-filters).

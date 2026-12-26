@@ -27,8 +27,8 @@ Invariants:
   the batch's log line counts them, by title and by place. It counts postings,
   so a job outside on two boards is two.
 - A posting is recorded once: each result is a row, unreadable replies included.
-  A request that brought no result has a row in ``unrated_requests`` instead, so
-  each request counts toward the daily limit whatever came of it.
+  A request that brought no result has a row in ``unrated_requests`` instead, and
+  so counts toward the daily limit, but for a refusal that ``_cost_nothing``.
 - A posting the provider refuses is passed over, so that one it will never take
   cannot keep every other from being rated. A second refusal with no reply
   between the two says something is wrong with more than the posting, and stops
@@ -75,6 +75,7 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
 from job_board.profile_sections import Pay
+from job_board.providers.failed_requests import ReplyFailed
 from job_board.providers.provider import Provider
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
@@ -214,6 +215,35 @@ def _of_the_posting(reason: str) -> bool:
     came as a success: any other answer would meet every posting.
     """
     return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
+
+
+# What a request is refused for before the model starts on it, beside a refusal's bare status.
+_REFUSED_UNREAD = frozenset(
+    {
+        "rejected",
+        "not-permitted",
+        "no-credit",
+        "spend-limit",
+        "rate-limited",
+        "billing-or-country",
+        "country-refused",
+        "model-not-found",
+    }
+)
+
+
+def _cost_nothing(error: Exception, reason: str) -> bool:
+    """Whether the request was refused before the model started on it, and not for its posting.
+
+    It is then counted nowhere: a run comes every quarter of an hour, and a day of runs
+    refused for a limit or a missing model would use up the daily limit with nothing
+    rated. What this does not know is counted, since the provider may have billed it. So
+    is a reply that began and then failed, whatever reason it is given, and a refusal of
+    the posting, whose row makes the posting wait.
+    """
+    if isinstance(error, ReplyFailed) or _of_the_posting(reason):
+        return False
+    return reason in _REFUSED_UNREAD or reason.startswith(("blocked-", "refused-4"))
 
 
 def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:
@@ -424,13 +454,14 @@ async def _rate_each(
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
             reason, failure = failure_reason(provider, error)
-            await keep_unrated(
-                sessionmaker,
-                person_id,
-                posting.id,
-                reason,
-                posting_waits=_of_the_posting(reason) or reason in UNANSWERED,
-            )
+            if not _cost_nothing(error, reason):
+                await keep_unrated(
+                    sessionmaker,
+                    person_id,
+                    posting.id,
+                    reason,
+                    posting_waits=_of_the_posting(reason) or reason in UNANSWERED,
+                )
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.key, failure)
             if (stop := scoring_stop(reason)) is not None:

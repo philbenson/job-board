@@ -1,13 +1,13 @@
-"""The requests of the last day that asked for a rating and brought none.
+"""The requests of the last day that brought no rating and may have been billed.
 
 They are kept for two reasons. Each counts toward the person's daily limit, since
 the provider may have billed it. And where the fault may be the posting's own, that
 posting waits a day: asked about again at once, it would be the first of every
 batch, and two such postings would keep all the others from ever being rated.
 
-A row is written whatever the request came to: refused, never answered, or answered
-after the batch had lost the right to record it. Only a database that will not take
-the row leaves one uncounted.
+So a request that was refused before the model started on it, for the key or for a
+limit, has no row: ``batch._cost_nothing`` says which those are. Every other has one,
+even when it was answered after the batch had lost the right to record its rating.
 """
 
 from sqlalchemy import ColumnElement, delete, exists, func, insert

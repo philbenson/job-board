@@ -16,6 +16,7 @@ from canned_anthropic import error as anthropic_error
 from canned_google import error as google_error
 from canned_openai import SEALED
 from canned_openai import error as openai_error
+from canned_openai import failed as openai_failed
 from canned_providers import ANTHROPICS, EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, Reply, canned_server
 from planted_briefs import DRAFT, save_resume
@@ -236,6 +237,7 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
         kept = failure if failure == "billing-or-country" else None
         (key,) = run(module_database_url, "SELECT scoring_stopped FROM model_keys")
         assert key.scoring_stopped == kept
+        assert run(module_database_url, "SELECT id FROM unrated_requests") == []  # it cost nothing
 
         async with sessions() as session:
             asked = await take_question(session, person, "Is any of them remote?", None)
@@ -267,6 +269,31 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
 
             keys = run(module_database_url, "SELECT failure FROM model_keys")
             assert [key.failure for key in keys] == [None, None]
+
+
+@pytest.mark.parametrize(
+    ("answer", "counted"),
+    [
+        (openai_error(429, "rate_limit_exceeded"), []),
+        (openai_failed("rate_limit_exceeded", "Slow down."), [("rate-limited", False)]),
+    ],
+    ids=["refused", "a reply that began"],
+)
+async def test_a_reply_that_began_and_failed_counts_and_a_refusal_of_the_same_name_does_not(
+    answer: Reply,
+    counted: list[tuple[str, bool]],
+    engine: AsyncEngine,
+    module_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    closed_port: int,
+) -> None:
+    person = await add_person(engine, key=KEY, provider="openai")
+    await add_posting(engine)
+    with answering(OPENAIS, answer, monkeypatch=monkeypatch, closed_port=closed_port):
+        batch = await scored(engine, person)
+    assert (batch.end, batch.reason) == ("stopped", "rate-limited")
+    kept = run(module_database_url, "SELECT reason, posting_waits FROM unrated_requests")
+    assert [(one.reason, one.posting_waits) for one in kept] == counted
 
 
 async def test_a_posting_openai_refuses_to_read_is_passed_over_and_the_next_is_rated(
