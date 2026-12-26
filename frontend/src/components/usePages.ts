@@ -72,10 +72,12 @@ export type PageRefs = {
  *
  * An item whose form holds words not sent yet would leave with them once others
  * moved it past the pages shown. So a refresh reads on until it has every item
- * the panel tells of through `hold`, and the pages up to it are shown. One that is
- * nowhere on the list goes, and makes the list no longer. Past the pages shown it
- * reads no more items than the list had as the reading began, and stops at a page
- * that adds none: a list that changes meanwhile might otherwise be read without end.
+ * the panel tells of through `hold`, and the pages up to it are shown. One it does
+ * not find may have moved to a page already read, as one item left the list and another
+ * joined it, which no total shows: so the list is read once more. One that this does
+ * not find either goes, its words with it, and makes the list no longer. Past the pages
+ * shown a reading asks for no more items than the list had as it began, and stops at a
+ * page that adds none: a list that changes meanwhile might otherwise be read without end.
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
@@ -108,7 +110,7 @@ export function usePages<Item, Query>(
   const holding = useRef(new Map<number, number>())
 
   // Reads what is wanted: all of it, or what comes after `start`. `again` is a
-  // reading made since the list changed under the one before.
+  // reading made since the list changed, or may have, under the one before.
   const read = useCallback(
     function read(start: Page<Item> | null, again = false): void {
       refreshDue.current ||= start === null
@@ -127,7 +129,7 @@ export function usePages<Item, Query>(
         if (found === 'aborted') {
           return
         }
-        if (!failed(found) && found.moved && !again) {
+        if (!failed(found) && (found.moved || found.missed) && !again) {
           read(null, true)
           return
         }
@@ -282,7 +284,8 @@ export function usePages<Item, Query>(
  * there are, and with those after them up to the last that holds an item of
  * `kept`, looked for as far as `usePages` says. An item a page repeats is held
  * once. `moved` is whether a page showed that the list had changed since the one
- * before it, and `pages` how many the list was made of.
+ * before it, `missed` whether an item of `kept` was on none, and `pages` how many the
+ * list was made of.
  */
 async function readOn<Item>(
   start: Page<Item> | null,
@@ -290,7 +293,9 @@ async function readOn<Item>(
   keyOf: (item: Item) => number,
   askPage: (offset: number) => Promise<Outcome<Page<Item> | Refused>>,
   kept: ReadonlyMap<number, unknown> | null,
-): Promise<Outcome<{ list: Page<Item>; moved: boolean; pages: number } | Refused>> {
+): Promise<
+  Outcome<{ list: Page<Item>; moved: boolean; missed: boolean; pages: number } | Refused>
+> {
   let list: Page<Item> = start ?? { items: [], total: 0 }
   let enough = { list, pages }
   let moved = false
@@ -324,5 +329,5 @@ async function readOn<Item>(
       enough = { list, pages: page + 1 }
     }
   }
-  return { ...enough, moved }
+  return { ...enough, moved, missed: missesOne() }
 }

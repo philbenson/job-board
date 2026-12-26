@@ -14,6 +14,7 @@ the scorer's to judge, with the whole posting in front of it.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
+from itertools import takewhile
 
 from job_board.profiles import Profile
 from job_board.searches.role_names import role_of
@@ -33,7 +34,7 @@ from job_board.title_filters.languages import (
 )
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
-from job_board.titles import contains, role_part, words
+from job_board.titles import contains, parts, words
 
 
 @dataclass(frozen=True)
@@ -58,13 +59,15 @@ class PostingHead:
 
     @cached_property
     def role(self) -> str:
-        """The part that names the role, after a first part that says only how it is held.
+        """The part that names the role, after each part before it that says only how it is held.
 
-        "Senior - Software Engineer" and "Contract: Software Engineer" are read as
-        "Senior Software Engineer" and "Contract Software Engineer" are.
+        "Senior - Software Engineer" is read as "Senior Software Engineer" is, and
+        "Remote - Senior, Contract - Software Engineer" as "Senior Contract Software
+        Engineer".
         """
-        first, role = role_part(self.title), role_of(self.title)
-        return f"{first} {role}" if first != role and _says_how_it_is_held(first) else role
+        role = role_of(self.title)
+        before = takewhile(lambda part: words(part) != words(role), parts(self.title))
+        return " ".join([*filter(_says_how_it_is_held, before), role])
 
     @cached_property
     def role_words(self) -> tuple[str, ...]:
