@@ -105,10 +105,12 @@ _LEAVES_A_DRAWING = _HEADINGS | {
 _HTML_IN_A_DRAWING = frozenset({"desc", "foreignobject", "title"})
 MOST_OPEN = 100  # past any real description, and a bound on the work one can ask for
 
-# Each of these reads any text about once, however long it is, since a stranger wrote it.
-# Comments, quoted text and what is in brackets, where a semicolon ends nothing.
+# A stranger wrote the style, so each of these reads one of any length about once.
+# Comments, quoted text and what is in brackets, where a semicolon ends nothing. Each runs to
+# the end where it is never closed, a last backslash included. A quote whose text could fail to
+# end would have the rest read again from every quote after it: the square of the length.
 _SET_ASIDE = re.compile(
-    r"""/\*.*?(?:\*/|\Z)|"(?:[^"\\]|\\.)*(?:"|\Z)|'(?:[^'\\]|\\.)*(?:'|\Z)|\([^)]*(?:\)|\Z)""",
+    r"""/\*.*?(?:\*/|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|\([^)]*(?:\)|\Z)""",
     re.DOTALL,
 )
 _RELATIVE = r"(?:em|ex|ch|ic|cap|lh|%)"  # to the size around it

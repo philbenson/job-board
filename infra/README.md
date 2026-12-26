@@ -351,7 +351,7 @@ The error in its log gives the number of the person whose rating stopped, and th
 
 | The reason | What it means |
 |---|---|
-| `blocked-403` or `blocked-401` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. |
+| `blocked-401`, `blocked-402` or `blocked-403` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. If `blocked-402` goes on for one person's Google key alone, their credit is probably used up, and Google said so in a word that this service does not know. |
 | `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
 | `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The person reads both beside their key. If the keys of several people are refused so, it is the country. |
 | `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |

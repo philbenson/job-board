@@ -86,6 +86,7 @@ _OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
     (401, "authentication_error"): "rejected",
     (403, "permission_error"): "not-permitted",
 }
+_UNPAID = "billing_error"  # the type of its 402, on the same page
 # A reply that says how long each write is kept leaves the first of these at zero
 # and gives the others; one that does not gives the first alone.
 _CACHE_WRITES = ("cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")
@@ -265,7 +266,9 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         # fault of the key: the key is left as it is and the operator is told.
         return "model-not-found", None
     if status == 402:  # the SDK has no class of its own for it
-        return "no-credit", "no-credit"
+        if error.type == _UNPAID:
+            return "no-credit", "no-credit"
+        return blocked(status), None
     if status == 408:
         return "timed-out", None
     if status == 429:

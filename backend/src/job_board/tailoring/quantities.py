@@ -266,6 +266,9 @@ _OF_THAT_TIME = re.compile(r"'?(?: (?:experience|in|of|with)\b)*")
 _NEXT_WORD = re.compile(r"[ -]([A-Za-z][\w']*)")
 _OUT_OF = re.compile(r" (?:out )?of (?:(?:the|a total of) )?", re.I)
 _BY_OR_TO = re.compile(r"\b(by|to) $", re.I)
+# Characters, which hold "by" or "to" and any of _BOUNDS after it: all that stands before a
+# number, read again for each one, would take the square of the line's length.
+_LONGEST_BEFORE = 60
 _WORDS_COUNTED = 3  # "two junior backend engineers": further on, a word is of something else
 
 
@@ -366,7 +369,8 @@ def changes_by_or_to(text: str) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for stretch in map(_in_digits, stretches(text)):
         for one in _ONE.finditer(stretch):
-            word = _BY_OR_TO.search(_without_bound(stretch[: one.start()]))
+            just_before = stretch[max(0, one.start() - _LONGEST_BEFORE) : one.start()]
+            word = _BY_OR_TO.search(_without_bound(just_before))
             if word and _unit(one) == "%":
                 found.setdefault(_value(one), set()).add(word[1].casefold())
     return found

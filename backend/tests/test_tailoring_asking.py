@@ -312,7 +312,7 @@ async def test_a_save_that_waits_for_the_next_one_to_be_kept_is_refused(
             text("UPDATE lead_writings SET document = NULL WHERE id = :id"), {"id": shown.resume}
         )
         saving = asyncio.create_task(save(sessions, reader, job, shown, "Mine"))
-        await until_waiting(planted.database_url, 1)
+        await until_waiting(planted.database_url, finishing)
         finishing.commit()
 
     with pytest.raises(NotAsShown):

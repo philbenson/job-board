@@ -65,6 +65,7 @@ from job_board.scoring.batch import (
 from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.selection import ChosenPosting
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
@@ -372,7 +373,11 @@ def status_error(status: int) -> anthropic.APIStatusError:
         500: anthropic.InternalServerError,
         529: anthropic.InternalServerError,
     }
-    said = {401: "authentication_error", 403: "permission_error"}.get(status)
+    said = {
+        401: "authentication_error",
+        402: "billing_error",
+        403: "permission_error",
+    }.get(status)
     body = said and {"type": "error", "error": {"type": said, "message": "refused"}}
     return kinds.get(status, anthropic.APIStatusError)("refused", response=response, body=body)
 
@@ -824,6 +829,28 @@ async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
     ]
 
 
+async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    async with engine.connect() as holder, engine.connect() as another:
+        await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        with pytest.raises(batch._Stopped, match="lost-the-lock"):
+            await batch._rate_batch(
+                another,
+                make_sessionmaker(engine),
+                person,
+                batch._Tally(),
+                service_key=SERVICE_KEY,
+                model_factory=fake,
+                time_left=None,
+            )
+    assert fake.calls == 0
+    assert await unrated_of(engine, person) == []
+
+
 def end_the_locks_session(database_url: str, person: int) -> None:
     killer = create_engine(database_url)
     with killer.connect() as connection:
@@ -1243,6 +1270,32 @@ async def test_two_postings_that_never_get_a_rating_keep_no_other_waiting(
     assert [waits for _, _, waits in await unrated_of(engine, person)] == [True, True]
 
 
+@pytest.mark.parametrize("fails", ["its text", "its request"])
+async def test_a_posting_that_fails_in_an_unforeseen_way_keeps_no_other_waiting(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    person = await add_person(engine)
+    bad = await add_posting(engine, company="First Bad")
+    await add_postings(engine, 3)
+    fake = ByCompany() if fails == "its text" else ByCompany(**{"First Bad": RuntimeError("no")})
+    text_of = batch.text_to_rate
+
+    def text_to_rate(posting: ChosenPosting) -> str:
+        if posting.id == bad:
+            raise RuntimeError("no")
+        return text_of(posting)
+
+    if fails == "its text":
+        monkeypatch.setattr(batch, "text_to_rate", text_to_rate)
+
+    first = await run(engine, person, fake)
+    assert (first.end, first.reason) == ("stopped", "unexpected: RuntimeError")
+    assert fake.calls == (0 if fails == "its text" else 1)
+    assert await unrated_of(engine, person) == [(bad, "unexpected: RuntimeError", True)]
+    second = await run(engine, person, fake)
+    assert (second.end, second.rated) == ("finished", 3)
+
+
 @pytest.mark.parametrize(
     ("error_of", "reason"),
     [
@@ -1621,7 +1674,7 @@ async def test_a_batch_that_meets_a_deletion_waits_for_it_and_blocks_nothing(
             text("SELECT id FROM people WHERE id = :person FOR UPDATE"), {"person": person}
         )
         batch = asyncio.create_task(run(engine, person, fake))
-        await until_waiting(module_database_url, 1)
+        await until_waiting(module_database_url, deletion)
         await deletion.execute(text("DELETE FROM people WHERE id = :person"), {"person": person})
         await deletion.commit()
 
