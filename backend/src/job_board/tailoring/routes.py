@@ -150,6 +150,7 @@ async def read_tailored_resume(
     "/leads/{posting_id}/resume/text",
     responses={
         **SIGN_IN_REQUIRED,
+        **NOT_A_LEAD,
         409: {
             "model": Refused,
             "description": f"{DATA_DELETED}, or the one named does not stand as it was named, or "

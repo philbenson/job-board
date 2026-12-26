@@ -3376,6 +3376,16 @@
               }
             }
           },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The person's data was deleted while this was on its way, or the one named does not stand as it was named, or another is being written",
             "content": {

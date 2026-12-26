@@ -377,7 +377,7 @@ def test_the_description_declares_each_route_and_answer() -> None:
         "get": {"200", "401", "404", "422"},
         "delete": {"204", "401", "409", "422"},
     }
-    assert set(text_path["put"]["responses"]) == {"200", "401", "409", "422"}
+    assert set(text_path["put"]["responses"]) == {"200", "401", "404", "409", "422"}
     for route in (path["post"], text_path["put"]):
         assert "deleted" in route["responses"]["409"]["description"]
     found = schemas["ResumeOfJob"]
