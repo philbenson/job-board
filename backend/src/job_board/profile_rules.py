@@ -2,14 +2,16 @@
 short text a person types, such as a search or a note, keeps as well.
 
 A text is trimmed of whitespace and invisible format characters at both ends,
-then normalised to NFC, and every rule measures that form: an accented letter
-counts as one character however it was typed, and the text is stored as the
-person sees it. A list drops repeats that differ only in case or in how their
-letters are composed, keeping the first spelling, and its cap counts what is
-left. Each refusal's message is the rule alone, naming the kind of thing it is
-about, so the person reads it as given and the answer quotes nothing sent.
+then composed to NFC, with at most thirty marks in a row on one letter, and
+every rule measures that form: an accented letter counts as one character
+however it was typed, and the text is stored as the person sees it. A list
+drops repeats that differ only in case or in how their letters are composed,
+keeping the first spelling, and its cap counts what is left. Each refusal's
+message is the rule alone, naming the kind of thing it is about, so the person
+reads it as given and the answer quotes nothing sent.
 """
 
+import io
 import re
 import unicodedata
 from collections.abc import Callable, Hashable
@@ -32,6 +34,10 @@ DIRECTION_CONTROLS = frozenset(map(chr, [*range(0x202A, 0x202F), *range(0x2066, 
 # change what stands before them.
 _BLACK_FLAG = "\U0001f3f4"
 _REGION_IN_TAGS = re.compile("[\U000e0020-\U000e007e]+\U000e007f")
+
+# The most combining marks in a row that the Stream-Safe Text Format allows, in Annex 15 of
+# the Unicode Standard. That is far more than any language writes on one letter.
+MOST_MARKS_IN_A_ROW = 30
 
 
 def sent_limit(cap: int) -> int:
@@ -86,23 +92,46 @@ def trimmed(text: str) -> str:
     return text[start:end]
 
 
+def composed(text: str) -> str:
+    """The text in its composed form (NFC), without the marks past the thirtieth in a row.
+
+    A second pass changes nothing. The time it takes grows with the text's length alone.
+    """
+    # Composing puts the marks of a run in order, in a time that grows with the square of the
+    # run, so the bound comes first. It counts the marks as composing takes them apart, since
+    # one character can be two marks, or a letter with its marks. A list would hold
+    # some seventy bytes for each part that is not ASCII, and this holds a few.
+    kept = io.StringIO()
+    keep = kept.write
+    in_a_row = 0
+    for character in text:
+        for part in unicodedata.normalize("NFD", character):
+            in_a_row = in_a_row + 1 if unicodedata.combining(part) else 0
+            if in_a_row <= MOST_MARKS_IN_A_ROW:
+                keep(part)
+    return unicodedata.normalize("NFC", kept.getvalue())
+
+
 def _kind(words: str) -> str:
     # "trade-off" names its refusals "trade_off_…", stable for a client to match on.
     return words.replace(" ", "_").replace("-", "_")
 
 
-def checked_text(
-    noun: str, max_length: int, shows: Callable[[str], bool] = shows_something
-) -> Callable[[str], str]:
+def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callable[[str], str]:
     """The check for one kind of text: ``noun`` names it with its article, "a skill".
 
-    A text without a character that ``shows`` anything is blank.
+    A ``stored`` text is held to the looser rules that texts were taken by at first: of what
+    shows something, and of any number of marks in a row.
     """
+    shows = may_be_stored_alone if stored else shows_something
     kind = _kind(noun.split(" ", 1)[1])  # without its article
     named = noun[0].upper() + noun[1:]
 
     def check(text: str) -> str:
-        shown = unicodedata.normalize("NFC", trimmed(text))
+        shown = trimmed(text)
+        # A stored text keeps every mark: without the last ones it could be left with nothing
+        # that shows, and be refused.
+        shown = unicodedata.normalize("NFC", shown) if stored else composed(shown)
         # Half of a surrogate pair is no character at all: JSON can spell one,
         # but no text encoding holds it, and the database would refuse the
         # document.
