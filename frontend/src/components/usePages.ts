@@ -73,7 +73,9 @@ export type PageRefs = {
  * An item whose form holds words not sent yet would leave with them once others
  * moved it past the pages shown. So a refresh reads on until it has every item
  * the panel tells of through `hold`, and the pages up to it are shown. One that is
- * nowhere on the list goes, and makes the list no longer.
+ * nowhere on the list goes, and makes the list no longer. Past the pages shown it
+ * reads no more items than the list had as the reading began, and stops at a page
+ * that adds none: a list that changes meanwhile might otherwise be read without end.
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
@@ -278,9 +280,9 @@ export function usePages<Item, Query>(
 /**
  * `start`, or nothing, with the next `pages` pages after it, or with as many as
  * there are, and with those after them up to the last that holds an item of
- * `kept`. An item a page repeats is held once. `moved` is whether a page showed
- * that the list had changed since the one before it, and `pages` how many the
- * list was made of.
+ * `kept`, looked for as far as `usePages` says. An item a page repeats is held
+ * once. `moved` is whether a page showed that the list had changed since the one
+ * before it, and `pages` how many the list was made of.
  */
 async function readOn<Item>(
   start: Page<Item> | null,
@@ -292,13 +294,17 @@ async function readOn<Item>(
   let list: Page<Item> = start ?? { items: [], total: 0 }
   let enough = { list, pages }
   let moved = false
+  // How many items the list had as the reading began, and how many the last page added.
+  let began = 0
+  let gained = 0
   const missesOne = (): boolean => {
     const read = new Set(list.items.map(keyOf))
     return kept !== null && [...kept.keys()].some((key) => !read.has(key))
   }
+  const readsPast = (): boolean => gained > 0 && list.items.length < began && missesOne()
   for (
     let page = 0;
-    page === 0 || (list.items.length < list.total && (page < pages || missesOne()));
+    page === 0 || (list.items.length < list.total && (page < pages || readsPast()));
     page++
   ) {
     const next = await askPage(list.items.length)
@@ -310,6 +316,8 @@ async function readOn<Item>(
     const followsOn = start !== null || page > 0
     moved ||= followsOn && (next.total !== list.total || added.length < next.items.length)
     list = { items: [...list.items, ...added], total: next.total }
+    began = page === 0 ? next.total : began
+    gained = added.length
     if (page < pages) {
       enough = { list, pages }
     } else if (added.some((item) => kept?.has(keyOf(item)))) {
