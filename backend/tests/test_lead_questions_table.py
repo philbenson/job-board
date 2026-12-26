@@ -1,33 +1,18 @@
 """The table of the questions a person asked about their leads."""
 
-import secrets
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
+from table_rows import new_person, new_posting
 
 from job_board.on_request.failures import INTERVIEW_FAILURES
 
 
 @pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A connection whose writes are rolled back when the test ends."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
-
-
-@pytest.fixture
 def person(connection: Connection) -> int:
-    made: int = connection.execute(
-        text("INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id"),
-        {"user": f"user_{secrets.token_hex(12)}"},
-    ).scalar_one()
-    return made
+    return new_person(connection)
 
 
 def ask(connection: Connection, person: int, **values: str) -> int:
@@ -84,14 +69,7 @@ def test_an_answer_or_a_failure_is_the_end_of_a_question(
 
 
 def test_a_question_outlives_the_posting_it_was_about(connection: Connection, person: int) -> None:
-    posting = connection.execute(
-        text(
-            "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-            "first_seen_at, last_seen_at) VALUES ('greenhouse', 'quillfeather', :external_id, "
-            "'Harbour Engineer', 'https://boards.example.com/1', now(), now(), now()) RETURNING id"
-        ),
-        {"external_id": secrets.token_hex(6)},
-    ).scalar_one()
+    posting = new_posting(connection)
     asked = ask(connection, person, about_posting_id=str(posting))
 
     connection.execute(text("DELETE FROM postings WHERE id = :id"), {"id": posting})

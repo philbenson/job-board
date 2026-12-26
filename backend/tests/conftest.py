@@ -11,6 +11,7 @@ from encrypted_database import encrypted_database
 from lambda_surroundings import Surroundings, lambda_surroundings
 from only_this_computer import reached_for, refuse_every_other_computer
 from per_run_database import per_run_database, server_url
+from sqlalchemy import Connection, create_engine
 
 from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
 from job_board.providers.named import PROVIDERS
@@ -82,6 +83,16 @@ def module_database_url() -> Iterator[str]:
     so may empty the tables between tests without touching another module's.
     """
     yield from _migrated_database()
+
+
+@pytest.fixture
+def connection(migrated_database_url: str) -> Iterator[Connection]:
+    """A connection whose writes are rolled back when the test ends."""
+    engine = create_engine(migrated_database_url)
+    with engine.connect() as connection:
+        yield connection
+        connection.rollback()
+    engine.dispose()
 
 
 @pytest.fixture

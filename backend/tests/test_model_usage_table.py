@@ -1,11 +1,9 @@
 """The table of what each day's requests on a person's key came to."""
 
-import secrets
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
+from table_rows import new_person
 
 from job_board.usage.purposes import PURPOSES
 
@@ -14,22 +12,8 @@ PAST_AN_INTEGER = 2**31  # a year of long prompts can pass what a 32-bit column 
 
 
 @pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A connection whose writes are rolled back when the test ends."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
-
-
-@pytest.fixture
 def person(connection: Connection) -> int:
-    made: int = connection.execute(
-        text("INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id"),
-        {"user": f"user_{secrets.token_hex(12)}"},
-    ).scalar_one()
-    return made
+    return new_person(connection)
 
 
 def count(connection: Connection, person: int, purpose: str, **counts: int) -> None:
