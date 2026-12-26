@@ -1,11 +1,12 @@
 """How a tailored resume's numbers are read, where no line of the table of rewordings says it."""
 
 import re
+import time
 
 import pytest
 
 from job_board.tailoring import quantities as reads
-from job_board.tailoring.quantities import quantities
+from job_board.tailoring.quantities import changes_by_or_to, quantities
 
 WORDS = sorted(
     {
@@ -33,3 +34,9 @@ def test_a_word_of_a_number_is_read_the_same_with_the_i_of_turkish(around: str) 
 
         assert quantities(text.replace("i", "\u0131"))[0] == quantities(text)[0]
         assert quantities(text.upper().replace("I", "\u0130")) == quantities(text.upper())
+
+
+def test_reads_a_long_run_of_numbers_in_no_time() -> None:
+    started = time.monotonic()
+    assert changes_by_or_to("cut by 5' " + "5'" * 10_000 + " to 5%") == {"5": {"to"}}
+    assert time.monotonic() - started < 5  # it takes far less than a second, or many
