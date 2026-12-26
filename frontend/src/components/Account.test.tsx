@@ -294,7 +294,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows what the key was used for, then the resume, then the interview and the profile, then the weights, the leads, the box to ask about them, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
+  it('shows the model key, then what it was used for, then the resume, then the interview and the profile, then the weights, the leads, the box to ask about them, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -302,7 +302,8 @@ describe('Account', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings.slice(-12)).toEqual([
+    expect(headings).toEqual([
+      'Model key',
       'What your key was used for',
       'Resume',
       'Interview',

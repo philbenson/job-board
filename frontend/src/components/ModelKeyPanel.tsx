@@ -94,6 +94,7 @@ export function ModelKeyPanel({
   onProvider?: (provider: ModelProvider | null) => void
 }) {
   const { getToken } = useAuth()
+  const headingId = useId()
   const replacesId = useId()
   const [saved, setSaved] = useState<Saved>('loading')
   // Null until it is read, and then never again: the form needs it.
@@ -329,7 +330,8 @@ export function ModelKeyPanel({
   const choice = offered === null ? null : providerOf(offered, chosen)
 
   return (
-    <section ref={section} aria-label="Model key">
+    <section ref={section} aria-labelledby={headingId}>
+      <h2 id={headingId}>Model key</h2>
       {saved === 'loading' && <p>{LOADING}</p>}
       {saved === 'none' && !unsettled && <p>No key saved</p>}
       {typeof saved === 'object' && owner !== null && (
