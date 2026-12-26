@@ -26,6 +26,7 @@ const LOADING = 'Loading your interview…'
 const NOT_LOADED = 'Could not load your interview.'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const REPLIED = 'The interviewer replied.'
+const ENDED = 'The interview has ended.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
 const START_UNSURE =
   'Could not tell whether the interview started. Try again: it is safe to press twice.'
@@ -151,8 +152,9 @@ export function InterviewPanel({
   const [boxKept, setBoxKept] = useState(false)
   // What to say while the newest read of a running turn has failed.
   const [lostTouch, setLostTouch] = useState('')
-  // Whether the poll watched the turn end waiting on the next answer.
-  const [replied, setReplied] = useState(false)
+  // How the turn that the poll watched ended, but for one that failed: the
+  // alert line says why it did.
+  const [news, setNews] = useState('')
   // Whether the delete is asking to be confirmed.
   const [confirming, setConfirming] = useState(false)
   const questionId = useId()
@@ -243,7 +245,7 @@ export function InterviewPanel({
     }
     setShown({ kind: 'interview', interview })
     setLostTouch('')
-    setReplied(sawEnd && interview.status === 'waiting')
+    setNews(sawEnd ? endOfTurn(interview) : '')
     setBoxKept((kept) => kept && running)
     // A running turn holds the interview, so it cannot be deleted.
     setConfirming((asking) => asking && !running)
@@ -428,7 +430,7 @@ export function InterviewPanel({
     unsure.current = null
     dropReadOnce()
     setProblem('')
-    setReplied(false)
+    setNews('')
     const reply = await answerInterview(getToken, answered, step, signal)
     const outcome =
       reply === 'unknown'
@@ -580,8 +582,8 @@ export function InterviewPanel({
     statusLine = LOADING
   } else if (status === 'running') {
     statusLine = lostTouch || TAKING_TURN
-  } else if (replied) {
-    statusLine = REPLIED
+  } else {
+    statusLine = news
   }
 
   let alertLine = problem
@@ -713,6 +715,13 @@ export function InterviewPanel({
         ))}
     </section>
   )
+}
+
+function endOfTurn({ status }: InterviewBody): string {
+  if (status === 'waiting') {
+    return REPLIED
+  }
+  return status === 'finished' || status === 'stopped' ? ENDED : ''
 }
 
 function hasStarted(interview: InterviewBody): boolean {

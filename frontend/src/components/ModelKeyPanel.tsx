@@ -44,6 +44,7 @@ const UNSURE = [NOT_SAVED_YET, SAVE_UNSURE, REMOVE_UNSURE]
 const LOADING = 'Loading your model key…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
+const KEY_SAVED = 'Key saved'
 
 // Whose key the steps and the form are for until a saved one says.
 const FIRST_CHOSEN: ProviderCode = 'anthropic'
@@ -268,6 +269,7 @@ export function ModelKeyPanel({
       setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
       setChosen(now.provider)
       if (sent) {
+        setStatus(KEY_SAVED)
         focusNext.current = 'replace'
       }
     })
@@ -325,14 +327,15 @@ export function ModelKeyPanel({
       return
     }
     setBusy(null)
-    setStatus('')
     if (failed(outcome)) {
+      setStatus('')
       setProblem(whyNot(outcome, SAVE_FAILED))
       focusNext.current = 'input'
       return
     }
     // The form leaves the page now, and the key in its input goes with it;
     // focus goes from its Save button to Replace.
+    setStatus(KEY_SAVED)
     setSaved(outcome.saved)
     setReplacing(false)
     if (!focusIn(guide.current)) {

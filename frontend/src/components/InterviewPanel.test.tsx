@@ -42,6 +42,7 @@ const NOT_SENT = 'Could not send your answer. Try again.'
 const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
 const LOST_TOUCH = 'Lost touch with the service; still trying'
 const REPLIED = 'The interviewer replied.'
+const ENDED = 'The interview has ended.'
 const CHANGED = 'The interview has changed since it was read; reload it and try again'
 const NO_INTERVIEW = 'No interview started'
 const RETRYING = 'Trying the turn again…'
@@ -430,6 +431,7 @@ describe('InterviewPanel', () => {
       render(<InterviewPanel />)
 
       expect(await screen.findByText(FINISHED)).toBeVisible()
+      expect(status()).toBeEmptyDOMElement()
       expect(within(panel()).getByText('14 of 60 model calls used')).toBeVisible()
       expect(lines()).toHaveLength(5)
       expect(screen.queryByLabelText('Your answer')).toBeNull()
@@ -932,6 +934,15 @@ describe('InterviewPanel', () => {
       await act(() => vi.advanceTimersByTimeAsync(60_000))
       expect(read.count()).toBe(2)
       expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it.each(['finished', 'stopped'] as const)('says that the interview has ended once a turn leaves it %s', async (left) => {
+      const { read } = await mountRunning()
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+      await act(() => read.finish(200, { ...RUNNING, status: left }))
+
+      expect(status()).toHaveTextContent(ENDED)
     })
 
     it('says nothing of a reply when it first reads a waiting interview, or reads it for a change', async () => {
