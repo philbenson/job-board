@@ -355,19 +355,6 @@ async def test_an_answer_the_parent_cannot_check_fails(
     assert logged(caplog) == ["resume text reading answered in the wrong shape"]
 
 
-async def test_a_reading_that_cannot_be_started_fails_and_says_why(
-    caplog: pytest.LogCaptureFixture, tmp_path: Path
-) -> None:
-    # The start fails with an OSError here, as it does with no memory or no process to spare.
-    reader = ResumeTextReader(command=(str(tmp_path / "nothing here"),))
-
-    with caplog.at_level(logging.WARNING, logger=OURS):
-        reading = await reader.read(pdf(resume_lines()))
-
-    assert reading == FAILED
-    assert logged(caplog) == ["resume text reading could not be started: No such file or directory"]
-
-
 async def test_an_answer_past_its_bound_is_not_read_on(caplog: pytest.LogCaptureFixture) -> None:
     program = f"import sys; sys.stdout.write('x' * {LONGEST_ANSWER_BYTES + 1}); sys.stdout.flush()"
     program += "\nimport time; time.sleep(60)"
@@ -503,6 +490,22 @@ async def test_an_upload_given_no_turn_within_the_wait_is_refused(
     assert logged(caplog) == ["resume refused as busy: no turn came within 0.2 seconds"]
     reader.let_go.set()
     assert await reading == Reading("found", FILLER)
+
+
+async def test_a_reading_that_cannot_be_started_is_refused_as_busy_and_gives_its_turn_back(
+    caplog: pytest.LogCaptureFixture, tmp_path: Path
+) -> None:
+    # The start fails with an OSError here, as it does with no memory or no process to spare.
+    reader = ResumeTextReader(command=(str(tmp_path / "nothing here"),), turn_wait_seconds=0.2)
+
+    with caplog.at_level(logging.WARNING, logger=OURS), pytest.raises(ReadingBusy):
+        await placed(reader, "first")
+
+    assert logged(caplog) == [
+        "resume refused as busy: the reading could not be started: No such file or directory"
+    ]
+    reader.command = ResumeTextReader.command
+    assert (await placed(reader, "first")).state == "found"
 
 
 async def test_the_wait_for_a_turn_is_not_counted_in_the_readings_wall_clock() -> None:

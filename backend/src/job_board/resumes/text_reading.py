@@ -12,13 +12,15 @@ place before any of its file is read and keeps it until its text is: there are a
 few places, a person has one at a time, and with none left the upload is refused
 as busy. So a burst holds at most a few files in memory, those still arriving
 among them. The wait for a turn has an end as well. It is outside the wall
-clock, which bounds the reading alone.
+clock, which bounds the reading alone. A child that cannot be started is a
+refusal as busy too: the service is short of something, nothing is learned of
+the file, and a failed reading would take the place of an earlier resume's text.
 
 The child's answer is checked as though anyone had written it: it must be one
 JSON object of exactly the state and the text, no longer than the longest
 answer the cap allows, with text the rules would leave unchanged. Anything
-else, a child that cannot be started, an exit that is not clean, or a reading
-past its time is a reading that failed, logged by kind and never with the text.
+else, an exit that is not clean, or a reading past its time is a reading that
+failed, logged by kind and never with the text.
 """
 
 import asyncio
@@ -57,7 +59,7 @@ TURN_WAIT_SECONDS = 15
 
 
 class ReadingBusy(Exception):
-    """Refused: no place is left, the person has one already, or no turn came."""
+    """Refused: no place, one already for this person, no turn, or no child started."""
 
 
 def _answer_of(answer: bytes) -> Reading | None:
@@ -160,10 +162,10 @@ class ResumeTextReader:
             self._people.remove(person)
 
     async def read(self, file: bytes | bytearray) -> Reading:
-        """The file's text and what reading it gave; ``failed`` for anything that went wrong.
+        """The file's text and what reading it gave; ``failed`` for a reading that went wrong.
 
         It waits for its turn first. Raises ``ReadingBusy``, logged, when none
-        came in time.
+        came in time, or when the reading could not be started.
         """
         try:
             async with asyncio.timeout(self.turn_wait_seconds):
@@ -193,8 +195,7 @@ class ResumeTextReader:
                 env={},
             )
         except OSError as error:  # such as no memory, or no process, to spare
-            logger.warning("resume text reading could not be started: %s", error.strerror)
-            return FAILED
+            raise _busy(f"the reading could not be started: {error.strerror}") from None
         assert child.stdin is not None and child.stdout is not None
         sending = asyncio.create_task(_send(child.stdin, file))
         try:
