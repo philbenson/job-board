@@ -213,11 +213,14 @@ def time_for_one_rating(provider: Provider) -> float:
 def _of_the_posting(reason: str) -> bool:
     """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
 
-    Only of a bad or too large request, or of what it asked for, which OpenAI says
-    with a 403 (its page on error codes, read on 2026-12-25) or in a reply that
-    came as a success: any other answer would meet every posting.
+    Only of a request that is bad, too large or not to be processed, or of what it
+    asked for, which OpenAI says with a 403 (its page on error codes, read on
+    2026-12-25) or in a reply that came as a success: any other answer would meet
+    every posting.
     """
-    return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
+    return reason.startswith(
+        ("refused-400", "refused-413", "refused-422", "refused-403", "refused-200")
+    )
 
 
 def _posting_waits(reason: str) -> bool:
