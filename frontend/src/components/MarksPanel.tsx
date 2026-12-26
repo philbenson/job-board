@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import type { FailureCode } from '../api/interview.ts'
@@ -14,6 +14,8 @@ import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { LeadWritings } from './LeadWritings.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import { titleIn } from './titleIn.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
@@ -24,16 +26,14 @@ import { type Page, type PageRefs, usePages } from './usePages.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
-type Words = { heading: string; jobs: string; none: string }
+type Words = { jobs: string; none: string }
 
 const WORDS: Record<MarkKind, Words> = {
   applied: {
-    heading: 'Jobs you applied to',
     jobs: 'the jobs you applied to',
     none: 'None yet. A lead you say you applied to moves here.',
   },
   passed: {
-    heading: 'Jobs you passed on',
     jobs: 'the jobs you passed on',
     none: 'None yet. A lead you pass on moves here.',
   },
@@ -171,7 +171,6 @@ export function MarksPanel({
     onWritingRefused,
   )
   const [status, setStatus] = useState('')
-  const headingId = useId()
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
@@ -291,10 +290,8 @@ export function MarksPanel({
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        {words.heading}
-      </h2>
+    <section aria-labelledby={PAGE_PARTS[kind].id}>
+      <PartHeading part={PAGE_PARTS[kind]} ref={heading} />
       <p role="status">
         {reading === null ? joined(status, writings.said) : `Loading ${words.jobs}…`}
       </p>
@@ -309,7 +306,7 @@ export function MarksPanel({
           <p>{words.none}</p>
         ) : (
           <>
-            <ul aria-label={`${words.heading}, newest first`}>
+            <ul aria-label={`${PAGE_PARTS[kind].heading}, newest first`}>
               {shown.items.map((mark) => (
                 <MarkItem
                   key={mark.posting_id}

@@ -42,6 +42,22 @@ main {
   white-space: nowrap;
 }
 
+/* The links to the parts of the page, and the one back to them. Each is tall
+   enough for a thumb, and apart from the next. */
+.page-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-links a {
+  display: inline-block;
+  padding-block: 0.625rem;
+}
+
 h1 {
   margin: 0 0 0.5rem;
   font-size: 2rem;

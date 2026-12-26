@@ -14,6 +14,8 @@ import {
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { isSentOnYourKey } from './providerWords.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
@@ -36,9 +38,10 @@ const NOT_KNOWN =
 /**
  * A box to ask a question about the leads in, and the last question with its
  * answer. `about` is the job the page was asked to ask about, shown above the
- * box until the person takes it off or its question is answered, and `onForget`
- * hears of either, by the lead, since another can take its place meanwhile. The
- * page holds `box`, to put focus there when it sets a job.
+ * box until the person takes it off or its question is answered. `onForget` hears
+ * of either, by the lead, since another can take its place meanwhile. Until then a
+ * button beside it asks the page, by `onBack`, to go back to that job in its list.
+ * The page holds `box`, to put focus there when it sets a job.
  *
  * `provider` is whose key is saved, which it names as the one sent the question
  * and paid for the answer.
@@ -49,9 +52,9 @@ const NOT_KNOWN =
  * It reads the last question on mount, and again as `usePoll` does while one is
  * being answered; `onEnded` hears once of each that ended while it was on the
  * page, however it ended, with the failure it ended in, or null, and `onRefused`
- * of each the service would not take. A question refused reads it again, since another tab can have asked one. So does one
- * whose reply was lost, before anything is said of it: asked twice, it is paid
- * for twice.
+ * of each the service would not take. A question refused reads it again, since
+ * another tab can have asked one. So does one whose reply was lost, before
+ * anything is said of it: asked twice, it is paid for twice.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. The box and its
@@ -62,6 +65,7 @@ export function QuestionPanel({
   box,
   about,
   provider = null,
+  onBack,
   onForget,
   onEnded,
   onRefused = () => {},
@@ -69,6 +73,7 @@ export function QuestionPanel({
   box: RefObject<HTMLTextAreaElement | null>
   provider?: ModelProvider | null
   about: Lead | null
+  onBack: () => void
   onForget: (lead: Lead) => void
   onEnded: (failure: FailureCode | null) => void
   onRefused?: () => void
@@ -85,7 +90,6 @@ export function QuestionPanel({
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
-  const headingId = useId()
   const aboutId = useId()
   // The newest question asked here, by when it was asked, and the job it was about.
   const asked = useRef<{ at: string; about: Lead | null } | null>(null)
@@ -229,8 +233,8 @@ export function QuestionPanel({
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>Ask about your leads</h2>
+    <section aria-labelledby={PAGE_PARTS.question.id}>
+      <PartHeading part={PAGE_PARTS.question} />
       <p role="status">{statusLine}</p>
       <p>
         Ask which of your leads to apply to first, what a job asks for, or how it
@@ -245,6 +249,9 @@ export function QuestionPanel({
       {about !== null && (
         <p>
           <span id={aboutId}>About {spokenPosting(about)}</span>{' '}
+          <button type="button" onClick={onBack}>
+            Back to this job
+          </button>{' '}
           <button
             type="button"
             onClick={() => {

@@ -17,6 +17,8 @@ import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../a
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
 import { whenVisible } from './whenVisible.ts'
 
@@ -103,7 +105,6 @@ export function ModelKeyPanel({
   onProvider?: (provider: ModelProvider | null) => void
 }) {
   const { getToken } = useAuth()
-  const headingId = useId()
   const replacesId = useId()
   const [saved, setSaved] = useState<Saved>('loading')
   // Null until it is read, and then never again: the form needs it.
@@ -366,8 +367,8 @@ export function ModelKeyPanel({
   const choice = offered === null ? null : providerOf(offered, chosen)
 
   return (
-    <section ref={section} aria-labelledby={headingId}>
-      <h2 id={headingId}>Model key</h2>
+    <section ref={section} aria-labelledby={PAGE_PARTS.key.id}>
+      <PartHeading part={PAGE_PARTS.key} />
       {saved === 'loading' && <p>{LOADING}</p>}
       {saved === 'none' && !unsettled && <p>No key saved</p>}
       {typeof saved === 'object' && owner !== null && (

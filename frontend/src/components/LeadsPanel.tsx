@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FailureCode } from '../api/interview.ts'
 import {
@@ -16,6 +16,8 @@ import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
 import { LeadWritings } from './LeadWritings.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
@@ -202,7 +204,6 @@ export function LeadsPanel({
     typing,
     onWritingRefused,
   )
-  const headingId = useId()
 
   function forgetSaid(): void {
     setStatus('')
@@ -360,10 +361,8 @@ export function LeadsPanel({
   const lookedFor = shown === null ? '' : searchedFor(shown.query)
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        Your leads
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.leads.id}>
+      <PartHeading part={PAGE_PARTS.leads} ref={heading} />
       <p role="status">{joined(said, reading === null && writings.said)}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
       {(failure?.of === 'list' || reading === 'retry') && (

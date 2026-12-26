@@ -16,6 +16,8 @@ import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
 import { failureSentence } from './interviewFailures.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
@@ -146,7 +148,6 @@ export function InterviewPanel({
   const [replied, setReplied] = useState(false)
   // Whether the delete is asking to be confirmed.
   const [confirming, setConfirming] = useState(false)
-  const headingId = useId()
   const questionId = useId()
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -581,10 +582,8 @@ export function InterviewPanel({
   const boxShown = status === 'waiting' || (status === 'running' && boxKept)
 
   return (
-    <section ref={section} aria-labelledby={headingId} className="interview">
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        Interview
-      </h2>
+    <section ref={section} aria-labelledby={PAGE_PARTS.interview.id} className="interview">
+      <PartHeading part={PAGE_PARTS.interview} ref={heading} />
       <p role="status">{statusLine}</p>
       {interview?.status === 'not-started' &&
         (interview.missing.length === 0 ? (

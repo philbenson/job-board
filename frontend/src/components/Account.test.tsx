@@ -319,6 +319,29 @@ describe('Account', () => {
     ])
   })
 
+  it('has a link to the heading of every part, which can take focus, and from the end of each from the leads on a way back to the links', () => {
+    clerk.signedIn = true
+    render(<Account />)
+    const parts = screen.getByRole('navigation', { name: 'On this page' })
+    const target = (link: HTMLElement) =>
+      document.getElementById((link.getAttribute('href') ?? '').replace(/^#/, ''))
+
+    const links = within(parts).getAllByRole('link')
+    expect(links.map((link) => link.textContent).toSorted()).toEqual(headings().toSorted())
+    for (const link of links) {
+      expect(target(link)?.tagName).toBe('H2')
+      expect(target(link)).toHaveTextContent(link.textContent ?? '')
+      expect(target(link)).toHaveAttribute('tabindex', '-1')
+    }
+
+    const back = screen.getAllByRole('link', { name: 'Back to the top' })
+    expect(back).toHaveLength(6)
+    for (const link of back) {
+      expect(target(link)).toBe(parts)
+    }
+    expect(parts).toHaveAttribute('tabindex', '-1')
+  })
+
   it('names the provider of the saved key wherever it says what is sent and who is paid', async () => {
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')
@@ -1046,6 +1069,28 @@ describe('Account', () => {
     await user.click(screen.getByRole('button', { name: 'Take this job off' }))
     expect(box).toHaveFocus()
     expect(box).toHaveAccessibleDescription(/^0 of 500/)
+  })
+
+  it('goes back to the job it was asked about, or to the leads once that has left the page', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    stubFullPage()
+    render(<Account />)
+    const applied = within(screen.getByRole('region', { name: 'Jobs you applied to' }))
+    const back = () => screen.getByRole('button', { name: 'Back to this job' })
+    const ofJob = await applied.findByRole('button', {
+      name: /^Ask about this job: Harbour Engineer,/,
+    })
+
+    // Safari gives no focus to a button that is pressed.
+    fireEvent.click(ofJob)
+    await user.click(back())
+    expect(ofJob).toHaveFocus()
+
+    ofJob.remove()
+    await user.click(back())
+    expect(screen.getByRole('heading', { level: 2, name: 'Your leads' })).toHaveFocus()
   })
 
   it('reads the leads again once the weights are saved, and shows them in their new order', async () => {

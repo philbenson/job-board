@@ -1,11 +1,13 @@
 import { useAuth } from '@clerk/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { deleteMyData } from '../api/myData.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import type { NoAnswer } from '../api/request.ts'
 import { Confirm } from './Confirm.tsx'
 import { Outside } from './Outside.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 
 // What is typed into another panel and not saved is known to that panel alone,
 // so the question warns of it always.
@@ -57,7 +59,6 @@ export function DeleteMyDataPanel({
   onDeleted: () => void
 }) {
   const { getToken } = useAuth()
-  const headingId = useId()
   const [shown, setShown] = useState<Shown>({ kind: 'closed' })
   const askButton = useRef<HTMLButtonElement>(null)
   const request = useRef<AbortController>(null)
@@ -105,8 +106,8 @@ export function DeleteMyDataPanel({
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>Delete my data</h2>
+    <section aria-labelledby={PAGE_PARTS.deletion.id}>
+      <PartHeading part={PAGE_PARTS.deletion} />
       <p>This deletes everything the service keeps of you:</p>
       <ul>
         <li>your profile, and the interview that filled it</li>

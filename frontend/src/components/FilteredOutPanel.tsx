@@ -1,6 +1,7 @@
-import { useId } from 'react'
 import { DroppedPostings } from './DroppedPostings.tsx'
 import { FilterWords } from './FilterWords.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 
 /**
  * What the title checks keep from being rated for the signed-in person: the words
@@ -8,10 +9,9 @@ import { FilterWords } from './FilterWords.tsx'
  * below theirs or by a language they lack. Each part reads and fails on its own.
  */
 export function FilteredOutPanel() {
-  const headingId = useId()
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>Filtered out</h2>
+    <section aria-labelledby={PAGE_PARTS.filteredOut.id}>
+      <PartHeading part={PAGE_PARTS.filteredOut} />
       <p>
         A posting is dropped by its title, before your model key is spent on it, when the title
         holds one of your words, names a level below the ones you want, or names programming

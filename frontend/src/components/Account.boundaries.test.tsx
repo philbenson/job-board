@@ -101,6 +101,9 @@ describe('a panel that throws as it is drawn', () => {
       expect(within(screen.getByRole('region', { name })).getByRole('alert')).toHaveTextContent(
         STOPPED,
       )
+      const heading = screen.getByRole('heading', { level: 2, name })
+      expect(heading).toHaveAttribute('tabindex', '-1')
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', `#${heading.id}`)
     }
     expect(screen.getByRole('button', { name: 'Open user menu' })).toBeInTheDocument()
   })

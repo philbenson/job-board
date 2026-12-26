@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchLeadWeights,
   type LeadWeightsBody,
@@ -11,6 +11,8 @@ import {
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
 import { SaidLine } from './SaidLine.tsx'
@@ -84,7 +86,6 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const [problem, setProblem] = useSaid()
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
-  const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   // Aborted when the panel goes, so a save's answer reaches nothing that has gone.
@@ -216,10 +217,8 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        How your leads are ranked
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.weights.id}>
+      <PartHeading part={PAGE_PARTS.weights} ref={heading} />
       {typed !== null && defaults !== null && (
         <form
           onSubmit={(event) => {

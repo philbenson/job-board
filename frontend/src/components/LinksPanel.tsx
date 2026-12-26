@@ -17,6 +17,8 @@ import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../a
 import { dateText } from './dateText.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { scoreFacts } from './scoreText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
@@ -96,7 +98,6 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   // is listed: a removal that neither an answer nor a read told of may have
   // been made, and a later list shows it.
   const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
-  const headingId = useId()
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const addressInput = useRef<HTMLInputElement>(null)
@@ -233,10 +234,8 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        Add a job by its link
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.links.id}>
+      <PartHeading part={PAGE_PARTS.links} ref={heading} />
       <p>
         Paste the whole address of a job on Greenhouse, Lever or Ashby, which
         starts with https://. Boards are read once a day, so a job you add
