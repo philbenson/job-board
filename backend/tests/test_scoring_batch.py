@@ -65,6 +65,7 @@ from job_board.scoring.batch import (
 from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.selection import ChosenPosting
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
@@ -1241,6 +1242,32 @@ async def test_two_postings_that_never_get_a_rating_keep_no_other_waiting(
     await a_day_later(engine)
     await run(engine, person, fake)
     assert [waits for _, _, waits in await unrated_of(engine, person)] == [True, True]
+
+
+@pytest.mark.parametrize("fails", ["its text", "its request"])
+async def test_a_posting_that_fails_in_an_unforeseen_way_keeps_no_other_waiting(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    person = await add_person(engine)
+    bad = await add_posting(engine, company="First Bad")
+    await add_postings(engine, 3)
+    fake = ByCompany() if fails == "its text" else ByCompany(**{"First Bad": RuntimeError("no")})
+    text_of = batch.text_to_rate
+
+    def text_to_rate(posting: ChosenPosting) -> str:
+        if posting.id == bad:
+            raise RuntimeError("no")
+        return text_of(posting)
+
+    if fails == "its text":
+        monkeypatch.setattr(batch, "text_to_rate", text_to_rate)
+
+    first = await run(engine, person, fake)
+    assert (first.end, first.reason) == ("stopped", "unexpected: RuntimeError")
+    assert fake.calls == (0 if fails == "its text" else 1)
+    assert await unrated_of(engine, person) == [(bad, "unexpected: RuntimeError", True)]
+    second = await run(engine, person, fake)
+    assert (second.end, second.rated) == ("finished", 3)
 
 
 @pytest.mark.parametrize(

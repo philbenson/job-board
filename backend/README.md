@@ -99,7 +99,7 @@ One posting's failure does not always stop a batch:
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 - **A reply holds no rating**, one that was cut off included. The batch goes on, and that posting is not asked about again. If none of its first five replies holds one, the batch stops, since the fault is then with more than one posting. [When no reply holds a rating](../infra/README.md#when-no-reply-holds-a-rating) says what to do.
 
-Each posting that was refused, or whose request got no answer, waits a day before it is asked about again. So does the one that a batch stopped on. Otherwise two postings that a provider never takes would stop every later batch before it reached the others.
+Each posting that was refused, or whose request got no answer, waits a day before it is asked about again. So does the one that a batch stopped on, one that failed in a way nobody foresaw included. Otherwise two postings that a provider never takes would stop every later batch before it reached the others.
 
 ## Deleting a person's data by hand
 

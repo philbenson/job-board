@@ -604,7 +604,8 @@ class UnratedRequest(Base):
     """A request for a person's rating of a posting that brought none but may be billed, and why.
 
     ``posting_waits`` says that the fault may be the posting's own, so that it is
-    not asked about again for a day. The reasons are the words of the batch's log.
+    not asked about again for a day. One whose text could not be made for a request
+    waits by such a row too. The reasons are the words of the batch's log.
 
     A request whose rating or unreadable reply is in ``scores`` has no row here, since
     both are counted, unless the connection was lost as the rating was written. One

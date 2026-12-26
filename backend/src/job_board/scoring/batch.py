@@ -47,7 +47,10 @@ Invariants:
   passed over: it would meet every posting.
 - Each posting that was refused or got no answer waits a day, the one that the
   batch stopped on too. Asked about again at once, two of them would stop every
-  later batch before it reached the others.
+  later batch before it reached the others. So does one at which the batch failed
+  in a way nobody foresaw, since the fault may be in what the posting holds. Where
+  its text could not be made, no request was sent, and it still counts as one of
+  the day's.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -448,8 +451,8 @@ async def _rate_each(
             raise _Stopped(None, end="out of time")
         if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")
-        text = text_to_rate(posting)
         try:
+            text = text_to_rate(posting)
             async with counted(sessionmaker, person_id, "scoring", provider):
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
@@ -470,7 +473,7 @@ async def _rate_each(
             continue
         except Exception as error:
             kind = f"unexpected: {type(error).__name__}"
-            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=False)
+            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=True)
             raise
         tally.answered_since, tally.refused_last = True, False
         if rating == "cut-off":
