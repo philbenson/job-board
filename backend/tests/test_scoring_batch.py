@@ -617,10 +617,10 @@ async def test_a_request_that_brought_no_rating_counts_toward_the_daily_limit(
     [
         (status_error(429), "rate-limited"),
         (status_error(404), "model-not-found"),
-        (status_error(422), "refused-422"),
+        (status_error(409), "refused-409"),
         (blocked_error(403), "blocked-403"),
     ],
-    ids=["rate-limited", "model-not-found", "422", "blocked"],
+    ids=["rate-limited", "model-not-found", "409", "blocked"],
 )
 async def test_a_day_of_refusals_before_any_answer_takes_nothing_from_the_daily_limit(
     engine: AsyncEngine, refusal: Exception, reason: str
@@ -1185,7 +1185,7 @@ async def test_stops_and_leaves_the_posting_for_the_next_run_when_the_request_fa
     assert await scores_of(engine, person) == [(first, "scored", 4), (second, "scored", 4)]
 
 
-@pytest.mark.parametrize("status", [400, 413])
+@pytest.mark.parametrize("status", [400, 413, 422])
 async def test_passes_over_one_posting_the_service_refuses_and_rates_the_rest(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture, status: int
 ) -> None:
@@ -1828,12 +1828,13 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
         (error(404, "not_found_error"), "stopped", "model-not-found", None),
         (error(400, "invalid_request_error"), "finished", None, None),
         (error(413, "request_too_large"), "finished", None, None),
+        (error(422, "invalid_request_error"), "finished", None, None),
         (error(402, "billing_error"), "stopped", "no-credit", "no-credit"),
         (error(429, "rate_limit_error"), "stopped", "rate-limited", None),
         (error(500, "api_error"), "stopped", "server-error", None),
         (error(529, "overloaded_error"), "stopped", "server-error", None),
     ],
-    ids=["unreadable", "401", "403", "404", "400", "413", "402", "429", "500", "529"],
+    ids=["unreadable", "401", "403", "404", "400", "413", "422", "402", "429", "500", "529"],
 )
 async def test_handles_each_answer_from_the_real_client(
     engine: AsyncEngine, reply: Reply, end: str, reason: str | None, failure: str | None
@@ -1846,7 +1847,7 @@ async def test_handles_each_answer_from_the_real_client(
     assert (result.end, result.reason) == (end, reason)
     assert len(server.received) == 1  # never retried
     expected = [(posting, "unreadable", None)] if end == "finished" and not result.refused else []
-    assert result.refused == (reply.status in (400, 413))
+    assert result.refused == (reply.status in (400, 413, 422))
     assert await scores_of(engine, person) == expected
     assert (await failure_of(engine, person))[0] == failure
 

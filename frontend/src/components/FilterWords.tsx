@@ -286,10 +286,11 @@ export function FilterWords() {
           <p>
             Each is matched as whole words against the part of a title that names the role, and
             against a level or a kind of contract that stands alone before it, as in “Senior -
-            Nurse”. A team or a place named after the role drops nothing, nor does one named before
-            it, unless the search does not know the role: “Sales - Barista” is read as “Sales”. A
-            plural and a common short form count as the word itself, so “senior” drops “Sr.” too. A
-            posting for one of your target or nearby titles is never dropped by these words.
+            Nurse” but not in “6 Month Contract - Nurse”. A team or a place named after the role
+            drops nothing, nor does one named before it, unless the search does not know the role:
+            “Sales - Barista” is read as “Sales”. A plural and a common short form count as the word
+            itself, so “senior” drops “Sr.” too. A posting for one of your target or nearby titles
+            is never dropped by these words.
           </p>
           <UnaddedContext value={unadded}>
             <TextListEditor

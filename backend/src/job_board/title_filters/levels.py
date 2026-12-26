@@ -10,7 +10,7 @@ Both lists leave out words that as often name something else: "co-op" a shop,
 
 import re
 from collections.abc import Iterator
-from itertools import dropwhile
+from itertools import dropwhile, takewhile
 
 from job_board.searches.role_names import role_of
 from job_board.titles import contains, parts, role_part, shown, words
@@ -41,14 +41,21 @@ JUNIOR = _phrases(
 # an intern's own job.
 _RUNS_IT = frozenset(
     {
-        *("coordinator", "manager", "director", "lead", "specialist"),
+        *("coordinator", "manager", "mgr", "director", "head", "lead", "specialist"),
         *("administrator", "advisor", "recruiter", "officer"),
     }
+)
+# Right after the name, "head" as often begins something else: "Internship - Head
+# Office", "Apprenticeship - Head Chef".
+_RUNS_IT_AFTER_ITS_NAME = _RUNS_IT - {"head"}
+_PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
+_ONLY_A_PROGRAMME = frozenset(
+    {*_PLURAL_PROGRAMMES, *((*phrase, word) for phrase in TRAINING for word in _PROGRAMME)}
 )
 # "Recruiter, Interns" and "Recruiting Manager, Interns" hire them.
 _RECRUITING = "recruiting"
 _RECRUITER = frozenset({"recruiter", "recruiters", _RECRUITING})
-_PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
+_RECRUITED = frozenset({"and", "or", *(word for phrase in TRAINING + JUNIOR for word in phrase)})
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
 
@@ -80,34 +87,42 @@ def training_in(title: str, title_words: Phrase) -> str | None:
     for phrase in TRAINING:
         if not contains(title_words, phrase) or _is_who_it_hires(title, phrase):
             continue
-        up_to_the_role = _words_before_what_it_runs(title)
+        run = _where_it_runs_one(title)
         for end in _ends(title_words, phrase):
             after = title_words[end : end + 2]
             a_programme = bool(after) and after[0] in _PROGRAMME
-            if end > up_to_the_role and (a_programme or phrase in _PLURAL_PROGRAMMES):
+            if end in run and (a_programme or phrase in _PLURAL_PROGRAMMES):
                 continue
             runs = after[1:] if a_programme else after[:1]
-            if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
+            if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT_AFTER_ITS_NAME):
                 return " ".join(phrase)
     return None
 
 
-def _words_before_what_it_runs(title: str) -> int:
-    """How many words of the title come before any programme that the job would run.
+def _where_it_runs_one(title: str) -> frozenset[int]:
+    """After how many of the title's words a programme named there is one the job runs.
 
-    Those up to the end of its role, in "Remote - Program Manager, Internships",
-    and all of them where the role runs none: "Program Intern, Internship
-    Program". One internship is still the job's own level, whatever the role:
-    "Marketing Manager, Internship".
+    In its role or after it, in "Head of Internships" and "Remote - Program Manager,
+    Internships". Before it only in a part that names nothing else, and only if the role
+    names a programme too: "Internship Programs - Program Manager", since "Internship
+    Program - Product Manager" is as often the trainee's own job. Nowhere if the role
+    runs none: "Program Intern, Internship Program", "Manager Trainee Program". One
+    internship is still the job's own level, whatever the role: "Marketing Manager,
+    Internship".
     """
     role = words(role_of(title))
+    without_what_it_is_of = tuple(takewhile("of".__ne__, role))
+    if _RUNS_IT.isdisjoint(role) or names_a_level(without_what_it_is_of, TRAINING):
+        return frozenset()
+    before: set[int] = set()
     read = 0
-    if not (_RUNS_IT.isdisjoint(role) or names_a_level(role, TRAINING)):
-        for said in map(words, parts(title)):
-            read += len(said)
-            if said == role:
-                return read
-    return len(words(title))
+    for said in map(words, parts(title)):
+        if said == role:
+            return frozenset({*before, *range(read + 1, len(words(title)) + 1)})
+        if said in _ONLY_A_PROGRAMME and not _PROGRAMME.isdisjoint(role):
+            before.update(range(read + 1, read + len(said) + 1))
+        read += len(said)
+    return frozenset()
 
 
 def junior_in(title: str, title_words: Phrase) -> str | None:
@@ -150,15 +165,26 @@ def _is_who_it_hires(title: str, level: Phrase) -> bool:
 
     "Recruiter (Interns)" and "Recruiter, Entry Level Hiring". Alone and of one
     person it is the recruiter's own: "Recruiter (Internship)". Any role hires
-    whom it is said to recruit: "Senior Manager, New Grad Recruiting".
+    whom it is said to recruit: "Senior Manager, New Grad Recruiting". Within the
+    role that is read of training alone, and of a role that could run it: "Intern
+    Recruiting Coordinator", where "Junior Recruiting Coordinator" is a junior one.
     """
     role = words(role_of(title))
     if contains(role, level):
-        return False
+        recruits = contains(_whom_it_recruits(role), level) and not _RUNS_IT.isdisjoint(role)
+        return recruits and level in TRAINING
     if _RECRUITER.isdisjoint(role):
         # In one part: "Engineer (New Grad) - Recruiting Platform" hires nobody.
-        return any(contains(words(part), (*level, _RECRUITING)) for part in parts(title))
+        return any(contains(_whom_it_recruits(words(part)), level) for part in parts(title))
     return level[-1].endswith("s") or not _stands_alone(title, level)
+
+
+def _whom_it_recruits(said: Phrase) -> Phrase:
+    """The levels right before "recruiting" in a part: "Intern and New Grad Recruiting"."""
+    if _RECRUITING not in said:
+        return ()
+    before = said[: said.index(_RECRUITING)]
+    return tuple(takewhile(_RECRUITED.__contains__, before[::-1]))[::-1]
 
 
 def _ends_a_name(title: str) -> bool:
