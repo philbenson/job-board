@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import type { Standing } from '../api/writings.ts'
 import { Confirm } from './Confirm.tsx'
+import { copyText } from './copyText.ts'
 import { focusHere } from './focusHere.ts'
 import { isSentOnYourKey } from './providerWords.ts'
 import { spokenPosting } from './spokenPosting.ts'
@@ -174,14 +175,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
     // Taken back first: a line that says again what it says already is not heard.
     setCopied(null)
     const text = asText(from, name)
-    let done = true
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      // A browser may refuse it, or offer no clipboard to a page with no certificate.
-      done = false
-    }
-    setCopied({ id: from.id, text, done })
+    setCopied({ id: from.id, text, done: await copyText(text) })
   }
 
   function keep(): void {

@@ -64,7 +64,7 @@ export function LeadResume({
     flushSync(() => {
       resumes.unsay(id)
       const text = resumeAsText(from)
-      resumes.type(id, { text, from: { id: from.id, edits: from.edits, text } })
+      resumes.type(id, { job: spokenPosting(lead), text, from: { id: from.id, edits: from.edits, text } })
     })
     box.current?.focus()
   }
@@ -81,13 +81,33 @@ export function LeadResume({
     }
   }
 
-  async function save(shown: WrittenResume | null, text: string | null): Promise<void> {
-    if (shown !== null && (await resumes.save(id, shown, text))) {
+  function letGo(text: string): void {
+    moveOn(() => {
+      resumes.unsay(id)
+      resumes.letGo(id, text)
+    })
+  }
+
+  async function goBack(shown: WrittenResume): Promise<void> {
+    if (await resumes.save(id, shown, null)) {
       moveOn(() => {
         setAsksToGoBack(false)
-        if (text !== null) {
-          resumes.letGo(id, text)
-        }
+      })
+    }
+  }
+
+  /**
+   * Saves what they typed in the place of the one shown. That very text again is
+   * no change of theirs, and what the model wrote is not their own text.
+   */
+  async function save(shown: WrittenResume, text: string): Promise<void> {
+    // The service keeps no space around a text.
+    const kept = text.trim()
+    if (kept === resumeAsText(shown)) {
+      letGo(text)
+    } else if (await resumes.save(id, shown, kept === shown.text ? null : text)) {
+      moveOn(() => {
+        resumes.letGo(id, text)
       })
     }
   }
@@ -113,13 +133,12 @@ export function LeadResume({
           resumes.type(id, { ...typed, text })
         }}
         onSave={() => {
-          void save(written, typed.text)
+          if (written !== null) {
+            void save(written, typed.text)
+          }
         }}
         onStop={() => {
-          moveOn(() => {
-            resumes.unsay(id)
-            resumes.letGo(id, typed.text)
-          })
+          letGo(typed.text)
         }}
       />
     )
@@ -132,7 +151,7 @@ export function LeadResume({
         held={held}
         problem={one.problem}
         onYes={() => {
-          void save(written, null)
+          void goBack(written)
         }}
         onKeep={() => {
           flushSync(() => {

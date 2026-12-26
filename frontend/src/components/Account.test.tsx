@@ -1039,6 +1039,47 @@ describe('Account', () => {
     const applied = await open('Jobs you applied to')
 
     expect(applied.getByRole('textbox', { name: /tailored/i })).toHaveValue('Typed among the leads')
+    expect(screen.queryByText(/^What you typed over/)).not.toBeInTheDocument()
+  })
+
+  it('shows what is typed over a tailored resume among the leads only once no list has its job', async () => {
+    vi.useFakeTimers()
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    let leads = [lead(7, 'Tide Clerk')]
+    let marks = [markWith({ posting_id: 7 })]
+    stubPage('working-key', {
+      'POST /api/leads/search': () => json(200, { leads, total: leads.length }),
+      'GET /api/marks?kind=applied&offset=0': () =>
+        marksAnswer(200, { marks, total: marks.length }),
+      'GET /api/leads/7/resume': () =>
+        resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith() })),
+    })
+    render(<Account />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const readAgain = async () => {
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await act(() => vi.advanceTimersByTimeAsync(0))
+    }
+    const jobs = within(screen.getByRole('region', { name: 'Your leads' }))
+    fireEvent.click(jobs.getByRole('button', { name: /^Tailor my resume for/ }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    fireEvent.click(jobs.getByRole('button', { name: /^Change the text/ }))
+    fireEvent.change(jobs.getByRole('textbox', { name: /tailored/i }), {
+      target: { value: 'Typed among the leads' },
+    })
+
+    leads = []
+    await readAgain()
+    expect(jobs.queryByRole('button', { name: /^Tailor my resume for/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^What you typed over/)).not.toBeInTheDocument()
+
+    marks = []
+    await readAgain()
+    expect(jobs.getByText(/^What you typed over the tailored resume for Tide Clerk/)).toBeVisible()
+    expect(jobs.getByText('Typed among the leads')).toBeInTheDocument()
   })
 
   it('moves to the box to ask about a lead, or a job applied to, and names the job there', async () => {

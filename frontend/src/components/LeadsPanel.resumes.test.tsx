@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListedLead } from '../api/leads.ts'
 import { briefAnswer, briefOfJobWith, writtenBriefWith } from '../test/briefAnswers.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { marksAnswer, markWith } from '../test/markAnswers.ts'
 import {
@@ -118,6 +119,61 @@ describe('the tailored resumes in the list of leads', () => {
     expect(lead.getByText('Your brief is written, below.')).toBeVisible()
     expect(lead.getByText('Your tailored resume is written, below.')).toBeVisible()
     expect(onWritingEnded).toHaveBeenCalledTimes(2)
+  })
+
+  describe('when a job leaves the list with words typed over its resume', () => {
+    const KEPT = `What you typed over the tailored resume for ${OF_TIDE} is not saved. Its job is not among the leads and applications this page shows now, so it is kept here.`
+
+    async function leave() {
+      const { readAgain } = await mount([TIDE])
+      await press(`Show the tailored resume for ${OF_TIDE}`)
+      await press(/^Close the tailored resume/)
+      await press(/^Tailor my resume/)
+      await press(/^Change the text/)
+      fireEvent.change(screen.getByRole('textbox', { name: /tailored/ }), {
+        target: { value: 'Typed by hand' },
+      })
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      await press(`I applied to ${OF_TIDE}`)
+      await readAgain()
+      expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    }
+
+    it('keeps them on the page, to read, to copy or to let go', async () => {
+      const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
+      vi.stubGlobal('navigator', { clipboard: { writeText } })
+      await leave()
+
+      expect(screen.getByText(KEPT)).toBeVisible()
+      expect(asksBeforeLeaving()).toBe(true)
+      fireEvent.click(screen.getByText('What you typed'))
+      expect(screen.getByText('Typed by hand')).toBeVisible()
+      await press(/^Copy as text/)
+      expect(writeText).toHaveBeenCalledWith('Typed by hand')
+      expect(screen.getByText('Copied.')).toBeVisible()
+
+      button(/^Let it go/).focus()
+      await press(/^Let it go/)
+      expect(button(/^Keep it/)).toHaveFocus()
+      await press(/^Keep it/)
+      expect(button(/^Let it go/)).toHaveFocus()
+      await press(/^Let it go/)
+      await press(/^Lose what I typed/)
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Your leads' })).toHaveFocus()
+      expect(asksBeforeLeaving()).toBe(false)
+    })
+
+    it('says so when the browser will not copy them', async () => {
+      vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('no')) } })
+      await leave()
+
+      await press(/^Copy as text/)
+
+      expect(
+        screen.getByText('Could not copy it. Open “What you typed”, select the text and copy that.'),
+      ).toBeVisible()
+    })
   })
 
   it('keeps one being written below its lead once that is marked, and says by its name that it is done', async () => {

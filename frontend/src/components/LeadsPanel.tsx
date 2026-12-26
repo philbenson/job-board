@@ -21,6 +21,7 @@ import { PartHeading } from './PartHeading.tsx'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
+import { TypedAdrift } from './TypedAdrift.tsx'
 import { useLeadWritings } from './useLeadWritings.ts'
 import {
   countText,
@@ -411,6 +412,16 @@ export function LeadsPanel({
       <PartHeading part={PAGE_PARTS.leads} ref={heading} />
       <p role="status">{joined(said, reading === null && writings.said)}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
+      {writings.resumes.adrift.map(([id, typed]) => (
+        <TypedAdrift
+          key={id}
+          typed={typed}
+          onLetGo={() => {
+            writings.resumes.letGo(id, typed.text)
+            heading.current?.focus()
+          }}
+        />
+      ))}
       {(failure?.of === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>

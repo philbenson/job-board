@@ -3,8 +3,7 @@ import { flushSync } from 'react-dom'
 import { MAX_RESUME_TEXT_LENGTH } from '../api/resumeText.ts'
 import type { WrittenResume } from '../api/tailoredResumes.ts'
 import { Confirm } from './Confirm.tsx'
-import { resumeAsText } from './tailoredText.ts'
-import type { Typed } from './useResumes.ts'
+import { type Typed, wouldBeLost } from './useResumes.ts'
 import { WritingBox } from './WritingBox.tsx'
 
 /**
@@ -46,10 +45,10 @@ export function ResumeEdit({
     if (held) {
       return
     }
-    if (shown !== null && typed.text === resumeAsText(shown)) {
-      onStop()
-    } else {
+    if (wouldBeLost(typed)) {
       setAsking(true)
+    } else {
+      onStop()
     }
   }
 

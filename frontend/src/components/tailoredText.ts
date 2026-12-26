@@ -1,21 +1,24 @@
 import type { WrittenResume } from '../api/tailoredResumes.ts'
 import { dayOfMoment } from './day.ts'
 
+const READ_EACH_LINE =
+  'Read each line against your own before you send it. Look for a degree, a job title or an employer you never had.'
+
 /** What the check of a tailored resume looked for, and what it cannot see. */
-export const WHAT_WAS_CHECKED =
-  'Read each line against your own before you send it. Look for a degree, a job title or an employer you never had. Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from, and for a “no” or a “helped” that it leaves out. The check compares words and not meanings, so a line can still say you have a degree you only began, claim more than you did, join two true things into a false one, or leave out something that matters.'
+export const WHAT_WAS_CHECKED = `${READ_EACH_LINE} Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from, and for a “no” or a “helped” that it leaves out. The check compares words and not meanings, so a line can still say you have a degree you only began, claim more than you did, join two true things into a false one, or leave out something that matters.`
 
 /**
  * Whose text a tailored resume is, before anything else is said of it, and what
  * it was made from and when; and that this is another text by now, if it is.
+ * What to look for is said of their own text here, since the lines that say it of
+ * what was written are closed then, and lines of the model's may stand in theirs.
  */
 export function writtenFromResume({ resume_read_at, changed, edited }: WrittenResume): string {
   const from = `the text of your resume as it was on ${dayOfMoment(resume_read_at)}`
   if (edited !== null) {
     const theirs = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from ${from}.`
-    return changed
-      ? `${theirs} The text of your resume has been changed or removed since then.`
-      : theirs
+    const since = changed ? ' The text of your resume has been changed or removed since then.' : ''
+    return `${theirs}${since} ${READ_EACH_LINE}`
   }
   const written = `Written by a model from ${from}, and it may be wrong.`
   return changed

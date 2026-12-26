@@ -402,7 +402,11 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     left,
     provider,
     said: byName(({ said }) => (said === null ? '' : saidElsewhere(said, kind.noun))),
-    problem: byName(({ of, problem }) => problem || whyNotWritten(of, kind.noun, provider)),
+    // Of what a change came to, that is all: why the last one was not written is older news.
+    problem: byName(
+      ({ of, said, problem }) =>
+        problem || (said === null ? whyNotWritten(of, kind.noun, provider) : ''),
+    ),
     open,
     close,
     write,

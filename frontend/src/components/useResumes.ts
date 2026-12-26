@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import {
   type ResumeOfJob,
   type WrittenResume,
@@ -15,9 +15,19 @@ import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
 /**
  * What a person has typed in the place of a resume and not saved, and which one
- * they began from, with its text as it was put in the box.
+ * they began from, with its text as it was put in the box. `job` is the resume's
+ * job by name, for when no list shows it any more.
  */
-export type Typed = { text: string; from: { id: number; edits: number; text: string } }
+export type Typed = {
+  job: string
+  text: string
+  from: { id: number; edits: number; text: string }
+}
+
+/** Whether letting go of it would lose something they typed. */
+export function wouldBeLost({ text, from }: Typed): boolean {
+  return text !== from.text
+}
 
 /** What they typed so, by the posting of its job. */
 export type Typing = {
@@ -25,6 +35,10 @@ export type Typing = {
   type: (id: number, now: Typed) => void
   /** Forgets what they typed for a job, unless they have typed on since it was this. */
   letGo: (id: number, text: string) => void
+  /** Hears which jobs a list shows, by the list's own name, as it shows others. */
+  lists: (list: string, ids: number[]) => void
+  /** What they would lose of jobs that no list shows, so that no box holds it. */
+  adrift: [id: number, typed: Typed][]
 }
 
 export type Resumes = Writings<ResumeOfJob, WrittenResume> &
@@ -48,7 +62,9 @@ const RESUME: Kind<ResumeOfJob, WrittenResume> = {
 /**
  * What a person types over their tailored resumes, for more than one list to
  * share. It is nowhere but on this page, so while there is any the browser asks
- * before the page is left, closed or loaded again.
+ * before the page is left, closed or loaded again. A list read again may no longer
+ * have the job, as when its posting closes: `adrift` holds what was typed for such
+ * a one, for a panel to show, since the browser would ask about it all the same.
  */
 export function useTyping(): Typing {
   const [typed, setTyped] = useState<ReadonlyMap<number, Typed>>(new Map())
@@ -60,8 +76,14 @@ export function useTyping(): Typing {
       before.get(id)?.text === text ? new Map([...before].filter(([one]) => one !== id)) : before,
     )
   }, [])
-  useAskBeforeLeaving([...typed.values()].some(({ text, from }) => text !== from.text))
-  return { typed, type, letGo }
+  const [listed, setListed] = useState<ReadonlyMap<string, number[]>>(new Map())
+  const lists = useCallback((list: string, ids: number[]) => {
+    setListed((before) => new Map(before).set(list, ids))
+  }, [])
+  const unsaved = [...typed].filter(([, one]) => wouldBeLost(one))
+  useAskBeforeLeaving(unsaved.length > 0)
+  const shown = new Set([...listed.values()].flat())
+  return { typed, type, letGo, lists, adrift: unsaved.filter(([id]) => !shown.has(id)) }
 }
 
 /**
@@ -80,6 +102,17 @@ export function useResumes(
 ): Resumes {
   const resumes = useWritings(RESUME, listed, provider, onEnded, onRefused)
   const own = useTyping()
+  const typed = typing ?? own
+  const { lists } = typed
+  const list = useId()
+  // The numbers as one string, since the list of them is another on every draw.
+  const ids = listed.join()
+  useEffect(() => {
+    lists(list, ids === '' ? [] : ids.split(',').map(Number))
+    return () => {
+      lists(list, [])
+    }
+  }, [lists, list, ids])
 
   function save(id: number, shown: WrittenResume, text: string | null): Promise<boolean> {
     return resumes.change(
@@ -90,6 +123,8 @@ export function useResumes(
         wasMade: ({ resume }) =>
           resume !== null &&
           resume.id === shown.id &&
+          // Every save that was made counts, and the comparison below passes over layout.
+          resume.edits !== shown.edits &&
           isSameText(resume.edited, text),
         mayBeMadeBefore: true,
         notMade: 'Could not save that. Try again.',
@@ -99,7 +134,7 @@ export function useResumes(
     )
   }
 
-  return { ...resumes, ...(typing ?? own), save }
+  return { ...resumes, ...typed, save }
 }
 
 /** Whether the service kept this text: it tidies the ends of lines, and the empty ones. */
