@@ -164,6 +164,15 @@ function later(): { reply: Reply; give: (response: Response) => void } {
   return { reply, give: (response) => give(response) }
 }
 
+// The page shown again after another tab, once what it reads then has come.
+async function comesBack(): Promise<void> {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
 // The steps to a key, folded or not, and the line that folds them.
 function guide(): HTMLElement {
   const found = guideLine().closest('details')
@@ -803,6 +812,77 @@ describe('ModelKeyPanel', () => {
     expect(await screen.findByText(detail)).toBeInTheDocument()
     expect(screen.getByRole('status').textContent).toBe('')
     expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+  })
+
+  describe('when the service refuses to remove the key', () => {
+    const ANOTHER_SAVED =
+      'Another key has been saved since. Look at which one is saved now before you remove it.'
+    const USED_NO_MORE = { ...SAVED, usable: false } satisfies SavedModelKeyBody
+    const USED_NO_MORE_LINE =
+      'Your saved key ending in abcd can no longer be used. Enter it again.'
+
+    /** The panel after a refused Remove, whose readings answer as `reads` say, the first shown. */
+    async function refused(line: string, ...reads: Reply[]) {
+      const keyRoute = service({
+        get: inTurn(...reads),
+        delete: () => answer(409, { detail: ANOTHER_SAVED } satisfies RemovalRefusedBody),
+      })
+      render(<ModelKeyPanel />)
+      await screen.findByText(line)
+      await userEvent.setup().click(button('Remove key'))
+      await waitFor(() => {
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      return keyRoute
+    }
+
+    it('names the key on show, then shows the one saved since, with the service’s sentence', async () => {
+      const keyRoute = await refused(
+        SAVED_LINE,
+        () => answer(200, SAVED),
+        () => answer(200, NEWLY_SAVED),
+      )
+
+      expect(callsWith(keyRoute, 'DELETE').map(([url]) => url)).toEqual([
+        '/api/model-key?checked_at=2026-11-07T12%3A00%3A00Z',
+      ])
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(SAVED_LINE)).toBeNull()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
+      expect(button('Remove key')).toHaveFocus()
+    })
+
+    it('keeps the sentence until the key has been read, whenever that is', async () => {
+      await refused(
+        SAVED_LINE,
+        () => answer(200, SAVED),
+        () => Promise.reject(new TypeError('no network')),
+        () => answer(200, NEWLY_SAVED),
+        () => answer(200, SAVED),
+      )
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
+      await comesBack()
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it.each([
+      ['no form was open', SAVED, SAVED_LINE],
+      ['the form was open for a key no longer usable', USED_NO_MORE, USED_NO_MORE_LINE],
+    ])('drops the sentence when the key turns out to be gone, where %s', async (_where, first, line) => {
+      await refused(line, () => answer(200, first), () => answer(404, NONE))
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
   })
 
   it('tells the page once a key is saved, and not when a save is refused or fails', async () => {
@@ -1464,14 +1544,6 @@ describe('ModelKeyPanel', () => {
       failure: 'rejected',
       failed_at: '2026-11-09T12:00:00Z',
     } satisfies SavedModelKeyBody
-
-    async function comesBack(): Promise<void> {
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-      await act(async () => {
-        document.dispatchEvent(new Event('visibilitychange'))
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      })
-    }
 
     /** The panel once it shows `first`, whose later readings answer as `next` says. */
     async function shown(first: Reply, line: string, next: Reply, replies: Omit<KeyReplies, 'get'> = {}) {

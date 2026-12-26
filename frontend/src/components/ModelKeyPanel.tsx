@@ -76,9 +76,10 @@ type PanelRead = {
  * `failures` counts the runs on the page that ended because of the key, in a
  * failure the service can keep on it or with the key refused, replaced or
  * removed elsewhere meanwhile, and those refused before they began, as they are
- * without a working key. The key is read again at each new count, and each
- * time the page comes back into view, since it may have been saved, replaced or
- * removed in another window. Nothing is said while it is read or if that fails.
+ * without a working key. The key is read again at each new count, each time the
+ * page comes back into view, since it may have been saved, replaced or removed in
+ * another window, and after the service refuses to remove it, as it does when
+ * another has been saved since. Nothing is said while it is read or if that fails.
  * What it finds changes only what is said of the key: a form in use, a key being
  * typed in it, the steps and focus stay as they are.
  *
@@ -120,10 +121,13 @@ export function ModelKeyPanel({
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
-  const [returns, setReturns] = useState(0)
+  const [wanted, setWanted] = useState(0)
   // How many reasons to read the key again there had been when what is shown was read.
-  const reasons = failures + returns
+  const reasons = failures + wanted
   const reasonsRead = useRef(reasons)
+  // Why the last removal was not made, and whether the service refused it and the
+  // key has not been read since.
+  const removal = useRef({ problem: '', unread: false })
 
   useEffect(() => {
     const target = focusNext.current
@@ -187,7 +191,7 @@ export function ModelKeyPanel({
   useEffect(
     () =>
       whenVisible(() => {
-        setReturns((count) => count + 1)
+        setWanted((count) => count + 1)
       }),
     [],
   )
@@ -211,6 +215,8 @@ export function ModelKeyPanel({
         return
       }
       reasonsRead.current = reasons
+      const { problem: ofRemoval, unread: refusedJustNow } = removal.current
+      removal.current = { problem: ofRemoval, unread: false }
       const now = read === 'none' ? read : read.saved
       setSaved(now)
       if (works(now) !== works(saved)) {
@@ -223,6 +229,7 @@ export function ModelKeyPanel({
       setStatus('')
       setProblem((said) => (UNSURE.includes(said) ? '' : said))
       if (now === 'none') {
+        setProblem((said) => (said === ofRemoval ? '' : said))
         return
       }
       const input = keyInput.current
@@ -232,9 +239,10 @@ export function ModelKeyPanel({
         setReplacing(true)
         return
       }
-      // Neither a form nor the key shown before stays, and the last problem was of one of them.
+      // Neither a form nor the key shown before stays, and the last problem was of one of
+      // them, unless it is why the key had to be read: that says to look at the one found.
       setReplacing(false)
-      setProblem('')
+      setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
       setChosen(now.provider)
       if (sent) {
         focusNext.current = 'replace'
@@ -312,13 +320,13 @@ export function ModelKeyPanel({
 
   const remove = async (): Promise<void> => {
     const signal = lifetime.current?.signal
-    if (signal === undefined || busy !== null) {
+    if (signal === undefined || busy !== null || typeof saved !== 'object') {
       return
     }
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const sent = await removeModelKey(getToken, signal)
+    const sent = await removeModelKey(getToken, saved, signal)
     const outcome = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (outcome === 'aborted') {
       return
@@ -326,7 +334,14 @@ export function ModelKeyPanel({
     setBusy(null)
     if (failed(outcome)) {
       setStatus('')
-      setProblem(whyNot(outcome, REMOVE_FAILED))
+      const why = whyNot(outcome, REMOVE_FAILED)
+      setProblem(why)
+      // A refusal says that the key on show may not be the one saved, or not for long.
+      const refused = typeof sent === 'object'
+      removal.current = { problem: why, unread: refused }
+      if (refused) {
+        setWanted((count) => count + 1)
+      }
       return
     }
     // A replace form open with a key typed in stays on the page: empty it.
