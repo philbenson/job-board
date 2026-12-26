@@ -30,8 +30,8 @@ The fetcher, the service and scoring do not call each other: they meet only in t
 | Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, with the person's sign-in where one is needed |
 | Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, and requests to a model |
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
-| Fetcher, in Go | `fetcher/` | the job boards, and which boards people's links name | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt |
-| Scoring, in Python | `backend/src/job_board/scoring/` | postings, profiles and sealed model keys | scores, and which postings a person's title filters dropped |
+| Fetcher, in Go | `fetcher/` | the job boards, which boards people's links name, and which postings somebody has a rating for, whose application forms it reads first | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt |
+| Scoring, in Python | `backend/src/job_board/scoring/` | postings, the boards the fetcher's settings name, and of each person the profile, title filters, links, marks, earlier ratings and sealed model key | scores, and which postings a person's title filters dropped |
 | Clerk | none here: `tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
 | Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how much it came to |
 
