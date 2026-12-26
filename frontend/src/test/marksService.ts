@@ -8,7 +8,8 @@ const PAGE = 2
 
 /**
  * The marks routes over `marks`, two to a page, with the updates on them. They
- * keep what they are sent, as the backend does, and a new update is the last
+ * keep what they are sent, as the backend does, list the updates in its order, and
+ * answer a 404 for a mark or an update that is not kept. A new update is the last
  * written. `fail` answers the next request a 500 and `refuse` answers it what
  * it is given, with nothing changed; `lose` makes the next change and answers it
  * a 500 all the same; `hold` keeps the next waiting until the function it gives
@@ -28,7 +29,9 @@ export function marksService(marks: Mark[]) {
 
   function keepUpdates(postingId: number, edit: (updates: Update[]) => Update[]): void {
     kept = kept.map((mark) =>
-      mark.posting_id === postingId ? { ...mark, updates: edit(mark.updates) } : mark,
+      mark.posting_id === postingId
+        ? { ...mark, updates: edit(mark.updates).toSorted(latestFirst) }
+        : mark,
     )
   }
 
@@ -45,29 +48,40 @@ export function marksService(marks: Mark[]) {
       return marksAnswer(200, { marks: kept.slice(offset, offset + PAGE), total: kept.length })
     }
     const [postingId = 0, updateId = 0] = (url.pathname.match(/\d+/g) ?? []).map(Number)
-    if (method === 'DELETE') {
-      if (updateId === 0) {
-        const mark = kept.find((one) => one.posting_id === postingId)
-        if (mark !== undefined && url.searchParams.get('marked_at') !== mark.marked_at) {
-          return newerMark(mark.kind)
-        }
-        const updates = mark?.updates.length ?? 0
-        if (updates > Number(url.searchParams.get('losing'))) {
-          return undoRefused(updates)
-        }
-        kept = kept.filter((mark) => mark.posting_id !== postingId)
-      } else {
-        keepUpdates(postingId, (updates) => updates.filter((one) => one.id !== updateId))
+    const mark = kept.find((one) => one.posting_id === postingId)
+    if (method === 'DELETE' && !url.pathname.includes('/updates')) {
+      if (mark === undefined) {
+        return marksAnswer(404, { detail: 'no such mark' })
       }
+      if (url.searchParams.get('marked_at') !== mark.marked_at) {
+        return newerMark(mark.kind)
+      }
+      const updates = mark.updates.length
+      if (updates > Number(url.searchParams.get('losing'))) {
+        return undoRefused(updates)
+      }
+      kept = kept.filter((one) => one !== mark)
       return undoneAnswer()
     }
-    const says = JSON.parse(String(init?.body)) as UpdateToWrite
-    sent.push(says)
-    const before = kept.find((mark) => mark.posting_id === postingId)?.updates ?? []
+    const says = method === 'DELETE' ? null : (JSON.parse(String(init?.body)) as UpdateToWrite)
+    if (says !== null) {
+      sent.push(says)
+    }
+    if (mark?.kind !== 'applied') {
+      return marksAnswer(404, { detail: 'no such mark' })
+    }
+    const there = mark.updates.find((one) => one.id === updateId)
+    if (method !== 'POST' && there === undefined) {
+      return marksAnswer(404, { detail: 'no such update' })
+    }
+    if (says === null) {
+      keepUpdates(postingId, (updates) => updates.filter((one) => one !== there))
+      return undoneAnswer()
+    }
     const made: Update = {
       id: nextUpdate,
       written_at: `2026-12-19T12:00:00.${nextUpdate}Z`,
-      ...before.find((one) => one.id === updateId),
+      ...there,
       ...says,
       note: says.note ?? null,
     }
@@ -128,6 +142,15 @@ export function marksService(marks: Mark[]) {
       }
     },
   }
+}
+
+/** The backend's LATEST_FIRST, in its marks/updates.py: by day, when written, and number. */
+function latestFirst(one: Update, other: Update): number {
+  return (
+    Date.parse(other.happened_on) - Date.parse(one.happened_on) ||
+    Date.parse(other.written_at) - Date.parse(one.written_at) ||
+    other.id - one.id
+  )
 }
 
 function withoutTime(address: string): string {
