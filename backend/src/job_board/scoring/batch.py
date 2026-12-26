@@ -76,8 +76,7 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
 from job_board.profile_sections import Pay
-from job_board.providers.failed_requests import ReplyFailed
-from job_board.providers.provider import Provider
+from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
 from job_board.scoring.model import (

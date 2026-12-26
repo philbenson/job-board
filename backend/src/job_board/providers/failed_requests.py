@@ -42,14 +42,6 @@ class NotJson(UnreadableReply):
     reason = "server-error"  # as that same page sent as a 502 is
 
 
-class ReplyFailed(Exception):
-    """A request answered as a success, with a reply that says it failed. Holds the code alone."""
-
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
-
-
 @contextmanager
 def naming_an_unreadable_reply(
     errors: tuple[type[Exception], ...], make_the_request: Callable[[], object]

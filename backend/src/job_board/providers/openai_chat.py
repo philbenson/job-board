@@ -15,7 +15,8 @@ from langchain_core.outputs import ChatResult
 from langchain_openai import ChatOpenAI
 from openai.types.responses import ResponseError
 
-from job_board.providers.failed_requests import ReplyFailed, naming_an_unreadable_reply
+from job_board.providers.failed_requests import naming_an_unreadable_reply
+from job_board.providers.provider import ReplyFailed
 
 
 class NamesItsFailures(ChatOpenAI):

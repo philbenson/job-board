@@ -69,6 +69,17 @@ type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
 
 
+class ReplyFailed(Exception):
+    """A request answered as a success, with a reply that says it failed. Holds the code alone.
+
+    Such a reply may be billed, as a refusal is not, though both can give one reason.
+    """
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
 def only_broken_calls(reply: AIMessage) -> bool:
     """Whether a reply called tools and the input of none of its calls was whole.
 

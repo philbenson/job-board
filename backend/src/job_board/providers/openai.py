@@ -27,7 +27,6 @@ from langchain_core.utils.function_calling import convert_to_openai_function
 
 from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import (
-    ReplyFailed,
     UnreadableReply,
     blocked,
     never_connected,
@@ -45,6 +44,7 @@ from job_board.providers.provider import (
     Price,
     Provider,
     RefusedSetting,
+    ReplyFailed,
     TokenCounts,
     Tool,
     only_broken_calls,
