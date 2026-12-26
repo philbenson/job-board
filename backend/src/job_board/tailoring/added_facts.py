@@ -51,7 +51,7 @@ from job_board.tailoring.quantities import (
     quantities,
     wholes,
 )
-from job_board.tailoring.ranks import raises_a_title, titles_of
+from job_board.tailoring.ranks import lowered_titles, raises_a_title, titles_of
 from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.word_lists import (
     ENDINGS_OF_A_NAME,
@@ -86,19 +86,18 @@ _JOINED_NAMES = re.compile("-(?:and|or|to)-")  # "Oracle-to-PostgreSQL" is two n
 _HAS_A_SIGN = re.compile(r"[^\W_][&+#.@_]|[+#]")
 
 
-def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
-    """What kind of thing the line says that ``own`` does not, or None when it may stand.
+def added_fact(line: str, source: Source, *, in_english: bool) -> Added | None:
+    """What kind of thing the line says that its source does not, or None when it may stand.
 
-    ``own`` is the text of the lines it rests on, as ``own_lines.text_of`` gives it, and
-    ``in_english`` what ``languages.is_in_english`` says of the whole resume they are from.
+    ``in_english`` is what ``languages.is_in_english`` says of the whole resume it is from.
     """
+    own = source.own
     if _is_a_copy(line, own):
         return None
     if _holds_contact_details(line) or _holds_contact_details(own):
         return "contact"
     if not _handles(line) <= _handles(own):
         return "contact"
-    source = _Source(own)
     said, rest = quantities(line)
     if (
         not said <= source.may_be_said
@@ -113,7 +112,7 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return "unread"
     if any(word in TITLE_WORDS and word not in source.titles for word in titles_of(words)):
         return "title"
-    if raises_a_title(rest, source.plain):
+    if raises_a_title(rest, source.lowered_titles):
         return "title"
     if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
         return "name"
@@ -130,10 +129,14 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
     return None
 
 
-class _Source:
-    """The person's own text, read once for all that a line is asked."""
+class Source:
+    """The person's own text that a line rests on, read once for all that any line is asked.
+
+    ``own`` is the text of those lines, as ``own_lines.text_of`` gives it.
+    """
 
     def __init__(self, own: str) -> None:
+        self.own = own
         readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
@@ -141,6 +144,7 @@ class _Source:
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
+        self.lowered_titles = lowered_titles(self.plain)
         self._stems = stems_of(words)
         readings_apart = "\n\n".join(unbroken(own))
         self._counted = counted(readings_apart)
@@ -226,7 +230,7 @@ def _words_in_place(text: str) -> list[tuple[str, str]]:
     return [(without_possession(found[0]), text[: found.start()]) for found in WORD.finditer(text)]
 
 
-def _may_be_named(word: str, before: str, source: _Source) -> bool:
+def _may_be_named(word: str, before: str, source: Source) -> bool:
     """Whether the word is no name, or one the person's own text has."""
     small = word.casefold()
     has_a_capital = word != small
@@ -255,7 +259,7 @@ def _opens(word: str, before: str) -> bool:
     return _OPENS_A_PART.search(before) is not None and may_open_a_part(word)
 
 
-def _is_in_another_language(words: list[str], source: _Source) -> bool:
+def _is_in_another_language(words: list[str], source: Source) -> bool:
     """Whether the small words of the line, or where it has none, of its source, are not English.
 
     This is for a line of another language in a resume in English. With no such word in either

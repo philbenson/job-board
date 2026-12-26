@@ -35,8 +35,12 @@ from job_board.tailoring.wording import shares, stems_of, stretches, words_of
 _NEGATION = re.compile(NEGATION, re.I)
 # "A codebase that had none" says it of what came before, and "none with Rust" of what follows.
 _NO = re.compile(rf"(?!none\b(?! (?:for|in|of|with)\b))(?:{NEGATION})", re.I)
-# "Rust: no experience", "Rust - none": said of what stands before the mark, up to the next.
-_NO_AFTER_A_LABEL = re.compile(rf"([^,;:|\n]+)(?::| -) *(?:{NO_EXPERIENCE})[^,;|\n]*", re.I)
+# "Rust: no experience", "Rust - none": said of what stands before the mark, up to the next. It
+# is looked for from the start of a label alone, since from each character of a long line it
+# would take the square of the line's length.
+_NO_AFTER_A_LABEL = re.compile(
+    rf"(?<![^,;:|\n])([^,;:|\n]+)(?::| -) *(?:{NO_EXPERIENCE})[^,;|\n]*", re.I
+)
 _EXPERIENCE = re.compile(EXPERIENCE, re.I)
 _HOLDS_BACK = re.compile(HOLDS_BACK, re.I)
 _HOLDS_BACK_HELP = re.compile(HOLDS_BACK_HELP, re.I)
