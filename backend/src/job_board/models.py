@@ -422,6 +422,9 @@ class Score(Base):
     Every rating has a score and a reason. The details after them may each be
     null: a rating made before they were asked for has none, and one whose
     detail could not be used keeps the rest.
+
+    The fetcher reads ``posting_id`` and ``outcome`` too, to ask first for the
+    forms of postings somebody has a rating for (``internal/store/forms.go``).
     """
 
     __tablename__ = "scores"

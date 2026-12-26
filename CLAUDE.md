@@ -90,12 +90,13 @@ When you add one of these, read its section before you start. Some of the places
 
 | What you add | Read it before changing anything | What no test notices |
 | --- | --- | --- |
-| a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. |
-| a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it |
+| a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. The pages that name the companies, `docs/personal-data.md` first. |
+| a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | that the lists and the pages do not show it, and each sentence that names every kind of writing |
 | a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion/removal.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`, inside a `PanelBoundary`. The new thing is named in the list in `DeleteMyDataPanel.tsx` and in the table of `docs/personal-data.md`. |
 | a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
-| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)` |
+| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)`. What a posting could make the model do, which has [a table](docs/design-choices.md#what-an-obeyed-posting-can-do) |
+| a source of postings | [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) | that the employer's own posting goes first (`_LISTS_OTHERS_JOBS` in `duplicates.py`), the credit a source asks for, and the pages and messages that name every source |
 | a kind of drop, or a change to how titles are read | [Adding a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop) | that `DropKind` and the table's check differ; measure with `tests/invented_titles.txt` |
 
 Other facts have one home each:
@@ -103,17 +104,6 @@ Other facts have one home each:
 - A price is in its provider's module in `job_board/providers/`; the pages hold none.
 - A list that a table's check constraint repeats needs a migration with each change.
 - An application's stages are in `marks/updates.py`, the check constraint and `frontend/src/api/applicationUpdates.ts`.
-
-## Where a new source of postings is written
-
-Read [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) first. It is written in each of these that applies:
-
-1. the fetcher's list, with its setting: `fetcher/internal/sources/sources.go` and `internal/settings/settings.go`
-2. `_LISTS_OTHERS_JOBS` in `backend/src/job_board/duplicates.py`, if it lists other employers' jobs. It holds one name today: for a second, make it a set, and change both functions that compare with it. Nothing notices it missing
-3. `frontend/src/components/SourceCredit.tsx`, if it asks to be credited. It knows one source today. Nothing notices it missing
-4. `Source` in `backend/src/job_board/links/addresses.py`, if a person can paste a link to it, and the sentences that name such sources; nothing notices those
-5. the `source_is_known` check on `pasted_links`, with a migration
-6. the deployment: `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml`
 
 ## Rules of the fetcher
 

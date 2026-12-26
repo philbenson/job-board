@@ -7,6 +7,7 @@ import {
   type StepsProps,
   StepsReadOn,
   WhatAKeyIs,
+  WhatALimitStops,
 } from './KeyStepParts.tsx'
 import { Outside } from './Outside.tsx'
 
@@ -86,12 +87,7 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
           {billing} calls it Buy credits or Add to credit balance. If you kept no copy of the key,
           make a new one to save: step 4.
         </li>
-        <li>
-          If the interview, a question about your leads, a brief or a tailored resume stops and
-          nothing here says why, you may have reached your own monthly limit (step 3),
-          or the one OpenAI sets for your account’s usage tier, which you cannot raise in step 3
-          and which is higher for an account that has bought more credit.
-        </li>
+        <WhatALimitStops provider={provider} own="monthly limit" tier="is higher for an account that has bought more credit" />
         <NoLongerUsed provider={provider} />
       </ul>
       <StepsReadOn provider={provider} day={STEPS_READ} />

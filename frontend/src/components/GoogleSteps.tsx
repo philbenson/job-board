@@ -7,6 +7,7 @@ import {
   type StepsProps,
   StepsReadOn,
   WhatAKeyIs,
+  WhatALimitStops,
 } from './KeyStepParts.tsx'
 import { Outside } from './Outside.tsx'
 
@@ -85,12 +86,7 @@ export function GoogleSteps({ offered, provider }: StepsProps) {
           If the account has run out of credit, buy more: step 2. On the {billing}, choose Buy
           credits. If you kept no copy of the key, make a new one to save: step 4.
         </li>
-        <li>
-          If the interview, a question about your leads, a brief or a tailored resume stops and
-          nothing here says why, you may have reached your own cap (step 3), or the one
-          Google sets for your account’s usage tier, which you cannot raise in step 3 and which
-          lifts on the first of the month.
-        </li>
+        <WhatALimitStops provider={provider} own="cap" tier="lifts on the first of the month" />
         <NoLongerUsed provider={provider} />
       </ul>
       <StepsReadOn provider={provider} day={STEPS_READ} />

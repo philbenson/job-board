@@ -68,10 +68,15 @@ A brief is one kind, a tailored resume the other.
 1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
-4. **[Its purpose of usage](#adding-a-purpose-of-usage).**
+4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
 5. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
+6. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
+7. **The sentences that name each kind**, in these places:
+   - in `frontend/src/components/`: `WhatALimitStops` in `KeyStepParts.tsx`, `dailyLimit` in `ModelKeyPanel.tsx`, and what `DeleteMyDataPanel.tsx` and `ResumePanel.tsx` say is kept;
+   - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
+   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md) and the [front page](../README.md).
 
-Nothing notices when the third or the fifth is missing.
+Nothing notices when the third, or any of the last three, is missing.
 
 What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
@@ -94,10 +99,17 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 
 | Where | What | If you forget |
 | --- | --- | --- |
-| `fetcher/internal/sources/sources.go` and `internal/settings/settings.go` | the source, the public address it is asked at and its setting, whether its feed lists every open job or only the newest (`Lists`), and its reader of application forms if it publishes them | it is never read |
+| a package of its own in `fetcher/internal/`, as `lever/` is | its name, the public address it is asked at, and the reading of its answers, with its reader of application forms if it publishes them | there is nothing to read it with |
+| `fetcher/internal/sources/sources.go` | the source, and whether its feed lists every open job or only the newest (`Lists`) | it is never read |
+| `fetcher/internal/settings/settings.go` | its setting, and its place in the check that at least one source is named, with the message | it is never read, or a fetcher that reads it alone does not start |
 | `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
 | `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
-| `infra/app/variables.tf`, `infra/app/functions.tf` and `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it |
+| `infra/app/variables.tf`, `every_list` in `infra/app/functions.tf`, and a `TF_VAR_` line in `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it. Once it is in `every_list`, tests ask for the other places |
+| `ALL_LISTS` in `deploy-aws.yml` | that naming this source alone is enough to deploy | a test compares it, and the fetcher's own check, with `every_list` |
+| `infra/app/tests/app.tftest.hcl` | its setting, in the values and the map of `every_list_reaches_the_fetcher`, and in the text of `ALL_LISTS` that `jobicy_alone_is_enough_for_the_fetcher_to_read` expects | those two tests fail |
+| the messages beside `ALL_LISTS` and `every_list`, which say what to set when nothing is | its setting | nothing notices |
+| the [front page](../README.md), [getting started](getting-started.md), [the fetcher's page](../fetcher/README.md) and the table of variables in [the scheduled functions](../infra/README.md#5-github) | the sentences that name every source or its setting; the fetcher's page also says what each source gives and the order of a run | nothing notices |
+| [what the job board does](what-it-does.md), and `changed_since_rated` in `leads.py` | the sentences saying that Greenhouse alone publishes its forms, and alone dates a posting's change, if this source does either | nothing notices |
 
 If a person can paste a link to it, there is more:
 
@@ -122,8 +134,9 @@ Title families, the titles that count as near one another, are in `searches/titl
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `UsagePanel.tsx`. The type check asks for them.
+5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for.
 
-A model is priced once, in its provider's module. What a key is likely to cost is worked out in `usage/estimates.py`, from the service's own limits and texts, and replies of an assumed length. The pages read that from `GET /model-providers`, and hold no price.
+An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 
 ## Adding a kind of drop
 

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ModelProvider, ProviderCode } from '../api/modelProviders.ts'
 import { ANTHROPIC, OFFERED, OPENAI } from '../test/providerAnswers.ts'
 import { KeySetup } from './KeySetup.tsx'
+import { KeyCosts } from './KeyStepParts.tsx'
 
 const EACH = OFFERED.providers.map((provider) => [provider.name, provider] as const)
 
@@ -121,22 +122,6 @@ describe('KeySetup', () => {
       expect(item(/a day of scoring/)).toHaveTextContent('does not stop at an amount of money')
     })
 
-    it('names the monthly limit the provider sets of its own beside the one the person set', () => {
-      show(provider.code)
-
-      const line = trouble(/nothing here says why/)
-      expect(line).toHaveTextContent('step 3')
-      expect(line).toHaveTextContent(`the one ${name} sets for your account’s usage tier`)
-    })
-
-    it('names each thing that runs on the key as one a limit may have stopped', () => {
-      show(provider.code)
-
-      expect(trouble(/nothing here says why/)).toHaveTextContent(
-        'If the interview, a question about your leads, a brief or a tailored resume stops',
-      )
-    })
-
     it('says when its pages were read, and that they may have changed since', () => {
       show(provider.code)
 
@@ -156,6 +141,24 @@ describe('KeySetup', () => {
   })
 
   it.each([
+    ['anthropic', 'monthly limit', 'Anthropic', 'lifts on the first of the month'],
+    ['openai', 'monthly limit', 'OpenAI', 'is higher for an account that has bought more credit'],
+    ['google', 'cap', 'Google', 'lifts on the first of the month'],
+  ] as const)(
+    'names each thing that runs on a key of %s as one a limit may have stopped, and both limits',
+    (code, own, name, tier) => {
+      show(code)
+
+      expect(trouble(/nothing here says why/)).toHaveTextContent(
+        'If the interview, a question about your leads, a brief or a tailored resume stops and ' +
+          `nothing here says why, you may have reached your own ${own} (step 3), or the one ` +
+          `${name} sets for your account’s usage tier, which you cannot raise in step 3 and ` +
+          `which ${tier}.`,
+      )
+    },
+  )
+
+  it.each([
     ['anthropic', ['platform.claude.com']],
     ['openai', ['platform.openai.com', 'developers.openai.com']],
     ['google', ['aistudio.google.com', 'console.cloud.google.com']],
@@ -166,6 +169,24 @@ describe('KeySetup', () => {
       .getAllByRole<HTMLAnchorElement>('link')
       .map((link) => new URL(link.href).host)
     expect(new Set(linked)).toEqual(new Set(hosts))
+  })
+
+  it('shows every cost the service answers with, so none it gains is left out', () => {
+    const costsShown = (costs: ModelProvider['costs']) => {
+      const provider = { ...ANTHROPIC, costs }
+      const { container, unmount } = render(
+        <KeyCosts offered={OFFERED} provider={provider} stops="" />,
+      )
+      const words = container.textContent
+      unmount()
+      return words
+    }
+    const before = costsShown(ANTHROPIC.costs)
+
+    const ignored = Object.keys(ANTHROPIC.costs).filter(
+      (kind) => costsShown({ ...ANTHROPIC.costs, [kind]: 98_765 }) === before,
+    )
+    expect(ignored).toEqual([])
   })
 
   it("shows the service's estimates of the chosen provider, their date and its prices", () => {

@@ -98,6 +98,29 @@ export function NotConfirmed({ provider }: { provider: ModelProvider }) {
   )
 }
 
+/**
+ * Everything that runs on the key and stops at a limit of the provider's, once for
+ * all of them: a new kind of writing is named here. `own` is what the provider calls
+ * the limit the person sets, and `tier` what is said of the one it sets itself.
+ */
+export function WhatALimitStops({
+  provider,
+  own,
+  tier,
+}: {
+  provider: ModelProvider
+  own: string
+  tier: string
+}) {
+  return (
+    <li>
+      If the interview, a question about your leads, a brief or a tailored resume stops and nothing
+      here says why, you may have reached your own {own} (step 3), or the one {provider.name} sets
+      for your account’s usage tier, which you cannot raise in step 3 and which {tier}.
+    </li>
+  )
+}
+
 /** That a key taken out of this app still works, and the provider's page that ends it. */
 export function NoLongerUsed({ provider }: { provider: ModelProvider }) {
   return (

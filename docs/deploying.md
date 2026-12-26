@@ -97,6 +97,30 @@ If you run the scheduled functions on AWS, a migration must suit them too. They 
 
 **An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
 
+## When a deploy is bad
+
+What this says of Render rests on its pages as read on December 25, 2026, and has not been tried on a real account.
+
+**A deploy that fails changes nothing for visitors.** If the build, the migration or the first [health check](https://render.com/docs/health-checks) fails, Render gives the deploy up and the version before it goes on serving.
+
+**Where to look.** In the service's dashboard, the Deploys page has the log of each deploy, and the [Logs page](https://render.com/docs/logging) what the running service writes, kept for seven days on Render's smallest plan. Render can email you when a deploy fails or the running service stops answering: see that failure notices are on, under [Integrations, then Notifications](https://render.com/docs/notifications). A fault that leaves the service answering, such as a broken sign-in, sends no notice.
+
+**First, see whether a migration came.** One did if `backend/migrations/versions/` has a new file since the version you would go back to. Look at every version after that one, not only the bad one. The Deploys page names the commit of each, and this lists the new files:
+
+```sh
+git diff --name-only <the good commit> <the bad commit> -- backend/migrations/versions/
+```
+
+**If no migration came**, [roll back](https://render.com/docs/rollbacks): on the Deploys page, choose Rollback beside the last good deploy. The smallest plan keeps five builds before the live one. Then push the fix to `main`.
+
+**If one came**, do not roll back: the rollback would fail, and the bad version would stay live. The older version runs `alembic upgrade head` again before it starts, and does not know the newer migration, so its log says `Can't locate revision identified by`. Push a commit to `main` instead that takes the change back, but keeps the migration's file and what `models.py` says of the tables.
+
+**If a setting was wrong**, correct it on the service's Environment page before the next deploy. A rollback runs with the settings its version had when it was deployed, but does not change the saved ones, and the next deploy uses those.
+
+**After any rollback, turn automatic deploys on again.** A rollback turns them off, even one that failed. Once the fix is on `main` and its checks have passed, set Auto-Deploy to After CI Checks Pass in the service's Settings. If the fix does not start, choose Manual Deploy on the Deploys page, then Deploy latest commit.
+
+**Neither way takes the database back.** The older code then works with the newer tables, which is one more reason for a migration to suit both versions, and with whatever the bad version wrote. If that did harm, there are the backups.
+
 ## Putting the database back from a backup
 
 A backup holds everyone who has deleted their data since it was made, with their model keys. Once anything uses it, those keys rate postings again, so these steps delete the same people from it first. The steps rest on the pages of Render and AWS as read on December 25, 2026, and have not been tried on a real account.

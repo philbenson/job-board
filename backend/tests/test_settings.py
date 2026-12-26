@@ -1,4 +1,5 @@
 import base64
+import re
 from pathlib import Path
 
 import pytest
@@ -277,3 +278,11 @@ def test_refuses_a_pages_folder_that_holds_no_first_page(tmp_path: Path, folder:
     with pytest.raises(ValidationError) as raised:
         make_settings(pages_directory=str(tmp_path / folder))
     assert "PAGES_DIRECTORY must be" in str(raised.value)
+
+
+def test_the_settings_that_getting_started_writes_are_the_ones_the_service_needs() -> None:
+    page = (Path(__file__).parents[2] / "docs" / "getting-started.md").read_text()
+    [block] = re.findall(r"^cat > \.env <<END\n(.*?)^END$", page, re.M | re.S)
+
+    needed = {name.upper() for name, field in Settings.model_fields.items() if field.is_required()}
+    assert set(re.findall(r"^(\w+)=", block, re.M)) == needed
