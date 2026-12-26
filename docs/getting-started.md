@@ -65,7 +65,7 @@ npm run dev
 
 With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" within about a minute, or sooner if you reload it or leave its tab and come back.
 
-To start both programs again later, run only the last line of each block: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
+If you restarted the computer, first run `docker compose up -d --wait db` in the repository's folder, since the database does not start by itself. To start both programs again, run only the last line of steps 2 and 3: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
 
 ## Sign in
 

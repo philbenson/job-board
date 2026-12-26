@@ -74,7 +74,7 @@ A brief is one kind, a tailored resume the other.
 7. **The sentences that name each kind**, in these places:
    - in `frontend/src/components/`: `WhatALimitStops` in `KeyStepParts.tsx`, `dailyLimit` in `ModelKeyPanel.tsx`, and what `DeleteMyDataPanel.tsx` and `ResumePanel.tsx` say is kept;
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
-   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), [the web app's page](../frontend/README.md) and the [front page](../README.md).
+   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md) and the [front page](../README.md).
 
 Nothing notices when the third, or any of the last three, is missing.
 
@@ -106,8 +106,10 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 | `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
 | `infra/app/variables.tf`, `every_list` in `infra/app/functions.tf`, and a `TF_VAR_` line in `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it. Once it is in `every_list`, tests ask for the other places |
 | `ALL_LISTS` in `deploy-aws.yml` | that naming this source alone is enough to deploy | a test compares it, and the fetcher's own check, with `every_list` |
+| `infra/app/tests/app.tftest.hcl` | its setting, in the values and the map of `every_list_reaches_the_fetcher`, and in the text of `ALL_LISTS` that `jobicy_alone_is_enough_for_the_fetcher_to_read` expects | those two tests fail |
 | the messages beside `ALL_LISTS` and `every_list`, which say what to set when nothing is | its setting | nothing notices |
 | the [front page](../README.md), [getting started](getting-started.md), [the fetcher's page](../fetcher/README.md) and the table of variables in [the scheduled functions](../infra/README.md#5-github) | the sentences that name every source or its setting; the fetcher's page also says what each source gives and the order of a run | nothing notices |
+| [what the job board does](what-it-does.md), and `changed_since_rated` in `leads.py` | the sentences saying that Greenhouse alone publishes its forms, and alone dates a posting's change, if this source does either | nothing notices |
 
 If a person can paste a link to it, there is more:
 

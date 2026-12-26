@@ -90,5 +90,6 @@ def test_naming_any_one_source_is_enough_to_deploy_and_to_start_the_fetcher() ->
     assert sorted(re.findall(r"\$\{\{ vars\.(\w+) \}\}", counted)) == sorted(names)
 
     settings = REPOSITORY / "fetcher" / "internal" / "settings" / "settings.go"
-    [counted] = re.findall(r"if strings\.TrimSpace\((getenv.+)\) ==", settings.read_text())
+    check = r"if strings\.TrimSpace\(\s*(getenv.+?)\) =="  # over several lines, if it is wrapped
+    [counted] = re.findall(check, settings.read_text(), re.S)
     assert sorted(re.findall(r'getenv\("(\w+)"\)', counted)) == sorted(names)

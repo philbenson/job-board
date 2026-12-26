@@ -33,7 +33,7 @@ It is early. All of the above is built, and its tests run on stand-in models. Tw
 
 ## Try it
 
-With Docker, uv and Node on your computer, two blocks of commands start the database, the service and the web app: [look around without an account](docs/getting-started.md#look-around-without-an-account). The settings for sign-in are made up, so you can look around but not sign in. The same page then goes on to signing in and a first scored lead.
+With Docker, uv and Node on your computer, three blocks of commands start the database, the service and the web app: [look around without an account](docs/getting-started.md#look-around-without-an-account). The settings for sign-in are made up, so you can look around but not sign in. The same page then goes on to signing in and a first scored lead.
 
 ## Where to start
 
