@@ -264,7 +264,17 @@ _WORD_FOR_TIME = re.compile(
 # What stands between a length of time and what filled it: "two years' experience with Java".
 _OF_THAT_TIME = re.compile(r"'?(?: (?:experience|in|of|with)\b)*")
 _NEXT_WORD = re.compile(r"[ -]([A-Za-z][\w']*)")
-_OUT_OF = re.compile(r" (?:out )?of (?:(?:the|a total of) )?", re.I)
+_WHOSE = "the|my|our|your|his|her|its|their"
+_OUT_OF = re.compile(rf" \(?(?:out )?of (?:(?:{_WHOSE}|these|those|a total of|a possible) )?", re.I)
+# These read a part of a whole too, but may find two numbers that have nothing to do with each
+# other: "trained 5 in 12 schools", "Java 8 / 11". So the first has to be the smaller, what is
+# after a slash has to be what a grade is out of, and neither form gives a line leave to count
+# anything by the first.
+_IN = re.compile(rf" in (?:(?:{_WHOSE}) )?", re.I)
+_SLASH = re.compile(r" ?/ ?")
+_BEST_GRADES = {4, 5, 10, 20, 100}
+_ON_A = re.compile(r" \(?(?:on (?:an? |the ))?", re.I)
+_SCALE = re.compile(r"[ -](?:[a-z]+[ -])?scale\b", re.I)
 _BY_OR_TO = re.compile(r"\b(by|to) $", re.I)
 _WORDS_COUNTED = 3  # "two junior backend engineers": further on, a word is of something else
 
@@ -336,7 +346,7 @@ def wholes(text: str) -> dict[str, set[str]]:
     parts: dict[str, set[str]] = {}
     alone: set[str] = set()
     for stretch in stretches(text):
-        for one, part in _with_parts(_in_digits(stretch)):
+        for one, part in _with_parts(_in_digits(stretch), likely_too=True):
             if part:
                 parts.setdefault(_value(one), set()).add(part)
             else:
@@ -344,18 +354,40 @@ def wholes(text: str) -> dict[str, set[str]]:
     return {whole: found for whole, found in parts.items() if whole not in alone}
 
 
-def _with_parts(stretch: str) -> Iterator[tuple[re.Match[str], str]]:
-    """Each number of the stretch, and the one before it where that is a part out of it, or ""."""
+def _with_parts(stretch: str, *, likely_too: bool = False) -> Iterator[tuple[re.Match[str], str]]:
+    """Each number of the stretch, and the one before it where that is a part out of it, or "".
+
+    ``likely_too`` reads as parts those that ``_is_likely_whole`` tells, which only keeps lines out.
+    """
     before: re.Match[str] | None = None
     for one in _ONE.finditer(stretch):
         is_whole = (
             before is not None
             and not _unit(before)
-            and _OUT_OF.fullmatch(stretch, before.end(), one.start()) is not None
             and not _A_YEAR.fullmatch(one["value"])  # "third of 2019"
+            and (
+                _OUT_OF.fullmatch(stretch, before.end(), one.start()) is not None
+                or (likely_too and _is_likely_whole(stretch, before, one))
+            )
         )
         yield one, _value(before) if before is not None and is_whole else ""
         before = one
+
+
+def _is_likely_whole(stretch: str, part: re.Match[str], whole: re.Match[str]) -> bool:
+    """Whether they are "3 in 12", "3.2 / 4.0" or "3.2 on a 4.0 scale"."""
+    try:
+        least, most = Decimal(_value(part)), Decimal(_value(whole))
+    except ArithmeticError:  # a date, or "3/4"
+        return False
+    between = part.end(), whole.start()
+    if least >= most:
+        return False
+    if _SCALE.match(stretch, whole.end()) and _ON_A.fullmatch(stretch, *between):
+        return True
+    if _SLASH.fullmatch(stretch, *between):
+        return most in _BEST_GRADES
+    return not _unit(whole) and _IN.fullmatch(stretch, *between) is not None  # "3 in 12 months"
 
 
 def changes_by_or_to(text: str) -> dict[str, set[str]]:

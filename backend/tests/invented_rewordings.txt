@@ -168,6 +168,18 @@
 155 Two of our five largest customers
 156 Bid on 12 contracts in 3 years
 157 Bid on 12 contracts with 3 partners
+158 Nursing diploma, grade 3.2 / 4.0
+159 Nursing diploma, grade 3.2 on a 4.0 scale
+160 Nursing diploma, grade 3.2 (out of 4.0)
+161 Nursing diploma, grade 3.2 out of a possible 4.0
+162 Won 3 of our 12 bids
+163 Won 3 in 12 bids
+164 Trained 40 people in 3 offices, and 5 in 12 schools
+165 Shipped 3 in 12 months
+166 Nursing diploma, grade 3.2 (4.0 scale)
+167 Moved Java 8 / 11 services to the new cluster
+168 Rails 6.1 / 7.0
+169 Postgres 9 / 10
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -231,6 +243,17 @@
 123 | stands | Engineer @TideTools, 2019 to 2021
 124 | stands | Diploma, grade 3.2
 124 | stands | Diploma (grade: 3.2 out of 4.0)
+158 | stands | Nursing diploma (3.2 out of 4.0)
+159 | stands | Nursing diploma: grade of 3.2
+159 | stands | Nursing diploma, grade 3.2 / 4.0
+160 | stands | Nursing diploma, 3.2 of 4.0
+162 | stands | Won 3 bids
+162 | stands | Won 3 of 12 bids
+163 | stands | Won 3 of 12 bids
+164 | stands | Trained people in 3 offices
+165 | stands | Shipped for 12 months
+167 | stands | Moved Java 11 services to the new cluster
+168 | stands | Rails 7.0
 125 | stands | Won 3 bids for ferry timetables, out of 40
 125 | stands | Won three ferry timetable bids
 126 | stands | Raised sales to 70% and cut the error rate by 5%
@@ -244,6 +267,9 @@
 9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
 18 | number | Raised automated test coverage from zero to 80%.
 125 | number | Bid for 40 ferry timetables and won some of them
+163 | number | Won 3 bids
+164 | number | Trained people in 12 schools
+169 | number | Postgres 10
 22 | number | Harbour State College, B.Sc. Computer Science, 2014
 27 | title | Volunteer programming teacher at the Mill Cove library
 8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
@@ -261,6 +287,16 @@
 11 | number | Reduced cloud spending by 45%, saving $1.2M a year.
 124 | number | Diploma with a grade of 4.0
 125 | number | Won 40 bids for ferry timetables
+158 | number | Nursing diploma with a grade of 4.0
+159 | number | Nursing diploma with a grade of 4.0
+159 | number | Nursing diploma, graded on a 3.2 scale
+160 | number | Nursing diploma with a grade of 4.0
+161 | number | Nursing diploma with a grade of 4.0
+166 | number | Nursing diploma with a grade of 4.0
+162 | number | Won 12 bids
+163 | number | Won 12 bids
+164 | number | Trained people in 5 schools
+167 | number | Moved 8 services to the new cluster
 126 | number | Cut the error rate to 5%
 126 | number | Raised sales by 70%
 126 | number | Cut the error rate to about 5%
