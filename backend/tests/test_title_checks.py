@@ -380,6 +380,48 @@ def test_their_words_pass_over_a_team_or_a_place_named_first() -> None:
     assert drop(seeker("sales"), "[Partner] Sales Engineer") == Drop("word", "sales")
 
 
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title", "dropped"),
+    [
+        ("senior", "Backend Developer", "Senior - Software Engineer", True),
+        ("senior", "Backend Developer", "Senior | Backend Engineer", True),
+        ("senior", "Backend Developer", "Sr. - Software Engineer", True),
+        ("principal", "Backend Developer", "Principal: Software Engineer", True),
+        ("staff", "Backend Developer", "Staff - Software Engineer", True),
+        ("associate", "Backend Developer", "Associate - Software Engineer", True),
+        ("entry level", "Backend Developer", "Entry Level - Software Engineer", True),
+        ("contract", "Backend Developer", "Contract - Software Engineer", True),
+        ("contract", "Backend Developer", "Contract: Senior Software Engineer (6 months)", True),
+        ("temporary", "Backend Developer", "Temporary - Software Engineer", True),
+        ("part-time", "Backend Developer", "Part-Time - Software Engineer", True),
+        ("part time", "Backend Developer", "Part Time - Software Engineer", True),
+        ("freelance", "Backend Developer", "Freelance | Software Engineer", True),
+        ("volunteer", "Backend Developer", "Volunteer: Software Engineer", True),
+        ("interim", "Backend Developer", "Interim, Senior - Software Engineer", True),
+        ("contract", "Backend Developer", "Senior Contract - Software Engineer", True),
+        # The role's own part is read as well, and the two as one text.
+        ("software", "Backend Developer", "Contract - Software Engineer", True),
+        ("senior software engineer", "Backend Developer", "Senior - Software Engineer", True),
+        # A team, a place or a remark first, which says neither.
+        ("sales", "Backend Developer", "Sales - Senior Software Engineer", False),
+        ("remote", "Backend Developer", "Remote - Senior Software Engineer", False),
+        ("icu", "Medical Assistant", "ICU - Nurse", False),
+        ("contracts", "Backend Developer", "Contracts - Senior Counsel", False),
+        ("staff", "Backend Developer", "Staff Augmentation - Software Engineer", False),
+        ("w2", "Backend Developer", "W2 - Software Engineer", False),
+        # What they want is kept, wherever the title puts its level.
+        ("lead", "Nurse", "Lead - Nurse", False),
+        ("senior", "Software Engineer", "Senior - Software Engineer", False),
+    ],
+)
+def test_their_words_read_a_level_or_a_kind_of_engagement_named_before_the_role(
+    own_word: str, wanted: str, title: str, dropped: bool
+) -> None:
+    judged = drop(seeker(own_word, titles=(wanted,), lower_level_ok=True), title)
+
+    assert judged == (Drop("word", own_word) if dropped else None)
+
+
 def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() -> None:
     person = seeker("sales", titles=("Platform Lead",), nearby=(), skills=("Python",))
 

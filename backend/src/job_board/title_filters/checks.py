@@ -18,7 +18,13 @@ from typing import Literal
 
 from job_board.profiles import Profile
 from job_board.searches.role_names import role_of
-from job_board.searches.title_spelling import one_spelling
+from job_board.searches.title_spelling import (
+    ENGAGEMENTS,
+    LEVELS,
+    LEVELS_AT_AN_END,
+    SMALL_WORDS,
+    one_spelling,
+)
 from job_board.title_filters.languages import (
     known_by_what_it_is_written_in,
     known_from,
@@ -27,7 +33,7 @@ from job_board.title_filters.languages import (
 )
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
-from job_board.titles import contains, words
+from job_board.titles import contains, role_part, words
 
 # What dropped a posting: a word on the person's own list, a level below the
 # one they want, or a programming language they do not have.
@@ -56,7 +62,13 @@ class PostingHead:
 
     @cached_property
     def role(self) -> str:
-        return role_of(self.title)
+        """The part that names the role, after a first part that says only how it is held.
+
+        "Senior - Software Engineer" and "Contract: Software Engineer" are read as
+        "Senior Software Engineer" and "Contract Software Engineer" are.
+        """
+        first, role = role_part(self.title), role_of(self.title)
+        return f"{first} {role}" if first != role and _says_how_it_is_held(first) else role
 
     @cached_property
     def role_words(self) -> tuple[str, ...]:
@@ -85,14 +97,19 @@ class Seeker:
 type Check = Callable[[PostingHead], Drop | None]
 
 
+def _says_how_it_is_held(part: str) -> bool:
+    """Whether a part of a title says a level or a kind of engagement and nothing else."""
+    return {*one_spelling(part)} <= LEVELS | LEVELS_AT_AN_END | ENGAGEMENTS | SMALL_WORDS
+
+
 def by_own_words(seeker: Seeker) -> Check:
     """Drops a title whose role holds a word or phrase on the person's list.
 
     "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
-    Only the part that ``role_of`` takes for the role, so a team's name before it
-    or after it drops nothing. A posting
-    that is one of their target or nearby titles is what they asked for,
-    whatever else its role says, and is kept; ``wanted_titles`` says when it is.
+    Only ``PostingHead.role`` is read, so a team or a place named before the role
+    or after it drops nothing. A posting that is one of their target or nearby
+    titles is what they asked for, whatever else its role says, and is kept;
+    ``wanted_titles`` says when it is.
     """
     phrases = [(entry, words(entry), one_spelling(entry)) for entry in seeker.own_words]
     wanted = wanted_titles(seeker.typed_titles)
