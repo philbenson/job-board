@@ -43,7 +43,10 @@ export function Account() {
         <p>Loading sign-in…</p>
       </ClerkLoading>
       <ClerkFailed>
-        <p>Sign-in could not load. Reload the page to try again.</p>
+        <p>
+          Sign-in could not load. Reload the page; if it goes on, something in the browser may be
+          blocking it.
+        </p>
       </ClerkFailed>
       <Show when="signed-out">
         <SignInButton mode="modal">

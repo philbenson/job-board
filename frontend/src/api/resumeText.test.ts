@@ -161,7 +161,7 @@ describe('saveResumeText', () => {
     stubFetch(() => Promise.resolve(answer(422, TOO_LONG)))
 
     await expect(saveResumeText(signedIn, TEXT, UPLOADED_AT)).resolves.toEqual({
-      refused: 'The resume text can be at most 15,000 characters',
+      refused: 'The resume text can be at most 15,000 characters.',
     })
   })
 

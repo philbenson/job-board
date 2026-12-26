@@ -1,5 +1,5 @@
 import { type Check, isDate, isText, isYesOrNo, orNull, passes } from './checks.ts'
-import { firstProblem } from './refusals.ts'
+import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
@@ -99,10 +99,8 @@ export function saveResumeText(
           return 'no resume'
         case 409:
           return 'replaced'
-        case 422: {
-          const problem = firstProblem(body)
-          return problem && { refused: problem.says }
-        }
+        case 422:
+          return refusalIn(status, body)
         default:
           return null
       }

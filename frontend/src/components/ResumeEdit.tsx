@@ -85,6 +85,7 @@ export function ResumeEdit({
         aboutId={aboutId}
         send="Save"
         sendName={`Save the text of ${name}`}
+        does="save"
         onSend={onSave}
       />
       <p role="alert">{problem}</p>

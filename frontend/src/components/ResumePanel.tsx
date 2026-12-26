@@ -26,7 +26,8 @@ const PDF_SIGNATURE = '%PDF-'
 const KILOBYTE = 1024
 const MEGABYTE = 1024 * 1024
 
-const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
+const LOADING = 'Loading your resume…'
+const NOT_LOADED = 'Could not load your resume.'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 const TOO_SLOW =
   'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
@@ -34,9 +35,9 @@ const TOO_SLOW =
 const NOT_UPLOADED_YET = 'Your resume is not uploaded yet. Try again.'
 const NOT_REMOVED_YET = 'Your resume is not removed yet. Try again.'
 const UPLOAD_UNSURE =
-  'Could not tell whether your resume was uploaded. Reload the page to see.'
+  'Could not tell whether your resume was uploaded. Try again: it is safe to upload it twice.'
 const REMOVAL_UNSURE =
-  'Could not tell whether your resume was removed. Reload the page to see.'
+  'Could not tell whether your resume was removed. Try again: it is safe to press twice.'
 
 /** A change that takes the resume's text, and what is asked before it takes words of the person's own. */
 type Change = 'remove' | 'replace'
@@ -61,7 +62,8 @@ type Shown =
   | { kind: 'said'; message: string }
 
 /**
- * The signed-in person's resume: loads it once on mount, shows its size and
+ * The signed-in person's resume: loads it once on mount, and again with Retry
+ * where that failed, which hands focus to the heading. It shows its size and
  * when it was uploaded, and uploads a chosen PDF or removes the one held. The
  * service reads the file once and keeps its text alone, which is said before the
  * person chooses. Below a resume held, the text read from it, for the person to check.
@@ -81,6 +83,10 @@ type Shown =
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
   const [loading, setLoading] = useState<Loading>({ kind: 'loading' })
+  // Whether the read that Retry asked for is out, and how many it has asked for,
+  // which runs the loading effect again.
+  const [retrying, setRetrying] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
@@ -90,6 +96,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [asking, setAsking] = useState<Change | null>(null)
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
   const held =
     shown.kind === 'checking' || shown.kind === 'uploading' || shown.kind === 'removing'
@@ -105,14 +112,28 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       if (read === 'aborted') {
         return
       }
-      setLoading(
-        failed(read) ? { kind: 'failed', why: read } : { kind: 'loaded', resume: read.resume },
-      )
+      setRetrying(false)
+      if (failed(read)) {
+        setLoading({ kind: 'failed', why: read })
+        return
+      }
+      setLoading({ kind: 'loaded', resume: read.resume })
+      // The heading stays, so it can take focus now, before Retry goes.
+      if (retryButton.current !== null && document.activeElement === retryButton.current) {
+        heading.current?.focus()
+      }
     })
     return () => {
       controller.abort()
     }
-  }, [getToken])
+  }, [getToken, attempt])
+
+  function retry(): void {
+    if (!retrying) {
+      setRetrying(true)
+      setAttempt((count) => count + 1)
+    }
+  }
 
   // A request still out when the panel goes has nobody to tell.
   useEffect(
@@ -237,8 +258,15 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   return (
     <section ref={section} aria-labelledby={PAGE_PARTS.resume.id}>
       <PartHeading part={PAGE_PARTS.resume} ref={heading} />
-      {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
-      {loading.kind === 'failed' && <p role="alert">{whyNot(loading.why, NOT_LOADED)}</p>}
+      {(loading.kind === 'loading' || retrying) && <p role="status">{LOADING}</p>}
+      {loading.kind === 'failed' && (
+        <>
+          <p role="alert">{retrying ? '' : whyNot(loading.why, NOT_LOADED)}</p>
+          <button ref={retryButton} type="button" aria-disabled={retrying} onClick={retry}>
+            Retry <span className="visually-hidden">resume</span>
+          </button>
+        </>
+      )}
       {loading.kind === 'loaded' && (
         <>
           <p>

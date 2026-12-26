@@ -9,20 +9,25 @@ import {
   type TextSave,
 } from '../api/resumeText.ts'
 import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
+import { nothingTaken } from './nothingTaken.ts'
+import { composed, lengthOf } from './profileText.ts'
 import { sameWords } from './sameWords.ts'
 import { timeOf } from './timeOf.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 
+const LOADING = 'Loading your resume’s text…'
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
-const NOT_LOADED = 'Could not load your resume’s text'
-const NOT_SAVED = 'Could not save your resume’s text'
+const NOT_LOADED = 'Could not load your resume’s text.'
+const NOT_SAVED = 'Could not save your resume’s text. Try again.'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
+const GONE =
+  'You have no resume any more, so there is nothing to save this to. Copy what you want to keep, then load the page again.'
 const REPLACED =
   'Your resume was replaced since this text was read. Copy what you want to keep, then reload the page to check the new text.'
 
-/** What the status line says once an unchecked text is read, by how reading the file went. */
+/** What the status line says of a text until it is checked, by how reading the file went. */
 const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
   found:
     'Here is the text read from your resume. Check it, put anything out of order back in order, and save it.',
@@ -35,7 +40,8 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
 
 /**
  * The text read from the signed-in person's resume, for them to check,
- * correct or type in, and save. Reads it once on mount; the resume panel
+ * correct or type in, and save. Reads it once on mount, and again with Retry
+ * where it could not load, which hands focus to the heading; the resume panel
  * keys it on the upload time, so a new file mounts a new one. `onChange`
  * hears of each text saved, which can change what the interview is missing.
  * `onOwnWords` hears whether the text, saved or not, may hold words of the
@@ -46,8 +52,9 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * Invariant: the save names the upload by the exact time string the read
  * gave, so a check is never kept for a file it was not read from. One
  * `role="status"` line and one `role="alert"` line stay mounted from the
- * first render, empty, and only their words change, which is what a screen
- * reader announces. Save is held with aria-disabled and a guarded handler, as
+ * first render, and only their words change, which is what a screen reader
+ * announces. What reading the file gave is said until the text is checked, since
+ * it is what tells the person what an empty box is for. Save is held with aria-disabled and a guarded handler, as
  * the resume panel's buttons are, so focus stays on it; while a save is out
  * the box is held too, so what it shows after the answer is what was saved. A
  * save that had no answer may have been made, so the text is read before
@@ -65,14 +72,22 @@ export function ResumeTextCheck({
   const { getToken } = useAuth()
   const [kept, setKept] = useState<ResumeText | null>(null)
   const [text, setText] = useState('')
+  // The first read of the text, or the one that Retry asked for.
+  const [reading, setReading] = useState<'first' | 'retry' | null>('first')
+  // Bumped by Retry, to run the loading effect again.
+  const [attempt, setAttempt] = useState(0)
   const [said, setSaid] = useState('')
   const [alerted, setAlerted] = useState('')
+  // Why the last press on Save did nothing, until the text changes.
+  const [notTaken, setNotTaken] = useState('')
   const [saving, setSaving] = useState(false)
   const saveController = useRef<AbortController | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const headingId = useId()
   const boxId = useId()
   const countId = useId()
-  const length = [...text].length
+  const length = lengthOf(text)
   const overCap = length > MAX_RESUME_TEXT_LENGTH
   const unsaved = kept !== null && text !== (kept.text ?? '')
   const ownWords = kept === null || kept.corrected || unsaved
@@ -91,22 +106,22 @@ export function ResumeTextCheck({
       if (read === 'aborted') {
         return
       }
+      setReading(null)
       if (read === 'no resume' || failed(read)) {
         setAlerted(read === 'no resume' ? NOT_LOADED : whyNot(read, NOT_LOADED))
         return
       }
       setKept(read.resumeText)
       setText(read.resumeText.text ?? '')
-      // A checked text is the person's own, so what reading the file gave
-      // says nothing about it; the line saying when they checked it stays.
-      if (read.resumeText.checkedAt == null) {
-        setSaid(READ_LINES[read.resumeText.state ?? 'none'])
+      // The heading stays, so it can take focus now, before Retry goes.
+      if (retryButton.current !== null && document.activeElement === retryButton.current) {
+        heading.current?.focus()
       }
     })
     return () => {
       controller.abort()
     }
-  }, [getToken])
+  }, [getToken, attempt])
 
   // A save still out when the check goes has nobody to tell.
   useEffect(
@@ -117,7 +132,16 @@ export function ResumeTextCheck({
   )
 
   async function save(): Promise<void> {
-    if (kept === null || held || overCap) {
+    if (kept === null || held) {
+      return
+    }
+    const problem = nothingTaken(
+      'save',
+      composed(text) === '' ? 0 : length,
+      MAX_RESUME_TEXT_LENGTH,
+    )
+    setNotTaken(problem)
+    if (problem !== '') {
       return
     }
     const controller = new AbortController()
@@ -140,7 +164,7 @@ export function ResumeTextCheck({
       if (saved === 'replaced') {
         setAlerted(REPLACED)
       } else {
-        setAlerted(saved === 'no resume' ? NOT_SAVED : whyNot(saved, NOT_SAVED))
+        setAlerted(saved === 'no resume' ? GONE : whyNot(saved, NOT_SAVED))
       }
       return
     }
@@ -151,10 +175,29 @@ export function ResumeTextCheck({
     onChange?.()
   }
 
+  function retry(): void {
+    if (reading === null) {
+      setReading('retry')
+      setAlerted('')
+      setAttempt((count) => count + 1)
+    }
+  }
+
+  let statusLine = said
+  if (reading !== null) {
+    statusLine = LOADING
+  } else if (said === '' && kept?.checkedAt === null && alerted !== REPLACED && alerted !== GONE) {
+    // A checked text is the person's own, so what reading the file gave says
+    // nothing about it. Nor does it of a text whose file has gone.
+    statusLine = READ_LINES[kept.state ?? 'none']
+  }
+
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId}>Resume text</h3>
-      <p role="status">{said}</p>
+      <h3 id={headingId} ref={heading} tabIndex={-1}>
+        Resume text
+      </h3>
+      <p role="status">{statusLine}</p>
       {kept?.checkedAt != null && <p>{`You checked this text on ${timeOf(kept.checkedAt)}.`}</p>}
       {kept !== null && (
         <>
@@ -174,6 +217,7 @@ export function ResumeTextCheck({
                 return
               }
               setText(event.target.value)
+              setNotTaken('')
               // Saved no longer holds once the text differs from what was.
               if (said === SAVED) {
                 setSaid('')
@@ -195,7 +239,12 @@ export function ResumeTextCheck({
           </button>
         </>
       )}
-      <p role="alert">{alerted}</p>
+      <p role="alert">{notTaken || alerted}</p>
+      {kept === null && (alerted !== '' || reading === 'retry') && (
+        <button ref={retryButton} type="button" aria-disabled={reading !== null} onClick={retry}>
+          Retry <span className="visually-hidden">resume text</span>
+        </button>
+      )}
     </section>
   )
 }

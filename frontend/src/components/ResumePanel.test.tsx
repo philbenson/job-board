@@ -23,7 +23,7 @@ const SESSION_TOKEN = 'header.payload.signature'
 const LARGEST = 5 * 1024 * 1024
 
 const LOADING = 'Loading your resume…'
-const NOT_LOADED = 'Could not load your resume. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your resume.'
 const NONE_YET = 'No resume yet'
 const UPLOADING = 'Uploading and reading your resume…'
 const UPLOADED = 'Resume uploaded'
@@ -39,11 +39,11 @@ const CHOOSE_FIRST = 'Choose a PDF first'
 const NOT_UPLOADED = 'Could not upload your resume'
 const NOT_UPLOADED_YET = 'Your resume is not uploaded yet. Try again.'
 const UPLOAD_UNSURE =
-  'Could not tell whether your resume was uploaded. Reload the page to see.'
+  'Could not tell whether your resume was uploaded. Try again: it is safe to upload it twice.'
 const READING_BUSY = 'The service is busy reading resumes. Try again in a minute.'
 const NOT_REMOVED_YET = 'Your resume is not removed yet. Try again.'
 const REMOVAL_UNSURE =
-  'Could not tell whether your resume was removed. Reload the page to see.'
+  'Could not tell whether your resume was removed. Try again: it is safe to press twice.'
 const NOT_READ = 'Could not read that file; choose it again'
 const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const TOO_SLOW =
@@ -286,6 +286,38 @@ describe('ResumePanel', () => {
 
     expect(await screen.findByText(NOT_LOADED)).toBeInTheDocument()
     expect(screen.queryByLabelText('Choose a PDF')).not.toBeInTheDocument()
+  })
+
+  it('offers to read the resume again, holding Retry while it does, then moves focus to the heading', async () => {
+    let answerRead: (response: Response) => void = () => {}
+    const fetchMock = service(
+      inTurn(
+        lostAnswer,
+        () =>
+          new Promise<Response>((resolve) => {
+            answerRead = resolve
+          }),
+      ),
+    )
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    const retry = await screen.findByRole('button', { name: 'Retry resume' })
+
+    await user.click(retry)
+    await user.click(retry)
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(retry).toHaveFocus()
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(status()).toHaveTextContent(LOADING)
+    expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
+    await act(async () => {
+      answerRead(new Response(JSON.stringify(NONE), { status: 200 }))
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
+    expect(retry).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resume' })).toHaveFocus()
   })
 
   it('uploads the chosen file as it is, holding the button while it goes, then shows it', async () => {
