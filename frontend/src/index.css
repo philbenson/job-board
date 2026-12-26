@@ -119,8 +119,8 @@ button:not([class*='cl-']),
 }
 
 /* A check box stays with its words where a line ends, and stands further from the
-   choice before it than from its own words. */
-label:has(> input[type='checkbox']) {
+   choice before it than from its own words. Not in what Clerk draws, as above. */
+label:not([class*='cl-']):has(> input[type='checkbox']) {
   display: inline-block;
   margin-inline-end: 1rem;
 }
