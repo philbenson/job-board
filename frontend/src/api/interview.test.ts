@@ -29,8 +29,8 @@ const WAITING = {
   model_call_limit: 60,
 } satisfies InterviewBody
 const RUNNING = { ...WAITING, status: 'running', question: null, step: null } satisfies InterviewBody
-const NOT_WAITING = { detail: 'The interview is not waiting on an answer' } satisfies ConflictBody
-const NO_INTERVIEW = { detail: 'No interview started' } satisfies ConflictBody
+const NOT_WAITING = { detail: 'The interview is not waiting on an answer.' } satisfies ConflictBody
+const NO_INTERVIEW = { detail: 'No interview started.' } satisfies ConflictBody
 const BLANK = {
   detail: [{ type: 'answer_blank', loc: ['body', 'text'], msg: 'An answer cannot be blank' }],
 } satisfies AnswerRefusalBody
@@ -101,10 +101,10 @@ describe('startInterview', () => {
   })
 
   it("reports a 409's sentence", async () => {
-    stubFetch(() => answer(409, { detail: 'Your interview has already started' }))
+    stubFetch(() => answer(409, { detail: 'Your interview has already started.' }))
 
     await expect(startInterview(signedIn)).resolves.toEqual({
-      conflict: 'Your interview has already started',
+      conflict: 'Your interview has already started.',
     })
   })
 
@@ -141,7 +141,7 @@ describe('answerInterview', () => {
 
     stubFetch(() => answer(422, BLANK))
     await expect(answerInterview(signedIn, ' ', STEP)).resolves.toEqual({
-      refused: 'An answer cannot be blank',
+      refused: 'An answer cannot be blank.',
     })
   })
 
@@ -163,7 +163,7 @@ describe('retryInterview', () => {
     stubFetch(() => answer(404, NO_INTERVIEW))
     await expect(retryInterview(signedIn)).resolves.toBe('no interview')
 
-    const notFailed = { detail: 'The interview has not failed, so there is nothing to retry' }
+    const notFailed = { detail: 'The interview has not failed, so there is nothing to retry.' }
     stubFetch(() => answer(409, notFailed))
     await expect(retryInterview(signedIn)).resolves.toEqual({ conflict: notFailed.detail })
   })
@@ -195,7 +195,7 @@ describe('deleteInterview', () => {
     stubFetch(() => answer(404, NO_INTERVIEW))
     await expect(deleteInterview(signedIn)).resolves.toBe('no interview')
 
-    const running = { detail: 'The interview is taking its turn; wait for it to finish' }
+    const running = { detail: 'The interview is taking its turn; wait for it to finish.' }
     stubFetch(() => answer(409, running))
     await expect(deleteInterview(signedIn)).resolves.toEqual({ conflict: running.detail })
   })

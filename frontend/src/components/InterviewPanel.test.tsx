@@ -35,7 +35,7 @@ const STARTING = 'Starting the interview…'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const FINISHED =
   'The interview is finished. Your profile holds what it saved, and you can edit it at any time.'
-const ALREADY_STARTED = 'Your interview has already started'
+const ALREADY_STARTED = 'Your interview has already started.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
 const SENDING = 'Sending your answer…'
 const NOT_SENT = 'Could not send your answer. Try again.'
@@ -43,8 +43,8 @@ const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
 const LOST_TOUCH = 'Lost touch with the service; still trying'
 const REPLIED = 'The interviewer replied.'
 const ENDED = 'The interview has ended.'
-const CHANGED = 'The interview has changed since it was read; reload it and try again'
-const NO_INTERVIEW = 'No interview started'
+const CHANGED = 'The interview has changed since it was read. Try again.'
+const NO_INTERVIEW = 'No interview started.'
 const RETRYING = 'Trying the turn again…'
 const NOT_RETRIED = 'Could not try the turn again. Try again.'
 const RETRY_UNSURE = 'Could not tell whether the turn was tried again. Try again.'
@@ -688,7 +688,7 @@ describe('InterviewPanel', () => {
     it('shows the refusal while a turn runs, reads the running turn, and keeps the text for its next question', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
-      const sentence = 'The interview is taking its turn; wait for it to finish'
+      const sentence = 'The interview is taking its turn; wait for it to finish.'
       let reads = 0
       const fetchMock = stubInterviewService({
         read: () => {
@@ -715,7 +715,7 @@ describe('InterviewPanel', () => {
     it('says how the turn ended, not the refusal that came while it ran', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
-      const refusal = 'The interview is taking its turn; wait for it to finish'
+      const refusal = 'The interview is taking its turn; wait for it to finish.'
       const ended = { ...WAITING, question: null, step: null }
       const reads: InterviewBody[] = [
         WAITING,
@@ -758,7 +758,7 @@ describe('InterviewPanel', () => {
 
     it('shows the refusal when the interview no longer waits, and reads how it ended', async () => {
       const user = userEvent.setup()
-      const sentence = 'The interview is not waiting on an answer'
+      const sentence = 'The interview is not waiting on an answer.'
       let reads = 0
       const fetchMock = stubInterviewService({
         read: () => {
@@ -834,7 +834,7 @@ describe('InterviewPanel', () => {
 
       await user.click(sendButton())
 
-      expect(await screen.findByText('An answer cannot contain text direction controls')).toBe(alertLine())
+      expect(await screen.findByText('An answer cannot contain text direction controls.')).toBe(alertLine())
       expect(answerBox()).toHaveValue('Staff engineer')
     })
 
@@ -1353,7 +1353,7 @@ describe('InterviewPanel', () => {
 
     it('shows the backend sentence when the delete is refused, and reads the turn that holds it', async () => {
       const user = userEvent.setup()
-      const sentence = 'The interview is taking its turn; wait for it to finish'
+      const sentence = 'The interview is taking its turn; wait for it to finish.'
       const read = heldInterviewReply()
       const fetchMock = stubInterviewService({
         read: read.reply,
@@ -1754,7 +1754,7 @@ describe('InterviewPanel', () => {
 
       it('empties it once the turn that runs holds the answer', async () => {
         const { onTurnEnded } = await sentAgain(
-          'The interview is taking its turn; wait for it to finish',
+          'The interview is taking its turn; wait for it to finish.',
           running,
           { ...running, entries: withAnswer },
           answered,
@@ -2012,7 +2012,7 @@ describe('InterviewPanel', () => {
         after: () => {
           expect(status()).toHaveTextContent(TAKING_TURN)
         },
-        refusal: 'The interview is not waiting on an answer',
+        refusal: 'The interview is not waiting on an answer.',
         refused: interviewWith({ status: 'finished', entries: CONVERSATION }),
       },
       {
@@ -2042,7 +2042,7 @@ describe('InterviewPanel', () => {
           expect(startButton()).toBeVisible()
           expect(screen.queryByText(FINISHED)).toBeNull()
         },
-        refusal: 'The interview is taking its turn; wait for it to finish',
+        refusal: 'The interview is taking its turn; wait for it to finish.',
         refused: TURN_RUNNING,
       },
     ]

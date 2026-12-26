@@ -50,7 +50,7 @@ const CHECKING = 'Checking the key with Anthropic…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
 const KEY_SAVED = 'Key saved'
-const READ_FAILED = 'Could not load your model key'
+const READ_FAILED = 'Could not load your model key.'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 const NOT_SAVED_YET =
   'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'

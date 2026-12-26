@@ -2892,7 +2892,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description No interview started */
+            /** @description No interview started. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2901,7 +2901,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description The interview is taking its turn; wait for it to finish */
+            /** @description The interview is taking its turn; wait for it to finish. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2943,7 +2943,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description No interview started */
+            /** @description No interview started. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2999,7 +2999,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description No interview started */
+            /** @description No interview started. */
             404: {
                 headers: {
                     [name: string]: unknown;

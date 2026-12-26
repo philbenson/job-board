@@ -1,4 +1,4 @@
-import { firstProblem, refusedFor } from './refusals.ts'
+import { refusalIn, refusedFor } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
@@ -173,8 +173,7 @@ export function answerInterview(
     signal,
     read: (status, body) => {
       if (status === 422) {
-        const problem = firstProblem(body)
-        return problem && { refused: problem.says }
+        return refusalIn(status, body)
       }
       return status === 202 ? gotFrom(body) : notInAState(status, body)
     },

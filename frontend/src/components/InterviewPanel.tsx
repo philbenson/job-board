@@ -40,7 +40,7 @@ const NOT_DELETED = 'Could not delete the conversation. Try again.'
 const DELETE_UNSURE =
   'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.'
 const CONFIRM = 'Delete this conversation? Your profile keeps what the interview saved.'
-const NO_INTERVIEW = 'No interview started'
+const NO_INTERVIEW = 'No interview started.'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
 
 const INTRODUCTION =

@@ -25,7 +25,7 @@ import { ProviderChoice } from './ProviderChoice.tsx'
 import { ScoringStopped } from './ScoringStopped.tsx'
 import { whenVisible } from './whenVisible.ts'
 
-const READ_FAILED = 'Could not load your model key'
+const READ_FAILED = 'Could not load your model key.'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 // The service goes on checking a key after the connection has dropped, for up to 25
 // seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
