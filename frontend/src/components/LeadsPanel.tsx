@@ -91,32 +91,21 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
  * The signed-in person's leads, best first or in the order they ask for, as the
  * backend ordered them, with a form to find some among them. They are read a
  * page at a time, on mount, and again each time the page comes back into view,
- * so a tab left open picks up the postings scored meanwhile, and each time
- * `changes` does: a save of the weights puts the leads in another order, and a
- * mark undone elsewhere on the page brings one back. `usePages` says which
- * answers are shown. A refresh that fails keeps the list there is, says so, and
- * offers Retry; after a search that fails, the form is what tries again.
+ * so a tab left open picks up the postings scored meanwhile. `usePages` says
+ * which answers are shown. A refresh that fails keeps the list there is, says
+ * so, and offers Retry; after a search that fails, the form is what tries again.
  * Everything from a posting is shown as text.
  *
  * A lead the person marks stays in its place, with how it is marked and an
  * Undo, until the next list, which does not hold it. Invariant: no list asked
  * for before a change is shown after it, so a change starts a read that is
- * under way again. `onMarked` is called after each change, and after a mark or
- * an undo that the service refused or that may have been made, for the page to
- * have what shows the marks read again. A star given or taken away is the same,
- * but that nothing else on the page shows it, so `onMarked` is not called. A
- * change whose answer
- * was lost is looked up first, by `useLeadChanges`, and then shown as any other
- * if it was made; if it was not, or that cannot be told, the list on show is
- * not read on from, since the change may still be made. A mark found so that is
- * not as asked, or not the one undone, is shown as the lead's, with a sentence
- * that says it. `onAsk` hears of a lead the person wants to ask about, and
- * `onWritingEnded` of each brief and tailored resume asked for here that is
- * written or was not, with why, and `onWritingRefused` of each that the service
- * would not begin. `provider` is whose key is saved, which both name
- * as the one they are asked of. `typing` holds what the person types over a
- * tailored resume, for the list of jobs applied for to have it too once the lead
- * goes there.
+ * under way again. A star given or taken away is a change like any other.
+ *
+ * A change whose answer was lost is looked up first, by `useLeadChanges`, and
+ * then shown as any other if it was made. If it was not, or that cannot be told,
+ * the list on show is not read on from, since the change may still be made. A
+ * mark found so that is not as asked, or not the one undone, is shown as the
+ * lead's, with a sentence that says it.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can
@@ -145,12 +134,28 @@ export function LeadsPanel({
   onWritingRefused,
   typing,
 }: {
+  /**
+   * Each new count has the leads read again: saved weights put them in another
+   * order, and a mark undone elsewhere on the page brings one back.
+   */
   changes?: number
+  /** Whose key is saved, for a brief or a tailored resume to name as asked. */
   provider?: ModelProvider | null
+  /**
+   * Called after each mark or undo, and after one that the service refused or
+   * that may have been made. Not for a star, which nothing else on the page shows.
+   */
   onMarked?: () => void
+  /** Hears which lead the person wants to ask about. */
   onAsk?: (lead: ListedLead) => void
+  /** Called when a brief or a tailored resume asked for here ends, with why it failed, or null. */
   onWritingEnded?: (failure: FailureCode | null) => void
+  /** Called when the service would not begin one of those. */
   onWritingRefused?: () => void
+  /**
+   * What the person types over a tailored resume, held above so that the list of
+   * jobs applied to has it too once the lead goes there.
+   */
   typing?: Typing
 }) {
   const heading = useRef<HTMLHeadingElement>(null)

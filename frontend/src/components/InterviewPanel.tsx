@@ -80,27 +80,17 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * The onboarding interview: before a start, what it does and what it still
  * needs; once started, the conversation so far, the box to answer the
  * question it waits on, how many model calls it has used, and how it ended.
- * Reads the interview on mount, and again as `usePoll` does while a turn runs.
- * Where it could not load, Retry reads it again.
- * Every conflict and every "no interview"
- * reads it again, the backend's sentence staying in the alert line; after a
- * refused answer or a request that was never sent it is read only if a change
- * came while the request was out. A request that had no answer may have been
- * taken, so the panel reads the interview before it says anything of it, and
- * goes on as for an answer where it was. An answer was taken only if the
- * conversation holds it: the question may have been answered from another page,
- * and a turn that runs may be that one's. `changes` counts the page's changes to the key
- * and the resume: each new count reads the interview once more, unless a
- * turn's poll is reading it already; one that comes while a request is out
- * waits for the request's answer, and reads only if the answer brings no read
- * of its own. `onSaved` hears when a read holds more saved entries than the
- * one before it; the first read does not count, since the profile's own load
- * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended, with the failure it ended in, or null, and `onRefused` of
- * each start, answer or retry that the service would not take as things stand.
- * `provider` is whose
- * key is saved, or null where none is known: the introduction names it, and
- * `failureSentence` says what a failed turn's sentence may do with it.
+ *
+ * It reads the interview on mount, and again as `usePoll` does while a turn
+ * runs. Where it could not load, Retry reads it again. Every conflict and every
+ * "no interview" reads it again, the backend's sentence staying in the alert
+ * line. After a refused answer or a request that was never sent it is read only
+ * if a change came while the request was out.
+ *
+ * A request that had no answer may have been taken, so the panel reads the
+ * interview before it says anything of it, and goes on as for an answer where it
+ * was. An answer was taken only if the conversation holds it: the question may
+ * have been answered from another page, and a turn that runs may be that one's.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -115,10 +105,26 @@ export function InterviewPanel({
   onTurnEnded,
   onRefused = () => {},
 }: {
+  /**
+   * Counts the page's changes to the key and the resume. Each new count reads the
+   * interview once more, unless a turn's poll is reading it already. One that
+   * comes while a request is out waits for the request's answer, and reads only
+   * if the answer brings no read of its own.
+   */
   changes?: number
+  /**
+   * Whose key is saved, or null where none is known. The introduction names it,
+   * and `failureSentence` says what a failed turn's sentence may do with it.
+   */
   provider?: ModelProvider | null
+  /**
+   * Called when a read holds more saved entries than the one before it. The first
+   * read does not count, since the profile's own load is current.
+   */
   onSaved?: () => void
+  /** Called once for each turn the poll watched end, with why it failed, or null. */
   onTurnEnded?: (failure: FailureCode | null) => void
+  /** Called when the service would not take a start, an answer or a retry as things stand. */
   onRefused?: () => void
 }) {
   const { getToken } = useAuth()
