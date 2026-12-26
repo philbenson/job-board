@@ -429,9 +429,16 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   }
 }
 
-/** What a list has to say in one of its lines, each thing after the last. */
+/**
+ * What a list has to say in one of its lines, each thing after the last, which
+ * gets a full stop if it has no end of its own: read out without one, "Saved"
+ * would be the start of the next.
+ */
 export function joined(...said: (string | false)[]): string {
-  return said.filter(Boolean).join(' ')
+  const all = said.filter((one): one is string => one !== false && one !== '')
+  return all
+    .map((one, at) => (at < all.length - 1 && !/[.!?…]$/.test(one) ? `${one}.` : one))
+    .join(' ')
 }
 
 /**

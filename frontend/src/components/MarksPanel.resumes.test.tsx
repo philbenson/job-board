@@ -101,7 +101,7 @@ describe('the tailored resumes in the lists of marked jobs', () => {
     await later(2_000)
     const line = screen.getByRole('status')
     expect(line).toHaveTextContent(
-      `Undone ${OF_HARBOUR}: its tailored resume is written, and is kept with the job.`,
+      `Undone. ${OF_HARBOUR}: its tailored resume is written, and is kept with the job.`,
     )
 
     await press(`Undo the mark on ${OF_TIDE}`)
