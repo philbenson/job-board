@@ -29,6 +29,7 @@ from pydantic import (
 from job_board.profile_rules import DIRECTION_CONTROLS
 from job_board.profile_sections import MAX_PAY_USD, Pay
 from job_board.providers.provider import ChatLimits, Effort, Provider
+from job_board.unseen_characters import without_hidden
 
 MIN_SCORE = 1
 MAX_SCORE = 5
@@ -80,8 +81,12 @@ class RatingCutOff(Exception):
 
 
 def _one_line(text: str, kind: str, longest: int) -> str:
-    """The text trimmed, or a ValueError naming the rule it breaks."""
-    trimmed = text.strip()
+    """The text trimmed, with nothing hidden in it, or a ValueError naming the rule it breaks."""
+    # Looked for in the text as it came, since they are hidden too. They would reorder the
+    # sentence where it is shown, as they would a target title.
+    if not DIRECTION_CONTROLS.isdisjoint(text):
+        raise ValueError(f"{kind} holds a text direction control")
+    trimmed = without_hidden(text).strip()
     if not trimmed:
         raise ValueError(f"{kind} is empty")
     if len(trimmed) > longest:
@@ -89,12 +94,9 @@ def _one_line(text: str, kind: str, longest: int) -> str:
     if len(trimmed.splitlines()) > 1:  # every line break Python knows, not only \n
         raise ValueError(f"{kind} runs over more than one line")
     # Controls (NUL among them, which PostgreSQL text cannot hold) and lone
-    # surrogates would fail the insert; direction controls would reorder
-    # the sentence where it is shown, as they would a target title.
+    # surrogates would fail the insert.
     if any(unicodedata.category(character) in {"Cc", "Cs"} for character in trimmed):
         raise ValueError(f"{kind} holds a control character")
-    if not DIRECTION_CONTROLS.isdisjoint(trimmed):
-        raise ValueError(f"{kind} holds a text direction control")
     return trimmed
 
 

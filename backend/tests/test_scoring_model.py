@@ -82,6 +82,31 @@ def test_a_rating_keeps_a_reason_of_the_longest_length_trimmed() -> None:
     assert Rating.model_validate({"score": 3, "reason": f" {reason}\n"}).reason == reason
 
 
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        ("A clo\u200bse match.", "A close match."),
+        ("A close\ufe0f match.", "A close match."),
+        ("\u2800A close match.\u200b ", "A close match."),
+        ("A close match \u2764\ufe0f", "A close match \u2764\ufe0f"),  # it makes the heart red
+        ("x" * MAX_LINE_LENGTH + "\u200b", "x" * MAX_LINE_LENGTH),  # too long only unseen
+    ],
+    ids=["a space of no width", "a variation selector", "at the ends", "an emoji", "the longest"],
+)
+def test_a_rating_keeps_no_character_of_a_reason_or_a_line_that_shows_nothing(
+    written: str, kept: str
+) -> None:
+    rating = Rating.model_validate(
+        {"score": 3, "reason": written, "matches": [written], "gaps": [written, "\u200b\ufe0f"]}
+    )
+    assert (rating.reason, rating.matches, rating.gaps) == (kept, [kept], [kept])
+
+
+def test_a_rating_refuses_a_reason_that_shows_nothing() -> None:
+    with pytest.raises(ValidationError, match="is empty"):
+        Rating.model_validate({"score": 3, "reason": "\u200b\u2060"})
+
+
 BARE = {"score": 4, "reason": "A close match."}
 DETAILS: dict[str, Any] = {
     "fit": 82,
