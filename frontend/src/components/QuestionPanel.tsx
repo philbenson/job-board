@@ -49,9 +49,9 @@ const NOT_KNOWN =
  * It reads the last question on mount, and again as `usePoll` does while one is
  * being answered; `onEnded` hears once of each that ended while it was on the
  * page, however it ended, with the failure it ended in, or null, and `onRefused`
- * of each the service would not take. A question refused reads it again, since another tab can have asked one. So does one
- * whose reply was lost, before anything is said of it: asked twice, it is paid
- * for twice.
+ * of each the service would not take. A question refused reads it again, since
+ * another tab can have asked one. So does one whose reply was lost, before
+ * anything is said of it: asked twice, it is paid for twice.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. The box and its

@@ -159,8 +159,8 @@ function Panels({
       setKeyFailures((count) => count + 1)
     }
   }, [])
-  // Only a sentence comes with a refusal, and one of the reasons is a key that the
-  // service stopped using for something the page never saw, as the ratings.
+  // A refusal brings a sentence and no code. It can be for a key that stopped
+  // working in something the page never saw, such as the ratings.
   const askRefused = useCallback(() => {
     setKeyFailures((count) => count + 1)
   }, [])
