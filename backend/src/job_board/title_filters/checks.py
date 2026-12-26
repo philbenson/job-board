@@ -17,6 +17,7 @@ from functools import cached_property
 from typing import Literal
 
 from job_board.profiles import Profile
+from job_board.searches.role_names import role_of
 from job_board.searches.title_spelling import one_spelling
 from job_board.title_filters.languages import (
     known_by_what_it_is_written_in,
@@ -26,7 +27,7 @@ from job_board.title_filters.languages import (
 )
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
-from job_board.titles import contains, role_part, words
+from job_board.titles import contains, words
 
 # What dropped a posting: a word on the person's own list, a level below the
 # one they want, or a programming language they do not have.
@@ -54,12 +55,16 @@ class PostingHead:
         return words(self.title)
 
     @cached_property
+    def role(self) -> str:
+        return role_of(self.title)
+
+    @cached_property
     def role_words(self) -> tuple[str, ...]:
-        return words(role_part(self.title))
+        return words(self.role)
 
     @cached_property
     def role_in_one_spelling(self) -> tuple[str, ...]:
-        return one_spelling(role_part(self.title))
+        return one_spelling(self.role)
 
 
 @dataclass(frozen=True)
@@ -81,10 +86,11 @@ type Check = Callable[[PostingHead], Drop | None]
 
 
 def by_own_words(seeker: Seeker) -> Check:
-    """Drops a title whose role part holds a word or phrase on the person's list.
+    """Drops a title whose role holds a word or phrase on the person's list.
 
     "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
-    Only the role part, so a team's name after it drops nothing. A posting
+    Only the part that ``role_of`` takes for the role, so a team's name before it
+    or after it drops nothing. A posting
     that is one of their target or nearby titles is what they asked for,
     whatever else its role says, and is kept; ``wanted_titles`` says when it is.
     """

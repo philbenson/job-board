@@ -335,6 +335,17 @@ def test_their_words_pass_over_a_team_named_after_a_bar() -> None:
     assert drop(seeker("sales"), "Sales Engineer | Platform") == Drop("word", "sales")
 
 
+def test_their_words_pass_over_a_team_or_a_place_named_first() -> None:
+    assert drop(seeker("sales"), "Sales - Data Analyst") is None
+    assert drop(seeker("remote"), "Remote: Data Analyst, Sales") is None
+    assert drop(seeker("sales"), "Remote - Sales Engineer") == Drop("word", "sales")
+    # Where no part ends with a role the code knows, the first is read.
+    assert drop(seeker("barista"), "Barista - Marketing Floor") == Drop("word", "barista")
+    assert drop(seeker("marketing"), "Barista - Marketing Floor") is None
+    # A remark in brackets is passed over even when it names a role.
+    assert drop(seeker("sales"), "[Partner] Sales Engineer") == Drop("word", "sales")
+
+
 def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() -> None:
     person = seeker("sales", titles=("Platform Lead",), nearby=(), skills=("Python",))
 
@@ -357,6 +368,18 @@ def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() ->
         ("regional", "Operations Manager", "Regional Operations Mgr"),
         ("litigation", "Paralegal/Legal Assistant", "Litigation Paralegal II"),
         ("ai", "AI/ML Engineer", "AI Engineer"),
+        # The team or the place first, with a role that is listed and with one that is not.
+        ("sales", "Senior Software Engineer", "Sales - Senior Software Engineer"),
+        ("remote", "Paralegal", "Remote - Paralegal"),
+        ("litigation", "Paralegal", "Litigation: Paralegal"),
+        ("icu", "Nurse", "ICU - Nurse"),
+        ("platform", "Staff Engineer", "Platform | Staff Engineer"),
+        ("data", "Software Engineer", "Data: Software Engineer"),
+        ("marketing", "Data Analyst", "Marketing - Data Analyst"),
+        ("paralegal", "Paralegal", "Remote - Paralegal"),
+        ("senior", "Senior Software Engineer", "Sales - Senior Software Engineer"),
+        ("software", "Software Engineer - Payments", "Payments - Software Engineer"),
+        ("software", "Payments - Software Engineer", "Software Engineer, Payments"),
     ],
 )
 def test_their_words_never_drop_a_title_the_search_reads_as_wanted(

@@ -3,19 +3,22 @@
 A title may give the place, the shift or the team first: "ICU - Nurse". So the
 parts between its signs are read from the left, and each gives the word it ends
 with, up to the first whose word is a role. What follows that one is a team or
-a subject: "Recruiter, Security" names a recruiter and no guard.
+a subject: "Recruiter, Security" names a recruiter and no guard. The search and
+the check of a person's own words both read a title so, or the check would drop
+what the search finds.
 
 What this gets wrong:
 
 - A role that ``ROLES`` does not list ends nothing, so the subject after it is
-  read as a role too.
+  read as a role too. ``role_of`` then takes the first part, or a later one that
+  does end with a listed role: "Paralegal, Sales Counsel" is read as counsel.
 - A later part gives its last word alone, so "ICU - Nurse Practitioner" is missed
   by a search for "Nurse". Its other words are as often a team's: "Barista -
   Marketing Floor".
 """
 
 from job_board.searches.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
-from job_board.titles import parts
+from job_board.titles import parts, role_part
 
 # The words that end the name of a role most often, singular.
 ROLES = frozenset(
@@ -43,15 +46,35 @@ def role_words(part: str) -> list[str]:
     return found
 
 
+def _beside_the_level(said: list[str]) -> list[str]:
+    return [word for word in said if word not in LEVELS_AT_AN_END]
+
+
+def _names_a_role(part: str) -> bool:
+    said = role_words(part)
+    beside_the_level = _beside_the_level(said)
+    return bool(beside_the_level) and not ROLES.isdisjoint({said[-1], beside_the_level[-1]})
+
+
+def parts_up_to_a_role(title: str) -> list[str]:
+    """The parts of a title up to the first that names a role, and with it."""
+    found: list[str] = []
+    for part in parts(title):
+        found.append(part)
+        if _names_a_role(part):
+            break
+    return found
+
+
 def roles_named(title: str) -> frozenset[str]:
     """The word that ends each part of a title, up to the first that names a role."""
-    found: set[str] = set()
-    for part in parts(title):
-        said = role_words(part)
-        if not said:
-            continue
-        beside_the_level = [word for word in said if word not in LEVELS_AT_AN_END]
-        found.add((beside_the_level or said)[-1])
-        if beside_the_level and not ROLES.isdisjoint({said[-1], beside_the_level[-1]}):
-            break
-    return frozenset(found)
+    read = [said for part in parts_up_to_a_role(title) if (said := role_words(part))]
+    return frozenset((_beside_the_level(said) or said)[-1] for said in read)
+
+
+def role_of(title: str) -> str:
+    """The part of a title that names its role: its role part, unless only a later one does."""
+    first = role_part(title)
+    if _names_a_role(first):
+        return first
+    return next((part for part in parts_up_to_a_role(title) if _names_a_role(part)), first)
