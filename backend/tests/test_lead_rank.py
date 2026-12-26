@@ -6,7 +6,6 @@ single out one part; every amount, city and company here is invented.
 """
 
 import json
-from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -14,7 +13,7 @@ from typing import Any
 
 import pytest
 from search_examples import CITIES, COMPANIES
-from sqlalchemy import Connection, create_engine, select, text
+from sqlalchemy import Connection, select, text
 
 from job_board.lead_rank import PlacesRead, lead_rank, places_read
 from job_board.lead_weights import DEFAULT_WEIGHTS, LeadWeights
@@ -52,16 +51,6 @@ class Asker:
     pay: Pay | None = None
     places: Places | None = None
     weights: LeadWeights = field(default_factory=lambda: DEFAULT_WEIGHTS)
-
-
-@pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A transaction rolled back after the test, so nothing planted is kept."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
 
 
 def read(posted: Posted, places: Places | None) -> PlacesRead | None:

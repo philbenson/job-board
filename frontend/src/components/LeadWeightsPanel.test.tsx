@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadWeightsBody, Weights, WeightsRefusalBody } from '../api/leadWeights.ts'
 import { announces } from '../test/announcing.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
+import { never, type Reply } from '../test/requests.ts'
 import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -29,8 +30,6 @@ const BY_LIST =
 
 const DEFAULTS: Weights = { fit: 35, newness: 25, pay: 15, place: 15 }
 const OWN: Weights = { fit: 50, newness: 0, pay: 30, place: 20 }
-
-type Reply = (init?: RequestInit) => Promise<Response>
 
 // A body the contract allows, typed so it changes when the backend's does.
 function answer(
@@ -58,7 +57,7 @@ function service({ reads = [stored(OWN)], saves = [] }: { reads?: Reply[]; saves
       return Promise.reject(new TypeError(`unexpected request to ${url}`))
     }
     const reply = (init?.method === 'PUT' ? saves : reads).shift()
-    return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+    return (reply ?? never)(init)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

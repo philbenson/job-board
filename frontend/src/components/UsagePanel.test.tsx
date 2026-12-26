@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageBody, UsageLine } from '../api/usage.ts'
 import { dayText } from './day.ts'
 import { UsagePanel } from './UsagePanel.tsx'
+import { never } from '../test/requests.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.
@@ -86,7 +87,7 @@ function laterAnswer(): {
 function service(...replies: Array<() => Promise<Response>>) {
   const fetchMock = vi.fn((_url: string) => {
     const reply = replies.shift()
-    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+    return (reply ?? never)()
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

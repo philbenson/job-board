@@ -4,6 +4,7 @@ import type {
   SaveRefusalBody,
   SectionRoute,
 } from '../api/profile.ts'
+import { answerOnlyAbort, type Reply } from './requests.ts'
 
 /**
  * The profile the backend answers for someone who has saved these target
@@ -56,9 +57,6 @@ export function fullProfile(): FullProfile {
   }
 }
 
-/** How one save route answers, given what was sent. */
-export type Reply = (init?: RequestInit) => Promise<Response>
-
 /** A body the contract allows, typed so it changes when the backend's does. */
 export function answer(
   status: number,
@@ -70,15 +68,6 @@ export function answer(
       headers: { 'Content-Type': 'application/json' },
     }),
   )
-}
-
-/** A request that never answers, and fails the way fetch does when aborted. */
-export function answerOnlyAbort(init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
 }
 
 /**

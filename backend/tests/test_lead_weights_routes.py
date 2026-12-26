@@ -2,7 +2,8 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from profile_requests import REFUSED_BODY, Someone, client_for, run
+from profile_requests import REFUSED_BODY, Someone, client_for
+from table_rows import run
 
 DEFAULTS = {"fit": 35, "newness": 25, "pay": 15, "place": 15}
 CHOSEN = {"fit": 60, "newness": 0, "pay": 100, "place": 7}

@@ -8,6 +8,7 @@ the machine.
 import asyncio
 import json
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -51,13 +52,31 @@ class CannedServer:
             await asyncio.sleep(0.01)
         return False
 
+    def hold_none_open(self) -> None:
+        """Fails when a connection is still open once the test has all its answers.
+
+        The wait is for the server's own threads, which end a moment after the reply
+        that closes a connection. It stops at the last of them, so only a test that
+        fails waits for the whole of it.
+        """
+        ends = time.monotonic() + 5
+        while self.connections and time.monotonic() < ends:
+            time.sleep(0.005)
+        assert not self.connections, (
+            f"connections left open to this server: {len(self.connections)}. Let the requests ask "
+            "for the close, close the model before the server ends, or take keeps_open=True away"
+        )
+
 
 @contextmanager
 def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedServer]:
     """Serve ``replies`` in turn.
 
     With ``keeps_open`` each connection is left open for another request, as a
-    provider leaves it, unless the request asks for it to be closed.
+    provider leaves it, unless the request asks for it to be closed. LangChain keeps
+    Anthropic's connections for the whole process, past the event loop of the test
+    that opened them, so a test of Anthropic's model keeps one open only when its
+    requests ask for the close. One still open at the end fails the test.
     """
     canned = CannedServer(url="", replies=list(replies))
 
@@ -101,6 +120,8 @@ def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedS
     thread.start()
     try:
         yield canned
+        if keeps_open:
+            canned.hold_none_open()
     finally:
         server.shutdown()
         server.server_close()

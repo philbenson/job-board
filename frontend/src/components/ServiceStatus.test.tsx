@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HealthBody } from '../api/health.ts'
 import { ServiceStatus } from './ServiceStatus.tsx'
+import { answerOnlyAbort, never, stubFetch } from '../test/requests.ts'
 
 const OK = { status: 'ok', database: 'ok' } satisfies HealthBody
 const UNAVAILABLE = {
@@ -50,10 +51,7 @@ describe('ServiceStatus', () => {
   })
 
   it('says it is checking while the service has not answered', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>(() => {})),
-    )
+    stubFetch(never)
 
     render(<ServiceStatus />)
 
@@ -94,7 +92,7 @@ describe('ServiceStatus', () => {
       'fetch',
       vi.fn((_url: string, init?: RequestInit) => {
         signal = init?.signal ?? undefined
-        return new Promise<Response>(() => {})
+        return never()
       }),
     )
 
@@ -109,15 +107,7 @@ describe('ServiceStatus', () => {
   it('ignores the answer to a request it aborted', async () => {
     // Strict mode mounts twice, aborting the first request; a fetch that
     // rejects on abort makes that request resolve as unavailable.
-    const fetchMock = vi.fn(
-      (_url: string, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('The request was aborted', 'AbortError'))
-          })
-        }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = stubFetch((_url, init) => answerOnlyAbort(init))
 
     render(
       <StrictMode>

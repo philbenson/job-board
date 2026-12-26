@@ -4,8 +4,9 @@ import traceback
 from collections.abc import Iterator
 
 import pytest
-from profile_requests import NEW_PROFILE, REFUSED_BODY, Someone, client_for, run
+from profile_requests import NEW_PROFILE, REFUSED_BODY, Someone, client_for
 from settings_for_tests import make_settings
+from table_rows import run
 
 from job_board.app import create_app
 from job_board.unreadable_documents import Unreadable

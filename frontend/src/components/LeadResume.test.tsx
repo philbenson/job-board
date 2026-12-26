@@ -6,13 +6,14 @@ import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, OPENAI } from '../test/providerAnswers.ts'
+import { never, type Reply } from '../test/requests.ts'
 import {
   resumeAnswer,
   resumeOfJobWith,
   stubResumeService,
   writtenResumeWith,
 } from '../test/resumeAnswers.ts'
-import { type Reply, type Stands, never, thrownAway } from '../test/writingService.ts'
+import { type Stands, thrownAway } from '../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 

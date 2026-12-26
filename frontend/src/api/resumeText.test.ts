@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import type { UploadRefusalBody } from './resume.ts'
 import {
@@ -46,12 +47,6 @@ function answerText(status: number, text: string): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 afterEach(() => {

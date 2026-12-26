@@ -12,7 +12,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import pytest
-from sqlalchemy import URL, make_url
+from sqlalchemy import URL, create_engine, make_url, text
 
 from job_board.evaluation.run_database import NoDatabase, run_database
 from job_board.settings import sqlalchemy_url
@@ -59,3 +59,15 @@ def per_run_database(server: URL) -> Iterator[str]:
                 pytrace=False,
             )
         yield url
+
+
+def existing(server: URL, names: list[str]) -> set[str]:
+    """Which of the databases with these names the server has."""
+    admin = create_engine(server)
+    with admin.connect() as connection:
+        found = connection.execute(
+            text("SELECT datname FROM pg_database WHERE datname = ANY(:names)"), {"names": names}
+        ).scalars()
+        result = set(found)
+    admin.dispose()
+    return result

@@ -19,11 +19,11 @@ import anthropic
 import pytest
 from canned_anthropic import canned_anthropic, error, message
 from langchain_core.messages import AIMessage
-from resume_service import run
 from scripted_model import scripted
 from silent_database import database_that_can_fall_silent
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from table_rows import run
 from usage_rows import KINDS, METADATA, REPORTED, counted_for, of_calls, reporting
 from waiting_sessions import another_connection, until_waiting
 from with_anthropic import anthropic_interviewer

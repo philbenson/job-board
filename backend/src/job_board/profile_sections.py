@@ -269,7 +269,7 @@ class Skills(Section):
 MAX_GAPS = 20  # a short list, each weighed when a posting is scored
 MAX_GAP_LENGTH = 200  # a sentence, enough to say what is missing and why it is fine
 
-Gap = Annotated[str, _text("a gap", MAX_GAP_LENGTH)]
+GapText = Annotated[str, _text("a gap", MAX_GAP_LENGTH)]
 TradeOff = Annotated[str, _text("a trade-off", MAX_GAP_LENGTH)]
 
 
@@ -277,7 +277,7 @@ class Gaps(Section):
     """Where a person falls short of a posting and still applies, and what they would give up."""
 
     apply_with: Annotated[
-        list[Gap],
+        list[GapText],
         Field(
             max_length=sent_limit(MAX_GAPS),
             description=(

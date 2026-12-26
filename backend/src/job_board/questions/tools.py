@@ -310,7 +310,7 @@ _BY_NAME = {tool.name: tool for tool in _TOOLS}
 TOOLS: tuple[dict[str, Any], ...] = tuple(tool.schema() for tool in _TOOLS)
 
 
-class Reading:
+class RunReading:
     """What one run has read: how much more it may, and the leads its answer may name."""
 
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> None:

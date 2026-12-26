@@ -11,24 +11,14 @@ from fastapi import FastAPI, Request
 from pdf_files import pdf, resume_lines
 from session_tokens import claims, signed
 from settings_for_tests import make_settings
-from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from table_rows import run
 
 from job_board.app import create_app
 from job_board.database import get_session
 
 A_PDF = pdf(resume_lines())
 A_PDF_TEXT = "\n".join(resume_lines())
-
-
-def run(database_url: str, sql: str, **values: Any) -> list[Any]:
-    engine = create_engine(database_url)
-    try:
-        with engine.begin() as connection:
-            result = connection.execute(text(sql), values)
-            return list(result) if result.returns_rows else []
-    finally:
-        engine.dispose()
 
 
 class Someone:

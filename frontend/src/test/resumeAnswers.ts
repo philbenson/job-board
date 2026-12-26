@@ -1,5 +1,6 @@
 import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
-import { type Others, type Reply, type Stands, stubWritingRoutes } from './writingService.ts'
+import type { Reply } from './requests.ts'
+import { type Others, type Stands, stubWritingRoutes } from './writingService.ts'
 
 /** No resume tailored for the job yet, with any field replaced. One it is given is the last asked for. */
 export function resumeOfJobWith(fields: Stands<ResumeOfJob> = {}): ResumeOfJob {

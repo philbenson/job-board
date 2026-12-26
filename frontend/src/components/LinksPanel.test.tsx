@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Link } from '../api/links.ts'
 import { RELOAD } from '../api/request.ts'
 import { linkWith, linksAnswer, openLink } from '../test/linkAnswers.ts'
+import { never, type Reply } from '../test/requests.ts'
 import { LinksPanel } from './LinksPanel.tsx'
 
 // Clerk replaced by a stand-in, so no test reaches Clerk.
@@ -27,8 +28,6 @@ const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 
-type Reply = () => Promise<Response>
-
 // The panel's routes, answered per method; each reply is used once, the last
 // one again and again, and a method a test does not answer never answers.
 function service(replies: { get?: Reply[]; post?: Reply[]; delete?: Reply[] }) {
@@ -36,7 +35,7 @@ function service(replies: { get?: Reply[]; post?: Reply[]; delete?: Reply[] }) {
     const method = (init?.method ?? 'GET').toLowerCase() as keyof typeof replies
     const queue = replies[method]
     const reply = queue !== undefined && queue.length > 1 ? queue.shift() : queue?.[0]
-    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+    return (reply ?? never)()
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -218,7 +217,7 @@ describe('LinksPanel', () => {
     const user = userEvent.setup()
     const other = linkWith({ id: 3, external_id: '3003' })
     const fetchMock = service({
-      get: [listed(other), () => new Promise<Response>(() => {})],
+      get: [listed(other), never],
       post: [() => linksAnswer(201, linkWith())],
     })
     render(<LinksPanel />)
@@ -399,7 +398,7 @@ describe('LinksPanel', () => {
   it('removes a job by a button that names it, and puts focus on the heading', async () => {
     const user = userEvent.setup()
     const fetchMock = service({
-      get: [listed(openLink(), linkWith({ id: 3, external_id: '3003' })), () => new Promise<Response>(() => {})],
+      get: [listed(openLink(), linkWith({ id: 3, external_id: '3003' })), never],
       delete: [removed],
     })
     render(<LinksPanel />)

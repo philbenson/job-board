@@ -1,13 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { markWith } from '../test/markAnswers.ts'
+import { stubFetch } from '../test/requests.ts'
 import { readStanding } from './standing.ts'
-
-function reply(answer: () => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function signal(): AbortSignal {
   return new AbortController().signal
@@ -25,7 +20,7 @@ afterEach(() => {
 
 describe('readStanding', () => {
   it('asks for one lead, and gives its mark and its star', async () => {
-    const fetchMock = reply(json(200, { mark: MARK, starred: true }))
+    const fetchMock = stubFetch(json(200, { mark: MARK, starred: true }))
 
     expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: MARK, starred: true })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -35,13 +30,13 @@ describe('readStanding', () => {
   })
 
   it('gives a lead with no mark and no star', async () => {
-    reply(json(200, { mark: null, starred: false }))
+    stubFetch(json(200, { mark: null, starred: false }))
 
     expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: null, starred: false })
   })
 
   it('takes a posting that is no lead of theirs as one with nothing on it', async () => {
-    reply(json(404, { detail: 'no such lead' }))
+    stubFetch(json(404, { detail: 'no such lead' }))
 
     expect(await readStanding(signedIn, 7, signal())).toEqual({ mark: null, starred: false })
   })
@@ -52,7 +47,7 @@ describe('readStanding', () => {
     ['a body that is not JSON', () => Promise.resolve(new Response('<html>'))],
     ['no connection', () => Promise.reject(new TypeError('no connection'))],
   ])('has no answer for %s', async (_name, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await readStanding(signedIn, 7, signal())).toBe('not-sent')
   })
@@ -62,7 +57,7 @@ describe('readStanding', () => {
     ['no mark named', json(200, { starred: true })],
     ['a star outside the contract', json(200, { mark: null, starred: 'yes' })],
   ])('says that the page is too old for %s', async (_name, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await readStanding(signedIn, 7, signal())).toBe('page-too-old')
   })

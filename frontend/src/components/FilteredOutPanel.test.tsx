@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
 import { announces } from '../test/announcing.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
+import { never } from '../test/requests.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -102,7 +103,7 @@ function laterAnswer(): {
 function service(replies: Record<string, Array<() => Promise<Response>>>) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const reply = replies[`${init?.method ?? 'GET'} ${url}`]?.shift()
-    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+    return (reply ?? never)()
   })
   vi.stubGlobal('fetch', fetchMock)
   return {
