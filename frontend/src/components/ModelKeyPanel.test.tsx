@@ -994,6 +994,29 @@ describe('ModelKeyPanel', () => {
       expect(button('Remove key')).toHaveFocus()
     })
 
+    it('removes no key saved since while the Enter that pressed Remove is held down', async () => {
+      const keyRoute = service({
+        get: inTurn(
+          () => answer(200, SAVED),
+          () => answer(200, NEWLY_SAVED),
+        ),
+        delete: inTurn(
+          () => answer(409, { detail: ANOTHER_SAVED } satisfies RemovalRefusedBody),
+          noContent,
+        ),
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      button('Remove key').focus()
+
+      await user.keyboard('{Enter>30/}')
+
+      expect(callsWith(keyRoute, 'DELETE')).toHaveLength(1)
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
+    })
+
     it('keeps the sentence until the key has been read, whenever that is', async () => {
       await refused(
         SAVED_LINE,

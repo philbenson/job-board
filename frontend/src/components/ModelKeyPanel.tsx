@@ -442,6 +442,7 @@ export function ModelKeyPanel({
             onClick={() => {
               void remove()
             }}
+            onKeyDown={ignoreHeldEnter}
           >
             Remove <span className="visually-hidden">key</span>
           </button>
