@@ -129,6 +129,7 @@ async def read_links(
     responses={
         **SIGN_IN_REQUIRED,
         200: {"model": Link, "description": "The link there already is to that posting"},
+        404: {"model": LinkNotThere, "description": "That link was removed as it was found"},
         409: {
             "model": LinkRefused | Refused,
             "description": f"{DATA_DELETED}, or they have as many links as one person can have",
