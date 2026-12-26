@@ -101,10 +101,11 @@ type Runner struct {
 // given up: it is asked for no other board and no form in this run. It may count
 // requests over all its boards, and a source that is down would use up the run's
 // time, half a minute a board. One such board is not enough, since a board that
-// is always like that would keep the boards after it from ever being read. Each board is written whole or not at all, and each attempt is recorded
-// in fetch_runs whether it succeeded or not. Once ctx ends, the board in hand
-// rolls back and is recorded as failed with the code interrupted, and no further
-// board is started.
+// is always like that would keep the boards after it from ever being read. Each
+// board is written whole or not at all, and each attempt is recorded in
+// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls
+// back and is recorded as failed with the code interrupted, and no further board
+// is started.
 //
 // A board that lists nothing succeeds, with the outcome empty. One left alone
 // was not attempted, so it has a line in the log and no row in fetch_runs.

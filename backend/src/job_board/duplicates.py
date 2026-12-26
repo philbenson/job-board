@@ -17,14 +17,18 @@ person already has on the posting, a rating or a link, so a job that they marked
 starred, or had something written about stays theirs to read.
 
 Invariant: a person pays for one rating of a job that could be read, however
-many boards list it. The choice of what to rate has two steps:
+many boards list it, while the board it was rated on counts for them or is one
+they linked once. The choice of what to rate has two steps:
 
 1. ``still_to_be_rated``: the open postings that count for this person and
    that they have no answer for, and no twin of which, open or closed since,
    has a rating for them. An answer that could not be read stops only the
-   posting it was about. A twin on a board that never was theirs stands for no
-   rating: a stranger's copy must not keep the real job from being rated. One on
-   a board that they linked once does, though the link is gone: they paid for it.
+   posting it was about. The rating of a twin on a board that does not count
+   for them spares nothing: a stranger's copy must not keep the real job from
+   being rated. It does if they linked that board once, though the link is gone:
+   they paid for it. It does not if the settings have lost the board since and
+   only other people link it, as ``settings_boards`` does not tell what it once
+   held. The same job on another board is then rated again, and paid for again.
 2. Of those left for one job, the ones on the first board. Boards are in a
    fixed order, by source and then by name, with Jobicy's after every other:
    it lists other employers' jobs, so the employer's own posting goes first.

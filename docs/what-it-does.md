@@ -104,7 +104,7 @@ The filters read words, not meaning, and they do not read the level that a job b
 
 ## Scoring
 
-Scoring rates each open posting left for a person against their profile, with a model on their own key. It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
+Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links). It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
 
 For each posting it keeps:
 
@@ -127,13 +127,13 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
-**A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city.
+**A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person never added a job from it.
 
 **An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person marked is then a lead again, or is scored again, and a copy of one that they starred has no star.
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked. The list shows each with its score, its fit, its total out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links). The list shows each with its score, its fit, its total out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
 
 **The order.** The total adds four parts, and the person sets how much each counts, from 0 to 100:
 
