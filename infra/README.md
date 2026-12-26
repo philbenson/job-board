@@ -222,7 +222,7 @@ The run is green when it worked. If a step fails, its log says why. Mend the cau
 
 ### 7. Start the fetcher once
 
-The fetcher's schedule comes round once a day, at 09:17, so start it by hand to have postings today:
+The fetcher's schedule comes round once a day, at 09:17, so start it by hand to have postings today. Do not start it at minute 00 of an hour, when Jobicy asks not to be read:
 
 ```sh
 aws lambda invoke --function-name job-board-fetcher --invocation-type Event /dev/null
