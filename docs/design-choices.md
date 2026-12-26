@@ -54,7 +54,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **What one company's model wrote is told plainly to the next.** A reply holds parts that only its writer can read, such as sealed reasoning, and an interview outlives a change of key. So before each request, replies written under another key are turned into their plain words where they must be. The interview goes on where it was, without the earlier model's reasoning.
 
-**Scoring as a scheduled command.** A command that works through everyone once and exits keeps the work out of the web service, so a slow or failing model never holds up a page. A posting whose request fails is left for the next run. Each run takes a small batch for each person, the jobs they pasted first and then the newest.
+**Scoring as a scheduled command.** A command that works through everyone once and exits keeps the work out of the web service, so a slow or failing model never holds up a page. A posting whose request fails holds up nobody else's. It is asked about again in a later run, after a day if the fault may lie in what it holds. Each run takes a small batch for each person, the jobs they pasted first and then the newest.
 
 **The interviewer as a graph, with LangGraph.** An interview asks, waits on a person and saves, over many turns, and LangGraph saves its state after every step. So nothing is held open while a person thinks, and a failed turn goes on from the last step.
 
@@ -64,7 +64,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **LangGraph's own store, on tables the migrations make.** The steps live in the one database, and removing an interview removes them. The library's own setup never runs, so the tables change only by a reviewed migration, and a test fails when a new version would build them differently. Pickle is off, and a saved step loads only into listed types, so a row cannot run code.
 
-**Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. One reply is waited for about six minutes at most, so a turn that is only slow never loses its claim to a second, paid for as well. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
+**Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. One reply is waited for about six minutes at most, less than those ten. So a turn that is only slow keeps its claim, and no second turn starts beside it, to be paid for as well. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
 
 **Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number. That gives up a conversation, since each question starts afresh.
 

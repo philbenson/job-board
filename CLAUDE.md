@@ -77,7 +77,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
-- **Picking postings** to rate or show goes through `duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate`, and are in no count or record of what the search and the checks leave out.
+- **Picking postings** to rate or show goes through `duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. Pasted postings are taken out first, by `left_to_rate` in `scoring/selection.py`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `duplicates.py`.
 - **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `tests/test_question_tools.py` and `tests/test_question_runs.py`.
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
@@ -100,6 +100,7 @@ When you add one of these, read its section before you start. Some of the places
 | a source of postings | [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) | that the employer's own posting goes first (`_LISTS_OTHERS_JOBS` in `duplicates.py`), the credit a source asks for, and the pages and messages that name every source |
 | a kind of drop, or a change to how titles are read | [Adding a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop) | that titles are now dropped, or kept, that should not be: measure with `tests/invented_titles.txt` |
 | a limit that the web app says too | [Adding a limit the web app says too](docs/changing-the-code.md#adding-a-limit-the-web-app-says-too) | a copy outside `serviceLimits.ts` and `profileLimits.ts` |
+| a refusal that the web app tells from others of its status | [Adding a refusal the web app tells apart](docs/changing-the-code.md#adding-a-refusal-the-web-app-tells-apart) | a route that declares one body and raises another, and a sentence written by hand in the web app |
 
 Other facts have one home each:
 

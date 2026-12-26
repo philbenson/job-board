@@ -24,9 +24,9 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
-**`duplicates.py`.** It says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). `lead_search.py` puts starred leads first in each order, and marking a job leaves its star, so an undone mark brings the lead back starred. A query that picks postings to rate or show goes through this module, which also leaves out the boards that only other people's links name (`_counts_for`). A posting read by its id goes by what the person already has on it. One dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards.
+**`duplicates.py`.** A query that picks postings to rate or show goes through this module. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link. A posting dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards. The postings a person pasted are taken out before the search and the checks (`left_to_rate` in `scoring/selection.py`), so they are in no count or record of what those leave out. The module also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
 
-**`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls. What it sends comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike.
+**`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `tests/test_evaluation_apart.py` fails when loading one of them loads a module of the interview.
 
 ## Writing a comment
 
@@ -51,7 +51,7 @@ A person's provider is read from their key's own row, never from a constant. The
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
 6. **A failure no other provider has**, if there is one: in `on_request/failures.py`, with a migration, since each table's check is made from it, and in the pages' sentences, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
-8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. Nothing notices when one is missing.
+8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
 
 These rules hold for every provider:
 
@@ -76,7 +76,7 @@ A brief is one kind, a tailored resume the other.
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
    - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md) and the [front page](../README.md).
 
-Nothing notices when the third, or any of the last three, is missing.
+Nothing notices when step 3, 5, 6 or 7 is missing.
 
 What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
@@ -151,7 +151,7 @@ Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in
 
 ## Adding a title family or a place
 
-Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language added to `title_filters/languages.py` joins the software titles too, so if it belongs to another trade, name it in `_OTHER_TRADES` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language or a framework added to `title_filters/languages.py` joins the software titles too. If it belongs to another trade, or is an everyday word as well, as "spring" is, name it in `_OTHER_WORDS` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
 
 ## Adding a purpose of usage
 
