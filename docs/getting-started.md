@@ -115,7 +115,14 @@ It asks the model about at most 25 postings, on your key, and prints a line for 
 INFO:     job_board.scoring.batch: person 1: 25 rated, 0 unreadable, finished (postings outside their search: 96 by title, 0 by place)
 ```
 
-If it prints nothing, nobody has both a working key and a target title yet. If it says `0 rated`, no posting came near your titles: add a more common one and run it again.
+If it prints nothing, nobody has both a working key and a target title yet. The command does not wait the half hour after a change to your profile that the page speaks of: that is for a schedule.
+
+If it says `0 rated`, the words after the counts give the reason:
+
+- **`finished`, with many `by title`.** Few postings come near your titles. Add a more common one and run it again.
+- **`finished`, with many `by place`.** They are in other places. Add places to your profile, or remote work, and run it again.
+- **`finished`, with few of either.** Every posting in your search has been rated, or your title filters dropped it. Read the boards again later.
+- **Anything else** names what stopped it, such as `daily limit reached`, or a key its company refused. [Scoring by hand](../backend/README.md#scoring-by-hand) lists what can.
 
 **5. Read your leads.** Reload the page. Under "Your leads" are the postings that were rated, best first, each with its score and the reasons for it.
 
