@@ -1674,7 +1674,7 @@ async def test_a_batch_that_meets_a_deletion_waits_for_it_and_blocks_nothing(
             text("SELECT id FROM people WHERE id = :person FOR UPDATE"), {"person": person}
         )
         batch = asyncio.create_task(run(engine, person, fake))
-        await until_waiting(module_database_url, 1)
+        await until_waiting(module_database_url, deletion)
         await deletion.execute(text("DELETE FROM people WHERE id = :person"), {"person": person})
         await deletion.commit()
 

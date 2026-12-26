@@ -132,7 +132,7 @@ async def sent_as_it_goes(
         answer = asyncio.create_task(
             client.request(method, path.format(posting=posting), headers=reader.headers, json=body)
         )
-        await until_waiting(database_url, 1)
+        await until_waiting(database_url, deleting)
         deleting.commit()
         return await answer
 

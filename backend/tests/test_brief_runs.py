@@ -309,7 +309,7 @@ async def test_a_brief_kept_as_its_person_is_deleted_waits_and_ends_neither(
         ):
             deletion.execute(reached)
         held.released.set()
-        await until_waiting(planted.database_url, 1)
+        await until_waiting(planted.database_url, deletion)
         deletion.execute(text("DELETE FROM people WHERE id = :id").bindparams(id=reader.id))
         deletion.commit()
 

@@ -310,7 +310,7 @@ async def test_a_caller_cancelled_as_the_count_is_written_is_cancelled_once_it_i
     with another_connection(migrated_database_url) as holder:
         holder.execute(text("SELECT 1 FROM model_usage FOR UPDATE"))
         asking = asyncio.create_task(ask(sessions, person))
-        await until_waiting(migrated_database_url, 1)
+        await until_waiting(migrated_database_url, holder)
         asking.cancel()
         await asyncio.sleep(0)  # the cancellation reaches it while the count still waits
         holder.rollback()
