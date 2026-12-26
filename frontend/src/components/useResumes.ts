@@ -35,10 +35,15 @@ export type Typing = {
   type: (id: number, now: Typed) => void
   /** Forgets what they typed for a job, unless they have typed on since it was this. */
   letGo: (id: number, text: string) => void
-  /** Hears which jobs a list shows, by the list's own name, as it shows others. */
-  lists: (list: string, ids: number[]) => void
+  /**
+   * Hears which jobs a list shows, by the list's own name, as it shows others, and
+   * whether a read of the list is under way.
+   */
+  lists: (list: string, ids: number[], isRead: boolean) => void
   /** What they would lose of jobs that no list shows, so that no box holds it. */
   adrift: [id: number, typed: Typed][]
+  /** Whether a list is being read, which may then show a job that has left another. */
+  isRead: boolean
 }
 
 export type Resumes = Writings<ResumeOfJob, WrittenResume> &
@@ -76,14 +81,24 @@ export function useTyping(): Typing {
       before.get(id)?.text === text ? new Map([...before].filter(([one]) => one !== id)) : before,
     )
   }, [])
-  const [listed, setListed] = useState<ReadonlyMap<string, number[]>>(new Map())
-  const lists = useCallback((list: string, ids: number[]) => {
-    setListed((before) => new Map(before).set(list, ids))
+  const [listed, setListed] = useState<ReadonlyMap<string, { ids: number[]; isRead: boolean }>>(
+    new Map(),
+  )
+  const lists = useCallback((list: string, ids: number[], isRead: boolean) => {
+    setListed((before) => new Map(before).set(list, { ids, isRead }))
   }, [])
   const unsaved = [...typed].filter(([, one]) => wouldBeLost(one))
   useAskBeforeLeaving(unsaved.length > 0)
-  const shown = new Set([...listed.values()].flat())
-  return { typed, type, letGo, lists, adrift: unsaved.filter(([id]) => !shown.has(id)) }
+  const all = [...listed.values()]
+  const shown = new Set(all.flatMap(({ ids }) => ids))
+  return {
+    typed,
+    type,
+    letGo,
+    lists,
+    adrift: unsaved.filter(([id]) => !shown.has(id)),
+    isRead: all.some((list) => list.isRead),
+  }
 }
 
 /**
@@ -91,7 +106,7 @@ export function useTyping(): Typing {
  * anything written, and what the person types over them. That is kept apart from
  * the resumes, until it is let go: it may be an hour's work, and reading a resume
  * again must not lose it. Give `typing` where a job can go from one list to
- * another with what was typed for it.
+ * another with what was typed for it, and `isRead`, whether the list is being read.
  */
 export function useResumes(
   listed: number[],
@@ -99,6 +114,7 @@ export function useResumes(
   onEnded: (failure: FailureCode | null) => void,
   typing?: Typing,
   onRefused?: () => void,
+  isRead = false,
 ): Resumes {
   const resumes = useWritings(RESUME, listed, provider, onEnded, onRefused)
   const own = useTyping()
@@ -108,11 +124,11 @@ export function useResumes(
   // The numbers as one string, since the list of them is another on every draw.
   const ids = listed.join()
   useEffect(() => {
-    lists(list, ids === '' ? [] : ids.split(',').map(Number))
+    lists(list, ids === '' ? [] : ids.split(',').map(Number), isRead)
     return () => {
-      lists(list, [])
+      lists(list, [], false)
     }
-  }, [lists, list, ids])
+  }, [lists, list, ids, isRead])
 
   function save(id: number, shown: WrittenResume, text: string | null): Promise<boolean> {
     return resumes.change(

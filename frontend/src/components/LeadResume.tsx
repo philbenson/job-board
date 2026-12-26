@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import type { WrittenResume } from '../api/tailoredResumes.ts'
@@ -53,10 +53,22 @@ export function LeadResume({
   const written = one?.of?.resume ?? null
   const held = isHeld(one)
   const typed = resumes.typed.get(id)
-  if (asksToGoBack && one?.open !== true) {
-    // Closed with the question open, which opening it again is no answer to.
+  const isTheirs = written !== null && written.edited !== null
+  if (asksToGoBack && (one?.open !== true || !isTheirs)) {
+    // Closed with the question open, which opening it again is no answer to, or
+    // their own text has gone, by the answer or meanwhile somewhere else.
     setAsksToGoBack(false)
   }
+  const asked = useRef(false)
+  useEffect(() => {
+    // The button that had focus went with the question. Closing it, and Keep it,
+    // leave focus on a button that stays.
+    if (asked.current && !asksToGoBack && focusHere(null)) {
+      const next = changeButton.current ?? heading.current
+      next?.focus()
+    }
+    asked.current = asksToGoBack
+  }, [asksToGoBack])
 
   function begin(from: WrittenResume): void {
     if (held) {
@@ -71,8 +83,8 @@ export function LeadResume({
   }
 
   /**
-   * Puts focus where the box or the question was opened from, now that it has
-   * gone, or on the heading when there is no resume left to change.
+   * Puts focus where the box was opened from, now that it has gone, or on the
+   * heading when there is no resume left to change.
    */
   function moveOn(change: () => void): void {
     flushSync(change)
@@ -87,14 +99,6 @@ export function LeadResume({
       resumes.unsay(id)
       resumes.letGo(id, text)
     })
-  }
-
-  async function goBack(shown: WrittenResume): Promise<void> {
-    if (await resumes.save(id, shown, null)) {
-      moveOn(() => {
-        setAsksToGoBack(false)
-      })
-    }
   }
 
   /**
@@ -122,7 +126,7 @@ export function LeadResume({
   }
 
   let change: ReactNode = null
-  if (one?.of && typed !== undefined) {
+  if (one && (one.of !== null || one.refused) && typed !== undefined) {
     change = (
       <ResumeEdit
         name={name}
@@ -144,7 +148,7 @@ export function LeadResume({
         }}
       />
     )
-  } else if (asksToGoBack && one && written !== null && written.edited !== null) {
+  } else if (asksToGoBack && one && isTheirs) {
     change = (
       <Confirm
         question="Go back to what was written? Your own changes are lost."
@@ -153,7 +157,7 @@ export function LeadResume({
         held={held}
         problem={one.problem}
         onYes={() => {
-          void goBack(written)
+          void resumes.save(id, written, null)
         }}
         onKeep={() => {
           flushSync(() => {

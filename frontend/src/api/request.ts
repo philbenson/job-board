@@ -19,7 +19,8 @@
  * The panel handles "aborted" by doing nothing. For a change that is "unknown"
  * it reads once how things stand before it says anything, since the change may
  * have been made, and says "not yet" where the service can be at work for longer
- * than that. Whatever else `failed` finds, `whyNot` words.
+ * than that. Whatever else `failed` finds, `whyNot` words, and what asks again by
+ * itself stops at what `isFinal` finds.
  */
 
 /** Clerk's session token, or null when nobody is signed in. */
@@ -32,18 +33,27 @@ export type Refused = { refused: string }
  * Why there is no answer to show:
  * - "signed-out": there is no session, or the service answered 401. Nothing was
  *   changed, and nothing will be until the person signs in again.
+ * - "page-too-old": a read succeeded, with a body its client cannot read, as when
+ *   it holds a value the service has begun to send since the page was loaded. Only
+ *   loading the page again helps.
  * - "not-sent": nothing was changed. A change never left the page, or a read had
- *   no answer that its client understands.
+ *   no other answer that its client understands.
  * - "unknown": a change was sent, and had no answer that its client understands.
  *   It may have been made.
  */
-export type NoAnswer = 'signed-out' | 'not-sent' | 'unknown'
+export type NoAnswer = 'signed-out' | 'page-too-old' | 'not-sent' | 'unknown'
+
+type Final = 'signed-out' | 'page-too-old'
 
 /** What a request came to: "aborted" only when its caller gave it up. */
 export type Outcome<Answer> = Answer | NoAnswer | 'aborted'
 
 /** What to show when no press can work until the person signs in. */
 export const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
+
+/** What to show when the page cannot read what the service answers. */
+export const RELOAD =
+  'This page is older than the service and cannot read its answer. Copy anything you have not saved, then reload the page.'
 
 // Most routes read or write a few of one person's rows, so a reply slower than
 // this is no reply.
@@ -121,7 +131,12 @@ export function request<Answer>({
     if (response.status === 401) {
       return 'signed-out'
     }
-    return read(response.status, parsed(await response.text())) ?? noAnswer()
+    const answered = parsed(await response.text())
+    const outcome = read(response.status, answered)
+    if (outcome === null && onlyReads && response.status === 200 && answered !== undefined) {
+      return 'page-too-old'
+    }
+    return outcome ?? noAnswer()
   }
 
   return new Promise((resolve) => {
@@ -155,6 +170,7 @@ function parsed(text: string): unknown {
 export function failed<Came>(outcome: Came): outcome is Extract<Came, NoAnswer | Refused> {
   return (
     outcome === 'signed-out' ||
+    outcome === 'page-too-old' ||
     outcome === 'not-sent' ||
     outcome === 'unknown' ||
     (typeof outcome === 'object' && outcome !== null && 'refused' in outcome)
@@ -162,12 +178,24 @@ export function failed<Came>(outcome: Came): outcome is Extract<Came, NoAnswer |
 }
 
 /**
+ * Whether asking again would come to the same until the person signs in again
+ * or reloads the page.
+ */
+export function isFinal<Came>(outcome: Came): outcome is Extract<Came, Final> {
+  return outcome === 'signed-out' || outcome === 'page-too-old'
+}
+
+/**
  * The sentence for a request that failed: the service's own for a refusal, to
- * sign in again when that is the cure, and otherwise the panel's own.
+ * sign in again or to reload the page when that is the cure, and otherwise the
+ * panel's own.
  */
 export function whyNot(failure: NoAnswer | Refused, otherwise: string): string {
   if (typeof failure === 'object') {
     return failure.refused
   }
-  return failure === 'signed-out' ? SIGN_IN_AGAIN : otherwise
+  if (failure === 'signed-out') {
+    return SIGN_IN_AGAIN
+  }
+  return failure === 'page-too-old' ? RELOAD : otherwise
 }

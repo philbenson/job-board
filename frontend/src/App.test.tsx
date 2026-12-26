@@ -54,7 +54,7 @@ const CHECKING = 'Confirming your sign-in with the service…'
 const RECOGNISED = 'Signed in'
 const REFUSED = 'The service did not accept your sign-in. Sign out, then sign in again.'
 const UNAVAILABLE =
-  'Could not confirm your sign-in with the service. Reload the page to try again.'
+  'Could not confirm your sign-in with the service. This page asks again within a minute.'
 
 function serviceNeverAnswers() {
   vi.stubGlobal(

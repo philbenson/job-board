@@ -8,6 +8,7 @@ import { focusHere } from './focusHere.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { titleIn } from './titleIn.ts'
+import { type OnUnsent, useUnsent } from './useUnsent.ts'
 
 const MARKED: Record<MarkKind, string> = {
   applied: 'You applied to this job. It leaves this list when the list next loads.',
@@ -40,6 +41,7 @@ export type MarkShown = 'as-asked' | 'otherwise' | 'unmarked'
  * title once it no longer is, unless the person has moved on. Neither is a
  * button, so that Enter pressed again takes nothing back. The star's button
  * stays, pressed or not, and focus with it.
+ * `onUnsent` hears of a reason typed and not sent yet.
  * While any change runs the buttons are held with aria-disabled, which keeps
  * focus where it is, and the panel that sends the changes does nothing.
  */
@@ -53,6 +55,7 @@ export function LeadActions({
   onMark,
   onUndo,
   onStar,
+  onUnsent,
   onAsk,
 }: {
   lead: Lead
@@ -64,10 +67,12 @@ export function LeadActions({
   onMark: (toMake: MarkToMake) => Promise<MarkShown>
   onUndo: (mark: Mark) => Promise<boolean>
   onStar: (starred: boolean) => void
+  onUnsent: OnUnsent
   onAsk: (() => void) | undefined
 }) {
   const [passing, setPassing] = useState(false)
   const [reason, setReason] = useState('')
+  useUnsent(passing && reason.trim() !== '', onUnsent)
   const area = useRef<HTMLDivElement>(null)
   const markedLine = useRef<HTMLParagraphElement>(null)
   const reasonInput = useRef<HTMLInputElement>(null)

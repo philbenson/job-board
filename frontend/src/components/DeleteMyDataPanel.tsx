@@ -21,6 +21,7 @@ const NO_ANSWER: Record<NoAnswer, string> = {
   'signed-out':
     'Nothing was deleted: you are signed out. Sign in again, then delete your data.',
   'not-sent': 'Nothing was deleted: the service could not be asked. Try again.',
+  'page-too-old': PRESS_AGAIN, // said of reads alone
   unknown: PRESS_AGAIN,
 }
 // Once a try had no answer, a later one that was refused or never sent says
@@ -30,6 +31,7 @@ const NO_ANSWER_AFTER_UNKNOWN: Record<NoAnswer, string> = {
     `${MAY_BE_DELETED} You are signed out. Sign in again, then delete your data again: that is ` +
     'safe, and finishes it.',
   'not-sent': PRESS_AGAIN,
+  'page-too-old': PRESS_AGAIN,
   unknown: PRESS_AGAIN,
 }
 

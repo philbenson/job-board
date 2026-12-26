@@ -48,9 +48,6 @@ describe('readStanding', () => {
 
   it.each<[string, () => Promise<Response>]>([
     ['a route that is not there', json(404, { detail: 'Not Found' })],
-    ['a mark outside the contract', json(200, { mark: { ...MARK, kind: 'other' }, starred: true })],
-    ['no mark named', json(200, { starred: true })],
-    ['a star outside the contract', json(200, { mark: null, starred: 'yes' })],
     ['a failure with the right body', json(500, { mark: null, starred: false })],
     ['a body that is not JSON', () => Promise.resolve(new Response('<html>'))],
     ['no connection', () => Promise.reject(new TypeError('no connection'))],
@@ -58,5 +55,15 @@ describe('readStanding', () => {
     reply(answer)
 
     expect(await readStanding(signedIn, 7, signal())).toBe('not-sent')
+  })
+
+  it.each<[string, () => Promise<Response>]>([
+    ['a mark outside the contract', json(200, { mark: { ...MARK, kind: 'other' }, starred: true })],
+    ['no mark named', json(200, { starred: true })],
+    ['a star outside the contract', json(200, { mark: null, starred: 'yes' })],
+  ])('says that the page is too old for %s', async (_name, answer) => {
+    reply(answer)
+
+    expect(await readStanding(signedIn, 7, signal())).toBe('page-too-old')
   })
 })

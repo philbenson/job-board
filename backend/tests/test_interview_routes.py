@@ -582,6 +582,23 @@ async def test_finishing_shows_finished_and_takes_no_answer_or_retry(
     assert (refused.status_code, refused.json()) == (409, {"detail": NOT_FAILED})
 
 
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        ALREADY_STARTED,
+        CHANGED,
+        NO_CHECKED_TEXT,
+        NO_INTERVIEW,
+        NO_WORKING_KEY,
+        NOT_FAILED,
+        NOT_WAITING,
+        RUNNING,
+    ],
+)
+def test_a_refusal_is_a_whole_sentence_as_the_page_shows_it(refusal: str) -> None:
+    assert refusal.endswith(".")
+
+
 # An interview the version before this one left
 
 

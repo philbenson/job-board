@@ -96,10 +96,10 @@ describe('fetchUsage', () => {
       { ...ANSWER, priced_by: [{ ...BY_ANTHROPIC, usage_page: 'javascript:alert(1)' }] },
     ],
     ['a first day that is no day', { ...ANSWER, counted_since: '2026-02-30' }],
-  ])('has no answer for a 200 with %s', async (_case, body) => {
+  ])('says that the page is too old for a 200 with %s', async (_case, body) => {
     answers(200, body)
 
-    expect(await fetchUsage(signedIn)).toBe('not-sent')
+    expect(await fetchUsage(signedIn)).toBe('page-too-old')
   })
 
   it.each([404, 500])('has no answer for a %i', async (status) => {

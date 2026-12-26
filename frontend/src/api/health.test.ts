@@ -38,12 +38,7 @@ describe('fetchHealth', () => {
     ['a 503 from the service', () => answer(503, UNAVAILABLE)],
     ['a status of ok on an error code', () => answer(500, OK)],
     ['a success code other than 200', () => answer(203, OK)],
-    [
-      'a 200 with a status outside the contract',
-      () => answerText(200, '{"status": "degraded"}'),
-    ],
     ['a body that does not parse', () => answerText(200, 'Service is fine')],
-    ['a body that is not an object', () => answerText(200, 'null')],
   ])('has no answer for %s', async (_case, reply) => {
     vi.stubGlobal(
       'fetch',
@@ -51,6 +46,21 @@ describe('fetchHealth', () => {
     )
 
     await expect(fetchHealth()).resolves.toBe('not-sent')
+  })
+
+  it.each([
+    [
+      'a 200 with a status outside the contract',
+      () => answerText(200, '{"status": "degraded"}'),
+    ],
+    ['a body that is not an object', () => answerText(200, 'null')],
+  ])('says that the page is too old for %s', async (_case, reply) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply()),
+    )
+
+    await expect(fetchHealth()).resolves.toBe('page-too-old')
   })
 
   it('asks the service through the /api prefix', async () => {

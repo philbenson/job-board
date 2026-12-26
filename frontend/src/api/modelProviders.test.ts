@@ -58,10 +58,10 @@ describe('readModelProviders', () => {
       },
     ],
     ['no number of ratings a day', { ...OFFERED, ratings_a_day: null }],
-  ])('has no answer for an answer with %s', async (_what, body) => {
+  ])('says that the page is too old for an answer with %s', async (_what, body) => {
     serviceAnswers(200, JSON.stringify(body))
 
-    await expect(read()).resolves.toBe('not-sent')
+    await expect(read()).resolves.toBe('page-too-old')
   })
 
   it('has no answer for a failure and for no answer at all', async () => {

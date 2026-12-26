@@ -10,6 +10,7 @@ import { todayHere } from './day.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
 import type { Choice } from './profileChoices.ts'
 import { ChoiceField } from './ProfileFields.tsx'
+import { type OnUnsent, useUnsent } from './useUnsent.ts'
 
 /** What a change came to: made, refused or failed with a sentence, or nothing to say. */
 export type UpdateOutcome = 'made' | { problem: string } | null
@@ -44,6 +45,7 @@ export function UpdateForm({
   saveName,
   held,
   onSave,
+  onUnsent,
   cancel,
 }: {
   name: string
@@ -53,6 +55,7 @@ export function UpdateForm({
   saveName: string
   held: boolean
   onSave: (says: UpdateToWrite) => Promise<UpdateOutcome>
+  onUnsent: OnUnsent
   cancel?: { name: string; onCancel: () => void }
 }) {
   const [opened] = useState(update)
@@ -62,6 +65,7 @@ export function UpdateForm({
   const [stage, setStage] = useState<string>(update?.stage ?? '')
   const [note, setNote] = useState(update?.note ?? '')
   const [problem, setProblem] = useState('')
+  useUnsent(note.trim() !== (opened?.note ?? ''), onUnsent)
   const problemId = useId()
   const newsId = useId()
   const today = todayHere()

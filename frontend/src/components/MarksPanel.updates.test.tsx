@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Update } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { leadWith, markWith, updateWith } from '../test/markAnswers.ts'
+import { leadWith, markWith, TOO_MANY, updateWith } from '../test/markAnswers.ts'
 import { comeBack, marksService, settle } from '../test/marksService.ts'
 import { dayText } from './day.ts'
 import { MarksPanel } from './MarksPanel.tsx'
@@ -230,7 +230,7 @@ describe('adding an update', () => {
   })
 
   it.each([
-    ['a refusal', 409, 'An application can have at most 50 updates.', 'An application can have at most 50 updates.'],
+    ['a refusal', 409, TOO_MANY, TOO_MANY],
     ['a failure', 500, 'down', NOT_KNOWN],
     ['a sign-in that has ended', 401, 'Not authenticated', SIGN_IN_AGAIN],
   ])('keeps what was typed through %s, and says why beside it', async (_name, status, detail, sentence) => {
@@ -714,5 +714,60 @@ describe('undoing an application that has updates', () => {
     expect(screen.queryByText(ONE)).not.toBeInTheDocument()
     await user.click(button(UNDO))
     expect(screen.getByText(BOTH)).toBeVisible()
+  })
+})
+
+describe('a note not sent yet, when the list is read again', () => {
+  const note = () => form().getByLabelText('Note (optional)')
+
+  /** The panel with Job 1 the last of the page shown, and a note typed on it. */
+  async function typedOnTheLast(more: Mark[] = []) {
+    const api = marksService([job(2), job(1), ...more])
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText(/^Showing/)
+    await user.click(within(first()).getByText(/^No updates/))
+    await user.type(note(), 'Call the harbour office')
+    api.asked.length = 0
+    return api
+  }
+
+  it('stays in its form when newer jobs move its own past those shown', async () => {
+    const api = await typedOnTheLast()
+    for (const id of [3, 4, 5]) {
+      api.add(job(id))
+    }
+
+    comeBack()
+    await settle()
+
+    expect(note()).toHaveValue('Call the harbour office')
+    expect(screen.getByText('Showing 5 of 5.')).toBeVisible()
+  })
+
+  it('has no more of the list shown once it is taken out, or was never typed', async () => {
+    const api = await typedOnTheLast()
+    await user.clear(note())
+    api.add(job(3))
+
+    comeBack()
+    await settle()
+
+    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 2 of 3.')).toBeVisible()
+  })
+
+  it('goes with a job no longer marked, and lengthens no list', async () => {
+    const api = await typedOnTheLast([job(6), job(7), job(8)])
+    api.remove(1)
+
+    comeBack()
+    await settle()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 2 of 4.')).toBeVisible()
+
+    api.asked.length = 0
+    comeBack()
+    await settle()
+    expect(api.asked).toEqual(['GET ?kind=applied&offset=0'])
   })
 })

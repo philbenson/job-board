@@ -104,6 +104,13 @@ describe('readLeads', () => {
     ['a 503', () => answerText(503, '{"detail": "down"}')],
     ['a success code other than 200', () => answer(203, LEADS)],
     ['a body that does not parse', () => answerText(200, 'leads')],
+  ])('has no answer for %s', async (_case, reply) => {
+    stubFetch(async () => reply())
+
+    await expect(read()).resolves.toBe('not-sent')
+  })
+
+  it.each([
     ['a body that is not an object', () => answerText(200, 'null')],
     ['a body without the total', () => answerText(200, '{"leads": []}')],
     ['a total that is not a whole number', () => answerText(200, '{"leads": [], "total": 1.5}')],
@@ -141,10 +148,10 @@ describe('readLeads', () => {
     ['posted pay that is not a whole number', () => withLead({ posted_pay_low: 1.5 })],
     ['a workplace it does not know', () => withLead({ workplace: 'anywhere' })],
     ['a workplace every object inherits', () => withLead({ workplace: 'toString' })],
-  ])('has no answer for %s', async (_case, reply) => {
+  ])('says that the page is too old for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(read()).resolves.toBe('not-sent')
+    await expect(read()).resolves.toBe('page-too-old')
   })
 
   it('gives the rule that text it does not look for breaks', async () => {

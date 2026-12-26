@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BriefOfJob, WrittenBrief } from '../api/briefs.ts'
 import type { ListedLead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
+import { RELOAD } from '../api/request.ts'
 import {
   briefAnswer,
   briefOfJobWith,
@@ -36,6 +37,8 @@ const OF_HARBOUR = 'Harbour Engineer, Ottermere Example, Remote'
 const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
 
 const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
+// A body that a newer service might send: a brief that this page cannot read.
+const newer = () => Promise.resolve(Response.json({ brief: 'archived' }))
 const WRITING = 'Writing your brief…'
 const WRITTEN = 'Your brief is written, below.'
 const WRITTEN_ELSEWHERE = `${OF_HARBOUR}: its brief is written, and is kept with the job.`
@@ -378,6 +381,7 @@ describe('a brief about a job, below its lead', () => {
     ['written by then', written(), WRITTEN, '', 1],
     ['failed by then', gives({ failure: 'rate-limited', last_asked: 12, left: 9 }), '', 'Your brief was not written. The model’s provider is limiting requests on the key this ran on. Wait a minute.', 1],
     ['never asked for', gives(), '', 'Could not ask for your brief. Try again.', 0],
+    ['too new to read', newer, '', RELOAD, 0],
     ['out of reach', lost, '', 'Could not tell whether your brief is being written. Close this and open it again to see before you ask again.', 0],
   ])('looks before it says anything of an ask whose answer was lost: %s', async (_how, then, status, alert, ended) => {
     const { asked } = stubBriefService({ read: [gives(), then], write: [lost] })
@@ -457,6 +461,53 @@ describe('a brief about a job, below its lead', () => {
 
     await later(2_000)
     expect(statusLine()).toHaveTextContent(WRITTEN)
+  })
+
+  it('asks no more once an answer is too new to read, until another brief is asked for', async () => {
+    const { asked } = stubBriefService({
+      read: [gives({ running: true, last_asked: 12 }), newer, gives(), newer, written()],
+      write: [taken()],
+    })
+    mount([{ ...HARBOUR, has_brief: true }, TIDE])
+    await show()
+    await later(2_000)
+    expect(statusLine()).toHaveTextContent(RELOAD)
+    await later(60_000)
+    expect(asked).toHaveLength(2)
+
+    await open(OF_TIDE)
+    fireEvent.click(within(job('Tide Clerk')).getByRole('button', { name: /^Write it now/ }))
+    await later(0)
+    await later(2_000)
+
+    expect(asked.slice(-2).sort()).toEqual(['GET 7/brief', 'GET 8/brief'])
+    expect(statusLine('Tide Clerk')).toHaveTextContent(WRITTEN)
+  })
+
+  it('goes on for a brief asked for while the last answer it was too old to read was out', async () => {
+    let answerFirst: () => void = () => {}
+    const first = new Promise<Response>((resolve) => {
+      answerFirst = () => {
+        void newer().then(resolve)
+      }
+    })
+    stubBriefService({
+      read: [gives({ running: true, last_asked: 12 }), gives(), () => first, newer, written()],
+      write: [taken()],
+    })
+    mount([{ ...HARBOUR, has_brief: true }, TIDE])
+    await show()
+    await open(OF_TIDE)
+    await later(2_000)
+    fireEvent.click(within(job('Tide Clerk')).getByRole('button', { name: /^Write it now/ }))
+    await later(0)
+
+    answerFirst()
+    await later(0)
+    expect(statusLine()).toHaveTextContent(RELOAD)
+    await later(2_000)
+
+    expect(statusLine('Tide Clerk')).toHaveTextContent(WRITTEN)
   })
 
   it('says that it could not be read, and reads it again when opened again', async () => {

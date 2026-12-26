@@ -272,7 +272,7 @@ describe('ResumeTextCheck', () => {
     expect(puts(fetchMock)).toEqual([])
   })
 
-  it('goes on saying what the box is for after a save that failed', async () => {
+  it('says why a save failed, and beside that no more what the box is for', async () => {
     service(
       () => answer(200, read({ state: 'none_found', text: null })),
       () => answer(503, { detail: 'down' }),
@@ -285,7 +285,7 @@ describe('ResumeTextCheck', () => {
     await user.click(save())
 
     expect(await within(check()).findByText(NOT_SAVED)).toBe(alertLine())
-    expect(status()).toHaveTextContent(NONE_FOUND_LINE)
+    expect(status()).toBeEmptyDOMElement()
   })
 
   it('saves the typed text with the upload time exactly as read, holding Save with focus on it', async () => {
@@ -446,6 +446,7 @@ describe('ResumeTextCheck', () => {
     await user.click(save())
 
     expect(await within(check()).findByText(`${message}.`)).toBe(alertLine())
+    expect(status()).toBeEmptyDOMElement()
     expect(box()).toHaveValue(TEXT)
   })
 

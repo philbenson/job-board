@@ -5,6 +5,7 @@ import { focusHere } from './focusHere.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 import { type Doing, UpdateItem } from './UpdateItem.tsx'
 import { updateCount } from './updateText.ts'
+import type { OnUnsent } from './useUnsent.ts'
 
 /**
  * What has happened since the person applied for `job`, closed at first: each
@@ -20,17 +21,21 @@ import { updateCount } from './updateText.ts'
  * corrected at once, since closing a form would lose what was typed in it. For
  * the same reason an update removed somewhere else keeps its place until its
  * form is closed.
+ *
+ * `onUnsent` hears of each form that holds a note not sent yet.
  */
 export function ApplicationUpdates({
   job,
   updates,
   held,
   onChange,
+  onUnsent,
 }: {
   job: string
   updates: readonly Update[]
   held: boolean
   onChange: (change: UpdateChange) => Promise<UpdateOutcome>
+  onUnsent: OnUnsent
 }) {
   const area = useRef<HTMLDetailsElement>(null)
   const summary = useRef<HTMLElement>(null)
@@ -95,6 +100,7 @@ export function ApplicationUpdates({
                 setDoing(update, next)
               }}
               onChange={onChange}
+              onUnsent={onUnsent}
               onLeft={() => {
                 focusAfter(place)
               }}
@@ -108,6 +114,7 @@ export function ApplicationUpdates({
         saveName={adding}
         held={held}
         onSave={(says) => onChange({ do: 'add', says })}
+        onUnsent={onUnsent}
       />
     </details>
   )

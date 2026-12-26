@@ -47,6 +47,7 @@ const EXCHANGES = [
     sends: { method: 'GET', url: '/api/filters/words', body: undefined },
     good: { words: ['sales'] },
     noAnswer: 'not-sent',
+    unreadable: 'page-too-old',
     bad: [{}, { words: 'sales' }, { words: [7] }],
   },
   {
@@ -55,6 +56,7 @@ const EXCHANGES = [
     sends: { method: 'PUT', url: '/api/filters/words', body: { words: ['Sales', 'sales'] } },
     good: { words: ['Sales'] },
     noAnswer: 'unknown',
+    unreadable: 'unknown',
     bad: [{}, { words: null }],
   },
   {
@@ -63,6 +65,7 @@ const EXCHANGES = [
     sends: { method: 'POST', url: '/api/filters/words/preview', body: { words: ['sales'] } },
     good: { drops: { postings: [SALES], total: 3 }, lets_back: NONE },
     noAnswer: 'not-sent',
+    unreadable: 'page-too-old',
     bad: [{ drops: NONE }, { drops: NONE, lets_back: { postings: [SALES], total: 0 } }],
   },
   {
@@ -71,6 +74,7 @@ const EXCHANGES = [
     sends: { method: 'GET', url: '/api/filters/dropped', body: undefined },
     good: { postings: [SALES], total: 3 },
     noAnswer: 'not-sent',
+    unreadable: 'page-too-old',
     bad: [
       { postings: [SALES] },
       { postings: [SALES], total: 0 },
@@ -84,7 +88,7 @@ const EXCHANGES = [
   },
 ]
 
-describe.each(EXCHANGES)('$name', ({ ask, sends, good, noAnswer, bad }) => {
+describe.each(EXCHANGES)('$name', ({ ask, sends, good, noAnswer, unreadable, bad }) => {
   it('asks its route with the token as a bearer token and reads a 200', async () => {
     const fetchMock = stubFetch(() => answer(200, good))
 
@@ -106,12 +110,15 @@ describe.each(EXCHANGES)('$name', ({ ask, sends, good, noAnswer, bad }) => {
     expect(await ask()).toBe(noAnswer)
   })
 
-  it('has no answer for a 200 of any other shape', async () => {
-    for (const body of [...bad, null, 'not JSON']) {
+  it('takes no 200 of any other shape', async () => {
+    for (const body of [...bad, null]) {
       stubFetch(() => answer(200, body))
 
-      expect(await ask(), JSON.stringify(body)).toBe(noAnswer)
+      expect(await ask(), JSON.stringify(body)).toBe(unreadable)
     }
+    stubFetch(() => answer(200, 'not JSON'))
+
+    expect(await ask()).toBe(noAnswer)
   })
 })
 

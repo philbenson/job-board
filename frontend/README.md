@@ -74,7 +74,9 @@ Open the dev server at `http://localhost:5173`: the backend accepts session toke
 
 ## Asking the service
 
-Every request goes through `request` in `src/api/request.ts`, whose comment shows how to write a new client. It adds the sign-in, stops waiting at a limit, and tells apart five ways to have no answer: the service refused, with its sentence; the sign-in has ended; nothing was changed; a change was sent and may have been made; and the page itself gave the request up.
+Every request goes through `request` in `src/api/request.ts`, whose comment shows how to write a new client. It adds the sign-in, stops waiting at a limit, and tells apart six ways to have no answer: the service refused, with its sentence; the sign-in has ended; a read came back in a form that this page cannot read; nothing was changed; a change was sent and may have been made; and the page itself gave the request up.
+
+A page that stays open while the service is deployed can be older than the service. An answer it cannot read then stays so until the page is loaded again, and the panel says that. A panel that by itself reads a turn, a question, a writing or the key again stops at such an answer, and at a sign-in that has ended, until the page comes back into view.
 
 After a change that may have been made, a panel reads once how things stand, and takes that reading as the answer. A change that lands after it shows at the next reading. Where the service can still be at work for many seconds, checking a key or taking in a resume, the panel says "not yet" of a change that the reading does not hold. It says that it cannot tell when the reading fails or does not settle it, as when an added job is not in the list. An answer in the interview counts as sent only once the conversation holds it. The deletion of a person's data has nothing to read, since a request would make their row anew: from the first try without an answer, the panel says that the data may be gone.
 

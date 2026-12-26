@@ -16,6 +16,9 @@ export function interviewWith(overrides: Partial<InterviewBody> = {}): Interview
   }
 }
 
+/** An interview with a status that this page does not know. */
+export const NEWER_INTERVIEW = { ...interviewWith(), status: 'paused' } as unknown as InterviewBody
+
 /** How one interview route answers, given what was sent. */
 type InterviewReply = (init?: RequestInit) => Promise<Response>
 
