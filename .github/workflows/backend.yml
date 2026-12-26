@@ -22,6 +22,8 @@ on:
       # that a deployment gives it.
       - "infra/app/functions.tf"
       - "fetcher/internal/settings/settings.go"
+      # Another reads the settings that this page writes.
+      - "docs/getting-started.md"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
