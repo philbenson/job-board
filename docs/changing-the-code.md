@@ -20,7 +20,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`interview`.** This is the one model with tools that write, and it is given the titles and companies of jobs passed on, which are other people's words. So a save, and the end of the interview, are refused until the person has answered once (`_tools` in `graph.py`), and a new tool that writes goes behind the same check. The titles stay in the conversation after that, so the check is a partial one. A turn runs as a task of the service, after the route has answered: tests wait for it with `ModelRuns.settle()` and script the model with `tests/scripted_model.py`. The interviewer's steps are kept in the tables of LangGraph's PostgreSQL saver, the library's own store. The migrations make those tables, and the service never calls the saver's `setup()`. `tests/test_checkpoint_tables.py` fails when an upgrade would build them differently, so a new version of the saver needs its migration first.
 
-**`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named in `updates.py`, in the table's check constraint, which needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
+**`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named by `Stage` in `table_codes.py`, which the table's check is made from, so a new one needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
@@ -45,7 +45,7 @@ Two kinds of docstring are read outside the code. That of a route, or of the bod
 A person's provider is read from their key's own row, never from a constant. The rest of the service holds a `Provider` and asks it, so a new one is written in these places:
 
 1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does. If its model is dearer than the others, read again the reasons in `limits.py` of `briefs/`, `questions/` and `tailoring/`, which argue each daily limit from what the dearest costs.
-2. **Its name**: a line in `providers/named.py`, its code in `ProviderCode` in `providers/provider.py`, and the `provider_is_known` check on `model_keys` in `models.py`, with a migration. `tests/test_providers.py` compares the three.
+2. **Its name**: a line in `providers/named.py`, and its code in `ProviderCode` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_providers.py` compares the two lists.
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
@@ -167,9 +167,8 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 218 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
-1. `DropKind` in `title_filters/checks.py`;
-2. the check on `dropped_postings` in `models.py`, with a migration. No test compares the two lists;
-3. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
+1. `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one;
+2. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
 
 ## Adding a limit the web app says too
 

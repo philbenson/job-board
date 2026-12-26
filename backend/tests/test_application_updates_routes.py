@@ -2,18 +2,17 @@
 
 import asyncio
 import logging
-import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, get_args
+from typing import Any
 
 import httpx
 import pytest
 from planted_leads import Planted, Reader, client_for
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 
-from job_board.marks.updates import MAX_UPDATES, Stage, today_somewhere
+from job_board.marks.updates import MAX_UPDATES, today_somewhere
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 HEARD_BACK = {"happened_on": "2026-09-08", "stage": "heard-back"}
@@ -339,21 +338,6 @@ async def test_a_day_that_cannot_be_is_refused_in_words_a_person_can_act_on(
 def test_today_is_the_day_it_is_where_the_day_starts_first() -> None:
     assert today_somewhere(datetime(2026, 12, 18, 9, 59, tzinfo=UTC)) == date(2026, 12, 18)
     assert today_somewhere(datetime(2026, 12, 18, 10, 0, tzinfo=UTC)) == date(2026, 12, 19)
-
-
-def test_the_table_takes_exactly_the_stages_an_update_can_name(migrated_database_url: str) -> None:
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        check = connection.execute(
-            text(
-                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
-                "WHERE conrelid = 'application_updates'::regclass "
-                "AND conname = 'ck_application_updates_stage'"
-            )
-        ).scalar_one()
-    engine.dispose()
-
-    assert sorted(re.findall(r"'([^']+)'", check)) == sorted(get_args(Stage))
 
 
 @pytest.mark.parametrize("losing", [None, 0, 1])

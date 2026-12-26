@@ -13,15 +13,14 @@ left out: they pass by themselves, mark the key as failed, or are the
 operator's to put right.
 """
 
-from typing import Literal, cast, get_args
+from typing import cast, get_args
 
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.models import ModelKey
-
-ScoringStop = Literal["spend-limit", "rate-limited", "billing-or-country"]
+from job_board.table_codes import ScoringStop
 
 
 def scoring_stop(reason: str) -> ScoringStop | None:

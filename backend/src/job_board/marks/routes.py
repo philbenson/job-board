@@ -23,7 +23,6 @@ from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
     MarkedSince,
-    MarkKind,
     WouldLoseUpdates,
     mark_lead,
     take_back,
@@ -31,6 +30,7 @@ from job_board.marks.saving import (
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.published_lengths import text_up_to
+from job_board.table_codes import MarkKind
 from job_board.told_apart import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
 
 MAX_MARKS = 100  # a page, as of the leads

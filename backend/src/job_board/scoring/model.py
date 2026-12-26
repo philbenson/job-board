@@ -9,7 +9,7 @@ import unicodedata
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from functools import partial
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
@@ -29,6 +29,7 @@ from pydantic import (
 from job_board.profile_rules import DIRECTION_CONTROLS
 from job_board.profile_sections import MAX_PAY_USD, Pay
 from job_board.providers.provider import ChatLimits, Effort, Provider
+from job_board.table_codes import Workplace
 from job_board.unseen_characters import without_hidden
 
 MIN_SCORE = 1
@@ -109,8 +110,7 @@ def _every_field_required(schema: dict[str, Any]) -> None:
         field.pop("default", None)
 
 
-# Plain aliases, not type statements, which would put a reference in the schema.
-Workplace = Literal["remote", "hybrid", "on-site"]
+# A plain alias, not a type statement, which would put a reference in the schema.
 Dollars = Annotated[int, Field(ge=1, le=MAX_PAY_USD)]
 
 

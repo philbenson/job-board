@@ -36,10 +36,11 @@ from job_board.on_request.readiness import readiness
 from job_board.providers import anthropic
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS
-from job_board.providers.provider import ChatLimits, ProviderCode, TokenCounts
+from job_board.providers.provider import ChatLimits, TokenCounts
 from job_board.scoring.batch import BatchResult, score_person
 from job_board.scoring.model import Rating
 from job_board.scoring.people import candidate, eligible_people
+from job_board.table_codes import ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 CODE = "other"

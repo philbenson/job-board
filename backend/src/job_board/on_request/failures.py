@@ -40,12 +40,6 @@ InterviewFailure = Literal[
 INTERVIEW_FAILURES: tuple[InterviewFailure, ...] = get_args(InterviewFailure)
 
 
-def failure_is_known(column: str) -> str:
-    """The check constraint's condition: the column holds one of the codes or nothing."""
-    codes = ", ".join(f"'{code}'" for code in INTERVIEW_FAILURES)
-    return f"{column} IN ({codes})"
-
-
 class ReplyCutOff(Exception):
     """The model's reply stopped before it was whole; nothing of it is kept.
 

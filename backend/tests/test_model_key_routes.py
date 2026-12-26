@@ -27,7 +27,7 @@ from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.sealing import open_sealed, seal
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.named import provider_named
-from job_board.providers.provider import ProviderCode
+from job_board.table_codes import ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 

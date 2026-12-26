@@ -10,7 +10,7 @@ updates there are while none can be written.
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic_core import PydanticCustomError
@@ -20,17 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.marks.saving import take_turn
 from job_board.models import ApplicationUpdate, LeadMark
 from job_board.published_lengths import text_up_to
-
-Stage = Literal[
-    "heard-back",
-    "recruiter-screen",
-    "interview",
-    "final-round",
-    "offer",
-    "rejected",
-    "withdrew",
-    "no-response",
-]
+from job_board.table_codes import Stage
 
 MAX_NOTE_LENGTH = 500  # who it was with and what is next, not a diary
 MAX_UPDATES = 50  # far past any hiring process, and a page of marks carries them all

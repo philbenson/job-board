@@ -54,9 +54,9 @@ from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
 from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
-from job_board.scoring.model import Workplace
 from job_board.search_turns import SearchTurns
 from job_board.searches.places import FoundPlaces, found_for
+from job_board.table_codes import Workplace
 from job_board.tailoring.listed import has_resume
 
 log = logging.getLogger(__name__)
