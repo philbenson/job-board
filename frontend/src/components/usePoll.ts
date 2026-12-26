@@ -13,32 +13,50 @@ export const LOST_TOUCH = 'Lost touch with the service; still trying'
  * hidden and one at once when it shows again, a newer read aborting the one in
  * flight, as the leads panel does. It ends when the panel leaves the page.
  *
- * `read` asks once and shows what came. It is that which ends the reading, by
- * `running`, and never the read's own word: another thing may begin before the
- * page has shown that the last one ended, and `running` is then true throughout.
+ * `read` asks once, shows what came, and resolves to whether asking again can
+ * bring anything else: when it cannot, the next read is that of the page showing
+ * again. What it read ends the reading by `running` alone, since another thing
+ * may begin before the page has shown that the last one ended. Where several can
+ * run at once, `running` is how many do, and a change of it goes on with a reading
+ * that had stopped, for the one that has begun.
  */
-export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise<void>): void {
+export function usePoll(
+  running: boolean | number,
+  read: (signal: AbortSignal) => Promise<boolean>,
+): void {
   // The page's latest `read`, so a new one does not start the wait over.
   const latest = useRef(read)
   useEffect(() => {
     latest.current = read
   })
 
+  const goOn = useRef<(() => void) | null>(null)
+  const anyRuns = Number(running) > 0
+
   useEffect(() => {
-    if (!running) {
+    if (!anyRuns) {
       return
     }
     let controller: AbortController | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    let stopped = false
+    let changed = false
 
     function readNow(): void {
+      stopped = false
+      changed = false
       clearTimeout(timer)
       controller?.abort()
       controller = new AbortController()
       const { signal } = controller
-      void latest.current(signal).then(() => {
-        if (!signal.aborted) {
+      void latest.current(signal).then((goesOn) => {
+        if (signal.aborted) {
+          return
+        }
+        if (goesOn || changed) {
           readLater()
+        } else {
+          stopped = true
         }
       })
     }
@@ -51,12 +69,25 @@ export function usePoll(running: boolean, read: (signal: AbortSignal) => Promise
       }, POLL_INTERVAL_MS)
     }
 
+    goOn.current = () => {
+      changed = true
+      if (stopped) {
+        stopped = false
+        readLater()
+      }
+    }
+
     readLater()
     const stop = whenVisible(readNow)
     return () => {
+      goOn.current = null
       stop()
       clearTimeout(timer)
       controller?.abort()
     }
+  }, [anyRuns])
+
+  useEffect(() => {
+    goOn.current?.()
   }, [running])
 }

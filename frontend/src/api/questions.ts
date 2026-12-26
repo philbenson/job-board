@@ -41,7 +41,7 @@ const LAST_FIELDS: Record<keyof LastQuestion, Check> = {
   running: (value) => typeof value === 'boolean',
   answer: orNull((value) => Array.isArray(value) && value.every(isPart)),
   // One this page does not know means it is older than the service, and only a
-  // reload brings the newer, so the whole body reads as no answer.
+  // reload brings the newer, so the whole body reads as "page-too-old".
   failure: orNull(isFailureCode),
 }
 

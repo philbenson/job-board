@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
-import { failed, type Outcome, type Refused, SIGN_IN_AGAIN } from '../api/request.ts'
+import { failed, isFinal, type Outcome, type Refused, whyNot } from '../api/request.ts'
 import { readStanding, type Standing } from '../api/standing.ts'
 
 type Send<T> = (signal: AbortSignal) => Promise<T | 'aborted'>
@@ -54,8 +54,8 @@ export function useMarking() {
   ): Promise<T | Refused | Looked | null> {
     return ask<T | Refused | Looked>(async (signal) => {
       const outcome = await send(signal)
-      if (outcome === 'signed-out') {
-        return { refused: SIGN_IN_AGAIN }
+      if (isFinal(outcome)) {
+        return { refused: whyNot(outcome, '') }
       }
       if (outcome === 'not-sent') {
         return { stands: 'unsent' }
@@ -66,6 +66,9 @@ export function useMarking() {
       const standing = await readStanding(getToken, postingId, signal)
       if (standing === 'aborted') {
         return standing
+      }
+      if (isFinal(standing)) {
+        return { refused: whyNot(standing, '') }
       }
       return { stands: failed(standing) ? 'unknown' : standing }
     })

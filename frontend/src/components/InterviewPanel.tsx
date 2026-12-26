@@ -11,7 +11,7 @@ import {
   type MissingItem,
 } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { failed, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { failed, isFinal, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
@@ -301,13 +301,14 @@ export function InterviewPanel({
     const got = await fetchInterview(getToken, signal)
     // Replaced by a newer read, or the poll has stopped.
     if (got === 'aborted') {
-      return
+      return false
     }
     if (failed(got)) {
       setLostTouch(whyNot(got, LOST_TOUCH))
-      return
+      return !isFinal(got)
     }
     show(got.interview, true)
+    return true
   })
 
   // A request the person makes answers with the interview as it now is, so a

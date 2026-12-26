@@ -13,7 +13,7 @@ import {
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
+import { failed, type GetToken, isFinal, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
 import { LONGEST_ADDRESS } from '../api/serviceLimits.ts'
 import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
@@ -349,7 +349,7 @@ async function addedAfterAll(
   shown: Link[] | null,
 ): Promise<Outcome<{ link: Link; added: boolean }>> {
   const now = await readLinks(getToken, signal)
-  if (now === 'aborted' || now === 'signed-out') {
+  if (now === 'aborted' || isFinal(now)) {
     return now
   }
   if (failed(now)) {

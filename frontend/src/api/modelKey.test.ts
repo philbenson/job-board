@@ -111,6 +111,13 @@ describe('readModelKey', () => {
 
   it.each([
     ['a 500', () => answerText(500, '{"detail": "down"}')],
+    ['a body that is not JSON', () => answerText(200, 'not json')],
+  ])('has no answer for %s', async (_case, response) => {
+    serviceAnswers(response)
+    await expect(readModelKey(signedIn, signal())).resolves.toBe('not-sent')
+  })
+
+  it.each([
     [
       'a 200 of a provider the page does not know',
       () => answerText(200, JSON.stringify({ ...SAVED, provider: 'other' })),
@@ -154,10 +161,9 @@ describe('readModelKey', () => {
       () =>
         answer(200, { ...SAVED, failure: 'rejected', failed_at: 'yesterday' }),
     ],
-    ['a body that is not JSON', () => answerText(200, 'not json')],
-  ])('has no answer for %s', async (_case, response) => {
+  ])('says that the page is too old for %s', async (_case, response) => {
     serviceAnswers(response)
-    await expect(readModelKey(signedIn, signal())).resolves.toBe('not-sent')
+    await expect(readModelKey(signedIn, signal())).resolves.toBe('page-too-old')
   })
 })
 

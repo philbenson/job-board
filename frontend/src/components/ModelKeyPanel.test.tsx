@@ -2073,8 +2073,11 @@ describe('ModelKeyPanel', () => {
         expect(reads()).toBe(3)
       })
 
-      it('waits for the person to sign in again when that is why', async () => {
-        const { reads } = await unread(() => answerText(401, '{"detail": "sign in"}'))
+      it.each([
+        ['for the person to sign in again when that is why', () => answerText(401, '{"detail": "sign in"}')],
+        ['for the page to be loaded again when it cannot read the answer', () => answerText(200, '{"provider": "other"}')],
+      ])('waits %s', async (_what, reply) => {
+        const { reads } = await unread(reply)
 
         await pass(60_000)
         expect(reads()).toBe(3)

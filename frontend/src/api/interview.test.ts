@@ -81,10 +81,10 @@ describe('fetchInterview', () => {
     ['a saved section it does not know', { ...WAITING, entries: [{ kind: 'saved', section: 'hobbies' }] }],
     ['a count that is not a whole number', { ...WAITING, model_calls: 2.5 }],
     ['no limit', { ...WAITING, model_call_limit: undefined }],
-  ])('has no answer for a body with %s', async (_shape, body) => {
+  ])('says that the page is too old for a body with %s', async (_shape, body) => {
     stubFetch(() => Promise.resolve(answerText(200, JSON.stringify(body))))
 
-    await expect(fetchInterview(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchInterview(signedIn)).resolves.toBe('page-too-old')
   })
 })
 

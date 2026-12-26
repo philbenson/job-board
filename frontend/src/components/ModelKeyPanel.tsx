@@ -13,7 +13,14 @@ import {
   providerOf,
   readModelProviders,
 } from '../api/modelProviders.ts'
-import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import {
+  failed,
+  type GetToken,
+  isFinal,
+  type NoAnswer,
+  type Refused,
+  whyNot,
+} from '../api/request.ts'
 import { inAMinute } from './askInView.ts'
 import { focusHere } from './focusHere.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
@@ -86,7 +93,8 @@ type PanelRead = {
  * page comes back into view, since it may have been saved, replaced or removed in
  * another window, and after the service refuses to remove it, as it does when
  * another has been saved since. Nothing is said while it is read, or if that has
- * no answer, and then it is read again a minute later while the page is in view.
+ * no answer, and then it is read again a minute later while the page is in view,
+ * unless only signing in or loading the page again can bring one.
  * What it finds changes only what is said of the key: a form in use, a key being
  * typed in it, the steps and focus stay as they are, but for two cases. The form
  * closes when what was typed in it is the key found. And when none is found, focus
@@ -226,8 +234,7 @@ export function ModelKeyPanel({
         return
       }
       if (failed(read)) {
-        // Asking again would not help a person signed out: signing in brings a new panel.
-        if (read !== 'signed-out') {
+        if (!isFinal(read)) {
           stopWaiting = inAMinute(() => {
             setWanted((count) => count + 1)
           })

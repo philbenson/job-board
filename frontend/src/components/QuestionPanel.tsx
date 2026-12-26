@@ -11,7 +11,7 @@ import {
   type NamedLead,
   type QuestionsBody,
 } from '../api/questions.ts'
-import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import { failed, isFinal, type NoAnswer, whyNot } from '../api/request.ts'
 import { MAX_QUESTION_LENGTH } from '../api/serviceLimits.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
@@ -186,16 +186,17 @@ export function QuestionPanel({
   usePoll(running, async (signal) => {
     const got = await fetchQuestions(getToken, signal)
     if (got === 'aborted') {
-      return
+      return false
     }
     if (failed(got)) {
       setLostTouch(whyNot(got, LOST_TOUCH))
-      return
+      return !isFinal(got)
     }
     show(got.questions)
     if (got.questions.last?.running !== true) {
       sayEnded(got.questions)
     }
+    return true
   })
 
   async function ask(): Promise<void> {
@@ -222,7 +223,7 @@ export function QuestionPanel({
       } else {
         setFirst(questions === null || outcome === 'unknown' ? now : 'over')
       }
-      setProblem(outcome === 'unknown' ? NOT_KNOWN : whyNot(now, NOT_ASKED))
+      setProblem(whyNot(now, outcome === 'unknown' ? NOT_KNOWN : NOT_ASKED))
       return
     }
     show(now.questions)

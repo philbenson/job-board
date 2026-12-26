@@ -57,6 +57,14 @@ describe('readLinks', () => {
   it.each<[string, () => Promise<Response>]>([
     ['another status', () => linksAnswer(500, { detail: 'no' })],
     ['a body that is not JSON', text(200, '<html>')],
+    ['no connection', down],
+  ])('takes %s as no answer', async (_name, answer) => {
+    reply(answer)
+
+    expect(await readLinks(signedIn, signal())).toBe('not-sent')
+  })
+
+  it.each<[string, () => Promise<Response>]>([
     ['a body without links', text(200, '{}')],
     ['a link with an unknown state', text(200, JSON.stringify({ links: [{ ...linkWith(), state: 'lost' }] }))],
     ['a link with an unknown source', text(200, JSON.stringify({ links: [{ ...linkWith(), source: 'other' }] }))],
@@ -74,11 +82,10 @@ describe('readLinks', () => {
     ['a fit off the scale', listing({ ...RATED, fit: 101 })],
     ['a score for a job not scored yet', listing({ ...RATED, scoring: 'not_yet' })],
     ['a fit for a job whose score could not be read', listing({ scoring: 'unreadable', fit: 35 })],
-    ['no connection', down],
-  ])('takes %s as no answer', async (_name, answer) => {
+  ])('says that the page is too old for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await readLinks(signedIn, signal())).toBe('not-sent')
+    expect(await readLinks(signedIn, signal())).toBe('page-too-old')
   })
 })
 

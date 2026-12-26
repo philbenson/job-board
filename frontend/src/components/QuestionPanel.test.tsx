@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lead } from '../api/leads.ts'
 import type { LastQuestion, QuestionsBody } from '../api/questions.ts'
+import { RELOAD } from '../api/request.ts'
 import { leadWith } from '../test/markAnswers.ts'
 import {
   lastQuestionWith,
@@ -26,6 +27,9 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
 }))
+
+// A body that a newer service might send: a last question that this page cannot read.
+const newer = () => Promise.resolve(Response.json({ last: 'archived' }))
 
 const NOT_ASKED = 'Could not ask your question. Try again.'
 const NOT_KNOWN =
@@ -301,6 +305,7 @@ describe('the panel to ask about the leads', () => {
     ['cannot be told from an old one in its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), LOOK_BELOW, 'Which first?'],
     ['cannot be told from another asked elsewhere meanwhile', before, gives(lastQuestionWith({ question: 'Asked in another tab' })), LOOK_BELOW, 'Which first?'],
     ['cannot be told', before, lost, NOT_KNOWN, 'Which first?'],
+    ['cannot be told by a page this old', before, newer, RELOAD, 'Which first?'],
   ])('looks up a question whose reply was lost: it %s', async (_what, first, now, said, left) => {
     stubQuestionService({ read: [first === undefined ? lost : gives(first), now], ask: [lost] })
     const { onEnded } = await mount()
@@ -349,6 +354,16 @@ describe('the panel to ask about the leads', () => {
     await later(2_000)
     expect(screen.getByRole('status')).toHaveTextContent('Reading your leads…')
     expect(service.reads()).toHaveLength(3)
+  })
+
+  it('asks no more for an answer that it is too old to read', async () => {
+    const service = stubQuestionService({ read: [gives(runningQuestion()), newer] })
+    await mount()
+
+    await later(2_000)
+    expect(screen.getByRole('status')).toHaveTextContent(RELOAD)
+    await later(60_000)
+    expect(service.reads()).toHaveLength(2)
   })
 
   it('says which job the box is about, and takes it off with focus to the box', async () => {

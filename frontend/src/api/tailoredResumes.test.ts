@@ -45,12 +45,12 @@ describe('the routes of a tailored resume', () => {
     ['a text of theirs that is none', { edited: 7 }],
     ['a number of changes that is none', { edits: -1 }],
     ['one of no day', { resume_read_at: 'yesterday' }],
-  ])('reads %s as no answer', async (_what, fields) => {
+  ])('says that the page is too old for %s', async (_what, fields) => {
     const resume = { ...writtenResumeWith(), ...fields }
     const body = { ...resumeOfJobWith(), resume } as ResumeOfJob
     stubResumeService({ read: [() => resumeAnswer(200, body)] })
 
-    expect(await fetchTailoredResume(signedIn, 7)).toBe('not-sent')
+    expect(await fetchTailoredResume(signedIn, 7)).toBe('page-too-old')
   })
 
   it('asks for the first with no resume named, and for the next with the one that is shown', async () => {

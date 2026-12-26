@@ -207,6 +207,12 @@ describe.each(Object.entries({ ...CLIENTS, 'health fetchHealth': HEALTH }))(
       expect(await ask(signedIn, signal())).toBe(noAnswer)
     })
 
+    it.skipIf(isChange)('says that the page is too old for a body it cannot read', async () => {
+      stubFetch(() => Promise.resolve(new Response('{"shape": "a newer one"}', { status: 200 })))
+
+      expect(await ask(signedIn, signal())).toBe('page-too-old')
+    })
+
     it('waits for as long as its route may need, and no longer', async () => {
       stubFetch(silence)
       const ended = vi.fn()

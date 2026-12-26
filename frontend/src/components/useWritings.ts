@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { failed, type GetToken, whyNot } from '../api/request.ts'
+import { failed, type GetToken, isFinal, whyNot } from '../api/request.ts'
 import type { Read, Standing, ThrownAway } from '../api/writings.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
@@ -236,14 +236,14 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   const beingWritten = (): number[] =>
     [...newest.current].filter(([, { of }]) => of?.running === true).map(([id]) => id)
 
-  const running = [...held.values()].some(({ of }) => of?.running === true)
+  const running = [...held.values()].filter(({ of }) => of?.running === true).length
   usePoll(running, async (signal) => {
-    await Promise.all(
+    const goOn = await Promise.all(
       beingWritten().map(async (id) => {
         const got = await kind.read(getToken, id, signal)
         const { of } = newest.current.get(id) ?? { of: null }
         if (got === 'aborted') {
-          return
+          return false
         }
         if (!failed(got)) {
           if (got.stands.running) {
@@ -256,9 +256,12 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
           tell(id, null, got.refused)
         } else {
           put(id, { lostTouch: whyNot(got, LOST_TOUCH) })
+          return !isFinal(got)
         }
+        return true
       }),
     )
+    return goOn.includes(true)
   })
 
   /** Shows a job's one, which is read now unless something is under way with it. */
@@ -320,7 +323,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       if (outcome === 'unknown') {
         put(id, { unsure: true })
       }
-      tell(id, null, outcome === 'unknown' ? notKnown : whyNot(now, notMade))
+      tell(id, null, whyNot(now, outcome === 'unknown' ? notKnown : notMade))
     } else if (outcome === 'unknown' && !wasMade(now.stands)) {
       show(id, now.stands)
       tell(id, null, notMade)

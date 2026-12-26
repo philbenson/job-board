@@ -36,11 +36,11 @@ describe('the questions routes', () => {
     ['a part that is neither words nor a lead', { ...lastQuestionWith(), answer: [{ html: '<b>' }] }],
     ['a lead with no address', { ...lastQuestionWith(), answer: [{ lead: { ...namedLeadWith(), url: null } }] }],
     ['a question with no words', { ...lastQuestionWith(), question: null }],
-  ])('reads %s as no answer', async (_what, last) => {
+  ])('says that the page is too old for %s', async (_what, last) => {
     const body = { ...questionsWith(), last } as ReturnType<typeof questionsWith>
     stubQuestionService({ read: [() => questionsAnswer(200, body)] })
 
-    expect(await fetchQuestions(signedIn)).toBe('not-sent')
+    expect(await fetchQuestions(signedIn)).toBe('page-too-old')
   })
 
   it('asks a question about a job in the body, and gives it as running', async () => {

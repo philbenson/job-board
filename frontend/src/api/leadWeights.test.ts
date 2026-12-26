@@ -19,8 +19,8 @@ function answers(status: number, body: unknown) {
 }
 
 const CLIENTS = [
-  ['reading', (signal?: AbortSignal) => fetchLeadWeights(signedIn, signal), 'not-sent'],
-  ['saving', (signal?: AbortSignal) => saveLeadWeights(signedIn, WEIGHTS, signal), 'unknown'],
+  ['reading', (signal?: AbortSignal) => fetchLeadWeights(signedIn, signal), 'not-sent', 'page-too-old'],
+  ['saving', (signal?: AbortSignal) => saveLeadWeights(signedIn, WEIGHTS, signal), 'unknown', 'unknown'],
 ] as const
 
 describe('the lead weights client', () => {
@@ -54,7 +54,7 @@ describe('the lead weights client', () => {
     expect(JSON.parse(String(init?.body))).toEqual(WEIGHTS)
   })
 
-  describe.each(CLIENTS)('%s', (_name, ask, noAnswer) => {
+  describe.each(CLIENTS)('%s', (_name, ask, noAnswer, unreadable) => {
     it('gives the weights and the defaults of a 200', async () => {
       answers(200, ANSWER)
 
@@ -71,10 +71,10 @@ describe('the lead weights client', () => {
       ['a weight that is not whole', { weights: { ...WEIGHTS, pay: 0.4 }, defaults: DEFAULTS }],
       ['a weight below 0', { weights: { ...WEIGHTS, pay: -1 }, defaults: DEFAULTS }],
       ['a default above 100', { weights: WEIGHTS, defaults: { ...DEFAULTS, fit: 101 } }],
-    ])('has no answer for a 200 with %s', async (_case, body) => {
+    ])('takes no 200 with %s', async (_case, body) => {
       answers(200, body)
 
-      expect(await ask()).toBe(noAnswer)
+      expect(await ask()).toBe(unreadable)
     })
 
     it.each([404, 500])('has no answer for a %i', async (status) => {

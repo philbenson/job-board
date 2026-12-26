@@ -2,11 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InterviewBody } from '../api/interview.ts'
+import { RELOAD, SIGN_IN_AGAIN } from '../api/request.ts'
 import {
   callsTo,
   heldInterviewReply,
   interviewAnswer,
   interviewWith,
+  NEWER_INTERVIEW,
   stubInterviewService,
 } from '../test/interviewAnswers.ts'
 import { GOOGLE } from '../test/providerAnswers.ts'
@@ -169,6 +171,14 @@ describe('InterviewPanel', () => {
       expect(await screen.findByText(NOT_LOADED)).toBe(alertLine())
       expect(status()).toHaveTextContent('')
       expect(retryButton()).toBeVisible()
+    })
+
+    it('says to reload the page when it is older than the service, which names what it does not know', async () => {
+      stubInterviewService({ read: () => interviewAnswer(200, NEWER_INTERVIEW) })
+
+      render(<InterviewPanel />)
+
+      expect(await screen.findByText(RELOAD)).toBe(alertLine())
     })
 
     it('reads again from Retry, held while the read is out, and hands focus to the heading once it loads', async () => {
@@ -919,6 +929,34 @@ describe('InterviewPanel', () => {
       expect(read.count()).toBe(3)
       await act(() => read.finish(200, RUNNING))
       expect(status()).toHaveTextContent(TAKING_TURN)
+    })
+
+    it.each([
+      ['is not read by this page', () => interviewAnswer(200, NEWER_INTERVIEW), RELOAD],
+      ['is that the sign-in has ended', () => interviewAnswer(401), SIGN_IN_AGAIN],
+    ])('reads no more once the answer %s, but when the page shows again', async (_what, reply, sentence) => {
+      vi.useFakeTimers()
+      let reads = 0
+      stubInterviewService({
+        read: () => {
+          reads += 1
+          return reads === 2 ? reply() : interviewAnswer(200, RUNNING)
+        },
+      })
+      render(<InterviewPanel />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      expect(status()).toHaveTextContent(sentence)
+      expect(reads).toBe(2)
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      expect(reads).toBe(2)
+
+      showPage('visible')
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(status()).toHaveTextContent(TAKING_TURN)
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      expect(reads).toBe(4)
     })
 
     it('stops reading once the turn ends waiting on an answer, and says the interviewer replied', async () => {

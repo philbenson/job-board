@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Link } from '../api/links.ts'
+import { RELOAD } from '../api/request.ts'
 import { linkWith, linksAnswer, openLink } from '../test/linkAnswers.ts'
 import { LinksPanel } from './LinksPanel.tsx'
 
@@ -270,6 +271,17 @@ describe('LinksPanel', () => {
     expect(addressInput()).toHaveAttribute('aria-invalid', String(wrong))
     expect(addressInput()).toHaveAccessibleDescription(sentence)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('asks for the page to be loaded again when it cannot read whether a job was added', async () => {
+    const user = userEvent.setup()
+    service({ get: [listed(), () => Promise.resolve(Response.json({ links: 'none' }))], post: [broken] })
+    render(<LinksPanel />)
+
+    await add(user)
+
+    expect(await screen.findByText(RELOAD)).toBeVisible()
+    expect(addressInput()).toHaveValue(ADDRESS)
   })
 
   it('keeps saying that a job was added while the Enter that added it is held down', async () => {

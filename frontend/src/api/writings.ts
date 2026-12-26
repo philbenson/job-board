@@ -28,7 +28,7 @@ export const STANDING_FIELDS: Record<keyof Standing, Check> = {
   running: isYesOrNo,
   last_asked: orNull(isNumber),
   // One this page does not know means it is older than the service, and only a
-  // reload brings the newer, so the whole body reads as no answer.
+  // reload brings the newer, so the whole body reads as "page-too-old".
   failure: orNull(isFailureCode),
   left: isCount,
   a_day: isCount,

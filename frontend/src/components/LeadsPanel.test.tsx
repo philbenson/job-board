@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { Mark } from '../api/marks.ts'
+import { RELOAD } from '../api/request.ts'
 import {
   marksAnswer,
   markWith,
@@ -1301,6 +1302,22 @@ const WHY = { name: 'Why pass? (optional)' }
 
     expect(screen.getByText(SIGN_IN_AGAIN)).toBeInTheDocument()
     expect(asked).toEqual([])
+  })
+
+  it('asks for the page to be loaded again when it cannot read how a lead stands after a lost mark', async () => {
+    const user = userEvent.setup()
+    marksService(
+      () => marksAnswer(500, { detail: 'down' }),
+      () => Promise.resolve(Response.json({ mark: 'archived', starred: false })),
+    )
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    expect(screen.getByText(RELOAD)).toBeInTheDocument()
+    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('keeps a mark whose undo failed and has updates by then, as when the undo is refused', async () => {

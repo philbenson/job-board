@@ -60,6 +60,14 @@ describe('readMarks', () => {
   it.each<[string, () => Promise<Response>]>([
     ['another status', () => marksAnswer(500, { detail: 'no' })],
     ['a body that is not JSON', text(200, '<html>')],
+    ['no connection', down],
+  ])('has no answer for %s', async (_name, answer) => {
+    reply(answer)
+
+    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('not-sent')
+  })
+
+  it.each<[string, () => Promise<Response>]>([
     ['a body that is null', text(200, 'null')],
     ['a body without marks', text(200, '{"total": 0}')],
     ['a body without a count', text(200, '{"marks": []}')],
@@ -80,11 +88,10 @@ describe('readMarks', () => {
     ['an update on a day no month has', listingUpdate({ happened_on: '2026-02-30' })],
     ['an update without its note', listingUpdate({ note: undefined })],
     ['an update without when it was written', listingUpdate({ written_at: undefined })],
-    ['no connection', down],
-  ])('has no answer for %s', async (_name, answer) => {
+  ])('says that the page is too old for %s', async (_name, answer) => {
     reply(answer)
 
-    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('not-sent')
+    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('page-too-old')
   })
 })
 
