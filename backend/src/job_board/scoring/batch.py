@@ -8,7 +8,7 @@ Invariants:
   collide with one-key ones, and the fetcher's take another first key.
 - A batch whose lock's connection has closed, or answers from a session without
   the lock, has lost it, and another run may hold the person now: it stops
-  before recording anything more.
+  before asking for a rating or recording anything more.
 - No transaction is open while the model answers. The lock's connection runs
   without one, the postings are read in one short transaction before the
   first request, and each result is written in its own afterwards.
@@ -69,12 +69,12 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
 
-from sqlalchemy import column, exists, func, select, table
+from sqlalchemy import ColumnElement, column, exists, func, select, table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
-from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
@@ -301,8 +301,8 @@ async def _record(
         )
 
 
-async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
-    """Whether the lock's connection still answers, from a session that holds the lock.
+def _holds_the_lock(person_id: int) -> ColumnElement[bool]:
+    """Whether the session that answers is the one that holds the person's lock.
 
     The lock itself is asked for, since behind a pooler that shares sessions
     between its clients a connection can answer from another session than the one
@@ -316,8 +316,13 @@ async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
         column("objid") == person_id,
         column("objsubid") == 2,
     )
+    return held.select_from(table("pg_locks"))
+
+
+async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
+    """Whether the lock's connection still answers, from a session that holds the lock."""
     try:
-        return bool(await lock.scalar(select(held.select_from(table("pg_locks")))))
+        return bool(await lock.scalar(select(_holds_the_lock(person_id))))
     except Exception:  # a closed connection fails in the driver's own way
         return False
 
@@ -325,14 +330,20 @@ async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
 async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey) -> bool:
     """Whether the key this batch opened is still the person's, with no failure recorded.
 
-    Asked on the lock's connection, so a batch that lost its lock stops here too.
+    Asked of the lock's own connection, with the lock, so that a batch without it
+    stops here and pays for no rating that it may not keep.
     """
+    saved = exists().where(*still_saved_row(person_id, key))
     try:
-        return await still_saved(lock, person_id, key)
+        answer = await lock.execute(select(saved, _holds_the_lock(person_id)))
+        still_saved, locked = answer.one()
     except Exception:
         if await _still_locked(lock, person_id):
             raise
         raise _Stopped("lost-the-lock") from None
+    if not locked:
+        raise _Stopped("lost-the-lock")
+    return bool(still_saved)
 
 
 async def _unlock(lock: AsyncConnection, person_id: int) -> None:

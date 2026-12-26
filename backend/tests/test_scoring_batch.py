@@ -825,6 +825,28 @@ async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
     ]
 
 
+async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    fake = Fake(GOOD)
+    async with engine.connect() as holder, engine.connect() as another:
+        await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        with pytest.raises(batch._Stopped, match="lost-the-lock"):
+            await batch._rate_batch(
+                another,
+                make_sessionmaker(engine),
+                person,
+                batch._Tally(),
+                service_key=SERVICE_KEY,
+                model_factory=fake,
+                time_left=None,
+            )
+    assert fake.calls == 0
+    assert await unrated_of(engine, person) == []
+
+
 def end_the_locks_session(database_url: str, person: int) -> None:
     killer = create_engine(database_url)
     with killer.connect() as connection:
