@@ -95,7 +95,9 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * of its own. `onSaved` hears when a read holds more saved entries than the
  * one before it; the first read does not count, since the profile's own load
  * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended, with the failure it ended in, or null. `provider` is whose
+ * however it ended, with the failure it ended in, or null, and `onRefused` of
+ * each start, answer or retry that the service would not take as things stand.
+ * `provider` is whose
  * key is saved, or null where none is known: the introduction names it, and
  * `failureSentence` says what a failed turn's sentence may do with it.
  *
@@ -110,11 +112,13 @@ export function InterviewPanel({
   provider = null,
   onSaved,
   onTurnEnded,
+  onRefused = () => {},
 }: {
   changes?: number
   provider?: ModelProvider | null
   onSaved?: () => void
   onTurnEnded?: (failure: FailureCode | null) => void
+  onRefused?: () => void
 }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
@@ -369,6 +373,7 @@ export function InterviewPanel({
     }
     if ('conflict' in started) {
       setProblem(started.conflict)
+      onRefused()
       settle('read')
       return
     }
@@ -416,6 +421,7 @@ export function InterviewPanel({
     } else if ('conflict' in outcome) {
       // The text stays in the box for the question the read brings.
       setProblem(outcome.conflict)
+      onRefused()
       settle('read')
     } else {
       settle('covered')
@@ -465,6 +471,7 @@ export function InterviewPanel({
       settle('read')
     } else if ('conflict' in retried) {
       setProblem(retried.conflict)
+      onRefused()
       settle('read')
     } else {
       // Try again leaves the page with the running interview, handing focus to

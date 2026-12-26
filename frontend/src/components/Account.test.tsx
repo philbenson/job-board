@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilterWordsBody } from '../api/filters.ts'
-import type { FailureCode } from '../api/interview.ts'
+import type { FailureCode, InterviewBody } from '../api/interview.ts'
 import type { LeadsBody, ListedLead } from '../api/leads.ts'
 import type { LeadWeightsBody } from '../api/leadWeights.ts'
 import type { Mark } from '../api/marks.ts'
@@ -837,6 +837,139 @@ describe('Account', () => {
 
       expect(key.getByText(CHECKED)).toBeVisible()
       expect(keyReads()).toBe(1)
+    })
+
+    // A run that ended on the page is heard of above. The service can also have
+    // stopped using the key for something this page never saw, as the ratings do.
+    describe('or was refused before it began', () => {
+      const REFUSED = 'This needs a working key saved first'
+      const refused = () => interviewAnswer(409, { detail: REFUSED })
+
+      const ASKS: {
+        name: string
+        interview?: InterviewBody
+        routes?: Record<string, () => Promise<Response>>
+        ask: () => Promise<void>
+      }[] = [
+        {
+          name: 'a question about the leads',
+          routes: {
+            'GET /api/questions/latest': () => questionsAnswer(200, questionsWith()),
+            'POST /api/questions': refused,
+          },
+          ask: async () => {
+            const panel = within(screen.getByRole('region', { name: 'Ask about your leads' }))
+            fireEvent.change(panel.getByRole('textbox'), { target: { value: 'Which first?' } })
+            fireEvent.click(panel.getByRole('button', { name: /^Ask/ }))
+            await act(() => vi.advanceTimersByTimeAsync(0))
+          },
+        },
+        {
+          name: 'a brief',
+          routes: {
+            'GET /api/leads/7/brief': () => briefAnswer(200, briefOfJobWith()),
+            'POST /api/leads/7/brief': refused,
+          },
+          ask: () => writes('Your leads', /^Write a brief about/),
+        },
+        {
+          name: 'a tailored resume',
+          routes: {
+            'GET /api/leads/7/resume': () => resumeAnswer(200, resumeOfJobWith()),
+            'POST /api/leads/7/resume': refused,
+          },
+          ask: () => writes('Your leads', /^Tailor my resume for/),
+        },
+        {
+          name: 'a brief about a job applied to',
+          routes: {
+            'GET /api/leads/7/brief': () => briefAnswer(200, briefOfJobWith()),
+            'POST /api/leads/7/brief': refused,
+          },
+          ask: () => writes('Jobs you applied to', /^Write a brief about/),
+        },
+        {
+          name: 'the start of the interview',
+          interview: interviewWith(),
+          ask: () => presses('Interview', 'Start the interview'),
+        },
+        {
+          name: 'an answer in the interview',
+          interview: interviewWith({
+            status: 'waiting',
+            question: 'What do you do?',
+            step: '1',
+            entries: [{ kind: 'interviewer', text: 'What do you do?' }],
+          }),
+          ask: async () => {
+            const panel = within(screen.getByRole('region', { name: 'Interview' }))
+            fireEvent.change(panel.getByRole('textbox'), { target: { value: 'I dredge.' } })
+            await presses('Interview', /^Send/)
+          },
+        },
+        {
+          name: 'another try at a turn of the interview',
+          interview: interviewWith({ status: 'failed', failure: 'rate-limited' }),
+          ask: () => presses('Interview', 'Try again'),
+        },
+      ]
+
+      async function presses(region: string, name: string | RegExp): Promise<void> {
+        const panel = within(screen.getByRole('region', { name: region }))
+        fireEvent.click(panel.getByRole('button', { name }))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+      }
+
+      async function writes(region: string, name: RegExp): Promise<void> {
+        await presses(region, name)
+        await presses(region, /^Write it now/)
+      }
+
+      it.each(ASKS)('says that the key stopped working once $name was refused for it', async (one) => {
+        let keyReads = 0
+        const others: Record<string, () => Promise<Response>> = {
+          'GET /api/model-key': () => {
+            keyReads += 1
+            return json(200, keyReads === 1 ? KEY : keyMarked('no-credit'))
+          },
+          'GET /api/usage': () => json(200, NOTHING_USED),
+          'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+          'GET /api/marks?kind=applied&offset=0': () =>
+            marksAnswer(200, { marks: [markWith()], total: 1 }),
+          ...one.routes,
+        }
+        const fetchMock = stubInterviewService(
+          {
+            read: () => interviewAnswer(200, one.interview ?? interviewWith()),
+            start: refused,
+            answer: refused,
+            retry: refused,
+          },
+          (url, init) => {
+            if (url === MODEL_PROVIDERS_URL) {
+              return providersAnswer()
+            }
+            const reply = others[`${init?.method ?? 'GET'} ${url}`]
+            return reply === undefined ? new Promise<Response>(() => {}) : reply()
+          },
+        )
+        vi.useFakeTimers()
+        clerk.signedIn = true
+        clerk.getToken.mockResolvedValue('header.payload.signature')
+        render(<Account />)
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        const key = within(screen.getByRole('region', { name: 'Model key' }))
+        expect(key.getByText(CHECKED)).toBeVisible()
+
+        await one.ask()
+
+        expect(screen.getByText(REFUSED)).toBeVisible()
+        expect(key.getByText(STOPPED)).toBeVisible()
+        expect(key.queryByText(CHECKED)).toBeNull()
+        expect(keyReads).toBe(2)
+        // Nothing was asked of a model, so nothing more was used.
+        expect(fetchMock.mock.calls.filter(([url]) => url === '/api/usage')).toHaveLength(1)
+      })
     })
 
     it('says that the key is fine, and tells the interview nothing, when the service left it so', async () => {

@@ -86,7 +86,8 @@ function leadId({ lead }: Mark): number {
  * read again. A job they applied to also has its updates, which are added,
  * corrected and removed here, with `onAsk` a button to ask about it, and the
  * brief and the tailored resume written for it, if they are. `onWritingEnded` is
- * called after each of those asked for here is written or was not, with why,
+ * called after each of those asked for here is written or was not, with why, and
+ * `onWritingRefused` after each that the service would not begin;
  * `provider` is whose key is saved, which both name as the one they are asked
  * of, and `typing` holds what the person types over a tailored resume, here or
  * among their leads. Undoing one that has any asks first, with how many would
@@ -115,6 +116,7 @@ export function MarksPanel({
   onOtherKind = () => {},
   onAsk,
   onWritingEnded = () => {},
+  onWritingRefused,
   typing,
 }: {
   kind: MarkKind
@@ -124,6 +126,7 @@ export function MarksPanel({
   onOtherKind?: () => void
   onAsk?: (lead: Lead) => void
   onWritingEnded?: (failure: FailureCode | null) => void
+  onWritingRefused?: () => void
   typing?: Typing
 }) {
   const words = WORDS[kind]
@@ -162,6 +165,7 @@ export function MarksPanel({
     provider,
     onWritingEnded,
     typing,
+    onWritingRefused,
   )
   const [status, setStatus] = useState('')
   const headingId = useId()

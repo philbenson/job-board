@@ -112,7 +112,8 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
  * not as asked, or not the one undone, is shown as the lead's, with a sentence
  * that says it. `onAsk` hears of a lead the person wants to ask about, and
  * `onWritingEnded` of each brief and tailored resume asked for here that is
- * written or was not, with why. `provider` is whose key is saved, which both name
+ * written or was not, with why, and `onWritingRefused` of each that the service
+ * would not begin. `provider` is whose key is saved, which both name
  * as the one they are asked of. `typing` holds what the person types over a
  * tailored resume, for the list of jobs applied for to have it too once the lead
  * goes there.
@@ -141,6 +142,7 @@ export function LeadsPanel({
   onMarked = () => {},
   onAsk,
   onWritingEnded = () => {},
+  onWritingRefused,
   typing,
 }: {
   changes?: number
@@ -148,6 +150,7 @@ export function LeadsPanel({
   onMarked?: () => void
   onAsk?: (lead: ListedLead) => void
   onWritingEnded?: (failure: FailureCode | null) => void
+  onWritingRefused?: () => void
   typing?: Typing
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -192,6 +195,7 @@ export function LeadsPanel({
     provider,
     onWritingEnded,
     typing,
+    onWritingRefused,
   )
   const headingId = useId()
 

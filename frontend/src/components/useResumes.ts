@@ -76,8 +76,9 @@ export function useResumes(
   provider: ModelProvider | null,
   onEnded: (failure: FailureCode | null) => void,
   typing?: Typing,
+  onRefused?: () => void,
 ): Resumes {
-  const resumes = useWritings(RESUME, listed, provider, onEnded)
+  const resumes = useWritings(RESUME, listed, provider, onEnded, onRefused)
   const own = useTyping()
 
   function save(id: number, shown: WrittenResume, text: string | null): Promise<boolean> {

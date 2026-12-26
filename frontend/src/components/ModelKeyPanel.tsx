@@ -71,9 +71,10 @@ type PanelRead = {
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
- * `failures` counts the runs on the page that ended because of the key: in a
- * failure the service can keep on it, or with the key refused, replaced or
- * removed elsewhere meanwhile. The key is read again at each new count, and each
+ * `failures` counts the runs on the page that ended because of the key, in a
+ * failure the service can keep on it or with the key refused, replaced or
+ * removed elsewhere meanwhile, and those refused before they began, as they are
+ * without a working key. The key is read again at each new count, and each
  * time the page comes back into view, since it may have been saved, replaced or
  * removed in another window. Nothing is said while it is read or if that fails.
  * What it finds changes only what is said of the key: a form in use, a key being

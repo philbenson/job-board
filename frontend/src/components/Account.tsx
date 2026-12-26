@@ -122,8 +122,9 @@ function SignedIn() {
  * the profile reads itself again for each, so they show beside the
  * conversation; the interviewer's turns, the questions about the leads, and the
  * briefs and resumes written for them, as they end, for what they came to on the
- * person's key to show, and those of them that ended because of the key, for the
- * key's panel to read it again and say how it stands; and the saves of the
+ * person's key to show, and those of them that ended because of the key or were
+ * refused before they began, for the key's panel to read it again and say how it
+ * stands; and the saves of the
  * weights, for the leads to show in their new order. It counts the marks made
  * among the leads apart from those undone in the lists of marked jobs, so each
  * has the other read again and not itself, and either has the jobs added by
@@ -163,6 +164,11 @@ function Panels({
     if (isKeyFailure(failure) || failure === 'key-gone') {
       setKeyFailures((count) => count + 1)
     }
+  }, [])
+  // Only a sentence comes with a refusal, and one of the reasons is a key that the
+  // service stopped using for something the page never saw, as the ratings.
+  const askRefused = useCallback(() => {
+    setKeyFailures((count) => count + 1)
   }, [])
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
@@ -214,6 +220,7 @@ function Panels({
             provider={provider}
             onSaved={saved}
             onTurnEnded={runEnded}
+            onRefused={askRefused}
           />
         </PanelBoundary>
         <PanelBoundary heading="Your profile">
@@ -230,6 +237,7 @@ function Panels({
           onMarked={marked}
           onAsk={askAbout}
           onWritingEnded={runEnded}
+          onWritingRefused={askRefused}
           typing={typing}
         />
       </PanelBoundary>
@@ -240,6 +248,7 @@ function Panels({
           provider={provider}
           onForget={forget}
           onEnded={runEnded}
+          onRefused={askRefused}
         />
       </PanelBoundary>
       <PanelBoundary heading="Jobs you applied to">
@@ -251,6 +260,7 @@ function Panels({
           onOtherKind={marked}
           onAsk={askAbout}
           onWritingEnded={runEnded}
+          onWritingRefused={askRefused}
           typing={typing}
         />
       </PanelBoundary>
