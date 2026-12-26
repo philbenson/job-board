@@ -12,6 +12,7 @@ import type { Lead } from '../api/leads.ts'
 import { isKeyFailure } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { AccountPanel } from './AccountPanel.tsx'
+import { PanelBoundary } from './Boundary.tsx'
 import { DataDeleted } from './DataDeleted.tsx'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
@@ -39,7 +40,7 @@ export function Account() {
         <p>Loading sign-in…</p>
       </ClerkLoading>
       <ClerkFailed>
-        <p>Sign-in could not load</p>
+        <p>Sign-in could not load. Reload the page to try again.</p>
       </ClerkFailed>
       <Show when="signed-out">
         <SignInButton mode="modal">
@@ -89,66 +90,66 @@ function SignedIn() {
           }}
         />
       ) : (
-        <DeleteMyDataPanel
-          provider={provider}
-          onBegin={() => {
-            setStage('deleting')
-          }}
-          onKeep={() => {
-            setStage('here')
-          }}
-          onDeleted={() => {
-            setStage('deleted')
-          }}
-        />
+        <PanelBoundary heading="Delete my data">
+          <DeleteMyDataPanel
+            provider={provider}
+            onBegin={() => {
+              setStage('deleting')
+            }}
+            onKeep={() => {
+              setStage('here')
+            }}
+            onDeleted={() => {
+              setStage('deleted')
+            }}
+          />
+        </PanelBoundary>
       )}
     </>
   )
 }
 
 /**
- * What the backend made of the sign-in, in a line `statusLine` points at, then
- * the person's model key, what it was used for, their resume, the interview
- * beside their profile, the weights their leads are ranked by, the leads, the
- * box to ask about them, the jobs they applied to and passed on, the jobs they
- * added by link, and what their filters dropped.
+ * What the backend made of the sign-in, then the person's model key, what it was
+ * used for, their resume, the interview beside their profile, the weights their
+ * leads are ranked by, the leads, the box to ask about them, the jobs they
+ * applied to and passed on, the jobs they added by link, and what their filters
+ * dropped.
  *
- * The page counts the changes the key and resume panels report, and the
- * interview reads itself again for each, so what it says is missing stays
- * current without a reload. It counts the interviewer's saves the same way, and
- * the profile reads itself again for each, so they show beside the
- * conversation; the interviewer's turns, the questions about the leads, and the
- * briefs and resumes written for them, as they end, for what they came to on the
- * person's key to show, and those of them that ended because of the key, for the
- * key's panel to read it again and say how it stands; and the saves of the
- * weights, for the leads to show in their new order. It counts the marks made
- * among the leads apart from those undone in the lists of marked jobs, so each
- * has the other read again and not itself, and either has the jobs added by
- * link say how they are marked. It holds the job the person wants to ask about,
- * which a lead or a job applied to sets, and which stays until they take it off
- * or its question is answered. It holds what they type over a tailored resume, so
- * that a lead they mark as applied to has it in the list it goes to.
- * `onProvider` hears from the key's panel whose key is saved, which every panel
- * that says what is sent, or why a run failed, is given to name.
+ * A panel that changes what another shows reports it here. The page counts those
+ * reports, and the other panel reads itself again for each new count, so what it
+ * says stays current without a reload.
+ *
+ * Each panel is in a boundary of its own, so that a fault in one leaves the
+ * others.
  */
 function Panels({
   statusLine,
   provider,
   onProvider,
 }: {
+  /** Points at the line that says what the backend made of the sign-in. */
   statusLine: Ref<HTMLParagraphElement>
+  /** Whose key is saved, for each panel that says what is sent, or why a run failed, to name. */
   provider: ModelProvider | null
+  /** Hears whose key is saved, from the key's panel. */
   onProvider: (provider: ModelProvider | null) => void
 }) {
+  // Changes to the key and the resume, for the interview to say what it still needs.
   const [changes, setChanges] = useState(0)
   const changed = useCallback(() => {
     setChanges((count) => count + 1)
   }, [])
+  // Sections the interviewer saved, for the profile to show beside the conversation.
   const [saves, setSaves] = useState(0)
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
   }, [])
+  // The interviewer's turns, the questions, the briefs and the tailored resumes
+  // that ended, for what they came to on the person's key to show.
   const [runs, setRuns] = useState(0)
+  // Those that ended because of the key, or were refused before they began, for
+  // the key's panel to say how the key stands.
   const [keyFailures, setKeyFailures] = useState(0)
   const runEnded = useCallback((failure: FailureCode | null) => {
     setRuns((count) => count + 1)
@@ -158,11 +159,20 @@ function Panels({
       setKeyFailures((count) => count + 1)
     }
   }, [])
+  // Only a sentence comes with a refusal, and one of the reasons is a key that the
+  // service stopped using for something the page never saw, as the ratings.
+  const askRefused = useCallback(() => {
+    setKeyFailures((count) => count + 1)
+  }, [])
+  // Saves of the weights, for the leads to show in their new order.
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
     setWeightSaves((count) => count + 1)
   }, [])
 
+  // Marks made among the leads are counted apart from those undone in the lists of
+  // marked jobs, so each has the other read again and not itself. Either has the
+  // jobs added by link say how they are marked.
   const [marksMade, setMarksMade] = useState(0)
   const marked = useCallback(() => {
     setMarksMade((count) => count + 1)
@@ -173,6 +183,8 @@ function Panels({
   }, [])
 
   const questionBox = useRef<HTMLTextAreaElement>(null)
+  // The job to ask about, which a lead or a job applied to sets. It stays until the
+  // person takes it off or its question is answered.
   const [about, setAbout] = useState<Lead | null>(null)
   const askAbout = useCallback((lead: Lead) => {
     // The job is above the box by the time a screen reader reads the box.
@@ -184,58 +196,90 @@ function Panels({
   const forget = useCallback((lead: Lead) => {
     setAbout((now) => (now === lead ? null : now))
   }, [])
+  // Held here so that what is typed over a lead's tailored resume is still there
+  // once the lead is marked as applied to and goes to the other list.
   const typing = useTyping()
 
   return (
     <>
-      <AccountPanel ref={statusLine} />
-      <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
-      <UsagePanel changes={runs} />
-      <ResumePanel onChange={changed} />
+      <PanelBoundary>
+        <AccountPanel ref={statusLine} />
+      </PanelBoundary>
+      <PanelBoundary heading="Model key">
+        <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
+      </PanelBoundary>
+      <PanelBoundary heading="What your key was used for">
+        <UsagePanel changes={runs} />
+      </PanelBoundary>
+      <PanelBoundary heading="Resume">
+        <ResumePanel onChange={changed} />
+      </PanelBoundary>
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <InterviewPanel
-          changes={changes}
-          provider={provider}
-          onSaved={saved}
-          onTurnEnded={runEnded}
-        />
-        <ProfilePanel saves={saves} />
+        <PanelBoundary heading="Interview">
+          <InterviewPanel
+            changes={changes}
+            provider={provider}
+            onSaved={saved}
+            onTurnEnded={runEnded}
+            onRefused={askRefused}
+          />
+        </PanelBoundary>
+        <PanelBoundary heading="Your profile">
+          <ProfilePanel saves={saves} />
+        </PanelBoundary>
       </div>
-      <LeadWeightsPanel onSaved={weightsSaved} />
-      <LeadsPanel
-        changes={weightSaves + marksUndone}
-        provider={provider}
-        onMarked={marked}
-        onAsk={askAbout}
-        onWritingEnded={runEnded}
-        typing={typing}
-      />
-      <QuestionPanel
-        box={questionBox}
-        about={about}
-        provider={provider}
-        onForget={forget}
-        onEnded={runEnded}
-      />
-      <MarksPanel
-        kind="applied"
-        changes={marksMade}
-        provider={provider}
-        onUndone={undone}
-        onOtherKind={marked}
-        onAsk={askAbout}
-        onWritingEnded={runEnded}
-        typing={typing}
-      />
-      <MarksPanel
-        kind="passed"
-        changes={marksMade}
-        onUndone={undone}
-        onOtherKind={marked}
-      />
-      <LinksPanel changes={marksMade + marksUndone} />
-      <FilteredOutPanel />
+      <PanelBoundary heading="How your leads are ranked">
+        <LeadWeightsPanel onSaved={weightsSaved} />
+      </PanelBoundary>
+      <PanelBoundary heading="Your leads">
+        <LeadsPanel
+          changes={weightSaves + marksUndone}
+          provider={provider}
+          onMarked={marked}
+          onAsk={askAbout}
+          onWritingEnded={runEnded}
+          onWritingRefused={askRefused}
+          typing={typing}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Ask about your leads">
+        <QuestionPanel
+          box={questionBox}
+          about={about}
+          provider={provider}
+          onForget={forget}
+          onEnded={runEnded}
+          onRefused={askRefused}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Jobs you applied to">
+        <MarksPanel
+          kind="applied"
+          changes={marksMade}
+          provider={provider}
+          onUndone={undone}
+          onOtherKind={marked}
+          onAsk={askAbout}
+          onWritingEnded={runEnded}
+          onWritingRefused={askRefused}
+          typing={typing}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Jobs you passed on">
+        <MarksPanel
+          kind="passed"
+          changes={marksMade}
+          onUndone={undone}
+          onOtherKind={marked}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Add a job by its link">
+        <LinksPanel changes={marksMade + marksUndone} />
+      </PanelBoundary>
+      <PanelBoundary heading="Filtered out">
+        <FilteredOutPanel />
+      </PanelBoundary>
     </>
   )
 }

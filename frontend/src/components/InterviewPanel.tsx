@@ -20,7 +20,7 @@ import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
-const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your interview.'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const REPLIED = 'The interviewer replied.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
@@ -80,24 +80,17 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * The onboarding interview: before a start, what it does and what it still
  * needs; once started, the conversation so far, the box to answer the
  * question it waits on, how many model calls it has used, and how it ended.
- * Reads the interview on mount, and again as `usePoll` does while a turn runs.
- * Every conflict and every "no interview"
- * reads it again, the backend's sentence staying in the alert line; after a
- * refused answer or a request that was never sent it is read only if a change
- * came while the request was out. A request that had no answer may have been
- * taken, so the panel reads the interview before it says anything of it, and
- * goes on as for an answer where it was. An answer was taken only if the
- * conversation holds it: the question may have been answered from another page,
- * and a turn that runs may be that one's. `changes` counts the page's changes to the key
- * and the resume: each new count reads the interview once more, unless a
- * turn's poll is reading it already; one that comes while a request is out
- * waits for the request's answer, and reads only if the answer brings no read
- * of its own. `onSaved` hears when a read holds more saved entries than the
- * one before it; the first read does not count, since the profile's own load
- * is current. `onTurnEnded` hears once of each turn the poll watched end,
- * however it ended, with the failure it ended in, or null. `provider` is whose
- * key is saved, or null where none is known: the introduction names it, and
- * `failureSentence` says what a failed turn's sentence may do with it.
+ *
+ * It reads the interview on mount, and again as `usePoll` does while a turn
+ * runs. Where it could not load, Retry reads it again. Every conflict and every
+ * "no interview" reads it again, the backend's sentence staying in the alert
+ * line. After a refused answer or a request that was never sent it is read only
+ * if a change came while the request was out.
+ *
+ * A request that had no answer may have been taken, so the panel reads the
+ * interview before it says anything of it, and goes on as for an answer where it
+ * was. An answer was taken only if the conversation holds it: the question may
+ * have been answered from another page, and a turn that runs may be that one's.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -110,16 +103,37 @@ export function InterviewPanel({
   provider = null,
   onSaved,
   onTurnEnded,
+  onRefused = () => {},
 }: {
+  /**
+   * Counts the page's changes to the key and the resume. Each new count reads the
+   * interview once more, unless a turn's poll is reading it already. One that
+   * comes while a request is out waits for the request's answer, and reads only
+   * if the answer brings no read of its own.
+   */
   changes?: number
+  /**
+   * Whose key is saved, or null where none is known. The introduction names it,
+   * and `failureSentence` says what a failed turn's sentence may do with it.
+   */
   provider?: ModelProvider | null
+  /**
+   * Called when a read holds more saved entries than the one before it. The first
+   * read does not count, since the profile's own load is current.
+   */
   onSaved?: () => void
+  /** Called once for each turn the poll watched end, with why it failed, or null. */
   onTurnEnded?: (failure: FailureCode | null) => void
+  /** Called when the service would not take a start, an answer or a retry as things stand. */
+  onRefused?: () => void
 }) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
   const [busy, setBusy] = useState<Busy | null>(null)
-  // A refusal or failure of the person's last request, until their next one.
+  // Whether the read that Retry asked for is still out.
+  const [retryingRead, setRetryingRead] = useState(false)
+  // A refusal or failure of the person's last request, until their next one, or
+  // until the poll sees a turn end: how that ended is the news then.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
   // The answer the service said it took, shown as said until a read holds it.
@@ -195,6 +209,13 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    // The poll reads only while a turn runs, so this is the read that saw it
+    // end. What was refused while the turn ran is out of date, so it goes before
+    // anything below says what is new.
+    if (polled && !running) {
+      setProblem('')
+      tellTurnEnded.current?.(interview.failure)
+    }
     // The service puts an answer among the entries before it asks the model (_converse
     // in the backend's interview/runs.py), so a running turn shows it too, but not from
     // its first moment. After a failed turn it may show only once that is tried again.
@@ -209,10 +230,6 @@ export function InterviewPanel({
         setProblem(GONE_ON)
       }
     }
-    // The poll reads only while a turn runs, so this is the read that saw it end.
-    if (polled && !running) {
-      tellTurnEnded.current?.(interview.failure)
-    }
     setShown({ kind: 'interview', interview })
     setLostTouch('')
     setReplied(polled && interview.status === 'waiting')
@@ -226,8 +243,8 @@ export function InterviewPanel({
 
   // Reads the interview outside the poll: first on mount, then whenever what
   // is shown is out of date. A read that fails leaves the interview shown, as
-  // the alert line already says why; only a first read failing says it could
-  // not load.
+  // the alert line already says why; only with none shown does it say that the
+  // interview could not load.
   const readAgain = useCallback((): void => {
     readOnce.current?.abort()
     const controller = new AbortController()
@@ -238,8 +255,9 @@ export function InterviewPanel({
       if (read === 'aborted') {
         return
       }
+      setRetryingRead(false)
       if (failed(read)) {
-        setShown((was) => (was.kind === 'loading' ? { kind: 'unreadable', why: read } : was))
+        setShown((was) => (was.kind === 'interview' ? was : { kind: 'unreadable', why: read }))
       } else {
         show(read.interview, false)
       }
@@ -345,6 +363,13 @@ export function InterviewPanel({
     return typeof found === 'object' && 'interview' in found ? 'deleted' : found
   }
 
+  function retryRead(): void {
+    if (!retryingRead) {
+      setRetryingRead(true)
+      readAgain()
+    }
+  }
+
   async function start(): Promise<void> {
     const signal = lifetime.current?.signal
     if (signal === undefined || busy !== null) {
@@ -369,6 +394,7 @@ export function InterviewPanel({
     }
     if ('conflict' in started) {
       setProblem(started.conflict)
+      onRefused()
       settle('read')
       return
     }
@@ -416,6 +442,7 @@ export function InterviewPanel({
     } else if ('conflict' in outcome) {
       // The text stays in the box for the question the read brings.
       setProblem(outcome.conflict)
+      onRefused()
       settle('read')
     } else {
       settle('covered')
@@ -465,6 +492,7 @@ export function InterviewPanel({
       settle('read')
     } else if ('conflict' in retried) {
       setProblem(retried.conflict)
+      onRefused()
       settle('read')
     } else {
       // Try again leaves the page with the running interview, handing focus to
@@ -535,7 +563,7 @@ export function InterviewPanel({
   let statusLine = ''
   if (busy !== null) {
     statusLine = BUSY_LINES[busy]
-  } else if (shown.kind === 'loading') {
+  } else if (shown.kind === 'loading' || retryingRead) {
     statusLine = LOADING
   } else if (status === 'running') {
     statusLine = lostTouch || TAKING_TURN
@@ -544,7 +572,7 @@ export function InterviewPanel({
   }
 
   let alertLine = problem
-  if (alertLine === '' && shown.kind === 'unreadable') {
+  if (alertLine === '' && shown.kind === 'unreadable' && !retryingRead) {
     alertLine = whyNot(shown.why, NOT_LOADED)
   } else if (alertLine === '' && interview?.status === 'failed') {
     // The backend names a failed turn's cause; without one, it is its own.
@@ -608,6 +636,11 @@ export function InterviewPanel({
         />
       )}
       <p role="alert">{alertLine}</p>
+      {shown.kind === 'unreadable' && (
+        <button type="button" aria-disabled={retryingRead} onClick={retryRead}>
+          Retry <span className="visually-hidden">interview</span>
+        </button>
+      )}
       {status === 'failed' && (
         <button
           type="button"
