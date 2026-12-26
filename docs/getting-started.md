@@ -63,7 +63,7 @@ npm run dev
 | `http://127.0.0.1:8000/health` | `{"status":"ok","database":"ok"}` |
 | `http://127.0.0.1:8000/me` | `{"detail":"sign-in required"}`, with the code 401, since you carry no sign-in |
 
-With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" once you reload it, or leave its tab and come back.
+With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" within about a minute, or sooner if you reload it or leave its tab and come back.
 
 ## Sign in
 

@@ -22,7 +22,10 @@ export type NoModelKeyBody =
 export type ModelKeyRefusedBody =
   ModelKeyRoute['put']['responses'][409 | 422 | 429 | 503]['content']['application/json']
 
-/** A removal the backend refused, since a key was being checked. */
+/**
+ * A removal the backend refused, since a key was being checked or the one saved
+ * is not the one named.
+ */
 export type RemovalRefusedBody =
   ModelKeyRoute['delete']['responses'][409]['content']['application/json']
 
@@ -97,14 +100,19 @@ export function saveModelKey(
   })
 }
 
-/** Removes the signed-in person's key; "removed" also when none was saved. */
+/**
+ * Removes the key the person was shown, and no other: it is named by when it was
+ * checked, and the service refuses when another has been saved since. "removed"
+ * also when none was saved.
+ */
 export function removeModelKey(
   getToken: GetToken,
+  { checked_at }: Pick<SavedModelKeyBody, 'checked_at'>,
   signal: AbortSignal,
 ): Promise<Outcome<'removed' | Refused>> {
   return request<'removed' | Refused>({
     getToken,
-    path: '/model-key',
+    path: `/model-key?${new URLSearchParams({ checked_at })}`,
     method: 'DELETE',
     signal,
     read: (status, body) => {

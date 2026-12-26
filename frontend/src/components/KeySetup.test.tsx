@@ -96,6 +96,7 @@ describe('KeySetup', () => {
 
       expect(screen.getByText(/Treat it like a password/)).toHaveTextContent(`ask ${name}’s`)
       expect(step(5)).toHaveTextContent(`marked ${name} API key`)
+      expect(step(5)).toHaveTextContent('if your browser offers to save it, say no')
     })
 
     it('links to the page a limit is set on, and to the one a key is made on', () => {

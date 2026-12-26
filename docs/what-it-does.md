@@ -12,7 +12,7 @@ The service describes its own routes, with what each takes and answers. A copy y
 
 The web app signs a person in through Clerk. The service checks their sign-in on every request that needs a person, and keeps one row for each person, added at their first request.
 
-The page says whether the service answers, and once signed in, whether it recognised the person.
+The page says whether the service answers, and once signed in, whether it recognised the person. It asks both again as it comes back into view. A check of the sign-in that gets no answer changes nothing said before, and is made again a minute later.
 
 ## The model key
 
@@ -20,6 +20,7 @@ A person chooses whose model does all of their work: Anthropic's, OpenAI's or Go
 
 - The service tries the key with the company before it saves it, and keeps it sealed, so that only the service can open it. From then on it shows only the last four characters.
 - A person has one key. Saving another, of the same company or not, replaces it, and everything they had carries on with the new one.
+- Removing a key takes away only the one the page shows. If another was saved since, as in another tab, the service keeps that one, says so, and the page shows it.
 - The panel says about what each choice costs. For the one chosen it says how to get a key, step by step, and how to limit the spending.
 - When the company refuses a key later, or its account runs out of credit, nothing more is asked of a model on it, and the panel says why until a key is saved again.
 - A spending limit does not end the use of a key, since it lifts by itself. When one stops the scoring, the panel says so, with when it was, and the scoring tries again on its own. It says the same of a Google key that may be refused for want of billing.

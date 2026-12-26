@@ -48,10 +48,10 @@ const NOT_KNOWN =
  *
  * It reads the last question on mount, and again as `usePoll` does while one is
  * being answered; `onEnded` hears once of each that ended while it was on the
- * page, however it ended, with the failure it ended in, or null. A question
- * refused reads it again, since another tab can have asked one. So does one
- * whose reply was lost, before anything is said of it: asked twice, it is paid
- * for twice.
+ * page, however it ended, with the failure it ended in, or null, and `onRefused`
+ * of each the service would not take. A question refused reads it again, since
+ * another tab can have asked one. So does one whose reply was lost, before
+ * anything is said of it: asked twice, it is paid for twice.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. The box and its
@@ -64,12 +64,14 @@ export function QuestionPanel({
   provider = null,
   onForget,
   onEnded,
+  onRefused = () => {},
 }: {
   box: RefObject<HTMLTextAreaElement | null>
   provider?: ModelProvider | null
   about: Lead | null
   onForget: (lead: Lead) => void
   onEnded: (failure: FailureCode | null) => void
+  onRefused?: () => void
 }) {
   const { getToken } = useAuth()
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
@@ -186,6 +188,7 @@ export function QuestionPanel({
     if (failed(now)) {
       if (typeof now === 'object') {
         readAgain()
+        onRefused()
       } else {
         setFirst('over')
       }

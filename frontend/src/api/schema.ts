@@ -3674,7 +3674,10 @@ export interface operations {
     };
     remove_model_key_model_key_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description When the key the person was shown was checked, as the key says it. One saved since is then left as it is. Without it, whichever key is there is removed. */
+                checked_at?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3697,13 +3700,22 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description A key of this person's is being checked */
+            /** @description A key of this person's is being checked, or the key saved is not the one named */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
