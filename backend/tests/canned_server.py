@@ -57,7 +57,10 @@ def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedS
     """Serve ``replies`` in turn.
 
     With ``keeps_open`` each connection is left open for another request, as a
-    provider leaves it, unless the request asks for it to be closed.
+    provider leaves it, unless the request asks for it to be closed. LangChain keeps
+    Anthropic's connections for the whole process, past the event loop of the test
+    that opened them, so a test of Anthropic's model keeps one open only when its
+    requests ask for the close.
     """
     canned = CannedServer(url="", replies=list(replies))
 
