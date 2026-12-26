@@ -76,7 +76,7 @@ from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey
 from job_board.on_request.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
-from job_board.profiles import save_section
+from job_board.profiles import Profile, save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 from job_board.providers.history import written_by
@@ -615,6 +615,7 @@ def test_the_tools_are_one_save_per_section_and_the_finish_and_none_takes_a_pers
         FINISH,
     ]
     assert [tool.section for tool in SECTION_TOOLS] == list(get_args(SectionName))
+    assert set(get_args(SectionName)) == set(Profile.model_fields)
     names = property_names([tool["input_schema"] for tool in TOOLS])
     assert "titles" in names and "days_a_week" in names  # the walk reaches nested fields
     assert [name for name in names if "person" in name or name.endswith("_id")] == []

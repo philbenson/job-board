@@ -6,7 +6,7 @@ A path begins at `backend/src/job_board/`, or at `backend/` when it begins with 
 
 Before your first commit, turn on [the git hooks](../tools/README.md#the-git-hooks), once in each clone: `sh tools/install-hooks.sh`. They refuse a commit that holds a private name, a personal email address or a phone number, and a push of commits made under such an address. Without them, the check runs only on GitHub, when the commit is already public.
 
-You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
+You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a section of the profile](#adding-a-section-of-the-profile) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
 
 ## Before you change a package
 
@@ -94,6 +94,29 @@ A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the pers
 6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
 
 Work under way when a person goes ends quietly. The interview's run ends as one that lost its claim, and a scoring batch as `person gone`, which is no failure.
+
+## Adding a section of the profile
+
+1. **Its body** in `profile_sections.py`, with its limits. The interviewer's model reads the descriptions of its fields too.
+2. **Its field and its route** in `profiles.py`. The field is null until the section is saved, and the table needs no migration.
+3. **The interviewer's tool that saves it**, in `SectionName` and `SECTION_TOOLS` in `interview/tools.py`.
+4. **Its lines** in `scoring/profile_text.py`. A rating reads that text alone.
+5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `usage/estimates.py`.
+6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/sectionHeadings.ts`, and its part in `ProfilePanel.tsx`.
+7. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
+
+A test or the type check fails while any of those is missing. Nothing notices these:
+
+| Where | What |
+| --- | --- |
+| `INSTRUCTIONS` in `interview/prompt.py` | the number of sections, and the list of what each holds |
+| `INTERVIEW_MODEL_CALLS` in `interview/graph.py` | the number of requests an interview may make, which rests on the number of sections |
+| `scoring/prompt.py` | what a rating should make of the section |
+| the description of `read_profile` in `questions/tools.py` | the list of what the profile holds |
+| `skill_lines` in `briefs/copied_words.py`, with `briefs/prompt.py` | whether a brief's fits may rest on it. It stays out until both name it |
+| `FREE_TEXT` in `evaluation/profile_fields.py` | its fields that hold a sentence of the person's own. Any other field is marked by its exact words |
+| `evaluation/people/` | an answer that gives the section, for an interview to be measured on it |
+| [what the job board does](what-it-does.md) and [the web app's page](../frontend/README.md) | the number of sections, and what each holds |
 
 ## Adding a source of postings
 
