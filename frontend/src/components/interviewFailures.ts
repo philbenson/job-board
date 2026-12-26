@@ -52,7 +52,8 @@ const SENTENCES: Record<FailureCode, string> = {
   'server-error': 'The model’s provider had a problem on its side.',
   refused: 'The model’s provider refused the request.',
   'cut-off': 'The reply came unfinished.',
-  'empty-reply': 'The model’s provider sent an empty reply.',
+  // Said too of a whole reply in which nothing could be read or kept, which the person paid for.
+  'empty-reply': 'The model’s reply held nothing that could be used.',
   declined: 'The model declined to reply.',
   'not-sealed-here': 'Your key was saved under another setup of this service. Save it again above.',
   unopenable: 'Your saved key could not be opened. Save it again above.',
