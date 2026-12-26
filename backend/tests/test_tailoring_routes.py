@@ -21,7 +21,6 @@ from sqlalchemy import text
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
-from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
 from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
@@ -35,6 +34,7 @@ from job_board.tailoring.routes import (
     REFUSALS,
     tailoring_model_factory,
 )
+from job_board.told_apart import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
     "resume": None,

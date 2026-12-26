@@ -1204,6 +1204,14 @@ export interface components {
              */
             rank: number;
         };
+        /** LeadNotThere */
+        LeadNotThere: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "no such lead";
+        };
         /** LeadPart */
         LeadPart: {
             lead: components["schemas"]["NamedLead"];
@@ -1370,6 +1378,14 @@ export interface components {
             state: "waiting" | "open" | "closed" | "not_listed" | "not_reached";
             posting: components["schemas"]["LinkedPosting"] | null;
         };
+        /** LinkNotThere */
+        LinkNotThere: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "no such link";
+        };
         /** LinkRefused */
         LinkRefused: {
             /** Detail */
@@ -1535,6 +1551,19 @@ export interface components {
              * @description What has happened since they applied, latest first; none for a pass.
              */
             updates: components["schemas"]["Update"][];
+        };
+        /** MarkNotThere */
+        MarkNotThere: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "no such mark";
+        };
+        /** MarkOrUpdateNotThere */
+        MarkOrUpdateNotThere: {
+            /** Detail */
+            detail: "no such mark" | "no such update";
         };
         /** MarkRefused */
         MarkRefused: {
@@ -1870,6 +1899,14 @@ export interface components {
             next_at: string | null;
             /** @description The last one written, until the next is. */
             resume: components["schemas"]["WrittenResume"] | null;
+        };
+        /** ResumeReadingBusy */
+        ResumeReadingBusy: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "Resume reading is busy; try again in a minute";
         };
         /**
          * ResumeText
@@ -2370,7 +2407,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -2419,7 +2456,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The person's data was deleted while this was on its way, or a brief needs a working key and a resume whose text the person checked, or their last brief is still being written */
@@ -3227,7 +3264,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LinkNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -3321,7 +3358,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The job is marked as the other kind */
@@ -3382,7 +3419,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["MarkNotThere"];
                 };
             };
             /** @description More updates would go with the mark than the person was told of, or it is not the mark named */
@@ -3444,7 +3481,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["MarkNotThere"];
                 };
             };
             /** @description The application holds all the updates it can */
@@ -3507,7 +3544,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["MarkOrUpdateNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -3555,7 +3592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["MarkOrUpdateNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -4278,7 +4315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The person's data was deleted while this was on its way, or a question needs a working key, or their last question is still being answered */
@@ -4459,7 +4496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["ResumeReadingBusy"];
                 };
             };
         };
@@ -4624,7 +4661,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -4680,7 +4717,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The person's data was deleted while this was on its way */
@@ -4776,7 +4813,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -4829,7 +4866,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The person's data was deleted while this was on its way, or a tailored resume needs a working key and a resume whose text the person checked, or their last one is still being written, or the one that stands holds changes of theirs that the page did not name */

@@ -11,13 +11,12 @@ from typing import Any
 
 from fastapi import HTTPException, status
 
-from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
-from job_board.people import Refused
+from job_board.told_apart import NO_SUCH_LEAD, LeadNotThere
 from job_board.waits import in_words
 
 NOT_A_LEAD: dict[int | str, dict[str, Any]] = {
-    404: {"model": Refused, "description": "No such lead"}
+    404: {"model": LeadNotThere, "description": "No such lead"}
 }
 
 

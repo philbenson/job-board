@@ -40,11 +40,15 @@ export function isStage(value: unknown): value is Stage {
   return typeof value === 'string' && Object.hasOwn(STAGE_NAMES, value)
 }
 
+type NotThereBody =
+  paths['/marks/{posting_id}/updates/{update_id}']['delete']['responses'][404]['content']['application/json']
+
 const NO_SUCH_UPDATE = 'no such update'
 
 // What the backend says of what is not there, and not of a route that is not,
-// and what the page says of it.
-const NOT_THERE: Record<string, string> = {
+// and what the page says of it. Keyed by the backend's own sentences, so another
+// wording of one fails the type check here.
+const NOT_THERE: Record<NotThereBody['detail'], string> = {
   'no such mark': 'This job is no longer marked as one you applied to.',
   [NO_SUCH_UPDATE]: 'This update is no longer there. It was removed somewhere else.',
 }
@@ -102,9 +106,12 @@ export function changeUpdates(
 
 /** The refusal of a 404 about an application or an update, or null for any other answer. */
 function notThere(status: number, body: unknown): Refused | null {
-  const detail = fieldsOf<{ detail: string }>(body)?.detail
-  const says = status === 404 && typeof detail === 'string' ? NOT_THERE[detail] : undefined
-  return says === undefined ? null : { refused: says }
+  const detail = fieldsOf<NotThereBody>(body)?.detail
+  return status === 404 && isNotThere(detail) ? { refused: NOT_THERE[detail] } : null
+}
+
+function isNotThere(detail: unknown): detail is NotThereBody['detail'] {
+  return typeof detail === 'string' && Object.hasOwn(NOT_THERE, detail)
 }
 
 /** An application's updates once a change is made, in the order the service lists them. */

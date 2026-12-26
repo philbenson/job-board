@@ -35,8 +35,7 @@ from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.resumes.text_reading import ReadingBusy, ResumeTextReader
 from job_board.resumes.text_rules import MAX_RESUME_PAGES, Reading
 from job_board.resumes.upload import LONGEST_ARRIVAL_SECONDS, MAX_RESUME_BYTES, read_pdf
-
-READING_BUSY = "Resume reading is busy; try again in a minute"
+from job_board.told_apart import READING_BUSY, ResumeReadingBusy
 
 router = APIRouter()
 
@@ -73,7 +72,7 @@ async def read_resume(
         411: {"model": Refused, "description": "No declared length"},
         413: {"model": Refused, "description": "Over 5 MB, or longer than declared"},
         415: {"model": Refused, "description": "Not sent as a PDF, or not a PDF"},
-        503: {"model": Refused, "description": "Reading resumes is busy"},
+        503: {"model": ResumeReadingBusy, "description": "Reading resumes is busy"},
     },
     # The body is read by the route itself, so it is described here.
     openapi_extra={

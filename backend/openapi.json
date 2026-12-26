@@ -54,7 +54,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -139,7 +139,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -1082,7 +1082,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LinkNotThere"
                 }
               }
             }
@@ -1245,7 +1245,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -1345,7 +1345,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkNotThere"
                 }
               }
             }
@@ -1440,7 +1440,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkNotThere"
                 }
               }
             }
@@ -1538,7 +1538,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkOrUpdateNotThere"
                 }
               }
             }
@@ -1607,7 +1607,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkOrUpdateNotThere"
                 }
               }
             }
@@ -2499,7 +2499,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -2712,7 +2712,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/ResumeReadingBusy"
                 }
               }
             }
@@ -2914,7 +2914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -2984,7 +2984,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -3126,7 +3126,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -3211,7 +3211,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -4358,6 +4358,20 @@
         "title": "Lead",
         "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
       },
+      "LeadNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such lead",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "LeadNotThere"
+      },
       "LeadPart": {
         "properties": {
           "lead": {
@@ -4664,6 +4678,20 @@
         ],
         "title": "Link",
         "description": "One link: the posting it names, when it was pasted, and how it stands."
+      },
+      "LinkNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such link",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "LinkNotThere"
       },
       "LinkRefused": {
         "properties": {
@@ -5114,6 +5142,42 @@
         ],
         "title": "Mark",
         "description": "One job the person marked, with its lead as it stood then."
+      },
+      "MarkNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such mark",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "MarkNotThere"
+      },
+      "MarkOrUpdateNotThere": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "no such mark"
+              },
+              {
+                "type": "string",
+                "const": "no such update"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "MarkOrUpdateNotThere"
       },
       "MarkRefused": {
         "properties": {
@@ -5975,6 +6039,20 @@
         ],
         "title": "ResumeOfJob",
         "description": "What the person has of a resume cut for one job, and how many more they may ask for."
+      },
+      "ResumeReadingBusy": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "Resume reading is busy; try again in a minute",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ResumeReadingBusy"
       },
       "ResumeText": {
         "properties": {

@@ -562,6 +562,7 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
     }
     for status in ("400", "408", "409", "411", "413", "415", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
-        assert refusal == {"$ref": "#/components/schemas/Refused"}
+        body = "ResumeReadingBusy" if status == "503" else "Refused"
+        assert refusal == {"$ref": f"#/components/schemas/{body}"}
     assert schemas["Resume"]["required"] == ["resume"]
     assert schemas["SavedResume"]["required"] == ["size_bytes", "uploaded_at"]

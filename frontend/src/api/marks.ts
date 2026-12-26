@@ -42,8 +42,12 @@ export type MarkUndone =
   | (Refused & { updates: number })
   | (Refused & { newer: MarkKind })
 
+type NoSuchMarkBody =
+  paths['/marks/{posting_id}']['delete']['responses'][404]['content']['application/json']
+
 // What the backend says of a mark that is not there, and not of a route that is not.
-const NO_SUCH_MARK = 'no such mark'
+// Its type is the backend's own sentence, so another wording fails the type check here.
+const NO_SUCH_MARK: NoSuchMarkBody['detail'] = 'no such mark'
 
 // Keyed by the body's own names, so one the backend adds or renames fails the
 // type check here until it is listed; one check per field, the same way.
@@ -133,7 +137,7 @@ export function undoMark(
         return undoRefusal(body)
       }
       const gone =
-        status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_MARK
+        status === 404 && fieldsOf<NoSuchMarkBody>(body)?.detail === NO_SUCH_MARK
       return status === 204 || gone ? 'undone' : null
     },
   })

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.late_writes import DATA_DELETED
-from job_board.marks.routes import NO_SUCH_LEAD, PostingId
+from job_board.marks.routes import PostingId
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.on_request.checked_resume import NoCheckedResume
@@ -41,6 +41,7 @@ from job_board.tailoring.asking import (
 from job_board.tailoring.editing import NextUnderWay, NotAsShown, save_edit, throw_resume_away
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.runs import write_resume
+from job_board.told_apart import NO_SUCH_LEAD
 
 NO_CHECKED_RESUME = (
     "A tailored resume is written from your own: save one and check the text read from it first"

@@ -41,8 +41,11 @@ export const LONGEST_ARRIVAL_MS = LONGEST_ARRIVAL_SECONDS * 1000
 // resumes/text_reading.py). That is 99, and a few are left for the rest of the request.
 const UPLOAD_LIMIT_MS = LONGEST_ARRIVAL_MS + 36_000
 
-// The backend's sentence for the one 503 of its own that an upload can get.
-const READING_BUSY_DETAIL = 'Resume reading is busy; try again in a minute'
+type ReadingBusyBody = UploadOperation['responses'][503]['content']['application/json']
+
+// The backend's sentence for the one 503 of its own that an upload can get. Its type
+// is that sentence, so another wording fails the type check here.
+const READING_BUSY_DETAIL: ReadingBusyBody['detail'] = 'Resume reading is busy; try again in a minute'
 
 /** Reads the signed-in person's resume, null before the first upload. */
 export function fetchResume(
@@ -92,7 +95,7 @@ export function uploadResume(
         case 409:
           return refusalIn(status, body)
         case 503:
-          return fieldsOf<UploadRefusalBody>(body)?.detail === READING_BUSY_DETAIL ? 'busy' : null
+          return fieldsOf<ReadingBusyBody>(body)?.detail === READING_BUSY_DETAIL ? 'busy' : null
         default:
           return null
       }

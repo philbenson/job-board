@@ -182,3 +182,11 @@ The web app says many of the service's limits before it sends anything, such as 
 These lengths have names of their own, `x-longest-taken` and `x-most-taken`. A `maxLength` would be false: the service trims and composes a text, and drops a list's repeats, before it counts. `maxItems` is the most items that may be sent, which is more.
 
 Nothing notices a copy written anywhere else, or inside a sentence.
+
+## Adding a refusal the web app tells apart
+
+The web app shows most refusals as the service words them. A few it tells from the others of their status by the sentence: a mark that was already gone counts as taken back, where another 404 is a failure.
+
+1. **The sentence** goes in `told_apart.py`, once as a type and once as the constant the route raises, with a body that has it. The backend's type check compares the two.
+2. **Each route that raises it** declares that body in its `responses`, and not `Refused`. Nothing notices a route that declares one and raises another.
+3. **The web app's copy** has the type of that body's `detail`, as `NO_SUCH_LEAD` in `frontend/src/api/leadRefused.ts` has. Its type check then fails when either side is reworded alone.

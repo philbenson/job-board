@@ -32,6 +32,7 @@ from job_board.links.saving import (
 from job_board.links.standing import Link, link_from, links_statement
 from job_board.models import PastedLink, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.told_apart import NO_SUCH_LINK, LinkNotThere
 from job_board.waits import in_words
 
 RefusalReason = Literal[
@@ -155,14 +156,14 @@ async def add_pasted_link(
         await session.execute(links_statement(person_id).where(PastedLink.id == link_id))
     ).one_or_none()
     if row is None:  # removed, from another tab, since it was found
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such link")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LINK)
     return link_from(row)
 
 
 @router.delete(
     "/links/{link_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={**SIGN_IN_REQUIRED, 404: {"model": Refused, "description": "No such link"}},
+    responses={**SIGN_IN_REQUIRED, 404: {"model": LinkNotThere, "description": "No such link"}},
 )
 async def remove_pasted_link(
     link_id: Annotated[int, Path(ge=1, le=LARGEST_ID)],
@@ -171,5 +172,5 @@ async def remove_pasted_link(
 ) -> Response:
     """Take one of the person's links off their list; its row stays, marked removed."""
     if not await remove_link(session, person.id, link_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such link")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LINK)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

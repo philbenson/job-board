@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.marks import updates
-from job_board.marks.routes import LARGEST_ID, NO_SUCH_MARK, PostingId
+from job_board.marks.routes import LARGEST_ID, PostingId
 from job_board.marks.updates import (
     MAX_UPDATES,
     NoSuchMark,
@@ -28,8 +28,13 @@ from job_board.marks.updates import (
 )
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.told_apart import (
+    NO_SUCH_MARK,
+    NO_SUCH_UPDATE,
+    MarkNotThere,
+    MarkOrUpdateNotThere,
+)
 
-NO_SUCH_UPDATE = "no such update"
 TOO_MANY = (
     f"This application has {MAX_UPDATES} updates, the most it can hold. Remove one to add another."
 )
@@ -37,7 +42,7 @@ TOO_MANY = (
 UpdateId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
 
 NOT_THERE: dict[int | str, dict[str, Any]] = {
-    404: {"model": Refused, "description": "No such mark, or no such update on it"}
+    404: {"model": MarkOrUpdateNotThere, "description": "No such mark, or no such update on it"}
 }
 
 router = APIRouter(prefix="/marks/{posting_id}/updates")
@@ -58,7 +63,7 @@ def _answering_not_found() -> Iterator[None]:
     status_code=status.HTTP_201_CREATED,
     responses={
         **SIGN_IN_REQUIRED,
-        404: {"model": Refused, "description": "No such mark"},
+        404: {"model": MarkNotThere, "description": "No such mark"},
         409: {"model": Refused, "description": "The application holds all the updates it can"},
     },
 )
