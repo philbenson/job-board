@@ -99,7 +99,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 
 | Where | What | If you forget |
 | --- | --- | --- |
-| a package of its own in `fetcher/internal/`, as `lever/` is | its name, the public address it is asked at, and the reading of its answers, with its reader of application forms if it publishes them | there is nothing to read it with |
+| a package of its own in `fetcher/internal/`, as `lever/` is | its name, the public address it is asked at, and the reading of its answers, with its reader of application forms if it publishes them. A source whose forms are read must also give the time each posting last changed (`SourceUpdatedAt`) | there is nothing to read it with; without that time, a form that failed once is never asked for again, and nothing notices |
 | `fetcher/internal/sources/sources.go` | the source, and whether its feed lists every open job or only the newest (`Lists`) | it is never read |
 | `fetcher/internal/settings/settings.go` | its setting, and its place in the check that at least one source is named, with the message | it is never read, or a fetcher that reads it alone does not start |
 | `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
