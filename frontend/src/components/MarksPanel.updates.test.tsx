@@ -178,6 +178,8 @@ describe('adding an update', () => {
     ['', 'Offer', 'Choose the day it happened.', 'Day'],
     // Today in London already, but not where the person is.
     ['2026-12-20', 'Offer', 'That day is after today. Choose today or a day before it.', 'Day'],
+    // A year typed with a digit too many, which a comparison of letters puts first.
+    ['12026-01-01', 'Offer', 'That day is after today. Choose today or a day before it.', 'Day'],
     ['2026-12-18', 'Choose one', 'Choose a stage.', 'Stage'],
   ])('is refused on the page with the day "%s" and the stage "%s"', async (day, stage, sentence, field) => {
     const api = await open([job(1)])
@@ -189,6 +191,36 @@ describe('adding an update', () => {
     expect(form().getByLabelText(field)).toHaveFocus()
     expect(form().getByLabelText('Note (optional)')).toHaveValue('Kept')
     expect(api.sent).toEqual([])
+  })
+
+  it('moves on to the new day at midnight while nothing is filled in', async () => {
+    const api = await open([job(1)])
+
+    vi.setSystemTime(new Date('2026-12-20T05:30:00Z'))
+    await fill('Offer')
+
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-20')
+    await user.click(button(ADD))
+    await settle()
+    expect(api.sent).toEqual([{ happened_on: '2026-12-20', stage: 'offer', note: null }])
+  })
+
+  it.each([
+    ['a stage', 'Offer', undefined],
+    ['a letter of the note', 'Choose one', 'T'],
+  ])('keeps the day it showed past midnight once it has %s', async (_name, stage, note) => {
+    const api = await open([job(1)])
+    await fill(stage, undefined, note)
+
+    vi.setSystemTime(new Date('2026-12-20T05:30:00Z'))
+    await fill('Offer', undefined, 'The day before')
+
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-19')
+    await user.click(button(ADD))
+    await settle()
+    expect(api.sent).toEqual([
+      { happened_on: '2026-12-19', stage: 'offer', note: 'The day before' },
+    ])
   })
 
   it('takes no more of a note than the service keeps', async () => {

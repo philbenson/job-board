@@ -969,6 +969,9 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(screen.getAllByText(/not saved yet/)).toHaveLength(1)
     expect(asked[1]).toEqual({ method: 'GET', url: '/api/leads/7/standing', body: null })
     expect(screen.getByRole('textbox', WHY)).toHaveValue('Too junior.')
+    // Nobody has said that anything is wrong with the reason.
+    expect(screen.getByRole('textbox', WHY)).toBeValid()
+    expect(screen.getByRole('textbox', WHY)).toHaveAccessibleDescription(/^That is not saved yet/)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     // It may be made yet, and the page then has it among the marks.
     expect(onMarked).toHaveBeenCalledTimes(1)
@@ -1218,6 +1221,24 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(pressed()).toHaveFocus()
     expect(asked).toHaveLength(1)
+  })
+
+  it.each([
+    [404, 'no such lead', NO_LONGER_A_LEAD, 'true'],
+    [401, 'sign-in required', SIGN_IN_AGAIN, 'false'],
+  ])('says why a pass got a %i beside its reason, which only a refusal calls wrong', async (status, detail, said, wrong) => {
+    const user = userEvent.setup()
+    marksService(() => marksAnswer(status, { detail }))
+    render(<LeadsPanel />)
+    await shownLeads()
+
+    await user.click(button(`Pass on ${ON_PLATFORM}`))
+    await user.type(screen.getByRole('textbox', WHY), 'Too junior.{Enter}')
+    await settle()
+
+    const reason = screen.getByRole('textbox', WHY)
+    expect(reason).toHaveAccessibleDescription(expect.stringContaining(said))
+    expect(reason).toHaveAttribute('aria-invalid', wrong)
   })
 
   it('keeps a mark whose undo was refused as the session had ended, and says to sign in again', async () => {

@@ -10,7 +10,7 @@ import {
 } from '../api/leads.ts'
 import type { Mark, MarkToMake } from '../api/marks.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { type GetToken, whyNot } from '../api/request.ts'
+import { type GetToken, SIGN_IN_AGAIN, whyNot } from '../api/request.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
@@ -82,7 +82,15 @@ const IS_SHOWN: Record<Wanted, (lead: ListedLead) => boolean> = {
 
 // A change that was not made, as far as is known. `job` names the lead, which
 // may have left the list by the time `gone` is said of it, in place of `text`.
-type Problem = { postingId: number; job: string; wanted: Wanted; text: string; gone: string }
+// `refused` is whether the service said no to it, and not that it had no answer.
+type Problem = {
+  postingId: number
+  job: string
+  wanted: Wanted
+  text: string
+  gone: string
+  refused: boolean
+}
 
 /** Whether a list that loaded after the change shows that it was made after all. */
 function wasMade({ postingId, wanted }: Problem, leads: ListedLead[]): boolean {
@@ -266,9 +274,16 @@ export function LeadsPanel({
     }
   }
 
-  function notChanged(lead: ListedLead, wanted: Wanted, text: string, gone = text): void {
-    const { posting_id: postingId } = lead
-    const said = { postingId, job: spokenPosting(lead), wanted, text, gone }
+  /** Without a `gone` of its own, it is what the service refused. */
+  function notChanged(lead: ListedLead, wanted: Wanted, text: string, gone?: string): void {
+    const said = {
+      postingId: lead.posting_id,
+      job: spokenPosting(lead),
+      wanted,
+      text,
+      gone: gone ?? text,
+      refused: gone === undefined && text !== SIGN_IN_AGAIN,
+    }
     const loadedMeanwhile = latest.current !== beforeChange.current
     setStatus('')
     setProblem(loadedMeanwhile && wasMade(said, latest.current) ? null : said)
@@ -415,6 +430,7 @@ export function LeadsPanel({
                   starred={stars.get(lead.posting_id) ?? lead.starred}
                   held={changing.held}
                   problem={problem?.postingId === lead.posting_id ? problem.text : ''}
+                  refused={problem !== null && problem.wanted === 'marked' && problem.refused}
                   onMark={(toMake) => mark(lead, toMake)}
                   onUndo={(made) => undo(lead, made)}
                   onStar={(starred) => {

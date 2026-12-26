@@ -251,9 +251,10 @@ describe('LinksPanel', () => {
   })
 
   it.each([
-    ['a refusal, in its own words', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
-    ['no answer', broken, ADD_UNSURE],
-  ])('says %s beside the input and keeps what was typed', async (_name, reply, sentence) => {
+    ['a refusal, in its own words,', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL, true],
+    ['no answer', broken, ADD_UNSURE, false],
+    ['a sign-in that has ended', () => linksAnswer(401, { detail: 'sign-in required' }), SIGN_IN_AGAIN, false],
+  ])('says %s beside the input, keeps what was typed, and calls only a refused address wrong', async (_name, reply, sentence, wrong) => {
     const user = userEvent.setup()
     service({ get: [listed()], post: [reply] })
     render(<LinksPanel />)
@@ -263,7 +264,7 @@ describe('LinksPanel', () => {
     expect(await screen.findByText(sentence)).toBeVisible()
     expect(addressInput()).toHaveValue(ADDRESS)
     expect(addressInput()).toHaveFocus()
-    expect(addressInput()).toBeInvalid()
+    expect(addressInput()).toHaveAttribute('aria-invalid', String(wrong))
     expect(addressInput()).toHaveAccessibleDescription(sentence)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
@@ -276,7 +277,41 @@ describe('LinksPanel', () => {
     await user.click(button('Add'))
 
     expect(addressInput()).toHaveAccessibleDescription('Paste the job’s address first.')
+    expect(addressInput()).toBeInvalid()
     expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
+  // So many characters that the service would refuse the request unread, with no
+  // sentence of its own to show.
+  it('says that an address is too long, and sends none of it', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+
+    await user.click(addressInput())
+    await user.paste(ADDRESS.padEnd(70_000, 'x'))
+    await user.click(button('Add'))
+
+    expect(addressInput()).toHaveAccessibleDescription(
+      "That address is too long. Paste only the job's own address, up to 2048 characters.",
+    )
+    expect(addressInput()).toBeInvalid()
+    expect(addressInput()).toHaveFocus()
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
+  it('sends an address of the most characters the service takes', async () => {
+    const user = userEvent.setup()
+    const longest = ADDRESS.padEnd(2048, 'x')
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+
+    await user.click(addressInput())
+    await user.paste(longest)
+    await user.click(button('Add'))
+
+    const [sent] = callsWith(fetchMock, 'POST')
+    expect(sent?.[1]?.body).toBe(JSON.stringify({ address: longest }))
   })
 
   it('holds its buttons while an add runs, and sends it once', async () => {

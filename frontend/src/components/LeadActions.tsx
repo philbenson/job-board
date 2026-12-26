@@ -28,6 +28,10 @@ export type MarkShown = 'as-asked' | 'otherwise' | 'unmarked'
  * the list of those. A lead marked or starred stays where it is, so nothing on
  * a long list moves under the person.
  *
+ * `problem` is why the last change was not made, as far as is known. Only a mark
+ * that the service `refused` marks the reason typed as wrong: one with no answer
+ * says nothing of it.
+ *
  * `onMark` resolves to how the lead is now marked, and `onUndo` to whether it no
  * longer is, once the page shows it. A reason typed is let go only once a pass
  * was saved with it. The button that asked for either has then left the page, so
@@ -44,6 +48,7 @@ export function LeadActions({
   starred,
   held,
   problem,
+  refused,
   onMark,
   onUndo,
   onStar,
@@ -54,6 +59,7 @@ export function LeadActions({
   starred: boolean
   held: boolean
   problem: string
+  refused: boolean
   onMark: (toMake: MarkToMake) => Promise<MarkShown>
   onUndo: (mark: Mark) => Promise<boolean>
   onStar: (starred: boolean) => void
@@ -153,7 +159,7 @@ export function LeadActions({
               maxLength={MAX_REASON_LENGTH}
               value={reason}
               readOnly={held}
-              aria-invalid={problem !== ''}
+              aria-invalid={problem !== '' && refused}
               aria-describedby={problem === '' ? noteId : `${problemId} ${noteId}`}
               onChange={(event) => {
                 setReason(event.target.value)
