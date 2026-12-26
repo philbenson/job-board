@@ -85,6 +85,8 @@ Git does not turn on a repository's hooks by itself, so a fresh clone checks not
 sh tools/install-hooks.sh
 ```
 
+It answers with a line that begins `git hooks now run from`. When a hook refuses, nothing has left your machine. Take the detail out of the file or the message, and commit again. If it refuses a commit's `author` or `committer`, set `git config user.email` to the no-reply address GitHub gives you. Then make the commits again under it: `git commit --amend --reset-author --no-edit` does the last one.
+
 ## The notice about the scheduled functions
 
 The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while a change to them has waited for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
