@@ -359,17 +359,34 @@ The error in its log gives the number of the person whose rating stopped, and th
 
 ### When no reply holds a rating
 
-The model has probably changed how it answers, or an update here has changed how a reply is read. Each run then asks about five more postings for every person. Each person pays for those replies, and the postings are never asked about again. So:
+A run that stops for this has asked about five more postings, and stops there. The person pays for the replies, and those postings are never asked about again. So:
 
-1. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
-2. Find what changed and mend it.
-3. Delete the empty answers from the service's database, from when it began. Their postings can then be rated:
+1. See whom it happens to. Each run has a line here that names the person by number, and says how many postings were rated and how many replies held no rating:
 
-   ```sql
-   DELETE FROM scores WHERE outcome = 'unreadable' AND scored_at > '<when the first run failed>';
+   ```sh
+   aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
    ```
 
-4. [Deploy](#deploying-a-change). That has the function read the queue again.
+   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings a day holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
+   - **Several people, or nobody was rated.** The model has probably changed how it answers, or an update here has changed how a reply is read. Everybody is paying for it, so do each step below.
+2. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
+3. Find what changed and mend it.
+4. Delete the empty answers from the service's database, from when it began. Their postings can then be rated:
+
+   ```sql
+   WITH deleted AS (
+     DELETE FROM scores
+     WHERE outcome = 'unreadable' AND scored_at >= '2026-01-31 14:15+00'
+     RETURNING person_id, posting_id, scored_at
+   )
+   INSERT INTO unrated_requests (person_id, posting_id, reason, posting_waits, asked_at)
+   SELECT person_id, posting_id, 'empty answer deleted', false, scored_at FROM deleted;
+   ```
+
+   The time is when the first run that failed started: its `START` line in the log has it, in UTC, which `+00` says here. For one person alone, add `AND person_id = 12`, with their number, after the time.
+
+   The second half of the statement keeps the count. Those replies were paid for, so they still count toward each person's limit of the day.
+5. [Deploy](#deploying-a-change). That has the function read the queue again.
 
 A batch of fewer than five postings never stops for this reason, so a person with little left to rate does not ring the alarm.
 
