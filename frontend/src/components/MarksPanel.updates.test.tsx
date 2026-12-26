@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Update } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { leadWith, markWith, updateWith } from '../test/markAnswers.ts'
+import { leadWith, markWith, TOO_MANY, updateWith } from '../test/markAnswers.ts'
 import { comeBack, marksService, settle } from '../test/marksService.ts'
 import { dayText } from './day.ts'
 import { MarksPanel } from './MarksPanel.tsx'
@@ -230,7 +230,7 @@ describe('adding an update', () => {
   })
 
   it.each([
-    ['a refusal', 409, 'An application can have at most 50 updates.', 'An application can have at most 50 updates.'],
+    ['a refusal', 409, TOO_MANY, TOO_MANY],
     ['a failure', 500, 'down', NOT_KNOWN],
     ['a sign-in that has ended', 401, 'Not authenticated', SIGN_IN_AGAIN],
   ])('keeps what was typed through %s, and says why beside it', async (_name, status, detail, sentence) => {

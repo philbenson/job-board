@@ -2,20 +2,30 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Update, UpdateToWrite } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, newerMark, standingAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
+import {
+  MAX_UPDATES,
+  marksAnswer,
+  newerMark,
+  standingAnswer,
+  TOO_MANY,
+  undoneAnswer,
+  undoRefused,
+} from './markAnswers.ts'
 
 const PAGE = 2
 
 /**
  * The marks routes over `marks`, two to a page, with the updates on them. They
- * keep what they are sent, as the backend does, list the updates in its order, and
- * answer a 404 for a mark or an update that is not kept. A new update is the last
- * written. `fail` answers the next request a 500 and `refuse` answers it what
+ * keep what they are sent, as the backend does, list the marks of the kind asked
+ * for and the updates in its order, and answer a 404 for a mark or an update that is
+ * not kept and a 409 for an update past the most there can be. They check no body, so
+ * a test of a refused field uses `refuse`. A new update is the last written. `fail` answers the next request a 500 and `refuse` answers it what
  * it is given, with nothing changed; `lose` makes the next change and answers it
  * a 500 all the same; `hold` keeps the next waiting until the function it gives
  * is called. How a lead stands is read from the same marks, and `loseStanding`
  * answers the next such read a 500. An undo has to name the mark there is by when
- * it was made, or it is refused, so `asked` leaves that out of each undo's address.
+ * it was made, or it is refused, where the backend takes one that names none; `asked`
+ * leaves that out of each undo's address.
  */
 export function marksService(marks: Mark[]) {
   let kept = marks
@@ -45,7 +55,8 @@ export function marksService(marks: Mark[]) {
     }
     if (method === 'GET') {
       const offset = Number(url.searchParams.get('offset'))
-      return marksAnswer(200, { marks: kept.slice(offset, offset + PAGE), total: kept.length })
+      const listed = kept.filter((mark) => mark.kind === url.searchParams.get('kind'))
+      return marksAnswer(200, { marks: listed.slice(offset, offset + PAGE), total: listed.length })
     }
     const [postingId = 0, updateId = 0] = (url.pathname.match(/\d+/g) ?? []).map(Number)
     const mark = kept.find((one) => one.posting_id === postingId)
@@ -77,6 +88,9 @@ export function marksService(marks: Mark[]) {
     if (says === null) {
       keepUpdates(postingId, (updates) => updates.filter((one) => one !== there))
       return undoneAnswer()
+    }
+    if (method === 'POST' && mark.updates.length >= MAX_UPDATES) {
+      return marksAnswer(409, { detail: TOO_MANY })
     }
     const made: Update = {
       id: nextUpdate,

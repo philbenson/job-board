@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateToWrite } from '../api/applicationUpdates.ts'
-import { markWith, updateWith } from './markAnswers.ts'
+import { MAX_UPDATES, markWith, TOO_MANY, updateWith } from './markAnswers.ts'
 import { marksService } from './marksService.ts'
 
 const SAYS: UpdateToWrite = { happened_on: '2026-12-04', stage: 'recruiter-screen', note: null }
@@ -46,6 +46,33 @@ describe('the stand-in for the marks routes', () => {
     expect(await ask('PUT', '/1/updates/4', SAYS)).toEqual(none)
     expect(await ask('DELETE', '/1/updates/4')).toEqual(none)
     expect(await listed()).toEqual([3])
+  })
+
+  it('lists the marks of the kind asked for, and counts those alone', async () => {
+    marksService(
+      [1, 2, 3, 4, 5].map((posting_id) =>
+        markWith({ posting_id, kind: posting_id === 2 ? 'passed' : 'applied' }),
+      ),
+    )
+    const page = async (query: string) => {
+      const [, body] = await ask('GET', `?${query}`)
+      const { marks, total } = body as { marks: { posting_id: number }[]; total: number }
+      return { marks: marks.map(({ posting_id }) => posting_id), total }
+    }
+
+    expect(await page('kind=applied&offset=0')).toEqual({ marks: [1, 3], total: 4 })
+    expect(await page('kind=applied&offset=2')).toEqual({ marks: [4, 5], total: 4 })
+    expect(await page('kind=passed&offset=0')).toEqual({ marks: [2], total: 1 })
+  })
+
+  it('takes no update past the most an application holds, and still corrects one', async () => {
+    const all = Array.from({ length: MAX_UPDATES - 1 }, (_, index) => updateWith({ id: index + 1 }))
+    marksService([markWith({ posting_id: 1, updates: all })])
+
+    expect(await ask('POST', '/1/updates', SAYS)).toMatchObject([201, { id: 100 }])
+    expect(await ask('POST', '/1/updates', SAYS)).toEqual([409, { detail: TOO_MANY }])
+    expect(await listed()).toHaveLength(MAX_UPDATES)
+    expect(await ask('PUT', '/1/updates/3', SAYS)).toMatchObject([200, { id: 3 }])
   })
 
   it('lists updates by day, then by when each was written, then by number, the latest first', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
-import { marksAnswer, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import { marksAnswer, TOO_MANY, undoneAnswer, updateWith } from '../test/markAnswers.ts'
 import {
   changeUpdates,
   type UpdateChange,
@@ -81,9 +81,8 @@ describe('changeUpdates', () => {
   })
 
   it("gives the service's sentence when the application is full, and its rule when a field is refused", async () => {
-    const full = 'This application has 50 updates, the most it can hold.'
-    reply(() => marksAnswer(409, { detail: full }))
-    expect(await send(ADD)).toEqual({ refused: full })
+    reply(() => marksAnswer(409, { detail: TOO_MANY }))
+    expect(await send(ADD)).toEqual({ refused: TOO_MANY })
 
     const msg = 'The day cannot be before January 1, 2000: type the year in full'
     reply(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'happened_on'] }] })))
