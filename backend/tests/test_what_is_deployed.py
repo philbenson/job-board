@@ -76,3 +76,19 @@ def test_every_check_installs_with_the_uv_that_the_images_do() -> None:
     used = {name: versions for name, versions in in_checks.items() if versions}
     assert "backend.yml" in used
     assert all(set(versions) == {version} for versions in used.values()), used
+
+
+def test_naming_any_one_source_is_enough_to_deploy_and_to_start_the_fetcher() -> None:
+    """A source missing from either check is refused where it is the only one named."""
+    functions = (REPOSITORY / "infra" / "app" / "functions.tf").read_text()
+    [every_list] = re.findall(r"^  every_list = \{\n(.*?)^  \}$", functions, re.M | re.S)
+    names = re.findall(r"^ +([A-Z_]+) += var\.", every_list, re.M)
+    assert "JOBICY_GEO" in names
+
+    workflow = (WORKFLOWS / "deploy-aws.yml").read_text()
+    [counted] = re.findall(r"^ +ALL_LISTS: (.+)$", workflow, re.M)
+    assert sorted(re.findall(r"\$\{\{ vars\.(\w+) \}\}", counted)) == sorted(names)
+
+    settings = REPOSITORY / "fetcher" / "internal" / "settings" / "settings.go"
+    [counted] = re.findall(r"if strings\.TrimSpace\((getenv.+)\) ==", settings.read_text())
+    assert sorted(re.findall(r'getenv\("(\w+)"\)', counted)) == sorted(names)
