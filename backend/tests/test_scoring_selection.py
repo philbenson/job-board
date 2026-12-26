@@ -588,6 +588,9 @@ async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
         "FROM generate_series(1, :many) AS number",
         many=many,
     )
+    # With statistics from before these rows, PostgreSQL can expect next to no open
+    # posting and go through every pair of the job's, which takes minutes.
+    await run(engine, "ANALYZE postings")
 
     assert await select(engine, person) == []
     assert len(await dropped(engine, person)) == many
