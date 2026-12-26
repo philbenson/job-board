@@ -12,7 +12,7 @@ The service describes its own routes, with what each takes and answers. A copy y
 
 The web app signs a person in through Clerk. The service checks their sign-in on every request that needs a person, and keeps one row for each person, added at their first request.
 
-The page says whether the service answers, and once signed in, whether it recognised the person.
+The page says whether the service answers, and once signed in, whether it recognised the person. It asks both again as it comes back into view. A check of the sign-in that gets no answer changes nothing said before, and is made again a minute later.
 
 ## The model key
 

@@ -363,6 +363,93 @@ describe('App', () => {
       })
     })
 
+    describe('and a check of the sign-in has no answer', () => {
+      type MeReply = () => Promise<Response>
+      const recognised: MeReply = () => answer(200, PERSON)
+      const refused: MeReply = () => answer(401, REFUSAL)
+      const down: MeReply = () => answerText(503, 'down')
+
+      function showPage(state: DocumentVisibilityState): void {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      }
+
+      async function pass(milliseconds: number): Promise<void> {
+        await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+      }
+
+      /** The app once its first check is over; the last reply comes again and again. */
+      async function shown(...replies: MeReply[]) {
+        vi.useFakeTimers()
+        showPage('visible')
+        const asked = vi.fn(() => (replies.length > 1 ? replies.shift() : replies[0])?.() ?? down())
+        serviceAnswersMe(asked)
+        const { unmount } = render(<App publishableKey={PUBLISHABLE_KEY} />)
+        await pass(0)
+        expect(asked).toHaveBeenCalledTimes(1)
+        return { asked, unmount }
+      }
+
+      it.each([
+        ['Signed in', recognised, RECOGNISED],
+        ['that it was not accepted', refused, REFUSED],
+      ])('goes on saying %s, and asks again a minute later', async (_what, first, line) => {
+        const { asked } = await shown(first, down, down, first === refused ? recognised : refused)
+
+        showPage('visible')
+        await pass(0)
+        expect(asked).toHaveBeenCalledTimes(2)
+        expect(screen.getByText(line)).toBeInTheDocument()
+
+        await pass(59_999)
+        expect(asked).toHaveBeenCalledTimes(2)
+        await pass(1)
+        expect(asked).toHaveBeenCalledTimes(3)
+        expect(screen.getByText(line)).toBeInTheDocument()
+
+        await pass(60_000)
+        expect(asked).toHaveBeenCalledTimes(4)
+        expect(screen.queryByText(line)).not.toBeInTheDocument()
+      })
+
+      it('says so while there has been none, asking each minute until one comes', async () => {
+        const { asked } = await shown(down, down, recognised)
+        expect(screen.getByText(UNAVAILABLE)).toBeInTheDocument()
+
+        await pass(60_000)
+        expect(screen.getByText(UNAVAILABLE)).toBeInTheDocument()
+        await pass(60_000)
+
+        expect(screen.getByText(RECOGNISED)).toBeInTheDocument()
+        await pass(300_000)
+        expect(asked).toHaveBeenCalledTimes(3)
+      })
+
+      it('asks no more while the page is hidden, and at once when it shows again', async () => {
+        const { asked } = await shown(down, recognised)
+
+        showPage('hidden')
+        await pass(300_000)
+        expect(asked).toHaveBeenCalledTimes(1)
+        showPage('visible')
+        await pass(0)
+
+        expect(asked).toHaveBeenCalledTimes(2)
+        expect(screen.getByText(RECOGNISED)).toBeInTheDocument()
+      })
+
+      it('asks no more once the page has gone', async () => {
+        const { asked, unmount } = await shown(down)
+
+        unmount()
+        await pass(120_000)
+
+        expect(asked).toHaveBeenCalledTimes(1)
+      })
+    })
+
     it('treats a missing session token as refused, without asking the service', async () => {
       clerk.getToken.mockResolvedValue(null)
       const fetchMock = serviceAnswersMe(() => answer(200, PERSON))

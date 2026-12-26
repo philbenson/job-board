@@ -1717,6 +1717,87 @@ describe('ModelKeyPanel', () => {
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
       expect(onChange).not.toHaveBeenCalled()
     })
+
+    describe('and the reading has no answer', () => {
+      async function pass(milliseconds: number): Promise<void> {
+        await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+      }
+
+      function showPage(state: DocumentVisibilityState): void {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      }
+
+      /** The panel with the first key on it, once a reading on return has failed. */
+      async function unread(...next: Reply[]) {
+        vi.useFakeTimers()
+        const down = () => answerText(500, 'down')
+        const keyRoute = service({ get: inTurn(() => answer(200, SAVED), down, ...next) })
+        render(<ModelKeyPanel />)
+        await pass(0)
+        showPage('visible')
+        await pass(0)
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+        return { reads: () => callsWith(keyRoute, 'GET').length }
+      }
+
+      it('reads it again each minute until one has, and says nothing meanwhile', async () => {
+        const { reads } = await unread(
+          () => answerText(500, 'down'),
+          () => answer(200, NEWLY_SAVED),
+        )
+
+        await pass(59_999)
+        expect(reads()).toBe(2)
+        await pass(1)
+        expect(reads()).toBe(3)
+        expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+        expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+        await pass(60_000)
+        expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+        await pass(300_000)
+        expect(reads()).toBe(4)
+      })
+
+      it('leaves the key unread while the page is hidden, and reads it once as it shows again', async () => {
+        const { reads } = await unread(() => answer(200, NEWLY_SAVED))
+
+        showPage('hidden')
+        await pass(300_000)
+        expect(reads()).toBe(2)
+        showPage('visible')
+        await pass(0)
+
+        expect(reads()).toBe(3)
+        expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      })
+
+      it('waits no more once a return has it read before the minute is over', async () => {
+        const { reads } = await unread(() => answer(200, NEWLY_SAVED))
+
+        await pass(30_000)
+        showPage('visible')
+        await pass(0)
+        expect(reads()).toBe(3)
+        await pass(300_000)
+
+        expect(reads()).toBe(3)
+      })
+
+      it('waits for the person to sign in again when that is why', async () => {
+        const { reads } = await unread(() => answerText(401, '{"detail": "sign in"}'))
+
+        await pass(60_000)
+        expect(reads()).toBe(3)
+        await pass(300_000)
+
+        expect(reads()).toBe(3)
+      })
+    })
   })
 
   it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {

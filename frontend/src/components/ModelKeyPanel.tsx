@@ -14,6 +14,7 @@ import {
   readModelProviders,
 } from '../api/modelProviders.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { inAMinute } from './askInView.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
@@ -79,7 +80,8 @@ type PanelRead = {
  * without a working key. The key is read again at each new count, each time the
  * page comes back into view, since it may have been saved, replaced or removed in
  * another window, and after the service refuses to remove it, as it does when
- * another has been saved since. Nothing is said while it is read or if that fails.
+ * another has been saved since. Nothing is said while it is read, or if that has
+ * no answer, and then it is read again a minute later while the page is in view.
  * What it finds changes only what is said of the key: a form in use, a key being
  * typed in it, the steps and focus stay as they are.
  *
@@ -210,8 +212,18 @@ export function ModelKeyPanel({
       return
     }
     const controller = new AbortController()
+    let stopWaiting: (() => void) | undefined
     void readModelKey(getToken, controller.signal).then((read) => {
-      if (read === 'aborted' || failed(read) || (read === 'none' && replacing)) {
+      if (read === 'aborted' || (read === 'none' && replacing)) {
+        return
+      }
+      if (failed(read)) {
+        // Asking again would not help a person signed out: signing in brings a new panel.
+        if (read !== 'signed-out') {
+          stopWaiting = inAMinute(() => {
+            setWanted((count) => count + 1)
+          })
+        }
         return
       }
       reasonsRead.current = reasons
@@ -250,6 +262,7 @@ export function ModelKeyPanel({
     })
     return () => {
       controller.abort()
+      stopWaiting?.()
     }
   }, [saved, busy, reasons, replacing, chosen, getToken, onChange])
 
