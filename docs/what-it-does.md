@@ -138,7 +138,7 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person never added a job from it.
 
-**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person marked is then a lead again, or is scored again, and a copy of one that they starred has no star.
+**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
 
 ## The leads and their order
 
@@ -231,7 +231,7 @@ A person has their checked resume cut and put in order for one posting rated for
 - it has a link, an address or a telephone number, or one of those lines has, and it is not a whole copy of one of them or of them all;
 - it has a handle, such as `@tidetools`, that those lines do not have;
 - it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
-- it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
+- it leaves out a word that made them say less, such as "no", "assistant" or "helped with", or adds a "no" that they do not have;
 - the resume is not in English, and the line uses a word that its own lines do not;
 - it has nothing in common with those lines: no number, and no word of theirs but such as any line may have, like "the" or "new".
 

@@ -4,7 +4,7 @@ This page says what the service keeps of a person, what it sends to a model, and
 
 ## What is kept, and where
 
-Everything is in the database.
+Everything in this table is in the database. What the service holds elsewhere, such as in its memory and in logs, is under [What a deletion does not reach](#what-a-deletion-does-not-reach).
 
 | What | What it holds | How long |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Everything is in the database.
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the job board, the employer's board and the job; never the address they pasted | until they delete their data, a removed link too |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
-| Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one, once it is a day old |
+| Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one of its kind, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
 
 **The resume's file is read once, as it is uploaded, and is not kept.** The service holds it in memory until its text is read, and writes it nowhere.

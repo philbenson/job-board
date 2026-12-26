@@ -70,9 +70,9 @@ EXPOSE 10000
 #   has stopped taking the answer is ended, while the service still holds part of it
 #   (backend/src/job_board/unread_answers.py).
 # - The host says which port to listen on; 10000 is Render's own default.
-# - One worker: the runs that ask a model, the turns for reading a resume and for
-#   previewing title filters, and the limits on model key checks each live in one
-#   process's memory.
+# - One worker: the runs that ask a model, the turns for reading a resume, for
+#   previewing title filters and for searching the leads, and the limits on model key
+#   checks each live in one process's memory.
 # - No header from a proxy is believed. Render's documentation does not say which
 #   it sets (read on 2026-12-24), and nothing in the service reads a visitor's
 #   address or scheme.
