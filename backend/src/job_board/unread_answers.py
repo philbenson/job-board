@@ -1,9 +1,10 @@
 """The end of a connection whose reader has stopped taking the answer it asked for.
 
-Invariant: a connection that owes its reader bytes is ended once the reader has taken
-none for ``LONGEST_STILL_SECONDS``, and within a quarter more than that. The limit is
-on standing still, not on how long an answer takes: a reader who goes on taking it,
-down to about 2 KB a second, is never cut off here. uvicorn 0.54 has no such limit.
+Invariant: a connection for which this process still holds part of an answer is ended
+once the reader has taken none for ``LONGEST_STILL_SECONDS``, and within a quarter more
+than that. The limit is on standing still, not on how long an answer takes: a reader who
+goes on taking it, down to about 2 KB a second, is never cut off here. uvicorn 0.54 has
+no such limit.
 The unread answer would stay in the memory of the one process everybody uses, and so
 would the connection, for as long as a stranger liked.
 
@@ -13,6 +14,12 @@ has been taken, which is what the reader is not doing.
 A reader that takes a little in each period still keeps its answer and its
 connection. A stranger can do that on purpose, and nothing here tells them from
 somebody on a very slow line.
+
+Nor is a connection ended here once the system has taken the whole answer into its own
+buffer, as it does with a small one, though the reader takes none of it. uvicorn's limit
+on an idle connection ends that one, unless the reader sends one more byte: that takes
+the limit away. Such a connection may stay for as long as its reader likes, and keeps
+nothing in this process but itself.
 """
 
 import asyncio
@@ -33,9 +40,9 @@ class UnreadAnswerLimit(H11Protocol):
     """uvicorn's own protocol, with the limit. ``--http`` names it.
 
     Each look at the connection compares what is still to be taken with what was at
-    the last one, however little it is. uvicorn's own limit on an idle connection is
-    not enough for small answers: any byte the reader sends takes it away, and only
-    the end of another answer brings it back.
+    the last one, however little of it this process holds. uvicorn's own limit on an
+    idle connection is not enough for that: any byte the reader sends takes it away,
+    and only the end of another answer brings it back.
     """
 
     _next_look: asyncio.TimerHandle | None = None

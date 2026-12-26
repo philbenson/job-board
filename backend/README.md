@@ -34,7 +34,7 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 
 **`PAGES_DIRECTORY`** is the folder of the built web app, for the program that serves the pages at `/` and the API under `/api`: `uvicorn job_board.pages:create_site --factory`. The container image runs that one and sets the folder. Leave it out in development, where `job_board.app` serves the API alone, at the root.
 
-The image also gives uvicorn `--http job_board.unread_answers:UnreadAnswerLimit`, which ends a connection whose reader has stopped taking an answer. uvicorn alone would keep both in memory for as long as the reader liked.
+The image also gives uvicorn `--http job_board.unread_answers:UnreadAnswerLimit`, which ends a connection whose reader has stopped taking an answer while the service still holds part of it. uvicorn alone would keep both in memory for as long as the reader liked.
 
 Everything else you can run reads less, or settings of its own:
 
