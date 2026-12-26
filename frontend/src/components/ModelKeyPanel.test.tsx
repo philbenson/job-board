@@ -457,6 +457,41 @@ describe('ModelKeyPanel', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  it('leaves the form closed while the Enter that saved the key is held down', async () => {
+    const fetchMock = service({
+      get: () => answer(404, NONE),
+      put: () => answer(200, NEWLY_SAVED),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.type(keyInput(), KEY)
+
+    // The answer comes while it is held, since the page has time between two repeats.
+    await user.keyboard('{Enter>30/}')
+
+    expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
+    expect(button('Replace key')).toHaveFocus()
+    expect(callsWith(fetchMock, 'PUT')).toHaveLength(1)
+  })
+
+  it.each(['Replace key', 'Remove key'])(
+    'asks for no key while the Enter that pressed %s is held down',
+    async (name) => {
+      service({ get: () => answer(200, SAVED), delete: noContent })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      button(name).focus()
+
+      await user.keyboard('{Enter>30/}')
+
+      expect(keyInput()).toHaveFocus()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    },
+  )
+
   it('sends nothing for a second Save, or Remove, while a check runs', async () => {
     const fetchMock = service({ get: () => answer(200, SAVED), put: later().reply })
     const user = userEvent.setup()

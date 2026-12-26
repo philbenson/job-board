@@ -15,6 +15,7 @@ import {
 } from '../api/modelProviders.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { PAGE_PARTS } from './pageParts.ts'
@@ -388,6 +389,7 @@ export function ModelKeyPanel({
               type="button"
               aria-disabled={held}
               onClick={openReplace}
+              onKeyDown={ignoreHeldEnter}
             >
               Replace <span className="visually-hidden">key</span>
             </button>
@@ -411,6 +413,7 @@ export function ModelKeyPanel({
           onSubmit={(event) => {
             void save(event, choice)
           }}
+          onKeyDown={ignoreHeldEnter}
         >
           <ProviderChoice offered={offered} chosen={chosen} held={held} onChoose={setChosen} />
           {owner !== null && (
