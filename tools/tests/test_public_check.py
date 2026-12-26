@@ -166,10 +166,19 @@ class EmailTest(unittest.TestCase):
             with self.subTest(address=address):
                 self.assertEqual(rules("contact " + address + " today"), ["email-address"])
 
+    def test_finds_an_address_that_a_digit_runs_into(self) -> None:
+        for address in [
+            joined("jane", "@", "mail.invalid2"),
+            joined("jane", "@", "mail.invalid2026-12-25"),
+        ]:
+            with self.subTest(address=address):
+                self.assertEqual(rules(address), ["email-address"])
+
     def test_allows_documentation_and_no_reply_addresses(self) -> None:
         for address in [
             joined("jane", "@", "example.com"),
             joined("jane", "@", "mail.example.org"),
+            joined("jane", "@", "example.com2"),
             joined("jane", "@", "example.net"),
             joined("ren\u00e9", "@", "example.com"),
             joined("12345+someone", "@", "users.noreply.github.com"),
@@ -193,6 +202,7 @@ class EmailTest(unittest.TestCase):
             "package@1.2.3-xn--p1ai",
             "see mail.xn--p1ai",
             joined("jane", "@", "mail.xn--"),
+            joined("jane", "@", "mail.invalid-"),
             joined("git clone git", "@", "github.com:someone/job-board.git"),
         ]:
             with self.subTest(text=text):
@@ -230,6 +240,9 @@ class PhoneTest(unittest.TestCase):
             joined("(212)", "-555-0234"),
             joined("(212)", ".555.0234"),
             joined("+1-(212)", "-555-0234"),
+            joined("resume_212", "-555-0234.pdf"),
+            joined("_212", "-555-0234_"),
+            joined("jane_+4479", "11123456"),
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), ["phone-number"])
@@ -252,6 +265,7 @@ class PhoneTest(unittest.TestCase):
             "212\u00a0555\u20110199",
             "212/555/0100",
             "(212)-555-0100",
+            "_212-555-0100_",
         ]:
             with self.subTest(number=number):
                 self.assertEqual(rules(number), [])
@@ -262,6 +276,8 @@ class PhoneTest(unittest.TestCase):
             "version 212.555.0234.4",
             "address 10.212.555.0234",
             "commit 3a212-555-0234b",
+            "p212-555-0234",
+            "212-555-0234x12",
             joined("sha512-AbC+1234", "5678902344/xyz=="),
             "id 1212555023445678901",
             "+12345",
@@ -428,11 +444,39 @@ class StagedModeTest(RepositoryTestCase):
         self.commit("add a file")
         self.git("rm", "--quiet", "gone.md")
         self.write("image.bin", b"\x89PNG\x00" + joined("212", "-555-0234").encode())
-        self.write("latin.txt", joined("212", "-555-0234 caf\xe9").encode("latin-1"))
-        self.git("add", "image.bin", "latin.txt")
+        self.git("add", "image.bin")
         result = self.check("--staged")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("2 files, 0 commits, 0 refs, 0 findings, 2 skipped as binary", result.stdout)
+        self.assertIn("1 files, 0 commits, 0 refs, 0 findings, 1 skipped as binary", result.stdout)
+
+
+    def test_reads_a_text_file_that_is_not_utf_8(self) -> None:
+        for encoding, content, rule in [
+            ("cp1252", joined("Jane\u2019s number is 212", "-555-0234"), "phone-number"),
+            ("latin-1", joined("caf\xe9, write to jane", "@", "mail.invalid"), "email-address"),
+            # What cannot be read stands inside the address or the number itself.
+            ("latin-1", joined("ren\xe9", "@", "mail.invalid"), "email-address"),
+            ("latin-1", joined("212", "\xa0555\xa00234"), "phone-number"),
+        ]:
+            with self.subTest(content=ascii(content)):
+                self.write("list.csv", content.encode(encoding))
+                self.git("add", "list.csv")
+                result = self.check("--staged")
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"list.csv:1: {rule}: ", result.stdout)
+                self.assertIn("1 findings, 0 skipped as binary", result.stdout)
+
+    def test_reads_where_a_file_turned_into_a_link_points(self) -> None:
+        self.write("resume.md", "nothing here\n")
+        self.git("add", "resume.md")
+        self.commit("add a file")
+        link = self.repository / "resume.md"
+        link.unlink()
+        link.symlink_to(joined("../resume 212", "-555-0234.pdf"))
+        self.git("add", "resume.md")
+        result = self.check("--staged")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("resume.md:1: phone-number: ***34", result.stdout)
 
 
 class MessageModeTest(RepositoryTestCase):
