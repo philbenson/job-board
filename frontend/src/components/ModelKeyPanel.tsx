@@ -375,7 +375,8 @@ export function ModelKeyPanel({
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without
-              billing Google refuses what this app asks: see step 2 of How to get a key, below.
+              billing Google refuses what this app asks
+              {chosen === 'google' ? ': see step 2 of How to get a key, below.' : '.'}
             </p>
           )}
           {!formOpen && (

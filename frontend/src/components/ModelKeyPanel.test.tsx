@@ -1005,6 +1005,22 @@ describe('ModelKeyPanel', () => {
       expect(screen.queryByText(said)).not.toBeInTheDocument()
     })
 
+    it('points from a key of Google’s to the step on billing only while the steps are Google’s', async () => {
+      const step = /see step 2 of How to get a key, below/
+      service({ get: () => answer(200, GOOGLE_SAVED) })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(step)).toBeInTheDocument()
+
+      await user.click(button('Replace key'))
+      await user.click(choice('OpenAI'))
+
+      expect(screen.queryByText(step)).toBeNull()
+      expect(screen.getByText(/Without billing Google refuses what this app asks\.$/)).toBeInTheDocument()
+      await user.click(choice('Google'))
+      expect(screen.getByText(step)).toBeInTheDocument()
+    })
+
     it('says whose key stopped working', async () => {
       service({
         get: () =>
