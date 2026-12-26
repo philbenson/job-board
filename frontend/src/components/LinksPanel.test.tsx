@@ -272,6 +272,24 @@ describe('LinksPanel', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('keeps saying that a job was added while the Enter that added it is held down', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({
+      get: [listed(), listed(linkWith())],
+      post: [() => linksAnswer(201, linkWith())],
+    })
+    render(<LinksPanel />)
+    await user.type(addressInput(), ADDRESS)
+
+    // The answer comes while it is held, since the page has time between two repeats.
+    await user.keyboard('{Enter>30/}')
+
+    expect(addressInput()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Job added')
+    expect(addressInput()).toHaveAttribute('aria-invalid', 'false')
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(1)
+  })
+
   it('sends nothing when nothing was pasted', async () => {
     const user = userEvent.setup()
     const fetchMock = service({ get: [listed()] })

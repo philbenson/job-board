@@ -17,6 +17,7 @@ import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNo
 import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { scoreFacts } from './scoreText.ts'
@@ -261,6 +262,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       </p>
       <form
         noValidate
+        onKeyDown={ignoreHeldEnter}
         onSubmit={(event) => {
           void add(event)
         }}
