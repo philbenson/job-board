@@ -242,7 +242,7 @@ describe('a brief about a job, below its lead', () => {
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
     expect(button(/^Write it again/)).toHaveAccessibleDescription(
-      'Writing it again replaces this one, and counts toward the 10 a day.',
+      'Writing it again replaces this one, and counts toward the 10 a day. It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting, your profile, and the text of your resume as you checked it. It looks nothing up on the web.',
     )
 
     await press(/^Write it again/)
@@ -356,7 +356,8 @@ describe('a brief about a job, below its lead', () => {
     expect(onEnded).not.toHaveBeenCalled()
   })
 
-  it('says when the next may be asked for once none is left', async () => {
+  it('says when the next may be asked for once none is left, and that it may be once that time has come', async () => {
+    vi.setSystemTime('2026-12-25T14:59:00Z')
     const next_at = '2026-12-25T15:00:00Z'
     stubBriefService({ read: [gives({ left: 0, next_at })] })
     mount()
@@ -366,6 +367,10 @@ describe('a brief about a job, below its lead', () => {
     expect(job('Harbour Engineer')).toHaveTextContent(
       `You have asked for 10 briefs in the last 24 hours, the most you can. You can ask for the next from ${timeOf(new Date(next_at))}.`,
     )
+
+    await later(60_000)
+    expect(job('Harbour Engineer')).not.toHaveTextContent('the most you can')
+    expect(job('Harbour Engineer')).toHaveTextContent('You can ask for the next one now.')
   })
 
   it.each([

@@ -16,10 +16,10 @@ import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
+import { LeftLine } from './LeftLine.tsx'
 import { isSentOnYourKey } from './providerWords.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
-import { timeOf } from './timeOf.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 import { WritingBox } from './WritingBox.tsx'
 
@@ -27,13 +27,15 @@ import { WritingBox } from './WritingBox.tsx'
 const MAX_QUESTION_LENGTH = 500
 
 const LOADING = 'Loading your last question…'
-const NOT_LOADED = 'Could not load your last question. Reload the page to see it.'
+const NOT_LOADED = 'Could not load your last question.'
 const ASKING = 'Sending your question…'
 const READING_LEADS = 'Reading your leads…'
 const ANSWERED = 'Your question is answered, below.'
 const NOT_ASKED = 'Could not ask your question. Try again.'
 const NOT_KNOWN =
-  'Could not tell whether your question was asked. Reload the page to see before you ask it again.'
+  'Could not tell whether your question was asked. Press Retry to see your last question before you ask it again.'
+const LOOK_BELOW =
+  'Could not tell whether your question was asked. Your last question is below: look at it before you ask again.'
 
 /**
  * A box to ask a question about the leads in, and the last question with its
@@ -54,7 +56,12 @@ const NOT_KNOWN =
  * page, however it ended, with the failure it ended in, or null, and `onRefused`
  * of each the service would not take. A question refused reads it again, since
  * another tab can have asked one. So does one whose reply was lost, before
- * anything is said of it: asked twice, it is paid for twice.
+ * anything is said of it: asked twice, it is paid for twice. Whether that one was
+ * asked is told by the last question before it, so where that was never read the
+ * person is shown what is last now, and left to tell.
+ *
+ * Where the last question could not be read, Retry reads it, held while it does,
+ * and hands focus to the heading as it goes.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. The box and its
@@ -82,6 +89,8 @@ export function QuestionPanel({
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
   // The first read, or why it failed, until a read answers or a question takes its place.
   const [first, setFirst] = useState<'out' | 'over' | NoAnswer>('out')
+  // Whether the read that Retry asked for is out.
+  const [retrying, setRetrying] = useState(false)
   const [asking, setAsking] = useState(false)
   // Whether the poll watched the last question be answered.
   const [answered, setAnswered] = useState(false)
@@ -90,6 +99,8 @@ export function QuestionPanel({
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const aboutId = useId()
   // The newest question asked here, by when it was asked, and the job it was about.
   const asked = useRef<{ at: string; about: Lead | null } | null>(null)
@@ -99,6 +110,10 @@ export function QuestionPanel({
   const readOnce = useRef<AbortController | null>(null)
 
   function show(now: QuestionsBody): void {
+    // The heading stays, so it can take focus now, before Retry goes.
+    if (retryButton.current !== null && document.activeElement === retryButton.current) {
+      heading.current?.focus()
+    }
     setQuestions(now)
     setFirst('over')
     setLostTouch('')
@@ -130,12 +145,22 @@ export function QuestionPanel({
       if (got === 'aborted') {
         return
       }
+      setRetrying(false)
       if (failed(got)) {
         setFirst((was) => (was === 'out' ? got : was))
       } else {
         show(got.questions)
       }
     })
+  }
+
+  function retry(): void {
+    if (!retrying && !asking) {
+      setRetrying(true)
+      setProblem('')
+      setFirst('out')
+      readAgain()
+    }
   }
 
   // The latest readAgain, so the panel's lifetime below depends on nothing: were
@@ -180,6 +205,7 @@ export function QuestionPanel({
     }
     // A read still out would show the last question as it was before this one.
     readOnce.current?.abort()
+    setRetrying(false)
     setAsking(true)
     setAnswered(false)
     setProblem('')
@@ -194,14 +220,21 @@ export function QuestionPanel({
         readAgain()
         onRefused()
       } else {
-        setFirst('over')
+        setFirst(questions === null || outcome === 'unknown' ? now : 'over')
       }
       setProblem(outcome === 'unknown' ? NOT_KNOWN : whyNot(now, NOT_ASKED))
       return
     }
     show(now.questions)
     const taken = now.questions.last
-    if (taken === null || (outcome === 'unknown' && !wasAsked(text, taken, questions))) {
+    if (taken !== null && outcome === 'unknown' && questions === null) {
+      setProblem(LOOK_BELOW)
+      return
+    }
+    if (
+      taken === null ||
+      (outcome === 'unknown' && taken.asked_at === questions?.last?.asked_at)
+    ) {
       setProblem(NOT_ASKED)
       return
     }
@@ -234,7 +267,7 @@ export function QuestionPanel({
 
   return (
     <section aria-labelledby={PAGE_PARTS.question.id}>
-      <PartHeading part={PAGE_PARTS.question} />
+      <PartHeading part={PAGE_PARTS.question} ref={heading} />
       <p role="status">{statusLine}</p>
       <p>
         Ask which of your leads to apply to first, what a job asks for, or how it
@@ -281,30 +314,24 @@ export function QuestionPanel({
         }}
       />
       <p role="alert">{alertLine}</p>
-      {questions !== null && <p>{leftText(questions)}</p>}
+      {(retrying || (first !== 'out' && first !== 'over')) && (
+        <button
+          ref={retryButton}
+          type="button"
+          aria-disabled={retrying || asking}
+          onClick={retry}
+        >
+          Retry <span className="visually-hidden">question</span>
+        </button>
+      )}
+      {questions !== null && (
+        <p>
+          <LeftLine left={questions} many="questions" ask="ask" />
+        </p>
+      )}
       {last !== null && <LastAsked last={last} />}
     </section>
   )
-}
-
-/**
- * Whether a question whose reply was lost was asked all the same: the last one
- * is not the one shown before or, when none was read before, is in its words.
- */
-function wasAsked(
-  text: string,
-  last: LastQuestion,
-  before: QuestionsBody | null,
-): boolean {
-  return before === null
-    ? last.running || last.question === text.trim()
-    : last.asked_at !== before.last?.asked_at
-}
-
-function leftText({ left, a_day, next_at }: QuestionsBody): string {
-  return next_at === null
-    ? `${left} of ${a_day} questions left. Each comes back 24 hours after you asked it.`
-    : `You have asked ${a_day} questions in the last 24 hours, the most you can. You can ask the next from ${timeOf(new Date(next_at))}.`
 }
 
 /** The last question, the job it was about, and its answer once there is one. */
