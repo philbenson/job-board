@@ -10,6 +10,11 @@ for "Helped build the import service".
 That is let by on purpose. A stricter reading would refuse honest lines too, which was judged
 the worse of the two, since the page asks the person to read each line against their own before
 they send it.
+
+"Support for customers" and "served 70 customers" say no more than "helped 70 customers". They
+hold back less, so they stand for it only in a line that opens so and tells of nothing else.
+``_says_as_little`` has what that asks of a line. A design that was helped with may still become
+"support for the design", which is meant.
 """
 
 import re
@@ -17,7 +22,10 @@ from collections.abc import Iterator
 
 from job_board.tailoring.word_lists import (
     EXPERIENCE,
+    GIVES_SUPPORT,
     HOLDS_BACK,
+    HOLDS_BACK_HELP,
+    JOINS_TWO,
     NEGATION,
     NO_EXPERIENCE,
     is_a_form_of_a_verb,
@@ -31,6 +39,11 @@ _NO = re.compile(rf"(?!none\b(?! (?:for|in|of|with)\b))(?:{NEGATION})", re.I)
 _NO_AFTER_A_LABEL = re.compile(rf"([^,;:|\n]+)(?::| -) *(?:{NO_EXPERIENCE})[^,;|\n]*", re.I)
 _EXPERIENCE = re.compile(EXPERIENCE, re.I)
 _HOLDS_BACK = re.compile(HOLDS_BACK, re.I)
+_HOLDS_BACK_HELP = re.compile(HOLDS_BACK_HELP, re.I)
+_GIVES_SUPPORT = re.compile(GIVES_SUPPORT, re.I)
+_GOES_ON = re.compile(r"(?:[^\w\s'./&+-]|\.\s|\s-|-\s)(?=.*\w)")
+_SO_MANY = re.compile(r"\s*(\d\S* \w+)")  # "70 customers"
+_WORD_OR_JOIN = re.compile(r"(?<=\s)[&+](?=\s)|/|[^\W_]+")
 _AND = re.compile(r"\b(?:and|then) (?=(\w+))")
 
 
@@ -79,27 +92,72 @@ def says_outright(line: str, own: str) -> bool:
     """Whether the line says what its source holds back, with no word that holds it back.
 
     Any of them stands for another: "Supported" for "Helped". What the source says outright in
-    another place as well is not held back.
+    another place as well is not held back. Nor is what was helped or supported, in a line that
+    tells of support given and of nothing else done.
     """
     if _HOLDS_BACK.search(line):
         return False
+    support = _only_support(line)
     said, held_back = "", ""
-    for before, after in _parted(own):
+    for before, by, after in _parted(own):
         said += f" {before}"
-        held_back += f" {after}"
+        if support and _HOLDS_BACK_HELP.match(by) and _says_as_little(support, after):
+            said += f" {after}"
+        else:
+            held_back += f" {after}"
     held = stems_of(words_of(held_back.casefold())) - stems_of(words_of(said.casefold()))
     return not held.isdisjoint(stems_of(words_of(line.casefold())))
 
 
-def _parted(text: str) -> Iterator[tuple[str, str]]:
-    """What the text says outright, and what it holds back, sentence by sentence."""
+def _only_support(line: str) -> re.Match[str] | None:
+    """The opening of a line that gives support, if neither a mark nor a verb goes on from it."""
+    opening = _GIVES_SUPPORT.match(line)
+    if opening is None:
+        return None
+    rest = line[opening.end() :]
+    if _GOES_ON.search(rest) or any(
+        is_a_form_of_a_verb(word.casefold()) for word in words_of(rest)
+    ):
+        return None
+    return opening
+
+
+def _says_as_little(support: re.Match[str], held_back: str) -> bool:
+    """Whether the line that opens so tells of no more than this, which its source helped with.
+
+    As many of the same were served as were helped, and nothing was done for them: "helped cook
+    70 meals" is not "served 70 meals", and "served the army" gives a post. And two things the
+    line joins were joined in the source.
+    """
+    rest = support.string[support.end() :]
+    if support[0].casefold().endswith("served"):
+        served, helped = _SO_MANY.match(rest), _SO_MANY.match(held_back)
+        if served is None or helped is None or served[1] != helped[1]:
+            return False
+    return _joined_pairs(rest) <= _joined_pairs(held_back)
+
+
+def _joined_pairs(text: str) -> set[tuple[str, str]]:
+    """The two words beside each one that joins: Windows and macOS in "on Windows and macOS"."""
+    words = [word.casefold() for word in _WORD_OR_JOIN.findall(text)]
+    words = [word for word in words if word not in ("a", "an", "the")]
+    return {
+        (before, after)
+        for before, word, after in zip(["", *words], words, [*words[1:], ""], strict=False)
+        if word in JOINS_TWO
+    }
+
+
+def _parted(text: str) -> Iterator[tuple[str, str, str]]:
+    """What the text says outright, what holds the rest back, and that, sentence by sentence."""
     for stretch in stretches(text):
         found = _HOLDS_BACK.search(stretch)
         if found is None:
-            yield stretch, ""
+            yield stretch, "", ""
             continue
         end = _next_claim(stretch, found.end())
-        yield stretch[: found.start()] + " " + stretch[end:], stretch[found.end() : end]
+        outright = stretch[: found.start()] + " " + stretch[end:]
+        yield outright, found[0], stretch[found.end() : end]
 
 
 def _next_claim(stretch: str, start: int) -> int:

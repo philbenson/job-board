@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListedLead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
+import { asksBeforeLeaving } from '../test/leaving.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, OPENAI } from '../test/providerAnswers.ts'
 import {
@@ -83,9 +84,6 @@ const noBox = () => {
 const type = (text: string) => {
   fireEvent.change(box(), { target: { value: text } })
 }
-/** Whether the browser asks before the page is left, closed or loaded again. */
-const asksBeforeLeaving = () =>
-  !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
 /** Presses a button that has focus, as a person does, and waits for the answer. */
 async function press(name: string | RegExp) {
@@ -192,9 +190,10 @@ describe('a tailored resume, below its lead', () => {
 
     expect(job()).toHaveTextContent('Written by a model from the text of your resume as it was on')
     expect(job()).toHaveTextContent('Read each line against your own before you send it.')
+    expect(job()).toHaveTextContent('Look for a degree, a job title or an employer you never had.')
     expect(job()).toHaveTextContent('for a “no” or a “helped” that it leaves out')
     expect(job()).toHaveTextContent(
-      'claim more than you did, join two true things into a false one, or leave out something that matters',
+      'so a line can still say you have a degree you only began, claim more than you did, join two true things into a false one, or leave out something that matters',
     )
   })
 

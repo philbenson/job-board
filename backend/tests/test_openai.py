@@ -10,7 +10,7 @@ import secrets
 import httpx2
 import openai
 import pytest
-from canned_openai import error, failed, filtered, said
+from canned_openai import calling, error, failed, filtered, said
 from canned_server import Reply, canned_server
 from langchain_core.messages import HumanMessage
 from langchain_core.messages.ai import UsageMetadata
@@ -95,10 +95,10 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
     [
         (answers(401, "invalid_api_key"), "rejected", 1),
         (answers(403, "model_not_available"), "not-permitted", 1),
-        (answers(404, "model_not_found"), "not-permitted", 1),
+        (answers(404, "model_not_found"), "model-not-found", 1),
         # About where this server stands, so it says nothing of the key.
-        (answers(403, "unsupported_country_region_territory"), "unavailable", 1),
-        (answers(403, message=REFUSED_COUNTRY), "unavailable", 1),
+        (answers(403, "unsupported_country_region_territory"), "country-refused", 1),
+        (answers(403, message=REFUSED_COUNTRY), "country-refused", 1),
         (answers(400, "an_invented_code"), "unavailable", 1),
         (answers(429, "credit_balance_exhausted"), "unavailable", 2),
         (answers(500), "unavailable", 2),
@@ -118,6 +118,9 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert key[:20] not in caplog.text
     # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (answer.answer().status_code == 404)
+    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(alarms) == (outcome == "country-refused")
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())
@@ -197,6 +200,25 @@ async def test_a_reply_the_content_filter_ended_is_declined() -> None:
     with canned_server(filtered(whole)) as server:
         async with rating_model(OPENAI, new_key(), base_url=server.url) as model:
             assert await rate(OPENAI, model, "A profile.", "A posting.") == "unreadable"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed", "in_progress", "queued"])
+async def test_only_a_reply_that_says_it_is_completed_is_whole(status: str) -> None:
+    reply = said("Half an ans")
+    reply.body["status"] = status  # with no error beside it
+    with canned_server(reply) as server:
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            answer = await chat.ainvoke("Go on.")
+    assert OPENAI.ending(answer) == "cut-off"
+
+
+@pytest.mark.parametrize("arguments", ["null", "[1]"])
+async def test_a_call_whose_arguments_are_no_object_cannot_be_read(arguments: str) -> None:
+    with canned_server(calling("save_gaps", arguments)) as server:
+        async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
+            with pytest.raises(failed_requests(OPENAI)) as failure:
+                await chat.ainvoke("Go on.")
+    assert failure_reason(OPENAI, failure.value) == ("unreadable-reply", None)
 
 
 async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> None:

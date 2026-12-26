@@ -3,7 +3,7 @@ import { dateText } from './dateText.ts'
 
 /** What the check of a tailored resume looked for, and what it cannot see. */
 export const WHAT_WAS_CHECKED =
-  'Read each line against your own before you send it. Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from, and for a “no” or a “helped” that it leaves out. The check compares words and not meanings, so a line can still claim more than you did, join two true things into a false one, or leave out something that matters.'
+  'Read each line against your own before you send it. Look for a degree, a job title or an employer you never had. Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from, and for a “no” or a “helped” that it leaves out. The check compares words and not meanings, so a line can still say you have a degree you only began, claim more than you did, join two true things into a false one, or leave out something that matters.'
 
 /**
  * Whose text a tailored resume is, before anything else is said of it, and what

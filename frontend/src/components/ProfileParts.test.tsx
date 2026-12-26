@@ -501,12 +501,12 @@ describe('the profile parts', () => {
     ).toBeInTheDocument()
   })
 
-  it("names a job applied to by its company when a refusal points into it", async () => {
+  it('names a job applied to as its list shows it when a refusal points into it', async () => {
     stubProfileService(profileWith([]), {
       '/profile/companies': () =>
         answer(
           422,
-          refusal(['body', 'applied', 0, 'title'], 'A job title cannot contain control characters'),
+          refusal(['body', 'applied', 1, 'title'], 'A job title cannot contain control characters'),
         ),
     })
     render(<ProfilePanel />)
@@ -514,11 +514,13 @@ describe('the profile parts', () => {
 
     await type('Companies', 'Company', 'Example Corp')
     await type('Companies', 'Job title', 'Data Analyst{Enter}')
+    await type('Companies', 'Company', 'Example Corp')
+    await type('Companies', 'Job title', 'Editor{Enter}')
     await save('Companies')
 
     expect(
       await part('Companies').findByText(
-        'A job title cannot contain control characters: Example Corp',
+        'A job title cannot contain control characters: Editor at Example Corp',
       ),
     ).toBeInTheDocument()
   })
@@ -949,7 +951,7 @@ describe('the profile parts, past the first visit', () => {
     const tooLong = `${'b'.repeat(row.longest)}😀`
 
     await row.add(longest)
-    expect(noticeOf(row.heading)).toHaveTextContent(/^$/)
+    expect(noticeOf(row.heading)).toHaveTextContent(/ added$/)
     await row.add(tooLong)
 
     expect(noticeOf(row.heading)).toHaveTextContent(row.tooLong(tooLong))

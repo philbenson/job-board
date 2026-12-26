@@ -5,6 +5,11 @@ Invariant: a line that is not marked as the person's own words passed the check
 to three of them, all of which are there. A heading is one of their own or a plain one,
 and what tells how to reach them is copied whole, by its number.
 
+A sentence of the resume may run over several of its lines, and the model may name only one.
+The rest of the sentence is then shown with it, as the source of the line or in its place,
+so that the person sees a "helped" that stands in the half that was not named. The check
+does not read that rest, since it would then refuse honest lines too.
+
 A line that was refused is never dropped in silence, nor sent back to the model to be
 written again, which the person would pay for. The lines it names stand in its place, word
 for word and marked, each once however many refused lines name it. A line that names none
@@ -32,7 +37,7 @@ from job_board.tailoring.added_facts import added_fact
 from job_board.tailoring.draft import MOST_SOURCES
 from job_board.tailoring.headings import INSTEAD, heading_in
 from job_board.tailoring.languages import is_in_english
-from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of
+from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of, whole_sentences
 
 LONGEST_TAILORED_LINE = LONGEST_SENTENCE  # as long as the longest of their own may be
 MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of all of it as text: it is a resume, cut or ordered
@@ -47,7 +52,10 @@ class TailoredLine(BaseModel):
     text: str = Field(
         description="The line. Their own words may be several, one under another, as in the resume."
     )
-    rests_on: list[int] = Field(description="The numbers of their lines, from 1, in order.")
+    rests_on: list[int] = Field(
+        description="The numbers of their lines, from 1, in order: "
+        "those it was written from, and the rest of a sentence that runs over several."
+    )
     own_words: bool = Field(
         description="Whether it is their own, word for word, in the place of one that did not "
         "pass the check."
@@ -163,10 +171,13 @@ class _Reading:
         if not self._fits(line):
             self.left_out += 1
             return None
-        return TailoredLine(text=line, rests_on=rests_on, own_words=False)
+        return TailoredLine(
+            text=line, rests_on=whole_sentences(self.own, rests_on), own_words=False
+        )
 
     def _in_their_own_words(self, rests_on: list[int]) -> TailoredLine | None:
-        not_yet = [number for number in rests_on if number not in self._own_words_shown]
+        whole = whole_sentences(self.own, rests_on)
+        not_yet = [number for number in whole if number not in self._own_words_shown]
         words = "\n".join(self.own[number - 1] for number in not_yet)
         if not_yet and not self._fits(words):
             self.left_out += 1

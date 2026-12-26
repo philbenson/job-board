@@ -1569,7 +1569,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "malformed" | "rejected" | "not-permitted" | "unavailable" | "check-running" | "too-many-checks";
+            reason: "malformed" | "rejected" | "not-permitted" | "model-not-found" | "country-refused" | "unavailable" | "check-running" | "too-many-checks";
         };
         /** ModelKeyToSave */
         ModelKeyToSave: {
@@ -1756,6 +1756,11 @@ export interface components {
              * @description The one model asked for everything, as its own page calls it.
              */
             model: string;
+            /**
+             * Not Permitted Advice
+             * @description What it may mean by refusing a key the model, and what to do about it. Empty where another key is the answer.
+             */
+            not_permitted_advice: string;
             keys_page: components["schemas"]["ProvidersPage"];
             turn_off_page: components["schemas"]["ProvidersPage"];
             limits_page: components["schemas"]["ProvidersPage"];
@@ -1995,7 +2000,7 @@ export interface components {
             text: string;
             /**
              * Rests On
-             * @description The numbers of their lines, from 1, in order.
+             * @description The numbers of their lines, from 1, in order: those it was written from, and the rest of a sentence that runs over several.
              */
             rests_on: number[];
             /**
@@ -3652,7 +3657,7 @@ export interface operations {
                     "application/json": components["schemas"]["ModelKeyRefused"];
                 };
             };
-            /** @description The provider did not confirm the key */
+            /** @description The provider did not confirm the key, or serves nobody from here */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3681,6 +3686,15 @@ export interface operations {
             };
             /** @description No valid session token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description A key of this person's is being checked */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

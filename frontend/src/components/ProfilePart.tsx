@@ -1,11 +1,12 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { SectionRoute } from '../api/profile.ts'
-import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { SaidLine } from './SaidLine.tsx'
+import { UnaddedContext, useUnaddedRefusal } from './unadded.ts'
 import type { ProfilePart as Part } from './useProfilePart.ts'
 
 type ProfilePartProps = {
   heading: string
-  part: Pick<Part<SectionRoute>, 'answered' | 'held' | 'notice' | 'refuse' | 'saveLine'>
+  part: Pick<Part<SectionRoute>, 'answered' | 'clearLines' | 'held' | 'notice' | 'saveLine'>
   /** Checks the part's own fields, then sends its body. */
   onSave: () => void
   children: ReactNode
@@ -21,14 +22,16 @@ type ProfilePartProps = {
  */
 export function ProfilePart({ heading, part, onSave, children }: ProfilePartProps) {
   const headingId = useId()
-  const [unadded] = useState<Unadded>(() => new Map())
+  const { unadded, refusal, refuses } = useUnaddedRefusal()
 
   function save(): void {
-    const refusal = unaddedSentence(unadded, 'save')
-    if (refusal === null) {
-      onSave()
+    if (part.held) {
+      return
+    }
+    if (refuses('save')) {
+      part.clearLines()
     } else {
-      part.refuse(refusal)
+      onSave()
     }
   }
 
@@ -37,9 +40,7 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
       <h3 id={headingId}>{heading}</h3>
       {!part.answered && <p>Not answered yet.</p>}
       <UnaddedContext value={unadded}>{children}</UnaddedContext>
-      {/* Both status lines stay on the page and change their words, which
-          is what a screen reader announces. */}
-      <p role="status">{part.notice}</p>
+      <SaidLine {...part.notice} />
       {/* Named for its part, after the word it shows, so a list of the
           page's buttons tells the nine apart and a spoken "Save" still
           matches. */}
@@ -47,7 +48,7 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
         Save{' '}
         <span className="visually-hidden">{heading.toLowerCase()}</span>
       </button>
-      <p role="status">{part.saveLine}</p>
+      <SaidLine words={refusal.words || part.saveLine} times={refusal.times} />
     </section>
   )
 }

@@ -67,9 +67,9 @@ class ModelKey(Base):
     """A person's own key for a model provider, sealed so only the service can open it.
 
     A person has one, whichever provider it is of. Only the last four characters
-    are kept in the clear, to show which key is saved. ``failure`` says why its provider
-    stopped accepting the key, if it did: nothing is asked on it until a key is saved again,
-    which clears it.
+    are kept in the clear, to show which key is saved. ``failure`` says why
+    the last request on the key found that it cannot be used, if it did: nothing is asked on
+    it until a key is saved again, which clears it.
     """
 
     __tablename__ = "model_keys"

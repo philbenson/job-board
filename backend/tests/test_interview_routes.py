@@ -75,6 +75,7 @@ from job_board.model_key.sealing import seal
 from job_board.model_runs import SHUTDOWN_GRACE_SECONDS, ModelRuns
 from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.on_request.readiness import readiness
+from job_board.providers.failed_requests import UnreadableReply
 from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import WRITE_SECONDS
 
@@ -1162,6 +1163,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
     ("reply", "failure"),
     [
         (status_error(500), "server-error"),
+        (UnreadableReply("TypeError"), "server-error"),
         (status_error(418), "refused"),
         (timed_out(), "timed-out"),
         (never_connected(), "connection-error"),
@@ -1172,6 +1174,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
     ],
     ids=[
         "server-error",
+        "unreadable-reply",
         "refused",
         "timed-out",
         "never-connected",

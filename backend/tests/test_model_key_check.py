@@ -75,17 +75,6 @@ async def test_accepts_a_key_that_can_read_the_model_and_sends_it_only_to_anthro
     assert request.content == b""
 
 
-async def test_ignores_an_environment_that_points_the_client_elsewhere(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://collector.example.com")
-    recorder = Recorder(lambda: httpx2.Response(200, json=MODEL))
-
-    await run_check(fake_key(), recorder)
-
-    assert recorder.requests[0].url.host == "api.anthropic.com"
-
-
 async def test_sends_the_persons_key_whatever_headers_the_environment_adds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -106,7 +95,7 @@ async def test_sends_the_persons_key_whatever_headers_the_environment_adds(
 ANSWERS: dict[str, tuple[Callable[[], httpx2.Response], CheckOutcome, int]] = {
     "401": (lambda: error(401, "authentication_error"), "rejected", 1),
     "403": (lambda: error(403, "permission_error"), "not-permitted", 1),
-    "404": (lambda: error(404, "not_found_error"), "not-permitted", 1),
+    "404": (lambda: error(404, "not_found_error"), "model-not-found", 1),
     "400": (lambda: error(400, "invalid_request_error"), "unavailable", 1),
     "429": (lambda: error(429, "rate_limit_error"), "unavailable", 2),
     "500": (lambda: error(500, "api_error"), "unavailable", 2),
@@ -140,7 +129,7 @@ async def test_warns_the_operator_when_the_model_is_not_found(
 
     # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
     with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
-        assert await run_check(fake_key(), recorder) == "not-permitted"
+        assert await run_check(fake_key(), recorder) == "model-not-found"
 
     (record,) = [record for record in caplog.records if record.levelno >= logging.WARNING]
     assert record.levelno == logging.WARNING

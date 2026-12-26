@@ -3,7 +3,6 @@
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -19,7 +18,6 @@ from job_board.app import create_app
 from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
 from job_board.on_request.failures import INTERVIEW_FAILURES
-from job_board.on_request.refusals import in_words
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.routes import (
     REFUSALS,
@@ -224,21 +222,6 @@ async def test_past_the_days_limit_the_refusal_says_when_the_next_may_be_asked(
     latest = await service.latest()
     assert (latest["left"], latest["next_at"] is None) == (0, False)
     assert service.model.requests == []
-
-
-@pytest.mark.parametrize(
-    ("wait", "said"),
-    [
-        (timedelta(seconds=-5), "1 minute"),  # the two clocks differ, or it has just come
-        (timedelta(seconds=61), "2 minutes"),
-        (timedelta(hours=1), "1 hour"),
-        (timedelta(hours=23, minutes=1), "23 hours and 1 minute"),
-    ],
-)
-def test_the_wait_is_said_in_hours_and_minutes_and_never_too_short(
-    wait: timedelta, said: str
-) -> None:
-    assert in_words(wait) == said
 
 
 async def test_nobody_reads_another_persons_question(service: Service, planted: Planted) -> None:

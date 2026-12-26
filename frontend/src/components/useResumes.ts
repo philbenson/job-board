@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   type ResumeOfJob,
   type WrittenResume,
@@ -10,6 +10,7 @@ import {
 import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { composed } from './profileText.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
 /**
@@ -59,19 +60,7 @@ export function useTyping(): Typing {
       before.get(id)?.text === text ? new Map([...before].filter(([one]) => one !== id)) : before,
     )
   }, [])
-  const wouldBeLost = [...typed.values()].some(({ text, from }) => text !== from.text)
-  useEffect(() => {
-    if (!wouldBeLost) {
-      return
-    }
-    const ask = (leaving: BeforeUnloadEvent) => {
-      leaving.preventDefault()
-    }
-    window.addEventListener('beforeunload', ask)
-    return () => {
-      window.removeEventListener('beforeunload', ask)
-    }
-  }, [wouldBeLost])
+  useAskBeforeLeaving([...typed.values()].some(({ text, from }) => text !== from.text))
   return { typed, type, letGo }
 }
 

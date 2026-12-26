@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StoredSection } from '../api/profile.ts'
+import { holdsShown, type StoredSection } from '../api/profile.ts'
 import { PairsEditor } from './PairsEditor.tsx'
 import {
   MAX_APPLIED,
@@ -36,11 +36,16 @@ export function CompaniesPart({ stored, reads }: { stored: Companies | null; rea
     'Could not save your companies; your changes are still here',
     reads,
     show,
+    shows,
   )
 
-  function show(section: Companies): void {
-    setWatch(section.watch)
-    setApplied(section.applied)
+  function show(section: Companies | null): void {
+    setWatch(section?.watch ?? [])
+    setApplied(section?.applied ?? [])
+  }
+
+  function shows(section: Companies | null): boolean {
+    return holdsShown(section ?? { watch: [], applied: [] }, { watch, applied })
   }
 
   return (
@@ -50,7 +55,7 @@ export function CompaniesPart({ stored, reads }: { stored: Companies | null; rea
       onSave={() => {
         part.send(
           { watch, applied },
-          { watch, applied: applied.map((job) => job.company) },
+          { watch, applied: applied.map(jobShown) },
         )
       }}
     >

@@ -53,7 +53,11 @@ def prepared(
     """The messages, each reply that does not go back whole as its words and tool calls alone."""
     answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
     return [
-        AIMessage(message.text, tool_calls=[*message.tool_calls, *_emptied(message, answered)])
+        AIMessage(
+            # A line break beside a call is no words, and Anthropic refuses a text of nothing else.
+            message.text if message.text.strip() else "",
+            tool_calls=[*message.tool_calls, *_emptied(message, answered)],
+        )
         if isinstance(message, AIMessage)
         and (message.invalid_tool_calls or not goes_back_whole(message))
         else message

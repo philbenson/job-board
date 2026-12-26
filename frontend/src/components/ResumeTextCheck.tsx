@@ -11,6 +11,7 @@ import {
 import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
 import { sameWords } from './sameWords.ts'
 import { timeOf } from './timeOf.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
@@ -19,7 +20,7 @@ const NOT_SAVED = 'Could not save your resume’s text'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 const REPLACED =
-  'Your resume was replaced since this text was read. Reload the page to check the new text.'
+  'Your resume was replaced since this text was read. Reload the page to check the new text; that loses anything not yet saved on the page.'
 
 /** What the status line says once an unchecked text is read, by how reading the file went. */
 const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
@@ -61,6 +62,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   const countId = useId()
   const length = [...text].length
   const overCap = length > MAX_RESUME_TEXT_LENGTH
+  useAskBeforeLeaving(held !== null && text !== (held.text ?? ''))
 
   useEffect(() => {
     const controller = new AbortController()

@@ -249,13 +249,25 @@ describe('KeySetup', () => {
     })
 
     it.each([
-      [/refused, not confirmed, or stopped/, 4],
+      [/refused or stopped/, 4],
       [/run out of credit/, 2],
     ])('sends %s to the step that fixes it', (words, number) => {
       show('anthropic')
 
       expect(trouble(words)).toHaveTextContent(`step ${number}`)
     })
+  })
+
+  it.each([
+    ['anthropic', 'Anthropic'],
+    ['openai', 'OpenAI'],
+    ['google', 'Google'],
+  ] as const)('says to save a key that %s did not confirm again, and not to make another', (code, name) => {
+    show(code)
+
+    expect(trouble(/not confirmed/)).toHaveTextContent(
+      `If a key is not confirmed, ${name} gave no clear answer about it: save the same key again later.`,
+    )
   })
 
   describe('for OpenAI', () => {
@@ -289,8 +301,16 @@ describe('KeySetup', () => {
       expect(step(4)).toHaveTextContent('Permissions at All')
     })
 
+    it('says that a key held to a list of addresses is refused, and a new one like it too', () => {
+      show('openai')
+
+      expect(trouble(/list of allowed IP addresses/)).toHaveTextContent(
+        'a new key like it would be refused too',
+      )
+    })
+
     it.each([
-      [/refused, not confirmed, or stopped/, 4],
+      [/refused or stopped/, 4],
       [/run out of credit/, 2],
     ])('sends %s to the step that fixes it', (words, number) => {
       show('openai')
@@ -326,7 +346,7 @@ describe('KeySetup', () => {
       show('google')
 
       expect(step(5)).toHaveTextContent('can be refused for about a minute')
-      expect(trouble(/refused, not confirmed, or stopped/)).toHaveTextContent(
+      expect(trouble(/refused or stopped/)).toHaveTextContent(
         'wait a minute and save it again',
       )
     })
@@ -334,7 +354,7 @@ describe('KeySetup', () => {
     it('sends a refused key to the Billing page before a new one, which would be refused too', () => {
       show('google')
 
-      const line = trouble(/refused, not confirmed, or stopped/)
+      const line = trouble(/refused or stopped/)
       expect(line).toHaveTextContent(
         'If the key’s project has no billing set up, or an unpaid balance, put that right there and save the same key again: a new key of that project would be refused too. If it has neither problem, make a new key: step 4.',
       )
@@ -342,7 +362,7 @@ describe('KeySetup', () => {
     })
 
     it.each([
-      [/refused, not confirmed, or stopped/, 4],
+      [/refused or stopped/, 4],
       [/run out of credit/, 2],
       [/limits requests on your key/, 2],
     ])('sends %s to the step that fixes it', (words, number) => {

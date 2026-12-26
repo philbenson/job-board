@@ -10,10 +10,14 @@ import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import type { RefusedAt } from '../api/profile.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { isLost, lookedUp } from './lostSave.ts'
+import { noticeAnd } from './notices.ts'
 import { MAX_TITLE_LENGTH } from './profileLimits.ts'
 import { refusalSentence } from './profileRefusals.ts'
+import { SaidLine } from './SaidLine.tsx'
 import { TextListEditor } from './TextListEditor.tsx'
-import { type Unadded, UnaddedContext, unaddedSentence } from './unadded.ts'
+import { UnaddedContext, useUnaddedRefusal } from './unadded.ts'
+import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
+import { useSaid } from './useSaid.ts'
 import { whenVisible } from './whenVisible.ts'
 
 const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
@@ -26,7 +30,7 @@ const NOT_SAVED = 'Could not save your words; your changes are still here'
 const SAVED =
   'Saved. Your list applies from the next scoring run. A posting you let back is rated in its turn, newest first.'
 const KEPT_YOURS =
-  'Your words were saved elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one.'
+  'Your words were changed elsewhere while you were editing them. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
@@ -36,16 +40,19 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  *
  * Invariant: what the page says of the list is about the list shown. At most
  * one check or save is out, the part is held while it is, and any edit takes
- * the last answer off the page. After a save the list shown is the one stored.
- * A save that had no answer may have been made, so the words are read before
- * anything is said of it.
+ * the last answer off the page. After a save the list shown is the one stored,
+ * unless an earlier save that had no answer lands after it, and the next reading
+ * then shows that one. A save that had no answer may have been made, so the
+ * words are read before anything is said of it. A later reading that brings the
+ * list it sent is known for that save, not taken for a change made elsewhere.
  *
  * A save replaces the whole list, so the words are read again each time the
  * page comes back into view: one left open while another page saved would
  * otherwise save its old list over the new. An unsaved edit is kept, and the
- * page says so. Two pages in view at once, or a save pressed before this read
- * has answered, can still replace a newer list, since the service takes the
- * last save without asking what it replaces.
+ * page says so until the edit is saved or undone to the stored list. Two pages
+ * in view at once, or a save pressed before this read has answered, can still
+ * replace a newer list, since the service takes the last save without asking
+ * what it replaces.
  *
  * A list that could not be read offers Retry and nothing to change: a save made
  * from an empty page would drop the words unseen. The controls are held with
@@ -60,7 +67,7 @@ export function FilterWords() {
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
   // The editor's line, and the line under Check and Save.
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useSaid()
   const [said, setSaid] = useState('')
   const [out, setOut] = useState<'check' | 'save' | null>(null)
   const [preview, setPreview] = useState<FilterPreview | null>(null)
@@ -68,24 +75,44 @@ export function FilterWords() {
   // The list as last read or saved, to tell an unsaved edit by; null before
   // the first read.
   const [stored, setStored] = useState<readonly string[] | null>(null)
+  // Whether that list was changed elsewhere under an unsaved edit, so that a
+  // save would replace words the person has not seen.
+  const [overtaken, setOvertaken] = useState(false)
+  // The list of the last save, while it is not known whether it was made.
+  const [lost, setLost] = useState<readonly string[] | null>(null)
   // A list read and not yet taken.
   const [found, setFound] = useState<string[] | null>(null)
   const reading = useRef<AbortController | null>(null)
-  const [unadded] = useState<Unadded>(() => new Map())
+  const { unadded, refusal, refuses } = useUnaddedRefusal()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   const held = out !== null
+  useAskBeforeLeaving(stored !== null && !sameWords(words, stored))
 
   // A list read from the service is taken while rendering, once no check or
   // save is out, so it is judged against the list as it then stands. One that
   // is already known to be stored changes nothing.
   if (found !== null && !held) {
     setFound(null)
-    if (stored === null || !sameWords(found, stored)) {
+    if (lost !== null && sameWords(found, lost)) {
+      // Edits made since are unsaved, and nobody else's list is under them.
+      setLost(null)
+      setStored(found)
+      setOvertaken(false)
+      if (sameWords(words, found)) {
+        setNotice('')
+        setSaid(SAVED)
+      } else if (preview !== null) {
+        // The check compared with the list stored before.
+        setSaid('')
+      }
+      setPreview(null)
+    } else if (stored === null || !sameWords(found, stored)) {
       const unsaved = stored !== null && !sameWords(words, stored) && !sameWords(words, found)
       setStored(found)
-      setNotice(unsaved ? KEPT_YOURS : '')
+      setNotice('')
+      setOvertaken(unsaved)
       // A check compares with the stored list, so its answer is out of date
       // either way. Any other line under an unsaved edit, that its save
       // failed say, still holds.
@@ -154,12 +181,11 @@ export function FilterWords() {
    * in place of the last answer.
    */
   function refused(act: 'check' | 'save'): boolean {
-    const refusal = unaddedSentence(unadded, act)
-    if (refusal === null) {
+    if (!refuses(act)) {
       return false
     }
     setNotice('')
-    setSaid(refusal)
+    setSaid('')
     setPreview(null)
     return true
   }
@@ -203,6 +229,7 @@ export function FilterWords() {
     if (held || refused('save')) {
       return
     }
+    setLost(null)
     const signal = start('save')
     const sent = await saveFilterWords(getToken, words, signal)
     const saved =
@@ -219,6 +246,7 @@ export function FilterWords() {
     }
     setOut(null)
     if (isLost(saved)) {
+      setLost(words)
       setSaid(saved.lost)
     } else if (failed(saved)) {
       setSaid(sentence(saved, NOT_SAVED))
@@ -228,6 +256,7 @@ export function FilterWords() {
       setFound(null)
       setStored(saved.words)
       setWords(saved.words)
+      setOvertaken(false)
       setSaid(SAVED)
     }
   }
@@ -267,6 +296,9 @@ export function FilterWords() {
               items={words}
               onChange={(next) => {
                 setWords(next)
+                if (stored !== null && sameWords(next, stored)) {
+                  setOvertaken(false)
+                }
                 setNotice('')
                 setSaid('')
                 setPreview(null)
@@ -283,7 +315,10 @@ export function FilterWords() {
               emptyText="No words yet, so no title is ruled out by one."
             />
           </UnaddedContext>
-          <p role="status">{notice}</p>
+          <SaidLine
+            words={overtaken ? noticeAnd(KEPT_YOURS, notice.words) : notice.words}
+            times={notice.times}
+          />
           {/* Named for the list, after the word each shows, as a profile part's Save is. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
             Check <span className="visually-hidden">words</span>
@@ -291,9 +326,12 @@ export function FilterWords() {
           <button type="button" aria-disabled={held} onClick={() => void save()}>
             Save <span className="visually-hidden">words</span>
           </button>
-          <p role="status">
-            {out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : said}
-          </p>
+          <SaidLine
+            words={
+              out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : refusal.words || said
+            }
+            times={refusal.times}
+          />
           {preview !== null && <PreviewLists preview={preview} />}
         </>
       )}

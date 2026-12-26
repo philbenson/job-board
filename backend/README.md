@@ -56,7 +56,7 @@ The service sends people's words and keys to the model providers, through librar
 | `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes`, in capitals or not | send every request and reply to LangSmith |
 | `LANGSMITH_GATEWAY` | at anything but `false`, `0`, `no` or empty | send requests, with the person's key, to LangSmith's gateway or another address |
 | `ANTHROPIC_CUSTOM_HEADERS`, `OPENAI_CUSTOM_HEADERS` | even empty | add headers to each request |
-| `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
+| `ANTHROPIC_PROXY`, `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
 | `ANTHROPIC_LOG`, `OPENAI_LOG`, `GOOGLE_GENAI_DEBUG` | unless empty | write what is sent to the log |
 | `GOOGLE_GENAI_CLIENT_MODE` | unless empty | keep requests in files |
 | `GOOGLE_GENAI_DEFAULT_HEADERS` | unless empty | add headers to each request |
@@ -91,7 +91,7 @@ It logs one line for each person, and says how many postings their search left o
 One posting's failure does not always stop a batch:
 
 - **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting, records nothing of it, and logs it. A second such refusal stops the batch.
-- **A request gets no answer**, because it ran out of time or the provider failed. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
+- **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
 - **The connection fails.** The batch stops at once.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 

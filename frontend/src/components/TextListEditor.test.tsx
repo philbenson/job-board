@@ -58,7 +58,7 @@ describe('TextListEditor', () => {
     fireEvent.change(input, { target: { value: 'x'.repeat(12) } })
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual(['No travel', 'No nights', 'x'.repeat(12)])
-    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(screen.getByRole('status')).toHaveTextContent(`${'x'.repeat(12)} added`)
 
     await user.type(input, 'No weekends{Enter}')
     expect(shownRules()).toHaveLength(3)
@@ -106,6 +106,18 @@ describe('TextListEditor', () => {
     expect(input).toHaveValue('No nights')
   })
 
+  it('takes a letter filler alone, which shows nothing, as blank', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={[]} />)
+    const input = screen.getByRole('textbox', { name: 'Add a rule' })
+
+    await user.type(input, '\u3164{Enter}')
+
+    expect(shownRules()).toEqual([])
+    expect(input).toHaveValue('')
+    expect(screen.getByRole('status')).toHaveTextContent('Type a rule first')
+  })
+
   it('trims invisible format characters with the whitespace at both ends, as the backend does', async () => {
     const user = userEvent.setup()
     render(<Rules initial={[]} />)
@@ -116,16 +128,88 @@ describe('TextListEditor', () => {
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual([])
     expect(input).toHaveValue('')
+    expect(screen.getByRole('status')).toHaveTextContent('Type a rule first')
 
     // A zero-width space and a byte order mark at the ends do not count
     // towards the longest length.
     fireEvent.change(input, { target: { value: `\u200B${'x'.repeat(12)}\uFEFF ` } })
     await user.type(input, '{Enter}')
-    expect(screen.getByRole('status')).toHaveTextContent(/^$/)
+    expect(screen.getByRole('status')).toHaveTextContent(`${'x'.repeat(12)} added`)
 
     // A direction control stays, for the backend to refuse.
     fireEvent.change(input, { target: { value: '\u2066No nights' } })
     await user.type(input, '{Enter}')
     expect(shownRules()).toEqual(['x'.repeat(12), '\u2066No nights'])
+  })
+
+  it('keeps a flag spelled in tags whole at the end, as the backend does, and trims other tags', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={[]} />)
+    const input = screen.getByRole('textbox', { name: 'Add a rule' })
+    const tags = '\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}'
+    const scotland = `\u{1F3F4}${tags}`
+
+    fireEvent.change(input, { target: { value: `In ${scotland}\u200B ` } })
+    await user.type(input, '{Enter}')
+    fireEvent.change(input, { target: { value: `No nights${tags}` } })
+    await user.type(input, '{Enter}')
+
+    expect(shownRules()).toEqual([`In ${scotland}`, 'No nights'])
+  })
+
+  describe('when the list is replaced from outside', () => {
+    function given(items: string[]) {
+      return (
+        <>
+          <TextListEditor
+            items={items}
+            onChange={() => {}}
+            onNotice={() => {}}
+            held={false}
+            inputLabel="Add a rule"
+            listLabel="Your own rules"
+            oneNoun="A rule"
+            itemNoun="rule"
+            pluralNoun="rules"
+            cap={3}
+            maxLength={12}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      )
+    }
+
+    it('moves focus to the input when the Remove that had it went with its item', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      screen.getByRole('button', { name: 'Remove No nights' }).focus()
+
+      rerender(given(['No travel']))
+
+      expect(screen.getByRole('textbox', { name: 'Add a rule' })).toHaveFocus()
+    })
+
+    it('leaves focus on a Remove whose item stays', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      const kept = screen.getByRole('button', { name: 'Remove No travel' })
+      kept.focus()
+
+      rerender(given(['No travel']))
+
+      expect(kept).toHaveFocus()
+    })
+
+    it('takes no focus when none was on a Remove that went', () => {
+      const { rerender } = render(given(['No travel', 'No nights']))
+      screen.getByRole('button', { name: 'Remove No nights' }).focus()
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+      elsewhere.focus()
+
+      rerender(given(['No travel']))
+      expect(elsewhere).toHaveFocus()
+
+      elsewhere.blur()
+      rerender(given([]))
+      expect(document.body).toHaveFocus()
+    })
   })
 })

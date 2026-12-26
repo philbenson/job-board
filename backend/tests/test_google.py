@@ -6,13 +6,18 @@ What every provider has to do the same is in ``test_every_provider.py``.
 import logging
 import os
 import secrets
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 import httpx2
 import pytest
-from canned_google import blocked, ended, error, said
+from canned_google import blocked, ended, error, response, said
 from canned_server import Received, Reply, canned_server
+from langchain_core.runnables import Runnable
 from test_model_key_check import FAILURES, Recorder
 
+from job_board.briefs.model import brief_model
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
 from job_board.logging_setup import LOGGER_NAME
@@ -20,8 +25,10 @@ from job_board.model_errors import failed_requests, failure_reason
 from job_board.model_key.check import CheckOutcome, check_key
 from job_board.providers import google
 from job_board.providers.google import GOOGLE, MODEL
+from job_board.questions.model import question_model
 from job_board.scoring.graph import rate
 from job_board.scoring.model import rating_model
+from job_board.tailoring.model import tailoring_model
 
 ENTRY = {"name": f"models/{MODEL}", "supportedGenerationMethods": ["generateContent"]}
 # What Google's client and LangChain's read, but for what this service will not run under.
@@ -45,6 +52,7 @@ NAMED = {
 # The first turns LangChain's package to Vertex AI unless it is told otherwise, and both
 # turn the client that it builds, whatever it is told.
 TO_VERTEX_AI = ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE")
+REFUSED_LOCATION = "User location is not supported for the API use."
 NOT_A_KEY = error(400, "INVALID_ARGUMENT", "API_KEY_INVALID")
 # Words invented: Google documents none for an unpaid balance, and no code of its own.
 UNPAID = error(403, "PERMISSION_DENIED", said="The project's billing account has a balance to pay.")
@@ -89,9 +97,11 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
         (error(401, "UNAUTHENTICATED"), "rejected"),
         (error(403, "PERMISSION_DENIED"), "not-permitted"),
         (UNPAID, "not-permitted"),
-        (error(404, "NOT_FOUND"), "not-permitted"),
-        # About billing, or about where this server stands: neither is the key's.
+        (error(404, "NOT_FOUND"), "model-not-found"),
+        # About where this server stands, or about billing: neither is the key's.
+        (error(400, "FAILED_PRECONDITION", said=REFUSED_LOCATION), "country-refused"),
         (error(400, "FAILED_PRECONDITION"), "unavailable"),
+        (error(400, "INVALID_ARGUMENT", said=REFUSED_LOCATION), "unavailable"),
         (error(400, "INVALID_ARGUMENT"), "unavailable"),
         (error(402, "RESOURCE_EXHAUSTED"), "unavailable"),
         (error(429, "RESOURCE_EXHAUSTED"), "unavailable"),
@@ -105,7 +115,9 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
             "403",
             "403 unpaid",
             "404",
+            "country",
             "billing or country",
+            "400 that names a location",
             "400",
             "402",
             "429",
@@ -130,6 +142,9 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert key[:20] not in caplog.text
     # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (reply.status == 404)
+    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(alarms) == (outcome == "country-refused")
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())
@@ -149,6 +164,7 @@ FAILED_REQUESTS: list[tuple[Reply, str, str | None]] = [
     (UNPAID, "not-permitted", "not-permitted"),
     (error(404, "NOT_FOUND"), "model-not-found", None),
     (error(400, "FAILED_PRECONDITION"), "billing-or-country", None),
+    (error(400, "FAILED_PRECONDITION", said=REFUSED_LOCATION), "country-refused", None),
     (error(408, "CANCELLED"), "timed-out", None),
     (error(429, "RESOURCE_EXHAUSTED"), "rate-limited", None),
     (error(500, "INTERNAL"), "server-error", None),
@@ -217,6 +233,14 @@ async def test_a_reply_that_came_to_nothing_says_why(reply: Reply, ending: str) 
     assert (answer.text, GOOGLE.ending(answer)) == ("", ending)
 
 
+async def test_a_reply_with_no_words_that_reports_its_tokens_is_judged_as_any_other() -> None:
+    for reply in (said(""), response(), ended("STOP")):
+        with canned_server(reply) as server:
+            async with interview_model(GOOGLE, new_key(), base_url=server.url) as model:
+                answer = await model.ainvoke("Go on.")
+        assert (answer.text, GOOGLE.ending(answer)) == ("", "whole"), reply
+
+
 @pytest.mark.parametrize(("reason", "ending"), [*ENDED.items(), ("STOP", "whole")])
 async def test_a_reply_that_holds_words_is_whole_only_when_google_says_it_stopped(
     reason: str, ending: str
@@ -274,6 +298,32 @@ async def test_what_the_environment_names_changes_nothing_of_a_request(
     what_it_is = plain.headers.pop("user-agent")
     assert named.headers.pop("user-agent") == f"{what_it_is}+remote_reasoning_engine"
     assert named == plain
+
+
+async def test_only_what_no_later_request_goes_on_from_is_kept_from_the_cache() -> None:
+    asking: dict[str, Callable[..., AbstractAsyncContextManager[Runnable[Any, Any]]]] = {
+        "brief": brief_model,
+        "tailored resume": tailoring_model,
+        "rating": rating_model,
+        "interview": interview_model,
+        "question": question_model,
+    }
+    kept = {}
+    for name, opened in asking.items():
+        whole = said('{"score": 4, "reason": "A close match."}')
+        with canned_server(whole) as server:
+            async with opened(GOOGLE, new_key(), base_url=server.url) as model:
+                await model.ainvoke("Go on.")
+        (sent,) = server.received
+        kept[name] = sent.body.get("cacheControl")
+    off = {"mode": "OFF"}
+    assert kept == {
+        "brief": off,
+        "tailored resume": off,
+        "rating": None,
+        "interview": None,
+        "question": None,
+    }
 
 
 async def test_no_temperature_is_sent_even_to_a_model_the_package_does_not_know(

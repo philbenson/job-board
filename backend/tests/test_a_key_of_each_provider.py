@@ -158,8 +158,13 @@ COUNTRY = "unsupported_country_region_territory"
     [
         (OPENAIS, openai_error(403, COUNTRY), "country-refused"),
         (GOOGLES, google_error(400, "FAILED_PRECONDITION"), "billing-or-country"),
+        (
+            GOOGLES,
+            google_error(400, "FAILED_PRECONDITION", said="User location is not supported."),
+            "country-refused",
+        ),
     ],
-    ids=["openai", "google"],
+    ids=["openai", "google, for either", "google"],
 )
 async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_use_and_marks_no_key(
     canned: Canned,

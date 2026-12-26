@@ -1722,7 +1722,7 @@
             }
           },
           "503": {
-            "description": "The provider did not confirm the key",
+            "description": "The provider did not confirm the key, or serves nobody from here",
             "content": {
               "application/json": {
                 "schema": {
@@ -1757,6 +1757,16 @@
           },
           "401": {
             "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A key of this person's is being checked",
             "content": {
               "application/json": {
                 "schema": {
@@ -5123,6 +5133,8 @@
               "malformed",
               "rejected",
               "not-permitted",
+              "model-not-found",
+              "country-refused",
               "unavailable",
               "check-running",
               "too-many-checks"
@@ -5591,6 +5603,11 @@
             "title": "Model",
             "description": "The one model asked for everything, as its own page calls it."
           },
+          "not_permitted_advice": {
+            "type": "string",
+            "title": "Not Permitted Advice",
+            "description": "What it may mean by refusing a key the model, and what to do about it. Empty where another key is the answer."
+          },
           "keys_page": {
             "$ref": "#/components/schemas/ProvidersPage"
           },
@@ -5620,6 +5637,7 @@
           "code",
           "name",
           "model",
+          "not_permitted_advice",
           "keys_page",
           "turn_off_page",
           "limits_page",
@@ -6178,7 +6196,7 @@
             },
             "type": "array",
             "title": "Rests On",
-            "description": "The numbers of their lines, from 1, in order."
+            "description": "The numbers of their lines, from 1, in order: those it was written from, and the rest of a sentence that runs over several."
           },
           "own_words": {
             "type": "boolean",

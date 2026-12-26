@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { COMPANY_SIZE_NAMES, type CompanySize, type StoredSection } from '../api/profile.ts'
+import { COMPANY_SIZE_NAMES, holdsShown, type CompanySize, type StoredSection } from '../api/profile.ts'
 import { ChoiceSet } from './ChoiceSet.tsx'
 import { SIZE_CHOICES } from './profileChoices.ts'
 import { YesNoField } from './ProfileFields.tsx'
@@ -30,12 +30,25 @@ export function DealBreakersPart({
     'Could not save your deal-breakers; your changes are still here',
     reads,
     show,
+    shows,
   )
 
-  function show(section: DealBreakers): void {
-    setIndustries(section.industries)
-    setSizes(section.company_sizes)
-    setNoAgencies(section.no_agencies)
+  function show(section: DealBreakers | null): void {
+    setIndustries(section?.industries ?? [])
+    setSizes(section?.company_sizes ?? [])
+    setNoAgencies(section?.no_agencies ?? false)
+  }
+
+  function shows(section: DealBreakers | null): boolean {
+    // A size unticked and ticked again goes to the end, and says the same there.
+    return holdsShown(
+      {
+        industries: section?.industries ?? [],
+        company_sizes: (section?.company_sizes ?? []).toSorted(),
+        no_agencies: section?.no_agencies ?? false,
+      },
+      { industries, company_sizes: sizes.toSorted(), no_agencies: noAgencies },
+    )
   }
 
   return (

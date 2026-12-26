@@ -341,6 +341,31 @@ async def test_a_save_that_a_deletion_overtakes_saves_nothing_and_says_so(
     assert kept_resumes(planted, reader) == []
 
 
+async def test_one_thrown_away_as_its_person_is_deleted_waits_and_ends_neither(
+    service: Service, planted: Planted, reader: Reader, job: int
+) -> None:
+    service.model.script.append(drafted_resume(sections=[]))  # its failure is thrown away too
+    assert (await service.ask(job)).status_code == 202
+    await service.settled()
+    written = await service.written(job)
+
+    with another_connection(planted.database_url) as deleting:
+        # In a deadlock it is the deletion that PostgreSQL ends, since it looks first.
+        deleting.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
+        for reached in (  # the order of a deletion, whose cascade comes to the earlier row first
+            "SELECT id FROM people WHERE id = :id FOR UPDATE",
+            "SELECT id FROM lead_writings WHERE person_id = :id ORDER BY id LIMIT 1 FOR UPDATE",
+        ):
+            deleting.execute(text(reached), {"id": reader.id})
+        throwing = asyncio.create_task(service.throw_away(job, **named(written)))
+        await until_waiting(planted.database_url, 1)
+        deleting.execute(text("DELETE FROM people WHERE id = :id"), {"id": reader.id})
+        deleting.commit()
+
+    assert (await throwing).status_code == 204
+    assert kept_resumes(planted, reader) == []
+
+
 def test_the_description_declares_each_route_and_answer() -> None:
     description = create_app(make_settings()).openapi()
     path = description["paths"]["/leads/{posting_id}/resume"]
