@@ -1223,12 +1223,14 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(asked).toHaveLength(1)
   })
 
-  it.each([
-    [404, 'no such lead', NO_LONGER_A_LEAD, 'true'],
+  it.each<[number, unknown, string, string]>([
+    [422, [{ msg: 'use plain text only', loc: ['body', 'reason'] }], 'use plain text only.', 'true'],
+    [404, 'no such lead', NO_LONGER_A_LEAD, 'false'],
+    [409, 'You already applied to this job.', 'You already applied to this job.', 'false'],
     [401, 'sign-in required', SIGN_IN_AGAIN, 'false'],
-  ])('says why a pass got a %i beside its reason, which only a refusal calls wrong', async (status, detail, said, wrong) => {
+  ])('says why a pass got a %i beside its reason, which is called wrong only when that is why', async (status, detail, said, wrong) => {
     const user = userEvent.setup()
-    marksService(() => marksAnswer(status, { detail }))
+    marksService(() => Promise.resolve(Response.json({ detail }, { status })))
     render(<LeadsPanel />)
     await shownLeads()
 

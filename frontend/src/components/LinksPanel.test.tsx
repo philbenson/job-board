@@ -15,6 +15,7 @@ vi.mock('@clerk/react', () => ({
 const ADDRESS = 'https://job-boards.greenhouse.io/ottermere/jobs/1001?gh_src=campaign'
 const NUMBERED = 'Job 1001 on the Greenhouse board ottermere'
 const REFUSAL = 'That is not the address of one job.'
+const TOO_MANY = 'You have added as many jobs as you can for now.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
 const ADD_UNSURE =
@@ -251,10 +252,12 @@ describe('LinksPanel', () => {
   })
 
   it.each([
-    ['a refusal, in its own words,', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL, true],
+    ['a refusal of it, in its own words,', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL, true],
+    ['that there are too many links', () => linksAnswer(409, { detail: TOO_MANY, reason: 'too-many-links' }), TOO_MANY, false],
+    ['that too many were added today', () => linksAnswer(429, { detail: TOO_MANY, reason: 'too-many-today' }), TOO_MANY, false],
     ['no answer', broken, ADD_UNSURE, false],
     ['a sign-in that has ended', () => linksAnswer(401, { detail: 'sign-in required' }), SIGN_IN_AGAIN, false],
-  ])('says %s beside the input, keeps what was typed, and calls only a refused address wrong', async (_name, reply, sentence, wrong) => {
+  ])('says %s beside the input, keeps what was typed, and calls the address wrong only when that is why', async (_name, reply, sentence, wrong) => {
     const user = userEvent.setup()
     service({ get: [listed()], post: [reply] })
     render(<LinksPanel />)

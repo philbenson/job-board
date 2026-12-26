@@ -100,9 +100,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const [busy, setBusy] = useState<'adding' | 'removing' | null>(null)
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
-  // Why the job was not added, as far as is known. Only one that was `refused`
-  // marks the address as wrong: no answer, or a sign-in that ended, says nothing of it.
-  const [addProblem, setAddProblem] = useState<{ says: string; refused: boolean } | null>(null)
+  // Why the job was not added, as far as is known. Only `unfit`, when the address
+  // is why, marks it as wrong: no answer, a sign-in that ended or a limit reached
+  // says nothing of it.
+  const [addProblem, setAddProblem] = useState<{ says: string; unfit: boolean } | null>(null)
   // The link the last removal failed for, and what to say of it while that job
   // is listed: a removal that neither an answer nor a read told of may have
   // been made, and a later list shows it.
@@ -177,7 +178,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setNotRemoved(null)
     const unfit = whyUnfit(address)
     if (unfit !== null) {
-      setAddProblem({ says: unfit, refused: true })
+      setAddProblem({ says: unfit, unfit: true })
       addressInput.current?.focus()
       return
     }
@@ -194,7 +195,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       setStatus('')
       setAddProblem({
         says: whyNot(outcome, sent === 'unknown' ? ADD_UNSURE : ADD_FAILED),
-        refused: typeof outcome === 'object',
+        unfit: typeof outcome === 'object' && outcome.unfit === true,
       })
       if (focusHere(form)) {
         addressInput.current?.focus()
@@ -273,7 +274,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
             autoComplete="off"
             value={address}
             readOnly={busy === 'adding'}
-            aria-invalid={addProblem?.refused ?? false}
+            aria-invalid={addProblem?.unfit ?? false}
             aria-describedby={problemId}
             onChange={(event) => {
               setAddress(event.target.value)
