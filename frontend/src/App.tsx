@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/react'
 import type { ReactNode } from 'react'
 import { Account } from './components/Account.tsx'
+import { Boundary } from './components/Boundary.tsx'
 import { ServiceStatus } from './components/ServiceStatus.tsx'
 
 type AppProps = {
@@ -8,7 +9,29 @@ type AppProps = {
   publishableKey: string | undefined
 }
 
+/**
+ * The page. Each panel for signed-in people has a boundary of its own; this one
+ * is for what throws outside them, so that a sentence stands there and not an
+ * empty page.
+ */
 function App({ publishableKey }: AppProps) {
+  return (
+    <Boundary fallback={<PageStopped />}>
+      <Content publishableKey={publishableKey} />
+    </Boundary>
+  )
+}
+
+function PageStopped() {
+  return (
+    <main>
+      <h1>Job board</h1>
+      <p role="alert">This page stopped working. Reload it to try again.</p>
+    </main>
+  )
+}
+
+function Content({ publishableKey }: AppProps) {
   const key = publishableKey?.trim()
   // Without a key Clerk is never mounted: it could not load, so its controls
   // would render nothing and never say why.

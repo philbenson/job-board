@@ -14,10 +14,12 @@ import {
   readModelProviders,
 } from '../api/modelProviders.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { inAMinute } from './askInView.ts'
 import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
+import { whenVisible } from './whenVisible.ts'
 
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
@@ -31,6 +33,9 @@ const SAVE_UNSURE =
   'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
 const REMOVE_UNSURE =
   'Could not tell whether the key was removed. Try again: it is safe to press twice.'
+
+// Said while it was not known how the key stood, so any other key found settles it.
+const UNSURE = [NOT_SAVED_YET, SAVE_UNSURE, REMOVE_UNSURE]
 
 const LOADING = 'Loading your model key…'
 const REMOVING = 'Removing the key…'
@@ -58,26 +63,34 @@ type PanelRead = {
  * its last four characters only, with a form to save, replace or remove it. The
  * form asks whose key it is, since the key is sent to that company to be
  * checked and nothing in it says for certain. The key is read from the input
- * only when it is sent and is never kept in the browser: not in state and not in
- * storage. After a save the form leaves the page, taking the key with it;
- * removing the saved key empties a form that stays.
+ * only when it is sent, and this page keeps it nowhere: not in state and not in
+ * storage. A browser may offer to save it all the same, as with anything typed in
+ * a password box; `new-password` only asks it not to fill the box with a password
+ * saved for this site. After a save the form leaves the page, taking the key with
+ * it; removing the saved key empties a form that stays.
  * A save or a removal that had no answer may have been made, so the panel reads
  * the key before it says anything of either.
  * The steps to a key open when everything waits for the person to save one: none
  * is saved, or the saved one cannot be used or stopped working. They fold once
  * a key is saved, unless focus is in them: whoever is reading them keeps both.
  *
- * `failures` counts the runs on the page that ended because of the key: in a
- * failure the service can keep on it, or with the key refused, replaced or
- * removed elsewhere meanwhile. Each new count reads the key again, with nothing
- * said while it is read or if that fails, and changes only what is said of the
- * key: a form that is open, a key being typed in it, the steps and focus stay as
- * they are.
+ * `failures` counts the runs on the page that ended because of the key, in a
+ * failure the service can keep on it or with the key refused, replaced or
+ * removed elsewhere meanwhile, and those refused before they began, as they are
+ * without a working key. The key is read again at each new count, each time the
+ * page comes back into view, since it may have been saved, replaced or removed in
+ * another window, and after the service refuses to remove it, as it does when
+ * another has been saved since. Nothing is said while it is read, or if that has
+ * no answer, and then it is read again a minute later while the page is in view.
+ * What it finds changes only what is said of the key: a form in use, a key being
+ * typed in it, the steps and focus stay as they are, but for two cases. The form
+ * closes when what was typed in it is the key found. And when none is found, focus
+ * on anything that goes with the key moves to the form that asks for one.
  *
- * `onChange` hears of each key saved or removed, or found to be gone or to have
- * stopped working, which can change what the interview is missing. `onProvider`
- * hears whose key is saved, for the page to name it, and null while none is or
- * it is not known.
+ * `onChange` hears of each key saved or removed, and of each reading that finds
+ * one where none worked, or none where one did, which can change what the
+ * interview is missing. `onProvider` hears whose key is saved, for the page to
+ * name it, and null while none is or it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -94,6 +107,7 @@ export function ModelKeyPanel({
   onProvider?: (provider: ModelProvider | null) => void
 }) {
   const { getToken } = useAuth()
+  const headingId = useId()
   const replacesId = useId()
   const [saved, setSaved] = useState<Saved>('loading')
   // Null until it is read, and then never again: the form needs it.
@@ -107,12 +121,19 @@ export function ModelKeyPanel({
   const section = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const replaceButton = useRef<HTMLButtonElement>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const replacesNote = useRef<HTMLParagraphElement>(null)
   const guide = useRef<HTMLDetailsElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
-  // The count of failures that what is shown was read after.
-  const failuresRead = useRef(failures)
+  const [wanted, setWanted] = useState(0)
+  // How many reasons to read the key again there had been when what is shown was read.
+  const reasons = failures + wanted
+  const reasonsRead = useRef(reasons)
+  // Why the last removal was not made, and whether the service refused it and the
+  // key has not been read since.
+  const removal = useRef({ problem: '', unread: false })
 
   useEffect(() => {
     const target = focusNext.current
@@ -173,37 +194,85 @@ export function ModelKeyPanel({
   // A key the service can no longer open is as good as none: ask for it again.
   const usable = typeof saved === 'object' && saved.usable
 
+  useEffect(
+    () =>
+      whenVisible(() => {
+        setWanted((count) => count + 1)
+      }),
+    [],
+  )
+
   // It waits for a save or a removal that is out, and one begun meanwhile gives
   // it up, so that it never shows a key as it stood before either. Finding no
   // key would take Cancel, and focus if it is there, out of a form the person is
   // typing in, so that is left while the form is open and read again after it.
+  // Finding a key would take away a form that is open because there was none, so
+  // one in use becomes the form to replace the key found.
   useEffect(() => {
-    if (!usable || busy !== null || failures === failuresRead.current) {
+    if (saved === 'loading' || saved === 'unreadable' || busy !== null) {
+      return
+    }
+    if (reasons === reasonsRead.current) {
       return
     }
     const controller = new AbortController()
+    let stopWaiting: (() => void) | undefined
     void readModelKey(getToken, controller.signal).then((read) => {
-      if (read === 'aborted' || failed(read) || (read === 'none' && replacing)) {
+      if (read === 'aborted' || (read === 'none' && replacing)) {
         return
       }
-      failuresRead.current = failures
-      if (read === 'none') {
-        setSaved('none')
-        onChange?.()
+      if (failed(read)) {
+        // Asking again would not help a person signed out: signing in brings a new panel.
+        if (read !== 'signed-out') {
+          stopWaiting = inAMinute(() => {
+            setWanted((count) => count + 1)
+          })
+        }
         return
       }
-      setSaved(read.saved)
-      if (!replacing) {
-        setChosen(read.saved.provider)
+      reasonsRead.current = reasons
+      const { problem: ofRemoval, unread: refusedJustNow } = removal.current
+      removal.current = { problem: ofRemoval, unread: false }
+      const now = read === 'none' ? read : read.saved
+      const goesWithTheKey = [replaceButton, removeButton, replacesNote]
+      if (now === 'none' && goesWithTheKey.some(({ current }) => focusIn(current))) {
+        focusNext.current = 'input'
       }
-      if (read.saved.failure !== null) {
+      setSaved(now)
+      if (works(now) !== works(saved)) {
         onChange?.()
+      }
+      if (isSameKey(now, saved)) {
+        return
+      }
+      // What was said of the key before is no longer so.
+      setStatus('')
+      setProblem((said) => (UNSURE.includes(said) ? '' : said))
+      if (now === 'none') {
+        setProblem((said) => (said === ofRemoval ? '' : said))
+        return
+      }
+      const input = keyInput.current
+      const typed = input?.value ?? ''
+      const sent = typed !== '' && isSentKey(now, chosen, typed, saved)
+      if (!sent && (replacing || typed !== '' || focusIn(input?.form ?? null))) {
+        setReplacing(true)
+        return
+      }
+      // Neither a form nor the key shown before stays, and the last problem was of one of
+      // them, unless it is why the key had to be read: that says to look at the one found.
+      setReplacing(false)
+      setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
+      setChosen(now.provider)
+      if (sent) {
+        focusNext.current = 'replace'
       }
     })
     return () => {
       controller.abort()
+      stopWaiting?.()
     }
-  }, [usable, busy, failures, replacing, getToken, onChange])
+  }, [saved, busy, reasons, replacing, chosen, getToken, onChange])
 
   // Try again stays on the page, held, while the read runs, so focus stays on
   // it; once the read succeeds it goes, and focus goes to what replaced it.
@@ -247,7 +316,7 @@ export function ModelKeyPanel({
     const sent = await saveModelKey(getToken, to.code, key, signal)
     const outcome =
       sent === 'unknown'
-        ? await savedAfterAll(getToken, signal, (now) => isSentKey(now, to, key, saved))
+        ? await savedAfterAll(getToken, signal, (now) => isSentKey(now, to.code, key, saved))
         : sent
     if (outcome === 'aborted') {
       return
@@ -272,13 +341,13 @@ export function ModelKeyPanel({
 
   const remove = async (): Promise<void> => {
     const signal = lifetime.current?.signal
-    if (signal === undefined || busy !== null) {
+    if (signal === undefined || busy !== null || typeof saved !== 'object') {
       return
     }
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const sent = await removeModelKey(getToken, signal)
+    const sent = await removeModelKey(getToken, saved, signal)
     const outcome = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (outcome === 'aborted') {
       return
@@ -286,7 +355,14 @@ export function ModelKeyPanel({
     setBusy(null)
     if (failed(outcome)) {
       setStatus('')
-      setProblem(whyNot(outcome, REMOVE_FAILED))
+      const why = whyNot(outcome, REMOVE_FAILED)
+      setProblem(why)
+      // A refusal says that the key on show may not be the one saved, or not for long.
+      const refused = typeof sent === 'object'
+      removal.current = { problem: why, unread: refused }
+      if (refused) {
+        setWanted((count) => count + 1)
+      }
       return
     }
     // A replace form open with a key typed in stays on the page: empty it.
@@ -329,7 +405,8 @@ export function ModelKeyPanel({
   const choice = offered === null ? null : providerOf(offered, chosen)
 
   return (
-    <section ref={section} aria-label="Model key">
+    <section ref={section} aria-labelledby={headingId}>
+      <h2 id={headingId}>Model key</h2>
       {saved === 'loading' && <p>{LOADING}</p>}
       {saved === 'none' && !unsettled && <p>No key saved</p>}
       {typeof saved === 'object' && owner !== null && (
@@ -339,7 +416,8 @@ export function ModelKeyPanel({
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without
-              billing Google refuses what this app asks: see step 2 of How to get a key, below.
+              billing Google refuses what this app asks
+              {chosen === 'google' ? ': see step 2 of How to get a key, below.' : '.'}
             </p>
           )}
           {!formOpen && (
@@ -353,6 +431,7 @@ export function ModelKeyPanel({
             </button>
           )}{' '}
           <button
+            ref={removeButton}
             type="button"
             aria-disabled={held}
             onClick={() => {
@@ -374,7 +453,7 @@ export function ModelKeyPanel({
         >
           <ProviderChoice offered={offered} chosen={chosen} held={held} onChoose={setChosen} />
           {owner !== null && (
-            <p id={replacesId}>
+            <p ref={replacesNote} id={replacesId}>
               The key you save here replaces the one saved now. If you stop using that one, turn it
               off on {owner.name}’s{' '}
               <Outside to={owner.turn_off_page.address}>{owner.turn_off_page.name}</Outside>: it
@@ -387,7 +466,7 @@ export function ModelKeyPanel({
               ref={keyInput}
               type="password"
               name="key"
-              autoComplete="off"
+              autoComplete="new-password"
               readOnly={busy === 'checking'}
               aria-describedby={owner === null ? undefined : replacesId}
             />
@@ -467,15 +546,31 @@ async function savedAfterAll(
 // has another time.
 function isSentKey(
   now: SavedModelKeyBody,
-  to: ModelProvider,
+  to: ProviderCode,
   key: string,
   shown: Saved,
 ): boolean {
   return (
-    now.provider === to.code &&
+    now.provider === to &&
     now.last_four === key.trim().slice(-4) &&
     !(typeof shown === 'object' && shown.checked_at === now.checked_at)
   )
+}
+
+// The same key checked again is another here: it was saved again since.
+function isSameKey(now: SavedModelKeyBody | 'none', shown: Saved): boolean {
+  if (now === 'none' || typeof shown !== 'object') {
+    return now === shown
+  }
+  return (
+    now.provider === shown.provider &&
+    now.last_four === shown.last_four &&
+    now.checked_at === shown.checked_at
+  )
+}
+
+function works(key: Saved): boolean {
+  return typeof key === 'object' && key.usable && key.failure === null
 }
 
 // What a removal that had no answer came to.

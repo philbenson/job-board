@@ -27,7 +27,8 @@ export function CopyTheKey({ provider, more }: { provider: ModelProvider; more?:
     <li>
       <strong>Copy the key straight here.</strong> {more} Copy it, paste it into the box above,
       marked {provider.name} API key, and save it. If you have a key saved already, Replace shows
-      the box. Keep no other copy: if you lose the key, make another.
+      the box. Keep no other copy: if your browser offers to save it, say no, and if you lose the
+      key, make another.
     </li>
   )
 }

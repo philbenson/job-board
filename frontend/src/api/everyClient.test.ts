@@ -89,7 +89,9 @@ const CLIENTS: Record<string, Client> = {
     (token, signal) => modelKey.saveModelKey(token, 'anthropic', 'sk-placeholder', signal),
     30_000,
   ),
-  'modelKey removeModelKey': changes(modelKey.removeModelKey),
+  'modelKey removeModelKey': changes((token, signal) =>
+    modelKey.removeModelKey(token, { checked_at: '2026-11-07T12:00:00Z' }, signal),
+  ),
   'modelProviders readModelProviders': reads(readModelProviders),
   'myData deleteMyData': changes(deleteMyData, 15_000),
   'profile fetchProfile': reads(profile.fetchProfile),

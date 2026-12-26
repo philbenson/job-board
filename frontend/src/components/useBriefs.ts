@@ -26,6 +26,7 @@ export function useBriefs(
   listed: number[],
   provider: ModelProvider | null,
   onEnded: (failure: FailureCode | null) => void,
+  onRefused?: () => void,
 ): Briefs {
-  return useWritings(BRIEF, listed, provider, onEnded)
+  return useWritings(BRIEF, listed, provider, onEnded, onRefused)
 }

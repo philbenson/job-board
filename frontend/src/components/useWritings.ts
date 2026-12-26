@@ -136,7 +136,8 @@ export function whyNotWritten(
  * Nothing is asked of a job until one is opened on it, and then once, and again
  * as `usePoll` does while it is being written. `onEnded` hears once of each that
  * ended while the list was on the page, however it ended, with why it was not
- * written, or null.
+ * written, or null; `onRefused` of each asked for that the service would not
+ * begin, whatever for.
  *
  * An ask whose answer was lost is followed by a read before anything is said of
  * it: asked twice, it is paid for twice. So is one the service refused, since
@@ -147,6 +148,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   listed: number[],
   provider: ModelProvider | null,
   onEnded: (failure: FailureCode | null) => void,
+  onRefused: () => void = () => {},
 ): Writings<Of, Written> {
   const { getToken } = useAuth()
   const [held, setHeld] = useState<ReadonlyMap<number, Held<Of>>>(new Map())
@@ -328,7 +330,13 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     }
     const now = await sent(id, {
       doing: 'asking',
-      ask: (getToken, signal) => kind.write(getToken, id, kind.writtenIn(before), signal),
+      ask: async (getToken, signal) => {
+        const got = await kind.write(getToken, id, kind.writtenIn(before), signal)
+        if (typeof got === 'object' && 'refused' in got) {
+          onRefused()
+        }
+        return got
+      },
       wasMade: (of) => wasAsked(of, before),
       notMade: `Could not ask for your ${kind.noun}. Try again.`,
       notKnown: `Could not tell whether your ${kind.noun} is being written. Close this and open it again to see before you ask again.`,

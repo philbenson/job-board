@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI, Request
 from session_tokens import claims, signed
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.app import create_app
@@ -52,6 +52,9 @@ CHECK_RUNNING = "A check of your key is already running. Wait for it to finish."
 REMOVED_DURING_A_CHECK = (
     "A check of a key of yours is still running, so nothing was removed. "
     "Wait half a minute, then press Remove again."
+)
+ANOTHER_SAVED_SINCE = (
+    "Another key has been saved since. Look at which one is saved now before you remove it."
 )
 TOO_MANY_CHECKS = (
     f"You have checked a key {CHECKS_PER_HOUR} times in the last hour, the most allowed. "
@@ -399,6 +402,8 @@ async def test_a_key_being_checked_is_never_saved_after_a_removal_said_it_was_do
     await service.checker.started.wait()
 
     during = await service.client.delete("/model-key", headers=person)
+    shown = {"checked_at": "2026-12-24T10:00:00Z"}
+    naming_one = await service.client.delete("/model-key", headers=person, params=shown)
     anothers = await service.client.delete("/model-key", headers=other)
     (kept,) = stored_rows(migrated_database_url, person) or [None]
     service.checker.hold.set()
@@ -406,10 +411,93 @@ async def test_a_key_being_checked_is_never_saved_after_a_removal_said_it_was_do
     after = await service.client.delete("/model-key", headers=person)
 
     assert (during.status_code, during.json()) == (409, {"detail": REMOVED_DURING_A_CHECK})
+    assert (naming_one.status_code, naming_one.json()) == (409, during.json())
     assert kept is not None and kept.last_four == earlier[-4:]
     assert anothers.status_code == 204
     assert (saved.status_code, after.status_code) == (200, 204)
     assert stored_rows(migrated_database_url, person) == []
+
+
+def check_the_key_at(database_url: str, person_id: int, checked_at: str) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE model_keys SET checked_at = :checked WHERE person_id = :person"),
+            {"checked": checked_at, "person": person_id},
+        )
+    engine.dispose()
+
+
+@pytest.mark.parametrize("zone", ["UTC", "America/New_York"])
+@pytest.mark.parametrize(
+    "checked_at",
+    # Clocks in New York show 01:30 at the last of these, for the second time that night.
+    ["2026-11-07T12:00:00.123456Z", "2026-11-07T12:00:00.100000Z", "2026-11-01T06:30:00Z"],
+)
+async def test_removes_the_key_named_by_when_it_was_checked(
+    checked_at: str, zone: str, migrated_database_url: str
+) -> None:
+    person = new_person()
+    there = make_url(migrated_database_url).update_query_dict({"options": f"-c timezone={zone}"})
+    async with service_for(there.render_as_string(hide_password=False)) as service:
+        await service.client.put("/model-key", headers=person, json=save(fake_key()))
+        (row,) = stored_rows(migrated_database_url, person)
+        check_the_key_at(migrated_database_url, row.person_id, checked_at)
+        shown = (await service.client.get("/model-key", headers=person)).json()["checked_at"]
+
+        removed = await service.client.delete(
+            "/model-key", headers=person, params={"checked_at": shown}
+        )
+
+    assert (removed.status_code, removed.content) == (204, b"")
+    assert stored_rows(migrated_database_url, person) == []
+
+
+@pytest.mark.parametrize(
+    "named", ["2026-11-07T12:00:00.123455Z", "2026-11-07T12:00:00Z", "0001-01-01T00:00:00+05:00"]
+)
+async def test_leaves_a_key_checked_at_another_time_than_the_one_named(
+    named: str, service: Service, migrated_database_url: str
+) -> None:
+    """A page can show a key that another page has replaced since."""
+    person = new_person()
+    await service.client.put("/model-key", headers=person, json=save(fake_key()))
+    (row,) = stored_rows(migrated_database_url, person)
+    check_the_key_at(migrated_database_url, row.person_id, "2026-11-07T12:00:00.123456Z")
+
+    refused = await service.client.delete(
+        "/model-key", headers=person, params={"checked_at": named}
+    )
+
+    assert (refused.status_code, refused.json()) == (409, {"detail": ANOTHER_SAVED_SINCE})
+    (kept,) = stored_rows(migrated_database_url, person)
+    assert kept.sealed_key == row.sealed_key
+
+
+async def test_a_removal_that_names_a_key_answers_as_done_when_none_is_saved(
+    service: Service,
+) -> None:
+    named = {"checked_at": "2026-11-07T12:00:00.123456Z"}
+    done = await service.client.delete("/model-key", headers=new_person(), params=named)
+    assert (done.status_code, done.content) == (204, b"")
+
+
+@pytest.mark.parametrize("named", ["yesterday", "2026-12-24T10:00:00", ""])
+async def test_a_removal_that_names_no_moment_is_refused_without_quoting_it(
+    named: str, service: Service, migrated_database_url: str
+) -> None:
+    person = new_person()
+    await service.client.put("/model-key", headers=person, json=save(fake_key()))
+
+    refused = await service.client.delete(
+        "/model-key", headers=person, params={"checked_at": named}
+    )
+
+    assert refused.status_code == 422
+    (problem,) = refused.json()["detail"]
+    assert set(problem) == {"type", "loc", "msg"}
+    assert named == "" or named not in refused.text
+    assert len(stored_rows(migrated_database_url, person)) == 1
 
 
 async def test_touches_only_the_signed_in_persons_own_key(
@@ -709,7 +797,9 @@ def test_the_description_declares_each_answer() -> None:
     assert set(route) == {"get", "put", "delete"}
     assert set(route["get"]["responses"]) == {"200", "401", "404"}
     assert set(route["put"]["responses"]) == {"200", "401", "409", "422", "429", "503"}
-    assert set(route["delete"]["responses"]) == {"204", "401", "409"}
+    assert set(route["delete"]["responses"]) == {"204", "401", "409", "422"}
+    (named,) = route["delete"]["parameters"]
+    assert (named["name"], named["in"], named["required"]) == ("checked_at", "query", False)
     for status in ("422", "429", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
         assert refusal == {"$ref": "#/components/schemas/ModelKeyRefused"}

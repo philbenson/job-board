@@ -44,6 +44,7 @@ async function settle(): Promise<void> {
 
 describe('ServiceStatus', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
@@ -198,6 +199,70 @@ describe('ServiceStatus', () => {
     expect(await screen.findByText('Service is unavailable')).toBe(
       screen.getByRole('status'),
     )
+  })
+
+  describe('while the page stays in view', () => {
+    async function pass(milliseconds: number): Promise<void> {
+      await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+    }
+
+    it('checks again a minute after each answer, and keeps its line until it knows better', async () => {
+      const second = laterAnswer()
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(answer(200, OK))
+        .mockReturnValueOnce(second.reply)
+        .mockResolvedValue(answer(200, OK))
+      vi.stubGlobal('fetch', fetchMock)
+      vi.useFakeTimers()
+      render(<ServiceStatus />)
+      await pass(0)
+      expect(screen.getByRole('status')).toHaveTextContent('Service is up')
+
+      await pass(59_999)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      await pass(1)
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole('status')).toHaveTextContent('Service is up')
+      second.send(answer(503, UNAVAILABLE))
+      await pass(0)
+      expect(screen.getByRole('status')).toHaveTextContent('Service is unavailable')
+
+      await pass(60_000)
+      expect(screen.getByRole('status')).toHaveTextContent('Service is up')
+    })
+
+    it('leaves the service alone while it is hidden, and checks at once and then each minute after', async () => {
+      const fetchMock = vi.fn(async () => answer(200, OK))
+      vi.stubGlobal('fetch', fetchMock)
+      vi.useFakeTimers()
+      render(<ServiceStatus />)
+      await pass(0)
+
+      showPage('hidden')
+      await pass(300_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      showPage('visible')
+      await pass(0)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      await pass(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops when it unmounts', async () => {
+      const fetchMock = vi.fn(async () => answer(200, OK))
+      vi.stubGlobal('fetch', fetchMock)
+      vi.useFakeTimers()
+      const { unmount } = render(<ServiceStatus />)
+      await pass(0)
+
+      unmount()
+      await pass(120_000)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('starts no check when the page comes back after it unmounts', async () => {

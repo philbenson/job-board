@@ -11,8 +11,9 @@ type Props = {
   entries: Entry[]
   // The answer the backend has taken but not yet read back, shown last.
   sent: string | null
-  // The id the last interviewer line's words carry, so the answer box can
-  // name the question by it.
+  // The id carried by the words of the newest line that is not the person's, so
+  // the answer box can name the question by it. That line is a notice when the
+  // service, not the interviewer, asks for the answer again.
   questionId: string
 }
 
@@ -22,7 +23,9 @@ type Props = {
  * since it comes from the person and the model.
  */
 export function Conversation({ entries, sent, questionId }: Props) {
-  const question = entries.findLastIndex((entry) => entry.kind === 'interviewer')
+  const question = entries.findLastIndex(
+    (entry) => entry.kind === 'interviewer' || entry.kind === 'notice',
+  )
   return (
     <ol aria-label="Conversation" className="conversation">
       {entries.map((entry, index) =>
