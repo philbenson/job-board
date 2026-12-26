@@ -19,6 +19,8 @@ const SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const REJECTED = {
@@ -139,6 +141,15 @@ describe('readModelKey', () => {
       () => answerText(200, JSON.stringify({ ...SAVED, failure: 'expired' })),
     ],
     [
+      'a 200 with a stop of scoring of no known kind',
+      () => answerText(200, JSON.stringify({ ...SAVED, scoring_stopped: 'server-error' })),
+    ],
+    [
+      'a 200 whose stop of scoring has a time that is not one',
+      () =>
+        answer(200, { ...SAVED, scoring_stopped: 'spend-limit', scoring_stopped_at: 'yesterday' }),
+    ],
+    [
       'a 200 whose failure time is not a time',
       () =>
         answer(200, { ...SAVED, failure: 'rejected', failed_at: 'yesterday' }),
@@ -210,12 +221,14 @@ describe('removeModelKey', () => {
     vi.unstubAllGlobals()
   })
 
-  it('deletes the key with the session token', async () => {
+  const SHOWN = { checked_at: '2026-11-07T12:00:00.123456+01:00' }
+
+  it('deletes the key it is told of, named by when it was checked, with the session token', async () => {
     const fetchMock = serviceAnswers(() => new Response(null, { status: 204 }))
 
-    await expect(removeModelKey(signedIn, signal())).resolves.toBe('removed')
+    await expect(removeModelKey(signedIn, SHOWN, signal())).resolves.toBe('removed')
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('/api/model-key')
+    expect(url).toBe('/api/model-key?checked_at=2026-11-07T12%3A00%3A00.123456%2B01%3A00')
     expect(init?.method).toBe('DELETE')
     expect(new Headers(init?.headers).get('Authorization')).toBe(
       `Bearer ${TOKEN}`,
@@ -225,13 +238,13 @@ describe('removeModelKey', () => {
   it('hears why a key is not removed', async () => {
     const body: RemovalRefusedBody = { detail: 'A check is running.' }
     serviceAnswers(() => answer(409, body))
-    await expect(removeModelKey(signedIn, signal())).resolves.toEqual({
+    await expect(removeModelKey(signedIn, SHOWN, signal())).resolves.toEqual({
       refused: 'A check is running.',
     })
   })
 
   it('has no answer for any other answer', async () => {
     serviceAnswers(() => answerText(500, '{"detail": "down"}'))
-    await expect(removeModelKey(signedIn, signal())).resolves.toBe('unknown')
+    await expect(removeModelKey(signedIn, SHOWN, signal())).resolves.toBe('unknown')
   })
 })

@@ -12,7 +12,7 @@ The service describes its own routes, with what each takes and answers. A copy y
 
 The web app signs a person in through Clerk. The service checks their sign-in on every request that needs a person, and keeps one row for each person, added at their first request.
 
-The page says whether the service answers, and once signed in, whether it recognised the person.
+The page says whether the service answers, and once signed in, whether it recognised the person. It asks both again as it comes back into view. A check of the sign-in that gets no answer changes nothing said before, and is made again a minute later.
 
 ## The model key
 
@@ -20,8 +20,10 @@ A person chooses whose model does all of their work: Anthropic's, OpenAI's or Go
 
 - The service tries the key with the company before it saves it, and keeps it sealed, so that only the service can open it. From then on it shows only the last four characters.
 - A person has one key. Saving another, of the same company or not, replaces it, and everything they had carries on with the new one.
+- Removing a key takes away only the one the page shows. If another was saved since, as in another tab, the service keeps that one, says so, and the page shows it.
 - The panel says about what each choice costs. For the one chosen it says how to get a key, step by step, and how to limit the spending.
 - When the company refuses a key later, or its account runs out of credit, nothing more is asked of a model on it, and the panel says why until a key is saved again.
+- A spending limit does not end the use of a key, since it lifts by itself. When one stops the scoring, the panel says so, with when it was, and the scoring tries again on its own. It says the same of a Google key that may be refused for want of billing.
 
 How well each company's model judges a posting has not been compared.
 
@@ -106,14 +108,18 @@ The filters read words, not meaning, and they do not read the level that a job b
 
 Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links). It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
 
+Each job is rated once, against the profile as it was then. So where scoring runs on a schedule, it waits until the profile has gone half an hour without a change. An interview left alone for longer than that is rated on what it has saved so far. A person who runs the scoring command themselves does not wait.
+
 For each posting it keeps:
 
 - a score from 1 to 5 and a one-line reason;
 - how well the job fits, out of 100, with up to five matches and up to five gaps;
 - the pay, the kind of workplace and the days in the office that the posting states;
-- what to ask for within the posted pay.
+- what to ask for: at least the person's floor, within the posted pay, and at most three times what they ask for.
 
-At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that got no answer is outside that count, and the company may bill it all the same.
+The posted pay is the model's reading of the posting, which can be wrong, and the page says so.
+
+At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that brought no rating counts as one of them where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted. A posting that the company refused for what it holds, or gave no answer about, waits a day and is then asked about again. Only that board's copy of it waits: a copy of the job on another board may be asked about meanwhile.
 
 **A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
@@ -179,7 +185,7 @@ Undoing the mark removes the updates too. So the service refuses an undo that wo
 A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
 
 1. The next run of the fetcher reads that job's board, and stores every open job on it.
-2. The person's next run of scoring with room under the daily limit rates the job before any other. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
+2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
 
 Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
 
@@ -273,7 +279,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Reasons for passing that the interviewer reads | the latest 20 |
 | Target titles, and nearby titles | 20 of each |
 | Words that a person rules out of titles | 50 |
-| Postings rated | 25 a run, and 100 a day |
+| Postings rated | 25 a run, and 100 a day, where a request that brought no rating but may be billed counts as one |
 | Leads, marked jobs or filtered postings shown at once | 100 |
 | Updates on one application | 50, each with a note of 500 characters |
 | A reason for passing | 200 characters |

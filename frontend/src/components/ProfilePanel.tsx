@@ -11,6 +11,7 @@ import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { PayPart } from './PayPart.tsx'
 import { PlacesPart } from './PlacesPart.tsx'
+import { RATING_STARTS } from './ratingStarts.ts'
 import { SkillsPart } from './SkillsPart.tsx'
 import { TargetTitlesPart } from './TargetTitlesPart.tsx'
 import type { ProfileReads } from './useProfilePart.ts'
@@ -134,7 +135,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
       )}
       {loading.kind === 'loaded' && (
         <>
-          <p>Scoring reads every section.</p>
+          <p>Scoring reads every section. {RATING_STARTS}</p>
           <TargetTitlesPart stored={loading.profile.target_titles} reads={reads} />
           <NearbyTitlesPart stored={loading.profile.title_range} reads={reads} />
           <PlacesPart stored={loading.profile.places} reads={reads} />

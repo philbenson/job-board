@@ -52,7 +52,8 @@ from job_board.scoring.people import eligible_people
 # does, and the operator hears of it.
 #
 # ``unreadable-reply`` is left out too. Each one may have been paid for, and a client
-# that cannot read its provider's replies would ask for them again at every dispatch.
+# that cannot read its provider's replies would go on to the next posting at every dispatch.
+# So is ``unusable-replies``, whose postings are lost until the operator mends it.
 LEFT_FOR_THE_NEXT_DISPATCH = frozenset(
     {
         "rejected",

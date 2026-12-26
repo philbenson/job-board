@@ -18,6 +18,7 @@ import { focusHere } from './focusHere.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
+import { RATING_STARTS } from './ratingStarts.ts'
 import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
@@ -589,7 +590,8 @@ export function InterviewPanel({
         (interview.missing.length === 0 ? (
           <>
             <p>
-              {INTRODUCTION} It runs on your own {provider === null ? '' : `${provider.name} `}key.
+              {INTRODUCTION} It runs on your own {provider === null ? '' : `${provider.name} `}key.{' '}
+              {RATING_STARTS}
             </p>
             <button
               type="button"

@@ -8,8 +8,8 @@ type ModelKeyRoute = paths['/model-key']
 
 /**
  * A saved key as the backend shows it: provider, last four characters, check
- * time, whether the service can still open it, and why the service stopped
- * using it, with when, if it did.
+ * time, whether the service can still open it, why the service stopped using it,
+ * with when, if it did, and why and when scoring last stopped on it.
  */
 export type SavedModelKeyBody =
   ModelKeyRoute['get']['responses'][200]['content']['application/json']
@@ -22,7 +22,10 @@ export type NoModelKeyBody =
 export type ModelKeyRefusedBody =
   ModelKeyRoute['put']['responses'][409 | 422 | 429 | 503]['content']['application/json']
 
-/** A removal the backend refused, since a key was being checked. */
+/**
+ * A removal the backend refused, since a key was being checked or the one saved
+ * is not the one named.
+ */
 export type RemovalRefusedBody =
   ModelKeyRoute['delete']['responses'][409]['content']['application/json']
 
@@ -44,6 +47,13 @@ const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
   rejected: true,
   'not-permitted': true,
   'no-credit': true,
+}
+
+// Every reason the service keeps for a stop of scoring on a key it goes on using.
+const SCORING_STOPS: Record<NonNullable<SavedModelKeyBody['scoring_stopped']>, true> = {
+  'spend-limit': true,
+  'rate-limited': true,
+  'billing-or-country': true,
 }
 
 /**
@@ -90,14 +100,19 @@ export function saveModelKey(
   })
 }
 
-/** Removes the signed-in person's key; "removed" also when none was saved. */
+/**
+ * Removes the key the person was shown, and no other: it is named by when it was
+ * checked, and the service refuses when another has been saved since. "removed"
+ * also when none was saved.
+ */
 export function removeModelKey(
   getToken: GetToken,
+  { checked_at }: Pick<SavedModelKeyBody, 'checked_at'>,
   signal: AbortSignal,
 ): Promise<Outcome<'removed' | Refused>> {
   return request<'removed' | Refused>({
     getToken,
-    path: '/model-key',
+    path: `/model-key?${new URLSearchParams({ checked_at })}`,
     method: 'DELETE',
     signal,
     read: (status, body) => {
@@ -124,7 +139,14 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
     typeof fields.usable === 'boolean' &&
     (fields.failure === null ||
       (typeof fields.failure === 'string' && isKeyFailure(fields.failure))) &&
-    (fields.failed_at === null ||
-      (typeof fields.failed_at === 'string' && !Number.isNaN(Date.parse(fields.failed_at))))
+    isTimeOrNull(fields.failed_at) &&
+    (fields.scoring_stopped === null ||
+      (typeof fields.scoring_stopped === 'string' &&
+        Object.hasOwn(SCORING_STOPS, fields.scoring_stopped))) &&
+    isTimeOrNull(fields.scoring_stopped_at)
   )
+}
+
+function isTimeOrNull(value: unknown): boolean {
+  return value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)))
 }

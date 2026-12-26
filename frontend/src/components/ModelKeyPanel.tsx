@@ -14,6 +14,7 @@ import {
   readModelProviders,
 } from '../api/modelProviders.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { inAMinute } from './askInView.ts'
 import { focusHere } from './focusHere.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
 import { KeySetup } from './KeySetup.tsx'
@@ -21,6 +22,7 @@ import { Outside } from './Outside.tsx'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
+import { ScoringStopped } from './ScoringStopped.tsx'
 import { whenVisible } from './whenVisible.ts'
 
 const READ_FAILED = 'Could not load your model key'
@@ -79,17 +81,20 @@ type PanelRead = {
  * `failures` counts the runs on the page that ended because of the key, in a
  * failure the service can keep on it or with the key refused, replaced or
  * removed elsewhere meanwhile, and those refused before they began, as they are
- * without a working key. The key is read again at each new count, and each
- * time the page comes back into view, since it may have been saved, replaced or
- * removed in another window. Nothing is said while it is read or if that fails.
+ * without a working key. The key is read again at each new count, each time the
+ * page comes back into view, since it may have been saved, replaced or removed in
+ * another window, and after the service refuses to remove it, as it does when
+ * another has been saved since. Nothing is said while it is read, or if that has
+ * no answer, and then it is read again a minute later while the page is in view.
  * What it finds changes only what is said of the key: a form in use, a key being
- * typed in it, the steps and focus stay as they are.
+ * typed in it, the steps and focus stay as they are, but for two cases. The form
+ * closes when what was typed in it is the key found. And when none is found, focus
+ * on anything that goes with the key moves to the form that asks for one.
  *
  * `onChange` hears of each key saved or removed, and of each reading that finds
  * one where none worked, or none where one did, which can change what the
- * interview is missing. `onProvider`
- * hears whose key is saved, for the page to name it, and null while none is or
- * it is not known.
+ * interview is missing. `onProvider` hears whose key is saved, for the page to
+ * name it, and null while none is or it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -119,14 +124,19 @@ export function ModelKeyPanel({
   const section = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const replaceButton = useRef<HTMLButtonElement>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const replacesNote = useRef<HTMLParagraphElement>(null)
   const guide = useRef<HTMLDetailsElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
-  const [returns, setReturns] = useState(0)
+  const [wanted, setWanted] = useState(0)
   // How many reasons to read the key again there had been when what is shown was read.
-  const reasons = failures + returns
+  const reasons = failures + wanted
   const reasonsRead = useRef(reasons)
+  // Why the last removal was not made, and whether the service refused it and the
+  // key has not been read since.
+  const removal = useRef({ problem: '', unread: false })
 
   useEffect(() => {
     const target = focusNext.current
@@ -190,7 +200,7 @@ export function ModelKeyPanel({
   useEffect(
     () =>
       whenVisible(() => {
-        setReturns((count) => count + 1)
+        setWanted((count) => count + 1)
       }),
     [],
   )
@@ -209,12 +219,28 @@ export function ModelKeyPanel({
       return
     }
     const controller = new AbortController()
+    let stopWaiting: (() => void) | undefined
     void readModelKey(getToken, controller.signal).then((read) => {
-      if (read === 'aborted' || failed(read) || (read === 'none' && replacing)) {
+      if (read === 'aborted' || (read === 'none' && replacing)) {
+        return
+      }
+      if (failed(read)) {
+        // Asking again would not help a person signed out: signing in brings a new panel.
+        if (read !== 'signed-out') {
+          stopWaiting = inAMinute(() => {
+            setWanted((count) => count + 1)
+          })
+        }
         return
       }
       reasonsRead.current = reasons
+      const { problem: ofRemoval, unread: refusedJustNow } = removal.current
+      removal.current = { problem: ofRemoval, unread: false }
       const now = read === 'none' ? read : read.saved
+      const goesWithTheKey = [replaceButton, removeButton, replacesNote]
+      if (now === 'none' && goesWithTheKey.some(({ current }) => focusIn(current))) {
+        focusNext.current = 'input'
+      }
       setSaved(now)
       if (works(now) !== works(saved)) {
         onChange?.()
@@ -226,21 +252,28 @@ export function ModelKeyPanel({
       setStatus('')
       setProblem((said) => (UNSURE.includes(said) ? '' : said))
       if (now === 'none') {
+        setProblem((said) => (said === ofRemoval ? '' : said))
         return
       }
       const input = keyInput.current
       const typed = input?.value ?? ''
-      if (typed !== '' && isSentKey(now, chosen, typed, saved)) {
-        setReplacing(false)
-        focusNext.current = 'replace'
-      } else if (replacing || typed !== '' || focusIn(input?.form ?? null)) {
+      const sent = typed !== '' && isSentKey(now, chosen, typed, saved)
+      if (!sent && (replacing || typed !== '' || focusIn(input?.form ?? null))) {
         setReplacing(true)
-      } else {
-        setChosen(now.provider)
+        return
+      }
+      // Neither a form nor the key shown before stays, and the last problem was of one of
+      // them, unless it is why the key had to be read: that says to look at the one found.
+      setReplacing(false)
+      setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
+      setChosen(now.provider)
+      if (sent) {
+        focusNext.current = 'replace'
       }
     })
     return () => {
       controller.abort()
+      stopWaiting?.()
     }
   }, [saved, busy, reasons, replacing, chosen, getToken, onChange])
 
@@ -311,13 +344,13 @@ export function ModelKeyPanel({
 
   const remove = async (): Promise<void> => {
     const signal = lifetime.current?.signal
-    if (signal === undefined || busy !== null) {
+    if (signal === undefined || busy !== null || typeof saved !== 'object') {
       return
     }
     setBusy('removing')
     setStatus(REMOVING)
     setProblem('')
-    const sent = await removeModelKey(getToken, signal)
+    const sent = await removeModelKey(getToken, saved, signal)
     const outcome = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
     if (outcome === 'aborted') {
       return
@@ -325,7 +358,14 @@ export function ModelKeyPanel({
     setBusy(null)
     if (failed(outcome)) {
       setStatus('')
-      setProblem(whyNot(outcome, REMOVE_FAILED))
+      const why = whyNot(outcome, REMOVE_FAILED)
+      setProblem(why)
+      // A refusal says that the key on show may not be the one saved, or not for long.
+      const refused = typeof sent === 'object'
+      removal.current = { problem: why, unread: refused }
+      if (refused) {
+        setWanted((count) => count + 1)
+      }
       return
     }
     // A replace form open with a key typed in stays on the page: empty it.
@@ -376,6 +416,7 @@ export function ModelKeyPanel({
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
           <p>{savedLine(saved, owner)}</p>
+          <ScoringStopped saved={saved} owner={owner} withItsSteps={chosen === owner.code} />
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without
@@ -395,6 +436,7 @@ export function ModelKeyPanel({
             </button>
           )}{' '}
           <button
+            ref={removeButton}
             type="button"
             aria-disabled={held}
             onClick={() => {
@@ -417,7 +459,7 @@ export function ModelKeyPanel({
         >
           <ProviderChoice offered={offered} chosen={chosen} held={held} onChoose={setChosen} />
           {owner !== null && (
-            <p id={replacesId}>
+            <p ref={replacesNote} id={replacesId}>
               The key you save here replaces the one saved now. If you stop using that one, turn it
               off on {owner.name}’s{' '}
               <Outside to={owner.turn_off_page.address}>{owner.turn_off_page.name}</Outside>: it
@@ -576,8 +618,8 @@ function stoppedSentence(
 const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
 
 // What a key is used for and how much, said before one is given. The number
-// counts ratings: a request that got no answer is outside it and may be billed
-// too, so this promises neither a number of requests nor an amount of money.
+// bounds what scoring asks for and may be billed, answered or not, but for a request
+// that the service was stopped in the middle of. It promises no amount of money.
 function dailyLimit(ratings: number, { name }: ModelProvider): string {
   return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`
 }

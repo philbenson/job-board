@@ -125,6 +125,30 @@ def test_records_a_known_failure(connection: Connection, failure: str) -> None:
     assert failed_at is not None
 
 
+@pytest.mark.parametrize("stop", ["spend-limit", "rate-limited", "billing-or-country"])
+def test_records_why_scoring_stopped(connection: Connection, stop: str) -> None:
+    person = new_person(connection)
+    add_key(connection, person)
+    kept = connection.execute(
+        text(
+            "UPDATE model_keys SET scoring_stopped = :stop, scoring_stopped_at = now() "
+            "WHERE person_id = :p RETURNING scoring_stopped"
+        ),
+        {"stop": stop, "p": person},
+    ).scalar_one()
+    assert kept == stop
+
+
+def test_takes_only_a_known_stop_of_scoring(connection: Connection) -> None:
+    person = new_person(connection)
+    add_key(connection, person)
+    with pytest.raises(IntegrityError, match="ck_model_keys_scoring_stopped_is_known"):
+        connection.execute(
+            text("UPDATE model_keys SET scoring_stopped = 'server-error' WHERE person_id = :p"),
+            {"p": person},
+        )
+
+
 def test_takes_only_a_known_failure(connection: Connection) -> None:
     person = new_person(connection)
     add_key(connection, person)

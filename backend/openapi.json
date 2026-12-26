@@ -1629,6 +1629,11 @@
       "get": {
         "summary": "Read Model Key",
         "operationId": "read_model_key_model_key_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1660,25 +1665,25 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "put": {
         "summary": "Save Model Key",
         "operationId": "save_model_key_model_key_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ModelKeyToSave"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1741,16 +1746,37 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "delete": {
         "summary": "Remove Model Key",
         "operationId": "remove_model_key_model_key_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "checked_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When the key the person was shown was checked, as the key says it. One saved since is then left as it is. Without it, whichever key is there is removed.",
+              "title": "Checked At"
+            },
+            "description": "When the key the person was shown was checked, as the key says it. One saved since is then left as it is. Without it, whichever key is there is removed."
+          }
+        ],
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -1766,7 +1792,7 @@
             }
           },
           "409": {
-            "description": "A key of this person's is being checked",
+            "description": "A key of this person's is being checked, or the key saved is not the one named",
             "content": {
               "application/json": {
                 "schema": {
@@ -1774,13 +1800,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/model-providers": {
@@ -6073,6 +6104,34 @@
               }
             ],
             "title": "Failed At"
+          },
+          "scoring_stopped": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spend-limit",
+                  "rate-limited",
+                  "billing-or-country"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Stopped"
+          },
+          "scoring_stopped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Stopped At"
           }
         },
         "type": "object",
@@ -6082,7 +6141,9 @@
           "checked_at",
           "usable",
           "failure",
-          "failed_at"
+          "failed_at",
+          "scoring_stopped",
+          "scoring_stopped_at"
         ],
         "title": "SavedModelKey"
       },

@@ -29,6 +29,7 @@ from pydantic import (
 from job_board.profile_rules import DIRECTION_CONTROLS
 from job_board.profile_sections import MAX_PAY_USD, Pay
 from job_board.providers.provider import ChatLimits, Effort, Provider
+from job_board.unseen_characters import without_hidden
 
 MIN_SCORE = 1
 MAX_SCORE = 5
@@ -41,6 +42,10 @@ MAX_FIT_FROM_SCORE = MAX_FIT // 2
 MAX_LINES = 5  # matches, and gaps: enough to judge a posting by without opening it
 MAX_LINE_LENGTH = 120  # a few words naming one fact
 MAX_OFFICE_DAYS = 5
+# How many times what the person asks for a pay ask may be. The posted pay it is held under is
+# in the same reply, which a posting's own words may lead, so this is the one limit on it that
+# the posting has no say in. A better paid posting may still raise the ask well above theirs.
+MOST_TIMES_THEIR_ASK = 3
 # A rating is a small judgement, paid for from the person's own key, so a higher effort has to
 # be shown to rate a measured set of postings better.
 EFFORT: Effort = "low"
@@ -68,7 +73,7 @@ type RatingModel = Runnable[LanguageModelInput, Any]
 type ModelFactory = Callable[[str], AbstractAsyncContextManager[RatingModel]]
 
 
-class ReplyCutOff(Exception):
+class RatingCutOff(Exception):
     """The reply stopped, mostly at the token limit, before it was a whole rating.
 
     It carries none of the reply, so it can be logged or raised anywhere.
@@ -76,8 +81,12 @@ class ReplyCutOff(Exception):
 
 
 def _one_line(text: str, kind: str, longest: int) -> str:
-    """The text trimmed, or a ValueError naming the rule it breaks."""
-    trimmed = text.strip()
+    """The text trimmed, with nothing hidden in it, or a ValueError naming the rule it breaks."""
+    # Looked for in the text as it came, since they are hidden too. They would reorder the
+    # sentence where it is shown, as they would a target title.
+    if not DIRECTION_CONTROLS.isdisjoint(text):
+        raise ValueError(f"{kind} holds a text direction control")
+    trimmed = without_hidden(text).strip()
     if not trimmed:
         raise ValueError(f"{kind} is empty")
     if len(trimmed) > longest:
@@ -85,12 +94,9 @@ def _one_line(text: str, kind: str, longest: int) -> str:
     if len(trimmed.splitlines()) > 1:  # every line break Python knows, not only \n
         raise ValueError(f"{kind} runs over more than one line")
     # Controls (NUL among them, which PostgreSQL text cannot hold) and lone
-    # surrogates would fail the insert; direction controls would reorder
-    # the sentence where it is shown, as they would a target title.
+    # surrogates would fail the insert.
     if any(unicodedata.category(character) in {"Cc", "Cs"} for character in trimmed):
         raise ValueError(f"{kind} holds a control character")
-    if not DIRECTION_CONTROLS.isdisjoint(trimmed):
-        raise ValueError(f"{kind} holds a text direction control")
     return trimmed
 
 
@@ -257,11 +263,15 @@ class Rating(BaseModel):
     def ask_within(self, pay: Pay | None) -> int | None:
         """The pay ask, or None when the person could not use it.
 
-        That is when they gave no pay to ask from, when it is below their floor,
-        and when it is above both the top of the posted pay and their floor: the
-        floor may still be asked for where the posting pays less than it.
+        That is when they gave no pay to ask from, when it is below their floor
+        or far above what they ask for, and when it is above both the top of the
+        posted pay and their floor: the floor may still be asked for where the
+        posting pays less than it. A person who asks for nothing gives no
+        measure of what is far above.
         """
         if self.pay_ask is None or pay is None or self.pay_ask < pay.floor_usd:
+            return None
+        if pay.ask_usd > 0 and self.pay_ask > MOST_TIMES_THEIR_ASK * pay.ask_usd:
             return None
         top = self.posted_pay_high
         if top is not None and self.pay_ask > max(top, pay.floor_usd):
@@ -284,7 +294,7 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
     reason would read as a rating with half a sentence: a reply counts only when
     its text is whole JSON on its own, however it ended. Structured output makes
     a finished reply whole, so this costs nothing. One that is not whole raises
-    ReplyCutOff when it stopped early, and is unreadable otherwise. A
+    RatingCutOff when it stopped early, and is unreadable otherwise. A
     refusal, which may hold part of a reply or none, is raised first, as it
     came. A reply that is whole but no rating raises the parser's own error as
     it came; it quotes the reply, so it is never logged.
@@ -295,7 +305,7 @@ def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
         raise error
     if not _is_whole_json(raw.text):
         if provider.ending(raw) == "cut-off":
-            raise ReplyCutOff
+            raise RatingCutOff
         raise OutputParserException("the reply is not whole JSON")
     if error is not None:
         raise error

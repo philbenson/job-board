@@ -40,15 +40,17 @@ async def still_saved(
     Asked before each request on the key: a person who removes or replaces it expects
     nothing more to be spent on it, however far a run on it has come.
     """
-    saved = select(
-        exists().where(
-            ModelKey.person_id == person_id,
-            ModelKey.provider == key.provider.code,
-            ModelKey.sealed_key == key.sealed,
-            ModelKey.failure.is_(None),
-        )
+    return bool(await database.scalar(select(exists().where(*still_saved_row(person_id, key)))))
+
+
+def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool], ...]:
+    """The person's row while it holds this key with no failure, for whatever asks or marks it."""
+    return (
+        ModelKey.person_id == person_id,
+        ModelKey.provider == key.provider.code,
+        ModelKey.sealed_key == key.sealed,
+        ModelKey.failure.is_(None),
     )
-    return bool(await database.scalar(saved))
 
 
 def of_a_provider_known_here() -> ColumnElement[bool]:

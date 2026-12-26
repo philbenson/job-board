@@ -54,6 +54,8 @@ Ending = Literal["whole", "cut-off", "declined"]
 # model, or there is no such model for it to see. Or that nobody is served where
 # this service stands, whose key it is making no difference.
 KeyRefusal = Literal["rejected", "not-permitted", "model-not-found", "country-refused"]
+# The two of those that say something of the key itself, and that a run marks it with.
+OfTheKey = Literal["rejected", "not-permitted"]
 # How hard the model is asked to think.
 Effort = Literal["low", "medium"]
 
@@ -65,6 +67,17 @@ CONNECT_SECONDS = 5.0
 
 type Tool = dict[str, Any]
 type AnswerForm = type[BaseModel] | dict[str, Any]
+
+
+class ReplyFailed(Exception):
+    """A request answered as a success, with a reply that says it failed. Holds the code alone.
+
+    Such a reply may be billed, as a refusal is not, though both can give one reason.
+    """
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 def only_broken_calls(reply: AIMessage) -> bool:

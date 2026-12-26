@@ -122,6 +122,7 @@ from job_board.models import (
     Score,
     SettingsBoard,
 )
+from job_board.scoring.unrated_requests import waits_a_day
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -301,7 +302,9 @@ def still_to_be_rated(person_id: int) -> Subquery:
     Nor is there a twin's rating or a mark. A row for each, with ``posting_id``,
     ``job_key``, ``source``, ``board`` and ``fresh``, which is judged against
     every open posting of the job that counts for them, rated or not. Several
-    can be twins of one another: ``one_board_each`` picks.
+    can be twins of one another: ``one_board_each`` picks. One that a batch asked
+    about in the last day, for a refusal of it or no answer, waits and has none. Its
+    twins do not wait, so the job may be asked about by its copy on another board.
     """
     rated = aliased(Posting)
     # When each board closed the last of its postings of the job that this person
@@ -347,6 +350,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
         )
         .where(
             ~answered.correlate(listed),
+            ~waits_a_day(person_id, open_one.posting_id).correlate(listed),
             ~twin_rated.correlate(listed),
             ~marks_of_job(person_id, open_one.job_key).correlate(listed).exists(),
         )

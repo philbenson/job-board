@@ -10,6 +10,7 @@ import type {
 } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import {
+  ANTHROPIC,
   GOOGLE,
   MODEL_PROVIDERS_URL,
   OFFERED,
@@ -18,6 +19,7 @@ import {
 } from '../test/providerAnswers.ts'
 import { Account } from './Account.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
+import { timeOf } from './timeOf.ts'
 
 // Clerk replaced by a stand-in, as in App.test.tsx, so no test reaches Clerk.
 const clerk = vi.hoisted(() => ({
@@ -67,6 +69,8 @@ const SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const SAVED_LINE = 'Anthropic key ending in abcd, checked Nov 7, 2026'
 const NEWLY_SAVED = {
@@ -76,6 +80,8 @@ const NEWLY_SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const NEWLY_SAVED_LINE = 'Anthropic key ending in wxyz, checked Nov 8, 2026'
 // A key no longer used is dated by when it stopped, not when it was checked.
@@ -162,6 +168,15 @@ function later(): { reply: Reply; give: (response: Response) => void } {
       give = resolve
     })
   return { reply, give: (response) => give(response) }
+}
+
+// The page shown again after another tab, once what it reads then has come.
+async function comesBack(): Promise<void> {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 }
 
 // The steps to a key, folded or not, and the line that folds them.
@@ -301,6 +316,104 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(screen.queryByText(sentence)).not.toBeInTheDocument()
+  })
+
+  describe('when scoring stopped on a key that still works', () => {
+    const STOPPED_AT = '2026-11-09T12:00:00Z'
+    const showing = (saved: Partial<SavedModelKeyBody>): void => {
+      service({ get: () => answer(200, { ...SAVED, scoring_stopped_at: STOPPED_AT, ...saved }) })
+      render(<ModelKeyPanel />)
+    }
+
+    it('says that a spending limit stopped it, and links the page where it is raised', async () => {
+      showing({ scoring_stopped: 'spend-limit' })
+
+      const line = await screen.findByText(/^Scoring last stopped on/)
+      expect(line).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: this key’s account has reached a spending limit, one you set or the one of its usage tier. Scoring goes on by itself once the limit lifts, or once you raise yours on Anthropic’s ${ANTHROPIC.limits_page.name}.`,
+      )
+      expect(within(line).getByRole('link', { name: ANTHROPIC.limits_page.name })).toHaveAttribute(
+        'href',
+        ANTHROPIC.limits_page.address,
+      )
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+    })
+
+    it('says that Google limiting requests may be for want of billing', async () => {
+      showing({ provider: 'google', scoring_stopped: 'rate-limited' })
+
+      expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google was limiting requests on this key. Scoring tries again by itself. If this goes on, check that the key’s project has billing set up, in step 2 of How to get a key, below: Google may refuse one that has none in the same way.`,
+      )
+    })
+
+    it('says both things a refusal for billing or country can mean', async () => {
+      showing({ provider: 'google', scoring_stopped: 'billing-or-country' })
+
+      expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google refused the request. Either the key’s project has no billing set up, which step 2 of How to get a key, below, puts right, or Google does not serve the country this service asks from. If billing is set up, tell whoever runs this service. Scoring tries again by itself.`,
+      )
+    })
+
+    it.each([
+      ['rate-limited', /check that the key’s project has billing set up: Google may refuse/],
+      ['billing-or-country', /Either the key’s project has no billing set up, or Google does not/],
+    ] as const)(
+      'points from %s to the step on billing only while the steps are Google’s',
+      async (stop, alone) => {
+        showing({ provider: 'google', scoring_stopped: stop })
+        const user = userEvent.setup()
+        const line = await screen.findByText(/^Scoring last stopped on/)
+        await user.click(button('Replace key'))
+        expect(line).toHaveTextContent(/step 2 of How to get a key, below/)
+
+        await user.click(screen.getByRole('radio', { name: /^Anthropic/ }))
+
+        expect(line).toHaveTextContent(alone)
+        expect(line).not.toHaveTextContent(/step 2/)
+      },
+    )
+
+    it('says so, and no longer, by what each return to the page finds', async () => {
+      const stopped: SavedModelKeyBody = {
+        ...SAVED,
+        scoring_stopped: 'spend-limit',
+        scoring_stopped_at: STOPPED_AT,
+      }
+      service({
+        get: inTurn(
+          () => answer(200, SAVED),
+          () => answer(200, stopped),
+          () => answer(200, SAVED),
+        ),
+      })
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.getByText(/^Scoring last stopped on/)).toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['another provider’s limit on requests, which passes', { scoring_stopped: 'rate-limited' }],
+      [
+        'a key that has failed since',
+        { scoring_stopped: 'spend-limit', failure: 'rejected', failed_at: STOPPED_AT },
+      ],
+      ['a key that cannot be opened', { scoring_stopped: 'spend-limit', usable: false }],
+    ] satisfies [string, Partial<SavedModelKeyBody>][])(
+      'says nothing of it for %s',
+      async (_, saved) => {
+        showing(saved)
+
+        expect(await screen.findByText(/key ending in abcd/)).toBeInTheDocument()
+        expect(screen.queryByText(/Scoring last stopped/)).not.toBeInTheDocument()
+      },
+    )
   })
 
   it('asks for a key saved under an old encryption key to be entered again, with the form open', async () => {
@@ -840,6 +953,77 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
   })
 
+  describe('when the service refuses to remove the key', () => {
+    const ANOTHER_SAVED =
+      'Another key has been saved since. Look at which one is saved now before you remove it.'
+    const USED_NO_MORE = { ...SAVED, usable: false } satisfies SavedModelKeyBody
+    const USED_NO_MORE_LINE =
+      'Your saved key ending in abcd can no longer be used. Enter it again.'
+
+    /** The panel after a refused Remove, whose readings answer as `reads` say, the first shown. */
+    async function refused(line: string, ...reads: Reply[]) {
+      const keyRoute = service({
+        get: inTurn(...reads),
+        delete: () => answer(409, { detail: ANOTHER_SAVED } satisfies RemovalRefusedBody),
+      })
+      render(<ModelKeyPanel />)
+      await screen.findByText(line)
+      await userEvent.setup().click(button('Remove key'))
+      await waitFor(() => {
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      return keyRoute
+    }
+
+    it('names the key on show, then shows the one saved since, with the service’s sentence', async () => {
+      const keyRoute = await refused(
+        SAVED_LINE,
+        () => answer(200, SAVED),
+        () => answer(200, NEWLY_SAVED),
+      )
+
+      expect(callsWith(keyRoute, 'DELETE').map(([url]) => url)).toEqual([
+        '/api/model-key?checked_at=2026-11-07T12%3A00%3A00Z',
+      ])
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(SAVED_LINE)).toBeNull()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
+      expect(button('Remove key')).toHaveFocus()
+    })
+
+    it('keeps the sentence until the key has been read, whenever that is', async () => {
+      await refused(
+        SAVED_LINE,
+        () => answer(200, SAVED),
+        () => Promise.reject(new TypeError('no network')),
+        () => answer(200, NEWLY_SAVED),
+        () => answer(200, SAVED),
+      )
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
+      await comesBack()
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it.each([
+      ['no form was open', SAVED, SAVED_LINE],
+      ['the form was open for a key no longer usable', USED_NO_MORE, USED_NO_MORE_LINE],
+    ])('drops the sentence when the key turns out to be gone, where %s', async (_where, first, line) => {
+      await refused(line, () => answer(200, first), () => answer(404, NONE))
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+  })
+
   it('tells the page once a key is saved, and not when a save is refused or fails', async () => {
     const onChange = vi.fn()
     let puts = 0
@@ -1369,7 +1553,7 @@ describe('ModelKeyPanel', () => {
     })
 
     it.each(['Replace key', 'Remove key'])(
-      'says that no key is saved when the reading finds none, moving no focus from %s to the form',
+      'says that no key is saved when the reading finds none, and moves focus from %s to the form',
       async (name) => {
         const { keyRoute, onChange, onProvider, fails } = await shown(() => answer(404, NONE))
         button(name).focus()
@@ -1378,7 +1562,7 @@ describe('ModelKeyPanel', () => {
 
         expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
         expect(screen.queryByText(SAVED_LINE)).toBeNull()
-        expect(keyInput()).not.toHaveFocus()
+        expect(keyInput()).toHaveFocus()
         expect(guide()).not.toHaveAttribute('open')
         expect(screen.getByRole('alert')).toBeEmptyDOMElement()
         expect(onChange).toHaveBeenCalledTimes(1)
@@ -1412,6 +1596,7 @@ describe('ModelKeyPanel', () => {
 
       expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
       expect(onChange).toHaveBeenCalledTimes(1)
+      expect(keyInput()).toHaveFocus()
     })
 
     it('opens the form on the company of the key that the reading found', async () => {
@@ -1499,14 +1684,6 @@ describe('ModelKeyPanel', () => {
       failure: 'rejected',
       failed_at: '2026-11-09T12:00:00Z',
     } satisfies SavedModelKeyBody
-
-    async function comesBack(): Promise<void> {
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-      await act(async () => {
-        document.dispatchEvent(new Event('visibilitychange'))
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      })
-    }
 
     /** The panel once it shows `first`, whose later readings answer as `next` says. */
     async function shown(first: Reply, line: string, next: Reply, replies: Omit<KeyReplies, 'get'> = {}) {
@@ -1610,6 +1787,33 @@ describe('ModelKeyPanel', () => {
       expect(button('Replace key')).toHaveFocus()
     })
 
+    it('keeps a key half typed though focus has left the form', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      await userEvent.setup().type(keyInput(), 'sk-half-typed')
+      act(() => {
+        keyInput().blur()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(keyInput()).toHaveValue('sk-half-typed')
+    })
+
+    it('keeps the form while focus is in it, though nothing is typed yet', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      const input = keyInput()
+      act(() => {
+        input.focus()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(keyInput()).toBe(input)
+      expect(input).toHaveFocus()
+    })
+
     it('shows the key it could not tell of at first, and closes the form it was typed in', async () => {
       let reads = 0
       service({
@@ -1634,6 +1838,21 @@ describe('ModelKeyPanel', () => {
       expect(button('Replace key')).toHaveFocus()
     })
 
+    it('asks no more for a key to be pasted once the form for it has gone', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      await userEvent.setup().click(button('Save key'))
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      act(() => {
+        keyInput().blur()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByLabelText(/API key$/)).toBeNull()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
     it('says no more that a key was removed once another is saved elsewhere', async () => {
       await shown(
         () => answer(200, SAVED),
@@ -1652,6 +1871,98 @@ describe('ModelKeyPanel', () => {
     })
 
     it.each<[string, Reply]>([
+      [
+        'was being checked',
+        () => answer(409, { detail: 'A check is running.' } satisfies RemovalRefusedBody),
+      ],
+      ['could not be removed', () => answerText(500, 'down')],
+    ])('says no more that a key %s once none is saved', async (_why, removal) => {
+      // The refusal is followed by a reading of its own, and the failure is not.
+      let removedElsewhere = false
+      service({
+        get: () => (removedElsewhere ? answer(404, NONE) : answer(200, SAVED)),
+        delete: removal,
+      })
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      await userEvent.setup().click(button('Remove key'))
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).not.toBeEmptyDOMElement()
+      })
+      await comesBack()
+      expect(screen.getByRole('alert')).not.toBeEmptyDOMElement()
+
+      removedElsewhere = true
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it('goes on saying what is wrong in a form that was open, once none is saved', async () => {
+      const line = 'Your saved key ending in abcd can no longer be used. Enter it again.'
+      await shown(
+        () => answer(200, { ...SAVED, usable: false }),
+        line,
+        () => answer(404, NONE),
+      )
+      await userEvent.setup().click(button('Save key'))
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      expect(keyInput()).toHaveFocus()
+    })
+
+    it('moves focus to the form from the page of a key that is saved no more', async () => {
+      await shown(
+        () => answer(200, { ...SAVED, usable: false }),
+        'Your saved key ending in abcd can no longer be used. Enter it again.',
+        () => answer(404, NONE),
+      )
+      const form = keyInput().closest('form')
+      within(form ?? document.body).getByRole('link').focus()
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(keyInput()).toHaveFocus()
+    })
+
+    it('takes no focus from elsewhere on the page when no key is saved any more', async () => {
+      await shown(() => answer(200, SAVED), SAVED_LINE, () => answer(404, NONE))
+      guideLine().focus()
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(guideLine()).toHaveFocus()
+    })
+
+    it('has nothing wrong left to say of a form that was closed before none was saved', async () => {
+      let reads = 0
+      service({
+        get: () => {
+          reads += 1
+          return reads === 1 ? answer(200, SAVED) : answer(404, NONE)
+        },
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      await user.click(button('Replace key'))
+      await user.click(button('Save key'))
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      await comesBack()
+
+      await user.click(button('Cancel'))
+
+      expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it.each<[string, Reply]>([
       ['does not come', () => Promise.reject(new TypeError('no network'))],
       ['is a failure', () => answerText(500, 'down')],
     ])('leaves the panel as it was when the reading %s', async (_how, next) => {
@@ -1664,6 +1975,87 @@ describe('ModelKeyPanel', () => {
       expect(screen.getByRole('alert')).toBeEmptyDOMElement()
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
       expect(onChange).not.toHaveBeenCalled()
+    })
+
+    describe('and the reading has no answer', () => {
+      async function pass(milliseconds: number): Promise<void> {
+        await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+      }
+
+      function showPage(state: DocumentVisibilityState): void {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      }
+
+      /** The panel with the first key on it, once a reading on return has failed. */
+      async function unread(...next: Reply[]) {
+        vi.useFakeTimers()
+        const down = () => answerText(500, 'down')
+        const keyRoute = service({ get: inTurn(() => answer(200, SAVED), down, ...next) })
+        render(<ModelKeyPanel />)
+        await pass(0)
+        showPage('visible')
+        await pass(0)
+        expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+        return { reads: () => callsWith(keyRoute, 'GET').length }
+      }
+
+      it('reads it again each minute until one has, and says nothing meanwhile', async () => {
+        const { reads } = await unread(
+          () => answerText(500, 'down'),
+          () => answer(200, NEWLY_SAVED),
+        )
+
+        await pass(59_999)
+        expect(reads()).toBe(2)
+        await pass(1)
+        expect(reads()).toBe(3)
+        expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+        expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+        await pass(60_000)
+        expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+        await pass(300_000)
+        expect(reads()).toBe(4)
+      })
+
+      it('leaves the key unread while the page is hidden, and reads it once as it shows again', async () => {
+        const { reads } = await unread(() => answer(200, NEWLY_SAVED))
+
+        showPage('hidden')
+        await pass(300_000)
+        expect(reads()).toBe(2)
+        showPage('visible')
+        await pass(0)
+
+        expect(reads()).toBe(3)
+        expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      })
+
+      it('waits no more once a return has it read before the minute is over', async () => {
+        const { reads } = await unread(() => answer(200, NEWLY_SAVED))
+
+        await pass(30_000)
+        showPage('visible')
+        await pass(0)
+        expect(reads()).toBe(3)
+        await pass(300_000)
+
+        expect(reads()).toBe(3)
+      })
+
+      it('waits for the person to sign in again when that is why', async () => {
+        const { reads } = await unread(() => answerText(401, '{"detail": "sign in"}'))
+
+        await pass(60_000)
+        expect(reads()).toBe(3)
+        await pass(300_000)
+
+        expect(reads()).toBe(3)
+      })
     })
   })
 

@@ -16,7 +16,7 @@ from langgraph.graph import StateGraph
 from with_anthropic import anthropic_model, prompt_messages, rate
 
 from job_board.profiles import stored_profile
-from job_board.scoring.model import Rating, RatingModel, ReplyCutOff
+from job_board.scoring.model import Rating, RatingCutOff, RatingModel
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS
 
@@ -132,7 +132,7 @@ async def test_gives_no_rating_for_a_reply_it_cannot_read(reply: object) -> None
 
 
 async def test_says_a_reply_cut_off_at_the_limit_was_cut_off() -> None:
-    assert await rate(answering(ReplyCutOff()), PROFILE, POSTING) == "cut-off"
+    assert await rate(answering(RatingCutOff()), PROFILE, POSTING) == "cut-off"
 
 
 def _status_error(status: int) -> anthropic.APIStatusError:

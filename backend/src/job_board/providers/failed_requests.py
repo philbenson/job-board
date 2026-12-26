@@ -76,6 +76,16 @@ def never_connected(error: BaseException) -> bool:
     return cause is not None
 
 
+def blocked(status: int) -> str:
+    """The reason for a 401 or a 403 that is not the provider's own answer.
+
+    Whatever stands in front of a provider's API judges the address of the server that
+    asked. So this says nothing of the key, nor, as ``refused`` may, of the one request:
+    it would meet every request of everybody's.
+    """
+    return f"blocked-{status}"
+
+
 def refused(status: int, *codes: object) -> str:
     named = [code for code in codes if isinstance(code, str) and _CODE.fullmatch(code)]
     return f"refused-{status}" + (f" ({', '.join(named)})" if named else "")

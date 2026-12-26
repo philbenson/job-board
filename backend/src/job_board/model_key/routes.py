@@ -13,7 +13,9 @@ earlier one in place.
 
 Invariant: a person has one key at a time, whichever provider it is of, and
 Remove leaves them none. So Remove is refused while a key of theirs is being
-checked, which would be written after it. A saved key takes the earlier one's
+checked, which would be written after it. A page can go on showing a key that
+another page has replaced, so Remove can name the key it is for, by when that key
+was checked, and leaves any other in place. A saved key takes the earlier one's
 place in one statement, so there is no moment with neither, and of two saved at
 the same instant the later one stays. All of it holds for a key of a provider this
 build does not name, which another build may have saved: left there, that build
@@ -24,10 +26,10 @@ from datetime import datetime, timedelta
 from functools import partial
 from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, SecretStr
-from sqlalchemy import delete, func, select
+from pydantic import AwareDatetime, BaseModel, SecretStr
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +38,7 @@ from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.saved_key import of_a_provider_known_here
+from job_board.model_key.scoring_stop import ScoringStop
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
@@ -59,6 +62,9 @@ RefusalReason = Literal[
 CHECK_STILL_RUNNING = (
     "A check of a key of yours is still running, so nothing was removed. "
     "Wait half a minute, then press Remove again."
+)
+ANOTHER_SAVED_SINCE = (
+    "Another key has been saved since. Look at which one is saved now before you remove it."
 )
 
 LONGEST_KEY = 512
@@ -86,6 +92,10 @@ class SavedModelKey(BaseModel):
     # Set when a request on the key found that it cannot be used; saving a key clears it.
     failure: KeyFailure | None
     failed_at: datetime | None
+    # Why a batch of scoring last stopped on a key that still works. The next one asks
+    # again, and its first reply clears this, as saving a key does.
+    scoring_stopped: ScoringStop | None
+    scoring_stopped_at: datetime | None
 
 
 class ModelKeyRefused(BaseModel):
@@ -168,6 +178,8 @@ def saved(row: ModelKey, settings: Settings) -> SavedModelKey:
         usable=sealed_with(row.sealed_key, service_key=service_key),
         failure=cast(KeyFailure | None, row.failure),  # the table's check holds it to these
         failed_at=row.failed_at,
+        scoring_stopped=cast(ScoringStop | None, row.scoring_stopped),  # held to these too
+        scoring_stopped_at=row.scoring_stopped_at,
     )
 
 
@@ -268,6 +280,8 @@ async def _written(
                 "checked_at": upsert.excluded.checked_at,
                 "failure": None,
                 "failed_at": None,
+                "scoring_stopped": None,
+                "scoring_stopped_at": None,
                 "updated_at": func.now(),
             },
         ).returning(ModelKey)
@@ -282,16 +296,38 @@ async def _written(
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **SIGN_IN_REQUIRED,
-        409: {"model": Refused, "description": "A key of this person's is being checked"},
+        409: {
+            "model": Refused,
+            "description": "A key of this person's is being checked, or the key saved is not "
+            "the one named",
+        },
     },
 )
 async def remove_model_key(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
     limits: Annotated[CheckLimits, Depends(get_check_limits)],
+    checked_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="When the key the person was shown was checked, as the key says it. One "
+            "saved since is then left as it is. Without it, whichever key is there is removed."
+        ),
+    ] = None,
 ) -> Response:
     if limits.running(person.clerk_user_id):
         raise HTTPException(status.HTTP_409_CONFLICT, CHECK_STILL_RUNNING)
-    await session.execute(delete(ModelKey).where(ModelKey.person_id == person.id))
+    theirs = ModelKey.person_id == person.id
+    removal = delete(ModelKey).where(theirs)
+    if checked_at is not None:
+        # Compared by the database, which keeps the time whole and in no zone.
+        removal = removal.where(ModelKey.checked_at == checked_at)
+    removed = await session.scalar(removal.returning(ModelKey.id))
+    if (
+        checked_at is not None
+        and removed is None
+        and await session.scalar(select(exists().where(theirs)))
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, ANOTHER_SAVED_SINCE)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

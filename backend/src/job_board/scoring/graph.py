@@ -15,7 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
 from job_board.providers.provider import Provider
-from job_board.scoring.model import Rating, RatingModel, ReplyCutOff, reply_seconds
+from job_board.scoring.model import Rating, RatingCutOff, RatingModel, reply_seconds
 from job_board.scoring.prompt import prompt_messages
 
 # Why a reply gave no rating: it could not be read as one, or it stopped
@@ -45,7 +45,7 @@ async def _rate(state: State, runtime: Runtime[Context]) -> State:
     messages = prompt_messages(runtime.context.provider, state["profile"], state["text"])
     try:
         reply = await runtime.context.model.ainvoke(messages)
-    except ReplyCutOff:
+    except RatingCutOff:
         return {"rating": "cut-off"}
     except OutputParserException, ModelRefusalError:
         return {"rating": "unreadable"}
