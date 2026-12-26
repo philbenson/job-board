@@ -165,7 +165,7 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 ## Adding a kind of drop
 
-The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 229 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 231 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
 1. `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one;
 2. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
