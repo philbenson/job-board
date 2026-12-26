@@ -35,6 +35,7 @@ HEAD_TABLES = [
     "profiles",
     "resumes",
     "scores",
+    "settings_boards",
     "unrated_requests",
 ]
 # The key, unique and check constraints of the fetcher's tables, in name order,
@@ -347,6 +348,81 @@ def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
 
     command.downgrade(config, "a4c81e5b907d")
     assert query(database_url, stored) == without_it
+
+
+# Boards by the days since the first run: their own first and last run, and the day
+# a link to them was pasted, removed, or deleted with its person's data.
+SEEDED_FROM = """
+WITH had (board, first_run, last_run, pasted, removed, deleted) AS (VALUES
+    ('never-linked', 1, 20, NULL, NULL, NULL),
+    ('never-linked-and-empty', 20, 20, NULL, NULL, NULL),
+    ('linked-later', 1, 20, 10, NULL, NULL),
+    ('linked-and-taken-back', 1, 20, 10, 12, NULL),
+    ('read-long-after-its-link-went', 12, 20, 11, 13, NULL),
+    ('read-long-after-its-person-went', 12, 20, NULL, NULL, 14),
+    ('link-alone', 10, 20, 10, NULL, NULL),
+    ('link-alone-taken-back', 11, 13, 11, 13, NULL),
+    ('link-alone-person-gone', 11, 13, NULL, NULL, 14),
+    ('person-gone-and-linked-again', 11, 20, 18, NULL, 14)
+), days AS (
+    SELECT *, timestamptz '2026-12-01 09:00Z' AS start FROM had
+), person AS (
+    INSERT INTO people (clerk_user_id) VALUES ('user_linker') RETURNING id
+), posted AS (
+    INSERT INTO postings (source, board, external_id, title, url, first_seen_at, last_seen_at)
+    SELECT 'lever', board, '1', 'Harbour Engineer', 'https://boards.example.com/1', start, start
+    FROM days WHERE board <> 'never-linked-and-empty'
+), run AS (
+    INSERT INTO fetch_runs (source, board, started_at, finished_at, outcome)
+    SELECT 'lever', board, at, at, 'succeeded'
+    FROM days, LATERAL (SELECT start + make_interval(days => day) AS at
+                        FROM unnest(ARRAY[first_run, last_run]) AS day) AS run
+), gone AS (
+    INSERT INTO left_boards (source, board, left_at)
+    SELECT 'lever', board, start + make_interval(days => deleted) FROM days
+    WHERE deleted IS NOT NULL
+)
+INSERT INTO pasted_links (person_id, source, board, external_id, pasted_at, removed_at)
+SELECT person.id, 'lever', board, '1', start + make_interval(days => pasted, mins => -5),
+       start + make_interval(days => removed)
+FROM days, person WHERE pasted IS NOT NULL
+"""
+
+
+def test_the_settings_boards_start_as_each_board_that_links_alone_did_not_bring_in(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "head")
+    command.downgrade(config, "b60c2e7d1f94")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("TRUNCATE people, postings, fetch_runs, left_boards RESTART IDENTITY CASCADE")
+        )
+        connection.execute(text(SEEDED_FROM))
+
+    command.upgrade(config, "e17a94c3d5b2")
+
+    seeded = query(database_url, "SELECT board FROM settings_boards ORDER BY board")
+    # Another test's way down is refused while a posting of Lever's is there.
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE people, postings, fetch_runs, left_boards, settings_boards"
+                " RESTART IDENTITY CASCADE"
+            )
+        )
+    engine.dispose()
+    assert seeded == [
+        "linked-and-taken-back",
+        "linked-later",
+        "never-linked",
+        "never-linked-and-empty",
+        "read-long-after-its-link-went",
+        "read-long-after-its-person-went",
+    ]
 
 
 def test_going_back_puts_the_constraint_on_a_person_and_a_provider_again(

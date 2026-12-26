@@ -4,7 +4,7 @@ Each request for a rating that brought none, kept for a day: it counts toward th
 person's daily limit, and a posting whose own fault it may be waits that day.
 
 Revision ID: f2a6d8c4b1e7
-Revises: b60c2e7d1f94
+Revises: e17a94c3d5b2
 Create Date: 2026-12-25 19:20:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f2a6d8c4b1e7"
-down_revision: str | Sequence[str] | None = "b60c2e7d1f94"
+down_revision: str | Sequence[str] | None = "e17a94c3d5b2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

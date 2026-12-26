@@ -329,6 +329,92 @@ func TestASourceThatAnswersTooManyRequestsTwiceInARowIsAskedForNothingMoreInThat
 	}
 }
 
+func TestASourceWhoseBoardsAllTimeOutIsAskedThreeTimesInARun(t *testing.T) {
+	h := withForms(t)
+	h.client.Timeout = 50 * time.Millisecond
+	linked := []string{"larkspur", "stillwater", "quillfeather", "bramblewick", "saltmarsh"}
+	for at, board := range linked {
+		h.feeds[board] = neverAnswers
+		h.paste(t, board, 50-at, false)
+	}
+	h.feeds["ottermere"] = answer(fixture)
+	h.open(t, greenhouse.Source, 1)
+	forms := &reader{answer: shortForm}
+	silent, other := h.greenhouse(), h.greenhouse("ottermere")
+	silent.Forms = forms
+	other.Name = "lever"
+
+	if ok := h.runner.Boards(context.Background(), silent, other); !ok {
+		t.Errorf("Boards reported a failure for boards that only links name:\n%s", h.log)
+	}
+
+	if got, want := h.boardsRead(t), []string{"ottermere", "bramblewick", "larkspur", "quillfeather"}; !slices.Equal(got, want) {
+		t.Errorf("asked for %q, want %q", got, want)
+	}
+	if len(forms.asked) != 0 {
+		t.Errorf("asked for the forms of %q of a source that had stopped answering", forms.asked)
+	}
+	for _, board := range []string{"saltmarsh", "stillwater"} {
+		h.expectLog(t, `level=WARN msg="board not fetched" source=greenhouse board=`+board+" outcome=skipped reason=not-answering")
+	}
+
+	h.client.Timeout = 0
+	for _, board := range linked {
+		h.feeds[board] = answer(fixture)
+	}
+	h.runner.Boards(context.Background(), h.greenhouse())
+	want := []string{"saltmarsh", "stillwater", "bramblewick", "larkspur", "quillfeather"}
+	if got := h.boardsRead(t)[4:]; !slices.Equal(got, want) {
+		t.Errorf("the next run asked for %q, want %q", got, want)
+	}
+}
+
+func TestOnlyThreeTimeoutsInARowEndASource(t *testing.T) {
+	read := answer(fixture)
+	refused := func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "slow down", http.StatusTooManyRequests) }
+	hangsUp := func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+	cases := []struct {
+		name     string
+		settings []http.HandlerFunc // what each board of the settings answers, in order
+		goesOn   bool               // to the board a link names
+	}{
+		{"two in a row", []http.HandlerFunc{neverAnswers, neverAnswers}, true},
+		{"three with a board read between them", []http.HandlerFunc{neverAnswers, neverAnswers, read, neverAnswers}, true},
+		{"three with a board not found between them", []http.HandlerFunc{neverAnswers, neverAnswers, http.NotFound, neverAnswers}, true},
+		{"three with a refusal between them", []http.HandlerFunc{neverAnswers, neverAnswers, refused, neverAnswers}, true},
+		{"three that hang up at once", []http.HandlerFunc{hangsUp, hangsUp, hangsUp}, true},
+		{"three with one that hangs up between them", []http.HandlerFunc{neverAnswers, neverAnswers, hangsUp, neverAnswers}, false},
+		{"two refusals with a timeout between them", []http.HandlerFunc{refused, neverAnswers, refused}, false},
+		{"three in a row", []http.HandlerFunc{read, neverAnswers, neverAnswers, neverAnswers}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.client.Timeout = 200 * time.Millisecond
+			var boards []string
+			for at, handler := range c.settings {
+				boards = append(boards, fmt.Sprintf("board%d", at))
+				h.feeds[boards[at]] = handler
+			}
+			want := slices.Clone(boards)
+			h.feeds["bramblewick"] = read
+			h.paste(t, "bramblewick", 5, false)
+			if c.goesOn {
+				want = append(want, "bramblewick")
+			}
+
+			h.runner.Boards(context.Background(), h.greenhouse(boards...))
+
+			if got := h.boardsRead(t); !slices.Equal(got, want) {
+				t.Errorf("asked for %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// neverAnswers holds a request until the one who asked gives up.
+func neverAnswers(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
+
 func TestOnlyTwoRefusalsInARowForTooManyRequestsEndASource(t *testing.T) {
 	refused := func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "slow down", http.StatusTooManyRequests) }
 	missing := http.NotFound

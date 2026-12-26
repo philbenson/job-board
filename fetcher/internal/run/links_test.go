@@ -405,3 +405,56 @@ func TestAnInterruptedRunReadsNoLinkedBoardAndClosesNothing(t *testing.T) {
 		t.Errorf("%d open postings, want 3", got)
 	}
 }
+
+func TestARunInterruptedAsItClosesTheLeftBoardsSaysOnceHowManyItLeft(t *testing.T) {
+	h := newHarness(t)
+	ctx, interrupt := context.WithCancel(context.Background())
+	defer interrupt()
+	h.feeds["larkspur"], h.feeds["quillfeather"] = answer(fixture), answer(fixture)
+	h.runner.Boards(ctx, h.greenhouse("larkspur", "quillfeather"))
+	h.paste(t, "larkspur", 9, true)
+	h.paste(t, "quillfeather", 5, true)
+	h.log.Reset()
+	// The closing of the first board waits until the run's time has ended.
+	if _, err := h.conn.Exec(ctx, `
+		CREATE FUNCTION wait_for_the_end() RETURNS trigger LANGUAGE plpgsql AS
+		$$ BEGIN PERFORM pg_sleep(60); RETURN NULL; END $$;
+		CREATE TRIGGER wait_for_the_end BEFORE UPDATE ON postings
+		FOR EACH STATEMENT EXECUTE FUNCTION wait_for_the_end()`); err != nil {
+		t.Fatal(err)
+	}
+	drop := func() {
+		if _, err := h.conn.Exec(context.Background(), "DROP FUNCTION IF EXISTS wait_for_the_end CASCADE"); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(drop)
+	watching := testdb.Connect(t)
+	go func() {
+		defer interrupt()
+		for waiting := false; !waiting && ctx.Err() == nil; time.Sleep(5 * time.Millisecond) {
+			if err := watching.QueryRow(ctx, `
+				SELECT EXISTS (SELECT FROM pg_stat_activity
+				               WHERE datname = current_database() AND wait_event = 'PgSleep')`).Scan(&waiting); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+
+	if ok := h.runner.everyBoard(ctx, []Source{h.greenhouse()}); ok {
+		t.Error("the run reported success though it was interrupted")
+	}
+
+	want := `level=WARN msg="boards no link names any more not closed" outcome=skipped reason=interrupted left=2`
+	h.expectLog(t, want)
+	if lines := strings.Count(h.log.String(), "not closed"); lines != 1 {
+		t.Errorf("%d lines on the boards left, want 1:\n%s", lines, h.log)
+	}
+	drop()
+	for _, board := range []string{"larkspur", "quillfeather"} {
+		if got := h.openOn(t, board); got != 3 {
+			t.Errorf("%s has %d open postings, want 3", board, got)
+		}
+	}
+}

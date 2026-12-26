@@ -79,8 +79,12 @@ class Planted:
         seen: datetime = START,
         closed: bool = False,
         source: str = "greenhouse",
+        named: bool = True,
     ) -> int:
+        """A posting; ``named`` says whether the settings name its board."""
         posting_id = self._one(
+            "WITH named AS (INSERT INTO settings_boards (source, board) "
+            "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
             "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
             "last_seen_at, closed_at) VALUES (:source, :board, :external, :title, "
@@ -88,6 +92,7 @@ class Planted:
             ":seen, :seen, :seen, CASE WHEN :closed THEN now() END) RETURNING id",
             source=source,
             board=board,
+            named=named,
             external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
@@ -135,6 +140,31 @@ class Planted:
             reason=reason,
             scored_at=scored_at,
             **details,
+        )
+
+    def link(self, reader: Reader, posting_id: int) -> None:
+        """A live link of the person's to a posting already in the table."""
+        self._one(
+            "INSERT INTO pasted_links (person_id, source, board, external_id) "
+            "SELECT :person, source, board, external_id FROM postings WHERE id = :posting "
+            "RETURNING id",
+            person=reader.id,
+            posting=posting_id,
+        )
+
+    def take_back(self, reader: Reader) -> None:
+        """What removing the person's one link does."""
+        self._one(
+            "UPDATE pasted_links SET removed_at = now() WHERE person_id = :person RETURNING id",
+            person=reader.id,
+        )
+
+    def star(self, reader: Reader, posting_id: int) -> None:
+        self._one(
+            "INSERT INTO lead_stars (person_id, posting_id) VALUES (:person, :posting) "
+            "RETURNING posting_id",
+            person=reader.id,
+            posting=posting_id,
         )
 
     def form(self, posting_id: int, written: int | None, long: int | None) -> None:

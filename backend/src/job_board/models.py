@@ -337,6 +337,22 @@ class LeftBoard(Base):
     left_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class SettingsBoard(Base):
+    """A board the fetcher's settings name, so its jobs can reach everybody.
+
+    The jobs of any other board reach only the people with a live link to one of
+    them (``job_board.duplicates``). The fetcher alone writes this table. At each
+    run it adds every board of its settings, and takes out each board that a
+    live link names and the settings do not. A board the settings have lost,
+    which may be a mistake, keeps its row until someone links it.
+    """
+
+    __tablename__ = "settings_boards"
+
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    board: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
 class ProfileRow(Base):
     """A person's profile, one document per person, written a section at a time.
 

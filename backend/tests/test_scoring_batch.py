@@ -176,6 +176,8 @@ async def add_posting(
         posting: int = (
             await connection.execute(
                 text(
+                    "WITH named AS (INSERT INTO settings_boards (source, board) "
+                    "VALUES ('greenhouse', :board) ON CONFLICT DO NOTHING) "
                     "INSERT INTO postings (source, board, external_id, title, company_name, "
                     "location, url, content_html, first_published_at, source_updated_at, "
                     "first_seen_at, last_seen_at, workplace, pay_summary, source_level, closed_at) "
@@ -210,6 +212,8 @@ async def add_postings(engine: AsyncEngine, count: int) -> None:
     async with engine.begin() as connection:
         await connection.execute(
             text(
+                "WITH named AS (INSERT INTO settings_boards (source, board) "
+                "VALUES ('greenhouse', 'many') ON CONFLICT DO NOTHING) "
                 "INSERT INTO postings (source, board, external_id, title, company_name, url, "
                 "first_published_at, source_updated_at, first_seen_at, last_seen_at) "
                 "SELECT 'greenhouse', 'many', n::text, 'Staff Engineer', 'Example ' || n, "

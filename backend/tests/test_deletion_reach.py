@@ -35,6 +35,8 @@ SHARED = {
     },
     # Boards named by the links of people who have gone, and the day of it.
     "left_boards": {"source", "board", "left_at"},
+    # Boards the fetcher's settings name.
+    "settings_boards": {"source", "board"},
     # What a posting's application form asks for.
     "posting_forms": {
         "posting_id",

@@ -30,7 +30,7 @@ The fetcher, the service and scoring do not call each other: they meet only in t
 | Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, with the person's sign-in where one is needed |
 | Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, and requests to a model |
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
-| Fetcher, in Go | `fetcher/` | the job boards, and which boards people's links name | postings, how much writing their application forms ask for, and a row for each attempt |
+| Fetcher, in Go | `fetcher/` | the job boards, and which boards people's links name | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt |
 | Scoring, in Python | `backend/src/job_board/scoring/` | postings, profiles and sealed model keys | scores, and which postings a person's title filters dropped |
 | Clerk | none here: `tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
 | Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how much it came to |
@@ -39,7 +39,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 
 ## What holds them together
 
-**The tables belong to the backend.** Only its migrations, run with Alembic, make or change one. The fetcher writes postings, their forms and its own record of attempts, and refuses to run against a database that is not migrated.
+**The tables belong to the backend.** Only its migrations, run with Alembic, make or change one. The fetcher writes postings, their forms, the boards its settings name and its own record of attempts, and refuses to run against a database that is not migrated.
 
 **The committed description of the API** is `backend/openapi.json`, made from the service's routes. The web app's types are made from that file. A test of the backend fails when the file no longer matches the routes, and a check of the web app fails when the types no longer match the file.
 
@@ -48,12 +48,12 @@ When the job board is deployed, the service hands out the built web app too, fro
 ## The path of a posting
 
 1. The fetcher reads a board whole and stores it in one transaction, so a board is never half stored. A posting that is gone from its board is closed, and never deleted.
-2. Scoring takes the open postings a person has no score for. Those they pasted a link to go first. The rest must fit their search, which reads titles and places, and pass their title filters.
+2. Scoring takes the open postings a person has no score for, on the boards the fetcher's settings name and those the person has a link to. Those they pasted a link to go first. The rest must fit their search, which reads titles and places, and pass their title filters.
 3. A job listed on several boards is taken from one of them. The other copies then read its score.
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
 5. The service reads the scores as leads. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.
 
-`backend/src/job_board/duplicates.py` holds the rules for one job on several boards, and `scoring/selection.py` the choice of what to rate.
+`backend/src/job_board/duplicates.py` holds the rules for which boards count for a person and for one job on several boards, and `scoring/selection.py` the choice of what to rate.
 
 ## The path of a person's words
 

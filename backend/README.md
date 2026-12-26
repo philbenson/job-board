@@ -162,7 +162,7 @@ The second needs its generator, [installed once](../frontend/README.md#commands)
 
 ## The packages
 
-Under `src/job_board/`, each larger feature has a package. The modules beside them are what several share, such as `settings.py`, `models.py` for the tables, and `duplicates.py` for a job listed on several boards.
+Under `src/job_board/`, each larger feature has a package. The modules beside them are what several share, such as `settings.py`, `models.py` for the tables, and `duplicates.py` for which boards count for a person and for a job listed on several of them.
 
 | Package | What it is for |
 | --- | --- |

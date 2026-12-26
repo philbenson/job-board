@@ -141,7 +141,9 @@ describe('LinksPanel', () => {
   })
 
   it('says beside the list what removing a job does, and not while there is no job', async () => {
-    const said = 'A job you remove keeps its score, but leaves your leads if nothing else reads its board.'
+    const said =
+      'A job you remove keeps its score. It leaves your leads with the rest of its board, unless you added ' +
+      'another job from it or the job board follows that board for everyone.'
     service({ get: [listed(openLink()), listed()], delete: [removed] })
     const user = userEvent.setup()
 
