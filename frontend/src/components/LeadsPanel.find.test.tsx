@@ -472,6 +472,19 @@ describe('finding a lead', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('says how many it shows once all are, to a person who has gone on to another control', async () => {
+    const { user, api } = await shown(fourJobs())
+    const go = api.hold()
+    await user.click(more())
+    await user.click(company())
+    go()
+    await settle()
+
+    expect(titles()).toHaveLength(4)
+    expect(company()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 4$/)
+  })
+
   it('says how many are shown once more have loaded, until the list loads again or anything else is asked for', async () => {
     const { user, api } = await shown([...fourJobs(), job(5), job(6), job(7)])
     const status = screen.getByRole('status')
@@ -796,7 +809,7 @@ describe('a list that loads after a lead was starred', () => {
     expect(star('Job 2, Ottermere Example')).toHaveFocus()
   })
 
-  it('says that the lead will move up only while one above it has no star', async () => {
+  it('says that the lead will move up while one above it has no star, and may while each above it has one', async () => {
     const { user } = await shown(fourJobs())
     const status = screen.getByRole('status')
 
@@ -806,7 +819,7 @@ describe('a list that loads after a lead was starred', () => {
 
     await user.click(star('Job 2, Harbour Example'))
     await settle()
-    expect(status).toHaveTextContent(/^Starred$/)
+    expect(status).toHaveTextContent(/^Starred\. It may move up when the list next loads\.$/)
 
     await user.click(star('Job 1, Ottermere Example'))
     await user.click(star('Job 2, Harbour Example'))
@@ -815,15 +828,18 @@ describe('a list that loads after a lead was starred', () => {
     expect(status).toHaveTextContent(/^Starred\. It moves up when the list next loads\.$/)
   })
 
-  it('no longer says that the lead will move up', async () => {
-    const { user } = await shown(fourJobs())
-    await user.click(star('Job 2, Harbour Example'))
+  it.each([
+    ['will', 'It moves up', job(1), ['Job 2', 'Job 1']],
+    ['may', 'It may move up', { ...job(1), starred: true }, ['Job 1', 'Job 2']],
+  ])('no longer says that the lead %s move up', async (_, said, above, order) => {
+    const { user } = await shown([above, job(2)])
+    await user.click(star('Job 2, Ottermere Example'))
     await settle()
-    expect(screen.getByRole('status')).toHaveTextContent(/^Starred\./)
+    expect(screen.getByRole('status')).toHaveTextContent(said)
 
     await comeBack()
 
-    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(titles()).toEqual(order)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 

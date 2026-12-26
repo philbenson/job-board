@@ -43,6 +43,7 @@ const MARKED = 'Saved'
 const UNDONE = 'Undone'
 const STARRED = 'Starred'
 const STARRED_TO_MOVE = 'Starred. It moves up when the list next loads.'
+const STARRED_MAY_MOVE = 'Starred. It may move up when the list next loads.'
 const UNSTARRED = 'Star removed'
 
 // What is known and no more: a date of the last change, which may be one that no
@@ -195,17 +196,19 @@ export function LeadsPanel({
   // to tell whether one loaded meanwhile.
   const latest = useRef<ListedLead[]>([])
   const beforeChange = useRef<ListedLead[]>([])
-  const listShown = useCallback((list: Page<ListedLead>, asked: Reading): void => {
+  const listShown = useCallback((list: Page<ListedLead>, asked: Reading, onMore: boolean): void => {
     const { items, total } = list
     latest.current = items
     setMarks(NO_MARKS)
     setStars(NO_STARS)
     // The list that loaded has moved it, and shows the star; the other words stay true.
-    setStatus((before) => (before === STARRED_TO_MOVE || before === STARRED ? '' : before))
+    setStatus((before) =>
+      [STARRED, STARRED_TO_MOVE, STARRED_MAY_MOVE].includes(before) ? '' : before,
+    )
     if (asked === 'search') {
       setLoaded(total === 1 ? '1 lead found' : `${grouped(total)} leads found`)
     } else {
-      setLoaded(asked === 'more' ? shownMore(list) : '')
+      setLoaded(asked === 'more' ? shownMore(list, onMore) : '')
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
@@ -357,10 +360,18 @@ export function LeadsPanel({
   }
 
   // The starred leads come first, so one passes those above it that have no star.
-  function willMoveUp(id: number): boolean {
+  // Among themselves they keep the order asked for, which only the service can tell.
+  function starredText(id: number): string {
+    if (latest.current !== beforeChange.current) {
+      return STARRED
+    }
     const items = shown?.items ?? []
     const above = items.slice(0, items.findIndex((lead) => lead.posting_id === id))
-    return above.some((lead) => !(stars.get(lead.posting_id) ?? lead.starred))
+    if (above.length === 0) {
+      return STARRED
+    }
+    const passesOne = above.some((lead) => !(stars.get(lead.posting_id) ?? lead.starred))
+    return passesOne ? STARRED_TO_MOVE : STARRED_MAY_MOVE
   }
 
   async function star(lead: ListedLead, starred: boolean): Promise<void> {
@@ -369,9 +380,7 @@ export function LeadsPanel({
     startChange()
     const saved = await changing.star(id, starred)
     if (saved === 'saved') {
-      const given =
-        latest.current === beforeChange.current && willMoveUp(id) ? STARRED_TO_MOVE : STARRED
-      setStatus(starred ? given : UNSTARRED)
+      setStatus(starred ? starredText(id) : UNSTARRED)
       setStars((before) => new Map(before).set(id, starred))
       changed()
     } else if (saved !== null && 'refused' in saved) {

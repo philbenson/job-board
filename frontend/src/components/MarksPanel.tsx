@@ -157,9 +157,9 @@ export function MarksPanel({
   // How many are shown since the last press of Show more, until another list takes
   // its place or something else is said.
   const [loaded, setLoaded] = useState('')
-  const listShown = useCallback((list: Page<Mark>, asked: Reading): void => {
+  const listShown = useCallback((list: Page<Mark>, asked: Reading, onMore: boolean): void => {
     const { items } = list
-    setLoaded(asked === 'more' ? shownMore(list) : '')
+    setLoaded(asked === 'more' ? shownMore(list, onMore) : '')
     // A job can leave the list and come back marked anew, of which neither is true.
     const forgetGone = <Kept extends { mark: Mark }>(kept: Kept | null): Kept | null =>
       kept !== null && items.some((mark) => isSameMark(mark, kept.mark)) ? kept : null

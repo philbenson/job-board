@@ -14,11 +14,12 @@ export function countText({ items, total }: Page<unknown>): string {
 }
 
 /**
- * What to say once the next page has joined the list: nothing when that was the
- * last, since "Show more" has gone and the focus it held is on the count.
+ * What to say once the next page has joined the list. `onMore` is whether "Show
+ * more" held focus: nothing is said if so once all are shown, since the button has
+ * then gone and focus is on the count, which is read out.
  */
-export function shownMore(list: Page<unknown>): string {
-  return list.items.length < list.total ? countText(list) : ''
+export function shownMore(list: Page<unknown>, onMore: boolean): string {
+  return onMore && list.items.length >= list.total ? '' : countText(list)
 }
 
 /** Reads the page that starts after the first `offset` of what `query` finds. */
@@ -71,7 +72,8 @@ export type PageRefs = {
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
- * of the one before, and told what the person was waiting on.
+ * of the one before, and told what the person was waiting on and whether "Show
+ * more" held focus.
  */
 export function usePages<Item, Query>(
   readPage: ReadPage<Item, Query>,
@@ -79,7 +81,7 @@ export function usePages<Item, Query>(
   changes: number,
   { heading, countLine, moreButton }: PageRefs,
   firstQuery: Query,
-  onList?: (list: Page<Item>, asked: Reading) => void,
+  onList?: (list: Page<Item>, asked: Reading, onMore: boolean) => void,
 ) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
@@ -134,7 +136,7 @@ export function usePages<Item, Query>(
           setReading(null)
           setFailure(null)
           setShown({ ...list, query })
-          onList?.(list, asked)
+          onList?.(list, asked, onMore)
         })
       })
     },

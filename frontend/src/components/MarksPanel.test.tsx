@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../api/marks.ts'
@@ -485,6 +485,24 @@ describe('MarksPanel', () => {
     expect(screen.getByText('Showing 5 of 5.')).toHaveFocus()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
+  })
+
+  it('says how many it shows once all are, to a person who has left the button since', async () => {
+    const user = userEvent.setup()
+    service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+
+    // Safari gives no focus to a button that is pressed.
+    fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 4$/)
+    expect(document.body).toHaveFocus()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+    expect(screen.getByRole('status')).not.toHaveTextContent('Showing')
   })
 
   it('misses none, and shows each once, when one joined the list and another left it between two pages', async () => {
