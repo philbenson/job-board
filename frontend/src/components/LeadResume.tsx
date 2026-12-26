@@ -126,7 +126,7 @@ export function LeadResume({
   }
 
   let change: ReactNode = null
-  if (one?.of && typed !== undefined) {
+  if (one && (one.of !== null || one.refused) && typed !== undefined) {
     change = (
       <ResumeEdit
         name={name}

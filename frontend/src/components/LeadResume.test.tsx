@@ -678,6 +678,47 @@ describe('a tailored resume, below its lead', () => {
     expect(box()).toHaveValue(`${THEIRS} And more.`)
   })
 
+  it('keeps what they typed for them to copy when the service has no such lead any more', async () => {
+    const gone: Reply = () => resumeAnswer(404, { detail: 'no such lead' })
+    stubResumeService({ read: [stands(), lost, gone] })
+    function Lists({ applied }: { applied: boolean }) {
+      const typing = useTyping()
+      const leads = useResumes(applied ? [] : [7], null, () => {}, typing)
+      const marked = useResumes(applied ? [7] : [], null, () => {}, typing)
+      return (
+        <LeadResume
+          key={String(applied)}
+          lead={HARBOUR}
+          listed
+          under="h3"
+          resumes={applied ? marked : leads}
+        />
+      )
+    }
+    const { rerender } = render(<Lists applied={false} />)
+    await show()
+    await changeText()
+    type(THEIRS)
+    rerender(<Lists applied />)
+
+    await show()
+    expect(screen.getByText('Could not load this. Close it and open it again to try.')).toBeVisible()
+    noBox()
+    await press(/^Close the tailored resume/)
+    await show()
+
+    expect(box()).toHaveValue(THEIRS)
+    expect(screen.getByText('This job is no longer among those rated for you.')).toBeVisible()
+    expect(
+      screen.getByText('There is no tailored resume to save this to any more. Copy what you want to keep.'),
+    ).toBeVisible()
+    expect(button(/^Save/)).toHaveAttribute('aria-disabled', 'true')
+    await press(/^Stop without saving/)
+    await press(/^Lose what I typed/)
+    noBox()
+    expect(ownHeading()).toHaveFocus()
+  })
+
   it('holds the box while another is written, which then is not the one they began from', async () => {
     stubResumeService({
       read: [stands(), stands({}, { running: true, last_asked: 22 }), stands({ id: 22 })],

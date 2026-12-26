@@ -69,6 +69,8 @@ export type Held<Of> = {
    * what stands may be another than `of`.
    */
   unsure: boolean
+  /** Whether the service refused to read it, so that opening it again shows none either. */
+  refused: boolean
 }
 
 /** How many more the person may ask for, over all their jobs. */
@@ -275,6 +277,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       open: true,
       unseen: false,
       unsure: before?.unsure ?? false,
+      refused: false,
     })
     setHeld(newest.current)
     if (before !== undefined && (before.doing !== null || before.of?.running === true)) {
@@ -287,7 +290,11 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       return
     }
     if (failed(got)) {
-      put(id, { doing: null, problem: whyNot(got, NOT_READ) })
+      put(id, {
+        doing: null,
+        problem: whyNot(got, NOT_READ),
+        refused: typeof got === 'object',
+      })
     } else {
       show(id, got.stands)
     }
