@@ -1689,6 +1689,84 @@ describe('InterviewPanel', () => {
       expect(sendButton()).toHaveAttribute('aria-disabled', 'false')
     })
 
+    describe('sent again, and refused since the first was taken', () => {
+      const answered: InterviewBody = {
+        ...waiting,
+        question: next,
+        step: 'a-later-step',
+        entries: [...withAnswer, { kind: 'interviewer', text: next }],
+      }
+
+      // The answer and the read after it lost, then the answer refused, and each
+      // reading of `later` in turn.
+      async function sentAgain(refusal: string, ...later: (InterviewBody | null)[]) {
+        vi.useFakeTimers()
+        const replies = [waiting, null, ...later]
+        let answers = 0
+        const onTurnEnded = vi.fn()
+        const fetchMock = stubInterviewService({
+          read: () => {
+            const now = replies.length > 1 ? replies.shift() : replies[0]
+            return now ? interviewAnswer(200, now) : interviewAnswer(500)
+          },
+          answer: () => {
+            answers += 1
+            return answers === 1 ? interviewAnswer(500) : interviewAnswer(409, { detail: refusal })
+          },
+        })
+        const { rerender } = render(<InterviewPanel changes={0} onTurnEnded={onTurnEnded} />)
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        fireEvent.change(answerBox(), { target: { value: said } })
+        for (let press = 0; press < 2; press += 1) {
+          sendButton().focus()
+          fireEvent.click(sendButton())
+          await act(() => vi.advanceTimersByTimeAsync(0))
+        }
+        const change = () => {
+          rerender(<InterviewPanel changes={1} onTurnEnded={onTurnEnded} />)
+          return act(() => vi.advanceTimersByTimeAsync(0))
+        }
+        return { fetchMock, onTurnEnded, change }
+      }
+
+      it('empties the box for the next question, and asks for no other press', async () => {
+        const { fetchMock, onTurnEnded } = await sentAgain(CHANGED, answered)
+
+        expect(lines().at(-1)).toContain(next)
+        expect(answerBox()).toHaveValue('')
+        expect(alertLine()).toHaveTextContent(/^$/)
+        expect(status()).toHaveTextContent(REPLIED)
+        expect(onTurnEnded.mock.calls).toEqual([[null]])
+        fireEvent.click(sendButton())
+        expect(callsTo(fetchMock, 'answer')).toHaveLength(2)
+      })
+
+      it('empties it once the turn that runs holds the answer', async () => {
+        const { onTurnEnded } = await sentAgain(
+          'The interview is taking its turn; wait for it to finish',
+          running,
+          { ...running, entries: withAnswer },
+          answered,
+        )
+        await act(() => vi.advanceTimersByTimeAsync(2_000))
+        await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+        expect(answerBox()).toHaveValue('')
+        expect(alertLine()).toHaveTextContent(/^$/)
+        expect(onTurnEnded.mock.calls).toEqual([[null]])
+      })
+
+      it('keeps what was typed over the answer before a read shows that it was taken', async () => {
+        const { change } = await sentAgain(CHANGED, null, answered)
+        fireEvent.change(answerBox(), { target: { value: `${said}, or a lead` } })
+
+        await change()
+
+        expect(lines().at(-1)).toContain(next)
+        expect(answerBox()).toHaveValue(`${said}, or a lead`)
+      })
+    })
+
     it('goes on with a start the service took', async () => {
       const user = userEvent.setup()
       stubInterviewService({
