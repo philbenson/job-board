@@ -55,7 +55,7 @@ class Document:
 
 
 @dataclass(frozen=True)
-class Standing:
+class WritingStanding:
     """What a person has of one kind about one job."""
 
     document: Document | None
@@ -143,7 +143,7 @@ async def rewrite(session: AsyncSession, document: Document, content: dict[str, 
 
 async def standing(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
-) -> Standing:
+) -> WritingStanding:
     """What the person has of the kind about the posting's job."""
     about = kind.about(person_id, posting_id)
     # The last one first: read after the document, a run that ended in between would show
@@ -162,9 +162,9 @@ async def standing(
         )
     ).one_or_none()
     if last is None:
-        return Standing(None, running=False, failure=None, last_asked=None)
+        return WritingStanding(None, running=False, failure=None, last_asked=None)
     written = (await session.execute(_last_written(about))).one_or_none()
-    return Standing(
+    return WritingStanding(
         None if written is None else Document(*written),
         running=last.unfinished and not last.died,
         failure="interrupted" if last.died else last.failure,
