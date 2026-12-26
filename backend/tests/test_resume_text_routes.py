@@ -124,6 +124,26 @@ async def test_a_text_is_corrected_from_the_first_save_that_changes_it_until_the
     assert (await uploaded(service, someone))["corrected"] is False
 
 
+async def test_an_upload_whose_reading_cannot_be_started_leaves_the_resume_as_it_was(
+    service: Service, someone: Someone
+) -> None:
+    read = await uploaded(service, someone)
+    corrected = await save(service, someone, {"text": CHECKED, "uploaded_at": read["uploaded_at"]})
+    reader = service.app.state.resume_text_reader
+    program = reader.command
+    reader.command = ("/no/such/program",)
+
+    refused = await service.client.put("/resume", headers=pdf_headers(someone), content=A_PDF)
+    kept = await service.client.get("/resume/text", headers=someone.headers)
+
+    assert refused.status_code == 503
+    assert refused.json() == {"detail": "Resume reading is busy; try again in a minute"}
+    assert (kept.json()["text"], kept.json()["corrected"]) == (CHECKED, True)
+    assert kept.json() == corrected.json()
+    reader.command = program
+    assert (await uploaded(service, someone))["text"] == A_PDF_TEXT
+
+
 async def test_a_save_of_text_no_reading_found_is_the_persons_word(
     service: Service, someone: Someone
 ) -> None:

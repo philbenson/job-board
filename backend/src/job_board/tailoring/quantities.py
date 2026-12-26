@@ -212,6 +212,7 @@ _A_SECOND = re.compile(
 _MULTIPLE = re.compile(rf"\b(?:{_any_of(_TIMES)})\b", re.I)
 _FOLD = re.compile(r"(?<=\d)[- ]?fold\b", re.I)
 _HALF = re.compile(r"\b(?:half|halved|halves|halving)\b(?:(?= an? )(?: an?))?", re.I)
+_A_HALF = "0.5"
 _ONE_OF_A_SIZE = re.compile(r"\ban? (?=(?:dozen|thousand|million|billion|trillion)\b)", re.I)
 _LARGE = re.compile(
     r"(?<![\w.,])(\d(?:[\d,.]*\d)?)(?:(k|K|M|MM|mn|B|bn|T|tn)(?![A-Za-z])"
@@ -264,10 +265,22 @@ _WORD_FOR_TIME = re.compile(
 # What stands between a length of time and what filled it: "two years' experience with Java".
 _OF_THAT_TIME = re.compile(r"'?(?: (?:experience|in|of|with)\b)*")
 _NEXT_WORD = re.compile(r"[ -]([A-Za-z][\w']*)")
-_OUT_OF = re.compile(r" (?:out )?of (?:(?:the|a total of) )?", re.I)
+_WHOSE = "the|my|our|your|his|her|its|their"
+_OUT_OF = re.compile(rf" \(?(?:out )?of (?:(?:{_WHOSE}|these|those|a total of|a possible) )?", re.I)
+# These read a part of a whole too, but may find two numbers that have nothing to do with each
+# other: "trained 5 in 12 schools", "Java 8 / 11". So the first has to be the smaller, what is
+# after a slash has to be what a grade is out of, and neither form gives a line leave to count
+# anything by the first.
+_IN = re.compile(rf" in (?:(?:{_WHOSE}) )?", re.I)
+_SLASH = re.compile(r" ?/ ?")
+_BEST_GRADES = {4, 5, 10, 20, 100}
+_ON_A = re.compile(r" \(?(?:on (?:an? |the ))?", re.I)
+_SCALE = re.compile(r"[ -](?:[a-z]+[ -])?scale\b", re.I)
 _BY_OR_TO = re.compile(r"\b(by|to) $", re.I)
-# Characters, which hold "by" or "to" and any of _BOUNDS after it: all that stands before a
-# number, read again for each one, would take the square of the line's length.
+# These only stress the number, on either side of a bound: "to just 5%", "to about a 5% level".
+_STRESSED = re.compile(r"(?<= )(?:(?:just|only|an?|the|down) )+$", re.I)
+# Characters, which hold "by" or "to" with a bound and a few such words after it: all that
+# stands before a number, read again for each one, would take the square of the line's length.
 _LONGEST_BEFORE = 60
 _WORDS_COUNTED = 3  # "two junior backend engineers": further on, a word is of something else
 
@@ -339,7 +352,7 @@ def wholes(text: str) -> dict[str, set[str]]:
     parts: dict[str, set[str]] = {}
     alone: set[str] = set()
     for stretch in stretches(text):
-        for one, part in _with_parts(_in_digits(stretch)):
+        for one, part in _with_parts(_in_digits(stretch), likely_too=True):
             if part:
                 parts.setdefault(_value(one), set()).add(part)
             else:
@@ -347,32 +360,59 @@ def wholes(text: str) -> dict[str, set[str]]:
     return {whole: found for whole, found in parts.items() if whole not in alone}
 
 
-def _with_parts(stretch: str) -> Iterator[tuple[re.Match[str], str]]:
-    """Each number of the stretch, and the one before it where that is a part out of it, or ""."""
+def _with_parts(stretch: str, *, likely_too: bool = False) -> Iterator[tuple[re.Match[str], str]]:
+    """Each number of the stretch, and the one before it where that is a part out of it, or "".
+
+    ``likely_too`` reads as parts those that ``_is_likely_whole`` tells, which only keeps lines out.
+    """
     before: re.Match[str] | None = None
     for one in _ONE.finditer(stretch):
         is_whole = (
             before is not None
             and not _unit(before)
-            and _OUT_OF.fullmatch(stretch, before.end(), one.start()) is not None
             and not _A_YEAR.fullmatch(one["value"])  # "third of 2019"
+            and (
+                _OUT_OF.fullmatch(stretch, before.end(), one.start()) is not None
+                or (likely_too and _is_likely_whole(stretch, before, one))
+            )
         )
         yield one, _value(before) if before is not None and is_whole else ""
         before = one
 
 
-def changes_by_or_to(text: str) -> dict[str, set[str]]:
-    """Each percentage that stands after "by" or "to", and which of the two it stands after.
+def _is_likely_whole(stretch: str, part: re.Match[str], whole: re.Match[str]) -> bool:
+    """Whether they are "3 in 12", "3.2 / 4.0" or "3.2 on a 4.0 scale"."""
+    try:
+        least, most = Decimal(_value(part)), Decimal(_value(whole))
+    except ArithmeticError:  # a date, or "3/4"
+        return False
+    between = part.end(), whole.start()
+    if least >= most:
+        return False
+    if _SCALE.match(stretch, whole.end()) and _ON_A.fullmatch(stretch, *between):
+        return True
+    if _SLASH.fullmatch(stretch, *between):
+        return most in _BEST_GRADES
+    return not _unit(whole) and _IN.fullmatch(stretch, *between) is not None  # "3 in 12 months"
 
-    "Cut by 5%" and "cut to 5%" are two results.
+
+def changes_by_or_to(text: str) -> dict[tuple[str, str], set[str]]:
+    """Each number with a unit that stands after "by" or "to", and after which of the two.
+
+    "Cut by 5%" and "cut to 5%" are two results, and so are "by half" and "to half". A number of
+    things is not looked at, since both may be said of it: "used by 3 teams", "given to 3 teams".
+    Nor is one that says which: "by third parties".
     """
-    found: dict[str, set[str]] = {}
+    found: dict[tuple[str, str], set[str]] = {}
     for stretch in map(_in_digits, stretches(text)):
         for one in _ONE.finditer(stretch):
+            value, unit = _value(one), _unit(one)
+            if unit == "th" or not (unit or value == _A_HALF):
+                continue
             just_before = stretch[max(0, one.start() - _LONGEST_BEFORE) : one.start()]
-            word = _BY_OR_TO.search(_without_bound(just_before))
-            if word and _unit(one) == "%":
-                found.setdefault(_value(one), set()).add(word[1].casefold())
+            just_before = _without_bound(_STRESSED.sub("", just_before))
+            if word := _BY_OR_TO.search(_STRESSED.sub("", just_before)):
+                found.setdefault((value, unit), set()).add(word[1].casefold())
     return found
 
 
@@ -420,7 +460,7 @@ def _in_digits(text: str) -> str:
     text = _A_SECOND.sub("per second", text)
     text = _ORDINAL.sub(lambda word: f"{_ORDINALS[word[0].casefold()]}th", text)
     text = _MULTIPLE.sub(lambda word: f"{_TIMES[word[0].casefold()]}x", text)
-    text = _HALF.sub("0.5", _FOLD.sub("x", text))
+    text = _HALF.sub(_A_HALF, _FOLD.sub("x", text))
     text = _ONE_OF_A_SIZE.sub("1 ", text)
     text = _LARGE_MONEY.sub(lambda found: found[1] + _times(found[2], found[4]), text)
     text = _LARGE.sub(lambda found: _times(found[1], found[2] or found[3]), text)

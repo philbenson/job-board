@@ -23,7 +23,6 @@ from pydantic_core import PydanticCustomError
 from job_board.profile_rules import (
     checked_text,
     fold,
-    may_be_stored_alone,
     sent_limit,
 )
 from job_board.published_lengths import LONGEST_TAKEN, Published, list_up_to
@@ -45,7 +44,7 @@ TARGET_TITLES = (
 def _text(noun: str, max_length: int) -> Published:
     """The check of one kind of text, ``checked_text``'s, as it was sent or as it is stored."""
     sent = checked_text(noun, max_length)
-    stored = checked_text(noun, max_length, may_be_stored_alone)
+    stored = checked_text(noun, max_length, stored=True)
 
     def check(text: str, info: ValidationInfo) -> str:
         return (stored if info.context is STORED else sent)(text)

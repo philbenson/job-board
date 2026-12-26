@@ -5,7 +5,7 @@ The tests prove the code with stand-in models; how well a real model does its wo
 | Command, from `backend/` | What it measures | What it needs |
 | --- | --- | --- |
 | `uv run python -m job_board.evaluation --without-langsmith` | what the interviewer learns from three made-up people | the database, and `ANTHROPIC_API_KEY` |
-| `uv run python -m job_board.evaluation` | the same, and keeps the run in LangSmith | `LANGSMITH_API_KEY` too |
+| `uv run python -m job_board.evaluation` | the same, and keeps the run in LangSmith | `LANGSMITH_API_KEY` too. Read [What LangSmith gets](#what-langsmith-gets) first |
 | `uv run python -m job_board.evaluation ratings` | how far the ratings agree with labels a person gave | `ANTHROPIC_API_KEY` |
 
 Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. [Getting started](getting-started.md) sets up `backend/` and the database. Both commands measure Anthropic's model alone. How the three companies' models compare has not been measured, and neither has how well any of them rates a posting for a real person.
@@ -24,8 +24,10 @@ Each report opens on a line that says what was measured: the model, its effort, 
 
 ```sh
 uv run python -m job_board.evaluation --without-langsmith   # prints the marks alone
-uv run python -m job_board.evaluation                       # keeps the run as a LangSmith experiment too
+GIT_DIR=/dev/null uv run python -m job_board.evaluation     # keeps the run as a LangSmith experiment too
 ```
+
+`GIT_DIR=/dev/null` hides the checkout from git for the one command. Without it, LangSmith is also sent the checkout's remote address, and the name and email address of its last commit's author.
 
 One run makes at most 360 requests: three people, each with up to 60 replies of the interviewer's and as many small requests that pick the person's answers.
 
@@ -51,11 +53,7 @@ It cannot say how well a question was asked. Only a first interview is measured,
 
 ### What LangSmith gets
 
-[LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. Each run carries the platform and the version of Python too. To send nothing of the checkout, hide the checkout from git for the one command:
-
-```sh
-GIT_DIR=/dev/null uv run python -m job_board.evaluation
-```
+[LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. Each run carries the platform and the version of Python too. To send nothing of the checkout, put `GIT_DIR=/dev/null` in front of the command, as under [Measuring the interviewer](#measuring-the-interviewer).
 
 Every trace is sent whole, but for the folders of this computer, which are taken out of the traceback of a failed step. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
@@ -65,7 +63,7 @@ A run kept in LangSmith refuses to start under a variable that would send a trac
 | --- | --- |
 | `LANGSMITH_RUNS_ENDPOINTS` | send every trace to other addresses, and none to the experiment |
 | `LANGSMITH_WORKSPACE_ID` | keep the run in another workspace than the key's own, so use a key made for one workspace |
-| `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith is sent, or what it did not take |
+| `LANGSMITH_FAILED_TRACES_DIR`, `LANGSMITH_TEST_CACHE` | keep in files what LangSmith did not take, or what it is sent |
 
 ## Measuring the ratings
 
@@ -104,6 +102,7 @@ Copy [`invented.json`](../backend/src/job_board/evaluation/ratings/invented.json
 
 | Name | What it is |
 | --- | --- |
+| `about` | a line of your own, printed above the figures; may be left out. The copy's says that everything in it is invented, so change it |
 | `profile` | a profile, in the shape that `GET /profile` answers, with at least one target title |
 | `filter_words` | the words you rule out of a title, as `{"words": ["…"]}`; may be left out |
 | `postings` | the postings, each with the names below |
