@@ -94,6 +94,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const job = (title: string) => screen.getByRole('listitem', { name: title })
 /** What is under way with a brief, said above it, and what came of copying it, said below. */
 const statusLine = (title = 'Harbour Engineer') => within(job(title)).getAllByRole('status')[0]
+const ownHeading = () => screen.getByRole('heading', { name: 'Brief about this job' })
 const copyLine = () => within(job('Harbour Engineer')).getAllByRole('status')[1]
 const listSays = () => screen.getByLabelText('What the list says')
 const listWarns = () => screen.getByLabelText('What the list warns of')
@@ -594,7 +595,7 @@ describe('a brief about a job, below its lead', () => {
     expect(names).toEqual([...new Set(names)])
   })
 
-  it('asks before it throws one away, and moves to the button that writes one once it has', async () => {
+  it('asks before it throws one away, and moves to its heading once it has, not to the button that pays for another', async () => {
     const { asked } = stubBriefService({ read: [written()], remove: [thrownAway] })
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
@@ -610,7 +611,7 @@ describe('a brief about a job, below its lead', () => {
     expect(asked).toEqual(['GET 7/brief', 'DELETE 7/brief?brief=12'])
     expect(statusLine()).toHaveTextContent('Your brief is thrown away.')
     expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
-    expect(button(/^Write it now/)).toHaveFocus()
+    expect(ownHeading()).toHaveFocus()
     await close()
     expect(button(`Write a brief about ${OF_HARBOUR}`)).toHaveFocus()
   })
@@ -652,7 +653,7 @@ describe('a brief about a job, below its lead', () => {
     expect(job('Harbour Engineer')).toHaveTextContent('You would also paint them.')
     expect(job('Harbour Engineer')).not.toHaveTextContent('You would keep the harbour cranes')
     expect(screen.queryByRole('button', { name: /^Keep it/ })).not.toBeInTheDocument()
-    expect(button(`Throw away the brief about ${OF_HARBOUR}`)).toHaveFocus()
+    expect(ownHeading()).toHaveFocus()
 
     await press(`Throw away the brief about ${OF_HARBOUR}`)
     await press(/^Throw it away/)
@@ -676,7 +677,7 @@ describe('a brief about a job, below its lead', () => {
     await press(/^Throw it away/)
 
     expect(screen.getByRole('alert')).toHaveTextContent(newer)
-    expect(button(`Throw away the brief about ${OF_HARBOUR}`)).toHaveFocus()
+    expect(ownHeading()).toHaveFocus()
   })
 
   it('does not say again why the next was not written while it asks whether to throw this one away', async () => {

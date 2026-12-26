@@ -15,6 +15,7 @@ import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { LeadWritings } from './LeadWritings.tsx'
 import { spokenPosting } from './spokenPosting.ts'
+import { titleIn } from './titleIn.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
@@ -99,8 +100,8 @@ function leadId({ lead }: Mark): number {
  * say, so a screen reader hears each change of their words. Buttons are held
  * with aria-disabled rather than disabled, which would drop keyboard focus to
  * the page, and their handlers do nothing meanwhile. An undone job leaves the
- * list with its button: focus goes to the next job's, or, when it was the last,
- * to the one before it, or to the heading once none is left.
+ * list with its button: focus goes to the title of the next job, or, when it was
+ * the last, of the one before it, or to the heading once none is left.
  */
 export function MarksPanel({
   kind,
@@ -234,9 +235,7 @@ export function MarksPanel({
     setStatus(mark.listed ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      // Its own button, the Undo: those of its updates come before it, and may
-      // be out of sight.
-      const next = beside?.querySelector<HTMLElement>(':scope > button') ?? heading.current
+      const next = titleIn(beside) ?? heading.current
       next?.focus()
     }
     drop(mark.posting_id)
@@ -443,8 +442,6 @@ function MarkItem({
           }}
         />
       )}
-      {/* In a paragraph of its own: the first button right in the item is the
-          one focus goes to after an undo, and that is the Undo. */}
       {onAsk !== undefined && (
         <p>
           <AskAboutButton

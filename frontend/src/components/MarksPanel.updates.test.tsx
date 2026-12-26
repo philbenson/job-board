@@ -305,6 +305,17 @@ describe('correcting an update', () => {
     expect(button(`Correct Final round on Dec 1, 2026 for ${JOB}`)).toHaveFocus()
   })
 
+  it('does not save while the Enter that opened the form is still held down', async () => {
+    const api = await open([job(1, [HEARD])])
+    button(`Correct ${HEARD_NAME}`).focus()
+
+    await user.keyboard('{Enter>6/}')
+    await settle()
+
+    expect(form(`Correct ${HEARD_NAME}`).getByLabelText('Day')).toHaveFocus()
+    expect(api.sent).toEqual([])
+  })
+
   it('keeps a day saved where it was already the day after, and takes no other day to come', async () => {
     const api = await open([job(1, [updateWith({ ...HEARD, happened_on: '2026-12-20' })])])
     const name = `Heard back on Dec 20, 2026 for ${JOB}`
@@ -532,15 +543,13 @@ describe('removing an update', () => {
   })
 })
 
-it('puts focus on the Undo of the next job after an undo, not inside its closed updates', async () => {
+it('puts focus on the title of the next job after an undo, not inside its closed updates', async () => {
   await open([job(1), job(2, [HEARD])])
 
   await user.click(button(`Undo the mark on ${JOB}`))
   await settle()
 
-  expect(
-    screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('heading', { level: 3, name: 'Job 2' })).toHaveFocus()
 })
 
 describe('undoing an application that has updates', () => {
@@ -573,9 +582,7 @@ describe('undoing an application that has updates', () => {
     expect(api.asked[1]).toBe('DELETE /1?losing=2')
     expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
-    expect(
-      screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 3, name: 'Job 2' })).toHaveFocus()
   })
 
   it('is asked about afresh when the job is applied to again', async () => {

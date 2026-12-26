@@ -36,6 +36,10 @@ function undoOf(title: string): HTMLElement {
   })
 }
 
+function titleOf(title: string): HTMLElement {
+  return screen.getByRole('heading', { level: 3, name: title })
+}
+
 beforeEach(() => {
   clerk.getToken.mockReset()
   clerk.getToken.mockResolvedValue('header.payload.signature')
@@ -109,7 +113,7 @@ describe('MarksPanel', () => {
     expect(await screen.findByRole('link', { name: 'Jobicy' })).toBeInTheDocument()
   })
 
-  it('takes a mark back, says so, tells the page, and puts focus on the next job', async () => {
+  it('takes a mark back, says so, tells the page, and puts focus on the title of the next job', async () => {
     const user = userEvent.setup()
     const onUndone = vi.fn()
     const { asked } = service(numbered(2))
@@ -123,8 +127,27 @@ describe('MarksPanel', () => {
     expect(titles()).toEqual(['Job 2'])
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
     expect(screen.getByText('Showing 1 of 1.')).toBeInTheDocument()
-    expect(undoOf('Job 2')).toHaveFocus()
+    expect(titleOf('Job 2')).toHaveFocus()
     expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['pressed twice', '{Enter}', '{Enter}'],
+    ['held down', '{Enter>}', '{Enter>6/}'],
+  ])('takes back one mark and no other when Enter is %s on Undo', async (_how, first, then) => {
+    const user = userEvent.setup()
+    const { asked } = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    undoOf('Job 1').focus()
+
+    await user.keyboard(first)
+    await settle()
+    await user.keyboard(then)
+    await settle()
+
+    expect(asked.filter((request) => request.startsWith('DELETE'))).toEqual(['DELETE /1'])
+    expect(titles()).toEqual(['Job 2'])
   })
 
   it('puts focus on the job before when the last is undone, then on the heading when none is left', async () => {
@@ -135,7 +158,7 @@ describe('MarksPanel', () => {
 
     await user.click(undoOf('Job 2'))
     await settle()
-    expect(undoOf('Job 1')).toHaveFocus()
+    expect(titleOf('Job 1')).toHaveFocus()
 
     await user.click(undoOf('Job 1'))
     await settle()
@@ -236,7 +259,7 @@ describe('MarksPanel', () => {
 
     expect(titles()).toEqual(['Job 2'])
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
-    expect(undoOf('Job 2')).toHaveFocus()
+    expect(titleOf('Job 2')).toHaveFocus()
     expect(onUndone).toHaveBeenCalledTimes(1)
   })
 

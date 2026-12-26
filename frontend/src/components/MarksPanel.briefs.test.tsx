@@ -107,7 +107,7 @@ describe('the briefs in the lists of marked jobs', () => {
     await press(`Undo the mark on ${OF_HARBOUR}`)
     const line = screen.getByRole(role)
     expect(line).toHaveTextContent(before)
-    expect(button(`Undo the mark on ${OF_TIDE}`)).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 3, name: 'Tide Clerk' })).toHaveFocus()
 
     await later(2_000)
     expect(line).toHaveTextContent(said)

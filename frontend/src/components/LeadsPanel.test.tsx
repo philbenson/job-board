@@ -761,6 +761,7 @@ const WHY = { name: 'Why pass? (optional)' }
     `/api/marks/${postingId}?marked_at=${encodeURIComponent(markedAt)}`
 
   const button = (name: string) => screen.getByRole('button', { name })
+  const titleOf = (name: string) => screen.getByRole('heading', { level: 3, name })
 
   beforeEach(() => {
     clerk.getToken.mockReset()
@@ -772,7 +773,7 @@ const WHY = { name: 'Why pass? (optional)' }
     vi.restoreAllMocks()
   })
 
-  it('marks a lead as applied to, leaves it in its place with an Undo in focus, and tells the page', async () => {
+  it('marks a lead as applied to, leaves it in its place with focus on what says so, and tells the page', async () => {
     const user = userEvent.setup()
     const onMarked = vi.fn()
     const { asked } = marksService(() => marked())
@@ -788,8 +789,48 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(items[0]).toHaveTextContent(APPLIED)
     expect(items[1]).not.toHaveTextContent(APPLIED)
     expect(screen.getByRole('status')).toHaveTextContent('Saved')
-    expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(screen.getByText(APPLIED)).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['pressed twice', '{Enter}', '{Enter}'],
+    ['held down', '{Enter>}', '{Enter>6/}'],
+  ])('keeps the mark it made, and takes back no other, when Enter is %s', async (_how, first, then) => {
+    const user = userEvent.setup()
+    const { asked } = marksService(() => marked(), undoneAnswer)
+    render(<LeadsPanel />)
+    await shownLeads()
+    const sent = () => asked.map(({ method }) => method)
+    button(`I applied to ${ON_PLATFORM}`).focus()
+
+    await user.keyboard(first)
+    await settle()
+    await user.keyboard(then)
+    await settle()
+    expect(sent()).toEqual(['PUT'])
+
+    button(`Undo applying to ${ON_PLATFORM}`).focus()
+    await user.keyboard(first)
+    await settle()
+    await user.keyboard(then)
+    await settle()
+    expect(sent()).toEqual(['PUT', 'DELETE'])
+  })
+
+  it('does not pass while the Enter that opened its form is still held down', async () => {
+    const user = userEvent.setup()
+    const { asked } = marksService(() => marked({ kind: 'passed' }))
+    render(<LeadsPanel />)
+    await shownLeads()
+    button(`Pass on ${ON_PLATFORM}`).focus()
+
+    await user.keyboard('{Enter>6/}')
+    expect(screen.getByRole('textbox', WHY)).toHaveFocus()
+    expect(asked).toEqual([])
+
+    await user.keyboard('{Enter}')
+    expect(asked).toHaveLength(1)
   })
 
   it('asks why before passing, says who reads it, and sends the reason', async () => {
@@ -812,7 +853,7 @@ const WHY = { name: 'Why pass? (optional)' }
       { method: 'PUT', url: '/api/marks/7', body: { kind: 'passed', reason: 'Too junior.' } },
     ])
     expect((await shownLeads())[0]).toHaveTextContent(PASSED)
-    expect(button(`Undo passing on ${ON_PLATFORM}`)).toHaveFocus()
+    expect(screen.getByText(PASSED)).toHaveFocus()
   })
 
   it('passes with no reason', async () => {
@@ -860,7 +901,7 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(asked[1]).toEqual({ method: 'DELETE', url: undoUrl(31), body: null })
     expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
-    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(titleOf('Platform Lead')).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(2)
   })
 
@@ -974,14 +1015,14 @@ const WHY = { name: 'Why pass? (optional)' }
     await settle()
     expect(screen.getByText(APPLIED)).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Saved')
-    expect(button(`Undo applying to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(screen.getByText(APPLIED)).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(1)
 
     await user.click(button(`Undo applying to ${ON_PLATFORM}`))
     await settle()
     expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
-    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(titleOf('Platform Lead')).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(2)
   })
 
@@ -1002,7 +1043,7 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(first).toHaveTextContent(PASSED)
     expect(first).toHaveTextContent('That was not saved: you already passed on this job.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(button(`Undo passing on ${ON_PLATFORM}`)).toHaveFocus()
+    expect(screen.getByText(PASSED)).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(1)
   })
 
@@ -1061,7 +1102,7 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(screen.queryByRole('textbox', WHY)).not.toBeInTheDocument()
     const undo = screen.getByRole('button', { name: /^Undo/ })
-    expect(undo).toHaveFocus()
+    expect(screen.getByText(marked)).toHaveFocus()
     expect(onMarked).toHaveBeenCalledTimes(1)
 
     await user.click(undo)
@@ -1154,7 +1195,7 @@ const WHY = { name: 'Why pass? (optional)' }
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent('Undone')
-    expect(button(`I applied to ${ON_PLATFORM}`)).toHaveFocus()
+    expect(titleOf('Platform Lead')).toHaveFocus()
   })
 
   it.each([

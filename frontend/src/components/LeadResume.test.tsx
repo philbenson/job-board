@@ -76,6 +76,8 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const job = (title = 'Harbour Engineer') => screen.getByRole('listitem', { name: title })
 const inJob = (title?: string) => within(job(title))
 const statusLine = () => inJob().getAllByRole('status')[0]
+const ownHeading = () =>
+  screen.getByRole('heading', { name: 'Your resume, tailored for this job' })
 const box = (of = OF_HARBOUR) =>
   screen.getByRole('textbox', { name: `The text of the tailored resume for ${of}` })
 const noBox = () => {
@@ -551,7 +553,7 @@ describe('a tailored resume, below its lead', () => {
     await press(/^Stop without saving/)
     await press(/^Lose what I typed/)
 
-    expect(button(/^Write it now/)).toHaveFocus()
+    expect(ownHeading()).toHaveFocus()
   })
 
   it('goes back to what was written once they say so again', async () => {
@@ -641,7 +643,7 @@ describe('a tailored resume, below its lead', () => {
     expect(asked).toEqual(['GET 7/resume', 'DELETE 7/resume?resume=21&edits=3'])
     expect(statusLine()).toHaveTextContent('Your tailored resume is thrown away.')
     expect(job()).not.toHaveTextContent('Cranes, eight ports.')
-    expect(button(/^Write it now/)).toHaveFocus()
+    expect(ownHeading()).toHaveFocus()
   })
 
   it('asks before another takes the place of what they changed, and names the one they see', async () => {

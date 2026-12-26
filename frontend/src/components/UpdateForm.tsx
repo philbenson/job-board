@@ -7,6 +7,7 @@ import {
   type UpdateToWrite,
 } from '../api/applicationUpdates.ts'
 import { todayHere } from './day.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import type { Choice } from './profileChoices.ts'
 import { ChoiceField } from './ProfileFields.tsx'
 
@@ -104,6 +105,7 @@ export function UpdateForm({
       aria-describedby={
         [news && newsId, problem && problemId].filter(Boolean).join(' ') || undefined
       }
+      onKeyDown={ignoreHeldEnter}
       onSubmit={(event) => {
         void submit(event)
       }}

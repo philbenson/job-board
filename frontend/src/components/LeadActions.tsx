@@ -4,7 +4,9 @@ import type { Lead } from '../api/leads.ts'
 import { type Mark, type MarkKind, MAX_REASON_LENGTH, type MarkToMake } from '../api/marks.ts'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { focusHere } from './focusHere.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import { spokenPosting } from './spokenPosting.ts'
+import { titleIn } from './titleIn.ts'
 
 const MARKED: Record<MarkKind, string> = {
   applied: 'You applied to this job. It leaves this list when the list next loads.',
@@ -28,9 +30,11 @@ export type MarkShown = 'as-asked' | 'otherwise' | 'unmarked'
  *
  * `onMark` resolves to how the lead is now marked, and `onUndo` to whether it no
  * longer is, once the page shows it. A reason typed is let go only once a pass
- * was saved with it. The button that asked for it has then left the page, so focus goes
- * to the first control that took its place, unless the person has moved on.
- * The star's button stays, pressed or not, and focus with it.
+ * was saved with it. The button that asked for either has then left the page, so
+ * focus goes to the line that says how the lead is marked, or to the lead's
+ * title once it no longer is, unless the person has moved on. Neither is a
+ * button, so that Enter pressed again takes nothing back. The star's button
+ * stays, pressed or not, and focus with it.
  * While any change runs the buttons are held with aria-disabled, which keeps
  * focus where it is, and the panel that sends the changes does nothing.
  */
@@ -58,20 +62,22 @@ export function LeadActions({
   const [passing, setPassing] = useState(false)
   const [reason, setReason] = useState('')
   const area = useRef<HTMLDivElement>(null)
+  const markedLine = useRef<HTMLParagraphElement>(null)
+  const reasonInput = useRef<HTMLInputElement>(null)
   const passButton = useRef<HTMLButtonElement>(null)
   const noteId = useId()
   const problemId = useId()
   const name = spokenPosting(lead)
 
-  function focusFirst(): void {
+  function focusMarked(): void {
     if (focusHere(area.current)) {
-      area.current?.querySelector<HTMLElement>('input, button')?.focus()
+      markedLine.current?.focus()
     }
   }
 
   const apply = async (): Promise<void> => {
     if ((await onMark({ kind: 'applied' })) !== 'unmarked') {
-      focusFirst()
+      focusMarked()
     }
   }
 
@@ -87,12 +93,12 @@ export function LeadActions({
         setReason('')
       }
     })
-    focusFirst()
+    focusMarked()
   }
 
   const undo = async (made: Mark): Promise<void> => {
-    if (await onUndo(made)) {
-      focusFirst()
+    if ((await onUndo(made)) && focusHere(area.current)) {
+      titleIn(area.current?.closest('li'))?.focus()
     }
   }
 
@@ -100,7 +106,7 @@ export function LeadActions({
     flushSync(() => {
       setPassing(true)
     })
-    focusFirst()
+    reasonInput.current?.focus()
   }
 
   const stopPassing = (): void => {
@@ -113,7 +119,7 @@ export function LeadActions({
   const controls = () => {
     if (mark !== undefined) {
       return (
-        <p>
+        <p ref={markedLine} tabIndex={-1}>
           {MARKED[mark.kind]}{' '}
           <button
             type="button"
@@ -132,6 +138,7 @@ export function LeadActions({
       return (
         <form
           noValidate
+          onKeyDown={ignoreHeldEnter}
           onSubmit={(event) => {
             void pass(event)
           }}
@@ -139,6 +146,7 @@ export function LeadActions({
           <label>
             Why pass? (optional){' '}
             <input
+              ref={reasonInput}
               type="text"
               name="reason"
               autoComplete="off"

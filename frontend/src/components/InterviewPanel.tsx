@@ -74,7 +74,7 @@ type Then = 'read' | 'covered' | 'read if changed'
 // Where focus goes once the next render has put it on the page: a control,
 // the heading, or the heading only if what held focus has left the page. It
 // goes nowhere once the person has moved it out of the panel.
-type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
+type FocusTarget = 'heading' | 'heading if lost' | 'delete' | 'keep'
 
 /**
  * The onboarding interview: before a start, what it does and what it still
@@ -150,7 +150,6 @@ export function InterviewPanel({
   const questionId = useId()
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const startButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
@@ -182,8 +181,8 @@ export function InterviewPanel({
     if (!focusHere(section.current)) {
       return
     }
-    if (target === 'start' || target === 'delete' || target === 'keep') {
-      const controls = { start: startButton, delete: deleteButton, keep: keepButton }
+    if (target === 'delete' || target === 'keep') {
+      const controls = { delete: deleteButton, keep: keepButton }
       controls[target].current?.focus()
       return
     }
@@ -548,12 +547,12 @@ export function InterviewPanel({
     setConfirming(false)
     setText('')
     settle('read if changed')
+    // Not Start, which Enter pressed again would press: a start spends the person's key.
+    focusNext.current = 'heading'
     if (failed(read)) {
-      focusNext.current = 'heading'
       setShown({ kind: 'unreadable', why: read })
       return
     }
-    focusNext.current = read.interview.missing.length === 0 ? 'start' : 'heading'
     show(read.interview, false)
   }
 
@@ -594,7 +593,6 @@ export function InterviewPanel({
               {INTRODUCTION} It runs on your own {provider === null ? '' : `${provider.name} `}key.
             </p>
             <button
-              ref={startButton}
               type="button"
               aria-disabled={busy !== null}
               onClick={() => {
