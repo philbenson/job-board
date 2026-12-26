@@ -22,7 +22,14 @@ import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
 import { useLeadWritings } from './useLeadWritings.ts'
-import { type Page, type PageRefs, usePages } from './usePages.ts'
+import {
+  countText,
+  type Page,
+  type PageRefs,
+  type Reading,
+  shownMore,
+  usePages,
+} from './usePages.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
@@ -30,6 +37,7 @@ const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NOT_SEARCHED = 'Could not search your leads. Try again.'
+const NO_MORE = 'Could not load more. Try again.'
 const SAVING = 'Saving…'
 const MARKED = 'Saved'
 const UNDONE = 'Undone'
@@ -169,23 +177,28 @@ export function LeadsPanel({
   // Whether each lead starred or unstarred since the list was read now has one.
   const [stars, setStars] = useState(NO_STARS)
   const [status, setStatus] = useState('')
-  // How many the last search found, until another list takes its place or the
-  // person asks for anything else: kept longer, it would be read out again as
-  // the answer to that.
-  const [found, setFound] = useState<number | null>(null)
+  // What the last search found, or how many are shown since the last press of
+  // Show more, until another list takes its place or the person asks for anything
+  // else: kept longer, it would be read out again as the answer to that.
+  const [loaded, setLoaded] = useState('')
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
   // The last list that loaded, and the one before the change that runs, for it
   // to tell whether one loaded meanwhile.
   const latest = useRef<ListedLead[]>([])
   const beforeChange = useRef<ListedLead[]>([])
-  const listShown = useCallback(({ items, total }: Page<ListedLead>, searched: boolean): void => {
+  const listShown = useCallback((list: Page<ListedLead>, asked: Reading): void => {
+    const { items, total } = list
     latest.current = items
     setMarks(NO_MARKS)
     setStars(NO_STARS)
-    // The list that loaded has moved it; the other words stay true.
-    setStatus((before) => (before === STARRED_TO_MOVE ? '' : before))
-    setFound(searched ? total : null)
+    // The list that loaded has moved it, and shows the star; the other words stay true.
+    setStatus((before) => (before === STARRED_TO_MOVE || before === STARRED ? '' : before))
+    if (asked === 'search') {
+      setLoaded(total === 1 ? '1 lead found' : `${grouped(total)} leads found`)
+    } else {
+      setLoaded(asked === 'more' ? shownMore(list) : '')
+    }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
   const { shown, reading, failure, retry, more, search, changed } = usePages(
@@ -207,7 +220,7 @@ export function LeadsPanel({
 
   function forgetSaid(): void {
     setStatus('')
-    setFound(null)
+    setLoaded('')
     writings.forget()
   }
 
@@ -246,7 +259,7 @@ export function LeadsPanel({
   function startChange(): void {
     if (!changing.held) {
       setStatus(SAVING)
-      setFound(null)
+      setLoaded('')
       setProblem(null)
       writings.forget()
       beforeChange.current = latest.current
@@ -324,13 +337,21 @@ export function LeadsPanel({
     return undone === 'undone'
   }
 
+  // The starred leads come first, so one passes those above it that have no star.
+  function willMoveUp(id: number): boolean {
+    const items = shown?.items ?? []
+    const above = items.slice(0, items.findIndex((lead) => lead.posting_id === id))
+    return above.some((lead) => !(stars.get(lead.posting_id) ?? lead.starred))
+  }
+
   async function star(lead: ListedLead, starred: boolean): Promise<void> {
     const id = lead.posting_id
     const wanted = starred ? 'starred' : 'unstarred'
     startChange()
     const saved = await changing.star(id, starred)
     if (saved === 'saved') {
-      const given = latest.current === beforeChange.current ? STARRED_TO_MOVE : STARRED
+      const given =
+        latest.current === beforeChange.current && willMoveUp(id) ? STARRED_TO_MOVE : STARRED
       setStatus(starred ? given : UNSTARRED)
       setStars((before) => new Map(before).set(id, starred))
       changed()
@@ -347,17 +368,14 @@ export function LeadsPanel({
     readProblem = whyNot(failure.why, shown === null ? NOT_LOADED : NOT_REFRESHED)
   } else if (failure?.of === 'search') {
     readProblem = whyNot(failure.why, NOT_SEARCHED)
+  } else if (failure?.of === 'more') {
+    readProblem = whyNot(failure.why, NO_MORE)
   }
   const problemOnList =
     shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
   const problemElsewhere =
     problem === null || problemOnList ? '' : `${problem.job}: ${problem.gone}`
-  let said = status
-  if (reading !== null) {
-    said = LOADING
-  } else if (status === '' && found !== null) {
-    said = found === 1 ? '1 lead found' : `${grouped(found)} leads found`
-  }
+  const said = reading === null ? status || loaded : LOADING
   const lookedFor = shown === null ? '' : searchedFor(shown.query)
 
   return (
@@ -420,11 +438,10 @@ export function LeadsPanel({
             )}
           </LeadList>
           <p ref={countLine} tabIndex={-1}>
-            Showing {grouped(shown.items.length)} of {grouped(shown.total)}.
+            {countText(shown)}.
           </p>
-          {failure?.of === 'more' && (
-            <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
-          )}
+          {/* Said on the alert line too, which is far above for whoever sees the page. */}
+          {failure?.of === 'more' && <p>{readProblem}</p>}
           {shown.items.length < shown.total && (
             <button
               ref={moreButton}
@@ -509,7 +526,7 @@ function LeadList({
  */
 function LeadForm({ quick }: { quick: boolean | null }) {
   if (quick === null) {
-    return <p>Form unknown</p>
+    return <p>It is not known how long the application form is.</p>
   }
   return (
     quick && (

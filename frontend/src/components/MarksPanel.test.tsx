@@ -475,12 +475,15 @@ describe('MarksPanel', () => {
     await settle()
     expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3', 'Job 4'])
     expect(more()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 5$/)
 
     await user.click(more())
     await settle()
     expect(titles()).toHaveLength(5)
     expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    // Focus on the count reads it out, so the status line need not.
     expect(screen.getByText('Showing 5 of 5.')).toHaveFocus()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
   })
 
@@ -514,7 +517,6 @@ describe('MarksPanel', () => {
 
     expect(titles()).toEqual(jobs)
     expect(screen.getByText(count)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it.each([
@@ -554,7 +556,7 @@ describe('MarksPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(titles()).toEqual(['Job 1', 'Job 2'])
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
@@ -586,8 +588,9 @@ describe('MarksPanel', () => {
     api.add(markWith({ lead: leadWith({ posting_id: 9, title: 'Job 9' }) }))
 
     rerender(<MarksPanel kind="applied" changes={1} />)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 4 of 5')
     await settle()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
 
     api.add(markWith({ lead: leadWith({ posting_id: 10, title: 'Job 10' }) }))
@@ -605,7 +608,7 @@ describe('MarksPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(titles()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
 

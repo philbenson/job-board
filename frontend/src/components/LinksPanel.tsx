@@ -49,7 +49,7 @@ const SOURCE_NAMES: Record<Link['source'], string> = {
 const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string> = {
   not_yet: 'Open. Not scored yet.',
   scored: 'Open, and scored.',
-  unreadable: 'Open, but the score that came back could not be read.',
+  unreadable: 'Open, but the score that came back could not be read. It is not scored again.',
 }
 
 const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked']>, string> = {

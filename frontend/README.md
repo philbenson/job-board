@@ -25,7 +25,7 @@ The browser asks before the page is left, closed or loaded again while it holds 
 
 ## The leads
 
-The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says "Form unknown".
+The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says that it is not known how long the form is.
 
 A search above them keeps those of one company, place, kind of workplace or age. It can put the newest or the highest pay first, and each company's together. It covers every lead, of which the list shows 100 at a time.
 

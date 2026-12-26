@@ -472,6 +472,40 @@ describe('finding a lead', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('says how many are shown once more have loaded, until the list loads again or anything else is asked for', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5), job(6), job(7)])
+    const status = screen.getByRole('status')
+
+    await user.click(more())
+    await settle()
+    expect(status).toHaveTextContent(/^Showing 4 of 7$/)
+    expect(more()).toHaveFocus()
+
+    await comeBack()
+    expect(status).toBeEmptyDOMElement()
+
+    await user.click(more())
+    await settle()
+    expect(status).toHaveTextContent(/^Showing 6 of 7$/)
+    api.fail()
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it('says on the alert line that stands, and beside the button, that more could not be loaded', async () => {
+    const { user, api } = await shown(fourJobs())
+    const standing = screen.getByRole('alert')
+    api.fail()
+
+    await user.click(more())
+    await settle()
+
+    expect(standing).toHaveTextContent(/^Could not load more. Try again.$/)
+    expect(screen.getAllByRole('alert')).toEqual([standing])
+    expect(more().previousElementSibling).toHaveTextContent('Could not load more. Try again.')
+  })
+
   it('looks for the same again when the page comes back into view, and no longer says what was found', async () => {
     const { user, api } = await shown(fourJobs())
     await user.type(company(), 'Ottermere{Enter}')
@@ -529,7 +563,7 @@ describe('finding a lead', () => {
     api.fail()
     await user.click(more())
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     await findOttermere()
@@ -760,6 +794,25 @@ describe('a list that loads after a lead was starred', () => {
     expect(titles()).toEqual(['Job 2', 'Job 1'])
     expect(screen.getByRole('textbox', why)).toHaveValue('Too far.')
     expect(star('Job 2, Ottermere Example')).toHaveFocus()
+  })
+
+  it('says that the lead will move up only while one above it has no star', async () => {
+    const { user } = await shown(fourJobs())
+    const status = screen.getByRole('status')
+
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    expect(status).toHaveTextContent(/^Starred$/)
+
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(status).toHaveTextContent(/^Starred$/)
+
+    await user.click(star('Job 1, Ottermere Example'))
+    await user.click(star('Job 2, Harbour Example'))
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(status).toHaveTextContent(/^Starred\. It moves up when the list next loads\.$/)
   })
 
   it('no longer says that the lead will move up', async () => {

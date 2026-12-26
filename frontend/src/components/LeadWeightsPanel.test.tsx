@@ -343,7 +343,7 @@ describe('LeadWeightsPanel', () => {
     )
   })
 
-  it('keeps what was typed when a save fails, and can save it again', async () => {
+  it('keeps what was typed when a save fails, has the leads read again as it may still be made, and can save it again', async () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     const changed = { ...OWN, pay: 45 }
@@ -359,7 +359,7 @@ describe('LeadWeightsPanel', () => {
 
     expect(await screen.findByText(NOT_SAVED)).toBe(screen.getByRole('alert'))
     expect(input('Pay')).toHaveValue('45')
-    expect(onSaved).not.toHaveBeenCalled()
+    expect(onSaved).toHaveBeenCalledTimes(1)
 
     await user.click(save())
 
@@ -386,7 +386,7 @@ describe('LeadWeightsPanel', () => {
   it.each([
     ['the read fails too', down],
     ['the weights read are neither those sent nor those before', stored({ ...OWN, pay: 50 })],
-  ])('cannot tell whether a save with no answer was made when %s', async (_name, found) => {
+  ])('cannot tell whether a save with no answer was made when %s, and has the leads read again', async (_name, found) => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     service({ reads: [stored(OWN), found], saves: [down] })
@@ -398,7 +398,7 @@ describe('LeadWeightsPanel', () => {
 
     expect(await screen.findByText(SAVE_UNSURE)).toBe(screen.getByRole('alert'))
     expect(input('Pay')).toHaveValue('45')
-    expect(onSaved).not.toHaveBeenCalled()
+    expect(onSaved).toHaveBeenCalledTimes(1)
   })
 
   it('holds every control while a save is out, keeping focus', async () => {
@@ -441,6 +441,21 @@ describe('LeadWeightsPanel', () => {
 
     await screen.findByText('Weights saved')
     expect(sentBodies(fetchMock)).toEqual([DEFAULTS])
+  })
+
+  it('says that the defaults are in use already when they are, over what was typed', async () => {
+    const user = userEvent.setup()
+    service({ reads: [stored(DEFAULTS)] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '45')
+
+    await user.click(useDefaults())
+
+    expect(shown()).toEqual({ Fit: '35', Newness: '25', Pay: '15', Place: '15' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^These are the defaults, and your leads are ranked by them already\.$/,
+    )
   })
 
   it('says when the weights cannot be loaded, and loads them on Retry', async () => {

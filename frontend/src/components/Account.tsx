@@ -167,7 +167,8 @@ function Panels({
   const askRefused = useCallback(() => {
     setKeyFailures((count) => count + 1)
   }, [])
-  // Saves of the weights, for the leads to show in their new order.
+  // Saves of the weights, and those that may have been made, for the leads to show
+  // in their new order.
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
     setWeightSaves((count) => count + 1)

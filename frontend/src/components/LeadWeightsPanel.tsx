@@ -26,6 +26,7 @@ const SAVING = 'Saving…'
 const SAVED = 'Weights saved'
 const NOT_SAVED = 'Could not save your weights; your changes are still here'
 const DEFAULTS_FILLED_IN = 'The defaults are filled in. Save to use them.'
+const DEFAULTS_IN_USE = 'These are the defaults, and your leads are ranked by them already.'
 
 const PARTS: readonly { part: Part; label: string; counts: string }[] = [
   { part: 'fit', label: 'Fit', counts: 'How well the posting fits your profile.' },
@@ -68,7 +69,8 @@ type Busy = 'loading' | 'retrying' | 'saving' | null
  * A failed or refused save keeps what was typed, and one that had no answer is
  * looked up before anything is said of it. "Use the defaults" only fills
  * the inputs in: the leads keep their order until Save. `onSaved` is called
- * after each save, for the page to have the leads read again.
+ * after each save, and after one that may have been made or may still be, for the
+ * page to have the leads read again.
  *
  * The status and alert lines stay on the page, and the controls are held with
  * aria-disabled and stay focused, as in the leads panel. Retry leaves the page
@@ -204,6 +206,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     if (isLost(outcome)) {
       setStatus('')
       setProblem(outcome.lost)
+      onSaved?.()
       return
     }
     if (failed(outcome)) {
@@ -215,6 +218,9 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setStatus(SAVED)
     onSaved?.()
   }
+
+  const defaultsInUse =
+    stored !== null && defaults !== null && sameWeights(stored, defaults)
 
   return (
     <section aria-labelledby={PAGE_PARTS.weights.id}>
@@ -250,7 +256,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
             aria-disabled={held}
             onClick={() => {
               if (!held) {
-                edit(typedFrom(defaults), DEFAULTS_FILLED_IN)
+                edit(typedFrom(defaults), defaultsInUse ? DEFAULTS_IN_USE : DEFAULTS_FILLED_IN)
               }
             }}
           >

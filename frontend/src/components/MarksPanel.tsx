@@ -22,7 +22,14 @@ import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
 import { type AllWritings, useLeadWritings } from './useLeadWritings.ts'
-import { type Page, type PageRefs, usePages } from './usePages.ts'
+import {
+  countText,
+  type Page,
+  type PageRefs,
+  type Reading,
+  shownMore,
+  usePages,
+} from './usePages.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
@@ -146,8 +153,14 @@ export function MarksPanel({
   const [notUndone, setNotUndone] = useState<{ mark: Mark; text: string } | null>(null)
   // The application whose undo is asked about, and how many updates would go.
   const [asking, setAsking] = useState<{ mark: Mark; updates: number } | null>(null)
-  // A job can leave the list and come back marked anew, of which neither is true.
-  const listShown = useCallback(({ items }: Page<Mark>): void => {
+  const [status, setStatus] = useState('')
+  // How many are shown since the last press of Show more, until another list takes
+  // its place or something else is said.
+  const [loaded, setLoaded] = useState('')
+  const listShown = useCallback((list: Page<Mark>, asked: Reading): void => {
+    const { items } = list
+    setLoaded(asked === 'more' ? shownMore(list) : '')
+    // A job can leave the list and come back marked anew, of which neither is true.
     const forgetGone = <Kept extends { mark: Mark }>(kept: Kept | null): Kept | null =>
       kept !== null && items.some((mark) => isSameMark(mark, kept.mark)) ? kept : null
     setNotUndone(forgetGone)
@@ -170,13 +183,13 @@ export function MarksPanel({
     typing,
     onWritingRefused,
   )
-  const [status, setStatus] = useState('')
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
       return
     }
     setNotUndone(null)
+    setLoaded('')
     writings.forget()
     const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
     if (told === 0) {
@@ -248,6 +261,7 @@ export function MarksPanel({
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
+    setLoaded('')
     writings.forget()
     const outcome = await changing.update(id, wanted)
     if (outcome === null) {
@@ -287,13 +301,15 @@ export function MarksPanel({
   if (failure?.of === 'list') {
     const act = shown === null ? 'load' : 'refresh'
     problem = whyNot(failure.why, `Could not ${act} ${words.jobs}.`)
+  } else if (failure?.of === 'more') {
+    problem = whyNot(failure.why, 'Could not load more. Try again.')
   }
 
   return (
     <section aria-labelledby={PAGE_PARTS[kind].id}>
       <PartHeading part={PAGE_PARTS[kind]} ref={heading} />
       <p role="status">
-        {reading === null ? joined(status, writings.said) : `Loading ${words.jobs}…`}
+        {reading === null ? joined(status || loaded, writings.said) : `Loading ${words.jobs}…`}
       </p>
       <p role="alert">{joined(problem, writings.problem)}</p>
       {(failure?.of === 'list' || reading === 'retry') && (
@@ -330,17 +346,22 @@ export function MarksPanel({
               ))}
             </ul>
             <p ref={countLine} tabIndex={-1}>
-              Showing {shown.items.length} of {shown.total}.
+              {countText(shown)}.
             </p>
-            {failure?.of === 'more' && (
-              <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
-            )}
+            {/* Said on the alert line too, which is far above for whoever sees the page. */}
+            {failure?.of === 'more' && <p>{problem}</p>}
             {shown.items.length < shown.total && (
               <button
                 ref={moreButton}
                 type="button"
                 aria-disabled={reading !== null}
-                onClick={more}
+                onClick={() => {
+                  if (reading === null) {
+                    setStatus('')
+                    setLoaded('')
+                  }
+                  more()
+                }}
               >
                 Show more <span className="visually-hidden">of {words.jobs}</span>
               </button>

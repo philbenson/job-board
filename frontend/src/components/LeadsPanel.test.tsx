@@ -351,7 +351,7 @@ describe('LeadsPanel', () => {
       'Score 4 out of 5 · Overall 41 out of 100',
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
-      'Form unknown',
+      'It is not known how long the application form is.',
       'I applied Pass ☆ Star',
       'Write a brief',
       'Tailor my resume',
@@ -365,7 +365,7 @@ describe('LeadsPanel', () => {
       true,
       'Quick apply, at most one short written answer',
     ],
-    ['says when the form is unknown', null, 'Form unknown'],
+    ['says when the form is unknown', null, 'It is not known how long the application form is.'],
     ['says nothing of a form that asks for more', false, undefined],
   ])('%s', async (_case, quick, words) => {
     service(() => leads({ ...PLATFORM_LEAD, quick_apply: quick }))
@@ -1485,9 +1485,7 @@ describe('starring a lead', () => {
     expect(star(STAR_PLATFORM)).toHaveAttribute('aria-pressed', 'true')
     expect(star(STAR_PLATFORM)).toHaveTextContent('★ Star')
     expect(star(STAR_PLATFORM)).toHaveFocus()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Starred. It moves up when the list next loads.',
-    )
+    expect(screen.getByRole('status')).toHaveTextContent(/^Starred$/)
 
     await user.click(star(STAR_STAFF))
     await settle()
@@ -1564,7 +1562,7 @@ describe('starring a lead', () => {
   })
 
   it.each([
-    ['given', STAR_PLATFORM, true, 'Starred. It moves up when the list next loads.'],
+    ['given', STAR_PLATFORM, true, 'Starred'],
     ['taken away', STAR_STAFF, false, 'Star removed'],
   ])('shows a star %s though its answer was lost', async (_, name, starred, said) => {
     const user = userEvent.setup()

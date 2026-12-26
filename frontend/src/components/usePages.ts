@@ -1,11 +1,25 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { failed, type GetToken, type NoAnswer, type Outcome, type Refused } from '../api/request.ts'
+import { grouped } from './profileText.ts'
 import { showKeepingFocus } from './showKeepingFocus.ts'
 import { whenVisible } from './whenVisible.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
+
+/** How much of a list is shown. */
+export function countText({ items, total }: Page<unknown>): string {
+  return `Showing ${grouped(items.length)} of ${grouped(total)}`
+}
+
+/**
+ * What to say once the next page has joined the list: nothing when that was the
+ * last, since "Show more" has gone and the focus it held is on the count.
+ */
+export function shownMore(list: Page<unknown>): string {
+  return list.items.length < list.total ? countText(list) : ''
+}
 
 /** Reads the page that starts after the first `offset` of what `query` finds. */
 export type ReadPage<Item, Query> = (
@@ -18,9 +32,11 @@ export type ReadPage<Item, Query> = (
 /** Why the newest read showed nothing, and what it was a read of. */
 export type ReadFailure = { of: 'list' | 'more' | 'search'; why: NoAnswer | Refused }
 
-// What the person is waiting on: the first load, a read they asked for with
-// Retry, the next page, or a search. A refresh of the page's own keeps quiet.
-type Reading = 'first' | 'retry' | 'more' | 'search' | null
+/**
+ * What the person is waiting on: the first load, a read they asked for with
+ * Retry, the next page, or a search. A refresh of the page's own keeps quiet.
+ */
+export type Reading = 'first' | 'retry' | 'more' | 'search' | null
 
 /**
  * Where focus goes when the control that holds it leaves the page: from "Show
@@ -55,7 +71,7 @@ export type PageRefs = {
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
- * of the one before, and told whether a search found it.
+ * of the one before, and told what the person was waiting on.
  */
 export function usePages<Item, Query>(
   readPage: ReadPage<Item, Query>,
@@ -63,7 +79,7 @@ export function usePages<Item, Query>(
   changes: number,
   { heading, countLine, moreButton }: PageRefs,
   firstQuery: Query,
-  onList?: (list: Page<Item>, searched: boolean) => void,
+  onList?: (list: Page<Item>, asked: Reading) => void,
 ) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
@@ -118,7 +134,7 @@ export function usePages<Item, Query>(
           setReading(null)
           setFailure(null)
           setShown({ ...list, query })
-          onList?.(list, asked === 'search')
+          onList?.(list, asked)
         })
       })
     },

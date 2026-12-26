@@ -119,9 +119,9 @@ describe("a job's updates", () => {
   it('are said to be none when there are none, and one when there is one', async () => {
     const { summary } = await open([job(1), job(2, [HEARD])])
 
-    expect(summary.closest('summary')).toHaveTextContent(`No updates yet on ${JOB}`)
+    expect(summary.closest('summary')).toHaveTextContent(`No updates yet: add one on ${JOB}`)
     expect(screen.getByText(/^1 update(?!s)/)).toBeInTheDocument()
-    expect(first()).toHaveTextContent(/Marked [^·]*No updates yet/)
+    expect(first()).toHaveTextContent(/Marked [^·]*No updates yet: add one/)
   })
 
   it('are not asked for on a job passed on', async () => {
@@ -488,7 +488,7 @@ describe('removing an update', () => {
     await settle()
     expect(said()).toEqual([])
     expect(api.summary.closest('summary')).toHaveFocus()
-    expect(api.summary).toHaveTextContent('No updates yet')
+    expect(api.summary).toHaveTextContent('No updates yet: add one')
   })
 
   it('is asked about one update at a time, so focus never lands on the answer for another', async () => {
