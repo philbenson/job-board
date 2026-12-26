@@ -13,7 +13,7 @@ export function AskAboutButton({
       type="button"
       aria-label={`Ask about this job: ${spokenPosting(posting)}`}
       onClick={(event) => {
-        // Safari gives a pressed button none, and the way back to the job is by focus.
+        // Safari gives a pressed button none, and the job to go back to is found by focus.
         event.currentTarget.focus()
         onAsk()
       }}

@@ -27,6 +27,7 @@ import { PAGE_PARTS } from './pageParts.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { QuestionPanel } from './QuestionPanel.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
+import { titleIn } from './titleIn.ts'
 import { UsagePanel } from './UsagePanel.tsx'
 import { useTyping } from './useResumes.ts'
 
@@ -190,10 +191,10 @@ function Panels({
   // The job to ask about, which a lead or a job applied to sets. It stays until the
   // person takes it off or its question is answered.
   const [about, setAbout] = useState<Lead | null>(null)
-  // The button that set it, for the way back to that job.
-  const askedFrom = useRef<Element | null>(null)
+  // Its title where it was asked about, for the way back to that job.
+  const askedFrom = useRef<HTMLElement | null>(null)
   const askAbout = useCallback((lead: Lead) => {
-    askedFrom.current = document.activeElement
+    askedFrom.current = titleIn(document.activeElement?.closest('li'))
     // The job is above the box by the time a screen reader reads the box.
     flushSync(() => {
       setAbout(lead)
@@ -201,12 +202,10 @@ function Panels({
     questionBox.current?.focus()
   }, [])
   const backToJob = useCallback(() => {
-    const from = askedFrom.current
+    const title = askedFrom.current
     // A job can have left its list since: taken back, or marked as another kind.
-    const place = from?.isConnected === true ? from : document.getElementById(PAGE_PARTS.leads.id)
-    if (place instanceof HTMLElement) {
-      place.focus()
-    }
+    const place = title?.isConnected ? title : document.getElementById(PAGE_PARTS.leads.id)
+    place?.focus()
   }, [])
   const forget = useCallback((lead: Lead) => {
     setAbout((now) => (now === lead ? null : now))

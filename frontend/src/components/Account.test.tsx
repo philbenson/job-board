@@ -1071,7 +1071,7 @@ describe('Account', () => {
     expect(box).toHaveAccessibleDescription(/^0 of 500/)
   })
 
-  it('goes back to the job it was asked about, or to the leads once that has left the page', async () => {
+  it('goes back to the title of the job it was asked about, however long Enter is held, or to the leads once that has left the page', async () => {
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')
     const user = userEvent.setup()
@@ -1085,10 +1085,12 @@ describe('Account', () => {
 
     // Safari gives no focus to a button that is pressed.
     fireEvent.click(ofJob)
-    await user.click(back())
-    expect(ofJob).toHaveFocus()
+    back().focus()
+    await user.keyboard('{Enter>6/}')
+    const title = applied.getByRole('heading', { level: 3, name: 'Harbour Engineer' })
+    expect(title).toHaveFocus()
 
-    ofJob.remove()
+    title.remove()
     await user.click(back())
     expect(screen.getByRole('heading', { level: 2, name: 'Your leads' })).toHaveFocus()
   })
