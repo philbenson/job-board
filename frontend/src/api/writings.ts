@@ -6,7 +6,7 @@ import { type GetToken, type Outcome, type Refused, request } from './request.ts
 import type { components, paths } from './schema.ts'
 
 /** How any one kind of thing written about a job stands, besides what was written. */
-export type Standing = Omit<components['schemas']['BriefOfJob'], 'brief'>
+export type WritingStanding = Omit<components['schemas']['BriefOfJob'], 'brief'>
 
 /** What asking how it stands came to, or asking for a change that is answered with that. */
 export type Read<Of> = Outcome<{ stands: Of } | Refused>
@@ -24,11 +24,11 @@ export const listOf =
   (value) =>
     Array.isArray(value) && value.every(check)
 
-export const STANDING_FIELDS: Record<keyof Standing, Check> = {
+export const STANDING_FIELDS: Record<keyof WritingStanding, Check> = {
   running: isYesOrNo,
   last_asked: orNull(isNumber),
   // One this page does not know means it is older than the service, and only a
-  // reload brings the newer, so the whole body reads as no answer.
+  // reload brings the newer, so the whole body reads as "page-too-old".
   failure: orNull(isFailureCode),
   left: isCount,
   a_day: isCount,
@@ -55,7 +55,7 @@ const THROWN_AWAY: keyof Brief['delete']['responses'] & keyof Resume['delete']['
  * task and does not wait for the model. Refused when the job is not rated for
  * the person or the service will not.
  */
-export function askHowItStands<Of extends Standing>(
+export function askHowItStands<Of extends WritingStanding>(
   getToken: GetToken,
   { method, path, body }: { method: keyof typeof DONE; path: string; body?: unknown },
   isOf: Check,

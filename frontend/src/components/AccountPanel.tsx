@@ -9,7 +9,7 @@ const MESSAGES: Record<Shown, string> = {
   checking: 'Confirming your sign-in with the service…',
   recognised: 'Signed in',
   'signed-out': 'The service did not accept your sign-in. Sign out, then sign in again.',
-  unconfirmed: 'Could not confirm your sign-in with the service. Reload the page to try again.',
+  unconfirmed: 'Could not confirm your sign-in with the service. This page asks again within a minute.',
 }
 
 /**

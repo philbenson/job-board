@@ -19,10 +19,11 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
-from profile_requests import Someone, run
+from profile_requests import Someone
 from pydantic import BaseModel
 from scripted_model import scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
+from table_rows import run
 from usage_rows import METADATA, counted_for
 
 from job_board.app import create_app

@@ -37,11 +37,12 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.tool import invalid_tool_call
 from planted_questions import KEY_GOES
-from profile_requests import Someone, run
+from profile_requests import Someone
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
 from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
+from table_rows import run
 
 from job_board.app import create_app
 from job_board.interview import graph, runs
@@ -580,6 +581,23 @@ async def test_finishing_shows_finished_and_takes_no_answer_or_retry(
     assert (refused.status_code, refused.json()) == (409, {"detail": NOT_WAITING})
     refused = await retry(service, ready)
     assert (refused.status_code, refused.json()) == (409, {"detail": NOT_FAILED})
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        ALREADY_STARTED,
+        CHANGED,
+        NO_CHECKED_TEXT,
+        NO_INTERVIEW,
+        NO_WORKING_KEY,
+        NOT_FAILED,
+        NOT_WAITING,
+        RUNNING,
+    ],
+)
+def test_a_refusal_is_a_whole_sentence_as_the_page_shows_it(refusal: str) -> None:
+    assert refusal.endswith(".")
 
 
 # An interview the version before this one left

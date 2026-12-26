@@ -10,9 +10,10 @@ from typing import Any
 
 import httpx
 import pytest
-from resume_service import A_PDF, Service, Someone, pdf_headers, run, service_for
+from resume_service import A_PDF, Service, Someone, pdf_headers, service_for
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.deletion import removal

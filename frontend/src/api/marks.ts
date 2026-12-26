@@ -85,15 +85,16 @@ export function readMarks(
 
 /**
  * Marks a lead as applied for or passed on. The job may hold a mark already,
- * made from another board's posting, and that mark is then the answer.
+ * made from another board's posting, and that mark is then the answer. A mark
+ * refused as the job holds one of the other kind says which in `other`.
  */
 export function markLead(
   getToken: GetToken,
   postingId: number,
   toMake: MarkToMake,
   signal: AbortSignal,
-): Promise<Outcome<{ mark: Mark } | RefusedForm>> {
-  return request({
+): Promise<Outcome<{ mark: Mark } | RefusedForm | (Refused & { other: MarkKind })>> {
+  return request<{ mark: Mark } | RefusedForm | (Refused & { other: MarkKind })>({
     getToken,
     path: `/marks/${postingId}`,
     method: 'PUT',
@@ -103,9 +104,14 @@ export function markLead(
       if (status === 200) {
         return isMark(body) ? { mark: body } : null
       }
+      const other = fieldsOf<MarkRefusedBody>(body)?.marked
+      const refusal = refusalIn(status, body)
+      if (status === 409 && refusal !== null && isKind(other)) {
+        return { ...refusal, other }
+      }
       return isNoSuchLead(status, body)
         ? { refused: NO_LONGER_A_LEAD }
-        : forForm(status, refusalIn(status, body))
+        : forForm(status, refusal)
     },
   })
 }

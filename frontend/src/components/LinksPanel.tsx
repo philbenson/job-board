@@ -13,7 +13,7 @@ import {
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
+import { failed, type GetToken, isFinal, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
 import { LONGEST_ADDRESS } from '../api/serviceLimits.ts'
 import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
@@ -22,6 +22,7 @@ import { ignoreHeldEnter } from './heldEnter.ts'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { scoreFacts } from './scoreText.ts'
+import { showKeepingFocus } from './showKeepingFocus.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
 import { whenVisible } from './whenVisible.ts'
@@ -111,7 +112,6 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const addressInput = useRef<HTMLInputElement>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
   const newestRead = useRef<AbortController | null>(null)
@@ -124,17 +124,18 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       if (read === 'aborted') {
         return
       }
-      setReading(null)
       if (failed(read)) {
+        setReading(null)
         setNotRead(read)
         return
       }
-      setNotRead(null)
-      setLinks(read.links)
-      // Retry leaves the page with this answer; the heading stays.
-      if (retryButton.current !== null && document.activeElement === retryButton.current) {
-        heading.current?.focus()
-      }
+      // Retry leaves the page with this answer, and so do the buttons of a link
+      // removed in another tab; the heading stays.
+      showKeepingFocus(heading.current, () => {
+        setReading(null)
+        setNotRead(null)
+        setLinks(read.links)
+      })
     })
   }, [getToken])
 
@@ -295,7 +296,6 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       <p role="alert">{readProblem}</p>
       {(notRead !== null || reading === 'retry') && (
         <button
-          ref={retryButton}
           type="button"
           aria-disabled={reading !== null}
           onClick={retry}
@@ -349,7 +349,7 @@ async function addedAfterAll(
   shown: Link[] | null,
 ): Promise<Outcome<{ link: Link; added: boolean }>> {
   const now = await readLinks(getToken, signal)
-  if (now === 'aborted' || now === 'signed-out') {
+  if (now === 'aborted' || isFinal(now)) {
     return now
   }
   if (failed(now)) {

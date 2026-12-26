@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   answerInterview,
@@ -29,8 +30,8 @@ const WAITING = {
   model_call_limit: 60,
 } satisfies InterviewBody
 const RUNNING = { ...WAITING, status: 'running', question: null, step: null } satisfies InterviewBody
-const NOT_WAITING = { detail: 'The interview is not waiting on an answer' } satisfies ConflictBody
-const NO_INTERVIEW = { detail: 'No interview started' } satisfies ConflictBody
+const NOT_WAITING = { detail: 'The interview is not waiting on an answer.' } satisfies ConflictBody
+const NO_INTERVIEW = { detail: 'No interview started.' } satisfies ConflictBody
 const BLANK = {
   detail: [{ type: 'answer_blank', loc: ['body', 'text'], msg: 'An answer cannot be blank' }],
 } satisfies AnswerRefusalBody
@@ -43,12 +44,6 @@ function answer(status: number, body: InterviewBody | ConflictBody | AnswerRefus
 // A body outside the contract, written out on purpose.
 function answerText(status: number, text: string): Response {
   return new Response(text, { status, headers: { 'Content-Type': 'application/json' } })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 afterEach(() => {
@@ -81,10 +76,10 @@ describe('fetchInterview', () => {
     ['a saved section it does not know', { ...WAITING, entries: [{ kind: 'saved', section: 'hobbies' }] }],
     ['a count that is not a whole number', { ...WAITING, model_calls: 2.5 }],
     ['no limit', { ...WAITING, model_call_limit: undefined }],
-  ])('has no answer for a body with %s', async (_shape, body) => {
+  ])('says that the page is too old for a body with %s', async (_shape, body) => {
     stubFetch(() => Promise.resolve(answerText(200, JSON.stringify(body))))
 
-    await expect(fetchInterview(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchInterview(signedIn)).resolves.toBe('page-too-old')
   })
 })
 
@@ -101,10 +96,10 @@ describe('startInterview', () => {
   })
 
   it("reports a 409's sentence", async () => {
-    stubFetch(() => answer(409, { detail: 'Your interview has already started' }))
+    stubFetch(() => answer(409, { detail: 'Your interview has already started.' }))
 
     await expect(startInterview(signedIn)).resolves.toEqual({
-      conflict: 'Your interview has already started',
+      conflict: 'Your interview has already started.',
     })
   })
 
@@ -141,7 +136,7 @@ describe('answerInterview', () => {
 
     stubFetch(() => answer(422, BLANK))
     await expect(answerInterview(signedIn, ' ', STEP)).resolves.toEqual({
-      refused: 'An answer cannot be blank',
+      refused: 'An answer cannot be blank.',
     })
   })
 
@@ -163,7 +158,7 @@ describe('retryInterview', () => {
     stubFetch(() => answer(404, NO_INTERVIEW))
     await expect(retryInterview(signedIn)).resolves.toBe('no interview')
 
-    const notFailed = { detail: 'The interview has not failed, so there is nothing to retry' }
+    const notFailed = { detail: 'The interview has not failed, so there is nothing to retry.' }
     stubFetch(() => answer(409, notFailed))
     await expect(retryInterview(signedIn)).resolves.toEqual({ conflict: notFailed.detail })
   })
@@ -195,7 +190,7 @@ describe('deleteInterview', () => {
     stubFetch(() => answer(404, NO_INTERVIEW))
     await expect(deleteInterview(signedIn)).resolves.toBe('no interview')
 
-    const running = { detail: 'The interview is taking its turn; wait for it to finish' }
+    const running = { detail: 'The interview is taking its turn; wait for it to finish.' }
     stubFetch(() => answer(409, running))
     await expect(deleteInterview(signedIn)).resolves.toEqual({ conflict: running.detail })
   })

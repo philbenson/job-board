@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { failed, type GetToken, whyNot } from '../api/request.ts'
-import type { Read, Standing, ThrownAway } from '../api/writings.ts'
+import { failed, type GetToken, isFinal, whyNot } from '../api/request.ts'
+import type { Read, ThrownAway, WritingStanding } from '../api/writings.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
@@ -17,7 +17,7 @@ const NOT_THROWN =
  * A kind of thing a model writes about a job when asked: what the pages call it,
  * how the service is asked for it, and where in the answer what was written is.
  */
-export type Kind<Of extends Standing, Written extends { id: number }> = {
+export type Kind<Of extends WritingStanding, Written extends { id: number }> = {
   /** What one is called inside a sentence, as "brief"; more of them end in an s. */
   noun: string
   read: (getToken: GetToken, postingId: number, signal: AbortSignal) => Promise<Read<Of>>
@@ -69,10 +69,12 @@ export type Held<Of> = {
    * what stands may be another than `of`.
    */
   unsure: boolean
+  /** Whether the service refused to read it, so that opening it again shows none either. */
+  refused: boolean
 }
 
 /** How many more the person may ask for, over all their jobs. */
-export type Left = Pick<Standing, 'left' | 'a_day' | 'next_at'>
+export type Left = Pick<WritingStanding, 'left' | 'a_day' | 'next_at'>
 
 /** A change to send, and what tells that it was made and says that it was not. */
 export type Change<Of> = {
@@ -90,7 +92,7 @@ export type Change<Of> = {
   notKnown: string
 }
 
-export type Writings<Of extends Standing, Written extends { id: number }> = {
+export type Writings<Of extends WritingStanding, Written extends { id: number }> = {
   kind: Kind<Of, Written>
   held: ReadonlyMap<number, Held<Of>>
   /** Whose key is saved, for each to name as the one it is asked of. */
@@ -113,14 +115,14 @@ export type Writings<Of extends Standing, Written extends { id: number }> = {
 }
 
 /** Whether what is under way with one holds what would change it. A read of it does not. */
-export function isHeld(one: Held<Standing> | undefined): boolean {
+export function isHeld(one: Held<WritingStanding> | undefined): boolean {
   const doing = one?.doing ?? null
   return one?.of?.running === true || (doing !== null && doing !== 'reading')
 }
 
 /** Why the last one asked for was not written, or nothing when it was. */
 export function whyNotWritten(
-  of: Standing | null,
+  of: WritingStanding | null,
   noun: string,
   provider: ModelProvider | null,
 ): string {
@@ -148,7 +150,7 @@ export function whyNotWritten(
  * it: asked twice, it is paid for twice. So is one the service refused, since
  * what is shown may be behind what another tab did.
  */
-export function useWritings<Of extends Standing, Written extends { id: number }>(
+export function useWritings<Of extends WritingStanding, Written extends { id: number }>(
   kind: Kind<Of, Written>,
   listed: number[],
   provider: ModelProvider | null,
@@ -236,14 +238,14 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   const beingWritten = (): number[] =>
     [...newest.current].filter(([, { of }]) => of?.running === true).map(([id]) => id)
 
-  const running = [...held.values()].some(({ of }) => of?.running === true)
+  const running = [...held.values()].filter(({ of }) => of?.running === true).length
   usePoll(running, async (signal) => {
-    await Promise.all(
+    const goOn = await Promise.all(
       beingWritten().map(async (id) => {
         const got = await kind.read(getToken, id, signal)
         const { of } = newest.current.get(id) ?? { of: null }
         if (got === 'aborted') {
-          return
+          return false
         }
         if (!failed(got)) {
           if (got.stands.running) {
@@ -256,9 +258,12 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
           tell(id, null, got.refused)
         } else {
           put(id, { lostTouch: whyNot(got, LOST_TOUCH) })
+          return !isFinal(got)
         }
+        return true
       }),
     )
+    return goOn.includes(true)
   })
 
   /** Shows a job's one, which is read now unless something is under way with it. */
@@ -272,6 +277,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       open: true,
       unseen: false,
       unsure: before?.unsure ?? false,
+      refused: false,
     })
     setHeld(newest.current)
     if (before !== undefined && (before.doing !== null || before.of?.running === true)) {
@@ -284,7 +290,11 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       return
     }
     if (failed(got)) {
-      put(id, { doing: null, problem: whyNot(got, NOT_READ) })
+      put(id, {
+        doing: null,
+        problem: whyNot(got, NOT_READ),
+        refused: typeof got === 'object',
+      })
     } else {
       show(id, got.stands)
     }
@@ -320,7 +330,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       if (outcome === 'unknown') {
         put(id, { unsure: true })
       }
-      tell(id, null, outcome === 'unknown' ? notKnown : whyNot(now, notMade))
+      tell(id, null, whyNot(now, outcome === 'unknown' ? notKnown : notMade))
     } else if (outcome === 'unknown' && !wasMade(now.stands)) {
       show(id, now.stands)
       tell(id, null, notMade)
@@ -426,9 +436,16 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   }
 }
 
-/** What a list has to say in one of its lines, each thing after the last. */
+/**
+ * What a list has to say in one of its lines, each thing after the last, which
+ * gets a full stop if it has no end of its own: read out without one, "Saved"
+ * would be the start of the next.
+ */
 export function joined(...said: (string | false)[]): string {
-  return said.filter(Boolean).join(' ')
+  const all = said.filter((one): one is string => one !== false && one !== '')
+  return all
+    .map((one, at) => (at < all.length - 1 && !/[.!?…]$/.test(one) ? `${one}.` : one))
+    .join(' ')
 }
 
 /**
@@ -436,6 +453,6 @@ export function joined(...said: (string | false)[]): string {
  * asked for about this job, whatever became of it: how many are left changes with
  * another job's too, and as an old one comes back to the day.
  */
-function wasAsked(now: Standing, before: Standing): boolean {
+function wasAsked(now: WritingStanding, before: WritingStanding): boolean {
   return (now.last_asked ?? 0) > (before.last_asked ?? 0)
 }

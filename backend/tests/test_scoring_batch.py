@@ -35,12 +35,12 @@ from canned_anthropic import (
 from langchain_core.exceptions import ModelRefusalError, OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
-from resume_service import run as sql
 from scripted_model import Openings
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
+from table_rows import run as sql
 from usage_rows import counted_for, of_calls, reporting
 from waiting_sessions import until_waiting
 from with_anthropic import anthropic_model
@@ -868,7 +868,7 @@ def end_the_locks_session(database_url: str, person: int) -> None:
 
 
 async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
-    engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture
+    engine: AsyncEngine, module_database_url: str
 ) -> None:
     first, second = await add_person(engine), await add_person(engine)
     for _ in range(2):

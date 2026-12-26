@@ -1,11 +1,6 @@
 import { vi } from 'vitest'
-import type { Standing } from '../api/writings.ts'
-
-/** One answer of a route, made anew each time, since a body is read once. */
-export type Reply = () => Promise<Response>
-
-/** A request that never answers. */
-export const never: Reply = () => new Promise<Response>(() => {})
+import type { WritingStanding } from '../api/writings.ts'
+import { never, type Reply } from './requests.ts'
 
 /** The answer to one that was thrown away. */
 export const thrownAway: Reply = () => Promise.resolve(new Response(null, { status: 204 }))
@@ -15,7 +10,7 @@ export const thrownAway: Reply = () => Promise.resolve(new Response(null, { stat
  * for in every answer once there was one, so a test that says one is being
  * written, or was not, says which.
  */
-export type Stands<Of extends Standing> = Partial<Of> &
+export type Stands<Of extends WritingStanding> = Partial<Of> &
   ({ running?: false; failure?: null } | { last_asked: number })
 
 export type Others = (url: string, init?: RequestInit) => Promise<Response>

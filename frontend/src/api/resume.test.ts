@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { answerOnlyAbort, stubFetch, watched } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   fetchResume,
@@ -42,30 +43,6 @@ function answerText(status: number, text: string): Response {
   })
 }
 
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(_url: string, init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-// Resolves to what `start` resolves to, recording whether it has yet.
-function watched<T>(start: () => Promise<T>): { result: T | undefined } {
-  const seen: { result: T | undefined } = { result: undefined }
-  void start().then((result) => {
-    seen.result = result
-  })
-  return seen
-}
-
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -107,6 +84,14 @@ describe('fetchResume', () => {
 
   it.each([
     ['a success code other than 200', () => answer(203, HELD)],
+    ['a body that does not parse', () => answerText(200, 'resume')],
+  ])('has no answer for %s', async (_case, reply) => {
+    stubFetch(async () => reply())
+
+    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
+  })
+
+  it.each([
     ['a 200 without the resume', () => answerText(200, '{}')],
     ['a 200 whose resume is not an object', () => answerText(200, '{"resume": 7}')],
     [
@@ -121,12 +106,11 @@ describe('fetchResume', () => {
       'a 200 whose time is not a time',
       () => answerText(200, '{"resume": {"size_bytes": 2064, "uploaded_at": "yesterday"}}'),
     ],
-    ['a body that does not parse', () => answerText(200, 'resume')],
     ['a body that is not an object', () => answerText(200, 'null')],
-  ])('has no answer for %s', async (_case, reply) => {
+  ])('says that the page is too old for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchResume(signedIn)).resolves.toBe('page-too-old')
   })
 })
 
@@ -189,7 +173,7 @@ describe('uploadResume', () => {
 
   it('waits for a slow line, a turn to read and the reading before it gives up', async () => {
     vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
+    stubFetch((_url, init) => answerOnlyAbort(init))
     const upload = watched(() => uploadResume(signedIn, A_PDF))
 
     await vi.advanceTimersByTimeAsync(104_999)

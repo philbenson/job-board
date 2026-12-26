@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { LastQuestion, NamedLead, QuestionsBody } from '../api/questions.ts'
+import { never, type Reply } from './requests.ts'
 
 /** Nothing asked yet, with any field replaced. */
 export function questionsWith(fields: Partial<QuestionsBody> = {}): QuestionsBody {
@@ -50,11 +51,6 @@ export function questionsAnswer(
     }),
   )
 }
-
-type Reply = () => Promise<Response>
-
-/** A request that never answers. */
-export const never: Reply = () => new Promise<Response>(() => {})
 
 /**
  * Stands in for the two routes. Each request to one takes its next reply, the

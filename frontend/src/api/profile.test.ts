@@ -12,6 +12,7 @@ import {
   type StoredSection,
 } from './profile.ts'
 import { fullProfile, profileWith } from '../test/profileAnswers.ts'
+import { stubFetch } from '../test/requests.ts'
 
 const FULL = fullProfile()
 const TOO_LONG = {
@@ -36,12 +37,6 @@ function answerText(status: number, text: string): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 // The full profile as JSON, with one place in it changed by `change`, which
@@ -97,22 +92,29 @@ describe('fetchProfile', () => {
     ['own rules with a key they do not name', (p: Record<string, any>) => (p.own_rules.notes = [])],
     ['a section that is missing', (p: Record<string, any>) => delete p.own_rules],
     ['a section that is a list', (p: Record<string, any>) => (p.pay = [1, 2])],
-  ])('has no answer for %s', async (_case, change) => {
+  ])('says that the page is too old for %s', async (_case, change) => {
     stubFetch(async () => answerText(200, fullWith(change)))
 
-    await expect(fetchProfile(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchProfile(signedIn)).resolves.toBe('page-too-old')
   })
 
   it.each([
     ['a 503', () => answerText(503, '{"detail": "down"}')],
     ['a success code other than 200', () => answer(203, FULL)],
-    ['a 200 that is empty', () => answerText(200, '{}')],
     ['a body that does not parse', () => answerText(200, 'Designer')],
-    ['a body that is not an object', () => answerText(200, 'null')],
   ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
     await expect(fetchProfile(signedIn)).resolves.toBe('not-sent')
+  })
+
+  it.each([
+    ['a 200 that is empty', () => answerText(200, '{}')],
+    ['a body that is not an object', () => answerText(200, 'null')],
+  ])('says that the page is too old for %s', async (_case, reply) => {
+    stubFetch(async () => reply())
+
+    await expect(fetchProfile(signedIn)).resolves.toBe('page-too-old')
   })
 })
 

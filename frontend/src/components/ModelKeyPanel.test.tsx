@@ -17,6 +17,7 @@ import {
   OPENAI,
   providersAnswer,
 } from '../test/providerAnswers.ts'
+import { never, type Reply } from '../test/requests.ts'
 import { Account } from './Account.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 import { timeOf } from './timeOf.ts'
@@ -49,7 +50,8 @@ const NONE_SAVED = 'No key saved'
 const CHECKING = 'Checking the key with Anthropic…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
-const READ_FAILED = 'Could not load your model key'
+const KEY_SAVED = 'Key saved'
+const READ_FAILED = 'Could not load your model key.'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 const NOT_SAVED_YET =
   'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
@@ -90,7 +92,6 @@ const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const DAILY_LIMIT =
   'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.'
 
-type Reply = (init?: RequestInit) => Promise<Response>
 type KeyReplies = { get?: Reply; put?: Reply; delete?: Reply }
 
 // The key's route, answered per method as each test says; a method a test does
@@ -100,7 +101,7 @@ function service({ offered = () => providersAnswer(), ...replies }: KeyReplies &
   const keyRoute = vi.fn((_url: string, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toLowerCase() as keyof KeyReplies
     const reply = replies[method]
-    return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+    return (reply ?? never)(init)
   })
   vi.stubGlobal(
     'fetch',
@@ -563,7 +564,7 @@ describe('ModelKeyPanel', () => {
     })
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
-    expect(status).toHaveTextContent(/^$/)
+    expect(status).toHaveTextContent(KEY_SAVED)
     expect(typed).not.toBeInTheDocument()
     expect(button('Replace key')).toHaveFocus() // Save left the page with the form
     expect(localStorage.length).toBe(0)
@@ -758,6 +759,7 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toHaveTextContent(KEY_SAVED)
     expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
     expect(button('Replace key')).toHaveFocus()
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -1857,6 +1859,7 @@ describe('ModelKeyPanel', () => {
 
       expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
       expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      expect(screen.getByRole('status')).toHaveTextContent(KEY_SAVED)
       expect(screen.queryByLabelText(/API key$/)).toBeNull()
       expect(button('Replace key')).toHaveFocus()
     })
@@ -2070,8 +2073,11 @@ describe('ModelKeyPanel', () => {
         expect(reads()).toBe(3)
       })
 
-      it('waits for the person to sign in again when that is why', async () => {
-        const { reads } = await unread(() => answerText(401, '{"detail": "sign in"}'))
+      it.each([
+        ['for the person to sign in again when that is why', () => answerText(401, '{"detail": "sign in"}')],
+        ['for the page to be loaded again when it cannot read the answer', () => answerText(200, '{"provider": "other"}')],
+      ])('waits %s', async (_what, reply) => {
+        const { reads } = await unread(reply)
 
         await pass(60_000)
         expect(reads()).toBe(3)
@@ -2080,6 +2086,28 @@ describe('ModelKeyPanel', () => {
         expect(reads()).toBe(3)
       })
     })
+  })
+
+  it('lets a save out finish when Clerk hands the panel a new token function', async () => {
+    const check = later()
+    const keyRoute = service({ get: () => answer(404, NONE), put: check.reply })
+    const user = userEvent.setup()
+    const { rerender } = render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.type(keyInput(), KEY)
+    await user.click(button('Save key'))
+    const first = clerk.getToken
+    clerk.getToken = vi.fn<() => Promise<string | null>>().mockResolvedValue(SESSION_TOKEN)
+    try {
+      rerender(<ModelKeyPanel />)
+
+      check.give(await answer(200, NEWLY_SAVED))
+
+      expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(callsWith(keyRoute, 'GET')).toHaveLength(1)
+    } finally {
+      clerk.getToken = first
+    }
   })
 
   it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {

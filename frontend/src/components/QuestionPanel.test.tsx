@@ -3,16 +3,17 @@ import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lead } from '../api/leads.ts'
 import type { LastQuestion, QuestionsBody } from '../api/questions.ts'
+import { RELOAD } from '../api/request.ts'
 import { leadWith } from '../test/markAnswers.ts'
 import {
   lastQuestionWith,
   namedLeadWith,
-  never,
   questionsAnswer,
   questionsWith,
   runningQuestion,
   stubQuestionService,
 } from '../test/questionAnswers.ts'
+import { never } from '../test/requests.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 import { timeOf } from './timeOf.ts'
@@ -26,6 +27,9 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: clerk.getToken }),
 }))
+
+// A body that a newer service might send: a last question that this page cannot read.
+const newer = () => Promise.resolve(Response.json({ last: 'archived' }))
 
 const NOT_ASKED = 'Could not ask your question. Try again.'
 const NOT_KNOWN =
@@ -243,6 +247,45 @@ describe('the panel to ask about the leads', () => {
     expect(button('Take this job off')).toBeVisible()
   })
 
+  it('keeps the next words when a question of another tab is answered after one of its own was', async () => {
+    const own = lastQuestionWith({ question: 'Which first?' })
+    const elsewhere = { question: 'Asked elsewhere', asked_at: '2026-12-24T18:00:00Z' }
+    stubQuestionService({
+      read: [gives(null), gives(own), gives(runningQuestion(elsewhere)), gives(lastQuestionWith(elsewhere))],
+      ask: [taken({ question: 'Which first?', asked_at: own.asked_at }), () => questionsAnswer(409, { detail: 'Wait for it' })],
+    })
+    await mount()
+    await ask('Which first?')
+    await later(2_000)
+    expect(box()).toHaveValue('')
+
+    await ask('And then?')
+    await later(2_000)
+
+    expect(screen.getByText(/Asked elsewhere/)).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Your question is answered, below.')
+    expect(box()).toHaveValue('And then?')
+  })
+
+  it.each([
+    ['cannot be sent', () => Promise.reject(new Error('offline')), NOT_KNOWN],
+    ['finds nobody signed in', () => Promise.resolve(null), SIGN_IN_AGAIN],
+  ])('keeps Retry, and what it is for, after a question that may have been asked when the next press %s', async (_what, token, said) => {
+    const { asked } = stubQuestionService({ read: [gives(null), lost, never], ask: [lost, never] })
+    await mount()
+    await ask('Which first?')
+    expect(screen.getByRole('alert')).toHaveTextContent(NOT_KNOWN)
+    clerk.getToken.mockImplementationOnce(token)
+
+    await ask('Which first?')
+
+    expect(asked()).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(said)
+    fireEvent.click(button('Retry question'))
+    await later(0)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+  })
+
   it('leaves the words and the job of a question that failed, ready to be asked again', async () => {
     const failed = lastQuestionWith({ answer: null, failure: 'rate-limited' })
     const service = stubQuestionService({
@@ -301,6 +344,7 @@ describe('the panel to ask about the leads', () => {
     ['cannot be told from an old one in its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), LOOK_BELOW, 'Which first?'],
     ['cannot be told from another asked elsewhere meanwhile', before, gives(lastQuestionWith({ question: 'Asked in another tab' })), LOOK_BELOW, 'Which first?'],
     ['cannot be told', before, lost, NOT_KNOWN, 'Which first?'],
+    ['cannot be told by a page this old', before, newer, RELOAD, 'Which first?'],
   ])('looks up a question whose reply was lost: it %s', async (_what, first, now, said, left) => {
     stubQuestionService({ read: [first === undefined ? lost : gives(first), now], ask: [lost] })
     const { onEnded } = await mount()
@@ -349,6 +393,16 @@ describe('the panel to ask about the leads', () => {
     await later(2_000)
     expect(screen.getByRole('status')).toHaveTextContent('Reading your leads…')
     expect(service.reads()).toHaveLength(3)
+  })
+
+  it('asks no more for an answer that it is too old to read', async () => {
+    const service = stubQuestionService({ read: [gives(runningQuestion()), newer] })
+    await mount()
+
+    await later(2_000)
+    expect(screen.getByRole('status')).toHaveTextContent(RELOAD)
+    await later(60_000)
+    expect(service.reads()).toHaveLength(2)
   })
 
   it('says which job the box is about, and takes it off with focus to the box', async () => {

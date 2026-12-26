@@ -4,7 +4,7 @@ from typing import Any
 
 from canned_anthropic import Reply
 from langchain_core.messages.ai import InputTokenDetails, UsageMetadata
-from resume_service import run
+from table_rows import run
 
 # Four counts that all differ, so none can stand in another's place unseen.
 REPORTED = {

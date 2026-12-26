@@ -11,7 +11,7 @@ import {
   type MissingItem,
 } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { failed, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { failed, isFinal, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
 import { focusHere } from './focusHere.ts'
@@ -26,6 +26,7 @@ const LOADING = 'Loading your interview…'
 const NOT_LOADED = 'Could not load your interview.'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const REPLIED = 'The interviewer replied.'
+const ENDED = 'The interview has ended.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
 const START_UNSURE =
   'Could not tell whether the interview started. Try again: it is safe to press twice.'
@@ -39,7 +40,7 @@ const NOT_DELETED = 'Could not delete the conversation. Try again.'
 const DELETE_UNSURE =
   'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.'
 const CONFIRM = 'Delete this conversation? Your profile keeps what the interview saved.'
-const NO_INTERVIEW = 'No interview started'
+const NO_INTERVIEW = 'No interview started.'
 const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
 
 const INTRODUCTION =
@@ -69,6 +70,10 @@ type Shown =
 // answer itself comes after those.
 type Sent = { text: string; after: number }
 
+// One that no answer of the service's says was taken. `refused` where the service
+// refused it, which it also does where the same answer, sent before, was taken.
+type Unsure = Sent & { refused: boolean }
+
 // What a request's answer leaves to read: the interview it refused or found
 // gone, which is not the one shown; nothing, when the answer brings the
 // interview or a read sent after it; or only a change that came meanwhile.
@@ -94,6 +99,8 @@ type FocusTarget = 'heading' | 'heading if lost' | 'delete' | 'keep'
  * interview before it says anything of it, and goes on as for an answer where it
  * was. An answer was taken only if the conversation holds it: the question may
  * have been answered from another page, and a turn that runs may be that one's.
+ * The same is asked of an answer that was refused, since the refusal may be that
+ * of a second press after a first that was taken.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -145,8 +152,9 @@ export function InterviewPanel({
   const [boxKept, setBoxKept] = useState(false)
   // What to say while the newest read of a running turn has failed.
   const [lostTouch, setLostTouch] = useState('')
-  // Whether the poll watched the turn end waiting on the next answer.
-  const [replied, setReplied] = useState(false)
+  // How the turn that the poll watched ended, but for one that failed: the
+  // alert line says why it did.
+  const [news, setNews] = useState('')
   // Whether the delete is asking to be confirmed.
   const [confirming, setConfirming] = useState(false)
   const questionId = useId()
@@ -161,8 +169,8 @@ export function InterviewPanel({
   const readOnce = useRef<AbortController | null>(null)
   // Whether a change came while a request was out.
   const changeWaiting = useRef(false)
-  // An answer that got no reply, until a read tells whether it was taken.
-  const unsure = useRef<Sent | null>(null)
+  // Set until a read tells whether it was taken.
+  const unsure = useRef<Unsure | null>(null)
   // How many saved entries the last interview shown held; null before any.
   const savedCount = useRef<number | null>(null)
   // The page's latest callbacks, read when there is something to tell rather
@@ -210,10 +218,13 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    const lost = unsure.current
+    const taken = lost !== null && holds(interview, lost)
     // The poll reads only while a turn runs, so this is the read that saw it
-    // end. What was refused while the turn ran is out of date, so it goes before
-    // anything below says what is new.
-    if (polled && !running) {
+    // end, as is one that finds a refused answer taken. What was refused is out
+    // of date, so it goes before anything below says what is new.
+    const sawEnd = !running && (polled || (taken && lost.refused))
+    if (sawEnd) {
       setProblem('')
       tellTurnEnded.current?.(interview.failure)
     }
@@ -221,19 +232,20 @@ export function InterviewPanel({
     // in the backend's interview/runs.py), so a running turn shows it too, but not from
     // its first moment. After a failed turn it may show only once that is tried again.
     // Until it shows, the text stays in the box, and is not shown as said.
-    const lost = unsure.current
-    if (lost !== null && holds(interview, lost)) {
+    if (taken) {
       unsure.current = null
-      setText('')
+      // Words typed since a refusal are for the question asked now.
+      setText((typed) => (typed === lost.text ? '' : typed))
     } else if (lost !== null && !running && interview.status !== 'failed') {
       unsure.current = null
-      if (hasStarted(interview)) {
+      // Of a refused answer the service's own sentence says why.
+      if (!lost.refused && hasStarted(interview)) {
         setProblem(GONE_ON)
       }
     }
     setShown({ kind: 'interview', interview })
     setLostTouch('')
-    setReplied(polled && interview.status === 'waiting')
+    setNews(sawEnd ? endOfTurn(interview) : '')
     setBoxKept((kept) => kept && running)
     // A running turn holds the interview, so it cannot be deleted.
     setConfirming((asking) => asking && !running)
@@ -289,13 +301,14 @@ export function InterviewPanel({
     const got = await fetchInterview(getToken, signal)
     // Replaced by a newer read, or the poll has stopped.
     if (got === 'aborted') {
-      return
+      return false
     }
     if (failed(got)) {
       setLostTouch(whyNot(got, LOST_TOUCH))
-      return
+      return !isFinal(got)
     }
     show(got.interview, true)
+    return true
   })
 
   // A request the person makes answers with the interview as it now is, so a
@@ -379,6 +392,7 @@ export function InterviewPanel({
     setBusy('starting')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await startInterview(getToken, signal)
     const started =
       reply === 'unknown'
@@ -418,7 +432,7 @@ export function InterviewPanel({
     unsure.current = null
     dropReadOnce()
     setProblem('')
-    setReplied(false)
+    setNews('')
     const reply = await answerInterview(getToken, answered, step, signal)
     const outcome =
       reply === 'unknown'
@@ -441,7 +455,9 @@ export function InterviewPanel({
       setProblem(NO_INTERVIEW)
       settle('read')
     } else if ('conflict' in outcome) {
-      // The text stays in the box for the question the read brings.
+      // The text stays in the box for the question the read brings, unless the
+      // read holds it: one sent before had no reply, and was taken.
+      unsure.current = { text: answered, after: asked.entries.length, refused: true }
       setProblem(outcome.conflict)
       onRefused()
       settle('read')
@@ -452,7 +468,7 @@ export function InterviewPanel({
       setBoxKept(true)
       const lookedUp = reply === 'unknown'
       if (lookedUp) {
-        unsure.current = { text: answered, after: asked.entries.length }
+        unsure.current = { text: answered, after: asked.entries.length, refused: false }
       } else {
         setText('')
         setSent({ text: answered, after: outcome.interview.entries.length })
@@ -470,6 +486,7 @@ export function InterviewPanel({
     setBusy('retrying')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await retryInterview(getToken, signal)
     const retried =
       reply === 'unknown'
@@ -511,6 +528,7 @@ export function InterviewPanel({
     setBusy('deleting')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await deleteInterview(getToken, signal)
     const removed = reply === 'unknown' ? await deletedAfterAll(signal) : reply
     if (removed === 'aborted') {
@@ -568,8 +586,8 @@ export function InterviewPanel({
     statusLine = LOADING
   } else if (status === 'running') {
     statusLine = lostTouch || TAKING_TURN
-  } else if (replied) {
-    statusLine = REPLIED
+  } else {
+    statusLine = news
   }
 
   let alertLine = problem
@@ -701,6 +719,13 @@ export function InterviewPanel({
         ))}
     </section>
   )
+}
+
+function endOfTurn({ status }: InterviewBody): string {
+  if (status === 'waiting') {
+    return REPLIED
+  }
+  return status === 'finished' || status === 'stopped' ? ENDED : ''
 }
 
 function hasStarted(interview: InterviewBody): boolean {

@@ -45,12 +45,12 @@ describe('the routes of a tailored resume', () => {
     ['a text of theirs that is none', { edited: 7 }],
     ['a number of changes that is none', { edits: -1 }],
     ['one of no day', { resume_read_at: 'yesterday' }],
-  ])('reads %s as no answer', async (_what, fields) => {
+  ])('says that the page is too old for %s', async (_what, fields) => {
     const resume = { ...writtenResumeWith(), ...fields }
     const body = { ...resumeOfJobWith(), resume } as ResumeOfJob
     stubResumeService({ read: [() => resumeAnswer(200, body)] })
 
-    expect(await fetchTailoredResume(signedIn, 7)).toBe('not-sent')
+    expect(await fetchTailoredResume(signedIn, 7)).toBe('page-too-old')
   })
 
   it('asks for the first with no resume named, and for the next with the one that is shown', async () => {
@@ -79,7 +79,11 @@ describe('the routes of a tailored resume', () => {
 
   it.each([
     [409, NOT_SAVED, NOT_SAVED],
-    [422, [{ msg: 'Too long: at most 15,000 characters', type: 'too_long', loc: ['body', 'text'] }], 'Too long: at most 15,000 characters.'],
+    [
+      422,
+      [{ type: 'resume_text_too_long', loc: ['body', 'text'], msg: 'The resume text can be at most 15,000 characters' }],
+      'The resume text can be at most 15,000 characters.',
+    ],
   ])('says why a text was refused with a %i', async (status, detail, message) => {
     stubResumeService({ save: [() => resumeAnswer(status, { detail })] })
 

@@ -11,9 +11,9 @@ from planted_leads import Planted, Reader
 from planted_questions import save_key
 from planted_resumes import AS_TEXT, DRAFT, OWN, kept_resumes, one_line
 from posting_readings import readings
-from profile_requests import run
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.briefs.asking import BRIEFS, take_brief

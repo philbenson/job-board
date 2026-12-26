@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markWith } from '../test/markAnswers.ts'
+import { answerOnlyAbort, stubFetch } from '../test/requests.ts'
 import { writtenResumeWith } from '../test/resumeAnswers.ts'
 import { signedIn } from '../test/signedIn.ts'
 import { changeUpdates } from './applicationUpdates.ts'
@@ -140,20 +141,6 @@ const modules = import.meta.glob<string>(
 const SHARED = ['writings askHowItStands', 'writings askToThrowAway']
 const TAKES_A_TOKEN = /^export function (\w+)(?:<.*>)?\(\n? *getToken: GetToken/gm
 
-function stubFetch(answer: (init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, init?: RequestInit) => answer(init))
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-// Never answers, and fails the way fetch does when its request is given up.
-const silence = (init?: RequestInit) =>
-  new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-
 const signal = () => new AbortController().signal
 
 beforeEach(() => {
@@ -188,7 +175,7 @@ describe.each(Object.entries(CLIENTS))('%s', (_name, { ask }) => {
   })
 
   it('says so without asking when there is no session', async () => {
-    const fetchMock = stubFetch(silence)
+    const fetchMock = stubFetch((_url, init) => answerOnlyAbort(init))
 
     expect(await ask(() => Promise.resolve(null), signal())).toBe('signed-out')
     expect(fetchMock).not.toHaveBeenCalled()
@@ -207,8 +194,14 @@ describe.each(Object.entries({ ...CLIENTS, 'health fetchHealth': HEALTH }))(
       expect(await ask(signedIn, signal())).toBe(noAnswer)
     })
 
+    it.skipIf(isChange)('says that the page is too old for a body it cannot read', async () => {
+      stubFetch(() => Promise.resolve(new Response('{"shape": "a newer one"}', { status: 200 })))
+
+      expect(await ask(signedIn, signal())).toBe('page-too-old')
+    })
+
     it('waits for as long as its route may need, and no longer', async () => {
-      stubFetch(silence)
+      stubFetch((_url, init) => answerOnlyAbort(init))
       const ended = vi.fn()
       void ask(signedIn, signal()).then(ended)
 
@@ -220,7 +213,7 @@ describe.each(Object.entries({ ...CLIENTS, 'health fetchHealth': HEALTH }))(
     })
 
     it('ends when its caller gives it up, and cancels what it asked', async () => {
-      const fetchMock = stubFetch(silence)
+      const fetchMock = stubFetch((_url, init) => answerOnlyAbort(init))
       const caller = new AbortController()
       const asked = ask(signedIn, caller.signal)
       await vi.advanceTimersByTimeAsync(0)

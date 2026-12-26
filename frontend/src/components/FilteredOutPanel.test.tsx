@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilteredPosting, FilteredPostings, FilterPreview } from '../api/filters.ts'
 import { announces } from '../test/announcing.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
+import { never } from '../test/requests.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -102,7 +103,7 @@ function laterAnswer(): {
 function service(replies: Record<string, Array<() => Promise<Response>>>) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const reply = replies[`${init?.method ?? 'GET'} ${url}`]?.shift()
-    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+    return (reply ?? never)()
   })
   vi.stubGlobal('fetch', fetchMock)
   return {
@@ -525,6 +526,20 @@ describe('the words', () => {
     expect(within(wordsPart()).getByText('director added')).toBeVisible()
   })
 
+  it('calls nothing unsaved when a read brings the list that the edits already made', async () => {
+    service({ [WORDS]: [() => list('sales'), () => list('sales', 'manager')] })
+    const user = await opened()
+    await add(user, 'manager')
+    expect(asksBeforeLeaving()).toBe(true)
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(within(wordsPart()).queryByText(KEPT_YOURS, { exact: false })).not.toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
   it('changes nothing, and says nothing, when a read on return fails or brings the list it has', async () => {
     const sent = service({
       [WORDS]: [() => list('sales'), down, () => list('sales')],
@@ -572,17 +587,23 @@ describe('the words', () => {
     service({
       [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
       [SAVE]: [down],
+      [CHECK]: [() => preview({ postings: [SALES], total: 1 }, NOTHING)],
     })
     const user = await opened()
     await add(user, 'manager')
     await user.click(save())
     await settle()
     await add(user, 'director')
+    await user.click(check())
+    await settle()
+    expect(screen.getByRole('heading', { name: 'Would be dropped' })).toBeVisible()
 
     showPage('visible')
     await settle()
 
     expect(wordsShown()).toEqual(['sales', 'manager', 'director'])
+    // The check compared with the list stored before.
+    expect(screen.queryByRole('heading', { name: 'Would be dropped' })).not.toBeInTheDocument()
     expect(within(wordsPart()).queryByText(KEPT_YOURS, { exact: false })).not.toBeInTheDocument()
     expect(asksBeforeLeaving()).toBe(true)
   })
@@ -603,6 +624,56 @@ describe('the words', () => {
 
     expect(wordsShown()).toEqual(['sales'])
     expect(asksBeforeLeaving()).toBe(true)
+    expect(within(wordsPart()).queryByText(SAVED)).not.toBeInTheDocument()
+  })
+
+  it('no longer says the words were changed elsewhere once a read brings the save that had no answer', async () => {
+    service({
+      [WORDS]: [
+        () => list('sales'),
+        down,
+        () => list('recruiter'),
+        () => list('sales', 'manager'),
+      ],
+      [SAVE]: [down],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    showPage('visible')
+    await settle()
+    await add(user, 'director')
+    expect(within(wordsPart()).getByText(KEPT_YOURS, { exact: false })).toBeVisible()
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager', 'director'])
+    expect(within(wordsPart()).queryByText(KEPT_YOURS, { exact: false })).not.toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('shows an earlier save that had no answer when a read brings it after a later one was stored', async () => {
+    service({
+      [WORDS]: [() => list('sales'), down, () => list('sales', 'manager')],
+      [SAVE]: [down, () => list('sales', 'manager', 'director')],
+    })
+    const user = await opened()
+    await add(user, 'manager')
+    await user.click(save())
+    await settle()
+    await add(user, 'director')
+    await user.click(save())
+    await settle()
+    expect(within(wordsPart()).getByText(SAVED)).toBeVisible()
+
+    showPage('visible')
+    await settle()
+
+    expect(wordsShown()).toEqual(['sales', 'manager'])
+    expect(within(wordsPart()).queryByText(SAVED)).not.toBeInTheDocument()
+    expect(asksBeforeLeaving()).toBe(false)
   })
 
   it('shows a first list that could not be read once a read on return brings it', async () => {

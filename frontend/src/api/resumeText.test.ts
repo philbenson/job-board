@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import type { UploadRefusalBody } from './resume.ts'
 import {
@@ -46,12 +47,6 @@ function answerText(status: number, text: string): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 afterEach(() => {
@@ -109,6 +104,12 @@ describe('fetchResumeText', () => {
     await expect(fetchResumeText(signedIn)).resolves.toBe('no resume')
   })
 
+  it('has no answer for a 200 with a body that does not parse', async () => {
+    stubFetch(() => Promise.resolve(answerText(200, '{')))
+
+    await expect(fetchResumeText(signedIn)).resolves.toBe('not-sent')
+  })
+
   it.each([
     ['a body that is not an object', '"found"'],
     ['no upload time', JSON.stringify({ ...FOUND, uploaded_at: undefined })],
@@ -118,11 +119,10 @@ describe('fetchResumeText', () => {
     ['text that is not text', JSON.stringify({ ...FOUND, text: 7 })],
     ['no word of whether it was corrected', JSON.stringify({ ...FOUND, corrected: undefined })],
     ['a check time that is not a time', JSON.stringify({ ...FOUND, checked_at: 'yesterday' })],
-    ['a body that does not parse', '{'],
-  ])('has no answer for a 200 with %s', async (_case, body) => {
+  ])('says that the page is too old for a 200 with %s', async (_case, body) => {
     stubFetch(() => Promise.resolve(answerText(200, body)))
 
-    await expect(fetchResumeText(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchResumeText(signedIn)).resolves.toBe('page-too-old')
   })
 })
 

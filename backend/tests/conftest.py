@@ -11,6 +11,7 @@ from encrypted_database import encrypted_database
 from lambda_surroundings import Surroundings, lambda_surroundings
 from only_this_computer import reached_for, refuse_every_other_computer
 from per_run_database import per_run_database, server_url
+from sqlalchemy import Connection, create_engine
 
 from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
 from job_board.providers.named import PROVIDERS
@@ -49,9 +50,13 @@ def no_tracing_custom_headers_or_library_log(monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def database_url() -> Iterator[str]:
-    """The URL of a database that exists for this test run only."""
+    """The URL of an empty database that exists for one test only.
+
+    So a test that takes the migrations up and down finds no table and no row that
+    another left, whatever order they run in.
+    """
     with per_run_database(server_url()) as url:
         yield url
 
@@ -66,11 +71,7 @@ def _migrated_database() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def migrated_database_url() -> Iterator[str]:
-    """A second database for this run, at the migrations' head.
-
-    Its own, so the migration tests can take theirs down to nothing and back
-    without touching rows another test is reading.
-    """
+    """A database for this run, at the migrations' head, that its tests share."""
     yield from _migrated_database()
 
 
@@ -82,6 +83,16 @@ def module_database_url() -> Iterator[str]:
     so may empty the tables between tests without touching another module's.
     """
     yield from _migrated_database()
+
+
+@pytest.fixture
+def connection(migrated_database_url: str) -> Iterator[Connection]:
+    """A connection whose writes are rolled back when the test ends."""
+    engine = create_engine(migrated_database_url)
+    with engine.connect() as connection:
+        yield connection
+        connection.rollback()
+    engine.dispose()
 
 
 @pytest.fixture

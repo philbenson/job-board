@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { failed, request, SIGN_IN_AGAIN, whyNot } from './request.ts'
+import {
+  failed,
+  isFinal,
+  RELOAD,
+  request,
+  SIGN_IN_AGAIN,
+  whyNot,
+} from './request.ts'
+import { never, stubFetch, watched } from '../test/requests.ts'
 
 const TOKEN = 'header.payload.signature'
 const LIMIT_MS = 5_000
 
 const getToken = () => Promise.resolve(TOKEN)
-const never = () => new Promise<never>(() => {})
 const lost = () => Promise.reject(new TypeError('no connection'))
 
-// Stands in for fetch, and is told of each request as it is sent.
-function reply(answer: (init: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, init: RequestInit) => answer(init))
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-const answers = (status: number, body: string | null = '"yes"') => reply(async () => new Response(body, { status }))
+const answers = (status: number, body: string | null = '"yes"') => stubFetch(async () => new Response(body, { status }))
 
 // What a client makes of an answer: the body of a 200, and nothing of any other.
 const read = (status: number, body: unknown) => (status === 200 ? { body } : null)
@@ -95,13 +95,13 @@ describe('request', () => {
   })
 
   it.each<[string, () => void]>([
-    ['had no answer', () => reply(lost)],
+    ['had no answer', () => stubFetch(lost)],
     ['met a fault of the service', () => answers(500)],
     ['had an answer the client can make nothing of', () => answers(400)],
     [
       'lost its answer half way',
       () =>
-        reply(async () => {
+        stubFetch(async () => {
           const body = new ReadableStream({
             start: (stream) => {
               stream.error(new TypeError('gone'))
@@ -115,6 +115,21 @@ describe('request', () => {
     expect(await request(aChange)).toBe('unknown')
     expect(await request({ ...aChange, method: 'POST', onlyReads: true })).toBe('not-sent')
     expect(await request(aRead)).toBe('not-sent')
+  })
+
+  it('says that the page is too old of a read that succeeded with a body its client cannot read', async () => {
+    answers(200, '{"status":"new"}')
+    const newer = { read: () => null }
+
+    expect(await request({ ...aRead, ...newer })).toBe('page-too-old')
+    expect(await request({ ...aChange, ...newer, onlyReads: true })).toBe('page-too-old')
+    expect(await request({ ...aChange, ...newer })).toBe('unknown')
+  })
+
+  it('says of a read answered by a page in the service’s place that it had no answer', async () => {
+    answers(200, '<html>')
+
+    expect(await request({ ...aRead, read: () => null })).toBe('not-sent')
   })
 
   it('says of a change whose token could not be had that it was not sent', async () => {
@@ -144,17 +159,14 @@ describe('request', () => {
     ['its own limit', 7_000, 7_000],
   ])('gives up at %s though fetch never settles, and cancels it', async (_name, limitMs, after) => {
     vi.useFakeTimers()
-    const fetchMock = reply(never)
+    const fetchMock = stubFetch(never)
     const caller = new AbortController()
-    let outcome: unknown
-    void request({ ...aChange, limitMs, signal: caller.signal }).then((settled) => {
-      outcome = settled
-    })
+    const outcome = watched(() => request({ ...aChange, limitMs, signal: caller.signal }))
 
     await vi.advanceTimersByTimeAsync(after - 1)
-    expect(outcome).toBeUndefined()
+    expect(outcome.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
-    expect(outcome).toBe('unknown')
+    expect(outcome.result).toBe('unknown')
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
     expect(caller.signal.aborted).toBe(false)
   })
@@ -167,7 +179,7 @@ describe('request', () => {
   })
 
   it('is aborted as soon as the caller aborts, though fetch never settles, and cancels it', async () => {
-    const fetchMock = reply(never)
+    const fetchMock = stubFetch(never)
     const caller = new AbortController()
     const outcome = request({ ...aChange, signal: caller.signal })
     await vi.waitFor(() => {
@@ -182,7 +194,7 @@ describe('request', () => {
 
   it('is aborted, not answered, when the caller aborted before the answer came', async () => {
     const caller = new AbortController()
-    reply(async () => {
+    stubFetch(async () => {
       caller.abort()
       return new Response('"yes"')
     })
@@ -197,11 +209,24 @@ describe('request', () => {
 })
 
 describe('whyNot', () => {
-  it('says to sign in again, repeats a refusal, and leaves the rest to the panel', () => {
+  it('says to sign in or to reload the page where that is the cure, repeats a refusal, and leaves the rest to the panel', () => {
+    expect(whyNot('page-too-old', 'Could not load.')).toBe(RELOAD)
     expect(whyNot('signed-out', 'Could not save.')).toBe(SIGN_IN_AGAIN)
     expect(whyNot({ refused: 'Too long.' }, 'Could not save.')).toBe('Too long.')
     expect(whyNot('not-sent', 'Could not save.')).toBe('Could not save.')
     expect(whyNot('unknown', 'Could not tell.')).toBe('Could not tell.')
+  })
+})
+
+describe('isFinal', () => {
+  it.each([
+    ['signed-out', true],
+    ['page-too-old', true],
+    ['not-sent', false],
+    ['unknown', false],
+    [{ refused: 'Too long.' }, false],
+  ] as const)('of %o is %s', (failure, expected) => {
+    expect(isFinal(failure)).toBe(expected)
   })
 })
 
@@ -210,6 +235,7 @@ describe('failed', () => {
     ['signed-out', true],
     ['not-sent', true],
     ['unknown', true],
+    ['page-too-old', true],
     [{ refused: 'Too long.' }, true],
     ['saved', false],
     [{ saved: 1 }, false],

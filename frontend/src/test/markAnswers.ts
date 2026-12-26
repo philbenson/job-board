@@ -11,6 +11,10 @@ export const NEWER: Record<MarkKind, string> = {
     'This job has a newer mark than the one shown: you passed on it. Nothing was undone.',
 }
 
+/** The backend's MAX_UPDATES, in its marks/updates.py, and what it says past that, its TOO_MANY. */
+export const MAX_UPDATES = 50
+export const TOO_MANY = `This application has ${MAX_UPDATES} updates, the most it can hold. Remove one to add another.`
+
 /** A lead with every detail a rating can have, with any field replaced. */
 export function leadWith(fields: Partial<Lead> = {}): Lead {
   return {

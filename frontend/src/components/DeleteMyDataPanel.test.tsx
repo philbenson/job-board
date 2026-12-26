@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotDeletedBody } from '../api/myData.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { GOOGLE } from '../test/providerAnswers.ts'
+import { never } from '../test/requests.ts'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 
 const clerk = vi.hoisted(() => ({
@@ -20,7 +21,7 @@ const MAY_BE_DELETED = /may have been deleted or not, and the deletion may still
 function stubService(...replies: (() => Promise<Response>)[]) {
   const fetchMock = vi.fn((_url: string, _init?: RequestInit) => {
     const reply = replies.length > 1 ? replies.shift() : replies[0]
-    return reply === undefined ? new Promise<Response>(() => {}) : reply()
+    return (reply ?? never)()
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

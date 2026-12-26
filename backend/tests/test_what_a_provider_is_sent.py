@@ -29,8 +29,9 @@ from canned_providers import EVERY, Canned
 from canned_server import CannedServer, Reply, canned_server
 from planted_briefs import DRAFT
 from planted_leads import Planted, Reader
-from profile_requests import Someone, run
+from profile_requests import Someone
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from table_rows import run
 from test_interview_routes import (
     Service,
     answer,
@@ -145,7 +146,7 @@ async def interviewed(
     service: Service, who: Someone, provider: Provider, *replies: Reply
 ) -> CannedServer:
     """The requests of an interview whose first question is answered once."""
-    with canned_server(*replies, keeps_open=True) as server:
+    with canned_server(*replies) as server:
         factory = partial(interview_model, provider, base_url=server.url)
         service.app.dependency_overrides[interview_model_factory] = lambda: factory
         assert (await start(service, who)).status_code == 202
@@ -199,7 +200,6 @@ async def test_a_question_about_a_lead(
         with canned_server(
             canned.calling("find_leads", {"company": "Example Co"}),
             canned.said(f"No, [lead {lead}] does not."),
-            keeps_open=True,
         ) as server:
             factory = partial(question_model, provider, base_url=server.url)
             await runs.answer_question(RunServices(sessions, SERVICE_KEY, factory), asked)
@@ -226,7 +226,7 @@ async def test_a_brief_about_a_lead(
         planted.score(Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_brief(session, person, lead)
-        with canned_server(canned.said(json.dumps(DRAFT)), keeps_open=True) as server:
+        with canned_server(canned.said(json.dumps(DRAFT))) as server:
             factory = partial(brief_model, provider, base_url=server.url)
             await write_brief(RunServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 1
@@ -250,7 +250,7 @@ async def test_a_resume_tailored_for_a_lead(
         planted.score(Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_resume(session, person, lead)
-        with canned_server(canned.said("{}"), keeps_open=True) as server:
+        with canned_server(canned.said("{}")) as server:
             factory = partial(tailoring_model, provider, base_url=server.url)
             await write_resume(RunServices(sessions, SERVICE_KEY, factory), asked)
         assert len(server.received) == 1
@@ -259,7 +259,7 @@ async def test_a_resume_tailored_for_a_lead(
 
 
 async def test_the_evaluations_choice_of_an_answer() -> None:
-    with canned_anthropic(message('{"topic": "pay"}'), keeps_open=True) as server:
+    with canned_anthropic(message('{"topic": "pay"}')) as server:
         async with anthropic_chooser(KEY, base_url=server.url) as choose:
             assert await choose("What would you take?", PEOPLE[0].answers) == "pay"
     held_to_the_file("evaluation's chooser", received(server))

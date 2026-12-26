@@ -10,14 +10,9 @@ import {
   undoRefused,
   updateWith,
 } from '../test/markAnswers.ts'
+import { stubFetch } from '../test/requests.ts'
 import type { Update } from './applicationUpdates.ts'
 import { type Mark, markLead, readMarks, undoMark } from './marks.ts'
-
-function reply(answer: () => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function signal(): AbortSignal {
   return new AbortController().signal
@@ -49,7 +44,7 @@ describe('readMarks', () => {
       markWith({ posting_id: 9, kind: 'passed', reason: 'Too junior.' }),
       markWith({ posting_id: 3, still_open: false, updates: [updateWith(), updateWith({ note: 'x' })] }),
     ]
-    const fetchMock = reply(() => marksAnswer(200, { marks, total: 40 }))
+    const fetchMock = stubFetch(() => marksAnswer(200, { marks, total: 40 }))
 
     expect(await readMarks(signedIn, 'passed', 20, signal())).toEqual({ items: marks, total: 40 })
     const [url, init] = fetchMock.mock.calls[0] ?? []
@@ -60,6 +55,14 @@ describe('readMarks', () => {
   it.each<[string, () => Promise<Response>]>([
     ['another status', () => marksAnswer(500, { detail: 'no' })],
     ['a body that is not JSON', text(200, '<html>')],
+    ['no connection', down],
+  ])('has no answer for %s', async (_name, answer) => {
+    stubFetch(answer)
+
+    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('not-sent')
+  })
+
+  it.each<[string, () => Promise<Response>]>([
     ['a body that is null', text(200, 'null')],
     ['a body without marks', text(200, '{"total": 0}')],
     ['a body without a count', text(200, '{"marks": []}')],
@@ -80,18 +83,17 @@ describe('readMarks', () => {
     ['an update on a day no month has', listingUpdate({ happened_on: '2026-02-30' })],
     ['an update without its note', listingUpdate({ note: undefined })],
     ['an update without when it was written', listingUpdate({ written_at: undefined })],
-    ['no connection', down],
-  ])('has no answer for %s', async (_name, answer) => {
-    reply(answer)
+  ])('says that the page is too old for %s', async (_name, answer) => {
+    stubFetch(answer)
 
-    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('not-sent')
+    expect(await readMarks(signedIn, 'applied', 0, signal())).toBe('page-too-old')
   })
 })
 
 describe('markLead', () => {
   it('sends the mark to its posting, and gives the one the service answered', async () => {
     const made = markWith({ posting_id: 12, kind: 'passed', reason: 'Too junior.' })
-    const fetchMock = reply(() => marksAnswer(200, made))
+    const fetchMock = stubFetch(() => marksAnswer(200, made))
     const toMake = { kind: 'passed', reason: 'Too junior.' } as const
 
     expect(await markLead(signedIn, 7, toMake, signal())).toEqual({ mark: made })
@@ -104,14 +106,17 @@ describe('markLead', () => {
 
   it("gives the service's sentence when the job has another mark", async () => {
     const detail = 'You already passed on this job. Undo that first to mark it as applied.'
-    reply(() => marksAnswer(409, { detail, marked: 'passed' }))
+    stubFetch(() => marksAnswer(409, { detail, marked: 'passed' }))
 
-    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({ refused: detail })
+    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({
+      refused: detail,
+      other: 'passed',
+    })
   })
 
   it("gives the service's rule, as a sentence, when it refuses the reason", async () => {
     const msg = 'A reason cannot contain control characters'
-    reply(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'reason'] }] })))
+    stubFetch(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'reason'] }] })))
 
     expect(await markLead(signedIn, 7, { kind: 'passed', reason: 'x' }, signal())).toEqual({
       refused: `${msg}.`,
@@ -120,7 +125,7 @@ describe('markLead', () => {
   })
 
   it('is refused, and says why, on a lead that has gone', async () => {
-    reply(() => marksAnswer(404, { detail: 'no such lead' }))
+    stubFetch(() => marksAnswer(404, { detail: 'no such lead' }))
 
     expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({
       refused: 'That was not saved: this job is no longer among your leads.',
@@ -135,7 +140,7 @@ describe('markLead', () => {
     ['a body that is not JSON', text(200, '<html>')],
     ['no connection', down],
   ])('has no answer for %s', async (_name, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toBe('unknown')
   })
@@ -147,7 +152,7 @@ describe('undoMark', () => {
   const URL_OF_MARK = '/api/marks/7?marked_at=2026-11-07T12%3A00%3A00.123456%2B01%3A00'
 
   it('takes back the mark the person was shown, by when it was made', async () => {
-    const fetchMock = reply(undoneAnswer)
+    const fetchMock = stubFetch(undoneAnswer)
 
     expect(await undoMark(signedIn, MARK, signal())).toBe('undone')
     const [url, init] = fetchMock.mock.calls[0] ?? []
@@ -157,14 +162,14 @@ describe('undoMark', () => {
   })
 
   it('says how many updates the person was told would go, when there are any', async () => {
-    const fetchMock = reply(undoneAnswer)
+    const fetchMock = stubFetch(undoneAnswer)
 
     expect(await undoMark(signedIn, MARK, signal(), 2)).toBe('undone')
     expect(fetchMock.mock.calls[0]?.[0]).toBe(`${URL_OF_MARK}&losing=2`)
   })
 
   it('gives the sentence and the count when more would go than that', async () => {
-    reply(() => undoRefused(3))
+    stubFetch(() => undoRefused(3))
 
     expect(await undoMark(signedIn, MARK, signal(), 2)).toEqual({
       refused: 'This application has 3 updates.',
@@ -173,7 +178,7 @@ describe('undoMark', () => {
   })
 
   it('gives the sentence and the kind when a newer mark is there', async () => {
-    reply(() => newerMark('passed'))
+    stubFetch(() => newerMark('passed'))
 
     expect(await undoMark(signedIn, MARK, signal())).toEqual({
       refused: NEWER.passed,
@@ -182,7 +187,7 @@ describe('undoMark', () => {
   })
 
   it('is undone when the mark had already gone', async () => {
-    reply(() => marksAnswer(404, { detail: 'no such mark' }))
+    stubFetch(() => marksAnswer(404, { detail: 'no such mark' }))
 
     expect(await undoMark(signedIn, MARK, signal())).toBe('undone')
   })
@@ -197,7 +202,7 @@ describe('undoMark', () => {
     ['a refusal that is not JSON', text(409, '<html>')],
     ['no connection', down],
   ])('has no answer for %s', async (_name, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await undoMark(signedIn, MARK, signal())).toBe('unknown')
   })

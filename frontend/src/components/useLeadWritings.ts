@@ -19,7 +19,8 @@ export type AllWritings = {
  * Everything written about the jobs of one list, each kind held apart, so that
  * one of each can be under way for the same job. `onEnded` is called after each
  * of either kind that is written or was not, with why it was not, or null, and
- * `onRefused` after each that the service would not begin.
+ * `onRefused` after each that the service would not begin. `isRead` is whether the
+ * list is being read, for `typing` to know.
  */
 export function useLeadWritings(
   listed: number[],
@@ -27,9 +28,10 @@ export function useLeadWritings(
   onEnded: (failure: FailureCode | null) => void,
   typing?: Typing,
   onRefused?: () => void,
+  isRead?: boolean,
 ): AllWritings {
   const briefs = useBriefs(listed, provider, onEnded, onRefused)
-  const resumes = useResumes(listed, provider, onEnded, typing, onRefused)
+  const resumes = useResumes(listed, provider, onEnded, typing, onRefused, isRead)
   return {
     briefs,
     resumes,

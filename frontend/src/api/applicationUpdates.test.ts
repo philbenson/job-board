@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
-import { marksAnswer, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import { marksAnswer, TOO_MANY, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import { stubFetch } from '../test/requests.ts'
 import {
   changeUpdates,
   type UpdateChange,
@@ -12,12 +13,6 @@ const SAYS: UpdateToWrite = { happened_on: '2026-12-18', stage: 'offer', note: '
 const ADD: UpdateChange = { do: 'add', says: SAYS }
 const CORRECT: UpdateChange = { do: 'correct', id: 3, says: SAYS }
 const REMOVE: UpdateChange = { do: 'remove', id: 3 }
-
-function reply(answer: () => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function text(status: number, body: string): () => Promise<Response> {
   return () => Promise.resolve(new Response(body, { status }))
@@ -39,7 +34,7 @@ describe('changeUpdates', () => {
     ['corrects an update of', CORRECT, 200, 'PUT', '/api/marks/7/updates/3'],
   ])('%s an application, and gives what the service kept', async (_name, change, status, method, at) => {
     const kept = updateWith(SAYS)
-    const fetchMock = reply(() => marksAnswer(status, kept))
+    const fetchMock = stubFetch(() => marksAnswer(status, kept))
 
     expect(await send(change)).toEqual({ update: kept })
     const [url, init] = fetchMock.mock.calls[0] ?? []
@@ -49,7 +44,7 @@ describe('changeUpdates', () => {
   })
 
   it('removes an update', async () => {
-    const fetchMock = reply(undoneAnswer)
+    const fetchMock = stubFetch(undoneAnswer)
 
     expect(await send(REMOVE)).toEqual({ removed: 3 })
     const [url, init] = fetchMock.mock.calls[0] ?? []
@@ -58,13 +53,13 @@ describe('changeUpdates', () => {
   })
 
   it('has removed an update that had already gone', async () => {
-    reply(() => marksAnswer(404, { detail: 'no such update' }))
+    stubFetch(() => marksAnswer(404, { detail: 'no such update' }))
 
     expect(await send(REMOVE)).toEqual({ removed: 3 })
   })
 
   it('has removed nothing from a job that is no longer marked, and says so', async () => {
-    reply(() => marksAnswer(404, { detail: 'no such mark' }))
+    stubFetch(() => marksAnswer(404, { detail: 'no such mark' }))
 
     expect(await send(REMOVE)).toEqual({
       refused: 'This job is no longer marked as one you applied to.',
@@ -75,18 +70,17 @@ describe('changeUpdates', () => {
     ['no such mark', 'This job is no longer marked as one you applied to.'],
     ['no such update', 'This update is no longer there. It was removed somewhere else.'],
   ])('says why nothing was saved on "%s"', async (detail, refused) => {
-    reply(() => marksAnswer(404, { detail }))
+    stubFetch(() => marksAnswer(404, { detail }))
 
     expect(await send(CORRECT)).toEqual({ refused })
   })
 
   it("gives the service's sentence when the application is full, and its rule when a field is refused", async () => {
-    const full = 'This application has 50 updates, the most it can hold.'
-    reply(() => marksAnswer(409, { detail: full }))
-    expect(await send(ADD)).toEqual({ refused: full })
+    stubFetch(() => marksAnswer(409, { detail: TOO_MANY }))
+    expect(await send(ADD)).toEqual({ refused: TOO_MANY })
 
     const msg = 'The day cannot be before January 1, 2000: type the year in full'
-    reply(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'happened_on'] }] })))
+    stubFetch(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'happened_on'] }] })))
     expect(await send(ADD)).toEqual({ refused: `${msg}.` })
   })
 
@@ -96,10 +90,13 @@ describe('changeUpdates', () => {
     ['a route that is not there, removing', REMOVE, () => marksAnswer(404, { detail: 'Not Found' })],
     ['another status', CORRECT, () => marksAnswer(500, { detail: 'no' })],
     ['another status, removing', REMOVE, () => marksAnswer(500, { detail: 'no' })],
+    ['a refusal by a name every object has', CORRECT, text(404, '{"detail": "constructor"}')],
+    ['a refusal by the name of what every object is made from', CORRECT, text(404, '{"detail": "__proto__"}')],
+    ['a refusal by such a name, removing', REMOVE, text(404, '{"detail": "constructor"}')],
     ['a body that is not JSON', ADD, text(201, '<html>')],
     ['no connection', REMOVE, down],
   ])('has no answer for %s', async (_name, change, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await send(change)).toBe('unknown')
   })

@@ -53,18 +53,18 @@ from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.resumes.text_routes import TextRefused
 from job_board.settings import Settings
 
-NO_INTERVIEW = "No interview started"
-ALREADY_STARTED = "Your interview has already started"
-NO_WORKING_KEY = f"The interview needs a working {ANY_NAME} key saved first"
-NO_CHECKED_TEXT = "The interview needs your resume's text checked first"
-RUNNING = "The interview is taking its turn; wait for it to finish"
-CHANGED = "The interview has changed since it was read; reload it and try again"
-NOT_WAITING = "The interview is not waiting on an answer"
+NO_INTERVIEW = "No interview started."
+ALREADY_STARTED = "Your interview has already started."
+NO_WORKING_KEY = f"The interview needs a working {ANY_NAME} key saved first."
+NO_CHECKED_TEXT = "The interview needs your resume's text checked first."
+RUNNING = "The interview is taking its turn; wait for it to finish."
+CHANGED = "The interview has changed since it was read. Try again."
+NOT_WAITING = "The interview is not waiting on an answer."
 PAGE_TOO_OLD = (
     "This page is older than the service, so your answer was not sent. "
     "Copy it, reload the page and send it again"
 )
-NOT_FAILED = "The interview has not failed, so there is nothing to retry"
+NOT_FAILED = "The interview has not failed, so there is nothing to retry."
 
 NO_INTERVIEW_ANSWER: dict[int | str, dict[str, Any]] = {
     404: {"model": Refused, "description": NO_INTERVIEW},

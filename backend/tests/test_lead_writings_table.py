@@ -1,46 +1,22 @@
 """The table of what a model wrote about a person's leads."""
 
-import secrets
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
+from table_rows import new_person, new_posting
 
 from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.writing_kinds import WRITING_KINDS
 
 
 @pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A connection whose writes are rolled back when the test ends."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
-
-
-@pytest.fixture
 def person(connection: Connection) -> int:
-    made: int = connection.execute(
-        text("INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id"),
-        {"user": f"user_{secrets.token_hex(12)}"},
-    ).scalar_one()
-    return made
+    return new_person(connection)
 
 
 @pytest.fixture
 def posting(connection: Connection) -> int:
-    made: int = connection.execute(
-        text(
-            "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-            "first_seen_at, last_seen_at) VALUES ('greenhouse', 'quillfeather', :external_id, "
-            "'Harbour Engineer', 'https://boards.example.com/1', now(), now(), now()) RETURNING id"
-        ),
-        {"external_id": secrets.token_hex(6)},
-    ).scalar_one()
-    return made
+    return new_posting(connection)
 
 
 def ask(connection: Connection, person: int, posting: int, **values: str) -> int:

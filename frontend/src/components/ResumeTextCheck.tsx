@@ -57,8 +57,8 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * gave, so a check is never kept for a file it was not read from. One
  * `role="status"` line and one `role="alert"` line stay mounted from the
  * first render, and only their words change, which is what a screen reader
- * announces. What reading the file gave is said until the text is checked,
- * since it tells the person what an empty box is for. Save is held with
+ * announces. What reading the file gave is said until the text is checked or
+ * a save fails, since it tells the person what an empty box is for. Save is held with
  * aria-disabled and a guarded handler, as the resume panel's buttons are, so
  * focus stays on it; while a save is out the box is held too, so what it shows
  * after the answer is what was saved. A save that had no answer may have been
@@ -195,9 +195,9 @@ export function ResumeTextCheck({
   let statusLine = said
   if (reading !== null) {
     statusLine = LOADING
-  } else if (said === '' && kept?.checkedAt === null && alerted !== REPLACED && alerted !== GONE) {
+  } else if (said === '' && alerted === '' && kept?.checkedAt === null) {
     // A checked text is the person's own, so what reading the file gave says
-    // nothing about it. Nor does it of a text whose file has gone.
+    // nothing about it. While the alert says why a save failed, it speaks alone.
     statusLine = READ_LINES[kept.state ?? 'none']
   }
 

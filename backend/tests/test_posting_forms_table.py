@@ -1,34 +1,9 @@
 """The table of what postings' application forms ask for: at most one row a posting."""
 
-import secrets
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
-
-
-@pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A connection whose writes are rolled back when the test ends."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
-
-
-def add_posting(connection: Connection) -> int:
-    posting: int = connection.execute(
-        text(
-            "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-            "first_seen_at, last_seen_at) VALUES ('greenhouse', 'example', :external, "
-            "'Harbour Engineer', 'https://boards.example.com/1', now(), now(), now()) "
-            "RETURNING id"
-        ),
-        {"external": str(secrets.randbelow(10**12))},
-    ).scalar_one()
-    return posting
+from table_rows import new_posting
 
 
 def add_form(
@@ -49,7 +24,7 @@ def add_form(
 def test_a_form_holds_both_counts_or_neither(
     connection: Connection, written: int | None, long_answers: int | None
 ) -> None:
-    posting = add_posting(connection)
+    posting = new_posting(connection)
     add_form(connection, posting, written, long_answers)
 
     stored = connection.execute(
@@ -71,14 +46,14 @@ def test_a_form_holds_both_counts_or_neither(
 def test_a_form_whose_counts_cannot_be_so_is_refused(
     connection: Connection, written: int | None, long_answers: int | None, refused_by: str
 ) -> None:
-    posting = add_posting(connection)
+    posting = new_posting(connection)
 
     with pytest.raises(IntegrityError, match=refused_by):
         add_form(connection, posting, written, long_answers)
 
 
 def test_a_posting_has_one_form_which_goes_with_it(connection: Connection) -> None:
-    posting = add_posting(connection)
+    posting = new_posting(connection)
     add_form(connection, posting, 1, 0)
 
     with pytest.raises(IntegrityError, match="pk_posting_forms"), connection.begin_nested():

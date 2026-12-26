@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { AnswerRefusalBody, ConflictBody, InterviewBody } from '../api/interview.ts'
+import { answerOnlyAbort } from './requests.ts'
 
 /** The interview as the backend reads it before any start, with these overrides. */
 export function interviewWith(overrides: Partial<InterviewBody> = {}): InterviewBody {
@@ -16,6 +17,9 @@ export function interviewWith(overrides: Partial<InterviewBody> = {}): Interview
   }
 }
 
+/** An interview with a status that this page does not know. */
+export const NEWER_INTERVIEW = { ...interviewWith(), status: 'paused' } as unknown as InterviewBody
+
 /** How one interview route answers, given what was sent. */
 type InterviewReply = (init?: RequestInit) => Promise<Response>
 
@@ -30,15 +34,6 @@ export function interviewAnswer(
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     }),
   )
-}
-
-/** A request that never answers, and fails the way fetch does when aborted. */
-function interviewOnlyAbort(init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
 }
 
 /**
@@ -97,7 +92,7 @@ export function stubInterviewService(
     if (route === null) {
       return others(url, init)
     }
-    return (routes[route] ?? interviewOnlyAbort)(init)
+    return (routes[route] ?? answerOnlyAbort)(init)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

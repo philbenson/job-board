@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UploadRefusalBody } from '../api/resume.ts'
 import type { ResumeTextBody, TextRefusalBody } from '../api/resumeText.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
+import { answerOnlyAbort, type Reply } from '../test/requests.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -80,17 +81,6 @@ function answer(
     }),
   )
 }
-
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
-type Reply = (init?: RequestInit) => Promise<Response>
 
 // The text route answers a read with `reading` and a save with `save`; until a
 // test says, a save never answers.
@@ -272,7 +262,7 @@ describe('ResumeTextCheck', () => {
     expect(puts(fetchMock)).toEqual([])
   })
 
-  it('goes on saying what the box is for after a save that failed', async () => {
+  it('says why a save failed, and beside that no more what the box is for', async () => {
     service(
       () => answer(200, read({ state: 'none_found', text: null })),
       () => answer(503, { detail: 'down' }),
@@ -285,7 +275,7 @@ describe('ResumeTextCheck', () => {
     await user.click(save())
 
     expect(await within(check()).findByText(NOT_SAVED)).toBe(alertLine())
-    expect(status()).toHaveTextContent(NONE_FOUND_LINE)
+    expect(status()).toBeEmptyDOMElement()
   })
 
   it('saves the typed text with the upload time exactly as read, holding Save with focus on it', async () => {
@@ -446,6 +436,7 @@ describe('ResumeTextCheck', () => {
     await user.click(save())
 
     expect(await within(check()).findByText(`${message}.`)).toBe(alertLine())
+    expect(status()).toBeEmptyDOMElement()
     expect(box()).toHaveValue(TEXT)
   })
 

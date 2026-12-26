@@ -47,9 +47,9 @@ def new_key() -> str:
     return f"invented-{secrets.token_urlsafe(48)}"
 
 
-async def rated(canned: Canned, *replies: Reply, key: str | None = None) -> object:
+async def rated(canned: Canned, *replies: Reply) -> object:
     with canned_server(*replies) as server:
-        async with rating_model(canned.provider, key or new_key(), base_url=server.url) as model:
+        async with rating_model(canned.provider, new_key(), base_url=server.url) as model:
             return await rate(canned.provider, model, PROFILE, POSTING)
 
 

@@ -4,16 +4,9 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
-from resume_service import (
-    A_PDF,
-    A_PDF_TEXT,
-    Service,
-    Someone,
-    pdf_headers,
-    run,
-    service_for,
-)
+from resume_service import A_PDF, A_PDF_TEXT, Service, Someone, pdf_headers, service_for
 from settings_for_tests import make_settings
+from table_rows import run
 
 from job_board.app import create_app
 from job_board.logging_setup import LOGGER_NAME

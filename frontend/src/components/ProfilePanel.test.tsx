@@ -14,8 +14,8 @@ import {
   profileWith,
   sentTo,
   stubProfileService,
-  type Reply,
 } from '../test/profileAnswers.ts'
+import type { Reply } from '../test/requests.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.
@@ -765,6 +765,23 @@ describe('ProfilePanel, as the page is left', () => {
     }
   })
 
+  it('does not ask once an amount is typed again without its comma', async () => {
+    const body = { ...profileWith([]), pay: { floor_usd: 120_000, ask_usd: 150_000 } }
+    stubProfileService(() => answer(200, body))
+    const user = userEvent.setup()
+    render(<ProfilePanel />)
+    await loaded()
+    const [floor] = part('Pay').getAllByRole('textbox')
+    expect(floor).toHaveValue('120,000')
+
+    await user.clear(floor as HTMLElement)
+    expect(asksBeforeLeaving()).toBe(true)
+    await user.type(floor as HTMLElement, '120000')
+
+    expect(floor).toHaveValue('120000')
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
   it('does not ask once an item added to a list is removed', async () => {
     stubProfileService(() => answer(200, fullProfile()))
     const user = userEvent.setup()
@@ -1437,12 +1454,13 @@ describe('ProfilePanel, after a save made elsewhere', () => {
       // save, and those on return.
       async function saveLost(...replies: Array<() => Promise<Response>>) {
         let count = 0
+        let save: () => Promise<Response> = LOST
         stubProfileService(
           () => {
             count += 1
             return (replies[Math.min(count, replies.length) - 1] as () => Promise<Response>)()
           },
-          { '/profile/target-titles': LOST },
+          { '/profile/target-titles': () => save() },
         )
         const user = userEvent.setup()
         render(<ProfilePanel />)
@@ -1452,7 +1470,13 @@ describe('ProfilePanel, after a save made elsewhere', () => {
         await vi.waitFor(() => {
           expect(lines('Target titles')[1]).not.toBe(SAVING)
         })
-        return { user, count: () => count }
+        return {
+          user,
+          count: () => count,
+          answerSavesWith: (reply: () => Promise<Response>) => {
+            save = reply
+          },
+        }
       }
 
       const holding = (...titles: string[]) => () => answer(200, profileWith(titles))
@@ -1500,6 +1524,42 @@ describe('ProfilePanel, after a save made elsewhere', () => {
         // The edit is still unsaved, so what somebody else saves next is said.
         await showPage('visible')
         expect(lines('Target titles')).toEqual([KEPT_YOURS, ''])
+      })
+
+      it('no longer says the section was changed elsewhere once a read brings the save', async () => {
+        const { user } = await saveLost(
+          holding('Designer'),
+          down,
+          holding('Analyst'),
+          holding('Designer', 'Writer'),
+        )
+        await showPage('visible')
+        await addTitle(user, 'Editor')
+        expect(lines('Target titles')).toEqual([`Editor added. ${KEPT_YOURS}`, ''])
+
+        await showPage('visible')
+
+        expect(lines('Target titles')).toEqual(['Editor added', ''])
+        expect(shownTitles()).toEqual(['Designer', 'Writer', 'Editor'])
+        expect(asksBeforeLeaving()).toBe(true)
+      })
+
+      it('shows it when a read brings it after a later save was stored', async () => {
+        const { user, answerSavesWith } = await saveLost(
+          holding('Designer'),
+          down,
+          holding('Designer', 'Writer'),
+        )
+        await addTitle(user, 'Editor')
+        answerSavesWith(holding('Designer', 'Writer', 'Editor'))
+        await user.click(part('Target titles').getByRole('button', { name: 'Save target titles' }))
+        expect(await part('Target titles').findByText(SAVED)).toBeInTheDocument()
+
+        await showPage('visible')
+
+        expect(shownTitles()).toEqual(['Designer', 'Writer'])
+        expect(lines('Target titles')).toEqual(['', ''])
+        expect(asksBeforeLeaving()).toBe(false)
       })
 
       it('keeps a list put back by hand when a read brings the save it took back', async () => {

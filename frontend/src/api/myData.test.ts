@@ -1,15 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { deleteMyData, type NotDeletedBody } from './myData.ts'
 
 const NOT_YET =
   'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
-
-function reply(answer: () => Promise<Response>) {
-  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => answer())
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function answers(status: number, body: string | null): () => Promise<Response> {
   return () => Promise.resolve(new Response(body, { status }))
@@ -25,7 +20,7 @@ describe('deleteMyData', () => {
   })
 
   it('asks the service once, as the signed-in person, and says when it is deleted', async () => {
-    const fetchMock = reply(answers(204, null))
+    const fetchMock = stubFetch(answers(204, null))
 
     expect(await deleting()).toBe('deleted')
 
@@ -40,7 +35,7 @@ describe('deleteMyData', () => {
 
   it("gives the service's own sentence when it says why nothing is deleted yet", async () => {
     const body = { detail: NOT_YET } satisfies NotDeletedBody
-    reply(answers(503, JSON.stringify(body)))
+    stubFetch(answers(503, JSON.stringify(body)))
 
     expect(await deleting()).toEqual({ notDeleted: NOT_YET })
   })
@@ -52,7 +47,7 @@ describe('deleteMyData', () => {
     ['a 503 with no sentence', answers(503, '{"detail":[]}')],
     ['a lost connection', () => Promise.reject(new TypeError('no connection'))],
   ])('has no answer for %s, since the data may be deleted or not', async (_name, answer) => {
-    reply(answer)
+    stubFetch(answer)
 
     expect(await deleting()).toBe('unknown')
   })

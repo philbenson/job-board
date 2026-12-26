@@ -177,7 +177,7 @@ describe('the tailored resumes in the list of leads', () => {
       const { readAgain } = await leave([TIDE, HARBOUR])
       const SAID = `What you typed for ${OF_TIDE} is kept, above the leads.`
 
-      expect(statusLine()).toHaveTextContent(SAID)
+      expect(statusLine().textContent).toBe(`Saved. ${SAID}`)
       await readAgain()
       expect(statusLine()).toHaveTextContent(SAID)
       await press(`I applied to ${OF_HARBOUR}`)

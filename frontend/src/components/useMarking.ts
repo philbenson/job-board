@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useRef, useState } from 'react'
-import { failed, type Outcome, type Refused, SIGN_IN_AGAIN } from '../api/request.ts'
+import { failed, isFinal, type Outcome, type Refused, whyNot } from '../api/request.ts'
 import { readStanding, type Standing } from '../api/standing.ts'
 
 type Send<T> = (signal: AbortSignal) => Promise<T | 'aborted'>
@@ -18,7 +18,8 @@ export type Looked = { stands: Standing | 'unsent' | 'unknown' }
  * was running, or the panel has gone. `askOrLook` is the same for a change of
  * the mark or the star on one lead, but that a change with no answer, which may
  * have been made all the same, is followed by one read of how that lead stands,
- * before anything else can be sent.
+ * before anything else can be sent. A `send` that has read that itself resolves
+ * to it.
  */
 export function useMarking() {
   const { getToken } = useAuth()
@@ -50,12 +51,12 @@ export function useMarking() {
 
   function askOrLook<T>(
     postingId: number,
-    send: (signal: AbortSignal) => Promise<Outcome<T>>,
+    send: (signal: AbortSignal) => Promise<Outcome<T> | Looked>,
   ): Promise<T | Refused | Looked | null> {
     return ask<T | Refused | Looked>(async (signal) => {
       const outcome = await send(signal)
-      if (outcome === 'signed-out') {
-        return { refused: SIGN_IN_AGAIN }
+      if (isFinal(outcome)) {
+        return { refused: whyNot(outcome, '') }
       }
       if (outcome === 'not-sent') {
         return { stands: 'unsent' }
@@ -66,6 +67,9 @@ export function useMarking() {
       const standing = await readStanding(getToken, postingId, signal)
       if (standing === 'aborted') {
         return standing
+      }
+      if (isFinal(standing)) {
+        return { refused: whyNot(standing, '') }
       }
       return { stands: failed(standing) ? 'unknown' : standing }
     })

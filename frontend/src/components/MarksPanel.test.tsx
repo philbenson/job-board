@@ -343,9 +343,9 @@ describe('MarksPanel', () => {
   })
 
   it.each([
-    ['the same kind', 'applied', 0],
-    ['the other kind', 'passed', 1],
-  ] as const)('takes nothing back when the job has a newer mark of %s, and says so', async (_, newer, told) => {
+    ['the same kind', 'applied', 0, ['Job 1']],
+    ['the other kind', 'passed', 1, []],
+  ] as const)('takes nothing back when the job has a newer mark of %s, and says so', async (_, newer, told, left) => {
     const user = userEvent.setup()
     const onUndone = vi.fn()
     const onOtherKind = vi.fn()
@@ -363,19 +363,33 @@ describe('MarksPanel', () => {
       `Job 1, Ottermere Example, Remote: ${NEWER[newer]}`,
     )
     // The list there is now.
-    expect(screen.getByText('Your reason: New.')).toBeInTheDocument()
+    expect(titles()).toEqual(left)
+    expect(screen.queryAllByText('Your reason: New.')).toHaveLength(left.length)
     expect(onUndone).toHaveBeenCalledTimes(1)
     expect(onOtherKind).toHaveBeenCalledTimes(told)
+  })
+
+  it('takes a newer mark back once the list shows it', async () => {
+    const user = userEvent.setup()
+    const api = service(numbered(1))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 1 of 1.')
+    api.remove(1)
+    api.add({ ...job(1), marked_at: '2026-12-20T12:00:00Z', reason: 'New.' })
+    await user.click(undoOf('Job 1'))
+    expect(await screen.findByText('Your reason: New.')).toBeInTheDocument()
 
     await user.click(undoOf('Job 1'))
     await settle()
+
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
+    expect(titles()).toEqual([])
   })
 
   it.each([
-    ['applied', 'Look among the jobs you applied to.', 0],
-    ['passed', 'Look among the jobs you passed on.', 1],
-  ] as const)('says where to look when the newer mark, of the kind %s, cannot be read, and has that list read again', async (newer, look, told) => {
+    ['applied', 'Look among the jobs you applied to.', 0, ['Job 1']],
+    ['passed', 'Look among the jobs you passed on.', 1, []],
+  ] as const)('says where to look when the newer mark, of the kind %s, cannot be read, and has that list read again', async (newer, look, told, left) => {
     const user = userEvent.setup()
     const onUndone = vi.fn()
     const onOtherKind = vi.fn()
@@ -392,7 +406,8 @@ describe('MarksPanel', () => {
     expect(screen.getByRole('status').textContent).toBe(
       `Job 1, Ottermere Example, Remote: ${NEWER[newer]} ${look}`,
     )
-    expect(screen.getByText('Your reason: New.')).toBeInTheDocument()
+    expect(titles()).toEqual(left)
+    expect(screen.queryAllByText('Your reason: New.')).toHaveLength(left.length)
     expect(onUndone).toHaveBeenCalledTimes(1)
     expect(onOtherKind).toHaveBeenCalledTimes(told)
   })
@@ -638,7 +653,7 @@ describe('MarksPanel', () => {
 
   it('says it could not load, and loads on Retry, with focus on the heading', async () => {
     const user = userEvent.setup()
-    const api = service(numbered(1))
+    const api = service([{ ...job(1), kind: 'passed' }])
     api.fail()
     render(<MarksPanel kind="passed" />)
     expect(await screen.findByText('Could not load the jobs you passed on.')).toBeInTheDocument()

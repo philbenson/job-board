@@ -6,13 +6,14 @@ import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
 import { asksBeforeLeaving } from '../test/leaving.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, OPENAI } from '../test/providerAnswers.ts'
+import { never, type Reply } from '../test/requests.ts'
 import {
   resumeAnswer,
   resumeOfJobWith,
   stubResumeService,
   writtenResumeWith,
 } from '../test/resumeAnswers.ts'
-import { type Reply, type Stands, never, thrownAway } from '../test/writingService.ts'
+import { type Stands, thrownAway } from '../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 
@@ -523,6 +524,23 @@ describe('a tailored resume, below its lead', () => {
     expect(sent).toHaveLength(3)
   })
 
+  it('does not call the text shown saved again when that save never arrived either', async () => {
+    const shown = stands({ edited: THEIRS, edits: 1 })
+    stubResumeService({ read: [shown, lost, shown], save: [lost, lost] })
+    mount()
+    await show()
+    await changeText()
+    type('Another text')
+    await press(/^Save/)
+    type(THEIRS)
+
+    await press(/^Save/)
+
+    expect(statusLine()).toBeEmptyDOMElement()
+    expect(job()).toHaveTextContent('Could not save that. Try again.')
+    expect(box()).toHaveValue(THEIRS)
+  })
+
   it('asks before what they typed is lost, and not when they typed nothing', async () => {
     const { asked } = stubResumeService({ read: [stands()] })
     mount()
@@ -661,6 +679,47 @@ describe('a tailored resume, below its lead', () => {
     expect(box()).toHaveValue(`${THEIRS} And more.`)
   })
 
+  it('keeps what they typed for them to copy when the service has no such lead any more', async () => {
+    const gone: Reply = () => resumeAnswer(404, { detail: 'no such lead' })
+    stubResumeService({ read: [stands(), lost, gone] })
+    function Lists({ applied }: { applied: boolean }) {
+      const typing = useTyping()
+      const leads = useResumes(applied ? [] : [7], null, () => {}, typing)
+      const marked = useResumes(applied ? [7] : [], null, () => {}, typing)
+      return (
+        <LeadResume
+          key={String(applied)}
+          lead={HARBOUR}
+          listed
+          under="h3"
+          resumes={applied ? marked : leads}
+        />
+      )
+    }
+    const { rerender } = render(<Lists applied={false} />)
+    await show()
+    await changeText()
+    type(THEIRS)
+    rerender(<Lists applied />)
+
+    await show()
+    expect(screen.getByText('Could not load this. Close it and open it again to try.')).toBeVisible()
+    noBox()
+    await press(/^Close the tailored resume/)
+    await show()
+
+    expect(box()).toHaveValue(THEIRS)
+    expect(screen.getByText('This job is no longer among those rated for you.')).toBeVisible()
+    expect(
+      screen.getByText('There is no tailored resume to save this to any more. Copy what you want to keep.'),
+    ).toBeVisible()
+    expect(button(/^Save/)).toHaveAttribute('aria-disabled', 'true')
+    await press(/^Stop without saving/)
+    await press(/^Lose what I typed/)
+    noBox()
+    expect(ownHeading()).toHaveFocus()
+  })
+
   it('holds the box while another is written, which then is not the one they began from', async () => {
     stubResumeService({
       read: [stands(), stands({}, { running: true, last_asked: 22 }), stands({ id: 22 })],
@@ -770,6 +829,25 @@ describe('a tailored resume, below its lead', () => {
     expect(beside).toHaveTextContent('Could not save that. Try again.')
     expect(button(/^Go back to it/)).toHaveFocus()
     expect(sent).toHaveLength(1)
+  })
+
+  it.each([
+    ['another one stands', stands({ id: 22 }), () => button(/^Change the text/)],
+    ['none does', none, () => ownHeading()],
+  ])('takes the question away with their own text when it is refused as %s, and focus is not lost', async (_what, now, place) => {
+    stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 1 }), now],
+      save: [refused(NOT_AS_SHOWN)],
+    })
+    mount()
+    await show()
+    await press(/^Go back to what was written/)
+
+    await press(/^Go back to it/)
+
+    expect(screen.queryByRole('button', { name: /^Go back/ })).not.toBeInTheDocument()
+    expect(job()).toHaveTextContent(NOT_AS_SHOWN)
+    expect(place()).toHaveFocus()
   })
 
   it('does not say that it went back when the answer was lost and another one stands', async () => {

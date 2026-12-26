@@ -8,9 +8,9 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 from planted_leads import Planted, Reader
 from planted_questions import save_key
-from profile_requests import run
 from pydantic import Field
 from scripted_model import Hold, ScriptedModel
+from table_rows import run
 
 from job_board.writing_kinds import WritingKind
 

@@ -8,10 +8,10 @@ import {
   answer,
   fullProfile,
   profileWith,
-  type Reply,
   sentTo,
   stubProfileService,
 } from '../test/profileAnswers.ts'
+import type { Reply } from '../test/requests.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.
