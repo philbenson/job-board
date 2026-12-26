@@ -26,7 +26,6 @@ the exact text ``true``, and the refusal takes more, so no spelling slips past.
 
 import logging
 import os
-from collections.abc import Mapping
 
 from job_board.providers.named import PROVIDERS
 
@@ -56,18 +55,18 @@ class RefusedEnvironment(RuntimeError):
         self.names = names
 
 
-def tracing_turned_on(environment: Mapping[str, str] = os.environ) -> str | None:
+def tracing_turned_on() -> str | None:
     """The first variable that turns tracing on, or None when none does."""
     for name in TRACING_VARIABLES:
-        if environment.get(name, "").strip().lower() in _TRUE:
+        if os.environ.get(name, "").strip().lower() in _TRUE:
             return name
     return None
 
 
-def refused_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
+def refused_settings() -> list[str]:
     """Log each setting refused here, by name, and give their names; empty when none is."""
     refused = []
-    variable = tracing_turned_on(environment)
+    variable = tracing_turned_on()
     if variable is not None:
         log.error(
             "refusing to start: %s turns on LangSmith tracing, which would send each person's "
@@ -76,7 +75,7 @@ def refused_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
             variable,
         )
         refused.append(variable)
-    if environment.get(GATEWAY_VARIABLE, "").lower() not in _NO_GATEWAY:
+    if os.environ.get(GATEWAY_VARIABLE, "").lower() not in _NO_GATEWAY:
         log.error(
             "refusing to start: %s could send each person's own key, with their resume, profile "
             "and answers, to LangSmith's gateway or another address; unset it or set it to false",
@@ -85,7 +84,7 @@ def refused_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
         refused.append(GATEWAY_VARIABLE)
     for provider in PROVIDERS.values():
         for setting in provider.refused_settings:
-            value = environment.get(setting.name)
+            value = os.environ.get(setting.name)
             if value or (value is not None and setting.refused_when_empty):
                 log.error("refusing to start: %s %s", setting.name, setting.why)
                 refused.append(setting.name)

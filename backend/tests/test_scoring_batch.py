@@ -868,7 +868,7 @@ def end_the_locks_session(database_url: str, person: int) -> None:
 
 
 async def test_stops_a_batch_whose_lock_was_lost_and_goes_on_to_the_next_person(
-    engine: AsyncEngine, module_database_url: str, caplog: pytest.LogCaptureFixture
+    engine: AsyncEngine, module_database_url: str
 ) -> None:
     first, second = await add_person(engine), await add_person(engine)
     for _ in range(2):
