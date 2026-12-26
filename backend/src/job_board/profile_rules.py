@@ -11,6 +11,7 @@ message is the rule alone, naming the kind of thing it is about, so the person
 reads it as given and the answer quotes nothing sent.
 """
 
+import io
 import re
 import unicodedata
 from collections.abc import Callable, Hashable
@@ -98,15 +99,17 @@ def composed(text: str) -> str:
     """
     # Composing puts the marks of a run in order, in a time that grows with the square of the
     # run, so the bound comes first. It counts the marks as composing takes them apart, since
-    # one character can be two marks, or a letter with its marks.
-    kept: list[str] = []
+    # one character can be two marks, or a letter with its marks. A list would hold
+    # some seventy bytes for each part that is not ASCII, and this holds a few.
+    kept = io.StringIO()
+    keep = kept.write
     in_a_row = 0
     for character in text:
         for part in unicodedata.normalize("NFD", character):
             in_a_row = in_a_row + 1 if unicodedata.combining(part) else 0
             if in_a_row <= MOST_MARKS_IN_A_ROW:
-                kept.append(part)
-    return unicodedata.normalize("NFC", "".join(kept))
+                keep(part)
+    return unicodedata.normalize("NFC", kept.getvalue())
 
 
 def _kind(words: str) -> str:
