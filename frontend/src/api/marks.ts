@@ -2,7 +2,7 @@ import { isUpdate } from './applicationUpdates.ts'
 import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
 import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
 import { isLead, LIST_LIMIT_MS } from './leads.ts'
-import { refusalIn } from './refusals.ts'
+import { forForm, refusalIn, type RefusedForm } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
@@ -91,7 +91,7 @@ export function markLead(
   postingId: number,
   toMake: MarkToMake,
   signal: AbortSignal,
-): Promise<Outcome<{ mark: Mark } | Refused>> {
+): Promise<Outcome<{ mark: Mark } | RefusedForm>> {
   return request({
     getToken,
     path: `/marks/${postingId}`,
@@ -104,7 +104,7 @@ export function markLead(
       }
       return isNoSuchLead(status, body)
         ? { refused: NO_LONGER_A_LEAD }
-        : refusalIn(status, body)
+        : forForm(status, refusalIn(status, body))
     },
   })
 }

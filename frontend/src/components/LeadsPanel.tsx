@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FailureCode } from '../api/interview.ts'
 import {
@@ -16,11 +16,20 @@ import { LeadFilter } from './LeadFilter.tsx'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { searchedFor } from './leadSearchText.ts'
 import { LeadWritings } from './LeadWritings.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
 import { useLeadWritings } from './useLeadWritings.ts'
-import { type Page, type PageRefs, usePages } from './usePages.ts'
+import {
+  countText,
+  type Page,
+  type PageRefs,
+  type Reading,
+  shownMore,
+  usePages,
+} from './usePages.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
@@ -28,11 +37,13 @@ const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NOT_SEARCHED = 'Could not search your leads. Try again.'
+const NO_MORE = 'Could not load more. Try again.'
 const SAVING = 'Saving…'
 const MARKED = 'Saved'
 const UNDONE = 'Undone'
 const STARRED = 'Starred'
 const STARRED_TO_MOVE = 'Starred. It moves up when the list next loads.'
+const STARRED_MAY_MOVE = 'Starred. It may move up when the list next loads.'
 const UNSTARRED = 'Star removed'
 
 // What is known and no more: a date of the last change, which may be one that no
@@ -72,7 +83,15 @@ const IS_SHOWN: Record<Wanted, (lead: ListedLead) => boolean> = {
 
 // A change that was not made, as far as is known. `job` names the lead, which
 // may have left the list by the time `gone` is said of it, in place of `text`.
-type Problem = { postingId: number; job: string; wanted: Wanted; text: string; gone: string }
+// `unfit` is whether what was typed with it is why.
+type Problem = {
+  postingId: number
+  job: string
+  wanted: Wanted
+  text: string
+  gone: string
+  unfit: boolean
+}
 
 /** Whether a list that loaded after the change shows that it was made after all. */
 function wasMade({ postingId, wanted }: Problem, leads: ListedLead[]): boolean {
@@ -167,23 +186,30 @@ export function LeadsPanel({
   // Whether each lead starred or unstarred since the list was read now has one.
   const [stars, setStars] = useState(NO_STARS)
   const [status, setStatus] = useState('')
-  // How many the last search found, until another list takes its place or the
-  // person asks for anything else: kept longer, it would be read out again as
-  // the answer to that.
-  const [found, setFound] = useState<number | null>(null)
+  // What the last search found, or how many are shown since the last press of
+  // Show more, until another list takes its place or the person asks for anything
+  // else: kept longer, it would be read out again as the answer to that.
+  const [loaded, setLoaded] = useState('')
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
   // The last list that loaded, and the one before the change that runs, for it
   // to tell whether one loaded meanwhile.
   const latest = useRef<ListedLead[]>([])
   const beforeChange = useRef<ListedLead[]>([])
-  const listShown = useCallback(({ items, total }: Page<ListedLead>, searched: boolean): void => {
+  const listShown = useCallback((list: Page<ListedLead>, asked: Reading, onMore: boolean): void => {
+    const { items, total } = list
     latest.current = items
     setMarks(NO_MARKS)
     setStars(NO_STARS)
-    // The list that loaded has moved it; the other words stay true.
-    setStatus((before) => (before === STARRED_TO_MOVE ? '' : before))
-    setFound(searched ? total : null)
+    // The list that loaded has moved it, and shows the star; the other words stay true.
+    setStatus((before) =>
+      [STARRED, STARRED_TO_MOVE, STARRED_MAY_MOVE].includes(before) ? '' : before,
+    )
+    if (asked === 'search') {
+      setLoaded(total === 1 ? '1 lead found' : `${grouped(total)} leads found`)
+    } else {
+      setLoaded(asked === 'more' ? shownMore(list, onMore) : '')
+    }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
   const { shown, reading, failure, retry, more, search, changed } = usePages(
@@ -202,11 +228,10 @@ export function LeadsPanel({
     typing,
     onWritingRefused,
   )
-  const headingId = useId()
 
   function forgetSaid(): void {
     setStatus('')
-    setFound(null)
+    setLoaded('')
     writings.forget()
   }
 
@@ -245,16 +270,27 @@ export function LeadsPanel({
   function startChange(): void {
     if (!changing.held) {
       setStatus(SAVING)
-      setFound(null)
+      setLoaded('')
       setProblem(null)
       writings.forget()
       beforeChange.current = latest.current
     }
   }
 
-  function notChanged(lead: ListedLead, wanted: Wanted, text: string, gone = text): void {
-    const { posting_id: postingId } = lead
-    const said = { postingId, job: spokenPosting(lead), wanted, text, gone }
+  function notChanged(
+    lead: ListedLead,
+    wanted: Wanted,
+    text: string,
+    { gone = text, unfit = false }: { gone?: string; unfit?: boolean } = {},
+  ): void {
+    const said = {
+      postingId: lead.posting_id,
+      job: spokenPosting(lead),
+      wanted,
+      text,
+      gone,
+      unfit,
+    }
     const loadedMeanwhile = latest.current !== beforeChange.current
     setStatus('')
     setProblem(loadedMeanwhile && wasMade(said, latest.current) ? null : said)
@@ -263,7 +299,7 @@ export function LeadsPanel({
   // It may have been made though its answer was lost, or be made yet, and then
   // the list is another, which its total need not tell.
   function notKnownMade(lead: ListedLead, wanted: Wanted, { notMade, gone }: NotMade): void {
-    notChanged(lead, wanted, notMade, gone)
+    notChanged(lead, wanted, notMade, { gone })
     changed()
     if (wanted === 'marked' || wanted === 'unmarked') {
       onMarked()
@@ -288,7 +324,7 @@ export function LeadsPanel({
       return 'otherwise'
     }
     if ('refused' in made) {
-      notChanged(lead, 'marked', made.refused)
+      notChanged(lead, 'marked', made.refused, { unfit: 'unfit' in made })
       changed()
       onMarked()
       return 'unmarked'
@@ -323,14 +359,28 @@ export function LeadsPanel({
     return undone === 'undone'
   }
 
+  // The starred leads come first, so one passes those above it that have no star.
+  // Among themselves they keep the order asked for, which only the service can tell.
+  function starredText(id: number): string {
+    if (latest.current !== beforeChange.current) {
+      return STARRED
+    }
+    const items = shown?.items ?? []
+    const above = items.slice(0, items.findIndex((lead) => lead.posting_id === id))
+    if (above.length === 0) {
+      return STARRED
+    }
+    const passesOne = above.some((lead) => !(stars.get(lead.posting_id) ?? lead.starred))
+    return passesOne ? STARRED_TO_MOVE : STARRED_MAY_MOVE
+  }
+
   async function star(lead: ListedLead, starred: boolean): Promise<void> {
     const id = lead.posting_id
     const wanted = starred ? 'starred' : 'unstarred'
     startChange()
     const saved = await changing.star(id, starred)
     if (saved === 'saved') {
-      const given = latest.current === beforeChange.current ? STARRED_TO_MOVE : STARRED
-      setStatus(starred ? given : UNSTARRED)
+      setStatus(starred ? starredText(id) : UNSTARRED)
       setStars((before) => new Map(before).set(id, starred))
       changed()
     } else if (saved !== null && 'refused' in saved) {
@@ -346,24 +396,19 @@ export function LeadsPanel({
     readProblem = whyNot(failure.why, shown === null ? NOT_LOADED : NOT_REFRESHED)
   } else if (failure?.of === 'search') {
     readProblem = whyNot(failure.why, NOT_SEARCHED)
+  } else if (failure?.of === 'more') {
+    readProblem = whyNot(failure.why, NO_MORE)
   }
   const problemOnList =
     shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
   const problemElsewhere =
     problem === null || problemOnList ? '' : `${problem.job}: ${problem.gone}`
-  let said = status
-  if (reading !== null) {
-    said = LOADING
-  } else if (status === '' && found !== null) {
-    said = found === 1 ? '1 lead found' : `${grouped(found)} leads found`
-  }
+  const said = reading === null ? status || loaded : LOADING
   const lookedFor = shown === null ? '' : searchedFor(shown.query)
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        Your leads
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.leads.id}>
+      <PartHeading part={PAGE_PARTS.leads} ref={heading} />
       <p role="status">{joined(said, reading === null && writings.said)}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
       {(failure?.of === 'list' || reading === 'retry') && (
@@ -400,6 +445,7 @@ export function LeadsPanel({
                   starred={stars.get(lead.posting_id) ?? lead.starred}
                   held={changing.held}
                   problem={problem?.postingId === lead.posting_id ? problem.text : ''}
+                  unfit={problem?.unfit ?? false}
                   onMark={(toMake) => mark(lead, toMake)}
                   onUndo={(made) => undo(lead, made)}
                   onStar={(starred) => {
@@ -423,11 +469,10 @@ export function LeadsPanel({
             )}
           </LeadList>
           <p ref={countLine} tabIndex={-1}>
-            Showing {grouped(shown.items.length)} of {grouped(shown.total)}.
+            {countText(shown)}.
           </p>
-          {failure?.of === 'more' && (
-            <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
-          )}
+          {/* Said on the alert line too, which is far above for whoever sees the page. */}
+          {failure?.of === 'more' && <p>{readProblem}</p>}
           {shown.items.length < shown.total && (
             <button
               ref={moreButton}
@@ -513,7 +558,7 @@ function LeadList({
  */
 function LeadForm({ quick }: { quick: boolean | null }) {
   if (quick === null) {
-    return <p>Form unknown</p>
+    return <p>It is not known how long the application form is.</p>
   }
   return (
     quick && (

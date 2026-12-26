@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../api/marks.ts'
@@ -34,6 +34,10 @@ function undoOf(title: string): HTMLElement {
   return screen.getByRole('button', {
     name: `Undo the mark on ${title}, Ottermere Example, Remote`,
   })
+}
+
+function titleOf(title: string): HTMLElement {
+  return screen.getByRole('heading', { level: 3, name: title })
 }
 
 beforeEach(() => {
@@ -109,7 +113,7 @@ describe('MarksPanel', () => {
     expect(await screen.findByRole('link', { name: 'Jobicy' })).toBeInTheDocument()
   })
 
-  it('takes a mark back, says so, tells the page, and puts focus on the next job', async () => {
+  it('takes a mark back, says so, tells the page, and puts focus on the title of the next job', async () => {
     const user = userEvent.setup()
     const onUndone = vi.fn()
     const { asked } = service(numbered(2))
@@ -123,8 +127,27 @@ describe('MarksPanel', () => {
     expect(titles()).toEqual(['Job 2'])
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
     expect(screen.getByText('Showing 1 of 1.')).toBeInTheDocument()
-    expect(undoOf('Job 2')).toHaveFocus()
+    expect(titleOf('Job 2')).toHaveFocus()
     expect(onUndone).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['pressed twice', '{Enter}', '{Enter}'],
+    ['held down', '{Enter>}', '{Enter>6/}'],
+  ])('takes back one mark and no other when Enter is %s on Undo', async (_how, first, then) => {
+    const user = userEvent.setup()
+    const { asked } = service(numbered(2))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 2.')
+    undoOf('Job 1').focus()
+
+    await user.keyboard(first)
+    await settle()
+    await user.keyboard(then)
+    await settle()
+
+    expect(asked.filter((request) => request.startsWith('DELETE'))).toEqual(['DELETE /1'])
+    expect(titles()).toEqual(['Job 2'])
   })
 
   it('puts focus on the job before when the last is undone, then on the heading when none is left', async () => {
@@ -135,7 +158,7 @@ describe('MarksPanel', () => {
 
     await user.click(undoOf('Job 2'))
     await settle()
-    expect(undoOf('Job 1')).toHaveFocus()
+    expect(titleOf('Job 1')).toHaveFocus()
 
     await user.click(undoOf('Job 1'))
     await settle()
@@ -236,7 +259,7 @@ describe('MarksPanel', () => {
 
     expect(titles()).toEqual(['Job 2'])
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
-    expect(undoOf('Job 2')).toHaveFocus()
+    expect(titleOf('Job 2')).toHaveFocus()
     expect(onUndone).toHaveBeenCalledTimes(1)
   })
 
@@ -452,16 +475,37 @@ describe('MarksPanel', () => {
     await settle()
     expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3', 'Job 4'])
     expect(more()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 5$/)
 
     await user.click(more())
     await settle()
     expect(titles()).toHaveLength(5)
     expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    // Focus on the count reads it out, so the status line need not.
     expect(screen.getByText('Showing 5 of 5.')).toHaveFocus()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
   })
 
-  it('shows a job once when one joined the list and another left it between two pages', async () => {
+  it('says how many it shows once all are, to a person who has left the button since', async () => {
+    const user = userEvent.setup()
+    service(numbered(4))
+    render(<MarksPanel kind="applied" />)
+    await screen.findByText('Showing 2 of 4.')
+
+    // Safari gives no focus to a button that is pressed.
+    fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
+    await settle()
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 4$/)
+    expect(document.body).toHaveFocus()
+
+    await user.click(undoOf('Job 1'))
+    await settle()
+    expect(screen.getByRole('status')).not.toHaveTextContent('Showing')
+  })
+
+  it('misses none, and shows each once, when one joined the list and another left it between two pages', async () => {
     const user = userEvent.setup()
     const api = service(numbered(4))
     render(<MarksPanel kind="applied" />)
@@ -472,8 +516,8 @@ describe('MarksPanel', () => {
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
 
-    expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3'])
-    expect(screen.getByText('Showing 3 of 4.')).toBeInTheDocument()
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByText('Showing 4 of 4.')).toBeInTheDocument()
   })
 
   it.each([
@@ -491,7 +535,6 @@ describe('MarksPanel', () => {
 
     expect(titles()).toEqual(jobs)
     expect(screen.getByText(count)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it.each([
@@ -531,7 +574,7 @@ describe('MarksPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(titles()).toEqual(['Job 1', 'Job 2'])
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
@@ -563,8 +606,9 @@ describe('MarksPanel', () => {
     api.add(markWith({ lead: leadWith({ posting_id: 9, title: 'Job 9' }) }))
 
     rerender(<MarksPanel kind="applied" changes={1} />)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 4 of 5')
     await settle()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
 
     api.add(markWith({ lead: leadWith({ posting_id: 10, title: 'Job 10' }) }))
@@ -582,7 +626,7 @@ describe('MarksPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(titles()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
 

@@ -1,6 +1,6 @@
 import { type Check, fieldsOf, isDate, isFit, isScore, isText, orNull } from './checks.ts'
-import { refusedFor } from './refusals.ts'
-import { type GetToken, type Outcome, type Refused, request } from './request.ts'
+import { forForm, refusedFor, type RefusedForm } from './refusals.ts'
+import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
 
 type LinksRoute = paths['/links']
@@ -86,8 +86,8 @@ export function addLink(
   getToken: GetToken,
   address: string,
   signal: AbortSignal,
-): Promise<Outcome<{ link: Link; added: boolean } | Refused>> {
-  return request<{ link: Link; added: boolean } | Refused>({
+): Promise<Outcome<{ link: Link; added: boolean } | RefusedForm>> {
+  return request<{ link: Link; added: boolean } | RefusedForm>({
     getToken,
     path: '/links',
     method: 'POST',
@@ -97,7 +97,7 @@ export function addLink(
       if (status === 200 || status === 201) {
         return isLink(body) ? { link: body, added: status === 201 } : null
       }
-      return REFUSAL_STATUSES.has(status) ? refusedFor(body) : null
+      return forForm(status, REFUSAL_STATUSES.has(status) ? refusedFor(body) : null)
     },
   })
 }

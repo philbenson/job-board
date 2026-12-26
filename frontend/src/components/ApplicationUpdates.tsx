@@ -78,7 +78,7 @@ export function ApplicationUpdates({
   return (
     <details ref={area}>
       <summary ref={summary}>
-        {updates.length === 0 ? 'No updates yet' : updateCount(updates.length)}{' '}
+        {updates.length === 0 ? 'No updates yet: add one' : updateCount(updates.length)}{' '}
         <span className="visually-hidden">on {job}</span>
       </summary>
       {listed.length > 0 && (

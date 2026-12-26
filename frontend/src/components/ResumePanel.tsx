@@ -9,6 +9,8 @@ import {
 } from '../api/resume.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
 import { focusHere } from './focusHere.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { timeOf } from './timeOf.ts'
 
@@ -70,7 +72,6 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const section = useRef<HTMLElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
   const held = shown.kind === 'uploading' || shown.kind === 'removing'
-  const headingId = useId()
   const chooserId = useId()
   const keptId = useId()
   const copiesId = useId()
@@ -197,8 +198,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   }
 
   return (
-    <section ref={section} aria-labelledby={headingId}>
-      <h2 id={headingId}>Resume</h2>
+    <section ref={section} aria-labelledby={PAGE_PARTS.resume.id}>
+      <PartHeading part={PAGE_PARTS.resume} />
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
       {loading.kind === 'failed' && <p role="alert">{whyNot(loading.why, NOT_LOADED)}</p>}
       {loading.kind === 'loaded' && (

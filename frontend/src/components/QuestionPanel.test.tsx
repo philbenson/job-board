@@ -54,6 +54,7 @@ function Held({ job, onEnded }: { job: Lead | null; onEnded: () => void }) {
       <QuestionPanel
         box={box}
         about={about}
+        onBack={() => {}}
         onForget={(lead) => {
           setAbout((now) => (now === lead ? null : now))
         }}

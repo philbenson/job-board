@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { type Lead, WORKPLACE_NAMES } from '../api/leads.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { grouped } from './profileText.ts'
 import { scoreFacts } from './scoreText.ts'
@@ -24,12 +24,13 @@ export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
 
 /**
  * What a lead's job is: its title, linked to its posting, its company and its
- * place. The title is a heading of `level`, under the one over its list.
+ * place. The title is a heading of `level`, under the one over its list, and
+ * can be given focus, by `titleIn`.
  */
 export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 'h3' | 'h4' }) {
   return (
     <>
-      <Heading>
+      <Heading tabIndex={-1}>
         <LeadLink lead={lead} />
       </Heading>
       <p>
@@ -68,8 +69,8 @@ export function LeadRating({ lead }: { lead: Lead }) {
       />
       <Facts
         facts={[
-          lead.published_at !== null && `Published ${dateText(lead.published_at)}`,
-          `Rated ${dateText(lead.scored_at)}`,
+          lead.published_at !== null && `Published ${dayOfMoment(lead.published_at)}`,
+          `Rated ${dayOfMoment(lead.scored_at)}`,
         ]}
       />
     </>

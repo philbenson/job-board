@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import { composed, lengthOf, repeatKey } from './profileText.ts'
 import { useUnadded } from './unadded.ts'
 import { useRemoveFocus } from './useRemoveFocus.ts'
@@ -128,7 +129,7 @@ export function TextListEditor({
           ))}
         </ul>
       )}
-      <form onSubmit={add}>
+      <form onSubmit={add} onKeyDown={ignoreHeldEnter}>
         <label htmlFor={inputId}>{inputLabel}</label>{' '}
         <input
           id={inputId}

@@ -1,4 +1,6 @@
-import { Component, type ReactNode, useId } from 'react'
+import { Component, type ReactNode } from 'react'
+import type { Part } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 
 type Props = {
   /** What stands in the place of the children once one of them has thrown. */
@@ -26,24 +28,23 @@ export class Boundary extends Component<Props, { stopped: boolean }> {
 
 /**
  * One panel of the page, which leaves the others as they are if it throws. Its
- * `heading` then stays, with a sentence under it. It repeats the panel's own; a
- * panel that has none gives none.
+ * heading, that of the `part` it is, then stays, with a sentence under it, so that
+ * a link to it still leads there. A panel that has no heading gives no part.
  */
-export function PanelBoundary({ heading, children }: { heading?: string; children: ReactNode }) {
-  return <Boundary fallback={<Stopped heading={heading} />}>{children}</Boundary>
+export function PanelBoundary({ part, children }: { part?: Part; children: ReactNode }) {
+  return <Boundary fallback={<Stopped part={part} />}>{children}</Boundary>
 }
 
-function Stopped({ heading }: { heading: string | undefined }) {
-  const headingId = useId()
+function Stopped({ part }: { part: Part | undefined }) {
   const sentence = (
     <p role="alert">This part of the page stopped working. Reload the page to try again.</p>
   )
-  if (heading === undefined) {
+  if (part === undefined) {
     return sentence
   }
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>{heading}</h2>
+    <section aria-labelledby={part.id}>
+      <PartHeading part={part} />
       {sentence}
     </section>
   )

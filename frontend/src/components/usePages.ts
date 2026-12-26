@@ -1,11 +1,26 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { failed, type GetToken, type NoAnswer, type Outcome, type Refused } from '../api/request.ts'
+import { grouped } from './profileText.ts'
 import { showKeepingFocus } from './showKeepingFocus.ts'
 import { whenVisible } from './whenVisible.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
+
+/** How much of a list is shown. */
+export function countText({ items, total }: Page<unknown>): string {
+  return `Showing ${grouped(items.length)} of ${grouped(total)}`
+}
+
+/**
+ * What to say once the next page has joined the list. `onMore` is whether "Show
+ * more" held focus: nothing is said if so once all are shown, since the button has
+ * then gone and focus is on the count, which is read out.
+ */
+export function shownMore(list: Page<unknown>, onMore: boolean): string {
+  return onMore && list.items.length >= list.total ? '' : countText(list)
+}
 
 /** Reads the page that starts after the first `offset` of what `query` finds. */
 export type ReadPage<Item, Query> = (
@@ -18,9 +33,11 @@ export type ReadPage<Item, Query> = (
 /** Why the newest read showed nothing, and what it was a read of. */
 export type ReadFailure = { of: 'list' | 'more' | 'search'; why: NoAnswer | Refused }
 
-// What the person is waiting on: the first load, a read they asked for with
-// Retry, the next page, or a search. A refresh of the page's own keeps quiet.
-type Reading = 'first' | 'retry' | 'more' | 'search' | null
+/**
+ * What the person is waiting on: the first load, a read they asked for with
+ * Retry, the next page, or a search. A refresh of the page's own keeps quiet.
+ */
+export type Reading = 'first' | 'retry' | 'more' | 'search' | null
 
 /**
  * Where focus goes when the control that holds it leaves the page: from "Show
@@ -32,8 +49,6 @@ export type PageRefs = {
   countLine: RefObject<HTMLParagraphElement | null>
   moreButton: RefObject<HTMLButtonElement | null>
 }
-
-const NOTHING = { items: [], total: 0 }
 
 /**
  * A list read a page at a time: on mount, again each time the page comes back
@@ -48,13 +63,17 @@ const NOTHING = { items: [], total: 0 }
  *
  * The next page joins the list only while that list is the service's, as far as
  * this can tell. After a refresh that failed or was given up, or a change the
- * caller tells of, or when the page counts another total, the whole list is
- * read again instead: what was added at its start would be missing, and what
- * was taken off it would stay.
+ * caller tells of, the whole list is read again instead: what was added at its
+ * start would be missing, and what was taken off it would stay. So it is, once,
+ * when a page shows that the list changed since the page before it, by counting
+ * another total or by repeating an item: another can have moved the other way,
+ * and be on neither. When it changes under that reading too, what came is shown,
+ * and the next page asked for reads the whole list.
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
- * of the one before, and told whether a search found it.
+ * of the one before, and told what the person was waiting on and whether "Show
+ * more" held focus.
  */
 export function usePages<Item, Query>(
   readPage: ReadPage<Item, Query>,
@@ -62,7 +81,7 @@ export function usePages<Item, Query>(
   changes: number,
   { heading, countLine, moreButton }: PageRefs,
   firstQuery: Query,
-  onList?: (list: Page<Item>, searched: boolean) => void,
+  onList?: (list: Page<Item>, asked: Reading, onMore: boolean) => void,
 ) {
   const { getToken } = useAuth()
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
@@ -77,9 +96,10 @@ export function usePages<Item, Query>(
   // Whether the service's list may be another than the one shown.
   const refreshDue = useRef(false)
 
-  // Reads what is wanted: all of it, or what comes after `start`.
+  // Reads what is wanted: all of it, or what comes after `start`. `again` is a
+  // reading made since the list changed under the one before.
   const read = useCallback(
-    function read(start: Page<Item> | null): void {
+    function read(start: Page<Item> | null, again = false): void {
       refreshDue.current ||= start === null
       newest.current?.abort()
       const controller = new AbortController()
@@ -89,13 +109,13 @@ export function usePages<Item, Query>(
       const askPage = (offset: number) =>
         readPage(getToken, offset, controller.signal, query)
       const toRead = start === null ? pages : pages - held.current.pages
-      void readOn(start ?? NOTHING, toRead, keyOf, askPage).then((found) => {
+      void readOn(start, toRead, keyOf, askPage).then((found) => {
         // An aborted read has been replaced by a newer one, or the list has gone.
         if (found === 'aborted') {
           return
         }
-        if (!failed(found) && start !== null && found.total !== start.total) {
-          read(null)
+        if (!failed(found) && found.moved && !again) {
+          read(null, true)
           return
         }
         newest.current = null
@@ -107,15 +127,16 @@ export function usePages<Item, Query>(
           setFailure({ of: asked === 'more' || asked === 'search' ? asked : 'list', why: found })
           return
         }
+        const { list, moved } = found
         held.current = { query, pages }
-        refreshDue.current = false
+        refreshDue.current = moved
         const onMore =
           moreButton.current !== null && document.activeElement === moreButton.current
         showKeepingFocus(onMore ? countLine.current : heading.current, () => {
           setReading(null)
           setFailure(null)
-          setShown({ ...found, query })
-          onList?.(found, asked === 'search')
+          setShown({ ...list, query })
+          onList?.(list, asked, onMore)
         })
       })
     },
@@ -214,24 +235,28 @@ export function usePages<Item, Query>(
 }
 
 /**
- * `start` with the next `pages` pages after it, or with as many as there are.
- * An item a page repeats, as when the list grew at its start, is held once.
+ * `start`, or nothing, with the next `pages` pages after it, or with as many as
+ * there are. An item a page repeats is held once. `moved` is whether a page
+ * showed that the list had changed since the one before it.
  */
 async function readOn<Item>(
-  start: Page<Item>,
+  start: Page<Item> | null,
   pages: number,
   keyOf: (item: Item) => number,
   askPage: (offset: number) => Promise<Outcome<Page<Item> | Refused>>,
-): Promise<Outcome<Page<Item> | Refused>> {
-  let found = start
-  for (let page = 0; page < pages && (page === 0 || found.items.length < found.total); page++) {
-    const next = await askPage(found.items.length)
+): Promise<Outcome<{ list: Page<Item>; moved: boolean } | Refused>> {
+  let list: Page<Item> = start ?? { items: [], total: 0 }
+  let moved = false
+  for (let page = 0; page < pages && (page === 0 || list.items.length < list.total); page++) {
+    const next = await askPage(list.items.length)
     if (next === 'aborted' || failed(next)) {
       return next
     }
-    const known = new Set(found.items.map(keyOf))
+    const known = new Set(list.items.map(keyOf))
     const added = next.items.filter((item) => !known.has(keyOf(item)))
-    found = { items: [...found.items, ...added], total: next.total }
+    const followsOn = start !== null || page > 0
+    moved ||= followsOn && (next.total !== list.total || added.length < next.items.length)
+    list = { items: [...list.items, ...added], total: next.total }
   }
-  return found
+  return { list, moved }
 }

@@ -65,6 +65,17 @@ describe('TextListEditor', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You can list at most 3 rules')
   })
 
+  it('keeps saying what was added while the Enter that added it is held down', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={[]} />)
+    await user.type(screen.getByRole('textbox', { name: 'Add a rule' }), 'No travel')
+
+    await user.keyboard('{Enter>30/}')
+
+    expect(shownRules()).toEqual(['No travel'])
+    expect(screen.getByRole('status')).toHaveTextContent('No travel added')
+  })
+
   it('shows an empty list as nothing when it has no words for one', () => {
     render(<Rules initial={[]} />)
 

@@ -36,7 +36,15 @@ const PANELS: [string, () => ReactNode][] = [
   ['the profile', () => <ProfilePanel />],
   [
     'the last question',
-    () => <QuestionPanel box={createRef()} about={null} onForget={nothing} onEnded={nothing} />,
+    () => (
+      <QuestionPanel
+        box={createRef()}
+        about={null}
+        onBack={nothing}
+        onForget={nothing}
+        onEnded={nothing}
+      />
+    ),
   ],
   ['the resume', () => <ResumePanel />],
   ["the resume's text", () => <ResumeTextCheck />],

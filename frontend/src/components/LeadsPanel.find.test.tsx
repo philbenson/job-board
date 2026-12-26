@@ -28,11 +28,11 @@ type Asked = LeadQuery & { offset: number }
  * starred leads first; the marks route, which takes the lead marked off them
  * and puts it back; the stars route; and how a lead stands after those. `fail`
  * answers the next request a 500, `refuse` the next search the rule its text
- * breaks, `lose` has the next star, mark or undo made
- * but its answer lost,
- * `loseStanding` answers the next read of how a lead stands a 500, and `hold`
- * keeps the next search waiting until the function it gives is called, as
- * `holdChange` does the answer to the next star or mark.
+ * breaks, `order` puts the leads in the order of these numbers, `lose` has the
+ * next star, mark or undo made but its answer lost, `loseStanding` answers the
+ * next read of how a lead stands a 500, and `hold` keeps the next search waiting
+ * until the function it gives is called, as `holdChange` does the answer to the
+ * next star or mark.
  */
 function service(leads: ListedLead[]) {
   let kept = leads
@@ -130,6 +130,9 @@ function service(leads: ListedLead[]) {
     },
     remove: (id: number) => {
       kept = kept.filter(({ posting_id }) => posting_id !== id)
+    },
+    order: (...ids: number[]) => {
+      kept = kept.toSorted((one, other) => ids.indexOf(one.posting_id) - ids.indexOf(other.posting_id))
     },
     fail: () => {
       failing = true
@@ -469,6 +472,53 @@ describe('finding a lead', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('says how many it shows once all are, to a person who has gone on to another control', async () => {
+    const { user, api } = await shown(fourJobs())
+    const go = api.hold()
+    await user.click(more())
+    await user.click(company())
+    go()
+    await settle()
+
+    expect(titles()).toHaveLength(4)
+    expect(company()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 4 of 4$/)
+  })
+
+  it('says how many are shown once more have loaded, until the list loads again or anything else is asked for', async () => {
+    const { user, api } = await shown([...fourJobs(), job(5), job(6), job(7)])
+    const status = screen.getByRole('status')
+
+    await user.click(more())
+    await settle()
+    expect(status).toHaveTextContent(/^Showing 4 of 7$/)
+    expect(more()).toHaveFocus()
+
+    await comeBack()
+    expect(status).toBeEmptyDOMElement()
+
+    await user.click(more())
+    await settle()
+    expect(status).toHaveTextContent(/^Showing 6 of 7$/)
+    api.fail()
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it('says on the alert line that stands, and beside the button, that more could not be loaded', async () => {
+    const { user, api } = await shown(fourJobs())
+    const standing = screen.getByRole('alert')
+    api.fail()
+
+    await user.click(more())
+    await settle()
+
+    expect(standing).toHaveTextContent(/^Could not load more. Try again.$/)
+    expect(screen.getAllByRole('alert')).toEqual([standing])
+    expect(more().previousElementSibling).toHaveTextContent('Could not load more. Try again.')
+  })
+
   it('looks for the same again when the page comes back into view, and no longer says what was found', async () => {
     const { user, api } = await shown(fourJobs())
     await user.type(company(), 'Ottermere{Enter}')
@@ -526,7 +576,7 @@ describe('finding a lead', () => {
     api.fail()
     await user.click(more())
     await settle()
-    expect(screen.getByText('Could not load more. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more. Try again.')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     await findOttermere()
@@ -575,6 +625,80 @@ describe('finding a lead', () => {
 
     expect(api.asked.map(({ offset }) => offset)).toEqual([0, 2, 0])
     expect(titles()).toEqual(['Job 1', 'Job 2'])
+  })
+})
+
+describe('a list whose order or length changes between two of its pages', () => {
+  const eightJobs = () => Array.from({ length: 8 }, (_, n) => job(n + 1))
+  const offsets = (api: { asked: Asked[] }) => api.asked.map(({ offset }) => offset)
+
+  it('shows every lead after one press when two changed places over the edge of the last page', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.order(1, 3, 2, 4)
+
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2', 'Job 4'])
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+  })
+
+  it('reads on to the end when two changed places over an edge before that', async () => {
+    const { user, api } = await shown(eightJobs())
+    api.order(1, 3, 2, 4, 5, 6, 7, 8)
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2', 'Job 4'])
+    await user.click(more())
+    await settle()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toHaveLength(8)
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    // Only the page that repeated a lead had the list read from its start.
+    expect(offsets(api)).toEqual([0, 2, 0, 2, 4, 6])
+  })
+
+  it('misses none when a lead leaves between two pages of a list read again', async () => {
+    const { user, api } = await shown(eightJobs())
+    await user.click(more())
+    await settle()
+    const go = api.hold()
+    await comeBack()
+    api.remove(1)
+
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 4', 'Job 5'])
+  })
+
+  it('starts again once and no more, and has Show more read the whole list, when it changes under both readings', async () => {
+    const { user, api } = await shown(eightJobs())
+    await user.click(more())
+    await settle()
+    const goFirst = api.hold()
+    await comeBack()
+    api.remove(1)
+    const goSecond = api.hold()
+    goFirst()
+    await settle()
+    const goAgain = api.hold()
+    goSecond()
+    await settle()
+    api.remove(2)
+
+    goAgain()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 5', 'Job 6'])
+    expect(offsets(api)).toEqual([0, 2, 0, 2, 0, 2])
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 3', 'Job 4', 'Job 5', 'Job 6', 'Job 7', 'Job 8'])
   })
 })
 
@@ -685,15 +809,37 @@ describe('a list that loads after a lead was starred', () => {
     expect(star('Job 2, Ottermere Example')).toHaveFocus()
   })
 
-  it('no longer says that the lead will move up', async () => {
+  it('says that the lead will move up while one above it has no star, and may while each above it has one', async () => {
     const { user } = await shown(fourJobs())
+    const status = screen.getByRole('status')
+
+    await user.click(star('Job 1, Ottermere Example'))
+    await settle()
+    expect(status).toHaveTextContent(/^Starred$/)
+
     await user.click(star('Job 2, Harbour Example'))
     await settle()
-    expect(screen.getByRole('status')).toHaveTextContent(/^Starred\./)
+    expect(status).toHaveTextContent(/^Starred\. It may move up when the list next loads\.$/)
+
+    await user.click(star('Job 1, Ottermere Example'))
+    await user.click(star('Job 2, Harbour Example'))
+    await user.click(star('Job 2, Harbour Example'))
+    await settle()
+    expect(status).toHaveTextContent(/^Starred\. It moves up when the list next loads\.$/)
+  })
+
+  it.each([
+    ['will', 'It moves up', job(1), ['Job 2', 'Job 1']],
+    ['may', 'It may move up', { ...job(1), starred: true }, ['Job 1', 'Job 2']],
+  ])('no longer says that the lead %s move up', async (_, said, above, order) => {
+    const { user } = await shown([above, job(2)])
+    await user.click(star('Job 2, Ottermere Example'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(said)
 
     await comeBack()
 
-    expect(titles()).toEqual(['Job 2', 'Job 1'])
+    expect(titles()).toEqual(order)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 

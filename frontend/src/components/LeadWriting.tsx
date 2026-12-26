@@ -72,8 +72,9 @@ const saidText = (said: Said, noun: string): string =>
  *
  * The status and alert lines stay while it is open, empty when there is nothing
  * to say, so a screen reader hears each change of their words. So does the button
- * that has one written, held while one is, and it is where focus goes when what
- * was written is thrown away. That is asked about first: it was paid for. So is
+ * that has one written, held while one is. When what was written is thrown away
+ * focus goes to the heading, and not to that button: Enter pressed again would
+ * have another written, which is paid for. Throwing away is asked about first. So is
  * writing it again where `losesTheirs` says the person changed it, in the place
  * of that button, and both questions then say that the changes go too. Each is of
  * the one shown, so when a newer one stands by then it closes.
@@ -83,7 +84,7 @@ const saidText = (said: Said, noun: string): string =>
  *
  * `change` is the box in which the person changes it, while they do. It stands
  * where the buttons would, and says for itself what came of saving. `onward` is
- * given the button that has one written, for focus to go to from there.
+ * given the heading, for focus to go to from there.
  */
 export function LeadWriting<Of extends Standing, Written extends { id: number }>({
   lead,
@@ -106,14 +107,15 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
   asText: (written: Written, job: string) => string
   losesTheirs?: (written: Written) => boolean
   change?: ReactNode
-  onward?: RefObject<HTMLButtonElement | null>
+  onward?: RefObject<HTMLHeadingElement | null>
 }) {
   const [asking, setAsking] = useState<Asking>(null)
   // What came of copying one last, and which, as it read: nothing is said of another.
   const [copied, setCopied] = useState<{ id: number; text: string; done: boolean } | null>(null)
   const area = useRef<HTMLDivElement>(null)
-  const ownButton = useRef<HTMLButtonElement>(null)
-  const writeButton = onward ?? ownButton
+  const ownHeading = useRef<HTMLHeadingElement>(null)
+  const heading = onward ?? ownHeading
+  const writeButton = useRef<HTMLButtonElement>(null)
   const throwButton = useRef<HTMLButtonElement>(null)
   const againId = useId()
   const { heading: Heading, part } = LEVELS[under]
@@ -205,9 +207,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
         setAsking(null)
       })
       if (focusHere(area.current)) {
-        // The first is on the page only while there is one to throw away.
-        const next = throwButton.current ?? writeButton.current
-        next?.focus()
+        heading.current?.focus()
       }
     }
   }
@@ -233,7 +233,9 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
       </p>
       {isOpen && (
         <>
-          <Heading>{words.heading}</Heading>
+          <Heading ref={heading} tabIndex={-1}>
+            {words.heading}
+          </Heading>
           <p role="status">{statusOf(one, noun)}</p>
           <p role="alert">{askedAbout ? '' : problem + fromBefore}</p>
           {written !== null && body(written, part)}

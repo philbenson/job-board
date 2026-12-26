@@ -119,9 +119,9 @@ describe("a job's updates", () => {
   it('are said to be none when there are none, and one when there is one', async () => {
     const { summary } = await open([job(1), job(2, [HEARD])])
 
-    expect(summary.closest('summary')).toHaveTextContent(`No updates yet on ${JOB}`)
+    expect(summary.closest('summary')).toHaveTextContent(`No updates yet: add one on ${JOB}`)
     expect(screen.getByText(/^1 update(?!s)/)).toBeInTheDocument()
-    expect(first()).toHaveTextContent(/Marked [^·]*No updates yet/)
+    expect(first()).toHaveTextContent(/Marked [^·]*No updates yet: add one/)
   })
 
   it('are not asked for on a job passed on', async () => {
@@ -178,6 +178,8 @@ describe('adding an update', () => {
     ['', 'Offer', 'Choose the day it happened.', 'Day'],
     // Today in London already, but not where the person is.
     ['2026-12-20', 'Offer', 'That day is after today. Choose today or a day before it.', 'Day'],
+    // A year typed with a digit too many, which a comparison of letters puts first.
+    ['12026-01-01', 'Offer', 'That day is after today. Choose today or a day before it.', 'Day'],
     ['2026-12-18', 'Choose one', 'Choose a stage.', 'Stage'],
   ])('is refused on the page with the day "%s" and the stage "%s"', async (day, stage, sentence, field) => {
     const api = await open([job(1)])
@@ -189,6 +191,36 @@ describe('adding an update', () => {
     expect(form().getByLabelText(field)).toHaveFocus()
     expect(form().getByLabelText('Note (optional)')).toHaveValue('Kept')
     expect(api.sent).toEqual([])
+  })
+
+  it('moves on to the new day at midnight while nothing is filled in', async () => {
+    const api = await open([job(1)])
+
+    vi.setSystemTime(new Date('2026-12-20T05:30:00Z'))
+    await fill('Offer')
+
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-20')
+    await user.click(button(ADD))
+    await settle()
+    expect(api.sent).toEqual([{ happened_on: '2026-12-20', stage: 'offer', note: null }])
+  })
+
+  it.each([
+    ['a stage', () => user.selectOptions(form().getByLabelText('Stage'), 'Offer')],
+    ['a letter of the note', () => user.type(form().getByLabelText('Note (optional)'), 'T')],
+  ])('keeps the day it showed past midnight once it has %s', async (_name, change) => {
+    const api = await open([job(1)])
+    await change()
+
+    vi.setSystemTime(new Date('2026-12-20T05:30:00Z'))
+    await fill('Offer', undefined, 'The day before')
+
+    expect(form().getByLabelText('Day')).toHaveValue('2026-12-19')
+    await user.click(button(ADD))
+    await settle()
+    expect(api.sent).toEqual([
+      { happened_on: '2026-12-19', stage: 'offer', note: 'The day before' },
+    ])
   })
 
   it('takes no more of a note than the service keeps', async () => {
@@ -303,6 +335,17 @@ describe('correcting an update', () => {
     ])
     expect(said()).toEqual(['Heard back on Dec 2, 2026', 'Final round on Dec 1, 2026'])
     expect(button(`Correct Final round on Dec 1, 2026 for ${JOB}`)).toHaveFocus()
+  })
+
+  it('does not save while the Enter that opened the form is still held down', async () => {
+    const api = await open([job(1, [HEARD])])
+    button(`Correct ${HEARD_NAME}`).focus()
+
+    await user.keyboard('{Enter>6/}')
+    await settle()
+
+    expect(form(`Correct ${HEARD_NAME}`).getByLabelText('Day')).toHaveFocus()
+    expect(api.sent).toEqual([])
   })
 
   it('keeps a day saved where it was already the day after, and takes no other day to come', async () => {
@@ -477,7 +520,7 @@ describe('removing an update', () => {
     await settle()
     expect(said()).toEqual([])
     expect(api.summary.closest('summary')).toHaveFocus()
-    expect(api.summary).toHaveTextContent('No updates yet')
+    expect(api.summary).toHaveTextContent('No updates yet: add one')
   })
 
   it('is asked about one update at a time, so focus never lands on the answer for another', async () => {
@@ -532,15 +575,13 @@ describe('removing an update', () => {
   })
 })
 
-it('puts focus on the Undo of the next job after an undo, not inside its closed updates', async () => {
+it('puts focus on the title of the next job after an undo, not inside its closed updates', async () => {
   await open([job(1), job(2, [HEARD])])
 
   await user.click(button(`Undo the mark on ${JOB}`))
   await settle()
 
-  expect(
-    screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('heading', { level: 3, name: 'Job 2' })).toHaveFocus()
 })
 
 describe('undoing an application that has updates', () => {
@@ -573,9 +614,7 @@ describe('undoing an application that has updates', () => {
     expect(api.asked[1]).toBe('DELETE /1?losing=2')
     expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/^Undone$/)
-    expect(
-      screen.getByRole('button', { name: 'Undo the mark on Job 2, Ottermere Example, Remote' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 3, name: 'Job 2' })).toHaveFocus()
   })
 
   it('is asked about afresh when the job is applied to again', async () => {

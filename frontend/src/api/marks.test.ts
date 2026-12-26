@@ -115,6 +115,7 @@ describe('markLead', () => {
 
     expect(await markLead(signedIn, 7, { kind: 'passed', reason: 'x' }, signal())).toEqual({
       refused: `${msg}.`,
+      unfit: true,
     })
   })
 

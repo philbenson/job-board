@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import {
   fetchUsage,
@@ -10,6 +10,8 @@ import {
 } from '../api/usage.ts'
 import { dayText, todayHere } from './day.ts'
 import { Outside } from './Outside.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { whenVisible } from './whenVisible.ts'
 
 const ALL = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -45,7 +47,6 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
-  const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
 
@@ -89,10 +90,8 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        What your key was used for
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.usage.id}>
+      <PartHeading part={PAGE_PARTS.usage} ref={heading} />
       <p role="status">{reading === null ? '' : LOADING}</p>
       <p role="alert">{failure === null ? '' : whyNot(failure, usage === null ? NOT_LOADED : NOT_REFRESHED)}</p>
       {(failure !== null || reading === 'retry') && (

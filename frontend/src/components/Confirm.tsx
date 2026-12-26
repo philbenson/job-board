@@ -35,7 +35,7 @@ export function Confirm({
   }, [])
 
   return (
-    <div ref={area} className="confirm">
+    <div ref={area}>
       <p id={questionId}>{question}</p>
       <button
         type="button"
