@@ -167,6 +167,11 @@ Software Engineer - New Graduate (Remote) | ada: level new graduate
 # The level's word, where it names a programme or a school
 Internship Program Coordinator
 Traineeships Manager | ada: word manager
+Director of Apprenticeships
+Remote - Head of Internships
+Internship Programs - Program Manager | ada: word manager
+Internship Program - Marketing Specialist | ada: level internship | ben: level internship | eli: level internship
+Marketing Intern - Program Manager, Internships | ada: level intern | ben: level intern | eli: level intern
 Junior High Math Teacher
 # Whom a recruiter hires, and where the level is the recruiter's own
 Recruiter (Interns & New Grads)
@@ -175,6 +180,9 @@ Recruiter, Entry Level Hiring
 University Recruiting Manager, New Grads | ada: word manager
 Recruiting Manager (New Grad Hiring) | ada: word manager
 Senior Manager, New Grad Recruiting | ada: word manager
+Program Lead - New Grad & Intern Recruiting | ben: word lead
+Intern Recruiting Coordinator
+Recruiting Intern | ada: level intern | ben: level intern | eli: level intern
 Recruiter (Internship) | ada: level internship | ben: level internship | eli: level internship
 Recruiter, Entry Level | ada: level entry level
 Junior Recruiter (Interns) | ada: level junior
