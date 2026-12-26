@@ -414,7 +414,7 @@ export function ModelKeyPanel({
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
           <p>{savedLine(saved, owner)}</p>
-          <ScoringStopped saved={saved} owner={owner} />
+          <ScoringStopped saved={saved} owner={owner} withItsSteps={chosen === owner.code} />
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without

@@ -7,14 +7,17 @@ import { timeOf } from './timeOf.ts'
  * Why scoring last stopped on a key that still works, and what its owner can do
  * about it. Scoring runs with nobody at the page, so this is where they learn of
  * it. Nothing is said of a key that has failed or cannot be opened, for which the
- * panel says something else to do.
+ * panel says something else to do. The steps to a key are pointed to only while
+ * those on the page are its company's, as `withItsSteps` says.
  */
 export function ScoringStopped({
   saved,
   owner,
+  withItsSteps,
 }: {
   saved: SavedModelKeyBody
   owner: ModelProvider
+  withItsSteps: boolean
 }) {
   const { scoring_stopped: stop, scoring_stopped_at: at, provider, failure, usable } = saved
   if (stop === null || at === null || failure !== null || !usable) {
@@ -37,16 +40,17 @@ export function ScoringStopped({
       return provider !== 'google' ? null : (
         <p>
           {when} Google was limiting requests on this key. Scoring tries again by itself. If this
-          goes on, check that the key’s project has billing set up, in step 2 of How to get a key,
-          below: Google may refuse one that has none in the same way.
+          goes on, check that the key’s project has billing set up
+          {withItsSteps && ', in step 2 of How to get a key, below'}: Google may refuse one that has
+          none in the same way.
         </p>
       )
     case 'billing-or-country':
       return (
         <p>
           {when} {owner.name} refused the request. Either the key’s project has no billing set up,
-          which step 2 of How to get a key, below, puts right, or {owner.name} does not serve the
-          country this service asks from. If billing is set up, tell whoever runs this service.
+          {withItsSteps && ' which step 2 of How to get a key, below, puts right,'} or {owner.name}{' '}
+          does not serve the country this service asks from. If billing is set up, tell whoever runs this service.
           Scoring tries again by itself.
         </p>
       )

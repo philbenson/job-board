@@ -356,6 +356,49 @@ describe('ModelKeyPanel', () => {
     })
 
     it.each([
+      ['rate-limited', /check that the key’s project has billing set up: Google may refuse/],
+      ['billing-or-country', /Either the key’s project has no billing set up, or Google does not/],
+    ] as const)(
+      'points from %s to the step on billing only while the steps are Google’s',
+      async (stop, alone) => {
+        showing({ provider: 'google', scoring_stopped: stop })
+        const user = userEvent.setup()
+        const line = await screen.findByText(/^Scoring last stopped on/)
+        await user.click(button('Replace key'))
+        expect(line).toHaveTextContent(/step 2 of How to get a key, below/)
+
+        await user.click(screen.getByRole('radio', { name: /^Anthropic/ }))
+
+        expect(line).toHaveTextContent(alone)
+        expect(line).not.toHaveTextContent(/step 2/)
+      },
+    )
+
+    it('says so, and no longer, by what each return to the page finds', async () => {
+      const stopped: SavedModelKeyBody = {
+        ...SAVED,
+        scoring_stopped: 'spend-limit',
+        scoring_stopped_at: STOPPED_AT,
+      }
+      service({
+        get: inTurn(
+          () => answer(200, SAVED),
+          () => answer(200, stopped),
+          () => answer(200, SAVED),
+        ),
+      })
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.getByText(/^Scoring last stopped on/)).toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+    })
+
+    it.each([
       ['another provider’s limit on requests, which passes', { scoring_stopped: 'rate-limited' }],
       [
         'a key that has failed since',
