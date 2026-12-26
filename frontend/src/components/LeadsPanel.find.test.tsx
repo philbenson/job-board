@@ -28,11 +28,11 @@ type Asked = LeadQuery & { offset: number }
  * starred leads first; the marks route, which takes the lead marked off them
  * and puts it back; the stars route; and how a lead stands after those. `fail`
  * answers the next request a 500, `refuse` the next search the rule its text
- * breaks, `lose` has the next star, mark or undo made
- * but its answer lost,
- * `loseStanding` answers the next read of how a lead stands a 500, and `hold`
- * keeps the next search waiting until the function it gives is called, as
- * `holdChange` does the answer to the next star or mark.
+ * breaks, `order` puts the leads in the order of these numbers, `lose` has the
+ * next star, mark or undo made but its answer lost, `loseStanding` answers the
+ * next read of how a lead stands a 500, and `hold` keeps the next search waiting
+ * until the function it gives is called, as `holdChange` does the answer to the
+ * next star or mark.
  */
 function service(leads: ListedLead[]) {
   let kept = leads
@@ -130,6 +130,9 @@ function service(leads: ListedLead[]) {
     },
     remove: (id: number) => {
       kept = kept.filter(({ posting_id }) => posting_id !== id)
+    },
+    order: (...ids: number[]) => {
+      kept = kept.toSorted((one, other) => ids.indexOf(one.posting_id) - ids.indexOf(other.posting_id))
     },
     fail: () => {
       failing = true
@@ -575,6 +578,80 @@ describe('finding a lead', () => {
 
     expect(api.asked.map(({ offset }) => offset)).toEqual([0, 2, 0])
     expect(titles()).toEqual(['Job 1', 'Job 2'])
+  })
+})
+
+describe('a list whose order or length changes between two of its pages', () => {
+  const eightJobs = () => Array.from({ length: 8 }, (_, n) => job(n + 1))
+  const offsets = (api: { asked: Asked[] }) => api.asked.map(({ offset }) => offset)
+
+  it('shows every lead after one press when two changed places over the edge of the last page', async () => {
+    const { user, api } = await shown(fourJobs())
+    api.order(1, 3, 2, 4)
+
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2', 'Job 4'])
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+  })
+
+  it('reads on to the end when two changed places over an edge before that', async () => {
+    const { user, api } = await shown(eightJobs())
+    api.order(1, 3, 2, 4, 5, 6, 7, 8)
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 3', 'Job 2', 'Job 4'])
+    await user.click(more())
+    await settle()
+    await user.click(more())
+    await settle()
+
+    expect(titles()).toHaveLength(8)
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    // Only the page that repeated a lead had the list read from its start.
+    expect(offsets(api)).toEqual([0, 2, 0, 2, 4, 6])
+  })
+
+  it('misses none when a lead leaves between two pages of a list read again', async () => {
+    const { user, api } = await shown(eightJobs())
+    await user.click(more())
+    await settle()
+    const go = api.hold()
+    await comeBack()
+    api.remove(1)
+
+    go()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 4', 'Job 5'])
+  })
+
+  it('starts again once and no more, and has Show more read the whole list, when it changes under both readings', async () => {
+    const { user, api } = await shown(eightJobs())
+    await user.click(more())
+    await settle()
+    const goFirst = api.hold()
+    await comeBack()
+    api.remove(1)
+    const goSecond = api.hold()
+    goFirst()
+    await settle()
+    const goAgain = api.hold()
+    goSecond()
+    await settle()
+    api.remove(2)
+
+    goAgain()
+    await settle()
+
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 5', 'Job 6'])
+    expect(offsets(api)).toEqual([0, 2, 0, 2, 0, 2])
+
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 3', 'Job 4', 'Job 5', 'Job 6', 'Job 7', 'Job 8'])
   })
 })
 

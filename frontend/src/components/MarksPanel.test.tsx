@@ -484,7 +484,7 @@ describe('MarksPanel', () => {
     expect(asked).toEqual([0, 2, 4].map((offset) => `GET ?kind=applied&offset=${offset}`))
   })
 
-  it('shows a job once when one joined the list and another left it between two pages', async () => {
+  it('misses none, and shows each once, when one joined the list and another left it between two pages', async () => {
     const user = userEvent.setup()
     const api = service(numbered(4))
     render(<MarksPanel kind="applied" />)
@@ -495,8 +495,8 @@ describe('MarksPanel', () => {
     await user.click(screen.getByRole('button', { name: /Show more/ }))
     await settle()
 
-    expect(titles()).toEqual(['Job 1', 'Job 2', 'Job 3'])
-    expect(screen.getByText('Showing 3 of 4.')).toBeInTheDocument()
+    expect(titles()).toEqual(['Job 9', 'Job 1', 'Job 2', 'Job 3'])
+    expect(screen.getByText('Showing 4 of 4.')).toBeInTheDocument()
   })
 
   it.each([
