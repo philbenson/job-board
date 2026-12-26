@@ -170,14 +170,14 @@ class Source:
         """Whether a number of the line means another thing than it does in the text.
 
         It is then what the text's own number is out of, said without that one, or a change
-        "to" a percentage that was one "by" it, or the other way about.
+        "to" a percentage, an amount or a time that was one "by" it, or the other way about.
         """
         numbers = {number for quantity in said for number in (quantity.first, quantity.last)}
         return any(
             whole in numbers and numbers.isdisjoint(parts) for whole, parts in self._wholes.items()
         ) or any(
-            share in self._changes and not words <= self._changes[share]
-            for share, words in changes_by_or_to(line).items()
+            quantity in self._changes and not words <= self._changes[quantity]
+            for quantity, words in changes_by_or_to(line).items()
         )
 
     def holds(self, word: str) -> bool:

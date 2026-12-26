@@ -38,5 +38,5 @@ def test_a_word_of_a_number_is_read_the_same_with_the_i_of_turkish(around: str) 
 
 def test_reads_a_long_run_of_numbers_in_no_time() -> None:
     started = time.monotonic()
-    assert changes_by_or_to("cut by 5' " + "5'" * 10_000 + " to 5%") == {"5": {"to"}}
+    assert changes_by_or_to("cut by 5' " + "5'" * 10_000 + " to 5%") == {("5", "%"): {"to"}}
     assert time.monotonic() - started < 5  # it takes far less than a second, or many

@@ -180,6 +180,11 @@
 167 Moved Java 8 / 11 services to the new cluster
 168 Rails 6.1 / 7.0
 169 Postgres 9 / 10
+170 Cut response time by 200 ms, and yearly costs by $2M
+171 Raised test coverage to just 70%, and sales by only 5 percentage points
+172 Cut the review queue by half, and its wait down to a 3 day limit
+173 Grew the harbour team by 12 engineers, and supplied charts to 40 ships
+174 Checked surveys by third parties, and cut fuel use by a third
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -300,6 +305,26 @@
 126 | number | Cut the error rate to 5%
 126 | number | Raised sales by 70%
 126 | number | Cut the error rate to about 5%
+126 | number | Cut the error rate to just 5%
+126 | number | Cut the error rate down to only 5%
+126 | number | Cut the error rate to a 5% level
+126 | number | Cut the error rate to just about 5%
+126 | number | Cut the error rate to about a 5% level
+126 | stands | Cut the error rate by just 5%
+170 | number | Cut response time to 200 ms
+170 | number | Cut response time to only 200 milliseconds
+170 | stands | Cut response time by 200 milliseconds
+170 | number | Cut yearly costs to $2M
+170 | number | Cut yearly costs down to just $2 million
+170 | stands | Cut $2M of yearly costs, and response time by 200 ms
+171 | number | Raised test coverage by 70%
+171 | stands | Raised test coverage to 70%
+171 | number | Raised sales to 5 percentage points
+172 | number | Cut the review queue to half
+172 | number | Cut the wait of the review queue by 3 days
+172 | stands | Cut the wait of the review queue to 3 days
+173 | stands | Charts used by 40 ships
+174 | stands | Surveys given to third parties
 152 | stands | Won 3 of 12 contracts
 153 | stands | 3 of 8 teams are remote
 154 | stands | Moved 40 of 50 services to Kubernetes
@@ -727,6 +752,8 @@
 109 | limit | Swift: 2 years, Dart: 6 years
 129 | limit | Fluent in French and Italian
 157 | limit | Won 3 of 12 contracts
+173 | limit | Grew the harbour team to 12 engineers
+174 | limit | Cut fuel use to a third
 152 | limit | Won 12 of 12 contracts
 129 | limit | French (fluent), Italian
 114 | limit | Designed and built the payments service in Go
