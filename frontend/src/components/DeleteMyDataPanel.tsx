@@ -95,7 +95,7 @@ export function DeleteMyDataPanel({
     }
     // The service's own "not deleted yet" is true whatever an earlier try did.
     const sentences = mayBeDeleted.current ? NO_ANSWER_AFTER_UNKNOWN : NO_ANSWER
-    const problem = typeof deletion === 'string' ? sentences[deletion] : `${deletion.notDeleted}.`
+    const problem = typeof deletion === 'string' ? sentences[deletion] : deletion.notDeleted
     setShown({ kind: 'asking', problem })
   }
 

@@ -35,15 +35,15 @@ from job_board.told_apart import NO_SUCH_LEAD
 from job_board.writings import throw_away
 
 NO_CHECKED_RESUME = (
-    "A brief is written from your resume: save one and check the text read from it first"
+    "A brief is written from your resume: save one and check the text read from it first."
 )
 REFUSALS = Refusals(
-    no_working_key=f"A brief needs a working {ANY_NAME} key saved first",
-    still_running="Your last brief is still being written; wait for it to finish",
+    no_working_key=f"A brief needs a working {ANY_NAME} key saved first.",
+    still_running="Your last brief is still being written; wait for it to finish.",
     none_left=f"You have asked for {BRIEFS_A_DAY} briefs in the last 24 hours, the most you "
     "can. You can ask for the next in",
 )
-LATER_STANDS = "A newer brief about this job was written since, so nothing was thrown away"
+LATER_STANDS = "A newer brief about this job was written since, so nothing was thrown away."
 
 router = APIRouter()
 

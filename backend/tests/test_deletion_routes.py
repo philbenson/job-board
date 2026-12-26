@@ -23,7 +23,7 @@ from job_board.logging_setup import LOGGER_NAME
 
 NOT_DELETED = {
     "detail": "Your data is not deleted yet: something of yours was still being saved. "
-    "Try again, and that finishes it"
+    "Try again, and that finishes it."
 }
 
 

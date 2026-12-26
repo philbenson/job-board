@@ -341,7 +341,7 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it('says why the service will not write one, and reads how things stand again', async () => {
-    const refusal = 'Your last brief is still being written; wait for it to finish'
+    const refusal = 'Your last brief is still being written; wait for it to finish.'
     const { asked } = stubBriefService({
       read: [gives(), gives({ left: 9 })],
       write: [() => briefAnswer(409, { detail: refusal })],
@@ -699,7 +699,7 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it('throws away none but the brief it shows, and shows the newer one that stands', async () => {
-    const newer = 'A newer brief about this job was written since, so nothing was thrown away'
+    const newer = 'A newer brief about this job was written since, so nothing was thrown away.'
     const { asked } = stubBriefService({
       read: [
         written(),
@@ -730,7 +730,7 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it('says that a newer brief stands when that one cannot be read', async () => {
-    const newer = 'A newer brief about this job was written since, so nothing was thrown away'
+    const newer = 'A newer brief about this job was written since, so nothing was thrown away.'
     stubBriefService({
       read: [written(), lost],
       remove: [() => briefAnswer(409, { detail: newer })],

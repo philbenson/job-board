@@ -2787,7 +2787,7 @@
             }
           },
           "404": {
-            "description": "No resume uploaded",
+            "description": "No resume uploaded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2839,7 +2839,7 @@
             }
           },
           "404": {
-            "description": "No resume uploaded",
+            "description": "No resume uploaded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2849,7 +2849,7 @@
             }
           },
           "409": {
-            "description": "Your resume was replaced since this text was read",
+            "description": "Your resume was replaced since this text was read.",
             "content": {
               "application/json": {
                 "schema": {

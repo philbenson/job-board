@@ -14,7 +14,7 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: clerk.getToken }) }))
 
 const NOT_YET =
-  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
+  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it.'
 const MAY_BE_DELETED = /may have been deleted or not, and the deletion may still be under way\./
 
 /** The service, answering each deletion as the next of `replies` says, the last one again. */
@@ -131,7 +131,7 @@ describe('DeleteMyDataPanel', () => {
 
     await user.click(ask())
     await user.click(yes())
-    expect(await screen.findByRole('alert')).toHaveTextContent(`${NOT_YET}.`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_YET)
     expect(heard.onDeleted).not.toHaveBeenCalled()
 
     await user.click(yes())
@@ -217,7 +217,7 @@ describe('DeleteMyDataPanel', () => {
       await screen.findByText(MAY_BE_DELETED)
 
       await user.click(yes())
-      expect(await screen.findByText(`${NOT_YET}.`)).toBeInTheDocument()
+      expect(await screen.findByText(NOT_YET)).toBeInTheDocument()
     })
   })
 

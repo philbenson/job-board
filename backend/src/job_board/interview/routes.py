@@ -62,7 +62,7 @@ CHANGED = "The interview has changed since it was read. Try again."
 NOT_WAITING = "The interview is not waiting on an answer."
 PAGE_TOO_OLD = (
     "This page is older than the service, so your answer was not sent. "
-    "Copy it, reload the page and send it again"
+    "Copy it, reload the page and send it again."
 )
 NOT_FAILED = "The interview has not failed, so there is nothing to retry."
 

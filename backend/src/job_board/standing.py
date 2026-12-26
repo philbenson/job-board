@@ -45,7 +45,7 @@ from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.told_apart import NO_SUCH_LEAD, LeadNotThere
 
 LONGEST_WAIT_SECONDS = 4.0
-STILL_CHANGING = "Another change of yours is still being made; try again in a moment"
+STILL_CHANGING = "Another change of yours is still being made; try again in a moment."
 
 router = APIRouter()
 

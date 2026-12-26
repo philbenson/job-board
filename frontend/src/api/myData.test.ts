@@ -4,7 +4,7 @@ import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { deleteMyData, type NotDeletedBody } from './myData.ts'
 
 const NOT_YET =
-  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it'
+  'Your data is not deleted yet: something of yours was still being saved. Try again, and that finishes it.'
 
 function answers(status: number, body: string | null): () => Promise<Response> {
   return () => Promise.resolve(new Response(body, { status }))

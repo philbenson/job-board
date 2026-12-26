@@ -86,7 +86,7 @@ const BUSY = {
   detail: 'Resume reading is busy; try again in a minute',
 } satisfies UploadRefusalBody
 const DATA_DELETED = {
-  detail: 'Your data was deleted while this was on its way, so nothing was saved',
+  detail: 'Your data was deleted while this was on its way, so nothing was saved.',
 } satisfies UploadRefusalBody
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -315,7 +315,7 @@ describe('ResumePanel', () => {
 
   it('ends with no resume and the upload when Retry finds that it was removed elsewhere', async () => {
     const gone = () =>
-      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }))
+      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded.' }), { status: 404 }))
     service(
       inTurn(
         () => answer(200, held(2064, EARLIER)),
@@ -336,7 +336,7 @@ describe('ResumePanel', () => {
 
   it('keeps the resume on the page when the read that Retry on its text asks for fails', async () => {
     const gone = () =>
-      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }))
+      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded.' }), { status: 404 }))
     const fetchMock = service(
       inTurn(() => answer(200, held(2064, EARLIER)), lostAnswer),
       { text: gone },
@@ -373,7 +373,7 @@ describe('ResumePanel', () => {
       {
         text: () =>
           Promise.resolve(
-            new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }),
+            new Response(JSON.stringify({ detail: 'No resume uploaded.' }), { status: 404 }),
           ),
       },
     )
@@ -407,7 +407,7 @@ describe('ResumePanel', () => {
       {
         text: () =>
           Promise.resolve(
-            new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }),
+            new Response(JSON.stringify({ detail: 'No resume uploaded.' }), { status: 404 }),
           ),
         remove: () => Promise.resolve(new Response(null, { status: 204 })),
       },

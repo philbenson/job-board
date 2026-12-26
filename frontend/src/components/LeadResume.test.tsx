@@ -35,7 +35,7 @@ const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
 const LINE = 'Ran a crane scheduler in Go for eight ports, and cut its night alarms by 40%.'
 const THEIRS = 'Mara Quill\n\nExperience\nCranes, eight ports.'
 const NOT_AS_SHOWN =
-  'This resume was changed, written again or thrown away since this page read it, so nothing was saved'
+  'This resume was changed, written again or thrown away since this page read it, so nothing was saved.'
 
 /** Leads with their resumes, and what a list says in its own lines of those out of sight. */
 function List({ leads, provider }: { leads: ListedLead[]; provider: ModelProvider | null }) {

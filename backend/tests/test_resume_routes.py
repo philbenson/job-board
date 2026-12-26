@@ -29,13 +29,13 @@ from job_board.resumes.upload import MAX_RESUME_BYTES
 LARGEST = 5 * 1024 * 1024
 CHUNK = 64 * 1024
 
-SEND_A_PDF = {"detail": "Send the resume as a PDF"}
-NOT_A_PDF = {"detail": "That file is not a PDF"}
-SEND_THE_LENGTH = {"detail": "Send the file's length"}
-TOO_LARGE = {"detail": "A resume can be at most 5 MB"}
-LONGER_THAN_DECLARED = {"detail": "The file is longer than its declared length"}
-ENDED_EARLY = {"detail": "The file ended before its declared length"}
-TOO_SLOW = {"detail": "The file took too long to arrive"}
+SEND_A_PDF = {"detail": "Send the resume as a PDF."}
+NOT_A_PDF = {"detail": "That file is not a PDF."}
+SEND_THE_LENGTH = {"detail": "Send the file's length."}
+TOO_LARGE = {"detail": "A resume can be at most 5 MB."}
+LONGER_THAN_DECLARED = {"detail": "The file is longer than its declared length."}
+ENDED_EARLY = {"detail": "The file ended before its declared length."}
+TOO_SLOW = {"detail": "The file took too long to arrive."}
 READING_BUSY = {"detail": "Resume reading is busy; try again in a minute"}
 
 

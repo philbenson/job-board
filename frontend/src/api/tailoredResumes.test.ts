@@ -18,7 +18,7 @@ import {
 const NOT_RATED = 'This job is no longer among those rated for you.'
 const SHOWN = writtenResumeWith({ id: 21, edits: 2 })
 const NOT_SAVED =
-  'This resume was changed, written again or thrown away since this page read it, so nothing was saved'
+  'This resume was changed, written again or thrown away since this page read it, so nothing was saved.'
 
 describe('the routes of a tailored resume', () => {
   afterEach(() => {

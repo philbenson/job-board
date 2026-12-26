@@ -31,10 +31,10 @@ from job_board.questions.tools import LARGEST_ID
 from job_board.resumes.text_routes import TextRefused
 from job_board.told_apart import LeadNotThere
 
-NO_WORKING_KEY = f"A question needs a working {ANY_NAME} key saved first"
+NO_WORKING_KEY = f"A question needs a working {ANY_NAME} key saved first."
 REFUSALS = Refusals(
     no_working_key=NO_WORKING_KEY,
-    still_running="Your last question is still being answered; wait for it to finish",
+    still_running="Your last question is still being answered; wait for it to finish.",
     none_left=f"You have asked {QUESTIONS_A_DAY} questions in the last 24 hours, the most you "
     "can. You can ask the next in",
 )

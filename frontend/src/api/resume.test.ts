@@ -25,7 +25,7 @@ const READING_BUSY = {
   detail: 'Resume reading is busy; try again in a minute',
 } satisfies UploadRefusalBody
 const DATA_DELETED = {
-  detail: 'Your data was deleted while this was on its way, so nothing was saved',
+  detail: 'Your data was deleted while this was on its way, so nothing was saved.',
 } satisfies UploadRefusalBody
 
 const A_PDF = new Blob(['%PDF-1.7\n%%EOF\n'], { type: 'application/pdf' })
@@ -154,7 +154,7 @@ describe('uploadResume', () => {
   })
 
   it('says of a 408 that the file was too slow to arrive', async () => {
-    stubFetch(async () => answerText(408, '{"detail": "The file took too long to arrive"}'))
+    stubFetch(async () => answerText(408, '{"detail": "The file took too long to arrive."}'))
 
     await expect(uploadResume(signedIn, A_PDF)).resolves.toBe('too slow')
   })
@@ -162,8 +162,8 @@ describe('uploadResume', () => {
   it.each([
     ['a 409 with no sentence', () => answerText(409, '{"detail": []}')],
     ['a 200 with no resume', () => answer(200, RECORDED_NONE)],
-    ['a 413', () => answerText(413, '{"detail": "A resume can be at most 5 MB"}')],
-    ['a 415', () => answerText(415, '{"detail": "That file is not a PDF"}')],
+    ['a 413', () => answerText(413, '{"detail": "A resume can be at most 5 MB."}')],
+    ['a 415', () => answerText(415, '{"detail": "That file is not a PDF."}')],
     ['a 200 that does not parse', () => answerText(200, 'kept')],
   ])('has no answer for %s', async (_case, reply) => {
     stubFetch(async () => reply())
