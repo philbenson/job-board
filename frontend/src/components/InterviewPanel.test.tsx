@@ -657,6 +657,23 @@ describe('InterviewPanel', () => {
       expect(answerBox()).toHaveValue('Staff engineer')
     })
 
+    it('names a notice that asks for the answer by the answer box, when it is the newest line', async () => {
+      const notice =
+        'Sorry, I could not work that answer into your profile. Could you say it again, more simply?'
+      stubInterviewService({
+        read: always({
+          ...WAITING,
+          question: notice,
+          entries: [...CONVERSATION, { kind: 'person', text: 'Both' }, { kind: 'notice', text: notice }],
+        }),
+      })
+      render(<InterviewPanel />)
+
+      expect(await screen.findByLabelText('Your answer')).toHaveAccessibleDescription(
+        `${notice} 0 of 4,000 characters`,
+      )
+    })
+
     it('shows the refusal when the interview no longer waits, and reads how it ended', async () => {
       const user = userEvent.setup()
       const sentence = 'The interview is not waiting on an answer'
