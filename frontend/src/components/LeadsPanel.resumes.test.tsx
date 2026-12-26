@@ -30,7 +30,7 @@ const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
 const written = () =>
   resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith(), left: 9 }))
-const failed = () => resumeAnswer(200, resumeOfJobWith({ failure: 'declined', left: 9 }))
+const failed = () => resumeAnswer(200, resumeOfJobWith({ failure: 'declined', last_asked: 21, left: 9 }))
 
 /** The panel over `leads`, whose resume routes answer as told; marking takes a lead off. */
 async function mount(leads: ListedLead[], end = written) {
@@ -41,11 +41,11 @@ async function mount(leads: ListedLead[], end = written) {
   ]
   const service = stubResumeService({
     read: [() => resumeAnswer(200, resumeOfJobWith()), end],
-    write: [() => resumeAnswer(202, resumeOfJobWith({ running: true, left: 9 }))],
+    write: [() => resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 21, left: 9 }))],
     others: (url, init) => {
       if (url.endsWith('/brief')) {
         return init?.method === 'POST'
-          ? briefAnswer(202, briefOfJobWith({ running: true, left: 9 }))
+          ? briefAnswer(202, briefOfJobWith({ running: true, last_asked: 12, left: 9 }))
           : briefAnswer(200, (briefs.length > 1 ? briefs.shift() : briefs[0])!)
       }
       if (init?.method === 'PUT') {

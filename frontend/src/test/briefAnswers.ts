@@ -1,10 +1,10 @@
 import type { BriefOfJob, WrittenBrief } from '../api/briefs.ts'
-import { type Others, type Reply, stubWritingRoutes } from './writingService.ts'
+import { type Others, type Reply, type Stands, stubWritingRoutes } from './writingService.ts'
 
 export { never, thrownAway } from './writingService.ts'
 
 /** No brief about the job yet, with any field replaced. One it is given is the last asked for. */
-export function briefOfJobWith(fields: Partial<BriefOfJob> = {}): BriefOfJob {
+export function briefOfJobWith(fields: Stands<BriefOfJob> = {}): BriefOfJob {
   return {
     brief: null,
     running: false,

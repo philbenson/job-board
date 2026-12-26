@@ -27,11 +27,11 @@ const OF_HARBOUR = 'Harbour Engineer, Ottermere Example, Remote'
 const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
 
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
-const running = () => briefAnswer(202, briefOfJobWith({ running: true, left: 9 }))
+const running = () => briefAnswer(202, briefOfJobWith({ running: true, last_asked: 12, left: 9 }))
 const none = () => briefAnswer(200, briefOfJobWith())
 const written = () =>
   briefAnswer(200, briefOfJobWith({ brief: writtenBriefWith(), left: 9 }))
-const failed = () => briefAnswer(200, briefOfJobWith({ failure: 'declined', left: 9 }))
+const failed = () => briefAnswer(200, briefOfJobWith({ failure: 'declined', last_asked: 12, left: 9 }))
 
 /** The panel over `leads`, whose brief routes answer as told; marking takes a lead off. */
 async function mount(leads: ListedLead[], end = written) {

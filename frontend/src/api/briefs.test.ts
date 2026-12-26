@@ -20,6 +20,7 @@ describe('the routes of a brief', () => {
   it('reads the brief of the job with the token, and gives it as the service does', async () => {
     const body = briefOfJobWith({
       brief: writtenBriefWith(),
+      last_asked: 13,
       failure: 'declined',
       left: 0,
       next_at: '2026-12-25T15:00:00Z',
@@ -49,7 +50,7 @@ describe('the routes of a brief', () => {
   })
 
   it('asks for a brief about the job, and gives it as being written', async () => {
-    const body = briefOfJobWith({ running: true, left: 9 })
+    const body = briefOfJobWith({ running: true, last_asked: 13, left: 9 })
     const service = stubBriefService({ write: [() => briefAnswer(202, body)] })
 
     expect(await writeBrief(signedIn, 7)).toEqual({ stands: body })

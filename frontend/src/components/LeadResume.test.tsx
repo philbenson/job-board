@@ -12,7 +12,7 @@ import {
   stubResumeService,
   writtenResumeWith,
 } from '../test/resumeAnswers.ts'
-import { type Reply, never, thrownAway } from '../test/writingService.ts'
+import { type Reply, type Stands, never, thrownAway } from '../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 
@@ -65,10 +65,10 @@ function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null =
 
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
 
-const stands = (written: Partial<WrittenResume> = {}, fields: Partial<ResumeOfJob> = {}): Reply =>
+const stands = (written: Partial<WrittenResume> = {}, fields: Stands<ResumeOfJob> = {}): Reply =>
   () => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith(written), left: 9, ...fields }))
 const none: Reply = () => resumeAnswer(200, resumeOfJobWith())
-const taken: Reply = () => resumeAnswer(202, resumeOfJobWith({ running: true, left: 9 }))
+const taken: Reply = () => resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 22, left: 9 }))
 const lost: Reply = () => resumeAnswer(500, { detail: 'Internal Server Error' })
 const refused = (detail: string): Reply => () => resumeAnswer(409, { detail })
 
@@ -240,7 +240,7 @@ describe('a tailored resume, below its lead', () => {
   })
 
   it('holds what would change the text while another is written', async () => {
-    stubResumeService({ read: [stands({ edited: THEIRS, edits: 1 }, { running: true })] })
+    stubResumeService({ read: [stands({ edited: THEIRS, edits: 1 }, { running: true, last_asked: 22 })] })
     mount()
     await show()
     const change = button(/^Change the text/)
@@ -425,7 +425,7 @@ describe('a tailored resume, below its lead', () => {
   it('has the browser ask before the page goes with what they typed, wherever it is held', async () => {
     stubResumeService({
       read: [stands()],
-      save: [() => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith({ edits: 1 }) }))],
+      save: [stands({ edited: THEIRS, edits: 1 })],
     })
     const { list } = mount([HARBOUR, TIDE])
     await show()
@@ -497,7 +497,7 @@ describe('a tailored resume, below its lead', () => {
     await show()
     expect(box()).toHaveValue(THEIRS)
     type(`${THEIRS} And more.`)
-    answer(await resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith({ edits: 1 }) })))
+    answer(await stands({ edited: THEIRS, edits: 1 })())
     await later(0)
 
     expect(box()).toHaveValue(`${THEIRS} And more.`)
@@ -505,7 +505,7 @@ describe('a tailored resume, below its lead', () => {
 
   it('holds the box while another is written, which then is not the one they began from', async () => {
     stubResumeService({
-      read: [stands(), stands({}, { running: true }), stands({ id: 22 })],
+      read: [stands(), stands({}, { running: true, last_asked: 22 }), stands({ id: 22 })],
     })
     mount()
     await show()

@@ -55,7 +55,7 @@ describe('the questions routes', () => {
 
   it.each([
     [404, 'no such lead', 'This job is no longer among your leads. Take it off to ask without it.'],
-    [409, 'Your last question is still being answered', 'Your last question is still being answered'],
+    [409, 'Your last question is still being answered; wait for it to finish', 'Your last question is still being answered; wait for it to finish'],
     [422, [{ msg: 'a question must be at most 500 characters' }], 'a question must be at most 500 characters.'],
     [429, 'You can ask the next in 5 minutes.', 'You can ask the next in 5 minutes.'],
   ])('says why a question was refused with a %i', async (status, detail, message) => {

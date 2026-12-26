@@ -54,7 +54,7 @@ describe('the routes of a tailored resume', () => {
   })
 
   it('asks for the first with no resume named, and for the next with the one that is shown', async () => {
-    const body = resumeOfJobWith({ running: true, left: 9 })
+    const body = resumeOfJobWith({ running: true, last_asked: 22, left: 9 })
     const service = stubResumeService({ write: [() => resumeAnswer(202, body)] })
 
     expect(await writeTailoredResume(signedIn, 7, null)).toEqual({ stands: body })

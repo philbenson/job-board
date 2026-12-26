@@ -390,7 +390,7 @@ describe('Account', () => {
             questionsWith({ last: lastQuestionWith({ answer: null, ...failed }) }),
           )
         case '/api/leads/1/brief':
-          return briefAnswer(200, briefOfJobWith(failed))
+          return briefAnswer(200, briefOfJobWith({ last_asked: 12, ...failed }))
         default:
           return page(url, init)
       }
@@ -580,7 +580,7 @@ describe('Account', () => {
       clerk.signedIn = true
       clerk.getToken.mockResolvedValue('header.payload.signature')
       let usageReads = 0
-      const running = briefOfJobWith({ running: true })
+      const running = briefOfJobWith({ running: true, last_asked: 12 })
       const ended = briefOfJobWith({ brief: writtenBriefWith() })
       const reads = [briefOfJobWith(), ended]
       stubPage('working-key', {
@@ -629,7 +629,7 @@ describe('Account', () => {
         'GET /api/marks?kind=applied&offset=0': () =>
           marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
         'GET /api/leads/7/resume': () => resumeAnswer(200, reads.shift() ?? ended),
-        'POST /api/leads/7/resume': () => resumeAnswer(202, resumeOfJobWith({ running: true })),
+        'POST /api/leads/7/resume': () => resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 21 })),
       })
       render(<Account />)
       await act(() => vi.advanceTimersByTimeAsync(0))

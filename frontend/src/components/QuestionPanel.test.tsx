@@ -217,7 +217,7 @@ describe('the panel to ask about the leads', () => {
   })
 
   it('says why a question was refused, keeps its words and job, and reads the last again', async () => {
-    const still = 'Your last question is still being answered.'
+    const still = 'Your last question is still being answered; wait for it to finish'
     const service = stubQuestionService({
       read: [gives(null), gives(runningQuestion()), gives(lastQuestionWith())],
       ask: [() => questionsAnswer(409, { detail: still })],
