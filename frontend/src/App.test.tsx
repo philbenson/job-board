@@ -9,7 +9,8 @@ import type { MeBody } from './api/me.ts'
 // reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   // Clerk's own load status; like Clerk's, Show renders nothing until ready.
-  status: 'ready' as 'loading' | 'ready' | 'error',
+  // Broken, the first of its parts on the page throws.
+  status: 'ready' as 'loading' | 'ready' | 'error' | 'broken',
   signedIn: false,
   providerKeys: [] as (string | undefined)[],
   getToken: vi.fn<() => Promise<string | null>>(),
@@ -20,8 +21,12 @@ vi.mock('@clerk/react', () => ({
     clerk.providerKeys.push(props.publishableKey)
     return props.children
   },
-  ClerkLoading: (props: { children: ReactNode }) =>
-    clerk.status === 'loading' ? props.children : null,
+  ClerkLoading: (props: { children: ReactNode }) => {
+    if (clerk.status === 'broken') {
+      throw new Error('Clerk broke')
+    }
+    return clerk.status === 'loading' ? props.children : null
+  },
   ClerkFailed: (props: { children: ReactNode }) =>
     clerk.status === 'error' ? props.children : null,
   Show: (props: { when: string; children: ReactNode }) =>
@@ -192,6 +197,21 @@ describe('App', () => {
     expect(
       screen.queryByRole('button', { name: 'Sign in' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('says that the page stopped working, under its name, when what holds the panels throws', () => {
+    serviceNeverAnswers()
+    // React writes each error that a boundary caught.
+    const written = vi.spyOn(console, 'error').mockImplementation(() => {})
+    clerk.status = 'broken'
+
+    render(<App publishableKey={PUBLISHABLE_KEY} />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Job board' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This page stopped working. Reload it to try again.',
+    )
+    written.mockRestore()
   })
 
   describe('when signed in', () => {

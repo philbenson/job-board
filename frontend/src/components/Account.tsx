@@ -12,6 +12,7 @@ import type { Lead } from '../api/leads.ts'
 import { isKeyFailure } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { AccountPanel } from './AccountPanel.tsx'
+import { PanelBoundary } from './Boundary.tsx'
 import { DataDeleted } from './DataDeleted.tsx'
 import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
@@ -89,18 +90,20 @@ function SignedIn() {
           }}
         />
       ) : (
-        <DeleteMyDataPanel
-          provider={provider}
-          onBegin={() => {
-            setStage('deleting')
-          }}
-          onKeep={() => {
-            setStage('here')
-          }}
-          onDeleted={() => {
-            setStage('deleted')
-          }}
-        />
+        <PanelBoundary heading="Delete my data">
+          <DeleteMyDataPanel
+            provider={provider}
+            onBegin={() => {
+              setStage('deleting')
+            }}
+            onKeep={() => {
+              setStage('here')
+            }}
+            onDeleted={() => {
+              setStage('deleted')
+            }}
+          />
+        </PanelBoundary>
       )}
     </>
   )
@@ -130,6 +133,9 @@ function SignedIn() {
  * that a lead they mark as applied to has it in the list it goes to.
  * `onProvider` hears from the key's panel whose key is saved, which every panel
  * that says what is sent, or why a run failed, is given to name.
+ *
+ * Each panel is in a boundary of its own, so that a fault in one leaves the
+ * others.
  */
 function Panels({
   statusLine,
@@ -188,54 +194,80 @@ function Panels({
 
   return (
     <>
-      <AccountPanel ref={statusLine} />
-      <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
-      <UsagePanel changes={runs} />
-      <ResumePanel onChange={changed} />
+      <PanelBoundary>
+        <AccountPanel ref={statusLine} />
+      </PanelBoundary>
+      <PanelBoundary heading="Model key">
+        <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
+      </PanelBoundary>
+      <PanelBoundary heading="What your key was used for">
+        <UsagePanel changes={runs} />
+      </PanelBoundary>
+      <PanelBoundary heading="Resume">
+        <ResumePanel onChange={changed} />
+      </PanelBoundary>
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <InterviewPanel
-          changes={changes}
-          provider={provider}
-          onSaved={saved}
-          onTurnEnded={runEnded}
-        />
-        <ProfilePanel saves={saves} />
+        <PanelBoundary heading="Interview">
+          <InterviewPanel
+            changes={changes}
+            provider={provider}
+            onSaved={saved}
+            onTurnEnded={runEnded}
+          />
+        </PanelBoundary>
+        <PanelBoundary heading="Your profile">
+          <ProfilePanel saves={saves} />
+        </PanelBoundary>
       </div>
-      <LeadWeightsPanel onSaved={weightsSaved} />
-      <LeadsPanel
-        changes={weightSaves + marksUndone}
-        provider={provider}
-        onMarked={marked}
-        onAsk={askAbout}
-        onWritingEnded={runEnded}
-        typing={typing}
-      />
-      <QuestionPanel
-        box={questionBox}
-        about={about}
-        provider={provider}
-        onForget={forget}
-        onEnded={runEnded}
-      />
-      <MarksPanel
-        kind="applied"
-        changes={marksMade}
-        provider={provider}
-        onUndone={undone}
-        onOtherKind={marked}
-        onAsk={askAbout}
-        onWritingEnded={runEnded}
-        typing={typing}
-      />
-      <MarksPanel
-        kind="passed"
-        changes={marksMade}
-        onUndone={undone}
-        onOtherKind={marked}
-      />
-      <LinksPanel changes={marksMade + marksUndone} />
-      <FilteredOutPanel />
+      <PanelBoundary heading="How your leads are ranked">
+        <LeadWeightsPanel onSaved={weightsSaved} />
+      </PanelBoundary>
+      <PanelBoundary heading="Your leads">
+        <LeadsPanel
+          changes={weightSaves + marksUndone}
+          provider={provider}
+          onMarked={marked}
+          onAsk={askAbout}
+          onWritingEnded={runEnded}
+          typing={typing}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Ask about your leads">
+        <QuestionPanel
+          box={questionBox}
+          about={about}
+          provider={provider}
+          onForget={forget}
+          onEnded={runEnded}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Jobs you applied to">
+        <MarksPanel
+          kind="applied"
+          changes={marksMade}
+          provider={provider}
+          onUndone={undone}
+          onOtherKind={marked}
+          onAsk={askAbout}
+          onWritingEnded={runEnded}
+          typing={typing}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Jobs you passed on">
+        <MarksPanel
+          kind="passed"
+          changes={marksMade}
+          onUndone={undone}
+          onOtherKind={marked}
+        />
+      </PanelBoundary>
+      <PanelBoundary heading="Add a job by its link">
+        <LinksPanel changes={marksMade + marksUndone} />
+      </PanelBoundary>
+      <PanelBoundary heading="Filtered out">
+        <FilteredOutPanel />
+      </PanelBoundary>
     </>
   )
 }

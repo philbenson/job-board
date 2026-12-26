@@ -76,6 +76,10 @@ Every request goes through `request` in `src/api/request.ts`, whose comment show
 
 After a change that may have been made, a panel reads once how things stand, and takes that reading as the answer. A change that lands after it shows at the next reading. Where the service can still be at work for many seconds, checking a key or taking in a resume, the panel says "not yet" of a change that the reading does not hold. It says that it cannot tell when the reading fails or does not settle it, as when an added job is not in the list. An answer in the interview counts as sent only once the conversation holds it. The deletion of a person's data has nothing to read, since a request would make their row anew: from the first try without an answer, the panel says that the data may be gone.
 
+## When part of the page breaks
+
+An error while a panel is drawn takes away that panel alone. Its heading stays, with a sentence that says to reload the page. Each panel in `src/components/Account.tsx` has a `PanelBoundary` for this. An error outside the panels leaves one sentence in the place of the whole page, by the boundary in `src/App.tsx`.
+
 ## The API types
 
 `src/api/schema.ts` is generated, never edited by hand: the API client and the tests' response bodies are typed from it, so a field the backend renames fails `npm run typecheck`. The generator, openapi-typescript, lives in `codegen/` with its own packages and lock file because it needs TypeScript 5 and cannot install beside the TypeScript 7 compiler the app uses; that folder goes once a generator release works with TypeScript 7.
