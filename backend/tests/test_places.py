@@ -7,7 +7,7 @@ import pytest
 from search_examples import CITIES, COMPANIES
 
 from job_board.profile_sections import Places
-from job_board.searches.place_names import NAMES
+from job_board.searches.place_names import NAMES, folded
 from job_board.searches.places import (
     LONGEST_FOR_THE_RANK,
     found_for,
@@ -464,6 +464,12 @@ def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
 
     assert found_for("philadelphia", [long]).named == [long]
     assert found_for("Philly", [long]).named == []
+
+
+def test_a_place_of_marks_out_of_order_is_read_in_no_time() -> None:
+    started = time.monotonic()
+    folded("Berlin" + "\u0327\u0591" * 200_000)
+    assert time.monotonic() - started < 5  # it takes far less than a second, or minutes
 
 
 def test_reads_every_name_it_lists() -> None:
