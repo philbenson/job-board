@@ -995,6 +995,16 @@
               }
             }
           },
+          "404": {
+            "description": "That link was removed as it was found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkNotThere"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The person's data was deleted while this was on its way, or they have as many links as one person can have",
             "content": {
@@ -3362,6 +3372,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }

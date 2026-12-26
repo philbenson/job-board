@@ -3210,6 +3210,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
+            /** @description That link was removed as it was found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkNotThere"];
+                };
+            };
             /** @description The person's data was deleted while this was on its way, or they have as many links as one person can have */
             409: {
                 headers: {
@@ -4989,6 +4998,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description The person's data was deleted while this was on its way, or the one named does not stand as it was named, or another is being written */
