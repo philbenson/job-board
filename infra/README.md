@@ -237,6 +237,8 @@ Run the workflow as well after a change to the backend code that scoring uses, s
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
 
+GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and lists what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
+
 GitHub switches the daily look off when a public repository has had no activity for 60 days, and leaves it off in a new fork. To turn it on, choose **functions behind** on the **Actions** page, then **Enable workflow**. A run of it that fails could not look, and says nothing about the functions. Run it again from its own page, since it counts as a check on the commit too.
 
 Nothing here deploys by itself. Running the workflow twice on `main`'s newest commit is safe. It refuses any older one: running an old run again would put the functions back to that run's code. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.

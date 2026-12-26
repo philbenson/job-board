@@ -93,16 +93,19 @@ It compares `main` with the commit of the last deployment that succeeded, over t
 
 | What it finds | What it does |
 | --- | --- |
-| no deployment has succeeded yet | nothing |
+| no run of a deployment is listed, and `main` is less than 90 days old | nothing: no deployment has succeeded yet |
+| the deployed commit is no longer in `main`'s history | opens the issue at once, unless it is open already |
 | no file differs | closes its issue, if one is open |
 | files differ, and the oldest change to them was merged less than a day ago | closes its issue, if one is open |
 | files differ, and the oldest change to them was merged more than a day ago | opens the issue, unless it is open already |
 
 So after a deployment the issue closes even when newer changes are waiting. GitHub sends no message about an issue that stays open, so the next change that waits too long needs a new one.
 
+GitHub keeps a run of a public repository for 90 days at most, and `RUNS_KEPT_DAYS` in the script holds that number. When no run is listed and `main` is older than that, no deployment succeeded in the last 90 days, and which commit the functions run is not known here. The script then compares `main` with `main` as it stood 90 days ago, by the last three rows of the table, but closes nothing: the change that an open issue tells of may be older still. The issue it opens says that no deployment succeeded in those days, and names no commit that the functions run. If you set a shorter time for the repository, under **Settings**, **Actions**, **General**, the issue can say 90 days after fewer.
+
 It knows its own issue by the title and by who opened it, so an issue of the same title that somebody else opened is left alone. An open issue is never rewritten: it says what was true when it was opened. If you close it while the functions are still behind, the next look opens another.
 
-Anyone can read the issue and the workflow's log. The issue holds two short commit hashes, how many files differ in each of the places in `MADE_OF`, and how to start the deployment. It names no address, account, role, setting or person, and a test holds it to that.
+Anyone can read the issue and the workflow's log. The issue holds at most two short commit hashes, how many files differ in each of the places in `MADE_OF`, and how to start the deployment. It names no address, account, role, setting or person, and a test holds it to that.
 
 It exits 0 when it could look, whatever it found, and 2 when it could not. It refuses to run outside GitHub Actions, where it would open the issue under your own name. To have it look now, start **functions behind** from the Actions page.
 
