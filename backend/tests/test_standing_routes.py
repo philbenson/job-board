@@ -81,7 +81,7 @@ async def test_a_mark_is_answered_as_the_list_of_marks_has_it(planted: Planted) 
         [listed] = (await marks(client, reader, "applied"))["marks"]
         found = await standing(client, reader, posting)
 
-    assert (listed["listed"], len(listed["updates"])) == (False, 1)
+    assert (listed["still_open"], len(listed["updates"])) == (False, 1)
     assert found == {"mark": listed, "starred": False}
 
 

@@ -47,7 +47,7 @@ describe('readMarks', () => {
   it('asks for one kind from a place in the list, and gives the marks in the order sent', async () => {
     const marks = [
       markWith({ posting_id: 9, kind: 'passed', reason: 'Too junior.' }),
-      markWith({ posting_id: 3, listed: false, updates: [updateWith(), updateWith({ note: 'x' })] }),
+      markWith({ posting_id: 3, still_open: false, updates: [updateWith(), updateWith({ note: 'x' })] }),
     ]
     const fetchMock = reply(() => marksAnswer(200, { marks, total: 40 }))
 
@@ -69,7 +69,7 @@ describe('readMarks', () => {
     ['a mark without its posting', listing({ posting_id: undefined })],
     ['a reason that is not text', listing({ reason: 5 })],
     ['a time that is none', listing({ marked_at: 'today' })],
-    ['a mark that does not say whether it is listed', listing({ listed: undefined })],
+    ['a mark that does not say whether it is still open', listing({ still_open: undefined })],
     ['a mark that does not say whether it has a brief', listing({ has_brief: undefined })],
     ['a mark that does not say whether it has a resume', listing({ has_resume: null })],
     ['a lead outside the contract', listing({ lead: { ...leadWith(), title: null } })],

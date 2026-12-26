@@ -72,7 +72,7 @@ describe('MarksPanel', () => {
       markWith({
         kind: 'passed',
         reason: 'Too junior.',
-        listed: false,
+        still_open: false,
         marked_at,
         lead: leadWith({ title: 'Harbour Engineer', rank: 74 }),
       }),
@@ -189,7 +189,7 @@ describe('MarksPanel', () => {
 
   it('says an undone job that has closed comes back only from another board', async () => {
     const user = userEvent.setup()
-    service([markWith({ listed: false, lead: leadWith({ title: 'Job 1' }) })])
+    service([markWith({ still_open: false, lead: leadWith({ title: 'Job 1' }) })])
     render(<MarksPanel kind="applied" />)
     await screen.findByText('Showing 1 of 1.')
 

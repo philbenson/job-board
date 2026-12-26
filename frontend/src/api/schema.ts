@@ -1515,10 +1515,10 @@ export interface components {
              */
             marked_at: string;
             /**
-             * Listed
+             * Still Open
              * @description Whether the posting is still open on its board today.
              */
-            listed: boolean;
+            still_open: boolean;
             /**
              * Has Brief
              * @description Whether the person has a brief about this job, or one is being written.

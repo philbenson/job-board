@@ -25,7 +25,7 @@ class Mark(BaseModel):
     kind: MarkKind
     reason: str | None  # why they passed, if they said
     marked_at: datetime
-    listed: bool = Field(description="Whether the posting is still open on its board today.")
+    still_open: bool = Field(description="Whether the posting is still open on its board today.")
     has_brief: bool = Field(
         description="Whether the person has a brief about this job, or one is being written."
     )
@@ -46,7 +46,7 @@ class Marks(BaseModel):
 
 
 def _answer(
-    mark: LeadMark, updates: list[Update], *, listed: bool, has_brief: bool, has_resume: bool
+    mark: LeadMark, updates: list[Update], *, still_open: bool, has_brief: bool, has_resume: bool
 ) -> Mark:
     return Mark.model_validate(
         {
@@ -54,7 +54,7 @@ def _answer(
             "kind": mark.kind,
             "reason": mark.reason,
             "marked_at": mark.marked_at,
-            "listed": listed,
+            "still_open": still_open,
             "has_brief": has_brief,
             "has_resume": has_resume,
             "lead": mark.lead,
@@ -71,10 +71,12 @@ def _of_today(person_id: int) -> Select[bool, bool, bool]:
 async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
     """One mark with its updates and how its job stands today, as ``marks_of`` lists it."""
     updates = await updates_on(session, [mark])
-    listed, brief, resume = (
+    still_open, brief, resume = (
         await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
     ).one()
-    return _answer(mark, updates[mark.id], listed=listed, has_brief=brief, has_resume=resume)
+    return _answer(
+        mark, updates[mark.id], still_open=still_open, has_brief=brief, has_resume=resume
+    )
 
 
 async def marks_of(
@@ -95,8 +97,8 @@ async def marks_of(
     rows = found.all()
     updates = await updates_on(session, [mark for *_, mark in rows])
     marks = [
-        _answer(mark, updates[mark.id], listed=listed, has_brief=brief, has_resume=resume)
-        for listed, brief, resume, mark in rows
+        _answer(mark, updates[mark.id], still_open=still_open, has_brief=brief, has_resume=resume)
+        for still_open, brief, resume, mark in rows
     ]
     # Two statements, so a mark made between them could leave the count behind.
     return Marks(marks=marks, total=max(total or 0, offset + len(marks) if marks else 0))

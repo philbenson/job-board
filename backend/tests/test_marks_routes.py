@@ -100,7 +100,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         "kind": body["kind"],
         "reason": body.get("reason"),
         "marked_at": made.json()["marked_at"],
-        "listed": True,
+        "still_open": True,
         "has_brief": False,
         "has_resume": False,
         "lead": before,
@@ -121,7 +121,7 @@ async def test_the_lead_is_kept_as_it_stood_after_its_posting_changes_and_closes
         [kept] = (await marks(client, reader, "applied"))["marks"]
 
     assert kept["lead"]["title"] == "Harbour Engineer"
-    assert kept == {**made, "listed": False}
+    assert kept == {**made, "still_open": False}
 
 
 # A lead as marks have kept it since the first one, written out by hand. A mark
@@ -175,7 +175,7 @@ async def test_taking_back_a_closed_postings_mark_returns_the_job_from_another_b
         assert await leads(client, reader) == []
         await undo(client, reader, marked)
 
-        assert kept["listed"] is False  # which is said of the posting alone
+        assert kept["still_open"] is False  # which is said of the posting alone
         assert await leads(client, reader) == [twin]
 
 
@@ -190,7 +190,7 @@ async def test_a_lead_whose_posting_closed_while_they_were_applying_can_be_marke
         made = await mark(client, reader, posting, APPLIED)
 
     assert made.status_code == 200
-    assert made.json()["listed"] is False
+    assert made.json()["still_open"] is False
 
 
 async def test_a_lead_read_through_its_twins_rating_can_be_marked(planted: Planted) -> None:

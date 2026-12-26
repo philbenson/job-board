@@ -5053,9 +5053,9 @@
             "format": "date-time",
             "title": "Marked At"
           },
-          "listed": {
+          "still_open": {
             "type": "boolean",
-            "title": "Listed",
+            "title": "Still Open",
             "description": "Whether the posting is still open on its board today."
           },
           "has_brief": {
@@ -5086,7 +5086,7 @@
           "kind",
           "reason",
           "marked_at",
-          "listed",
+          "still_open",
           "has_brief",
           "has_resume",
           "lead",
