@@ -1442,6 +1442,180 @@ describe('ModelKeyPanel', () => {
     })
   })
 
+  describe('when the page comes back into view', () => {
+    const STOPPED = {
+      ...SAVED,
+      failure: 'rejected',
+      failed_at: '2026-11-09T12:00:00Z',
+    } satisfies SavedModelKeyBody
+
+    async function comesBack(): Promise<void> {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
+    /** The panel once it shows `first`, whose later readings answer as `next` says. */
+    async function shown(first: Reply, line: string, next: Reply, replies: Omit<KeyReplies, 'get'> = {}) {
+      const keyRoute = service({ ...replies, get: inTurn(first, next) })
+      const onChange = vi.fn<() => void>()
+      render(<ModelKeyPanel onChange={onChange} />)
+      await screen.findByText(line)
+      return { keyRoute, onChange }
+    }
+
+    it('shows the key that was saved elsewhere in the place of the one it showed', async () => {
+      const { onChange } = await shown(
+        () => answer(200, SAVED),
+        SAVED_LINE,
+        () => answer(200, NEWLY_SAVED),
+      )
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(SAVED_LINE)).toBeNull()
+      // The interview is missing no more and no less than it was.
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('says no more that a key stopped working once another is saved elsewhere', async () => {
+      const { onChange } = await shown(
+        () => answer(200, STOPPED),
+        STOPPED_LINE,
+        () => answer(200, NEWLY_SAVED),
+      )
+      expect(screen.getByText(/stopped accepting this key/)).toBeInTheDocument()
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(/stopped accepting this key/)).toBeNull()
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('says that the key stopped working while the page was away', async () => {
+      const { onChange } = await shown(
+        () => answer(200, SAVED),
+        SAVED_LINE,
+        () => answer(200, STOPPED),
+      )
+
+      await comesBack()
+
+      expect(screen.getByText(STOPPED_LINE)).toBeInTheDocument()
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('says that no key is saved once it was removed elsewhere', async () => {
+      const { onChange } = await shown(
+        () => answer(200, SAVED),
+        SAVED_LINE,
+        () => answer(404, NONE),
+      )
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.queryByText(SAVED_LINE)).toBeNull()
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a key saved elsewhere where it said that none was, on the form of its company', async () => {
+      const { onChange } = await shown(
+        () => answer(404, NONE),
+        NONE_SAVED,
+        () => answer(200, { ...NEWLY_SAVED, provider: 'openai' }),
+      )
+
+      await comesBack()
+
+      expect(screen.getByText('OpenAI key ending in wxyz, checked Nov 8, 2026')).toBeInTheDocument()
+      expect(screen.queryByText(NONE_SAVED)).toBeNull()
+      expect(screen.queryByLabelText(/API key$/)).toBeNull()
+      expect(onChange).toHaveBeenCalledTimes(1)
+      await userEvent.setup().click(button('Replace key'))
+      expect(choice('OpenAI')).toBeChecked()
+    })
+
+    it.each<[string, Reply, string]>([
+      ['no key was saved', () => answer(404, NONE), NONE_SAVED],
+      ['a key had stopped being usable', () => answer(200, { ...SAVED, usable: false }), 'Your saved key ending in abcd can no longer be used. Enter it again.'],
+    ])('keeps a key being typed, whose it is and focus on it, where %s and one now is', async (_was, first, line) => {
+      await shown(first, line, () => answer(200, NEWLY_SAVED))
+      const user = userEvent.setup()
+      await user.click(choice('OpenAI'))
+      await user.type(keyInput('OpenAI'), 'sk-half-typed')
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(choice('OpenAI')).toBeChecked()
+      expect(keyInput('OpenAI')).toHaveValue('sk-half-typed')
+      expect(keyInput('OpenAI')).toHaveFocus()
+      await user.click(button('Cancel'))
+      expect(button('Replace key')).toHaveFocus()
+    })
+
+    it('shows the key it could not tell of at first, and closes the form it was typed in', async () => {
+      let reads = 0
+      service({
+        put: () => Promise.reject(new TypeError('no network')),
+        get: () => {
+          reads += 1
+          return reads < 3 ? answer(404, NONE) : answer(200, NEWLY_SAVED)
+        },
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(NONE_SAVED)
+      await user.type(keyInput(), KEY)
+      await user.click(button('Save key'))
+      expect(await screen.findByText(NOT_SAVED_YET)).toBeInTheDocument()
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      expect(screen.queryByLabelText(/API key$/)).toBeNull()
+      expect(button('Replace key')).toHaveFocus()
+    })
+
+    it('says no more that a key was removed once another is saved elsewhere', async () => {
+      await shown(
+        () => answer(200, SAVED),
+        SAVED_LINE,
+        () => answer(200, NEWLY_SAVED),
+        { delete: noContent },
+      )
+      await userEvent.setup().click(button('Remove key'))
+      expect(await screen.findByText(REMOVED)).toBeInTheDocument()
+      guideLine().focus()
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
+    it.each<[string, Reply]>([
+      ['does not come', () => Promise.reject(new TypeError('no network'))],
+      ['is a failure', () => answerText(500, 'down')],
+    ])('leaves the panel as it was when the reading %s', async (_how, next) => {
+      const { keyRoute, onChange } = await shown(() => answer(200, SAVED), SAVED_LINE, next)
+
+      await comesBack()
+
+      expect(callsWith(keyRoute, 'GET')).toHaveLength(2)
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
   it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {
     const check = later()
     service({ get: () => answer(404, NONE), put: check.reply })

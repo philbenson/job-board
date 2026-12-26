@@ -4,7 +4,7 @@ The job board's web app: React and TypeScript, built with Vite. It shows the app
 
 Once a person is signed in, the page says whether the service recognised them. Below that is everything they can do, a panel for each, in this order:
 
-- **Model key.** They choose whose model to use, Anthropic's, OpenAI's or Google's, and save, replace or remove their own API key from that company. The page sends the key to the service and never keeps it in the browser.
+- **Model key.** They choose whose model to use, Anthropic's, OpenAI's or Google's, and save, replace or remove their own API key from that company. The page sends the key to the service and never keeps it in the browser. It reads what is saved again as it comes back into view, in case the key was changed in another tab.
 - **What the key was used for**, in the last 30 days, and about what it cost.
 - **Resume.** They upload one PDF, see its size and when it was uploaded, and remove it. They also check, correct and save the text the service read from it.
 - **Interview.** It says what is missing before it can start: a working key, or a checked resume text. Then it shows the conversation with each speaker named, takes each answer, tries a failed turn again, and deletes the conversation after asking. It stands beside the profile on a screen 64rem wide or wider.
