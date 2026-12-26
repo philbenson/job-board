@@ -8,6 +8,7 @@ import {
 } from '../api/filters.ts'
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import type { RefusedAt } from '../api/profile.ts'
+import { MAX_FILTER_WORDS } from '../api/serviceLimits.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { isLost, lookedUp } from './lostSave.ts'
 import { noticeAnd } from './notices.ts'
@@ -19,8 +20,6 @@ import { UnaddedContext, useUnaddedRefusal } from './unadded.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { useSaid } from './useSaid.ts'
 import { whenVisible } from './whenVisible.ts'
-
-const MAX_FILTER_WORDS = 50 // MAX_FILTER_WORDS in the backend's own_words.py
 
 const NOT_LOADED = 'Could not load your words.'
 const NOT_CHECKED = 'Could not check your words; your changes are still here'

@@ -51,6 +51,7 @@ from job_board.interview.graph import (
     INTERVIEW_MODEL_CALLS,
     NOT_BEFORE_AN_ANSWER,
     NOT_ENDED,
+    NOT_ENDED_BEFORE_AN_ANSWER,
     NOT_WHOLE,
     Context,
     InterviewGraph,
@@ -75,7 +76,7 @@ from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey
 from job_board.on_request.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
-from job_board.profiles import save_section
+from job_board.profiles import Profile, save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 from job_board.providers.history import written_by
@@ -614,6 +615,7 @@ def test_the_tools_are_one_save_per_section_and_the_finish_and_none_takes_a_pers
         FINISH,
     ]
     assert [tool.section for tool in SECTION_TOOLS] == list(get_args(SectionName))
+    assert set(get_args(SectionName)) == set(Profile.model_fields)
     names = property_names([tool["input_schema"] for tool in TOOLS])
     assert "titles" in names and "days_a_week" in names  # the walk reaches nested fields
     assert [name for name in names if "person" in name or name.endswith("_id")] == []
@@ -882,13 +884,33 @@ async def test_the_interview_stops_after_its_last_model_call(interview: Run) -> 
 
 
 async def test_finishing_ends_the_interview_finished(interview: Run) -> None:
-    script(interview, calling((FINISH, {}), text="Thank you, that is everything."))
+    goodbye = calling((FINISH, {}), text="Thank you, that is everything.")
+    script(interview, AIMessage(FIRST_QUESTION), goodbye)
     await interview.start()
+    await interview.answer("Nothing more, thank you.")
 
     snapshot = await interview.snapshot()
     assert snapshot.next == ()
     assert snapshot.values["ended"] == "finished"
-    assert len(interview.model.requests) == 1
+    assert len(interview.model.requests) == 2
+
+
+async def test_an_end_before_the_person_has_answered_is_refused_and_the_model_asks(
+    interview: Run,
+) -> None:
+    """An interview that ended with no question could only be deleted and started again."""
+    script(
+        interview,
+        calling((FINISH, {}), text="Goodbye."),
+        AIMessage(FIRST_QUESTION),
+    )
+    await interview.start()
+
+    heard = interview.model.requests[1][-1]
+    assert isinstance(heard, ToolMessage)
+    assert (heard.status, heard.text) == ("error", NOT_ENDED_BEFORE_AN_ANSWER)
+    assert (await interview.snapshot()).values["ended"] is None
+    assert await interview.question() == FIRST_QUESTION
 
 
 async def test_a_reply_that_ends_beside_a_refused_save_goes_on_until_the_save_is_kept(

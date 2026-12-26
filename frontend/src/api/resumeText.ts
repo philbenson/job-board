@@ -43,10 +43,6 @@ export type TextRead = { resumeText: ResumeText } | NoResume
 /** Refused, it comes with the first rule the text broke, quoting none of it. */
 export type TextSave = { resumeText: ResumeText } | Refused | Replaced | NoResume
 
-// The backend's cap, MAX_RESUME_TEXT_LENGTH in resumes/text_rules.py, on a tailored
-// resume too, which refuses past it.
-export const MAX_RESUME_TEXT_LENGTH = 15_000
-
 const STATES: readonly ReadState[] = ['found', 'cut', 'none_found', 'failed', null]
 
 /**

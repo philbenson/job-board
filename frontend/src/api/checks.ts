@@ -1,10 +1,7 @@
+import { HIGHEST_FIT, HIGHEST_SCORE, LOWEST_SCORE } from './serviceLimits.ts'
+
 /** What a client asks of one field of an answer before the page shows it. */
 export type Check = (value: unknown) => boolean
-
-// The backend's scales, which it holds every rating to.
-const LOWEST_SCORE = 1
-const HIGHEST_SCORE = 5
-const HIGHEST_FIT = 100
 
 export function isText(value: unknown): boolean {
   return typeof value === 'string'

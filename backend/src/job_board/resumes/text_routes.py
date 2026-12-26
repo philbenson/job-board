@@ -13,19 +13,24 @@ from datetime import datetime
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import Person, ResumeRow
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.resumes.text_rules import ReadState, checked_resume_text
+from job_board.published_lengths import LONGEST_TAKEN, Published
+from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH, ReadState, checked_resume_text
 
 NO_RESUME = "No resume uploaded"
 REPLACED = "Your resume was replaced since this text was read"
 
 router = APIRouter()
+
+TextOfAResume = Annotated[
+    str, Published(checked_resume_text, LONGEST_TAKEN, MAX_RESUME_TEXT_LENGTH)
+]
 
 
 class ResumeText(BaseModel):
@@ -48,7 +53,7 @@ class CheckedText(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: Annotated[str, AfterValidator(checked_resume_text)]
+    text: TextOfAResume
     uploaded_at: AwareDatetime
 
 

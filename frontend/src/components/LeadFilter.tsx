@@ -3,10 +3,10 @@ import {
   EVERY_LEAD,
   type LeadQuery,
   type LeadSort,
-  MAX_SEARCH_LENGTH,
   type Workplace,
   WORKPLACE_NAMES,
 } from '../api/leads.ts'
+import { MAX_SEARCH_LENGTH } from '../api/serviceLimits.ts'
 import { ChoiceSet } from './ChoiceSet.tsx'
 import { WITHIN_CHOICES } from './leadSearchText.ts'
 import type { Choice } from './profileChoices.ts'

@@ -8,7 +8,7 @@ import {
   type Weights,
   type WeightsRefused,
 } from '../api/leadWeights.ts'
-import { MAX_WEIGHT } from '../api/maxWeight.ts'
+import { MAX_WEIGHT } from '../api/serviceLimits.ts'
 import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
 import { PAGE_PARTS } from './pageParts.ts'

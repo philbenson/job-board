@@ -6,11 +6,10 @@ import {
   type FilteredPostings,
 } from '../api/filters.ts'
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import { MAX_DROPPED } from '../api/serviceLimits.ts'
 import { FilteredList } from './FilteredList.tsx'
 import { LOWER_LEVEL } from './NearbyTitlesPart.tsx'
 import { whenVisible } from './whenVisible.ts'
-
-const MAX_DROPPED = 100 // MAX_DROPPED in the backend's title_filters/routes.py
 
 // What in the person's list or profile lets such a posting back. Keyed by the
 // backend's own kinds, so one it adds fails the type check here until the page

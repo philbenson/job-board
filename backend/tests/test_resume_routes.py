@@ -23,7 +23,8 @@ from starlette.types import Message
 from job_board.app import create_app
 from job_board.resumes import upload
 from job_board.resumes.text_reading import ResumeTextReader
-from job_board.resumes.text_rules import Reading
+from job_board.resumes.text_rules import MAX_RESUME_PAGES, Reading
+from job_board.resumes.upload import MAX_RESUME_BYTES
 
 LARGEST = 5 * 1024 * 1024
 CHUNK = 64 * 1024
@@ -550,10 +551,18 @@ def test_the_description_declares_each_answer_and_the_file_as_the_body() -> None
     assert set(route["delete"]["responses"]) == {"204", "401"}
     assert route["put"]["requestBody"] == {
         "required": True,
-        "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        "content": {
+            "application/pdf": {
+                "schema": {"type": "string", "format": "binary", "maxLength": MAX_RESUME_BYTES}
+            }
+        },
+        # The page says or keeps to these itself.
+        "x-longest-arrival-seconds": upload.LONGEST_ARRIVAL_SECONDS,
+        "x-most-pages-read": MAX_RESUME_PAGES,
     }
     for status in ("400", "408", "409", "411", "413", "415", "503"):
         refusal = route["put"]["responses"][status]["content"]["application/json"]["schema"]
-        assert refusal == {"$ref": "#/components/schemas/Refused"}
+        body = "ResumeReadingBusy" if status == "503" else "Refused"
+        assert refusal == {"$ref": f"#/components/schemas/{body}"}
     assert schemas["Resume"]["required"] == ["resume"]
     assert schemas["SavedResume"]["required"] == ["size_bytes", "uploaded_at"]

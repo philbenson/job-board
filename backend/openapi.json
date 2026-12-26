@@ -54,7 +54,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -139,7 +139,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -433,7 +433,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/TitleCheckBusy"
                 }
               }
             }
@@ -487,7 +487,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-most-listed": 100
       }
     },
     "/health": {
@@ -994,6 +995,16 @@
               }
             }
           },
+          "404": {
+            "description": "That link was removed as it was found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkNotThere"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The person's data was deleted while this was on its way, or they have as many links as one person can have",
             "content": {
@@ -1082,7 +1093,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LinkNotThere"
                 }
               }
             }
@@ -1245,7 +1256,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -1345,7 +1356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkNotThere"
                 }
               }
             }
@@ -1440,7 +1451,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkNotThere"
                 }
               }
             }
@@ -1538,7 +1549,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkOrUpdateNotThere"
                 }
               }
             }
@@ -1607,7 +1618,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/MarkOrUpdateNotThere"
                 }
               }
             }
@@ -2499,7 +2510,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -2617,11 +2628,14 @@
             "application/pdf": {
               "schema": {
                 "type": "string",
+                "maxLength": 5242880,
                 "format": "binary"
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-longest-arrival-seconds": 69.0,
+          "x-most-pages-read": 50
         },
         "responses": {
           "200": {
@@ -2709,7 +2723,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/ResumeReadingBusy"
                 }
               }
             }
@@ -2911,7 +2925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -2981,7 +2995,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -3123,7 +3137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -3208,7 +3222,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/LeadNotThere"
                 }
               }
             }
@@ -3362,6 +3376,16 @@
               }
             }
           },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The person's data was deleted while this was on its way, or the one named does not stand as it was named, or another is being written",
             "content": {
@@ -3436,7 +3460,8 @@
         "properties": {
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "x-longest-taken": 4000
           },
           "step": {
             "type": "string",
@@ -3457,12 +3482,14 @@
           "company": {
             "type": "string",
             "title": "Company",
-            "description": "The company's name, up to 100 characters."
+            "description": "The company's name, up to 100 characters.",
+            "x-longest-taken": 100
           },
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "The title of the role applied for, up to 100 characters."
+            "description": "The title of the role applied for, up to 100 characters.",
+            "x-longest-taken": 100
           }
         },
         "additionalProperties": false,
@@ -3653,7 +3680,8 @@
         "properties": {
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "x-longest-taken": 15000
           },
           "uploaded_at": {
             "type": "string",
@@ -3674,12 +3702,14 @@
         "properties": {
           "watch": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 300,
             "title": "Watch",
-            "description": "Companies whose postings they want to see, each up to 100 characters; at most 30."
+            "description": "Companies whose postings they want to see, each up to 100 characters; at most 30.",
+            "x-most-taken": 30
           },
           "applied": {
             "items": {
@@ -3688,7 +3718,8 @@
             "type": "array",
             "maxItems": 500,
             "title": "Applied",
-            "description": "Jobs they have already applied to, so a posting for one is not suggested again; at most 50, the same company with another title being another job."
+            "description": "Jobs they have already applied to, so a posting for one is not suggested again; at most 50, the same company with another title being another job.",
+            "x-most-taken": 50
           }
         },
         "additionalProperties": false,
@@ -3704,12 +3735,14 @@
         "properties": {
           "industries": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 300,
             "title": "Industries",
-            "description": "Industries they will not work in, each up to 100 characters; at most 30."
+            "description": "Industries they will not work in, each up to 100 characters; at most 30.",
+            "x-most-taken": 30
           },
           "company_sizes": {
             "items": {
@@ -3728,7 +3761,8 @@
             "type": "array",
             "maxItems": 80,
             "title": "Company Sizes",
-            "description": "Company sizes, by number of employees, they will not work at."
+            "description": "Company sizes, by number of employees, they will not work at.",
+            "x-most-taken": 8
           },
           "no_agencies": {
             "type": "boolean",
@@ -3777,12 +3811,14 @@
         "properties": {
           "words": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 500,
             "title": "Words",
-            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50."
+            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50.",
+            "x-most-taken": 50
           }
         },
         "additionalProperties": false,
@@ -3885,21 +3921,25 @@
         "properties": {
           "apply_with": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 200
             },
             "type": "array",
             "maxItems": 200,
             "title": "Apply With",
-            "description": "Requirements they lack but would still apply without, in their words, each up to 200 characters; at most 20."
+            "description": "Requirements they lack but would still apply without, in their words, each up to 200 characters; at most 20.",
+            "x-most-taken": 20
           },
           "trade_offs": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 200
             },
             "type": "array",
             "maxItems": 200,
             "title": "Trade Offs",
-            "description": "What they would give up for the right role, in their words, each up to 200 characters; at most 20."
+            "description": "What they would give up for the right role, in their words, each up to 200 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -4341,6 +4381,20 @@
         "title": "Lead",
         "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
       },
+      "LeadNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such lead",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "LeadNotThere"
+      },
       "LeadPart": {
         "properties": {
           "lead": {
@@ -4380,7 +4434,8 @@
           "place": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 100
               },
               {
                 "type": "null"
@@ -4392,7 +4447,8 @@
           "company": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 100
               },
               {
                 "type": "null"
@@ -4646,6 +4702,20 @@
         "title": "Link",
         "description": "One link: the posting it names, when it was pasted, and how it stands."
       },
+      "LinkNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such link",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "LinkNotThere"
+      },
       "LinkRefused": {
         "properties": {
           "detail": {
@@ -4676,6 +4746,7 @@
         "properties": {
           "address": {
             "type": "string",
+            "maxLength": 2048,
             "title": "Address"
           }
         },
@@ -5095,6 +5166,42 @@
         "title": "Mark",
         "description": "One job the person marked, with its lead as it stood then."
       },
+      "MarkNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such mark",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "MarkNotThere"
+      },
+      "MarkOrUpdateNotThere": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "no such mark"
+              },
+              {
+                "type": "string",
+                "const": "no such update"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "MarkOrUpdateNotThere"
+      },
       "MarkRefused": {
         "properties": {
           "detail": {
@@ -5244,7 +5351,8 @@
           "city": {
             "type": "string",
             "title": "City",
-            "description": "The city's name as the person typed it, up to 100 characters."
+            "description": "The city's name as the person typed it, up to 100 characters.",
+            "x-longest-taken": 100
           },
           "days_a_week": {
             "type": "integer",
@@ -5267,12 +5375,14 @@
         "properties": {
           "rules": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 300
             },
             "type": "array",
             "maxItems": 200,
             "title": "Rules",
-            "description": "Anything else a posting must or must not be, in their words, each up to 300 characters; at most 20."
+            "description": "Anything else a posting must or must not be, in their words, each up to 300 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -5293,7 +5403,8 @@
           "reason": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 200
               },
               {
                 "type": "null"
@@ -5350,7 +5461,8 @@
             "type": "array",
             "maxItems": 200,
             "title": "Offices",
-            "description": "Cities, as typed, where they would go into an office, and how many days a week; at most 20, one per city."
+            "description": "Cities, as typed, where they would go into an office, and how many days a week; at most 20, one per city.",
+            "x-most-taken": 20
           },
           "states": {
             "items": {
@@ -5412,7 +5524,8 @@
             "type": "array",
             "maxItems": 510,
             "title": "States",
-            "description": "US states they can work from, as two-letter postal codes, DC included; any case is taken and stored in upper case."
+            "description": "US states they can work from, as two-letter postal codes, DC included; any case is taken and stored in upper case.",
+            "x-most-taken": 51
           },
           "will_relocate": {
             "type": "boolean",
@@ -5421,12 +5534,14 @@
           },
           "relocate_for": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Relocate For",
-            "description": "Companies they would move for even though they would not move otherwise, each up to 100 characters; at most 20, and empty when they would move anyway."
+            "description": "Companies they would move for even though they would not move otherwise, each up to 100 characters; at most 20, and empty when they would move anyway.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -5739,7 +5854,8 @@
         "properties": {
           "question": {
             "type": "string",
-            "title": "Question"
+            "title": "Question",
+            "x-longest-taken": 500
           },
           "about": {
             "anyOf": [
@@ -5946,6 +6062,20 @@
         ],
         "title": "ResumeOfJob",
         "description": "What the person has of a resume cut for one job, and how many more they may ask for."
+      },
+      "ResumeReadingBusy": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "Resume reading is busy; try again in a minute",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ResumeReadingBusy"
       },
       "ResumeText": {
         "properties": {
@@ -6176,7 +6306,8 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "The skill, as the person names it, up to 60 characters."
+            "description": "The skill, as the person names it, up to 60 characters.",
+            "x-longest-taken": 60
           },
           "years": {
             "type": "integer",
@@ -6204,7 +6335,8 @@
             "type": "array",
             "maxItems": 1000,
             "title": "Skills",
-            "description": "Their skills, each named once; at most 100."
+            "description": "Their skills, each named once; at most 100.",
+            "x-most-taken": 100
           }
         },
         "additionalProperties": false,
@@ -6305,12 +6437,14 @@
         "properties": {
           "titles": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Titles",
-            "description": "Job titles they are looking for, each up to 100 characters; at most 20."
+            "description": "Job titles they are looking for, each up to 100 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -6368,7 +6502,8 @@
           "text": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 15000
               },
               {
                 "type": "null"
@@ -6388,16 +6523,32 @@
         "title": "TheirText",
         "description": "What a person makes of the resume named, or null to go back to what was written."
       },
+      "TitleCheckBusy": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "A check is already running; try again in a moment",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "TitleCheckBusy"
+      },
       "TitleRange": {
         "properties": {
           "nearby_titles": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Nearby Titles",
-            "description": "Job titles close to the target titles that are also worth seeing, each up to 100 characters; at most 20."
+            "description": "Job titles close to the target titles that are also worth seeing, each up to 100 characters; at most 20.",
+            "x-most-taken": 20
           },
           "lower_level_ok": {
             "type": "boolean",
@@ -6510,7 +6661,8 @@
           "note": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 500
               },
               {
                 "type": "null"

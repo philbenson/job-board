@@ -65,6 +65,21 @@ describe('TextListEditor', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You can list at most 3 rules')
   })
 
+  it('removes one item for an Enter held down on its Remove, which passes focus to the next', async () => {
+    const user = userEvent.setup()
+    render(<Rules initial={['No travel', 'No nights', 'No calls']} />)
+    screen.getByRole('button', { name: 'Remove No travel' }).focus()
+
+    await user.keyboard('{Enter>6/}')
+
+    expect(shownRules()).toEqual(['No nights', 'No calls'])
+    expect(screen.getByRole('button', { name: 'Remove No nights' })).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+
+    expect(shownRules()).toEqual(['No calls'])
+  })
+
   it('keeps saying what was added while the Enter that added it is held down', async () => {
     const user = userEvent.setup()
     render(<Rules initial={[]} />)

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from job_board.profiles import stored_profile
+from job_board.profiles import Profile, stored_profile
 from job_board.scoring.profile_text import profile_text
 
 TITLES = ["Staff Engineer", "Platform Lead"]
@@ -113,19 +113,26 @@ def test_renders_every_saved_section_in_the_profiles_order() -> None:
     assert rendered(FULL) == FULL_TEXT
 
 
-@pytest.mark.parametrize(
-    ("section", "heading"),
-    [
-        ("title_range", "How far"),
-        ("places", "Where they will work"),
-        ("pay", "Pay,"),
-        ("skills", "Skills"),
-        ("gaps", "Where they fall short"),
-        ("deal_breakers", "Deal-breakers"),
-        ("companies", "Companies they keep"),
-        ("own_rules", "Their own rules"),
-    ],
-)
+# How each section's block begins in FULL_TEXT.
+HEADINGS = {
+    "target_titles": "Job titles they",
+    "title_range": "How far",
+    "places": "Where they will work",
+    "pay": "Pay,",
+    "skills": "Skills",
+    "gaps": "Where they fall short",
+    "deal_breakers": "Deal-breakers",
+    "companies": "Companies they keep",
+    "own_rules": "Their own rules",
+}
+
+
+def test_the_text_and_these_tests_have_every_section_of_the_profile() -> None:
+    # A rating reads the text alone, so a section it leaves out is one nobody is rated by.
+    assert set(HEADINGS) == set(FULL) == set(Profile.model_fields)
+
+
+@pytest.mark.parametrize(("section", "heading"), HEADINGS.items())
 def test_leaves_out_a_section_nobody_has_saved(section: str, heading: str) -> None:
     unsaved = {key: value for key, value in FULL.items() if key != section}
     kept = [block for block in FULL_TEXT.split("\n\n") if not block.startswith(heading)]

@@ -1,6 +1,6 @@
 import { type RefObject, useId, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { MAX_RESUME_TEXT_LENGTH } from '../api/resumeText.ts'
+import { MAX_RESUME_TEXT_LENGTH } from '../api/serviceLimits.ts'
 import type { WrittenResume } from '../api/tailoredResumes.ts'
 import { Confirm } from './Confirm.tsx'
 import { resumeAsStored } from './storedText.ts'

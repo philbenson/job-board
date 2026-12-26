@@ -95,8 +95,8 @@ TOOLS: tuple[dict[str, Any], ...] = (
     {
         "name": FINISH,
         "description": (
-            "End the interview: call it when every section is answered, or as soon as the "
-            "person asks to stop."
+            "End the interview: call it when every section is answered and the person has "
+            "answered at least once in this conversation, or as soon as the person asks to stop."
         ),
         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
     },

@@ -12,6 +12,7 @@ import {
   type QuestionsBody,
 } from '../api/questions.ts'
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
+import { MAX_QUESTION_LENGTH } from '../api/serviceLimits.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { LeadLink } from './LeadParts.tsx'
 import { PAGE_PARTS } from './pageParts.ts'
@@ -23,9 +24,6 @@ import { spokenPosting } from './spokenPosting.ts'
 import { asStored } from './storedText.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 import { WritingBox } from './WritingBox.tsx'
-
-// The backend's cap, MAX_QUESTION_LENGTH in questions/limits.py, which refuses past it.
-const MAX_QUESTION_LENGTH = 500
 
 const LOADING = 'Loading your last question…'
 const NOT_LOADED = 'Could not load your last question.'

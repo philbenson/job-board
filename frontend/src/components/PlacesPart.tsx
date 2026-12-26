@@ -5,6 +5,7 @@ import { PairsEditor } from './PairsEditor.tsx'
 import { DAY_CHOICES, STATE_CHOICES } from './profileChoices.ts'
 import { YesNoField } from './ProfileFields.tsx'
 import {
+  DAYS_ON_SITE,
   MAX_CITY_LENGTH,
   MAX_COMPANY_LENGTH,
   MAX_OFFICES,
@@ -21,7 +22,6 @@ type Office = Places['offices'][number]
 
 const REMOTE = 'A fully remote role is fine'
 const RELOCATE = 'I would move for a role'
-const DAYS_ON_SITE = 5 // the backend's DAYS_ON_SITE: a full week in the office
 
 function officeShown({ city, days_a_week: days }: Office): string {
   const often = `${days} ${days === 1 ? 'day' : 'days'} a week`

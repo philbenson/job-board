@@ -21,10 +21,12 @@ export type FilteredPosting = FilteredPostings['postings'][number]
 /** A check is already running: this person's, perhaps in another tab, or as many as run at once. */
 export type Busy = 'busy'
 
-// What the backend says with the preview's 503, as its own description types it.
 type BusyBody =
   paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
-const CHECKING_BUSY_DETAIL = 'A check is already running; try again in a moment'
+
+// The backend's sentence for the preview's 503. Its type is that sentence, so
+// another wording fails the type check here.
+const CHECKING_BUSY_DETAIL: BusyBody['detail'] = 'A check is already running; try again in a moment'
 
 // A preview waits up to 5 seconds for its turn (`PreviewTurns` in
 // backend/src/job_board/title_filters/preview_turns.py), then puts every open title

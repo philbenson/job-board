@@ -4,27 +4,18 @@ import secrets
 from typing import get_args
 
 from canned_anthropic import canned_anthropic, message
-from resume_service import run
 
 from job_board.interview.tools import TOOLS
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS
-from job_board.providers.provider import ChatLimits, ProviderCode
+from job_board.providers.provider import ChatLimits
+from job_board.table_codes import ProviderCode
 
 LIMITS = ChatLimits(max_tokens=100, effort="low", timeout_seconds=5.0)
 
 
-def test_the_table_the_routes_and_the_lookup_know_the_same_providers(
-    migrated_database_url: str,
-) -> None:
-    (check,) = run(
-        migrated_database_url,
-        "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint "
-        "WHERE conrelid = 'model_keys'::regclass AND conname = 'ck_model_keys_provider_is_known'",
-    )
-    in_the_table = set(check.definition.split("'")[1::2])
-
-    assert in_the_table == set(get_args(ProviderCode)) == set(PROVIDERS)
+def test_the_lookup_knows_exactly_the_providers_a_key_can_be_for() -> None:
+    assert set(get_args(ProviderCode)) == set(PROVIDERS)
     assert all(provider.code == code for code, provider in PROVIDERS.items())
 
 
