@@ -433,7 +433,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/TitleCheckBusy"
                 }
               }
             }
@@ -487,7 +487,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-most-listed": 100
       }
     },
     "/health": {
@@ -3790,12 +3791,14 @@
         "properties": {
           "words": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 500,
             "title": "Words",
-            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50."
+            "description": "Words or phrases that rule a job title out when the part of it naming the role holds one, each up to 100 characters; at most 50.",
+            "x-most-taken": 50
           }
         },
         "additionalProperties": false,
@@ -6499,6 +6502,20 @@
         ],
         "title": "TheirText",
         "description": "What a person makes of the resume named, or null to go back to what was written."
+      },
+      "TitleCheckBusy": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "A check is already running; try again in a moment",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "TitleCheckBusy"
       },
       "TitleRange": {
         "properties": {

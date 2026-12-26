@@ -18,6 +18,11 @@ export const MAX_RESUME_TEXT_LENGTH = 15_000
 /** The longest address of a job that can be pasted, in characters. */
 export const LONGEST_ADDRESS = 2048
 
+/** The most words a person can rule out of a title. */
+export const MAX_FILTER_WORDS = 50
+/** The most postings filtered out that are listed, newest first. */
+export const MAX_DROPPED = 100
+
 /** The largest resume file, in bytes. */
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024
 /** The most pages of a resume that are read. */

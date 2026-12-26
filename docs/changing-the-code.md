@@ -174,7 +174,7 @@ The checks that drop postings by title are listed in `CHECKS` in `scoring/select
 
 The web app says many of the service's limits before it sends anything, such as the longest title or the most skills, so it holds a copy of each. A test compares each copy with the API description.
 
-1. **The service publishes it** where it checks it. `text_up_to` and `list_up_to` in `published_lengths.py` make the check of a short text or a list and put its number in the description; `Published` does it for a check of another kind. A smallest or a largest number is there already, from the field's own `ge` and `le`.
+1. **The service publishes it** where it checks it. `text_up_to` and `list_up_to` in `published_lengths.py` make the check of a short text or a list and put its number in the description; `Published` does it for a check of another kind. A number that belongs to a route, such as the most that it lists, goes in the route's `openapi_extra`. A smallest or a largest number is there already, from the field's own `ge` and `le`.
 2. **The web app's copy** goes in `frontend/src/api/serviceLimits.ts`, or in `frontend/src/components/profileLimits.ts` for the profile, and nowhere else.
 3. **Its place in the description** goes in `PLACES` in `frontend/src/components/numberLimits.test.ts`. The type check fails while one of the two files has a number with no place.
 

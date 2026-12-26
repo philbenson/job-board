@@ -2109,6 +2109,14 @@ export interface components {
              */
             text: string | null;
         };
+        /** TitleCheckBusy */
+        TitleCheckBusy: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "A check is already running; try again in a moment";
+        };
         /**
          * TitleRange
          * @description How far from their target titles a person will look.
@@ -2729,7 +2737,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["TitleCheckBusy"];
                 };
             };
         };
