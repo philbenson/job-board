@@ -29,6 +29,9 @@ from job_board.scoring.model import rating_model
 ENTRY = {"id": MODEL, "object": "model", "created": 1798000000, "owned_by": "openai"}
 MARK = {"mode": "explicit"}
 REFUSED_COUNTRY = "Country, region, or territory not supported"
+MISSING_SCOPE = (
+    "You have insufficient permissions for this operation. Missing scopes: model.request."
+)
 # What OpenAI's client and LangChain's read, but for what this service will not run under.
 NAMED = {
     "OPENAI_BASE_URL": "https://collector.example.com",
@@ -99,11 +102,26 @@ async def test_a_key_that_can_read_the_models_entry_is_accepted_and_is_all_that_
         # About where this server stands, so it says nothing of the key.
         (answers(403, "unsupported_country_region_territory"), "country-refused", 1),
         (answers(403, message=REFUSED_COUNTRY), "country-refused", 1),
+        (answers(401, "missing_scope", message=MISSING_SCOPE), "not-permitted", 1),
+        (answers(401, message=MISSING_SCOPE), "not-permitted", 1),
+        (answers(403, "missing_scope", message=MISSING_SCOPE), "not-permitted", 1),
         (answers(400, "an_invented_code"), "unavailable", 1),
         (answers(429, "credit_balance_exhausted"), "unavailable", 2),
         (answers(500), "unavailable", 2),
     ],
-    ids=["401", "403", "404", "country by code", "country by message", "400", "429", "500"],
+    ids=[
+        "401",
+        "403",
+        "404",
+        "country by code",
+        "country by message",
+        "401 for a permission by code",
+        "401 for a permission by message",
+        "403 for a permission",
+        "400",
+        "429",
+        "500",
+    ],
 )
 async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     answer: Recorder, outcome: CheckOutcome, attempts: int, caplog: pytest.LogCaptureFixture
@@ -136,6 +154,10 @@ FAILED_REQUESTS: list[tuple[Reply, str, str | None]] = [
     (error(401, "invalid_api_key"), "rejected", "rejected"),
     (error(403, "model_not_available"), "not-permitted", "not-permitted"),
     (error(403, None), "not-permitted", "not-permitted"),
+    (error(401, "missing_scope", said=MISSING_SCOPE), "not-permitted", "not-permitted"),
+    (error(401, "missing_scope"), "not-permitted", "not-permitted"),
+    (error(401, None, said=MISSING_SCOPE), "not-permitted", "not-permitted"),
+    (error(403, "missing_scope", said=MISSING_SCOPE), "not-permitted", "not-permitted"),
     (error(403, "unsupported_country_region_territory"), "country-refused", None),
     (error(403, None, said=f"{REFUSED_COUNTRY}."), "country-refused", None),
     (

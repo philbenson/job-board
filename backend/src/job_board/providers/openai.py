@@ -92,6 +92,11 @@ _SPEND_LIMIT = frozenset(
     }
 )
 _OF_THE_KEY: Mapping[int, OfTheKey] = {401: "rejected", 403: "not-permitted"}
+# A key limited to some permissions, without the one a request needs. OpenAI's documents
+# do not give these words. They were read on 2026-12-25 in posts on its forum, where the
+# error came as a 401 too, and where the code was null in some.
+_MISSING_SCOPE = "missing_scope"
+_MISSING_SCOPE_WORDS = "missing scopes"
 # Two refusals that share the status of a key without permission and say nothing of
 # the key: where this server stands, and what this one request asked for.
 _COUNTRY_REFUSED = "unsupported_country_region_territory"
@@ -168,6 +173,10 @@ def _said_of_the_key(error: openai.APIStatusError) -> OfTheKey | None:
     """
     if not isinstance(error.body, dict) or "code" not in error.body:
         return None
+    if error.status_code == 401 and (
+        error.code == _MISSING_SCOPE or _MISSING_SCOPE_WORDS in error.message.lower()
+    ):
+        return "not-permitted"
     return _OF_THE_KEY.get(error.status_code)
 
 
