@@ -449,7 +449,6 @@ class StagedModeTest(RepositoryTestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("1 files, 0 commits, 0 refs, 0 findings, 1 skipped as binary", result.stdout)
 
-
     def test_reads_a_text_file_that_is_not_utf_8(self) -> None:
         for encoding, content, rule in [
             ("cp1252", joined("Jane\u2019s number is 212", "-555-0234"), "phone-number"),
