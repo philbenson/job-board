@@ -14,7 +14,12 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 ## Before you start
 
-1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). The rest is on the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page. Let people sign in with Google and with **Email verification link**, and leave **Password** off before you invite anyone. The box for a model key is a password box, so a browser that had saved a password for this site could fill it with that. Then switch off **Allow users to delete their accounts**, in the part named User model: someone who closed their own account would leave [all their data here](#removing-somebody). Invite the others once the service runs, since you have to send them its address.
+1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set it up in this order:
+
+   - On the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page, let people sign in with Google and with **Email verification link**, and leave **Password** off. The box for a model key is a password box, so a browser that had saved a password for this site could fill it with that.
+   - On the same page, in the part named User model, switch off **Allow users to delete their accounts**: someone who closed their own account would leave [all their data here](#removing-somebody).
+   - Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite the others once the service runs, since you have to send them its address.
+   - Find the API keys page. It holds the publishable key, the Frontend API URL and the JWT public key, which step 3 of [Creating it](#creating-it) asks for.
 2. **The encryption key.** Make it on your own machine:
 
    ```sh
@@ -27,9 +32,9 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 1. Fork this repository on GitHub, then make three things right in the fork:
 
-   - Render makes the service's address from `name` in `render.yaml`, which is `job-board`. Change it there for another address.
+   - Make every commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check fails on any other, and a failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public. A commit already pushed under another address fails the check on every later push too, because the check reads the whole history. If it is the last commit, make it again under the no-reply address with `git commit --amend --reset-author --no-edit`, then push the branch over the old one with `git push --force-with-lease`.
    - Open the Actions tab and turn workflows on. GitHub leaves them off in a fork, and Render deploys a push only once its checks have passed.
-   - Commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check fails on any other, and a failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public.
+   - Render makes the service's address from `name` in `render.yaml`, which is `job-board`. Change it there, in a commit, for another address.
 
 2. In the Render dashboard choose New, then Blueprint, and connect the repository.
 3. Render asks for the values the blueprint names but does not hold:
@@ -69,7 +74,7 @@ So when you remove somebody, or they ask you to delete their data, do all of thi
 1. **Copy their user ID**, which begins with `user_`, from their page under [Users](https://dashboard.clerk.com/~/users) in the Clerk dashboard. You need it in step 4, and their page goes with the account.
 2. **Delete the user there.** This comes before the data, since a page they have open would otherwise make a row for them again at its next request.
 3. **Wait at least 65 seconds.** A page can go on using the last token Clerk gave it, which [runs out after 60 seconds](https://clerk.com/docs/guides/how-clerk-works/overview) and cannot be called back. The service allows 5 more, for clocks that differ.
-4. **Delete the data.** Run this on your own machine, in `backend/` of a copy of this repository, with [`uv`](https://docs.astral.sh/uv/) installed. Run the first line alone: it waits for you to paste the database's address and press Return. That is its external URL on Render, with [the ending that encrypts the connection](../infra/README.md#4-the-two-secrets). It is not shown, and does not reach your shell's history. `SSL_CERT_FILE` says which certificates to trust, since Python's PostgreSQL library finds none by itself.
+4. **Delete the data.** Run this on your own machine, in `backend/` of a copy of this repository, with [`uv`](https://docs.astral.sh/uv/) installed. Run the first line alone: it waits for you to paste the database's address and press Return. That is its external URL, from the Connect menu on the database's page on Render, with `?sslmode=verify-full&sslrootcert=system` at its end, in place of `?sslmode=require` if it ends in that. The ending encrypts the connection and checks that the server is the one the address names. The address is not shown, and does not reach your shell's history. `SSL_CERT_FILE` says which certificates to trust, since Python's PostgreSQL library finds none by itself.
 
    ```sh
    read -rs DATABASE_URL && export DATABASE_URL
@@ -79,7 +84,13 @@ So when you remove somebody, or they ask you to delete their data, do all of thi
 
    It prints `person 12: data deleted`, with their own number. Write that number down with the day and the time, since this line is in no log and [a restored backup](#if-the-old-database-cannot-tell-you) may need it. If the command breaks off with an error, run it again: "nobody here has that number or sign-in id" then means that their data is gone.
 
-**If the account is closed already** and nobody wrote the ID down, run `SELECT id, clerk_user_id, created_at FROM people` on the database. Theirs is the ID that is no longer under Users in Clerk. The number in `id` works in the command too.
+**If the account is closed already** and nobody wrote the ID down, set `DATABASE_URL` with the first line of step 4. Then list everybody the database holds:
+
+```sh
+SSL_CERT_FILE="$(uv run python -m certifi)" uv run python -c 'import os, psycopg; print(*psycopg.connect(os.environ["DATABASE_URL"]).execute("SELECT id, clerk_user_id, created_at FROM people"), sep="\n")'
+```
+
+Each line has a number, a user ID and the day they first signed in. Theirs is the ID that is no longer under Users in Clerk. The number in `id` works in the command too.
 
 ## After the first deploy
 
@@ -88,8 +99,6 @@ So when you remove somebody, or they ask you to delete their data, do all of thi
 **A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. One that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
 
 If you run the scheduled functions on AWS, a migration must suit them too. They use the same database and change only when their own workflow is run. So remove or rename a column, change its type or make it required only after the web service and the functions have both been deployed without needing the old form.
-
-**If your deployment has a bucket for resumes**, from when the service kept their files, empty it and delete it once this version is up and you are sure you will not go back to an earlier one, which needs the bucket and its settings. This version never reads it, and [a deletion does not reach it](personal-data.md#what-a-deletion-does-not-reach). Then turn off its access key, and remove the five `S3_` settings on the Environment page. The database still has the column that named each file, `object_key` in `resumes`: this version neither reads nor writes it, and a later one drops it.
 
 **A value changed** in `render.yaml` is applied on the next push. The ones Render asked for are changed in its dashboard. A new `VITE_CLERK_PUBLISHABLE_KEY` takes effect only after a new build, since it is written into the pages.
 
@@ -129,7 +138,7 @@ Render [restores a moment you choose](https://render.com/docs/postgresql-backups
 
 1. **Stop what uses the database.** If you run the scheduled functions, [stop them](../infra/README.md#stopping-it-for-a-while) and wait the fifteen minutes that a run under way can last. Then suspend the web service.
 2. **Restore the database** with its settings copied, and wait until Render says it is available.
-3. **Find who has deleted their data since.** In `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's:
+3. **Find who has deleted their data since.** In `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's. Give each the same ending as there:
 
    ```sh
    read -rs OLD_DATABASE_URL && export OLD_DATABASE_URL
@@ -185,6 +194,10 @@ grep -h '^FROM .*@' Dockerfile backend/functions.Dockerfile
 The first three lines give the newest build of each image, and the lines after them give the builds in use. The image of uv is not in the first list, because uv only installs the libraries and is in neither finished image.
 
 Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --pull always --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --pull always --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
+
+## Coming from a version that kept resume files
+
+An earlier version of the service kept the files of resumes in a storage bucket. If your deployment has one, empty it and delete it once this version is up and you are sure you will not go back to an earlier one, which needs the bucket and its settings. This version never reads it, and [a deletion does not reach it](personal-data.md#what-a-deletion-does-not-reach). Then turn off its access key, and remove the five `S3_` settings on the Environment page. The database still has the column that named each file, `object_key` in `resumes`: this version neither reads nor writes it, and a later one drops it.
 
 ## What it costs
 

@@ -22,6 +22,12 @@ describe('failureSentence', () => {
     )
   })
 
+  it('says that nothing in a reply could be used, not that it was empty, since a whole one may fail so', () => {
+    expect(failureSentence('empty-reply', null)).toBe(
+      'The model’s reply held nothing that could be used.',
+    )
+  })
+
   it('says of a model that was not found whose doing it may be, and when it is not the key’s', () => {
     expect(failureSentence('model-not-found', null)).toBe(
       'The model’s provider did not find the model this needs. Either the key this ran on may not use it, or it is no longer offered. If a second key fails in the same way, it is the service that must change: tell whoever runs it.',

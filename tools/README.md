@@ -27,7 +27,12 @@ It looks at:
 - branch and tag names;
 - what an annotated tag says: the name it was made under, its tagger and its message.
 
-A file with a NUL byte in its first 8 KB, or that is not UTF-8, is skipped as binary; its path is still checked.
+A file with a NUL byte in its first 8 KB is skipped as binary; its path is still checked. A text file that is not UTF-8 is read all the same: each character that cannot be read is replaced, and the rest is checked.
+
+It leaves out two things on purpose:
+
+- an address with a hyphen straight after its ending, and a number that touches a letter or another digit. Hashes, versions and unfinished addresses look the same. A digit after an address and an underscore beside a number hide nothing, so a number after `resume_` in a file's name is found;
+- the copy of a tag inside a merge. When a signed tag is merged, git keeps the tag's text, with its tagger's name and address, in the merge commit's `mergetag` header, and no mode reads that header.
 
 Its output can end up in a public CI log, so a finding never repeats what it found. Each finding prints a location, a rule and a redacted form: an email as `j***@g***`, a phone number as its last two digits, the private name not at all. A path holding a finding is printed with that part masked. The last line counts the files, commits, ref names, findings and binary files skipped.
 
@@ -80,6 +85,8 @@ Git does not turn on a repository's hooks by itself, so a fresh clone checks not
 sh tools/install-hooks.sh
 ```
 
+It answers with a line that begins `git hooks now run from`. When a hook refuses, nothing has left your machine. Take the detail out of the file or the message, and commit again. If it refuses a commit's `author` or `committer`, set `git config user.email` to the no-reply address GitHub gives you. Then make the commits again under it: `git commit --amend --reset-author --no-edit` does the last one.
+
 ## The notice about the scheduled functions
 
 The web service deploys each change to `main` by itself. The [scheduled functions](../infra/README.md#deploying-a-change) take it only when a person runs the workflow **deploy to AWS**. `functions_behind.py` keeps one issue open in this repository while a change to them has waited for more than a day. The workflow `.github/workflows/functions-behind.yml` runs it once a day, and only where the repository variable `AWS_DEPLOY_ROLE_ARN` is set.
@@ -88,16 +95,19 @@ It compares `main` with the commit of the last deployment that succeeded, over t
 
 | What it finds | What it does |
 | --- | --- |
-| no deployment has succeeded yet | nothing |
+| no run of a deployment is listed, and `main` is less than 90 days old | nothing: no deployment has succeeded yet |
+| the deployed commit is no longer in `main`'s history | opens the issue at once, unless it is open already |
 | no file differs | closes its issue, if one is open |
 | files differ, and the oldest change to them was merged less than a day ago | closes its issue, if one is open |
 | files differ, and the oldest change to them was merged more than a day ago | opens the issue, unless it is open already |
 
 So after a deployment the issue closes even when newer changes are waiting. GitHub sends no message about an issue that stays open, so the next change that waits too long needs a new one.
 
+GitHub keeps a run of a public repository for 90 days at most, and `RUNS_KEPT_DAYS` in the script holds that number. When no run is listed and `main` is older than that, no deployment succeeded in the last 90 days, and which commit the functions run is not known here. The script then compares `main` with `main` as it stood 90 days ago, by the last three rows of the table, but closes nothing: the change that an open issue tells of may be older still. The issue it opens says that no deployment succeeded in those days, and names no commit that the functions run. If you set a shorter time for the repository, under **Settings**, **Actions**, **General**, the issue can say 90 days after fewer.
+
 It knows its own issue by the title and by who opened it, so an issue of the same title that somebody else opened is left alone. An open issue is never rewritten: it says what was true when it was opened. If you close it while the functions are still behind, the next look opens another.
 
-Anyone can read the issue and the workflow's log. The issue holds two short commit hashes, how many files differ in each of the places in `MADE_OF`, and how to start the deployment. It names no address, account, role, setting or person, and a test holds it to that.
+Anyone can read the issue and the workflow's log. The issue holds at most two short commit hashes, how many files differ in each of the places in `MADE_OF`, and how to start the deployment. It names no address, account, role, setting or person, and a test holds it to that.
 
 It exits 0 when it could look, whatever it found, and 2 when it could not. It refuses to run outside GitHub Actions, where it would open the issue under your own name. To have it look now, start **functions behind** from the Actions page.
 

@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from job_board.on_request.failures import EmptyReply
 from job_board.on_request.replies import line_in
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
-from job_board.tailoring.added_facts import added_fact
+from job_board.tailoring.added_facts import Source, added_fact
 from job_board.tailoring.draft import MOST_SOURCES
 from job_board.tailoring.headings import INSTEAD, heading_in
 from job_board.tailoring.languages import is_in_english
@@ -104,6 +104,7 @@ class _Reading:
         self.replaced = self.left_out = self.headings_replaced = 0
         self._lines_read = self._characters = 0
         self._own_words_shown: set[int] = set()
+        self._sources: dict[tuple[int, ...], Source] = {}
 
     def _numbers(self, sent: list[object]) -> list[int]:
         """Those that are the number of a line. JSON's ``true`` is none, though Python's is 1."""
@@ -165,7 +166,7 @@ class _Reading:
             line is None
             or len(numbers) != len(named)
             or len(rests_on) > MOST_SOURCES
-            or added_fact(line, text_of(self.own, rests_on), in_english=self.in_english) is not None
+            or added_fact(line, self._source(rests_on), in_english=self.in_english) is not None
         ):
             return self._in_their_own_words(rests_on)
         if not self._fits(line):
@@ -174,6 +175,13 @@ class _Reading:
         return TailoredLine(
             text=line, rests_on=whole_sentences(self.own, rests_on), own_words=False
         )
+
+    def _source(self, rests_on: list[int]) -> Source:
+        """The lines of these numbers, read once however many of the reply's rest on them."""
+        numbers = tuple(rests_on)
+        if numbers not in self._sources:
+            self._sources[numbers] = Source(text_of(self.own, rests_on))
+        return self._sources[numbers]
 
     def _in_their_own_words(self, rests_on: list[int]) -> TailoredLine | None:
         whole = whole_sentences(self.own, rests_on)

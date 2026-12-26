@@ -47,10 +47,10 @@ Invariants:
   passed over: it would meet every posting.
 - Each posting that was refused or got no answer waits a day, the one that the
   batch stopped on too. Asked about again at once, two of them would stop every
-  later batch before it reached the others. So does one at which the batch failed
-  in a way nobody foresaw, since the fault may be in what the posting holds. Where
-  its text could not be made, no request was sent, and it still counts as one of
-  the day's.
+  later batch before it reached the others. So does one at which this service or
+  the company's client failed in a way nobody foresaw, since the fault may be in
+  what the posting holds. Where its text could not be made, no request was sent,
+  and it still counts as one of the day's.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -218,6 +218,15 @@ def _of_the_posting(reason: str) -> bool:
     came as a success: any other answer would meet every posting.
     """
     return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
+
+
+def _posting_waits(reason: str) -> bool:
+    """Whether the posting is left alone for a day, since what it holds may be the fault.
+
+    An error that nobody foresaw, this service's own or the company's client's, stops the
+    batch. Its posting would otherwise be first in the next one too, and stop every batch.
+    """
+    return _of_the_posting(reason) or reason in UNANSWERED or reason.startswith("unexpected: ")
 
 
 # What a request is refused for before the model starts on it, beside a refusal's bare status.
@@ -474,7 +483,7 @@ async def _rate_each(
                     person_id,
                     posting.id,
                     reason,
-                    posting_waits=_of_the_posting(reason) or reason in UNANSWERED,
+                    posting_waits=_posting_waits(reason),
                 )
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.key, failure)
@@ -484,7 +493,9 @@ async def _rate_each(
             continue
         except Exception as error:
             kind = f"unexpected: {type(error).__name__}"
-            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=True)
+            await keep_unrated(
+                sessionmaker, person_id, posting.id, kind, posting_waits=_posting_waits(kind)
+            )
             raise
         tally.answered_since, tally.refused_last = True, False
         if rating == "cut-off":

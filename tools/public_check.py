@@ -43,32 +43,39 @@ PRIVATE_NAME_WORDS = 3
 BINARY_SNIFF_BYTES = 8192  # git's own heuristic: a NUL in the first 8 KB marks a binary file
 MASK = "***"
 
+# What `decode_text` puts in the place of a character that is not UTF-8. It may have
+# been an accented letter of a name, or a no-break space in a number, so it counts as
+# both.
+_UNREAD = r"\ufffd"
 # Letters, digits and the underscore, and an accent that is a character of its
 # own after its letter, which \w does not hold. Nor does \w hold the vowel signs
 # of Hindi, Thai and other scripts, so a name in one of those is read in part.
-_LETTER = r"\w\u0300-\u036f"
+_LETTER = rf"\w\u0300-\u036f{_UNREAD}"
 EMAIL = re.compile(
     rf"(?<![{_LETTER}.%+-])"
     rf"(?P<local>[{_LETTER}.%+-]+)@"
     rf"(?P<domain>[{_LETTER}-]+(?:\.[{_LETTER}-]+)*"
     r"\.(?:[xX][nN]--[A-Za-z0-9-]+|[^\W\d_]{2,}))"  # xn-- begins an ending written in ASCII
-    r"(?![A-Za-z0-9-])"
+    # A digit may follow, such as a footnote's or the first of a number run into the
+    # address. A letter or a hyphen may not: the ending goes on in it, as in xn--.
+    r"(?![A-Za-z-])"
 )
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
 ALLOWED_EMAIL_SUFFIX = "users.noreply.github.com"
 ALLOWED_EMAIL_ADDRESSES = frozenset({"noreply@github.com", "git@github.com"})
 
-# Neither shape may touch a letter, digit or underscore, or sit beside a dot
-# that joins it to more digits: dates, versions, addresses, hashes and
-# lock-file integrity strings stay quiet, while a number ending a sentence
-# is still found. A North American area code and exchange start with 2 to 9,
+# Neither shape may touch a letter or a digit, or sit beside a dot that joins it
+# to more digits: dates, versions, addresses, hashes and lock-file integrity
+# strings stay quiet, while a number ending a sentence is still found. It may
+# touch an underscore, which stands beside a number in a file's name and in the
+# italics of Markdown. A North American area code and exchange start with 2 to 9,
 # so runs such as 100-200-3000 are not numbers.
-_BEFORE = r"(?<![\w+])(?<!\d\.)"
-_AFTER = r"(?![\w])(?!\.\d)"
+_BEFORE = r"(?<![^\W_]|\+)(?<!\d\.)"
+_AFTER = r"(?![^\W_])(?!\.\d)"
 # Word processors and web pages write a number with no-break and other
 # typographic spaces and dashes. None of these characters ends a line.
 _SEPARATOR = (
-    r"[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"  # spaces
+    rf"[ {_UNREAD}\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"  # spaces
     r"\u2010-\u2015\u2212\uff0d./-]"  # dashes, the dot and the slash
 )
 PHONE = re.compile(
@@ -254,13 +261,14 @@ def scan_path(
 
 
 def decode_text(content: bytes) -> str | None:
-    """The content as text, or None for a file the check skips as binary."""
+    """The content as text, or None for a file the check skips as binary.
+
+    A text file may be saved in another encoding than UTF-8. Whatever cannot be read
+    in it is replaced, so that an address or a number beside it is still found.
+    """
     if b"\x00" in content[:BINARY_SNIFF_BYTES]:
         return None
-    try:
-        return content.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+    return content.decode("utf-8", "replace")
 
 
 class UsageError(Exception):
@@ -307,9 +315,9 @@ def _scan_file(path: str, content: bytes, tally: Tally) -> Iterator[Finding]:
 
 
 def check_staged(tally: Tally) -> Iterator[Finding]:
-    """The path and staged content of every added, copied, modified or renamed file."""
+    """The path and staged content of every file that is added or changed, links included."""
     repository = _top_level()
-    staged = _git(repository, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+    staged = _git(repository, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT")
     for path in _split_nul(staged):
         yield from _scan_file(path, _git(repository, "show", f":{path}"), tally)
 

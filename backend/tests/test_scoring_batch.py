@@ -1296,6 +1296,24 @@ async def test_a_posting_that_fails_in_an_unforeseen_way_keeps_no_other_waiting(
     assert (second.end, second.rated) == ("finished", 3)
 
 
+async def test_a_posting_at_which_the_client_fails_in_an_unforeseen_way_keeps_no_other_waiting(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    bad = await add_posting(engine, company="First Bad")
+    await add_posting(engine, company="Sound", seen=START - timedelta(1))
+    answer = httpx2.Response(200, request=status_error(500).request)
+    fake = ByCompany(**{"First Bad": anthropic.APIResponseValidationError(answer, body=None)})
+
+    first = await run(engine, person, fake)
+    assert (first.end, first.reason) == ("stopped", "unexpected: APIResponseValidationError")
+    second = await run(engine, person, fake)
+    assert (second.end, second.rated) == ("finished", 1)
+    assert await unrated_of(engine, person) == [
+        (bad, "unexpected: APIResponseValidationError", True)
+    ]
+
+
 @pytest.mark.parametrize(
     ("error_of", "reason"),
     [

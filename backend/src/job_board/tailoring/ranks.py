@@ -20,6 +20,11 @@ from job_board.tailoring.word_lists import (
 )
 from job_board.tailoring.wording import stretches, words_of
 
+# Each title of a text, without its "s", and what lowers it: a set of words for each place it
+# stands in, with the same one kept once.
+type Lowered = dict[str, set[frozenset[str]]]
+
+_NONE: frozenset[str] = frozenset()
 _SOMEBODY_ELSES = "somebody else's"
 _TITLES = TITLE_WORDS | DEGREES_WRITTEN_SHORT
 _HELD_LATER = CREDENTIALS | DEGREES_WRITTEN_SHORT
@@ -41,19 +46,24 @@ def titles_of(words: list[str]) -> list[str]:
     return [*parts, *(part.removesuffix("s").removesuffix("ly") for part in parts)]
 
 
-def raises_a_title(line: str, own: str) -> bool:
-    """Whether the line has a title of ``own`` without what lowers it there each time.
+def raises_a_title(line: str, lowered: Lowered) -> bool:
+    """Whether the line has a title of ``lowered`` without what lowers it there each time.
 
     Only a title in the singular is the person's: "two engineers" may be said of two junior ones.
     """
-    lowered: dict[str, list[set[str]]] = {}
-    for title, by in _lowered_titles(own):
-        lowered.setdefault(title.removesuffix("s"), []).append(by)
     said = _lowering_words(line)
     return any(
         title in lowered and not any(by <= said for by in lowered[title])
-        for title, _ in _lowered_titles(line)
+        for title, _ in _titles_in_place(line)
     )
+
+
+def lowered_titles(own: str) -> Lowered:
+    """Each title of the person's own text, with the words that lower it wherever it stands."""
+    lowered: Lowered = {}
+    for title, by in _titles_in_place(own):
+        lowered.setdefault(title.removesuffix("s"), set()).add(by)
+    return lowered
 
 
 def _lowering_words(line: str) -> set[str]:
@@ -63,45 +73,54 @@ def _lowering_words(line: str) -> set[str]:
     return said | {_SOMEBODY_ELSES} if _OF_SOMEBODY_ELSE.search(line) else said
 
 
-def _lowered_titles(text: str) -> Iterator[tuple[str, set[str]]]:
+def _titles_in_place(text: str) -> Iterator[tuple[str, frozenset[str]]]:
     """Each word of a title, and the words that lower it where it stands."""
     for stretch in stretches(text):
         stretch = re.sub(r"'s?\b|(?<=\w)-(?=\w)", " ", " ".join(stretch.casefold().split()))
-        yield from ((title, {by} - {""}) for by, title in _IN_CHINESE.findall(stretch))
-        elsewhere = [found.span() for found in _OF_SOMEBODY_ELSE.finditer(stretch)]
+        yield from ((title, frozenset({by} - {""})) for by, title in _IN_CHINESE.findall(stretch))
         found = list(_TOKEN.finditer(stretch))
         tokens = [token[0] for token in found]
+        before, after = _before_each(tokens), _after_each(tokens)
+        not_held_yet = frozenset(_NOT_HELD_YET.findall(stretch))
+        elsewhere = {
+            at for span in _OF_SOMEBODY_ELSE.finditer(stretch) for at in range(*span.span())
+        }
         for at, token in enumerate(tokens):
             title = token if token in _TITLES else token.removesuffix("s")
             if title not in _TITLES:
                 continue
-            by = set(_before(tokens, at)) | set(_after(tokens, at))
+            by = before[at] | after[at]
             if title in _HELD_LATER:
-                by.update(_NOT_HELD_YET.findall(stretch))
-            if any(start <= found[at].start() < end for start, end in elsewhere):
-                by.add(_SOMEBODY_ELSES)
+                by |= not_held_yet
+            if found[at].start() in elsewhere:
+                by |= {_SOMEBODY_ELSES}
             yield token, by - {title}
 
 
-def _before(tokens: list[str], at: int) -> Iterator[str]:
-    """The lowering words in one breath with the title, back to a mark or a small word."""
-    while at > 0:
-        at -= 1
-        if tokens[at - 1 : at + 1] in _TO_ANOTHER and at > 1 and tokens[at - 2] in LOWERS_A_TITLE:
-            yield tokens[at - 2]  # "assistant to the president"
-            return
-        if tokens[at] in SAID_ANYWHERE or not tokens[at].isalnum():
-            return
-        if tokens[at] in LOWERS_A_TITLE:
-            yield tokens[at]
+# Each of these goes over the tokens once for all the titles among them: a line may be hundreds
+# of titles long, and one reading for each title would take a minute over a whole reply.
+def _before_each(tokens: list[str]) -> list[frozenset[str]]:
+    """For each token, the lowering words in one breath with it, back to a mark or a small word."""
+    before, said = [_NONE], _NONE
+    for at, token in enumerate(tokens):
+        if at > 1 and tokens[at - 1 : at + 1] in _TO_ANOTHER and tokens[at - 2] in LOWERS_A_TITLE:
+            said = frozenset({tokens[at - 2]})  # "assistant to the president"
+        elif token in SAID_ANYWHERE or not token.isalnum():
+            said = _NONE
+        else:
+            said |= {token} & LOWERS_A_TITLE
+        before.append(said)
+    return before
 
 
-def _after(tokens: list[str], at: int) -> Iterator[str]:
-    """Those straight after it, as in "engineer intern", or alone between two marks."""
-    if tokens[at] in LOWERS_A_TITLE:
-        return
-    for later in range(at + 1, len(tokens)):
-        beside = tokens[later - 1], *tokens[later + 1 : later + 2]
-        alone = not any(map(str.isalnum, beside))
-        if tokens[later] in LOWERS_A_TITLE and (later == at + 1 or alone):
-            yield tokens[later]
+def _after_each(tokens: list[str]) -> list[frozenset[str]]:
+    """Those straight after each, as in "engineer intern", or later and alone between two marks."""
+    after = [_NONE] * len(tokens)
+    alone = _NONE
+    for at in range(len(tokens) - 1, 0, -1):
+        lowers = {tokens[at]} & LOWERS_A_TITLE
+        if not any(map(str.isalnum, (tokens[at - 1], *tokens[at + 1 : at + 2]))):
+            alone |= lowers
+        if tokens[at - 1] not in LOWERS_A_TITLE:
+            after[at - 1] = alone | lowers
+    return after
