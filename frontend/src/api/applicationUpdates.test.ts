@@ -96,6 +96,9 @@ describe('changeUpdates', () => {
     ['a route that is not there, removing', REMOVE, () => marksAnswer(404, { detail: 'Not Found' })],
     ['another status', CORRECT, () => marksAnswer(500, { detail: 'no' })],
     ['another status, removing', REMOVE, () => marksAnswer(500, { detail: 'no' })],
+    ['a refusal by a name every object has', CORRECT, text(404, '{"detail": "constructor"}')],
+    ['a refusal by the name of what every object is made from', CORRECT, text(404, '{"detail": "__proto__"}')],
+    ['a refusal by such a name, removing', REMOVE, text(404, '{"detail": "constructor"}')],
     ['a body that is not JSON', ADD, text(201, '<html>')],
     ['no connection', REMOVE, down],
   ])('has no answer for %s', async (_name, change, answer) => {

@@ -364,6 +364,43 @@ describe('ResumePanel', () => {
     expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a file that is not a PDF', new File(['plain'], 'resume.txt'), NOT_A_PDF],
+    ['a file that waits for them to say so', pdf(2064), REPLACE_QUESTION],
+  ])('finds that the resume was removed elsewhere though Replace is pressed meanwhile with %s', async (_, file, said) => {
+    let answerLate: () => void = () => {}
+    service(
+      inTurn(
+        () => answer(200, held(2064, EARLIER)),
+        (init) =>
+          new Promise<Response>((resolve, reject) => {
+            answerLate = () => {
+              void answer(200, NONE).then(resolve)
+            }
+            void answerOnlyAbort(init).catch(reject)
+          }),
+      ),
+      {
+        text: () =>
+          Promise.resolve(
+            new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }),
+          ),
+      },
+    )
+    const user = userEvent.setup({ applyAccept: false })
+    render(<ResumePanel />)
+    await user.click(await screen.findByRole('button', { name: 'Retry resume text' }))
+    await user.upload(chooser(), file)
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+    expect(await screen.findByText(said)).toBeInTheDocument()
+
+    answerLate()
+
+    expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toBeInTheDocument()
+    expect(screen.queryByText(REPLACE_QUESTION)).not.toBeInTheDocument()
+  })
+
   it('does not show a removed resume again when a read that was out before is answered late', async () => {
     let answerLate: () => void = () => {}
     service(

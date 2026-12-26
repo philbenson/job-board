@@ -87,7 +87,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
-  // The read of the resume, which a change to it gives up: it would show it as before.
+  // The read of the resume, which a change to it gives up as it is sent, and not
+  // before: it would show the resume as it was, and a change not sent alters nothing.
   const readController = useRef<AbortController | null>(null)
   // Whether the text may hold the person's own words, as its check tells, and the
   // change that waits for them to say so.
@@ -120,6 +121,10 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       // The Retry that asked, here or beside the text, may go with focus on it.
       showKeepingFocus(heading.current, () => {
         setLoading({ kind: 'loaded', resume: read.resume })
+        if (read.resume === null) {
+          // There is nothing left to replace or remove.
+          setAsking(null)
+        }
       })
     })
     return () => {
@@ -143,7 +148,6 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   )
 
   function begin(kind: 'checking' | 'removing'): AbortSignal {
-    readController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
     setShown({ kind })
@@ -188,6 +192,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       setAsking('replace')
       return
     }
+    readController.current?.abort()
     setShown({ kind: 'uploading' })
     const began = performance.now()
     const sent = await uploadResume(getToken, file, signal)
@@ -236,6 +241,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       setAsking('remove')
       return
     }
+    readController.current?.abort()
     const signal = begin('removing')
     const sent = await removeResume(getToken, signal)
     const removal = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
