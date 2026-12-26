@@ -80,11 +80,11 @@ def training_in(title: str, title_words: Phrase) -> str | None:
     for phrase in TRAINING:
         if not contains(title_words, phrase) or _is_who_it_hires(title, phrase):
             continue
-        run_by_the_role = _runs_what_follows(title)
+        up_to_the_role = _words_before_what_it_runs(title)
         for end in _ends(title_words, phrase):
             after = title_words[end : end + 2]
             a_programme = bool(after) and after[0] in _PROGRAMME
-            if run_by_the_role and (a_programme or phrase in _PLURAL_PROGRAMMES):
+            if end > up_to_the_role and (a_programme or phrase in _PLURAL_PROGRAMMES):
                 continue
             runs = after[1:] if a_programme else after[:1]
             if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
@@ -92,15 +92,22 @@ def training_in(title: str, title_words: Phrase) -> str | None:
     return None
 
 
-def _runs_what_follows(title: str) -> bool:
-    """Whether a programme named after the title's role part is what the job runs.
+def _words_before_what_it_runs(title: str) -> int:
+    """How many words of the title come before any programme that the job would run.
 
-    So it is in "Program Manager, Internships", and not in "Program Intern,
-    Internship Program". One internship is still the job's own level, whatever
-    the role: "Marketing Manager, Internship".
+    Those up to the end of its role, in "Remote - Program Manager, Internships",
+    and all of them where the role runs none: "Program Intern, Internship
+    Program". One internship is still the job's own level, whatever the role:
+    "Marketing Manager, Internship".
     """
-    role = words(role_part(title))
-    return not (_RUNS_IT.isdisjoint(role) or names_a_level(role, TRAINING))
+    role = words(role_of(title))
+    read = 0
+    if not (_RUNS_IT.isdisjoint(role) or names_a_level(role, TRAINING)):
+        for said in map(words, parts(title)):
+            read += len(said)
+            if said == role:
+                return read
+    return len(words(title))
 
 
 def junior_in(title: str, title_words: Phrase) -> str | None:
@@ -149,7 +156,8 @@ def _is_who_it_hires(title: str, level: Phrase) -> bool:
     if contains(role, level):
         return False
     if _RECRUITER.isdisjoint(role):
-        return contains(words(title), (*level, _RECRUITING))
+        # In one part: "Engineer (New Grad) - Recruiting Platform" hires nobody.
+        return any(contains(words(part), (*level, _RECRUITING)) for part in parts(title))
     return level[-1].endswith("s") or not _stands_alone(title, level)
 
 
