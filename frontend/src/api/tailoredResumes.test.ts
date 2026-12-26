@@ -79,7 +79,11 @@ describe('the routes of a tailored resume', () => {
 
   it.each([
     [409, NOT_SAVED, NOT_SAVED],
-    [422, [{ msg: 'Too long: at most 15,000 characters', type: 'too_long', loc: ['body', 'text'] }], 'Too long: at most 15,000 characters.'],
+    [
+      422,
+      [{ type: 'resume_text_too_long', loc: ['body', 'text'], msg: 'The resume text can be at most 15,000 characters' }],
+      'The resume text can be at most 15,000 characters.',
+    ],
   ])('says why a text was refused with a %i', async (status, detail, message) => {
     stubResumeService({ save: [() => resumeAnswer(status, { detail })] })
 
