@@ -114,7 +114,9 @@ For each posting it keeps:
 - a score from 1 to 5 and a one-line reason;
 - how well the job fits, out of 100, with up to five matches and up to five gaps;
 - the pay, the kind of workplace and the days in the office that the posting states;
-- what to ask for within the posted pay.
+- what to ask for: at least the person's floor, within the posted pay, and at most three times what they ask for.
+
+The posted pay is the model's reading of the posting, which can be wrong, and the page says so.
 
 At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that brought no rating counts as one of them, since the company may bill it all the same. A posting that the company refused, or gave no answer about, waits a day and is then asked about again.
 

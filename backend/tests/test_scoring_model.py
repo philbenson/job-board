@@ -277,6 +277,30 @@ def test_a_pay_ask_above_both_the_posted_top_and_the_floor_is_left_out(
     assert asked == (ask if kept else None)
 
 
+@pytest.mark.parametrize(
+    ("ask", "high", "kept"),
+    [
+        (360_000, None, True),
+        (360_001, None, False),
+        (1_200_000, None, False),
+        (1_200_000, 1_500_000, False),  # the reply writes the posted top as well
+    ],
+)
+def test_a_pay_ask_far_above_the_persons_own_is_left_out_whatever_the_reply_says_is_posted(
+    ask: int, high: int | None, kept: bool
+) -> None:
+    rating = Rating(score=5, reason="A close match.", pay_ask=ask, posted_pay_high=high)
+
+    asked = rating.ask_within(Pay(floor_usd=90_000, ask_usd=120_000))
+
+    assert asked == (ask if kept else None)
+
+
+def test_a_person_who_asks_for_nothing_gives_no_measure_of_an_ask() -> None:
+    rating = Rating(score=5, reason="A close match.", pay_ask=95_000)
+    assert rating.ask_within(Pay(floor_usd=0, ask_usd=0)) == 95_000
+
+
 async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_the_schema() -> (
     None
 ):

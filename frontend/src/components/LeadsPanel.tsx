@@ -468,6 +468,7 @@ function LeadList({
         Each lead was rated against your profile and its posting as they were
         when the lead was scored. A change to your profile applies to postings
         rated after it. A posting that its employer rewords is not rated again.
+        The posted pay is what the model read in the posting, so check it there.
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
           ModelKeyPanel.tsx, from what the service sends. */}

@@ -35,7 +35,7 @@ const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
   'No leads to show. Leads appear once your model key and at least one target title are saved and your profile has gone half an hour without a change, when scoring next runs. They leave when you say you applied or pass. Only postings that match your titles and places are scored. If no new ones appear, see whether the line on your saved model key, above, says that scoring stopped. If it does not, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
-  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again.'
+  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again. The posted pay is what the model read in the posting, so check it there.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =

@@ -41,6 +41,10 @@ MAX_FIT_FROM_SCORE = MAX_FIT // 2
 MAX_LINES = 5  # matches, and gaps: enough to judge a posting by without opening it
 MAX_LINE_LENGTH = 120  # a few words naming one fact
 MAX_OFFICE_DAYS = 5
+# How many times what the person asks for a pay ask may be. The posted pay it is held under is
+# in the same reply, which a posting's own words may lead, so this is the one limit on it that
+# the posting has no say in. A better paid posting may still raise the ask well above theirs.
+MOST_TIMES_THEIR_ASK = 3
 # A rating is a small judgement, paid for from the person's own key, so a higher effort has to
 # be shown to rate a measured set of postings better.
 EFFORT: Effort = "low"
@@ -257,11 +261,15 @@ class Rating(BaseModel):
     def ask_within(self, pay: Pay | None) -> int | None:
         """The pay ask, or None when the person could not use it.
 
-        That is when they gave no pay to ask from, when it is below their floor,
-        and when it is above both the top of the posted pay and their floor: the
-        floor may still be asked for where the posting pays less than it.
+        That is when they gave no pay to ask from, when it is below their floor
+        or far above what they ask for, and when it is above both the top of the
+        posted pay and their floor: the floor may still be asked for where the
+        posting pays less than it. A person who asks for nothing gives no
+        measure of what is far above.
         """
         if self.pay_ask is None or pay is None or self.pay_ask < pay.floor_usd:
+            return None
+        if pay.ask_usd > 0 and self.pay_ask > MOST_TIMES_THEIR_ASK * pay.ask_usd:
             return None
         top = self.posted_pay_high
         if top is not None and self.pay_ask > max(top, pay.floor_usd):

@@ -245,7 +245,7 @@ async def _record(
         # No figure in it: the floor is the person's, and the ask is drawn from it.
         log.info(
             "person %d, posting %d: pay ask left out, "
-            "below the person's floor or above the top of the posted pay",
+            "below the person's floor, above the top of the posted pay or far above their own ask",
             person_id,
             posting_id,
         )

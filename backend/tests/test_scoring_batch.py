@@ -928,7 +928,7 @@ async def test_leaves_out_only_a_pay_ask_the_person_could_not_use(
     assert await details_by_posting(engine, person) == {posting: {**DETAILS, "pay_ask": None}}
     left_out = (
         f"person {person}, posting {posting}: pay ask left out, "
-        "below the person's floor or above the top of the posted pay"
+        "below the person's floor, above the top of the posted pay or far above their own ask"
     )
     assert (left_out in caplog.messages) == logged
     assert str(ask) not in caplog.text
