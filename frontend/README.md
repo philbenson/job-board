@@ -55,6 +55,8 @@ The page reads the interview again while a turn runs, when the key or the resume
 
 The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
 
+It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application. While either is typed and not sent, its job stays on the page as the list is read again, even when others have moved it further down. Where two readings in a row do not find the job, or a new search leaves it out, it goes, and the words go with it with nothing said.
+
 ## The leads
 
 The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says that it is not known how long the form is.
