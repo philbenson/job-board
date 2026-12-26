@@ -26,7 +26,7 @@ vi.mock('@clerk/react', () => ({
 const SESSION_TOKEN = 'header.payload.signature'
 
 const LOADING = 'Loading your interview…'
-const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your interview.'
 const INTRODUCTION =
   'The interviewer reads your resume’s text, asks you one question at a time, and saves what it learns into your profile beside it. It runs on your own key.'
 const NEEDS_KEY = 'Save a working key above first'
@@ -85,6 +85,10 @@ function alertLine(): HTMLElement {
 
 function startButton(): HTMLElement {
   return screen.getByRole('button', { name: 'Start the interview' })
+}
+
+function retryButton(): HTMLElement {
+  return screen.getByRole('button', { name: 'Retry interview' })
 }
 
 function answerBox(): HTMLTextAreaElement {
@@ -163,7 +167,55 @@ describe('InterviewPanel', () => {
 
       expect(await screen.findByText(NOT_LOADED)).toBe(alertLine())
       expect(status()).toHaveTextContent('')
-      expect(screen.queryByRole('button')).toBeNull()
+      expect(retryButton()).toBeVisible()
+    })
+
+    it('reads again from Retry, held while the read is out, and hands focus to the heading once it loads', async () => {
+      const user = userEvent.setup()
+      const read = heldInterviewReply()
+      stubInterviewService({ read: read.reply })
+      render(<InterviewPanel />)
+      await vi.waitFor(() => {
+        expect(read.count()).toBe(1)
+      })
+      await act(() => read.finish(500))
+
+      await user.click(retryButton())
+
+      expect(status()).toHaveTextContent(LOADING)
+      expect(alertLine()).toHaveTextContent('')
+      expect(retryButton()).toHaveAttribute('aria-disabled', 'true')
+      expect(retryButton()).toHaveFocus()
+      await vi.waitFor(() => {
+        expect(read.count()).toBe(2)
+      })
+      await user.click(retryButton())
+      expect(read.count()).toBe(2)
+
+      await act(() => read.finish(200, interviewWith()))
+
+      expect(screen.getByText(INTRODUCTION)).toBeVisible()
+      expect(status()).toHaveTextContent('')
+      expect(screen.queryByRole('button', { name: 'Retry interview' })).toBeNull()
+      expect(heading()).toHaveFocus()
+    })
+
+    it('says so again, and offers Retry again, when the read from Retry fails too', async () => {
+      const user = userEvent.setup()
+      let reads = 0
+      stubInterviewService({
+        read: () => {
+          reads += 1
+          return interviewAnswer(500)
+        },
+      })
+      render(<InterviewPanel />)
+      await user.click(await screen.findByRole('button', { name: 'Retry interview' }))
+
+      expect(await screen.findByText(NOT_LOADED)).toBe(alertLine())
+      expect(reads).toBe(2)
+      expect(retryButton()).toHaveAttribute('aria-disabled', 'false')
+      expect(retryButton()).toHaveFocus()
     })
 
     it('says to sign in when there is no session token, and asks nothing', async () => {

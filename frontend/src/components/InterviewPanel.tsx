@@ -20,7 +20,7 @@ import { sameWords } from './sameWords.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
-const NOT_LOADED = 'Could not load your interview. Reload the page to try again.'
+const NOT_LOADED = 'Could not load your interview.'
 const TAKING_TURN = 'The interviewer is taking its turn…'
 const REPLIED = 'The interviewer replied.'
 const NOT_STARTED = 'Could not start the interview. Try again.'
@@ -81,6 +81,7 @@ type FocusTarget = 'heading' | 'heading if lost' | 'start' | 'delete' | 'keep'
  * needs; once started, the conversation so far, the box to answer the
  * question it waits on, how many model calls it has used, and how it ended.
  * Reads the interview on mount, and again as `usePoll` does while a turn runs.
+ * Where it could not load, Retry reads it again.
  * Every conflict and every "no interview"
  * reads it again, the backend's sentence staying in the alert line; after a
  * refused answer or a request that was never sent it is read only if a change
@@ -123,6 +124,8 @@ export function InterviewPanel({
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
   const [busy, setBusy] = useState<Busy | null>(null)
+  // Whether the read that Retry asked for is still out.
+  const [retryingRead, setRetryingRead] = useState(false)
   // A refusal or failure of the person's last request, until their next one, or
   // until the poll sees a turn end: how that ended is the news then.
   const [problem, setProblem] = useState('')
@@ -234,8 +237,8 @@ export function InterviewPanel({
 
   // Reads the interview outside the poll: first on mount, then whenever what
   // is shown is out of date. A read that fails leaves the interview shown, as
-  // the alert line already says why; only a first read failing says it could
-  // not load.
+  // the alert line already says why; only with none shown does it say that the
+  // interview could not load.
   const readAgain = useCallback((): void => {
     readOnce.current?.abort()
     const controller = new AbortController()
@@ -246,8 +249,9 @@ export function InterviewPanel({
       if (read === 'aborted') {
         return
       }
+      setRetryingRead(false)
       if (failed(read)) {
-        setShown((was) => (was.kind === 'loading' ? { kind: 'unreadable', why: read } : was))
+        setShown((was) => (was.kind === 'interview' ? was : { kind: 'unreadable', why: read }))
       } else {
         show(read.interview, false)
       }
@@ -351,6 +355,13 @@ export function InterviewPanel({
     const gone = (now: InterviewBody): boolean => !hasStarted(now)
     const found = await takenAfterAll(signal, gone, NOT_DELETED, DELETE_UNSURE)
     return typeof found === 'object' && 'interview' in found ? 'deleted' : found
+  }
+
+  function retryRead(): void {
+    if (!retryingRead) {
+      setRetryingRead(true)
+      readAgain()
+    }
   }
 
   async function start(): Promise<void> {
@@ -546,7 +557,7 @@ export function InterviewPanel({
   let statusLine = ''
   if (busy !== null) {
     statusLine = BUSY_LINES[busy]
-  } else if (shown.kind === 'loading') {
+  } else if (shown.kind === 'loading' || retryingRead) {
     statusLine = LOADING
   } else if (status === 'running') {
     statusLine = lostTouch || TAKING_TURN
@@ -555,7 +566,7 @@ export function InterviewPanel({
   }
 
   let alertLine = problem
-  if (alertLine === '' && shown.kind === 'unreadable') {
+  if (alertLine === '' && shown.kind === 'unreadable' && !retryingRead) {
     alertLine = whyNot(shown.why, NOT_LOADED)
   } else if (alertLine === '' && interview?.status === 'failed') {
     // The backend names a failed turn's cause; without one, it is its own.
@@ -619,6 +630,11 @@ export function InterviewPanel({
         />
       )}
       <p role="alert">{alertLine}</p>
+      {shown.kind === 'unreadable' && (
+        <button type="button" aria-disabled={retryingRead} onClick={retryRead}>
+          Retry <span className="visually-hidden">interview</span>
+        </button>
+      )}
       {status === 'failed' && (
         <button
           type="button"
