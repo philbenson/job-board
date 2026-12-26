@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom'
 import { MAX_RESUME_TEXT_LENGTH } from '../api/resumeText.ts'
 import type { WrittenResume } from '../api/tailoredResumes.ts'
 import { Confirm } from './Confirm.tsx'
-import { resumeAsText } from './tailoredText.ts'
-import type { Typed } from './useResumes.ts'
+import { resumeAsStored } from './storedText.ts'
+import { type Typed, wouldBeLost } from './useResumes.ts'
 import { WritingBox } from './WritingBox.tsx'
 
 /**
@@ -46,10 +46,10 @@ export function ResumeEdit({
     if (held) {
       return
     }
-    if (shown !== null && typed.text === resumeAsText(shown)) {
-      onStop()
-    } else {
+    if (wouldBeLost(typed)) {
       setAsking(true)
+    } else {
+      onStop()
     }
   }
 
@@ -80,11 +80,13 @@ export function ResumeEdit({
         cap={MAX_RESUME_TEXT_LENGTH}
         rows={20}
         text={typed.text}
+        stored={resumeAsStored}
         onText={onText}
         held={held || shown === null}
         aboutId={aboutId}
         send="Save"
         sendName={`Save the text of ${name}`}
+        does="save"
         onSend={onSave}
       />
       <p role="alert">{problem}</p>

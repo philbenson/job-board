@@ -48,7 +48,8 @@ const PUBLISHABLE_KEY = 'pk_test_placeholder'
 const SESSION_TOKEN = 'header.payload.signature'
 
 const LOADING = 'Loading sign-in…'
-const FAILED = 'Sign-in could not load. Reload the page to try again.'
+const FAILED =
+  'Sign-in could not load. Reload the page; if it goes on, something in the browser may be blocking it.'
 const CHECKING = 'Confirming your sign-in with the service…'
 const RECOGNISED = 'Signed in'
 const REFUSED = 'The service did not accept your sign-in. Sign out, then sign in again.'

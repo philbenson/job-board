@@ -56,7 +56,7 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   kind: isKind,
   reason: orNull(isText),
   marked_at: isDate,
-  listed: isYesOrNo,
+  still_open: isYesOrNo,
   has_brief: isYesOrNo,
   has_resume: isYesOrNo,
   lead: isLead,

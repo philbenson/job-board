@@ -34,7 +34,7 @@ async function mount(kind: Mark['kind']) {
       () => resumeAnswer(200, resumeOfJobWith()),
       () => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith(), left: 9 })),
     ],
-    write: [() => resumeAnswer(202, resumeOfJobWith({ running: true, left: 9 }))],
+    write: [() => resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 21, left: 9 }))],
     others: (url, init) => {
       if (init?.method === 'DELETE') {
         kept = kept.filter((mark) => !url.startsWith(`/api/marks/${mark.posting_id}`))

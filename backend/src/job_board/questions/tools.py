@@ -231,7 +231,7 @@ def _marked_job(mark: Mark) -> dict[str, Any]:
     """The job as it stood when they marked it, and what they have said of it."""
     return {
         **_said_of(mark.lead),
-        "still_open": mark.listed,
+        "still_open": mark.still_open,
         "marked": _day(mark.marked_at),
         "reason_for_passing": mark.reason,
         "updates": [

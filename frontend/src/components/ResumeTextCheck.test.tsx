@@ -31,9 +31,14 @@ const NO_STATE_LINE =
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED_LINE =
-  'Your resume was replaced since this text was read. Reload the page to check the new text; that loses anything not yet saved on the page.'
-const NOT_LOADED = 'Could not load your resume’s text'
-const NOT_SAVED = 'Could not save your resume’s text'
+  'Your resume was replaced since this text was read. Copy what you want to keep, then reload the page to check the new text.'
+const LOADING = 'Loading your resume’s text…'
+const NOT_LOADED = 'Could not load your resume’s text.'
+const GONE =
+  'You have no resume any more, so there is nothing to save this to. Copy what you want to keep, then load the page again.'
+const NO_RESUME =
+  'You have no resume any more. Press Retry to bring this part of the page up to date.'
+const NOT_SAVED = 'Could not save your resume’s text. Try again.'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 
@@ -53,7 +58,14 @@ function shownTime(iso: string): string {
 }
 
 function read(overrides: Partial<ResumeTextBody> = {}): ResumeTextBody {
-  return { uploaded_at: UPLOADED_AT, state: 'found', text: TEXT, checked_at: null, ...overrides }
+  return {
+    uploaded_at: UPLOADED_AT,
+    state: 'found',
+    text: TEXT,
+    checked_at: null,
+    corrected: false,
+    ...overrides,
+  }
 }
 
 // A body the contract allows, typed so it changes when the backend's does.
@@ -129,7 +141,7 @@ describe('ResumeTextCheck', () => {
     vi.unstubAllGlobals()
   })
 
-  it('mounts its status and alert lines empty, then reads the text with the token', async () => {
+  it('says that it is reading the text, then reads the text with the token', async () => {
     let answerRead: (response: Response) => void = () => {}
     const fetchMock = service(
       () =>
@@ -140,7 +152,7 @@ describe('ResumeTextCheck', () => {
 
     render(<ResumeTextCheck />)
 
-    expect(status()).toHaveTextContent(/^$/)
+    expect(status()).toHaveTextContent(LOADING)
     expect(alertLine()).toHaveTextContent(/^$/)
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalled()
@@ -213,7 +225,7 @@ describe('ResumeTextCheck', () => {
     expect(check().querySelector('b, img')).toBeNull()
   })
 
-  it('counts characters as people do, tied to the box, and holds Save past the cap', async () => {
+  it('counts characters as people do, tied to the box, and says why Save does nothing past the cap', async () => {
     const fetchMock = service(() => answer(200, read({ text: 'Avery 😀' })))
     const user = userEvent.setup()
     render(<ResumeTextCheck />)
@@ -225,6 +237,10 @@ describe('ResumeTextCheck', () => {
     expect(count).not.toHaveAttribute('aria-live')
     expect(save()).toHaveAttribute('aria-disabled', 'false')
 
+    // As the service keeps it, without the space at each line's end and past one blank line.
+    fireEvent.change(box(), { target: { value: `\n${'😀'.repeat(14_996)}  \n\n\n\nxy \n` } })
+    expect(box()).toHaveAccessibleDescription('15,000 of 15,000 characters')
+    expect(save()).toHaveAttribute('aria-disabled', 'false')
     fireEvent.change(box(), { target: { value: '😀'.repeat(15_000) } })
     expect(box()).toHaveAccessibleDescription('15,000 of 15,000 characters')
     expect(save()).toHaveAttribute('aria-disabled', 'false')
@@ -232,8 +248,44 @@ describe('ResumeTextCheck', () => {
     fireEvent.change(box(), { target: { value: `${'😀'.repeat(15_000)}x` } })
     expect(box()).toHaveAccessibleDescription('15,001 of 15,000 characters')
     expect(save()).toHaveAttribute('aria-disabled', 'true')
+    expect(alertLine()).toHaveTextContent(/^$/)
     await user.click(save())
+    expect(alertLine()).toHaveTextContent(
+      'Nothing was saved: the text is 1 character too long. Shorten it, then save again.',
+    )
     expect(puts(fetchMock)).toEqual([])
+    await user.type(box(), '{Backspace}')
+    expect(alertLine()).toHaveTextContent(/^$/)
+  })
+
+  it.each(['', ' \n ', '\u2800'])('says why Save does nothing for a box that shows nothing: %j', async (text) => {
+    const fetchMock = service(() => answer(200, read({ state: 'none_found', text: null })))
+    const user = userEvent.setup()
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(NONE_FOUND_LINE)
+    fireEvent.change(box(), { target: { value: text } })
+
+    await user.click(save())
+
+    expect(alertLine()).toHaveTextContent('Nothing was saved: the box is empty.')
+    expect(status()).toHaveTextContent(NONE_FOUND_LINE)
+    expect(puts(fetchMock)).toEqual([])
+  })
+
+  it('goes on saying what the box is for after a save that failed', async () => {
+    service(
+      () => answer(200, read({ state: 'none_found', text: null })),
+      () => answer(503, { detail: 'down' }),
+    )
+    const user = userEvent.setup()
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(NONE_FOUND_LINE)
+    fireEvent.change(box(), { target: { value: CORRECTED } })
+
+    await user.click(save())
+
+    expect(await within(check()).findByText(NOT_SAVED)).toBe(alertLine())
+    expect(status()).toHaveTextContent(NONE_FOUND_LINE)
   })
 
   it('saves the typed text with the upload time exactly as read, holding Save with focus on it', async () => {
@@ -374,6 +426,8 @@ describe('ResumeTextCheck', () => {
     expect(box()).toHaveValue(CORRECTED)
     expect(status()).toHaveTextContent(/^$/)
     expect(save()).toHaveAttribute('aria-disabled', 'false')
+    await user.type(box(), '!')
+    expect(alertLine()).toHaveTextContent(REPLACED_LINE)
   })
 
   it("shows the backend's message for a 422", async () => {
@@ -391,7 +445,7 @@ describe('ResumeTextCheck', () => {
 
     await user.click(save())
 
-    expect(await within(check()).findByText(message)).toBe(alertLine())
+    expect(await within(check()).findByText(`${message}.`)).toBe(alertLine())
     expect(box()).toHaveValue(TEXT)
   })
 
@@ -471,8 +525,48 @@ describe('ResumeTextCheck', () => {
     expect(alertLine()).toHaveTextContent(/^$/)
   })
 
+  it('does not take a save for made when only the older text stands, which was laid out anew', async () => {
+    const OLDER = 'Built a data base.\nLed.'
+    const ANEW = 'Built a database.\n\nLed.'
+    service(
+      () => answer(200, read({ text: OLDER, checked_at: CHECKED_AT })),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(/^You checked this text on /)
+    fireEvent.change(box(), { target: { value: ANEW } })
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(NOT_SAVED)).toBe(alertLine())
+    expect(box()).toHaveValue(ANEW)
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('takes a lost save for made when what stands is the text as the service lays it out', async () => {
+    let reads = 0
+    service(
+      () => {
+        reads += 1
+        return answer(
+          200,
+          reads === 1 ? read() : read({ text: 'Built.\n\nLed.', checked_at: CHECKED_AT }),
+        )
+      },
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(FOUND_LINE)
+    fireEvent.change(box(), { target: { value: '\nBuilt. \t\n\n \n\nLed.\n' } })
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(SAVED)).toBe(status())
+    expect(box()).toHaveValue('Built.\n\nLed.')
+  })
+
   it.each([
-    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_SAVED],
+    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), GONE],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
     [
       'the sign-in has ended',
@@ -492,7 +586,7 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_LOADED],
+    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NO_RESUME],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_LOADED],
   ])('says so, offering no box, when the read fails because %s', async (_case, reply, said) => {
     service(reply)
@@ -502,6 +596,38 @@ describe('ResumeTextCheck', () => {
     expect(await within(check()).findByText(said)).toBe(alertLine())
     expect(screen.queryByLabelText('Your resume’s text')).not.toBeInTheDocument()
     expect(status()).toHaveTextContent(/^$/)
+  })
+
+  it('offers to read again, holding Retry while it does, then moves focus to the heading', async () => {
+    let answerRead: (response: Response) => void = () => {}
+    let reads = 0
+    service(() => {
+      reads += 1
+      return reads === 1
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : new Promise<Response>((resolve) => {
+            answerRead = resolve
+          })
+    })
+    const user = userEvent.setup()
+    render(<ResumeTextCheck />)
+    const retry = await within(check()).findByRole('button', { name: 'Retry resume text' })
+
+    await user.click(retry)
+    await user.click(retry)
+
+    expect(reads).toBe(2)
+    expect(retry).toHaveFocus()
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(status()).toHaveTextContent(LOADING)
+    expect(alertLine()).toHaveTextContent(/^$/)
+    await act(async () => {
+      answerRead(new Response(JSON.stringify(read()), { status: 200 }))
+      await Promise.resolve()
+    })
+    expect(await within(check()).findByText(FOUND_LINE)).toBe(status())
+    expect(retry).not.toBeInTheDocument()
+    expect(within(check()).getByRole('heading', { name: 'Resume text' })).toHaveFocus()
   })
 
   it('cancels its read when it goes', async () => {

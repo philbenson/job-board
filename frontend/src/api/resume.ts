@@ -1,4 +1,4 @@
-import { fieldsOf } from './checks.ts'
+import { type Check, fieldsOf, isDate, passes, wholeFrom } from './checks.ts'
 import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
@@ -52,7 +52,7 @@ export function fetchResume(
     getToken,
     path: '/resume',
     signal,
-    read: (status, body) => (status === 200 ? loadedFrom<ResumeBody>(body) : null),
+    read: (status, body) => (status === 200 ? loadedFrom(body) : null),
   })
 }
 
@@ -83,7 +83,7 @@ export function uploadResume(
     read: (status, body) => {
       switch (status) {
         case 200: {
-          const resume = loadedFrom<UploadedBody>(body)?.resume ?? null
+          const resume = loadedFrom(body)?.resume ?? null
           return resume && { resume }
         }
         case 408:
@@ -113,28 +113,21 @@ export function removeResume(
   })
 }
 
-// Body names the operation's own answer, so each route's fields are checked
-// against its own description.
-function loadedFrom<Body extends ResumeBody | UploadedBody>(body: unknown): Loaded | null {
-  if (typeof body !== 'object' || body === null || !('resume' in body)) {
-    return null
-  }
-  // Every field may be missing or of any type until checked; naming the field
-  // through the body's type ties it to the backend's name for it.
-  const { resume } = body as Record<keyof Body, unknown>
+type SavedBody = NonNullable<ResumeBody['resume']> & NonNullable<UploadedBody['resume']>
+
+const CHECKS: Record<keyof SavedBody, Check> = {
+  size_bytes: wholeFrom(1, Number.MAX_SAFE_INTEGER),
+  uploaded_at: isDate,
+}
+
+function loadedFrom(body: unknown): Loaded | null {
+  const resume = fieldsOf<ResumeBody & UploadedBody>(body)?.resume
   if (resume === null) {
     return { resume: null }
   }
-  if (typeof resume !== 'object') {
+  if (!passes(resume, CHECKS)) {
     return null
   }
-  type Saved = NonNullable<Body['resume']>
-  const { size_bytes: size, uploaded_at: uploaded } = resume as Partial<
-    Record<keyof Saved, unknown>
-  >
-  if (typeof size !== 'number' || typeof uploaded !== 'string') {
-    return null
-  }
-  const uploadedAt = new Date(uploaded)
-  return Number.isNaN(uploadedAt.getTime()) ? null : { resume: { sizeBytes: size, uploadedAt } }
+  const saved = resume as SavedBody
+  return { resume: { sizeBytes: saved.size_bytes, uploadedAt: new Date(saved.uploaded_at) } }
 }

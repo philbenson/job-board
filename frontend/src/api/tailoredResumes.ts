@@ -82,7 +82,7 @@ const isResumeOfJob: Check = (body) => passes(body, RESUME_FIELDS)
 const asShown = ({ id, edits }: WrittenResume): AsShown => ({ resume: id, edits })
 
 /** Reads the signed-in person's resume tailored for a job, as askHowItStands says. */
-export function fetchResume(
+export function fetchTailoredResume(
   getToken: GetToken,
   postingId: number,
   signal?: AbortSignal,
@@ -95,7 +95,7 @@ export function fetchResume(
  * is one: the service refuses it when that one holds changes of theirs that the
  * page does not show. Resolves to it as being written, or as askHowItStands says.
  */
-export function writeResume(
+export function writeTailoredResume(
   getToken: GetToken,
   postingId: number,
   shown: WrittenResume | null,
@@ -110,7 +110,7 @@ export function writeResume(
  * Saves the person's own text of the resume shown, or null to go back to what
  * was written. Resolves to it as the service kept it, or as askHowItStands says.
  */
-export function saveResumeEdit(
+export function saveTailoredResumeEdit(
   getToken: GetToken,
   postingId: number,
   shown: WrittenResume,
@@ -123,7 +123,7 @@ export function saveResumeEdit(
 }
 
 /** Throws away the resume shown, and none written or changed since. */
-export function throwResumeAway(
+export function throwTailoredResumeAway(
   getToken: GetToken,
   postingId: number,
   shown: WrittenResume,

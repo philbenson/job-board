@@ -114,17 +114,17 @@ const CLIENTS: Record<string, Client> = {
   ),
   'standing readStanding': reads((token, signal) => readStanding(token, POSTING, signal)),
   'stars starLead': changes((token, signal) => starLead(token, POSTING, true, signal)),
-  'tailoredResumes fetchResume': reads((token, signal) =>
-    tailoredResumes.fetchResume(token, POSTING, signal),
+  'tailoredResumes fetchTailoredResume': reads((token, signal) =>
+    tailoredResumes.fetchTailoredResume(token, POSTING, signal),
   ),
-  'tailoredResumes writeResume': changes((token, signal) =>
-    tailoredResumes.writeResume(token, POSTING, SHOWN, signal),
+  'tailoredResumes writeTailoredResume': changes((token, signal) =>
+    tailoredResumes.writeTailoredResume(token, POSTING, SHOWN, signal),
   ),
-  'tailoredResumes saveResumeEdit': changes((token, signal) =>
-    tailoredResumes.saveResumeEdit(token, POSTING, SHOWN, 'Mine', signal),
+  'tailoredResumes saveTailoredResumeEdit': changes((token, signal) =>
+    tailoredResumes.saveTailoredResumeEdit(token, POSTING, SHOWN, 'Mine', signal),
   ),
-  'tailoredResumes throwResumeAway': changes((token, signal) =>
-    tailoredResumes.throwResumeAway(token, POSTING, SHOWN, signal),
+  'tailoredResumes throwTailoredResumeAway': changes((token, signal) =>
+    tailoredResumes.throwTailoredResumeAway(token, POSTING, SHOWN, signal),
   ),
   'usage fetchUsage': reads(fetchUsage),
 }

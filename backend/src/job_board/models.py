@@ -27,6 +27,7 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
     column,
+    false,
     func,
     text,
 )
@@ -377,9 +378,10 @@ class ResumeRow(Base):
     not kept. It is read once, as it is uploaded, and leaves its size and the
     time of the upload here.
 
-    Beside them stand what the reading gave, the text when there is some, and
-    when the person checked and saved it. Each upload reads its own file and
-    clears the check. A row from before the text was read has none of the three.
+    Beside them stand what the reading gave, the text when there is some, when
+    the person checked and saved it, and whether they have changed or typed any
+    of it. Each upload reads its own file and clears the check. A row from before
+    the text was read has no state, text or check.
     """
 
     __tablename__ = "resumes"
@@ -410,6 +412,7 @@ class ResumeRow(Base):
     text_state: Mapped[str | None] = mapped_column(Text)
     text: Mapped[str | None] = mapped_column(Text)
     text_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    text_corrected: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class Score(Base):

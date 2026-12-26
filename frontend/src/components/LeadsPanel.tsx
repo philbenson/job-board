@@ -21,6 +21,7 @@ import { PartHeading } from './PartHeading.tsx'
 import { grouped } from './profileText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { type NotMade, useLeadChanges } from './useLeadChanges.ts'
+import { TypedAdrift } from './TypedAdrift.tsx'
 import { useLeadWritings } from './useLeadWritings.ts'
 import {
   countText,
@@ -190,6 +191,11 @@ export function LeadsPanel({
   // Show more, until another list takes its place or the person asks for anything
   // else: kept longer, it would be read out again as the answer to that.
   const [loaded, setLoaded] = useState('')
+  // The jobs off every list for which something typed is shown above the leads, and
+  // those of them that came there since the person last asked for anything, which
+  // the status line names: whoever hears the page would not know of it.
+  const [knownAdrift, setKnownAdrift] = useState<number[]>([])
+  const [newlyAdrift, setNewlyAdrift] = useState<number[]>([])
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
   // The last list that loaded, and the one before the change that runs, for it
@@ -229,9 +235,22 @@ export function LeadsPanel({
     onWritingRefused,
   )
 
+  const { adrift } = writings.resumes
+  const adriftIds = adrift.map(([id]) => id)
+  if (adriftIds.join() !== knownAdrift.join()) {
+    setKnownAdrift(adriftIds)
+    setNewlyAdrift((before) =>
+      adriftIds.filter((id) => before.includes(id) || !knownAdrift.includes(id)),
+    )
+  }
+  const keptAbove = adrift
+    .filter(([id]) => newlyAdrift.includes(id))
+    .map(([, { job }]) => `What you typed for ${job} is kept, above the leads.`)
+
   function forgetSaid(): void {
     setStatus('')
     setLoaded('')
+    setNewlyAdrift([])
     writings.forget()
   }
 
@@ -271,6 +290,7 @@ export function LeadsPanel({
     if (!changing.held) {
       setStatus(SAVING)
       setLoaded('')
+      setNewlyAdrift([])
       setProblem(null)
       writings.forget()
       beforeChange.current = latest.current
@@ -409,8 +429,18 @@ export function LeadsPanel({
   return (
     <section aria-labelledby={PAGE_PARTS.leads.id}>
       <PartHeading part={PAGE_PARTS.leads} ref={heading} />
-      <p role="status">{joined(said, reading === null && writings.said)}</p>
+      <p role="status">{joined(said, ...(reading === null ? [writings.said, ...keptAbove] : []))}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
+      {adrift.map(([id, typed]) => (
+        <TypedAdrift
+          key={id}
+          typed={typed}
+          onward={heading}
+          onLetGo={() => {
+            writings.resumes.letGo(id, typed.text)
+          }}
+        />
+      ))}
       {(failure?.of === 'list' || reading === 'retry') && (
         <button type="button" aria-disabled={reading !== null} onClick={() => askAgain(retry)}>
           Retry <span className="visually-hidden">leads</span>
