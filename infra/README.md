@@ -145,7 +145,7 @@ cd ..
 
 `bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies.
 
-If `terraform apply` stops because an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, then run `terraform apply` again. Remember that both projects now share it.
+If `terraform apply` stops because an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, with the account's number for `ACCOUNT`, then run `terraform apply` again. Remember that both projects now share it.
 
 ### 4. The two secrets
 
@@ -259,7 +259,7 @@ Run the workflow as well after a change to the backend code that scoring uses, s
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
 
-GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and lists what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
+GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and counts what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
 
 GitHub switches the daily look off when a public repository has had no activity for 60 days, and leaves it off in a new fork. To turn it on, choose **functions behind** on the **Actions** page, then **Enable workflow**. A run of it that fails could not look, and says nothing about the functions. Run it again from its own page, since it counts as a check on the commit too.
 
@@ -342,13 +342,13 @@ Terraform does not see what was added beside its own work, such as a second poli
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
 | `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
 
-A line with `not held at its release` in a function's log means that the stored address is probably the pooled one. Store the direct one, as in [step 4](#4-the-two-secrets) and with `--overwrite`, and [make every copy fresh](#changing-a-secret).
-
 Read the last hours of a log:
 
 ```sh
 aws logs tail /aws/lambda/job-board-scoring --since 6h
 ```
+
+A line with `not held at its release` in a function's log means that the stored address is probably the pooled one. Store the direct one, as in [step 4](#4-the-two-secrets) and with `--overwrite`, and [make every copy fresh](#changing-a-secret).
 
 See which alarms are ringing now:
 
@@ -387,13 +387,14 @@ The error in its log gives the number of the person whose rating stopped, and th
 | `blocked-401`, `blocked-402` or `blocked-403` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. If `blocked-402` goes on for one person's Google key alone, their credit is probably used up, and Google said so in a word that this service does not know. |
 | `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
 | `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The person reads both beside their key. If the keys of several people are refused so, it is the country. |
-| `country-refused` | The company does not serve the place that the functions run in. It refuses everybody whose key is with that company, and waiting does not mend it. |
+| `country-refused` | The company does not serve the place that the functions run in. It refuses everybody whose key is with that company, and waiting does not mend it. What does is a key of another company, which each of them saves in place of theirs. |
 | `model-not-found` | The company no longer serves the model that this service asks it for. Nobody's key is at fault and none is marked. Everybody whose key is with that company goes unrated until you change `MODEL` in its module under `backend/src/job_board/providers/`, and deploy both the web service and the functions. |
 | `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
 | `unusable-replies` | The first five replies of a batch were read, and none held a rating. [What to do](#when-no-reply-holds-a-rating) cannot wait. |
+| `unopenable` | The person's saved key is damaged, and this service cannot open it. Every run for them fails until they save their key again. The panel that holds their key does not say so: they read it only when they ask for something that a model writes. So tell them. [The list of everybody](../docs/deploying.md#removing-somebody) has the user ID that goes with the number in the log. |
 | `connection-error` | The company's API could not be reached, and the run had rated nothing before that. The next run asks again. If it goes on, see what the company says of its API's state. |
 | `lost-the-lock` | The run lost the connection to the database that keeps other runs off this person, so it stopped. The next run asks again. If it goes on, see that the stored address is [the direct one](#4-the-two-secrets). |
-| `unexpected: …`, with the kind of error | Something that nobody foresaw. If the person's next run rates postings, the fault was probably one posting's, and that one waits a day. If their runs go on failing so, [the fault is the service's own](#when-every-run-fails-for-something-unexpected). |
+| `unexpected: …`, with the kind of error | Something that nobody foresaw. If the person's next run rates postings, the fault was probably one posting's, and that one waits a day. If their runs go on failing so, [the fault is not one posting's](#when-every-run-fails-for-something-unexpected). |
 
 ### When no reply holds a rating
 
@@ -430,7 +431,7 @@ A batch of fewer than five postings never stops for this reason, so a person wit
 
 ### When every run fails for something unexpected
 
-A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is the service's own, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
+A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is not one posting's, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
 
 1. Find the fault and mend it. The log gives only the kind of the error, since its text could quote a key.
 2. [Deploy](#deploying-a-change) the functions.
