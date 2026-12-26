@@ -458,6 +458,27 @@ describe('LeadWeightsPanel', () => {
     )
   })
 
+  it('does not say that the defaults are in use while other weights may have been saved', async () => {
+    const user = userEvent.setup()
+    service({ reads: [stored(DEFAULTS), down, stored(DEFAULTS)], saves: [down] })
+    render(<LeadWeightsPanel />)
+    await screen.findByRole('textbox', { name: 'Pay' })
+    await type(user, 'Pay', '45')
+    await user.click(save())
+    await screen.findByText(SAVE_UNSURE)
+
+    await user.click(useDefaults())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^The defaults are filled in\. Save to use them\.$/,
+    )
+
+    showPage('hidden')
+    showPage('visible')
+    await settle()
+    await user.click(useDefaults())
+    expect(screen.getByRole('status')).toHaveTextContent('your leads are ranked by them already')
+  })
+
   it('says when the weights cannot be loaded, and loads them on Retry', async () => {
     const user = userEvent.setup()
     let send: (response: Response) => void = () => {}

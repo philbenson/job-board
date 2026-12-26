@@ -83,6 +83,9 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   // The weights as last read or saved, to tell an unsaved edit by.
   const [stored, setStored] = useState<Weights | null>(null)
   const [defaults, setDefaults] = useState<Weights | null>(null)
+  // Whether a save that had no answer may have put others in use than those stored,
+  // until the weights are read again.
+  const [mayHaveSaved, setMayHaveSaved] = useState(false)
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
   const [problem, setProblem] = useSaid()
@@ -104,6 +107,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const show = useCallback(({ weights, defaults }: LeadWeightsBody): void => {
     setTyped(typedFrom(weights))
     setStored(weights)
+    setMayHaveSaved(false)
     setDefaults(defaults)
     setStatus('')
     setProblem('')
@@ -206,6 +210,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     if (isLost(outcome)) {
       setStatus('')
       setProblem(outcome.lost)
+      setMayHaveSaved(true)
       onSaved?.()
       return
     }
@@ -220,7 +225,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   }
 
   const defaultsInUse =
-    stored !== null && defaults !== null && sameWeights(stored, defaults)
+    !mayHaveSaved && stored !== null && defaults !== null && sameWeights(stored, defaults)
 
   return (
     <section aria-labelledby={PAGE_PARTS.weights.id}>
