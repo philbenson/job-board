@@ -65,6 +65,8 @@ npm run dev
 
 With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" within about a minute, or sooner if you reload it or leave its tab and come back.
 
+If you restarted the computer, first run `docker compose up -d --wait db` in the repository's folder, since the database does not start by itself. To start both programs again, run only the last line of steps 2 and 3: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
+
 ## Sign in
 
 Sign-in is by [Clerk](https://clerk.com/), a service that keeps the accounts. A development application there is free. Make one, then open the API keys page of its dashboard, which holds all three values you need.
@@ -74,7 +76,7 @@ Sign-in is by [Clerk](https://clerk.com/), a service that keeps the accounts. A 
    - `CLERK_JWT_KEY` is the JWT public key, in PEM form. Keep it in double quotes, on its lines as copied, or on one line with `\n` between them.
 2. Leave `MODEL_KEY_ENCRYPTION_KEY` as it is: it was real from the start.
 3. Make `frontend/.env.local` with one line, `VITE_CLERK_PUBLISHABLE_KEY=` and the publishable key. This key is public by design.
-4. Stop both programs with Ctrl-C and start them again: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. Start them this way from now on. The block above writes `.env` anew, with another encryption key, and a model key you saved would no longer open.
+4. Stop both programs with Ctrl-C and start them again, each with the last line of its block.
 5. Open `http://localhost:5173`, and not `127.0.0.1`. Every sign-in names the address of the page it came from, and the service accepts only those in `CLERK_AUTHORIZED_PARTIES`.
 
 Choose "Sign in" and make an account. The page says "Signed in" once the service has recognised you, and your panels appear below.

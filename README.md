@@ -33,36 +33,7 @@ It is early. All of the above is built, and its tests run on stand-in models. Tw
 
 ## Try it
 
-You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/) and [Node](https://nodejs.org/) 24.15 or newer on the 24 line, or 26 or newer. The values for sign-in below are made up, so you can look around but not sign in.
-
-```sh
-git clone https://github.com/philbenson/job-board.git
-cd job-board
-docker compose up -d --wait db
-cd backend
-cat > .env <<END
-DATABASE_URL=postgresql://job_board:job_board@127.0.0.1:55432/job_board
-CLERK_ISSUER=https://sign-in.example.com
-CLERK_JWT_KEY="$(openssl genrsa 2048 | openssl rsa -pubout)"
-CLERK_AUTHORIZED_PARTIES=http://localhost:5173
-MODEL_KEY_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
-END
-uv sync
-uv run alembic upgrade head
-uv run uvicorn job_board.app:create_app --factory --reload
-```
-
-Then, in a second terminal, from the repository's folder:
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-Open `http://localhost:5173`, and the page says "Service is up". [Getting started](docs/getting-started.md) goes on from there, to signing in and a first scored lead.
-
-To start both again later, run the last line of the first block in `backend/` and that of the second in `frontend/`. The first block pasted again would write a new `.env`, with another encryption key.
+With Docker, uv and Node on your computer, three blocks of commands start the database, the service and the web app: [look around without an account](docs/getting-started.md#look-around-without-an-account). The settings for sign-in are made up, so you can look around but not sign in. The same page then goes on to signing in and a first scored lead.
 
 ## Where to start
 
