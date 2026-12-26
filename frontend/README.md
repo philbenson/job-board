@@ -2,48 +2,6 @@
 
 The job board's web app: React and TypeScript, built with Vite. It shows the app's name, whether the backend service answers, sign-in through Clerk, and a link to the licenses of the packages in it. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves.
 
-Once a person is signed in, the page says whether the service recognised them. Below that is a link to each panel, those read each day first, and then the panels, in this order:
-
-- **Model key.** They choose whose model to use, Anthropic's, OpenAI's or Google's, and save, replace or remove their own API key from that company. The page sends the key to the service and keeps it nowhere itself. A browser may offer to save it, and the steps say to refuse. The panel reads again which key is saved as the page comes back into view, in case it was changed in another tab, after anything asked of a model fails on the key or is refused, and after the service refuses to remove the key. A reading that gets no answer says nothing, and is made again a minute later while the page is in view. Remove names the key on show by when it was checked, so that one saved since is never removed unseen.
-- **What the key was used for**, in the last 30 days, and about what it cost.
-- **Resume.** They upload one PDF, see its size and when it was uploaded, and remove it. They also check, correct and save the text the service read from it.
-- **Interview.** It says what is missing before it can start: a working key, or a checked resume text. Then it shows the conversation with each speaker named, takes each answer, tries a failed turn again, and deletes the conversation after asking. It stands beside the profile on a screen 64rem wide or wider.
-- **Profile.** Each section is edited and saved on its own: the job titles they are looking for, then nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, and rules of their own. Scoring reads every section.
-- **How the leads are ranked.** They set how much fit, newness, pay and place each count in the total.
-- **Leads.** These are the open postings scored for them, described below.
-- **A question** about the leads, or about one job, chosen from a lead or a job applied to, with a button that goes back to that job. The panel says what is sent to the provider of their key and how many questions are left, and shows the last question with its answer, in which a lead is a link and nothing else is.
-- **Jobs applied to, and jobs passed on.** Each has an undo. A job applied to also shows its latest stage and opens to its dated updates, which can be added, corrected and removed; undoing one that has any asks first.
-- **Jobs they found themselves.** The panel takes the address of a job, says how each one added this way stands, and removes it. Once a job is scored, it shows the score, the fit and the reason.
-- **Filtered out.** It holds the words they rule out of a job title and shows what a change to them would drop or let back before it is saved. Under those it lists the open postings that were left out before scoring, each with why, and says what would let each kind back.
-- **Delete my data.** The page says what goes and what stays, and asks first. From that yes on every other panel is off the page, since any request would make the person's row anew. Once the service says it is done, a message stands in their place until the person starts again.
-
-Each panel from the leads to what was filtered out ends with a link back to the links at the top. A panel's heading and the link to it are in `src/components/pageParts.ts`.
-
-The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. Where it could not load at all, the panel offers Retry. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view.
-
-The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
-
-## The leads
-
-The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says that it is not known how long the form is.
-
-A search above them keeps those of one company, place, kind of workplace or age. It can put the newest or the highest pay first, and each company's together. It covers every lead, of which the list shows 100 at a time.
-
-Marking a lead as applied to or passed on takes it from the list the next time that is read. A star puts it above the others in every order, from the next reading too.
-
-## The brief and the tailored resume
-
-Under each lead and each job applied to are two buttons, **Write a brief** and **Tailor my resume**. Each opens a panel that says what is sent to the provider of their key and who pays, before the first is asked for. The panel shows what was written, as text, with buttons to have it written again, copy it, and throw it away after asking. A job can have one of each, and both can be under way at once. While one is being written the page reads it again every two seconds, as it does the answer to a question.
-
-- **The brief** shows the words of the resume, or of the skills in the profile, that each fit rests on, and how many fits were left out.
-- **The tailored resume** opens each line to the lines of the person's own resume that it came from. A line the service would not let stand is marked, with their own words in its place. They can change the text and go back to what was written, and the page says that their own changes are not checked. It keeps what they are typing while the lists are read again, and the browser asks before the page is left, closed or loaded again with any of it not saved.
-
-## The steps for getting a key
-
-The model key panel also says how to get a key of each provider, step by step, and about what it costs. The steps are written here, one file a provider (`src/components/AnthropicSteps.tsx`, `OpenAISteps.tsx` and `GoogleSteps.tsx`), each with the date its provider's pages were read. Change them when those pages change; the type check fails while a provider the service offers has none (`KeySetup.tsx`).
-
-Nothing here holds a price. The names, the addresses of the providers' pages and about what each costs come from the service, in `GET /model-providers`, and `src/components/costText.ts` rounds each cost so that none looks exact. What the key's use has cost (`src/components/UsagePanel.tsx`) is worked out by the service too.
-
 ## Installing
 
 The app needs Node 24.15 or newer on the 24 line, or Node 26 or newer; the continuous integration runs on both Node 24.15.0 and Node 26. Node 25 runs with warnings from the test packages, which do not support it. Install the packages from the lock file first:
@@ -71,6 +29,52 @@ Open the dev server at `http://localhost:5173`: the backend accepts session toke
 | `npm run build` | Type checks, then writes the production build to `dist/`. In it is `licenses.txt`, the license of each package in the bundle, which the foot of the page links to. Vite makes it anew at each build, so a new package needs nothing written. Under `npm run dev` there is no such file, and the link opens the app again. |
 | `npm run preview` | Serves the production build locally. |
 | `npm run api:types` | Regenerates `src/api/schema.ts`, the request and response types, from the backend's OpenAPI description in `../backend/openapi.json`. Run it after the backend rewrites that file, and commit both together. Install the generator first with `npm ci --prefix codegen`, and again after each change to `codegen/package-lock.json`, since an older install writes different output. |
+
+## What the page shows
+
+Once a person is signed in, the page says whether the service recognised them. Below that is a link to each panel, those read each day first, and then the panels, in this order:
+
+- **Model key.** They choose whose model to use, Anthropic's, OpenAI's or Google's, and save, replace or remove their own API key from that company. The page sends the key to the service and keeps it nowhere itself. A browser may offer to save it, and the steps say to refuse.
+- **What the key was used for**, in the last 30 days, and about what it cost.
+- **Resume.** They upload one PDF, see its size and when it was uploaded, and remove it. They also check, correct and save the text the service read from it.
+- **Interview.** It says what is missing before it can start: a working key, or a checked resume text. Then it shows the conversation with each speaker named, takes each answer, tries a failed turn again, and deletes the conversation after asking. It stands beside the profile on a screen 64rem wide or wider.
+- **Profile.** Each section is edited and saved on its own: the job titles they are looking for, then nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, and rules of their own. Scoring reads every section.
+- **How the leads are ranked.** They set how much fit, newness, pay and place each count in the total.
+- **Leads.** These are the open postings scored for them, described below.
+- **A question** about the leads, or about one job, chosen from a lead or a job applied to, with a button that goes back to that job. The panel says what is sent to the provider of their key and how many questions are left, and shows the last question with its answer, in which a lead is a link and nothing else is.
+- **Jobs applied to, and jobs passed on.** Each has an undo. A job applied to also shows its latest stage and opens to its dated updates, which can be added, corrected and removed; undoing one that has any asks first.
+- **Jobs they found themselves.** The panel takes the address of a job, says how each one added this way stands, and removes it. Once a job is scored, it shows the score, the fit and the reason.
+- **Filtered out.** It holds the words they rule out of a job title and shows what a change to them would drop or let back before it is saved. Under those it lists the open postings that were left out before scoring, each with why, and says what would let each kind back.
+- **Delete my data.** The page says what goes and what stays, and asks first. From that yes on every other panel is off the page, since any request would make the person's row anew. Once the service says it is done, a message stands in their place until the person starts again.
+
+Each panel from the leads to what was filtered out ends with a link back to the links at the top. A panel's heading and the link to it are in `src/components/pageParts.ts`.
+
+The page reads again which key is saved as it comes back into view, in case the key was changed in another tab. It does so too after anything asked of a model fails on the key or is refused, and after the service refuses to remove the key. A reading that gets no answer says nothing, and is made again a minute later while the page is in view. Remove names the key on show by when it was checked, so that one saved since is never removed unseen.
+
+The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. Where it could not load at all, the panel offers Retry. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view.
+
+The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
+
+## The leads
+
+The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says that it is not known how long the form is.
+
+A search above them keeps those of one company or place, of one or more kinds of workplace, and published as lately as the person asks. It can put the newest or the highest pay first, and keep each company's together. It covers every lead, of which the list shows 100 at a time.
+
+Marking a lead as applied to or passed on takes it from the list the next time that is read. A star puts it above the others in every order, from the next reading too.
+
+## The brief and the tailored resume
+
+Under each lead and each job applied to are two buttons, **Write a brief** and **Tailor my resume**. Each opens a panel that says what is sent to the provider of their key and who pays, before the first is asked for. The panel shows what was written, as text, with buttons to have it written again, copy it, and throw it away after asking. A job can have one of each, and both can be under way at once. While one is being written the page reads it again every two seconds, as it does the answer to a question.
+
+- **The brief** shows the words of the resume, or of the skills in the profile, that each fit rests on, and how many fits were left out.
+- **The tailored resume** opens each line to the lines of the person's own resume that it came from. A line the service would not let stand is marked, with their own words in its place. They can change the text and go back to what was written, and the page says that their own changes are not checked. It keeps what they are typing while the lists are read again.
+
+## The steps for getting a key
+
+The model key panel also says how to get a key of each provider, step by step, and about what it costs. The steps are written here, one file a provider (`src/components/AnthropicSteps.tsx`, `OpenAISteps.tsx` and `GoogleSteps.tsx`), each with the date its provider's pages were read. Change them when those pages change; the type check fails while a provider the service offers has none (`KeySetup.tsx`).
+
+Nothing here holds a price. The names, the addresses of the providers' pages and about what each costs come from the service, in `GET /model-providers`, and `src/components/costText.ts` rounds each cost so that none looks exact. What the key's use has cost (`src/components/UsagePanel.tsx`) is worked out by the service too.
 
 ## Asking the service
 
