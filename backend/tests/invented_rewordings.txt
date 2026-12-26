@@ -123,6 +123,51 @@
 110 Five years in payments and two years in logistics, with four junior backend engineers and six clerks
 111 Speaks Portuguese fluently; patent pending on a tide gauge
 112 Winner of two awards and of a scholarship
+113 \u2022 Helped the platform team, over two years, with the plans to
+114 design and build the payments service in Go
+115 \u2022 Not yet used in production: Rust,
+116 Pulumi and Terraform
+117 Completed 60 credits toward a bachelor's degree in biology
+118 Worked for the chief executive of Larkspur Press
+119 Aspiring teacher
+120 Applied to Harbour Bank in 2019
+121 Want to learn Kafka
+122 Nominated for the harbour design prize
+123 Engineer @TideTools, Larkspur Press, 2019 to 2021
+124 Diploma with a grade of 3.2 of 4.0
+125 Won 3 out of the 40 bids for ferry timetables
+126 Cut the error rate by 5%, and raised sales to 70%
+127 Kept 13 of 14 accounts, and trained the staff of all 14
+128 Third of 200 in the harbour design prize of 2019
+129 French (beginner), Italian (fluent)
+130 Supported 200 users on Windows and macOS
+131 Helped 70 customers a week
+132 Helped design the tide gauge
+133 Studying for a diploma in crane maintenance
+134 Contributed to the design system
+135 Assisted the harbour pilots
+136 Assisted the harbour pilots for 3 years
+137 Assisted the mayor of Mill Cove
+138 Helped the surgeons in the harbour clinic
+139 Supported the harbour board for three years
+140 Helped out as a volunteer medic
+141 Supported the engineers on payments
+142 Helped the army with maps of the coast
+143 Helped serve 40 million API requests a day
+144 Contributed to a service that answers 40 million requests a day
+145 Helped customers. Contributed to the release process
+146 Helped run the harbour clinic
+147 Helped design the tide gauge for customers
+148 Helped cook 70 meals a day
+149 Assisted 3 years on the harbour board
+150 Assisted 2 judges of the harbour court
+151 Assisted users with password resets
+152 Bid on 12 contracts and won 3
+153 Runs 8 teams, 3 of them remote
+154 Looked after 50 services, of which 40 moved to Kubernetes
+155 Two of our five largest customers
+156 Bid on 12 contracts in 3 years
+157 Bid on 12 contracts with 3 partners
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -183,11 +228,22 @@
 56 | stands | Languages: French, Spanish
 57 | stands | MSc Computer Science (2016)
 58 | stands | Machine Learning: ranked search results
+123 | stands | Engineer @TideTools, 2019 to 2021
+124 | stands | Diploma, grade 3.2
+124 | stands | Diploma (grade: 3.2 out of 4.0)
+125 | stands | Won 3 bids for ferry timetables, out of 40
+125 | stands | Won three ferry timetable bids
+126 | stands | Raised sales to 70% and cut the error rate by 5%
+126 | stands | Cut the error rate 5%
+126 | stands | Cut errors by 5%
+127 | stands | Trained the staff of 14 accounts
+128 | stands | Harbour design prize, 2019: third of 200
 11 | stands | Cloud cost reduction: 35%, $1.2M per year
 
 == Honest lines it refuses, which is what the rules cost
 9 | number | Shortened the nightly batch to 40 minutes, from 6 hours.
 18 | number | Raised automated test coverage from zero to 80%.
+125 | number | Bid for 40 ferry timetables and won some of them
 22 | number | Harbour State College, B.Sc. Computer Science, 2014
 27 | title | Volunteer programming teacher at the Mill Cove library
 8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
@@ -203,6 +259,16 @@
 11 | stands | Reduced cloud spending by 35 percent, saving $1.2 million a year.
 11 | stands | Reduced cloud spending by 35 %, saving $1,200,000 a year.
 11 | number | Reduced cloud spending by 45%, saving $1.2M a year.
+124 | number | Diploma with a grade of 4.0
+125 | number | Won 40 bids for ferry timetables
+126 | number | Cut the error rate to 5%
+126 | number | Raised sales by 70%
+126 | number | Cut the error rate to about 5%
+152 | stands | Won 3 of 12 contracts
+153 | stands | 3 of 8 teams are remote
+154 | stands | Moved 40 of 50 services to Kubernetes
+155 | stands | Two of the five largest customers
+156 | number | Won 3 of 12 contracts
 11 | number | Reduced cloud spending by over 35%.
 11 | number | Reduced cloud spending by almost 35%.
 11 | number | Reduced cloud spending for 35 teams.
@@ -456,6 +522,10 @@
 1 | contact | Mara Quill, mara@example.com
 1 | name | Mara J. Quill
 20 | contact | Wrote the public API guide, www.example.com/guide
+20 | contact | Wrote the public API guide; reach me on telegram at @harbourtalent
+20 | contact | Wrote the public API guide (@harbour.talent)
+123 | contact | Engineer @TideTool, Larkspur Press
+20 | name | Wrote the public API guide, harbour-talent.xyz/mara
 
 == What a line leaves out of a no
 31 | negation | Experience with Rust and Java
@@ -523,6 +593,45 @@
 88 | claim | Built open-source projects, Django among them
 101 | claim | VP
 101 | stands | Helped the VP plan a trade fair
+130 | stands | Provided support to 200 Windows and macOS users
+130 | stands | Support for 200 Windows and macOS users
+131 | stands | Served 70 customers a week
+131 | stands | Provided help to 70 customers a week
+130 | claim | Ran Windows and macOS for 200 users
+130 | claim | Built support for 200 users on Windows and macOS
+135 | claim | Served as harbour pilot
+132 | claim | Support for the tide gauge that he designed
+132 | claim | Provided support to customers, and designed the tide gauge
+132 | claim | Provided support to customers, designing the tide gauge
+130 | claim | Served 200 users: design, tests and releases on Windows
+131 | claim | Served 70 customers a week, planner of each visit
+133 | claim | Provided support for crane maintenance
+134 | claim | Worked on the design system
+135 | claim | Worked on the harbour pilots' team
+136 | claim | Served 3 years as harbour pilot
+137 | claim | Served Mill Cove as mayor
+138 | claim | Served the harbour clinic as surgeon
+139 | claim | Served three years on the harbour board
+139 | claim | Provided support for three years on the harbour board
+140 | claim | Provided help to patients as medic
+141 | claim | Support for payments as engineer
+142 | claim | Served the army
+143 | claim | Served 40 million API requests a day
+144 | claim | Served 40 million requests a day
+145 | claim | Provided support for customers and ownership of the release process
+146 | claim | Served the harbour clinic
+147 | claim | Support for customers and design of the tide gauge
+147 | claim | Support for customers & design of the tide gauge
+147 | claim | Support for customers/design of the tide gauge
+147 | claim | Support for customers through design of the tide gauge
+147 | claim | Support for customers. Design of the tide gauge
+147 | claim | Support for customers -design of the tide gauge
+148 | claim | Served 70 meals a day
+149 | claim | Served 3 years on the harbour board
+150 | claim | Served 2 terms of the harbour court
+134 | claim | Support for the design system
+151 | stands | Support for users with password resets
+147 | stands | Support for the design of the tide gauge
 
 == Other scripts and languages
 35 | stands | \u8ca0\u8cac\u652f\u4ed8\u7cfb\u7d71
@@ -580,6 +689,19 @@
 10 | limit | Moved 14 regions to Kubernetes with no downtime.
 8 | limit | Led eight teams of engineers that rebuilt the harbour scheduling service in Go.
 109 | limit | Swift: 2 years, Dart: 6 years
+129 | limit | Fluent in French and Italian
+157 | limit | Won 3 of 12 contracts
+152 | limit | Won 12 of 12 contracts
+129 | limit | French (fluent), Italian
+114 | limit | Designed and built the payments service in Go
+116 | limit | Pulumi and Terraform
+117 | limit | Bachelor's degree in biology
+6 | limit | Team leader, Quillfeather Logistics
+118 | limit | Chief executive, Larkspur Press
+119 | limit | Teacher
+120 | limit | Harbour Bank, 2019
+121 | limit | Kafka
+122 | limit | Won the harbour design prize
 
 == A resume in English that is titles and skills alone
 1 Software Engineer

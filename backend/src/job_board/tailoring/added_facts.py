@@ -7,23 +7,35 @@ line, the lines of their resume it says it rests on and whether that resume is i
 and nothing else: not the posting, not their profile, not the rest of the resume.
 
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
-word of a title, a rank or a degree; or a no. It refuses one in which two things the source
-counts change numbers. And it refuses one that leaves out a word by which the source says
-less, or moves it to another thing: a no, the "assistant" of a title, or the "helped" or
-"learning" before a claim. Last, it refuses a line that has no number and no telling word in
-common with its source.
+word of a title, a rank or a degree; or a no. It refuses one whose number means another thing
+than in the source: two things counted change numbers, "by 5%" becomes "to 5%", or "3 of 12"
+becomes 12. And it refuses one that leaves out a word by which the source says less, or moves
+it to another thing: a no, the "assistant" of a title, or the "helped" or "learning" before a
+claim. Last, it refuses a line that has no number and no telling word in common with its source.
+
 What it cannot read it does not trust. A line of a resume that is not in English may use only
 the words of its source, and a line with a link, an address or a telephone number stands only
-as a whole copy. When in doubt it refuses, and the person's own words are shown instead, but
-for one doubt that ``said_of.py`` lets by on purpose.
+as a whole copy. One with a handle, such as "@tidetools", needs the same handle in its source.
 
-**What it cannot catch.** It compares words and does not understand them. So it lets
-through a claim made in ordinary words, such as "designed" for "worked on"; a meaning made
-stronger; a claim held back that is made outright beside a "supported" of something else; a
-name written in small letters that no list here has; two true facts of the source joined into a
-false one, or its number given to something it does not count; and what else a line leaves out.
+When in doubt it refuses, and the person's own words are shown instead, but for what is let by
+on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
+
+**What it cannot catch.** It compares words and does not understand them. So it lets through:
+
+- a claim made in ordinary words, such as "designed" for "worked on", or a meaning made stronger;
+- a claim held back that is made outright beside a "supported" of something else;
+- "served 70 customers" or "support for customers" where the source says "helped";
+- a degree, a title, an employer or a skill that the source names in words unknown here as one not
+  held, somebody else's or only hoped for: "60 credits toward", "worked for the director" or
+  "applied to". More words on the lists would refuse honest lines too, which was judged worse;
+- a name or a title written in small letters that no list here has, such as "team leader";
+- two true facts of the source joined into a false one, as when the "fluent" of one language is
+  given to another, or its number given to something it does not count;
+- a "helped" or a "not" that stands in the half of a sentence on a line that is not named;
+- and what else a line leaves out.
+
 Only the person can tell those, which is why the page asks them to read each line against their
-own.
+own, and to look for a degree, a title or an employer they never had.
 ``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
 """
 
@@ -32,7 +44,13 @@ from typing import Literal
 
 from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.languages import english_over_others
-from job_board.tailoring.quantities import Quantity, counted, quantities
+from job_board.tailoring.quantities import (
+    Quantity,
+    changes_by_or_to,
+    counted,
+    quantities,
+    wholes,
+)
 from job_board.tailoring.ranks import raises_a_title, titles_of
 from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.word_lists import (
@@ -58,6 +76,7 @@ type Added = Literal["contact", "number", "unread", "title", "name", "negation",
 _ADDRESS = re.compile(
     r"\S@\S|https?:|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|me|co|edu|gov|app|ai|info|uk|ca|de|fr)/\S"
 )
+_HANDLE = re.compile(r"(?<!\w)@(?=[\w.-]*[^\W\d_]{2})[\w.-]*\w")  # someone's name on a service
 _TELEPHONE = re.compile(r"(?<![\w.])\+?\(?\d(?:[ ().-]{0,3}\d){6,14}(?!\w)")
 _THOUSANDS = re.compile(r"\d{1,3}(?: \d{3})+")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
@@ -77,9 +96,15 @@ def added_fact(line: str, own: str, *, in_english: bool) -> Added | None:
         return None
     if _holds_contact_details(line) or _holds_contact_details(own):
         return "contact"
+    if not _handles(line) <= _handles(own):
+        return "contact"
     source = _Source(own)
     said, rest = quantities(line)
-    if not said <= source.may_be_said or source.counts_otherwise(line):
+    if (
+        not said <= source.may_be_said
+        or source.counts_otherwise(line)
+        or source.measures_otherwise(line, said)
+    ):
         return "number"
     rest = written_out(rest)
     named = words_of(rest)
@@ -117,17 +142,38 @@ class _Source:
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
         self._stems = stems_of(words)
-        self._counted = counted("\n\n".join(unbroken(own)))
+        readings_apart = "\n\n".join(unbroken(own))
+        self._counted = counted(readings_apart)
+        self._wholes = wholes(readings_apart)
+        self._changes = changes_by_or_to(readings_apart)
         said = {quantity for reading in unbroken(own) for quantity in quantities(reading)[0]}
         if says_a_no(self.plain):
             said.add(Quantity("0"))  # "no downtime" is "zero downtime"
         self.may_be_said = {weaker for quantity in said for weaker in quantity.and_weaker()}
 
     def counts_otherwise(self, line: str) -> bool:
-        """Whether the line gives a thing the number that the text gives to another."""
+        """Whether the line gives a thing the number that the text gives to another.
+
+        The 3 in a line's "3 of 12 bids" is not read as a number of bids: the text may have it
+        apart, as in "bid 12 times and won 3".
+        """
         return any(
             word in self._counted and not numbers <= self._counted[word]
-            for word, numbers in counted(line).items()
+            for word, numbers in counted(line, parts=False).items()
+        )
+
+    def measures_otherwise(self, line: str, said: set[Quantity]) -> bool:
+        """Whether a number of the line means another thing than it does in the text.
+
+        It is then what the text's own number is out of, said without that one, or a change
+        "to" a percentage that was one "by" it, or the other way about.
+        """
+        numbers = {number for quantity in said for number in (quantity.first, quantity.last)}
+        return any(
+            whole in numbers and numbers.isdisjoint(parts) for whole, parts in self._wholes.items()
+        ) or any(
+            share in self._changes and not words <= self._changes[share]
+            for share, words in changes_by_or_to(line).items()
         )
 
     def holds(self, word: str) -> bool:
@@ -169,6 +215,10 @@ def _holds_contact_details(text: str) -> bool:
         not _THOUSANDS.fullmatch(number) and not _YEAR.search(number)
         for number in _TELEPHONE.findall(text)
     )
+
+
+def _handles(text: str) -> set[str]:
+    return set(_HANDLE.findall(plain(text)))
 
 
 def _words_in_place(text: str) -> list[tuple[str, str]]:
