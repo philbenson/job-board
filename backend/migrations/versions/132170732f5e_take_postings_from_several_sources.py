@@ -89,8 +89,9 @@ def downgrade() -> None:
     if others:
         raise RuntimeError(
             f"postings from sources other than Greenhouse: {others}. The table before this "
-            "revision holds Greenhouse's alone; delete the others first, and the scores "
-            "that rest on them go with them"
+            f"revision holds Greenhouse's alone. Go down to {revision} first, which takes away "
+            "the later tables that hold on to a posting; then delete the others' postings, and "
+            "the scores that rest on them go with them; then go down again"
         )
     op.drop_constraint(op.f("ck_fetch_runs_outcome"), "fetch_runs", type_="check")
     # An empty board was a success before it had an outcome of its own.
