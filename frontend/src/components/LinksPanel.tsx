@@ -14,7 +14,7 @@ import {
   removeLink,
 } from '../api/links.ts'
 import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { PAGE_PARTS } from './pageParts.ts'
@@ -418,7 +418,7 @@ function LinkItem({
           <p>{posting.reason}</p>
         </>
       )}
-      <p>Added {dateText(link.pasted_at)}</p>
+      <p>Added {dayOfMoment(link.pasted_at)}</p>
       <button
         type="button"
         aria-disabled={held}

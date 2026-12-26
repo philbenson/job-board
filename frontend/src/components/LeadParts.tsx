@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { type Lead, WORKPLACE_NAMES } from '../api/leads.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { grouped } from './profileText.ts'
 import { scoreFacts } from './scoreText.ts'
@@ -69,8 +69,8 @@ export function LeadRating({ lead }: { lead: Lead }) {
       />
       <Facts
         facts={[
-          lead.published_at !== null && `Published ${dateText(lead.published_at)}`,
-          `Rated ${dateText(lead.scored_at)}`,
+          lead.published_at !== null && `Published ${dayOfMoment(lead.published_at)}`,
+          `Rated ${dayOfMoment(lead.scored_at)}`,
         ]}
       />
     </>

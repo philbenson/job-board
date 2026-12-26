@@ -9,7 +9,7 @@ import { failed, type GetToken, whyNot } from '../api/request.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
@@ -406,7 +406,7 @@ function MarkItem({
       <LeadName lead={lead} />
       <Facts
         facts={[
-          `Marked ${dateText(mark.marked_at)}`,
+          `Marked ${dayOfMoment(mark.marked_at)}`,
           latest !== undefined && updateText(latest),
           !mark.listed && 'No longer listed on its board',
         ]}

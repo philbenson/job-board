@@ -1,5 +1,5 @@
 import type { WrittenBrief } from '../api/briefs.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 
 /** A part of a brief: what is said of it as a whole, then its lines. */
 export type BriefPart = { heading: string; notes: string[]; lines: string[] }
@@ -22,7 +22,7 @@ const SAID_IN: Record<WrittenBrief['fits'][number]['found_in'], string> = {
  * both in the past.
  */
 export function writtenFrom({ posting_read_at, changed }: WrittenBrief): string {
-  const from = `Written by a model from the posting, your profile and your resume as they read on ${dateText(posting_read_at)}. Nothing was looked up, and it may be wrong.`
+  const from = `Written by a model from the posting, your profile and your resume as they read on ${dayOfMoment(posting_read_at)}. Nothing was looked up, and it may be wrong.`
   return changed ? `${from} The posting has changed since then.` : from
 }
 

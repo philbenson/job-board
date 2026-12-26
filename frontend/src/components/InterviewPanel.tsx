@@ -582,7 +582,7 @@ export function InterviewPanel({
   const boxShown = status === 'waiting' || (status === 'running' && boxKept)
 
   return (
-    <section ref={section} aria-labelledby={PAGE_PARTS.interview.id} className="interview">
+    <section ref={section} aria-labelledby={PAGE_PARTS.interview.id}>
       <PartHeading part={PAGE_PARTS.interview} ref={heading} />
       <p role="status">{statusLine}</p>
       {interview?.status === 'not-started' &&
@@ -656,7 +656,7 @@ export function InterviewPanel({
         interview.status !== 'not-started' &&
         interview.status !== 'running' &&
         (confirming ? (
-          <div className="confirm">
+          <div>
             <p>{CONFIRM}</p>
             <button
               type="button"

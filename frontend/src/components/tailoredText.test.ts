@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { writtenResumeWith } from '../test/resumeAnswers.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { notKept, resumeAsText, writtenFromResume } from './tailoredText.ts'
 
 describe('what the page says of a tailored resume', () => {
   it('says which text it was written from, and that this has changed since if it has', () => {
-    const on = dateText(writtenResumeWith().resume_read_at)
+    const on = dayOfMoment(writtenResumeWith().resume_read_at)
     const from = `Written by a model from the text of your resume as it was on ${on}, and it may be wrong.`
 
     expect(writtenFromResume(writtenResumeWith())).toBe(from)
@@ -15,7 +15,7 @@ describe('what the page says of a tailored resume', () => {
   })
 
   it('says first of a text of their own that it is theirs, and then what they began from', () => {
-    const on = dateText(writtenResumeWith().resume_read_at)
+    const on = dayOfMoment(writtenResumeWith().resume_read_at)
     const from = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from the text of your resume as it was on ${on}.`
 
     expect(writtenFromResume(writtenResumeWith({ edited: 'Mine' }))).toBe(from)

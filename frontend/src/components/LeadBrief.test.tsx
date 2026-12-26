@@ -14,7 +14,7 @@ import {
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, GOOGLE, OPENAI } from '../test/providerAnswers.ts'
 import { briefAsText } from './briefText.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { LeadBrief } from './LeadBrief.tsx'
 import { timeOf } from './timeOf.ts'
 import { useBriefs } from './useBriefs.ts'
@@ -206,7 +206,7 @@ describe('a brief about a job, below its lead', () => {
       'Go in production: You ran services in Go for eight years. (Your resume said: “Eight years of Go”)',
     )
     expect(job('Harbour Engineer')).toHaveTextContent(
-      `Written by a model from the posting, your profile and your resume as they read on ${dateText(writtenBriefWith().posting_read_at)}. Nothing was looked up, and it may be wrong.`,
+      `Written by a model from the posting, your profile and your resume as they read on ${dayOfMoment(writtenBriefWith().posting_read_at)}. Nothing was looked up, and it may be wrong.`,
     )
     expect(job('Harbour Engineer')).toHaveTextContent('9 of 10 briefs left.')
 
