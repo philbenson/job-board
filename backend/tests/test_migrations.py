@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from schema_catalog import Catalog, catalog, differences
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
@@ -112,8 +113,8 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     assert recorded_revisions(database_url) == [head]
     assert public_tables(database_url) == HEAD_TABLES
 
-    # Every downgrade undoes its upgrade: nothing is left behind at base, so a
-    # second upgrade does not trip over a table the first one created.
+    # Nothing is left behind at base, so a second upgrade does not trip over a table
+    # the first one created.
     command.downgrade(config, "base")
     assert recorded_revisions(database_url) == []
     assert public_tables(database_url) == ["alembic_version"]
@@ -123,6 +124,24 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     assert public_tables(database_url) == HEAD_TABLES
     assert postings_indexes(database_url) == [JOB_KEY_INDEX, OPEN_POSTINGS_INDEX]
     assert fetcher_constraints(database_url) == FETCHER_CONSTRAINTS
+
+
+def test_each_way_down_puts_the_schema_back_as_it_was_before_the_way_up(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One revision at a time, on tables with no rows, and the schema alone."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    newest_first = [one.revision for one in ScriptDirectory.from_config(config).walk_revisions()]
+    before: dict[str, Catalog] = {}
+    for revision in reversed(newest_first):
+        before[revision] = catalog(database_url)
+        command.upgrade(config, revision)
+
+    for revision in newest_first:
+        command.downgrade(config, "-1")
+        found = differences(before=before[revision], after=catalog(database_url))
+        assert not found, "\n".join([f"going back from {revision}", *found])
 
 
 def test_the_models_match_the_migrations_at_head(
