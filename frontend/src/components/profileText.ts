@@ -34,7 +34,9 @@ function trimsAway(character: string): boolean {
  * The text as the backend stores it: trimmed of whitespace and invisible
  * format characters at both ends, but with a flag spelled in tags whole, then
  * composed (NFC), so a letter and its accent count as one character. Empty for
- * one drawn as nothing, which the backend refuses as blank.
+ * one drawn as nothing, which the backend refuses as blank. The backend also
+ * leaves out the marks past the thirtieth in a row on one letter, which no
+ * language writes. This keeps them.
  */
 export function composed(text: string): string {
   if (!SHOWS_SOMETHING.test(text)) {

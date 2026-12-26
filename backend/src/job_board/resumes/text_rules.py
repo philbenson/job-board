@@ -9,7 +9,7 @@ The cleaning runs in an order that makes a second pass change nothing:
    tab, every text direction control, and every half of a surrogate pair. A
    reading drops them; a save is refused for them.
 3. The text is composed to NFC, so a letter dropped characters had split
-   joins up again.
+   joins up again. The marks past the thirtieth in a row on one letter go.
 4. Spaces and tabs at the end of each line go.
 5. Three or more line breaks in a row become two.
 6. The whole is trimmed of whitespace and invisible format characters at its
@@ -28,7 +28,7 @@ from typing import Literal
 
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import DIRECTION_CONTROLS, shows_something, trimmed
+from job_board.profile_rules import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
 # A resume has a handful of pages; the cap bounds what a crafted file of
@@ -74,8 +74,7 @@ def _is_refused(character: str) -> bool:
 
 def _laid_out(text: str) -> str:
     """Rules 3 to 5, for a text that holds no refused character."""
-    composed = unicodedata.normalize("NFC", text)
-    return BLANK_RUNS.sub("\n\n", LINE_ENDS.sub("", composed))
+    return BLANK_RUNS.sub("\n\n", LINE_ENDS.sub("", composed(text)))
 
 
 def _after_the_refused(text: str) -> str:

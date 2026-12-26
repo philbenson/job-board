@@ -230,6 +230,27 @@ async def test_a_stored_text_that_shows_nothing_reads_and_its_section_saves_once
     assert [row.document for row in someone.stored()] == [stored]
 
 
+async def test_a_stored_text_keeps_a_long_run_of_marks_until_its_section_is_saved_again(
+    someone: Someone, migrated_database_url: str
+) -> None:
+    # The checks once took any number of marks in a row. Of the second text a save keeps
+    # thirty marks that show nothing alone, and drops the one that does.
+    marked = "G\u00f3" + "\u0301" * 60
+    alone = "\u0316" * 30 + "\u302e"
+    before = {"own_rules": {"rules": [marked, alone]}}
+    async with client_for(migrated_database_url) as client:
+        await client.get("/me", headers=someone.headers)
+        store(someone, before)
+        read = await client.get("/profile", headers=someone.headers)
+        saved = await client.put(
+            "/profile/own-rules", json={"rules": [marked]}, headers=someone.headers
+        )
+
+    assert (read.status_code, read.json()) == (200, {**NEW_PROFILE, **before})
+    assert saved.status_code == 200
+    assert saved.json()["own_rules"] == {"rules": ["G\u00f3" + "\u0301" * 29]}
+
+
 async def test_a_save_beside_a_stored_section_todays_rules_refuse_fails_and_stores_nothing(
     someone: Someone, migrated_database_url: str
 ) -> None:
