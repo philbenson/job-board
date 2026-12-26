@@ -314,7 +314,8 @@ async def test_a_long_resume_reads_within_the_memory_limit() -> None:
         answer("found", " " + FILLER),
         answer("cut", FILLER + "\x00"),
         answer("found", "x" * (MAX_RESUME_TEXT_LENGTH + 1)),
-        answer("found", "1 2 3"),
+        answer("found", "\n".join(["Page 12 of 40"] * 8)),
+        answer("found", "\u3164" * 60),
         answer("found", 12345),
         answer("cut", ["a"]),
         "import sys; sys.stdout.write("
@@ -334,7 +335,8 @@ async def test_a_long_resume_reads_within_the_memory_limit() -> None:
         "text the rules would trim",
         "text the rules would refuse",
         "text past the cap",
-        "too few letters",
+        "long enough with too few letters",
+        "long enough with letters that show nothing",
         "found with a number for text",
         "cut with a list for text",
         "a key too many",
@@ -488,6 +490,22 @@ async def test_an_upload_given_no_turn_within_the_wait_is_refused(
     assert logged(caplog) == ["resume refused as busy: no turn came within 0.2 seconds"]
     reader.let_go.set()
     assert await reading == Reading("found", FILLER)
+
+
+async def test_a_reading_that_cannot_be_started_is_refused_as_busy_and_gives_its_turn_back(
+    caplog: pytest.LogCaptureFixture, tmp_path: Path
+) -> None:
+    # The start fails with an OSError here, as it does with no memory or no process to spare.
+    reader = ResumeTextReader(command=(str(tmp_path / "nothing here"),), turn_wait_seconds=0.2)
+
+    with caplog.at_level(logging.WARNING, logger=OURS), pytest.raises(ReadingBusy):
+        await placed(reader, "first")
+
+    assert logged(caplog) == [
+        "resume refused as busy: the reading could not be started: No such file or directory"
+    ]
+    reader.command = ResumeTextReader.command
+    assert (await placed(reader, "first")).state == "found"
 
 
 async def test_the_wait_for_a_turn_is_not_counted_in_the_readings_wall_clock() -> None:
