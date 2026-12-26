@@ -62,9 +62,11 @@ type PanelRead = {
  * its last four characters only, with a form to save, replace or remove it. The
  * form asks whose key it is, since the key is sent to that company to be
  * checked and nothing in it says for certain. The key is read from the input
- * only when it is sent and is never kept in the browser: not in state and not in
- * storage. After a save the form leaves the page, taking the key with it;
- * removing the saved key empties a form that stays.
+ * only when it is sent, and this page keeps it nowhere: not in state and not in
+ * storage. A browser may offer to save it all the same, as with anything typed in
+ * a password box; `new-password` only asks it not to fill the box with a password
+ * saved for this site. After a save the form leaves the page, taking the key with
+ * it; removing the saved key empties a form that stays.
  * A save or a removal that had no answer may have been made, so the panel reads
  * the key before it says anything of either.
  * The steps to a key open when everything waits for the person to save one: none
@@ -424,7 +426,7 @@ export function ModelKeyPanel({
               ref={keyInput}
               type="password"
               name="key"
-              autoComplete="off"
+              autoComplete="new-password"
               readOnly={busy === 'checking'}
               aria-describedby={owner === null ? undefined : replacesId}
             />

@@ -14,7 +14,7 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 ## Before you start
 
-1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Then switch off **Allow users to delete their accounts**, in the part named User model of the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page: someone who closed their own account would leave [all their data here](#removing-somebody). Invite the others once the service runs, since you have to send them its address.
+1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). The rest is on the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page. Let people sign in with Google and with **Email verification link**, and leave **Password** off before you invite anyone. The box for a model key is a password box, so a browser that had saved a password for this site could fill it with that. Then switch off **Allow users to delete their accounts**, in the part named User model: someone who closed their own account would leave [all their data here](#removing-somebody). Invite the others once the service runs, since you have to send them its address.
 2. **The encryption key.** Make it on your own machine:
 
    ```sh

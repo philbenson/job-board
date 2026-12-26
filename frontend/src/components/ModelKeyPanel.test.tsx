@@ -205,7 +205,7 @@ describe('ModelKeyPanel', () => {
     expect(screen.getByText(LOADING)).toBeInTheDocument()
     expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
     expect(keyInput()).toHaveAttribute('type', 'password')
-    expect(keyInput()).toHaveAttribute('autocomplete', 'off')
+    expect(keyInput()).toHaveAttribute('autocomplete', 'new-password')
     expectFree('Save key')
     expect(screen.getByRole('status')).toHaveTextContent(/^$/)
     expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
@@ -422,7 +422,7 @@ describe('ModelKeyPanel', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('checks a key, then shows it saved, takes the input away and keeps nothing in the browser', async () => {
+  it('checks a key, then shows it saved, takes the input away and stores nothing itself', async () => {
     const put = later()
     const fetchMock = service({ get: () => answer(404, NONE), put: put.reply })
     const user = userEvent.setup()
