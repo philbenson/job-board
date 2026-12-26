@@ -221,6 +221,11 @@ def test_a_level_down_being_fine_lets_in_junior_and_not_an_internship() -> None:
         "Internship Program Coordinator",
         "Manager, Apprenticeship Programmes Lead",
         "Traineeships Administrator",
+        "Manager, Internship Programs",
+        "Program Manager, Internships",
+        "Engineering Manager, Intern Program",
+        "Remote - Program Manager, Internships",
+        "People Team - Manager, Internship Programs",
         "Junior High Math Teacher",
         "Junior Varsity Coach",
     ],
@@ -230,12 +235,41 @@ def test_a_level_word_that_names_a_programme_or_a_school_drops_nothing(title: st
 
 
 @pytest.mark.parametrize(
+    "title",
+    [
+        "University Recruiting Manager, New Grads",
+        "Recruiting Manager (New Grad Hiring)",
+        "Senior Manager, New Grad Recruiting",
+        "Campus - Recruiting Coordinator, New Grads",
+        "Manager, Intern Recruiting",
+    ],
+)
+def test_whom_a_recruiting_job_hires_is_not_its_level(title: str) -> None:
+    person = seeker(titles=("Senior Recruiter", "Recruiting Manager"), nearby=())
+
+    assert drop(person, title) is None
+
+
+@pytest.mark.parametrize(
     ("title", "word"),
     [
         ("Intern, Program Manager", "intern"),  # an intern's job, and "Intern Program Manager" too
         ("Internship Program, Engineering", "internship"),
         ("Internship Coordinator Intern", "intern"),
         ("Internship Coordinator, Summer Internship", "internship"),
+        ("Marketing Manager, Internship", "internship"),
+        ("Program Intern, Internship Program", "intern"),
+        ("Internship Program - Marketing Specialist", "internship"),
+        ("Remote, Internship Program - Marketing Specialist", "internship"),
+        ("Account Manager Trainee Program - Manager", "trainee"),
+        ("Engineer, Internship Program", "internship"),
+        ("Manager, Internship Programs (Internship)", "internship"),
+        ("Recruiting Intern", "intern"),
+        ("Recruiting - Summer Intern", "intern"),
+        ("Recruiting Manager (Entry Level)", "entry level"),
+        ("People Team, Junior Recruiting Coordinator", "junior"),
+        ("Software Engineer (New Grad) - Recruiting Platform", "new grad"),
+        ("Software Engineer - New Grad, Recruiting Platform", "new grad"),
         ("Junior High School Liaison, Junior Grade", "junior"),
     ],
 )
@@ -335,6 +369,59 @@ def test_their_words_pass_over_a_team_named_after_a_bar() -> None:
     assert drop(seeker("sales"), "Sales Engineer | Platform") == Drop("word", "sales")
 
 
+def test_their_words_pass_over_a_team_or_a_place_named_first() -> None:
+    assert drop(seeker("sales"), "Sales - Data Analyst") is None
+    assert drop(seeker("remote"), "Remote: Data Analyst, Sales") is None
+    assert drop(seeker("sales"), "Remote - Sales Engineer") == Drop("word", "sales")
+    # Where no part ends with a role the code knows, the first is read.
+    assert drop(seeker("barista"), "Barista - Marketing Floor") == Drop("word", "barista")
+    assert drop(seeker("marketing"), "Barista - Marketing Floor") is None
+    # A remark in brackets is passed over even when it names a role.
+    assert drop(seeker("sales"), "[Partner] Sales Engineer") == Drop("word", "sales")
+
+
+@pytest.mark.parametrize(
+    ("own_word", "wanted", "title", "dropped"),
+    [
+        ("senior", "Backend Developer", "Senior - Software Engineer", True),
+        ("senior", "Backend Developer", "Senior | Backend Engineer", True),
+        ("senior", "Backend Developer", "Sr. - Software Engineer", True),
+        ("principal", "Backend Developer", "Principal: Software Engineer", True),
+        ("staff", "Backend Developer", "Staff - Software Engineer", True),
+        ("associate", "Backend Developer", "Associate - Software Engineer", True),
+        ("entry level", "Backend Developer", "Entry Level - Software Engineer", True),
+        ("contract", "Backend Developer", "Contract - Software Engineer", True),
+        ("contract", "Backend Developer", "Contract: Senior Software Engineer (6 months)", True),
+        ("temporary", "Backend Developer", "Temporary - Software Engineer", True),
+        ("part-time", "Backend Developer", "Part-Time - Software Engineer", True),
+        ("part time", "Backend Developer", "Part Time - Software Engineer", True),
+        ("freelance", "Backend Developer", "Freelance | Software Engineer", True),
+        ("volunteer", "Backend Developer", "Volunteer: Software Engineer", True),
+        ("interim", "Backend Developer", "Interim, Senior - Software Engineer", True),
+        ("contract", "Backend Developer", "Senior Contract - Software Engineer", True),
+        # The role's own part is read as well, and the two as one text.
+        ("software", "Backend Developer", "Contract - Software Engineer", True),
+        ("senior software engineer", "Backend Developer", "Senior - Software Engineer", True),
+        # A team, a place or a remark first, which says neither.
+        ("sales", "Backend Developer", "Sales - Senior Software Engineer", False),
+        ("remote", "Backend Developer", "Remote - Senior Software Engineer", False),
+        ("icu", "Medical Assistant", "ICU - Nurse", False),
+        ("contracts", "Backend Developer", "Contracts - Senior Counsel", False),
+        ("staff", "Backend Developer", "Staff Augmentation - Software Engineer", False),
+        ("w2", "Backend Developer", "W2 - Software Engineer", False),
+        # What they want is kept, wherever the title puts its level.
+        ("lead", "Nurse", "Lead - Nurse", False),
+        ("senior", "Software Engineer", "Senior - Software Engineer", False),
+    ],
+)
+def test_their_words_read_a_level_or_a_kind_of_engagement_named_before_the_role(
+    own_word: str, wanted: str, title: str, dropped: bool
+) -> None:
+    judged = drop(seeker(own_word, titles=(wanted,), lower_level_ok=True), title)
+
+    assert judged == (Drop("word", own_word) if dropped else None)
+
+
 def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() -> None:
     person = seeker("sales", titles=("Platform Lead",), nearby=(), skills=("Python",))
 
@@ -357,6 +444,18 @@ def test_their_title_in_the_role_part_is_never_dropped_by_their_words_alone() ->
         ("regional", "Operations Manager", "Regional Operations Mgr"),
         ("litigation", "Paralegal/Legal Assistant", "Litigation Paralegal II"),
         ("ai", "AI/ML Engineer", "AI Engineer"),
+        # The team or the place first, with a role that is listed and with one that is not.
+        ("sales", "Senior Software Engineer", "Sales - Senior Software Engineer"),
+        ("remote", "Paralegal", "Remote - Paralegal"),
+        ("litigation", "Paralegal", "Litigation: Paralegal"),
+        ("icu", "Nurse", "ICU - Nurse"),
+        ("platform", "Staff Engineer", "Platform | Staff Engineer"),
+        ("data", "Software Engineer", "Data: Software Engineer"),
+        ("marketing", "Data Analyst", "Marketing - Data Analyst"),
+        ("paralegal", "Paralegal", "Remote - Paralegal"),
+        ("senior", "Senior Software Engineer", "Sales - Senior Software Engineer"),
+        ("software", "Software Engineer - Payments", "Payments - Software Engineer"),
+        ("software", "Payments - Software Engineer", "Software Engineer, Payments"),
     ],
 )
 def test_their_words_never_drop_a_title_the_search_reads_as_wanted(

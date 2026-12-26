@@ -41,7 +41,10 @@ _AS_SEEN = {
 _IN_SET = "".join(f"{chr(first)}-{chr(last)}" for first, last in _RANGES)
 _SHOWN = rf"[^\x00-\x7f{_IN_SET}]"  # outside ASCII, whose letters are never joined
 # Where the signs stand that are drawn as text or as a picture, by the character after them.
-_OF_TWO_FORMS = "[\u00a9\u00ae\u203c-\u303d\u3297\u3299\U0001f000-\U0001faff]"
+# U+2060 to U+206F and U+2800 are left out: nothing is seen of those to take a form.
+_OF_TWO_FORMS = (
+    "[\u00a9\u00ae\u203c-\u205f\u2070-\u27ff\u2801-\u303d\u3297\u3299\U0001f000-\U0001faff]"
+)
 _ENGLAND, _SCOTLAND, _WALES = (
     "".join(chr(0xE0000 + ord(letter)) for letter in region)
     for region in ("gbeng", "gbsct", "gbwls")

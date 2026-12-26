@@ -334,7 +334,7 @@ async def test_a_save_that_a_deletion_overtakes_saves_nothing_and_says_so(
     with another_connection(planted.database_url) as deleting:
         deleting.execute(text("DELETE FROM people WHERE id = :id"), {"id": reader.id})
         saving = asyncio.create_task(service.save(job, written, "Mine"))
-        await until_waiting(planted.database_url, 1)
+        await until_waiting(planted.database_url, deleting)
         deleting.commit()
 
     assert refusal(await saving) == (409, NOT_SAVED)
@@ -358,7 +358,7 @@ async def test_one_thrown_away_as_its_person_is_deleted_waits_and_ends_neither(
         ):
             deleting.execute(text(reached), {"id": reader.id})
         throwing = asyncio.create_task(service.throw_away(job, **named(written)))
-        await until_waiting(planted.database_url, 1)
+        await until_waiting(planted.database_url, deleting)
         deleting.execute(text("DELETE FROM people WHERE id = :id"), {"id": reader.id})
         deleting.commit()
 

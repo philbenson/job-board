@@ -17,6 +17,7 @@ from session_tokens import claims, signed
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
 from job_board.database import get_session
@@ -313,12 +314,7 @@ async def a_save_held_at_its_write(
     assert (await service.client.get("/model-key", headers=person)).status_code == 404
     token = person["Authorization"].removeprefix("Bearer ")
     user = jwt.decode(token, options={"verify_signature": False})["sub"]
-    engine = create_engine(database_url)
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-        "AND wait_event_type = 'Lock' AND query LIKE '%model_keys%'"
-    )
-    with engine.connect() as other, engine.connect() as watching:
+    with another_connection(database_url) as other:
         other.execute(
             text(
                 "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
@@ -328,13 +324,9 @@ async def a_save_held_at_its_write(
             {"user": user},
         )
         saving = asyncio.create_task(service.client.put("/model-key", headers=person, json=body))
-        async with asyncio.timeout(10):
-            while not watching.execute(waiting).scalar_one():
-                watching.rollback()  # or it reads the same list of activity again
-                await asyncio.sleep(0.01)
+        await until_waiting(database_url, other)
         yield saving
         other.commit()
-    engine.dispose()
 
 
 @pytest.mark.parametrize("provider", ["anthropic", "openai"])

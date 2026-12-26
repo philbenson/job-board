@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterator
 from itertools import dropwhile
 
+from job_board.searches.role_names import role_of
 from job_board.titles import contains, parts, role_part, shown, words
 
 type Phrase = tuple[str, ...]
@@ -21,10 +22,10 @@ def _phrases(*names: str) -> tuple[Phrase, ...]:
     return tuple(words(name) for name in names)
 
 
-_TRAINING_PROGRAMMES = _phrases(
-    *("internship", "internships"),
-    *("apprenticeship", "apprenticeships"),
-    *("traineeship", "traineeships"),
+_PLURAL_PROGRAMMES = _phrases("internships", "apprenticeships", "traineeships")
+_TRAINING_PROGRAMMES = (
+    *_phrases("internship", "apprenticeship", "traineeship"),
+    *_PLURAL_PROGRAMMES,
 )
 TRAINING = (
     *_phrases("intern", "interns", "apprentice", "apprentices", "trainee", "trainees"),
@@ -35,16 +36,18 @@ JUNIOR = _phrases(
     *("new grad", "new grads", "new graduate", "new graduates"),
 )
 
-# "Internship Program Coordinator" runs the internships. Not after a bare
-# "intern": "Intern, Program Manager" is an intern's own job.
+# "Internship Program Coordinator" runs the internships, and so does "Manager,
+# Internship Programs". Not after a bare "intern": "Intern, Program Manager" is
+# an intern's own job.
 _RUNS_IT = frozenset(
     {
         *("coordinator", "manager", "director", "lead", "specialist"),
         *("administrator", "advisor", "recruiter", "officer"),
     }
 )
-# "Recruiter, Interns" hires them.
-_RECRUITER = frozenset({"recruiter", "recruiters"})
+# "Recruiter, Interns" and "Recruiting Manager, Interns" hire them.
+_RECRUITING = "recruiting"
+_RECRUITER = frozenset({"recruiter", "recruiters", _RECRUITING})
 _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
@@ -77,12 +80,34 @@ def training_in(title: str, title_words: Phrase) -> str | None:
     for phrase in TRAINING:
         if not contains(title_words, phrase) or _is_who_it_hires(title, phrase):
             continue
+        up_to_the_role = _words_before_what_it_runs(title)
         for end in _ends(title_words, phrase):
             after = title_words[end : end + 2]
-            runs = after[1:] if after and after[0] in _PROGRAMME else after[:1]
+            a_programme = bool(after) and after[0] in _PROGRAMME
+            if end > up_to_the_role and (a_programme or phrase in _PLURAL_PROGRAMMES):
+                continue
+            runs = after[1:] if a_programme else after[:1]
             if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
                 return " ".join(phrase)
     return None
+
+
+def _words_before_what_it_runs(title: str) -> int:
+    """How many words of the title come before any programme that the job would run.
+
+    Those up to the end of its role, in "Remote - Program Manager, Internships",
+    and all of them where the role runs none: "Program Intern, Internship
+    Program". One internship is still the job's own level, whatever the role:
+    "Marketing Manager, Internship".
+    """
+    role = words(role_of(title))
+    read = 0
+    if not (_RUNS_IT.isdisjoint(role) or names_a_level(role, TRAINING)):
+        for said in map(words, parts(title)):
+            read += len(said)
+            if said == role:
+                return read
+    return len(words(title))
 
 
 def junior_in(title: str, title_words: Phrase) -> str | None:
@@ -124,11 +149,15 @@ def _is_who_it_hires(title: str, level: Phrase) -> bool:
     """Whether this level, named beside a recruiter's role, is that of the people they hire.
 
     "Recruiter (Interns)" and "Recruiter, Entry Level Hiring". Alone and of one
-    person it is the recruiter's own: "Recruiter (Internship)".
+    person it is the recruiter's own: "Recruiter (Internship)". Any role hires
+    whom it is said to recruit: "Senior Manager, New Grad Recruiting".
     """
-    role = words(role_part(title))
-    if _RECRUITER.isdisjoint(role) or contains(role, level):
+    role = words(role_of(title))
+    if contains(role, level):
         return False
+    if _RECRUITER.isdisjoint(role):
+        # In one part: "Engineer (New Grad) - Recruiting Platform" hires nobody.
+        return any(contains(words(part), (*level, _RECRUITING)) for part in parts(title))
     return level[-1].endswith("s") or not _stands_alone(title, level)
 
 

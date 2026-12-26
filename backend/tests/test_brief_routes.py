@@ -258,7 +258,7 @@ async def test_a_brief_is_thrown_away_only_once_the_persons_own_row_is_free(
         person = {"id": service.reader.id}
         holding.execute(text("SELECT id FROM people WHERE id = :id FOR UPDATE"), person)
         throwing = asyncio.create_task(service.throw_away(job, number))
-        await until_waiting(planted.database_url, 1)
+        await until_waiting(planted.database_url, holding)
         holding.execute(  # refused if the one that waits had taken the brief's row already
             text("SELECT id FROM lead_writings WHERE person_id = :id FOR UPDATE NOWAIT"), person
         )

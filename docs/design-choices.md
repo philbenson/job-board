@@ -30,7 +30,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **A board that only a link brings in is for the people who linked it.** Anyone can paste a job of any board, one they made themselves included. Were its postings everybody's, a flood of them would be rated on other people's keys, and a copy of a real job could be shown in place of the real one. The cost is that a good board one person finds reaches the others only when whoever runs the fetcher adds it to the settings.
 
-**Plain code drops a posting by its title before a model reads it.** A title is enough to rule many postings out, and reading one costs nothing, so the person's key is spent on the rest. Words are matched whole, and a person's own only in the part that names the role, because looser matches drop work they want. Every drop is kept with its word, so a rule that misfires can be seen.
+**Plain code drops a posting by its title before a model reads it.** A title is enough to rule many postings out, and reading one costs nothing, so the person's key is spent on the rest. Words are matched whole, and a person's own only in the part that names the role and in a level or a kind of contract put before it, because looser matches drop work they want. Every drop is kept with its word, so a rule that misfires can be seen.
 
 **Go, with pgx, for the fetcher.** Reading boards is a job that a schedule starts and stops, so it suits one compiled program that starts at once. The standard library brings HTTP and JSON. pgx writes a board's postings to the database as one batch in one transaction.
 

@@ -285,11 +285,11 @@ export function FilterWords() {
       {loading === 'loaded' && (
         <>
           <p>
-            Each is matched as whole words against the part of a title that names the role, up to its
-            first comma, colon, semicolon, bracket, dash, bullet, at sign or upright bar; a hyphen
-            inside a word ends nothing. A plural and a common short form count as the word itself, so
-            “senior” drops “Sr.” too. A posting for one of your target or nearby titles is never
-            dropped by these words.
+            Each is matched as whole words against the part of a title that names the role, and
+            against a level or a kind of contract that stands alone before it, as in “Senior -
+            Nurse”. A team or a place named before or after the role drops nothing. A plural and a
+            common short form count as the word itself, so “senior” drops “Sr.” too. A posting for
+            one of your target or nearby titles is never dropped by these words.
           </p>
           <UnaddedContext value={unadded}>
             <TextListEditor

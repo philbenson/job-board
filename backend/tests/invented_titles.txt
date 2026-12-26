@@ -172,6 +172,9 @@ Junior High Math Teacher
 Recruiter (Interns & New Grads)
 University Recruiter, Interns
 Recruiter, Entry Level Hiring
+University Recruiting Manager, New Grads | ada: word manager
+Recruiting Manager (New Grad Hiring) | ada: word manager
+Senior Manager, New Grad Recruiting | ada: word manager
 Recruiter (Internship) | ada: level internship | ben: level internship | eli: level internship
 Recruiter, Entry Level | ada: level entry level
 Junior Recruiter (Interns) | ada: level junior

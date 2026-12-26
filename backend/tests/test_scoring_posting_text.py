@@ -182,6 +182,8 @@ def test_reads_words_nested_past_any_real_description() -> None:
         "/*" * 200_000,
         "(" * 200_000,
         "'" * 199_999,
+        "&quot;\\" * 30_000,
+        "'a\\" * 20_000,
         "font-size:" + "0" * 200_000 + "x2",
         "font-size:" + "1" * 200_000 + "x2",
     ],

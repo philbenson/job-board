@@ -28,6 +28,8 @@ def test_no_character_that_shows_nothing_is_kept_between_two_words(beside: str) 
         "\U0001f600" + "\ufe0f\ufe0e" * 8,
         "\u8fbb" + "\U000e0148\U000e0149",
         ".\ufe0f,\ufe0e",
+        "\u2060\ufe0f\u2060\ufe0e" * 8,
+        "\u2800\ufe0f\u2800\ufe0e" * 8,
     ],
     ids=ascii,
 )

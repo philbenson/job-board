@@ -525,14 +525,14 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 	h.feeds["ottermere"] = answer(fixture)
 	h.runner.Boards(context.Background(), h.greenhouse("ottermere"))
 	before := h.postings(t, "ottermere")
-	holdRow(t, "1001") // so the next write waits inside its transaction
+	holder := holdRow(t, "1001") // so the next write waits inside its transaction
 
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
 	waited := make(chan struct{})
 	go func() {
 		defer close(waited)
-		interruptOnceWaiting(t, interrupt)
+		interruptOnceWaiting(t, holder, interrupt)
 	}()
 	ok := h.runner.Boards(ctx, h.greenhouse("ottermere"))
 	<-waited
@@ -550,8 +550,9 @@ func TestAnInterruptDuringTheWriteRollsItBackAndRecordsIt(t *testing.T) {
 }
 
 // holdRow locks one posting's row from a connection of its own until the test
-// ends, so any write that touches it waits.
-func holdRow(t *testing.T, externalID string) {
+// ends, so any write that touches it waits. It returns the server's number for
+// that connection.
+func holdRow(t *testing.T, externalID string) uint32 {
 	t.Helper()
 	ctx := context.Background()
 	holder, err := pgx.Connect(ctx, testdb.URL())
@@ -569,11 +570,12 @@ func holdRow(t *testing.T, externalID string) {
 		_ = tx.Rollback(ctx)
 		_ = holder.Close(ctx)
 	})
+	return holder.PgConn().PID()
 }
 
-// interruptOnceWaiting calls interrupt as soon as a session of the test
-// database is waiting for a lock, as SIGINT would during a write.
-func interruptOnceWaiting(t *testing.T, interrupt context.CancelFunc) {
+// interruptOnceWaiting calls interrupt as soon as a session is waiting for a
+// lock that this holder has, as SIGINT would during a write.
+func interruptOnceWaiting(t *testing.T, holder uint32, interrupt context.CancelFunc) {
 	ctx := context.Background()
 	watcher, err := pgx.Connect(ctx, testdb.URL())
 	if err != nil {
@@ -586,7 +588,7 @@ func interruptOnceWaiting(t *testing.T, interrupt context.CancelFunc) {
 		var waiting int
 		err := watcher.QueryRow(ctx, `
 			SELECT count(*) FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting)
+			WHERE $1::integer = ANY (pg_blocking_pids(pid))`, holder).Scan(&waiting)
 		if err != nil {
 			t.Error(err)
 			break

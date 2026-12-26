@@ -1,11 +1,13 @@
-"""Two requests made to meet in the database: one holds a lock, and the other is seen to wait."""
+"""Two sessions made to meet in the database: one holds a lock that the other waits for."""
 
 import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from resume_service import run
 from sqlalchemy import Connection, create_engine
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 
 @contextmanager
@@ -20,15 +22,15 @@ def another_connection(database_url: str) -> Iterator[Connection]:
         engine.dispose()
 
 
-async def until_waiting(database_url: str, sessions: int) -> None:
-    """Return once this many of the database's sessions wait for a lock."""
+async def until_waiting(database_url: str, holder: Connection | AsyncConnection) -> None:
+    """Return once a session waits for a lock that this connection holds, and for no other's."""
+    held = holder.sync_connection if isinstance(holder, AsyncConnection) else holder
+    assert held is not None, "the holder has not been opened"
+    driver: Any = held.connection.driver_connection
+    number: int = driver.info.backend_pid  # known since it connected, so nothing is sent
+    waiting = "SELECT pid FROM pg_stat_activity WHERE :holder = ANY (pg_blocking_pids(pid))"
     async with asyncio.timeout(10):
         while True:
-            (row,) = run(
-                database_url,
-                "SELECT count(*) AS waiting FROM pg_stat_activity "
-                "WHERE datname = current_database() AND wait_event_type = 'Lock'",
-            )
-            if row.waiting >= sessions:
+            if run(database_url, waiting, holder=number):
                 return
             await asyncio.sleep(0.02)

@@ -478,9 +478,12 @@ def folded(text: str) -> str:
 
     Nor any character that is drawn as nothing.
     """
+    # Each character is taken apart alone. A run of marks taken together is also put in
+    # order, which takes the square of its length, and a stranger wrote a posting's place.
+    apart = "".join(unicodedata.normalize("NFKD", character) for character in text.casefold())
     bare = "".join(
         character
-        for character in unicodedata.normalize("NFKD", text.casefold())
+        for character in apart
         if character not in UNSEEN and not unicodedata.combining(character)
     )
     return " ".join(bare.translate(_PLAIN).split())

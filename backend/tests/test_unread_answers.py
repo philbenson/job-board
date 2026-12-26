@@ -184,7 +184,7 @@ async def test_a_reader_who_stops_near_the_end_is_dropped_too(headers: tuple[str
         assert await all_gone(server, within=1 + 3 * LIMIT)
 
 
-async def test_small_answers_are_dropped_too_though_a_next_request_was_begun() -> None:
+async def test_small_answers_still_held_are_dropped_though_a_next_request_was_begun() -> None:
     async with serving() as server, connected(server) as reader:
         _, asks_for_a_pause = reader.transport.get_write_buffer_limits()
         asked = 0
