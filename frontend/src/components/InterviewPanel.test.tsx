@@ -655,6 +655,34 @@ describe('InterviewPanel', () => {
       expect(heading()).toHaveFocus()
       await act(() => vi.advanceTimersByTimeAsync(2_000))
       expect(answerBox()).toHaveValue('Staff engineer')
+      expect(alertLine()).toHaveTextContent('')
+    })
+
+    it('says how the turn ended, not the refusal that came while it ran', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+      const refusal = 'The interview is taking its turn; wait for it to finish'
+      const ended = { ...WAITING, question: null, step: null }
+      const reads: InterviewBody[] = [
+        WAITING,
+        { ...ended, status: 'running' },
+        { ...ended, status: 'failed', failure: 'interrupted' },
+      ]
+      stubInterviewService({
+        read: () => interviewAnswer(200, reads.shift()),
+        answer: () => interviewAnswer(409, { detail: refusal }),
+      })
+      render(<InterviewPanel />)
+      await user.type(await screen.findByLabelText('Your answer'), 'Staff engineer')
+      await user.click(sendButton())
+      await vi.waitFor(() => {
+        expect(status()).toHaveTextContent(TAKING_TURN)
+      })
+
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+
+      expect(status()).toHaveTextContent('')
+      expect(alertLine()).toHaveTextContent(failureSentence('interrupted', null))
     })
 
     it('names a notice that asks for the answer by the answer box, when it is the newest line', async () => {

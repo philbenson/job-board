@@ -123,7 +123,8 @@ export function InterviewPanel({
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
   const [busy, setBusy] = useState<Busy | null>(null)
-  // A refusal or failure of the person's last request, until their next one.
+  // A refusal or failure of the person's last request, until their next one, or
+  // until the poll sees a turn end: how that ended is the news then.
   const [problem, setProblem] = useState('')
   const [text, setText] = useState('')
   // The answer the service said it took, shown as said until a read holds it.
@@ -199,6 +200,13 @@ export function InterviewPanel({
       tellSaved.current?.()
     }
     savedCount.current = saved
+    // The poll reads only while a turn runs, so this is the read that saw it
+    // end. What was refused while the turn ran is out of date, so it goes before
+    // anything below says what is new.
+    if (polled && !running) {
+      setProblem('')
+      tellTurnEnded.current?.(interview.failure)
+    }
     // The service puts an answer among the entries before it asks the model (_converse
     // in the backend's interview/runs.py), so a running turn shows it too, but not from
     // its first moment. After a failed turn it may show only once that is tried again.
@@ -212,10 +220,6 @@ export function InterviewPanel({
       if (hasStarted(interview)) {
         setProblem(GONE_ON)
       }
-    }
-    // The poll reads only while a turn runs, so this is the read that saw it end.
-    if (polled && !running) {
-      tellTurnEnded.current?.(interview.failure)
     }
     setShown({ kind: 'interview', interview })
     setLostTouch('')
