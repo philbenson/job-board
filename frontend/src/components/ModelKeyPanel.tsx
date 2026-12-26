@@ -83,7 +83,9 @@ type PanelRead = {
  * another has been saved since. Nothing is said while it is read, or if that has
  * no answer, and then it is read again a minute later while the page is in view.
  * What it finds changes only what is said of the key: a form in use, a key being
- * typed in it, the steps and focus stay as they are.
+ * typed in it, the steps and focus stay as they are, but for two cases. The form
+ * closes when what was typed in it is the key found. And when none is found, focus
+ * on anything that goes with the key moves to the form that asks for one.
  *
  * `onChange` hears of each key saved or removed, and of each reading that finds
  * one where none worked, or none where one did, which can change what the
@@ -119,6 +121,8 @@ export function ModelKeyPanel({
   const section = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const replaceButton = useRef<HTMLButtonElement>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const replacesNote = useRef<HTMLParagraphElement>(null)
   const guide = useRef<HTMLDetailsElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
   // Aborted when the panel goes, so no answer lands on a panel that has gone.
@@ -230,6 +234,10 @@ export function ModelKeyPanel({
       const { problem: ofRemoval, unread: refusedJustNow } = removal.current
       removal.current = { problem: ofRemoval, unread: false }
       const now = read === 'none' ? read : read.saved
+      const goesWithTheKey = [replaceButton, removeButton, replacesNote]
+      if (now === 'none' && goesWithTheKey.some(({ current }) => focusIn(current))) {
+        focusNext.current = 'input'
+      }
       setSaved(now)
       if (works(now) !== works(saved)) {
         onChange?.()
@@ -423,6 +431,7 @@ export function ModelKeyPanel({
             </button>
           )}{' '}
           <button
+            ref={removeButton}
             type="button"
             aria-disabled={held}
             onClick={() => {
@@ -444,7 +453,7 @@ export function ModelKeyPanel({
         >
           <ProviderChoice offered={offered} chosen={chosen} held={held} onChoose={setChosen} />
           {owner !== null && (
-            <p id={replacesId}>
+            <p ref={replacesNote} id={replacesId}>
               The key you save here replaces the one saved now. If you stop using that one, turn it
               off on {owner.name}’s{' '}
               <Outside to={owner.turn_off_page.address}>{owner.turn_off_page.name}</Outside>: it

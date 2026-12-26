@@ -1414,7 +1414,7 @@ describe('ModelKeyPanel', () => {
     })
 
     it.each(['Replace key', 'Remove key'])(
-      'says that no key is saved when the reading finds none, moving no focus from %s to the form',
+      'says that no key is saved when the reading finds none, and moves focus from %s to the form',
       async (name) => {
         const { keyRoute, onChange, onProvider, fails } = await shown(() => answer(404, NONE))
         button(name).focus()
@@ -1423,7 +1423,7 @@ describe('ModelKeyPanel', () => {
 
         expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
         expect(screen.queryByText(SAVED_LINE)).toBeNull()
-        expect(keyInput()).not.toHaveFocus()
+        expect(keyInput()).toHaveFocus()
         expect(guide()).not.toHaveAttribute('open')
         expect(screen.getByRole('alert')).toBeEmptyDOMElement()
         expect(onChange).toHaveBeenCalledTimes(1)
@@ -1457,6 +1457,7 @@ describe('ModelKeyPanel', () => {
 
       expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
       expect(onChange).toHaveBeenCalledTimes(1)
+      expect(keyInput()).toHaveFocus()
     })
 
     it('opens the form on the company of the key that the reading found', async () => {
@@ -1647,6 +1648,33 @@ describe('ModelKeyPanel', () => {
       expect(button('Replace key')).toHaveFocus()
     })
 
+    it('keeps a key half typed though focus has left the form', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      await userEvent.setup().type(keyInput(), 'sk-half-typed')
+      act(() => {
+        keyInput().blur()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(keyInput()).toHaveValue('sk-half-typed')
+    })
+
+    it('keeps the form while focus is in it, though nothing is typed yet', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      const input = keyInput()
+      act(() => {
+        input.focus()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(keyInput()).toBe(input)
+      expect(input).toHaveFocus()
+    })
+
     it('shows the key it could not tell of at first, and closes the form it was typed in', async () => {
       let reads = 0
       service({
@@ -1701,6 +1729,98 @@ describe('ModelKeyPanel', () => {
 
       expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
+    it.each<[string, Reply]>([
+      [
+        'was being checked',
+        () => answer(409, { detail: 'A check is running.' } satisfies RemovalRefusedBody),
+      ],
+      ['could not be removed', () => answerText(500, 'down')],
+    ])('says no more that a key %s once none is saved', async (_why, removal) => {
+      // The refusal is followed by a reading of its own, and the failure is not.
+      let removedElsewhere = false
+      service({
+        get: () => (removedElsewhere ? answer(404, NONE) : answer(200, SAVED)),
+        delete: removal,
+      })
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      await userEvent.setup().click(button('Remove key'))
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).not.toBeEmptyDOMElement()
+      })
+      await comesBack()
+      expect(screen.getByRole('alert')).not.toBeEmptyDOMElement()
+
+      removedElsewhere = true
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it('goes on saying what is wrong in a form that was open, once none is saved', async () => {
+      const line = 'Your saved key ending in abcd can no longer be used. Enter it again.'
+      await shown(
+        () => answer(200, { ...SAVED, usable: false }),
+        line,
+        () => answer(404, NONE),
+      )
+      await userEvent.setup().click(button('Save key'))
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      expect(keyInput()).toHaveFocus()
+    })
+
+    it('moves focus to the form from the page of a key that is saved no more', async () => {
+      await shown(
+        () => answer(200, { ...SAVED, usable: false }),
+        'Your saved key ending in abcd can no longer be used. Enter it again.',
+        () => answer(404, NONE),
+      )
+      const form = keyInput().closest('form')
+      within(form ?? document.body).getByRole('link').focus()
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(keyInput()).toHaveFocus()
+    })
+
+    it('takes no focus from elsewhere on the page when no key is saved any more', async () => {
+      await shown(() => answer(200, SAVED), SAVED_LINE, () => answer(404, NONE))
+      guideLine().focus()
+
+      await comesBack()
+
+      expect(screen.getByText(NONE_SAVED)).toBeInTheDocument()
+      expect(guideLine()).toHaveFocus()
+    })
+
+    it('has nothing wrong left to say of a form that was closed before none was saved', async () => {
+      let reads = 0
+      service({
+        get: () => {
+          reads += 1
+          return reads === 1 ? answer(200, SAVED) : answer(404, NONE)
+        },
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      await user.click(button('Replace key'))
+      await user.click(button('Save key'))
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      await comesBack()
+
+      await user.click(button('Cancel'))
+
+      expect(await screen.findByText(NONE_SAVED)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     })
 
     it.each<[string, Reply]>([
