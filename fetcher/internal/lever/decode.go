@@ -46,17 +46,14 @@ type job struct {
 // Decode reads a board's feed and checks every posting in it. An empty list is
 // a board with no open postings, not an error.
 func Decode(body []byte) ([]posting.Posting, error) {
-	var jobs []job
+	jobs := feed.List[job]{Check: job.posting}
 	if err := json.Unmarshal(body, &jobs); err != nil {
 		return nil, fmt.Errorf("%w: %v", feed.ErrDecode, err)
 	}
-	if jobs == nil {
-		return nil, fmt.Errorf("%w: it has no list", feed.ErrDecode)
-	}
-	return feed.Postings(jobs, job.posting)
+	return jobs.Postings()
 }
 
-// posting is the check feed.Postings makes of each job: the id must have the
+// posting is the check feed.List makes of each job: the id must have the
 // shape of one, the title not be empty, the hostedUrl be an absolute http or
 // https URL, and any createdAt be a time the backend can read back.
 //

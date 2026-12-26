@@ -137,6 +137,24 @@ async def test_queues_a_person_whose_only_posting_left_is_one_they_pasted(
     assert dispatching.queued() == [f'{{"person_id": {person}}}']
 
 
+async def test_sends_nothing_when_the_only_posting_left_is_on_a_board_someone_else_linked(
+    engine: AsyncEngine, dispatching: Surroundings
+) -> None:
+    linker, _ = await add_person(engine), await add_person(engine)
+    linked = await add_posting(engine, board="linked")
+    async with engine.begin() as connection:
+        await connection.execute(text("DELETE FROM settings_boards WHERE board = 'linked'"))
+        await connection.execute(
+            text(
+                "INSERT INTO pasted_links (person_id, source, board, external_id) "
+                "SELECT :person, source, board, external_id FROM postings WHERE id = :posting"
+            ),
+            {"person": linker, "posting": linked},
+        )
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {linker}}}']
+
+
 async def test_sends_nothing_when_every_posting_is_closed(
     engine: AsyncEngine, dispatching: Surroundings
 ) -> None:

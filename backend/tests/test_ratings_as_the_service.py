@@ -24,7 +24,7 @@ from job_board.database import make_sessionmaker
 from job_board.evaluation import command as evaluation_command
 from job_board.evaluation.ratings.labeled_set import INVENTED
 from job_board.functions import scoring as scoring_function
-from job_board.models import PastedLink, Posting
+from job_board.models import PastedLink, Posting, SettingsBoard
 from job_board.providers import anthropic
 from job_board.scoring import command as scoring_command
 from job_board.scoring.batch import score_person
@@ -93,6 +93,11 @@ async def scored(database_url: str) -> None:
         columns = set(Posting.__table__.columns.keys())
         async with sessions() as session, session.begin():
             await save_words(session, person, WORDS)
+            boards = {posting.get("board", "example") for posting in RATED + NOT_RATED}
+            for board in boards:
+                await session.execute(
+                    insert(SettingsBoard).values(source="greenhouse", board=board)
+                )
             for number, posting in enumerate(RATED + NOT_RATED):
                 named = {"source": "greenhouse", "external_id": str(number)}
                 named["board"] = posting.get("board", "example")

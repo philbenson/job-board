@@ -17,14 +17,22 @@ const mostLinkedBoards = 200
 // is recorded and logged as a warning, and one line counts them all. Past
 // mostLinkedBoards the rest are left for a later run, which takes them first,
 // with a warning that says how many.
+//
+// First all of them, those left for later too, are taken off the record of the
+// settings' boards. While that fails none is read, since its new postings would
+// be shown to people who never linked it.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
 	linked = notInSettings(linked, sources)
+	if len(linked) == 0 {
+		return true
+	}
+	if err := r.Store.RemoveSettingsBoards(ctx, linked); err != nil {
+		r.problem(ctx, "boards only links name not read", err)
+		return false
+	}
 	if over := len(linked) - mostLinkedBoards; over > 0 {
 		r.Log.Warn("boards of links left out", "read", mostLinkedBoards, "left_out", over)
 		linked = linked[:mostLinkedBoards]
-	}
-	if len(linked) == 0 {
-		return true
 	}
 	heldUp := true
 	count := map[result]int{}
@@ -54,16 +62,22 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 // settings have lost keeps its postings, since that may be a mistake, but only a
 // reading can show that the settings named it: a board that a link now gone
 // named is closed unless a reading began more than a day after its last link
-// went. It reports whether every left board was closed.
+// went. It reports whether every left board was closed. Once ctx has ended it
+// tries no other, and one line says how many are left for a later run.
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {
 		r.problem(ctx, "boards links no longer name not read", err)
 		return false
 	}
+	left = notInSettings(left, sources)
 	allClosed := true
-	for _, board := range notInSettings(left, sources) {
+	for at, board := range left {
 		closed, err := r.closeLeftBoard(ctx, board)
+		if err != nil && ctx.Err() != nil {
+			r.Log.Warn("boards no link names any more not closed", "outcome", "skipped", "reason", "interrupted", "left", len(left)-at)
+			return false
+		}
 		if err != nil {
 			r.problem(ctx, "board no link names any more not closed", err, "source", board.Source, "board", board.Board)
 			allClosed = false
