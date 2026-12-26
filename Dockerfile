@@ -67,7 +67,8 @@ EXPOSE 10000
 # - exec makes uvicorn the container's first process, so it gets the signal to
 #   stop itself; a shell in front of it would not pass the signal on.
 # - --http names uvicorn's own protocol with a limit added: a connection whose reader
-#   has stopped taking the answer is ended (backend/src/job_board/unread_answers.py).
+#   has stopped taking the answer is ended, while the service still holds part of it
+#   (backend/src/job_board/unread_answers.py).
 # - The host says which port to listen on; 10000 is Render's own default.
 # - One worker: the runs that ask a model, the turns for reading a resume and for
 #   previewing title filters, and the limits on model key checks each live in one

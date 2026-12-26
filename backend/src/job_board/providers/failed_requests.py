@@ -77,7 +77,7 @@ def never_connected(error: BaseException) -> bool:
 
 
 def blocked(status: int) -> str:
-    """The reason for a 401 or a 403 that is not the provider's own answer.
+    """The reason for a 401, a 402 or a 403 that is not the provider's own answer.
 
     Whatever stands in front of a provider's API judges the address of the server that
     asked. So this says nothing of the key, nor, as ``refused`` may, of the one request:

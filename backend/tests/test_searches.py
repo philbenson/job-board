@@ -1,11 +1,17 @@
 """What one person's search reaches, and why the rest is outside it."""
 
+import random
+
 import pytest
+from pydantic import ValidationError
 from search_examples import EXAMPLES, Example, Posting
 
 from job_board.profiles import Profile, stored_profile
+from job_board.scoring.selection import judged
 from job_board.searches.search import Outside, search_for
 from job_board.searches.title_families import FAMILIES
+from job_board.searches.typed_titles import read_typed
+from job_board.title_filters.checks import PostingHead
 from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
 
 
@@ -291,6 +297,72 @@ def test_a_title_is_found_however_its_accents_are_typed(typed: str, title: str) 
     assert outside(titles_only(typed), title) is None
 
 
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "Mid Level / Entry Level",
+        "Mid Level/Entry Level",
+        "mid level / entry level",
+        "Mid Level / Staff Principal",
+        "Software Engineer | Mid Level / Entry Level",
+    ],
+)
+def test_levels_alone_around_a_slash_are_read(typed: str) -> None:
+    assert outside(titles_only(typed), "Mid-Level Software Engineer") is None
+    assert outside(titles_only(typed), "Paralegal") == "title"
+
+
+def test_no_title_made_of_levels_roles_and_signs_stops_a_search() -> None:
+    chance = random.Random(65)
+    levels = ("mid level", "Entry Level", "Mid", "Senior", "Staff", "Lead", "intern", "II", "VP")
+    others = ("Engineer", "Data Analyst", "manager", "Nurse", "HR", "level", "A", "of", "", "7")
+    signs = ("/", "/", " / ", "|", " or ", ",", " - ", "(", ")", "[", "]", " ", "  ", "")
+    for _ in range(20_000):
+        parts = chance.choices((*levels, *others), k=chance.randint(1, 5))
+        read_typed("".join(part + chance.choice(signs) for part in parts))
+
+
+def test_nothing_a_person_can_save_stops_their_search_or_their_checks() -> None:
+    # One text that a reader fails on would end every batch of theirs before its first request.
+    pieces = [
+        *("mid level", "Entry Level", "senior", "Staff", "Lead", "intern", "Junior", "II", "VP"),
+        *("Engineer", "manager", "Nurse", "recruiter", "Data", "sales", "Ops", "and", "of", "go"),
+        *("Java", "C++", "remote", "New York", "NY", "Berlin", "Hybrid", "Acme", "LLC", "US"),
+        *("/", "|", ",", "-", " - ", "\u2013", "(", ")", "[", "]", ";", ":", ".", "&", "or", "'"),
+        *(" ", "  ", "", "\u200b", "\u0301", "\u4e2d", "7", "%"),
+    ]
+    chance = random.Random(65)
+
+    def text() -> str:
+        return chance.choice(["", " "]).join(chance.choices(pieces, k=chance.randint(1, 7)))
+
+    profiles = 0
+    while profiles < 1_000:
+        kept = {
+            "target_titles": [text(), text()],
+            "title_range": {"nearby_titles": [text()], "lower_level_ok": False},
+            "places": {
+                "remote_ok": False,
+                "offices": [{"city": text(), "days_a_week": 2}],
+                "states": ["NY"],
+                "will_relocate": False,
+                "relocate_for": [text()],
+            },
+            "skills": {"skills": [{"name": text(), "years": 2}]},
+        }
+        try:
+            profile = stored_profile(kept)
+        except ValidationError:  # such as a blank one, which could not have been saved
+            continue
+        profiles += 1
+        # Their own titles are among these, so that the places and the checks are read too.
+        heads = [
+            PostingHead(number, title, text(), text(), None)
+            for number, title in enumerate((*profile.target_titles, text()))
+        ]
+        judged(profile, (text(), text()), pasted=[], others=heads)
+
+
 def test_a_level_before_a_slash_shares_it_too() -> None:
     profile = titles_only("Staff/Principal Engineer")
     assert outside(profile, "Backend Engineer") is None
@@ -385,8 +457,11 @@ def test_the_field_typed_as_a_title_searches_for_who_works_in_it(typed: str) -> 
     assert outside(profile, "Engineering Recruiter") == "title"
 
 
-def test_whoever_runs_internships_is_no_intern() -> None:
-    profile = titles_only("Internship Program Coordinator")
+@pytest.mark.parametrize(
+    "typed", ["Internship Program Coordinator", "Program Coordinator, Internships"]
+)
+def test_whoever_runs_internships_is_no_intern(typed: str) -> None:
+    profile = titles_only(typed)
     assert outside(profile, "Program Coordinator") is None
     assert outside(profile, "Project Coordinator") is None
     assert outside(profile, "Internship Coordinator, Programs") is None

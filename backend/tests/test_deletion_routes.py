@@ -114,7 +114,7 @@ async def test_a_resume_being_replaced_as_the_person_goes_is_waited_for(
             {"person": someone.person_id()},
         )
         deleting = asyncio.create_task(delete_my_data(service, someone))
-        await until_waiting(someone.database_url, 1)
+        await until_waiting(someone.database_url, uploading)
         uploading.commit()
         deleted = await deleting
 
@@ -136,7 +136,7 @@ async def test_an_upload_that_reaches_the_row_too_late_keeps_nothing(
             text("DELETE FROM people WHERE id = :person"), {"person": someone.person_id()}
         )
         uploading = asyncio.create_task(upload(service, someone))
-        await until_waiting(someone.database_url, 1)
+        await until_waiting(someone.database_url, deleting)
         deleting.commit()
         uploaded = await uploading
 
@@ -164,7 +164,7 @@ async def test_a_deadlock_with_an_interviews_pruning_is_one_of_the_tries(
             )
             saver.execute(writes)
             begun.set()
-            await until_waiting(someone.database_url, 1)
+            await until_waiting(someone.database_url, saver)
             await asyncio.to_thread(saver.execute, steps)
 
     async def meet_a_pruning() -> None:

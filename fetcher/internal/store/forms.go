@@ -64,6 +64,10 @@ type DueForm struct {
 // and asked for once a day at most: 20 hours and not 24, so that a run starting a
 // little earlier than yesterday's is not a day late.
 //
+// A source whose forms are read has to say when each posting changed. Without that,
+// a form that could not be read looks the same as one that was, and is never asked
+// for again.
+//
 // The forms never asked for come first, then the one last asked for longest ago,
 // so forms that fail every day cannot keep the others from their turn. Among those
 // never asked for, the postings some person has a rating for go first, which are

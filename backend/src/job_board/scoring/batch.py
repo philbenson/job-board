@@ -8,7 +8,7 @@ Invariants:
   collide with one-key ones, and the fetcher's take another first key.
 - A batch whose lock's connection has closed, or answers from a session without
   the lock, has lost it, and another run may hold the person now: it stops
-  before recording anything more.
+  before asking for a rating or recording anything more.
 - No transaction is open while the model answers. The lock's connection runs
   without one, the postings are read in one short transaction before the
   first request, and each result is written in its own afterwards.
@@ -47,7 +47,10 @@ Invariants:
   passed over: it would meet every posting.
 - Each posting that was refused or got no answer waits a day, the one that the
   batch stopped on too. Asked about again at once, two of them would stop every
-  later batch before it reached the others.
+  later batch before it reached the others. So does one at which the batch failed
+  in a way nobody foresaw, since the fault may be in what the posting holds. Where
+  its text could not be made, no request was sent, and it still counts as one of
+  the day's.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -66,12 +69,12 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
 
-from sqlalchemy import column, exists, func, select, table
+from sqlalchemy import ColumnElement, column, exists, func, select, table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
-from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
@@ -298,8 +301,8 @@ async def _record(
         )
 
 
-async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
-    """Whether the lock's connection still answers, from a session that holds the lock.
+def _holds_the_lock(person_id: int) -> ColumnElement[bool]:
+    """Whether the session that answers is the one that holds the person's lock.
 
     The lock itself is asked for, since behind a pooler that shares sessions
     between its clients a connection can answer from another session than the one
@@ -313,8 +316,13 @@ async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
         column("objid") == person_id,
         column("objsubid") == 2,
     )
+    return held.select_from(table("pg_locks"))
+
+
+async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
+    """Whether the lock's connection still answers, from a session that holds the lock."""
     try:
-        return bool(await lock.scalar(select(held.select_from(table("pg_locks")))))
+        return bool(await lock.scalar(select(_holds_the_lock(person_id))))
     except Exception:  # a closed connection fails in the driver's own way
         return False
 
@@ -322,14 +330,20 @@ async def _still_locked(lock: AsyncConnection, person_id: int) -> bool:
 async def _key_still_saved(lock: AsyncConnection, person_id: int, key: SavedKey) -> bool:
     """Whether the key this batch opened is still the person's, with no failure recorded.
 
-    Asked on the lock's connection, so a batch that lost its lock stops here too.
+    Asked of the lock's own connection, with the lock, so that a batch without it
+    stops here and pays for no rating that it may not keep.
     """
+    saved = exists().where(*still_saved_row(person_id, key))
     try:
-        return await still_saved(lock, person_id, key)
+        answer = await lock.execute(select(saved, _holds_the_lock(person_id)))
+        still_saved, locked = answer.one()
     except Exception:
         if await _still_locked(lock, person_id):
             raise
         raise _Stopped("lost-the-lock") from None
+    if not locked:
+        raise _Stopped("lost-the-lock")
+    return bool(still_saved)
 
 
 async def _unlock(lock: AsyncConnection, person_id: int) -> None:
@@ -448,8 +462,8 @@ async def _rate_each(
             raise _Stopped(None, end="out of time")
         if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")
-        text = text_to_rate(posting)
         try:
+            text = text_to_rate(posting)
             async with counted(sessionmaker, person_id, "scoring", provider):
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
@@ -470,7 +484,7 @@ async def _rate_each(
             continue
         except Exception as error:
             kind = f"unexpected: {type(error).__name__}"
-            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=False)
+            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=True)
             raise
         tally.answered_since, tally.refused_last = True, False
         if rating == "cut-off":

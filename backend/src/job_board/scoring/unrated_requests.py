@@ -1,5 +1,8 @@
 """The requests of the last day that brought no rating and may have been billed.
 
+A posting whose text could not be made for its request has a row too, though nothing was
+sent: the row is what makes it wait.
+
 They are kept for two reasons. Each counts toward the person's daily limit, since
 the provider may have billed it. And where the fault may be the posting's own, that
 posting waits a day: asked about again at once, it would be the first of every

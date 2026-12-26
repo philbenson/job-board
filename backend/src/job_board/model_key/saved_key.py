@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from sqlalchemy import ColumnElement, exists, select
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import ModelKey
 from job_board.providers.named import PROVIDERS, provider_named
@@ -32,15 +32,13 @@ def saved_key(provider: str, sealed: bytes, saved_at: datetime) -> SavedKey:
     return SavedKey(provider_named(provider), sealed, saved_at)
 
 
-async def still_saved(
-    database: AsyncSession | AsyncConnection, person_id: int, key: SavedKey
-) -> bool:
+async def still_saved(session: AsyncSession, person_id: int, key: SavedKey) -> bool:
     """Whether the key a run holds is still the person's, with no failure recorded.
 
     Asked before each request on the key: a person who removes or replaces it expects
     nothing more to be spent on it, however far a run on it has come.
     """
-    return bool(await database.scalar(select(exists().where(*still_saved_row(person_id, key)))))
+    return bool(await session.scalar(select(exists().where(*still_saved_row(person_id, key)))))
 
 
 def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool], ...]:

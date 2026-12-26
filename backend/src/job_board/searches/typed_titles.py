@@ -85,9 +85,10 @@ def _between_slashes(part: str) -> tuple[list[str], set[str]]:
     following: str | None = None
     for each in reversed(beside):
         title = each
-        if _is_one_word(each) and following is not None:
+        # None where it is two words that are a level together: "Mid Level".
+        said = [word for word in spelled(each) if word not in LEVELS]
+        if said and _is_one_word(each) and following is not None:
             title = _with_the_role_of(each.strip(), following)
-            said = [word for word in spelled(each) if word not in LEVELS]
             if not (said[-1] in _RANKS and _says_what_it_is_of(following)):
                 alone |= {said[-1]} if len(said) == 1 else set()  # "HR" is two, and no role
                 if said[-1] in (ROLES if len(said) > 1 else ROLES - _BEFORE_ANOTHER):

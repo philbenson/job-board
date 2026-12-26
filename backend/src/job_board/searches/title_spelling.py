@@ -1,4 +1,4 @@
-"""The words of a title with every spelling of one thing made the same, and which name a level.
+"""The words of a title in one spelling each, and which name a level or a kind of engagement.
 
 Both sides of a comparison go through ``spelled``: what a person typed, and
 what a posting says. A person's list of words to rule out goes through
@@ -86,6 +86,16 @@ LEVELS = frozenset(
 # Words that say it only in front of a role or after it: "Associate Account
 # Manager" has a level, "Operations Associate" and "Chief of Staff" have none.
 LEVELS_AT_AN_END = frozenset({"staff", "principal", "lead", "associate", "distinguished"})
+# The kinds of engagement that a title may name on their own before its role, as
+# ``one_spelling`` leaves them. It leaves "part time" two words, hence the halves.
+ENGAGEMENTS = frozenset(
+    {
+        *("contract", "contractor", "temporary", "temp", "interim", "seasonal"),
+        *("freelance", "volunteer"),
+        *("part-time", "parttime", "full-time", "fulltime", "part", "full", "time"),
+        *("per-diem", "per", "diem", "fixed-term", "fixed", "term"),
+    }
+)
 SMALL_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "the", "to", "with"})
 
 

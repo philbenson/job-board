@@ -212,6 +212,19 @@ async def test_a_refusal_that_is_not_the_providers_own_says_nothing_of_the_key(
                 assert await check_key(canned.provider, new_key()) == "unavailable"
 
 
+@every_provider
+async def test_an_unpaid_answer_that_is_not_the_providers_own_says_nothing_of_the_key(
+    canned: Canned,
+) -> None:
+    """OpenAI documents no 402, so any is a refusal like another, with the word that came."""
+    expected = "refused-402" if canned is OPENAIS else "blocked-402"
+    for block in NOT_THE_PROVIDERS:
+        with pytest.raises(failed_requests(canned.provider)) as failure:
+            await rated(canned, replace(block, status=402))
+        reason, of_the_key = failure_reason(canned.provider, failure.value)
+        assert (reason.partition(" ")[0], of_the_key) == (expected, None), block
+
+
 @pytest.mark.parametrize("canned", [ANTHROPICS, OPENAIS], ids=["anthropic", "openai"])
 async def test_a_page_that_says_it_is_one_cannot_be_told_from_an_unknown_reply(
     canned: Canned,
