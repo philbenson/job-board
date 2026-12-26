@@ -1,9 +1,11 @@
 """A refusal worded as a sentence ends as one: the web app shows many of them as they came.
 
-Read here are the texts that a module which refuses a request names at its top level, and
-those it writes into an ``HTTPException`` itself. A text put together inside a function is
-not seen. Nor is a rule that the body of a request broke, which has no full stop on purpose:
-the web app may name after it what broke the rule.
+Read here are the modules that raise an ``HTTPException``, answer with a ``JSONResponse`` or
+refuse through ``refused_as``: the texts each names at its top level, and those it writes into
+an ``HTTPException`` itself. A text put together inside a function is not seen. Nor are two
+kinds that have no full stop on purpose: a sentence of ``told_apart.py``, which the web app
+compares and never shows, and a rule that the body of a request broke, since the web app may
+name after it what broke the rule.
 """
 
 import ast
@@ -17,19 +19,16 @@ import pytest
 import job_board
 from job_board.late_writes import DATA_DELETED
 from job_board.on_request.refusals import Refusals
-from job_board.told_apart import CHECKING_BUSY, READING_BUSY
 
 SOURCE = Path(job_board.__file__).parent
+WAYS_TO_REFUSE = ("HTTPException", "JSONResponse", "refused_as")
 REFUSING = sorted(
     path
     for path in SOURCE.rglob("*.py")
-    if any(name in path.read_text() for name in ("HTTPException", "JSONResponse"))
+    if any(name in path.read_text() for name in WAYS_TO_REFUSE)
     and path.name != "validation_answers.py"  # the rules a body broke
 )
 WAIT_NAMED_AFTER_IT = " the next in"
-# The web app compares the first two and shows words of its own. The third is only in the
-# description of the API.
-NEVER_SHOWN = {READING_BUSY, CHECKING_BUSY, DATA_DELETED}
 
 
 def _texts_in(value: object) -> Iterator[str]:
@@ -78,7 +77,7 @@ def test_a_refusal_worded_as_a_sentence_ends_with_a_full_stop(path: Path) -> Non
         text
         for text in _texts_of(path)
         if _is_a_sentence(text)
-        and text not in NEVER_SHOWN
+        and text != DATA_DELETED  # only in the description of the API
         and not text.endswith((".", WAIT_NAMED_AFTER_IT))
     ]
     assert unended == []
