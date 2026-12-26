@@ -60,15 +60,15 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **The interviewer saves through the forms' own rules.** The model has one tool for each section of the profile, checked and written by the same code as a save by hand. It can store only what the person could have saved themselves, into their own profile. A refused save goes back to the model with the reasons, and an interview does not end on one.
 
-**Nothing saved before the person's first answer.** The interviewer is the one model here that can write, and it reads the titles and companies of jobs the person passed on. Those are other people's words, and one may hold instructions meant for the model. So a save before the first answer is refused. It is a partial guard: the titles stay in the conversation, and after that answer only the model's own instructions keep it from obeying one. The person sees which section each save changed, and can put it right by hand.
+**Nothing saved before the person's first answer.** The interviewer is the one model here that can write, and it reads the titles and companies of jobs the person passed on. Those are other people's words, and one may hold instructions meant for the model. So a save before the first answer is refused. It is a partial guard, since the titles stay in the conversation after it.
 
 **LangGraph's own store, on tables the migrations make.** The steps live in the one database, and removing an interview removes them. The library's own setup never runs, so the tables change only by a reviewed migration, and a test fails when a new version would build them differently. Pickle is off, and a saved step loads only into listed types, so a row cannot run code.
 
 **Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. One reply is waited for about six minutes at most, so a turn that is only slow never loses its claim to a second, paid for as well. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
 
-**Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number: the worst a posting can do is spoil an answer's words. That gives up a conversation, since each question starts afresh.
+**Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number. That gives up a conversation, since each question starts afresh.
 
-**A brief in one request, held to the words it quotes.** All that it is written from is known before it starts, so the model has no tools, and a posting that gives it orders can change only the words of one page. Plain code looks for each quoted line in the resume and the skills, and leaves out a fit whose line it does not find, since a page that flatters is worth nothing. It gives up what the posting does not tell: the employer is not looked up.
+**A brief in one request, held to the words it quotes.** All that it is written from is known before it starts, so the model has no tools. Plain code looks for each quoted line in the resume and the skills, and leaves out a fit whose line it does not find, since a page that flatters is worth nothing. It gives up what the posting does not tell: the employer is not looked up.
 
 **A tailored resume refused when in doubt.** One made-up line can cost a person the job, so plain code has the last word on each line, and a wrong refusal costs little, since the person's own line stands there instead. A second model could judge meaning too, but it could be wrong in the same way, and the person would pay for it. This gives up some good lines:
 
@@ -76,6 +76,20 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 - In a resume that is not in English, each line can only be cut and moved.
 
 There are three exceptions, where a wrong refusal was judged the worse of the two. A line may leave out a word such as "helped" if it has another word like it, such as "supported", even when that one is about something else. A line may turn "helped 70 customers" into "support for 70 customers" or "served 70 customers", which hold back less, if it tells of nothing else. And the check knows only some of the ways to write that a degree, a title or an employer is not the person's, so the page asks them to look for those. [Tailored resumes](what-it-does.md#tailored-resumes) has examples of all three.
+
+### What an obeyed posting can do
+
+A posting is other people's writing, and one may hold instructions meant for the model. Each request puts a posting's words inside marks that they cannot close, and tells the model to take them as information and never as orders. A model may obey one all the same. What it could then do is limited by plain code, and by how little each request can reach:
+
+| The request | What it reads of postings | The worst that obeying one does | What plain code still holds |
+| --- | --- | --- | --- |
+| A rating | the whole of one posting | A top score, with a reason, pay and a way of working of the posting's choosing. The job then stands high among the leads of each person it is rated for. | The form of the reply: a score from 1 to 5, a fit not far from it, short lines, and pay to ask for that the person could use. Nothing checks that the score is deserved. No other posting is in the request, so no other rating changes. |
+| An interview's turn | the titles and companies of the latest 20 jobs the person passed on with a reason | Something the person never said is saved in their profile, which later ratings and searches read. | Nothing is saved before the person's first answer, and then only what the forms accept, in their own profile. The page says which section each save changed, and the person can put it right. |
+| A question about the leads | the postings, and the reasons of the ratings, that its tools find | The words of one answer are wrong. | The tools only read, and only that person's leads and jobs. The leads shown under an answer come from the database. An address in the answer is not a link. |
+| A brief | the whole of one posting | The words of one brief are wrong, such as praise of the job. | A fit is shown only if the words it quotes are in the person's resume or skills. |
+| A tailored resume | the whole of one posting | The person's lines are badly chosen or ordered, or some are left out. | Each new line is held to the person's own, but for the exceptions above, and the contact lines are copied whole. |
+
+A rating is the one a posting's writer gains from, and nothing but the model's own sense keeps a bad one out. The person finds out when they open the posting. No request applies to a job or writes to an employer. A new request to a model gets a row here.
 
 ## Measuring
 
