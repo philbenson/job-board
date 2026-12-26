@@ -1,6 +1,7 @@
 """What a key is likely to be billed, worked out a second time, one line of a bill at a time."""
 
 import json
+from dataclasses import fields
 from decimal import Decimal
 
 import pytest
@@ -21,9 +22,20 @@ from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
-from job_board.usage.estimates import LONGEST_PROFILE_CHARACTERS, estimates
+from job_board.usage.estimates import LONGEST_PROFILE_CHARACTERS, Estimates, estimates
+from job_board.usage.purposes import PURPOSES, Purpose
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
+
+# What the page for getting a key is told of each use of it: what it mostly costs,
+# and the most it can where that differs.
+ESTIMATES_OF: dict[Purpose, set[str]] = {
+    "scoring": {"hundred_ratings", "longest_day"},
+    "interview": {"interview"},
+    "questions": {"question", "longest_question"},
+    "briefs": {"brief", "longest_brief"},
+    "resumes": {"tailored_resume", "longest_tailored_resume"},
+}
 
 
 class Bill:
@@ -213,6 +225,11 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
         bill.writes(5_120)
 
     assert estimates(provider).longest_day == pytest.approx(bill.cents)
+
+
+def test_everything_a_key_is_used_for_has_its_estimates() -> None:
+    assert set(ESTIMATES_OF) == set(PURPOSES)
+    assert {field.name for field in fields(Estimates)} == set().union(*ESTIMATES_OF.values())
 
 
 @pytest.mark.parametrize(
