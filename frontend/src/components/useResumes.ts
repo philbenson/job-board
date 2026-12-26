@@ -2,10 +2,10 @@ import { useCallback, useState } from 'react'
 import {
   type ResumeOfJob,
   type WrittenResume,
-  fetchResume,
-  saveResumeEdit,
-  throwResumeAway,
-  writeResume,
+  fetchTailoredResume,
+  saveTailoredResumeEdit,
+  throwTailoredResumeAway,
+  writeTailoredResume,
 } from '../api/tailoredResumes.ts'
 import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
@@ -38,9 +38,9 @@ export type Resumes = Writings<ResumeOfJob, WrittenResume> &
 
 const RESUME: Kind<ResumeOfJob, WrittenResume> = {
   noun: 'tailored resume',
-  read: fetchResume,
-  write: writeResume,
-  throwAway: throwResumeAway,
+  read: fetchTailoredResume,
+  write: writeTailoredResume,
+  throwAway: throwTailoredResumeAway,
   writtenIn: (of) => of.resume,
   without: (of) => ({ ...of, resume: null }),
 }
@@ -86,7 +86,7 @@ export function useResumes(
       id,
       {
         doing: 'saving',
-        ask: (getToken, signal) => saveResumeEdit(getToken, id, shown, text, signal),
+        ask: (getToken, signal) => saveTailoredResumeEdit(getToken, id, shown, text, signal),
         wasMade: ({ resume }) =>
           resume !== null &&
           resume.id === shown.id &&
