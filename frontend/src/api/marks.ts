@@ -42,9 +42,6 @@ export type MarkUndone =
   | (Refused & { updates: number })
   | (Refused & { newer: MarkKind })
 
-/** The backend's longest reason, MAX_REASON_LENGTH in marks/routes.py. */
-export const MAX_REASON_LENGTH = 200
-
 // What the backend says of a mark that is not there, and not of a route that is not.
 const NO_SUCH_MARK = 'no such mark'
 

@@ -1,5 +1,6 @@
 // The profile's caps, longest lengths and largest numbers, each the same as
-// the backend's constant named beside it in profile_sections.py. The backend
+// the backend's constant named beside it in profile_sections.py, to which
+// numberLimits.test.ts holds it through the API description. The backend
 // refuses past them anyway; checking here too lets the person hear it at once,
 // in the page's own words, as they add or save. Lengths are in characters of
 // the composed form, and are checked as an item is added rather than by a
@@ -10,6 +11,7 @@ export const MAX_TITLE_LENGTH = 100 // MAX_TITLE_LENGTH
 export const MAX_NEARBY_TITLES = 20 // MAX_NEARBY_TITLES
 export const MAX_OFFICES = 20 // MAX_OFFICES
 export const MAX_CITY_LENGTH = 100 // MAX_CITY_LENGTH
+export const DAYS_ON_SITE = 5 // DAYS_ON_SITE, a full working week in the office
 export const MAX_RELOCATE_FOR = 20 // MAX_RELOCATE_FOR
 export const MAX_COMPANY_LENGTH = 100 // MAX_COMPANY_LENGTH
 export const MAX_PAY_USD = 10_000_000 // MAX_PAY_USD

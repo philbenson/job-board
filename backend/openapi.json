@@ -2617,11 +2617,14 @@
             "application/pdf": {
               "schema": {
                 "type": "string",
+                "maxLength": 5242880,
                 "format": "binary"
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-longest-arrival-seconds": 69.0,
+          "x-most-pages-read": 50
         },
         "responses": {
           "200": {
@@ -3436,7 +3439,8 @@
         "properties": {
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "x-longest-taken": 4000
           },
           "step": {
             "type": "string",
@@ -3457,12 +3461,14 @@
           "company": {
             "type": "string",
             "title": "Company",
-            "description": "The company's name, up to 100 characters."
+            "description": "The company's name, up to 100 characters.",
+            "x-longest-taken": 100
           },
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "The title of the role applied for, up to 100 characters."
+            "description": "The title of the role applied for, up to 100 characters.",
+            "x-longest-taken": 100
           }
         },
         "additionalProperties": false,
@@ -3653,7 +3659,8 @@
         "properties": {
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "x-longest-taken": 15000
           },
           "uploaded_at": {
             "type": "string",
@@ -3674,12 +3681,14 @@
         "properties": {
           "watch": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 300,
             "title": "Watch",
-            "description": "Companies whose postings they want to see, each up to 100 characters; at most 30."
+            "description": "Companies whose postings they want to see, each up to 100 characters; at most 30.",
+            "x-most-taken": 30
           },
           "applied": {
             "items": {
@@ -3688,7 +3697,8 @@
             "type": "array",
             "maxItems": 500,
             "title": "Applied",
-            "description": "Jobs they have already applied to, so a posting for one is not suggested again; at most 50, the same company with another title being another job."
+            "description": "Jobs they have already applied to, so a posting for one is not suggested again; at most 50, the same company with another title being another job.",
+            "x-most-taken": 50
           }
         },
         "additionalProperties": false,
@@ -3704,12 +3714,14 @@
         "properties": {
           "industries": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 300,
             "title": "Industries",
-            "description": "Industries they will not work in, each up to 100 characters; at most 30."
+            "description": "Industries they will not work in, each up to 100 characters; at most 30.",
+            "x-most-taken": 30
           },
           "company_sizes": {
             "items": {
@@ -3728,7 +3740,8 @@
             "type": "array",
             "maxItems": 80,
             "title": "Company Sizes",
-            "description": "Company sizes, by number of employees, they will not work at."
+            "description": "Company sizes, by number of employees, they will not work at.",
+            "x-most-taken": 8
           },
           "no_agencies": {
             "type": "boolean",
@@ -3885,21 +3898,25 @@
         "properties": {
           "apply_with": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 200
             },
             "type": "array",
             "maxItems": 200,
             "title": "Apply With",
-            "description": "Requirements they lack but would still apply without, in their words, each up to 200 characters; at most 20."
+            "description": "Requirements they lack but would still apply without, in their words, each up to 200 characters; at most 20.",
+            "x-most-taken": 20
           },
           "trade_offs": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 200
             },
             "type": "array",
             "maxItems": 200,
             "title": "Trade Offs",
-            "description": "What they would give up for the right role, in their words, each up to 200 characters; at most 20."
+            "description": "What they would give up for the right role, in their words, each up to 200 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -4380,7 +4397,8 @@
           "place": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 100
               },
               {
                 "type": "null"
@@ -4392,7 +4410,8 @@
           "company": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 100
               },
               {
                 "type": "null"
@@ -4676,6 +4695,7 @@
         "properties": {
           "address": {
             "type": "string",
+            "maxLength": 2048,
             "title": "Address"
           }
         },
@@ -5244,7 +5264,8 @@
           "city": {
             "type": "string",
             "title": "City",
-            "description": "The city's name as the person typed it, up to 100 characters."
+            "description": "The city's name as the person typed it, up to 100 characters.",
+            "x-longest-taken": 100
           },
           "days_a_week": {
             "type": "integer",
@@ -5267,12 +5288,14 @@
         "properties": {
           "rules": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 300
             },
             "type": "array",
             "maxItems": 200,
             "title": "Rules",
-            "description": "Anything else a posting must or must not be, in their words, each up to 300 characters; at most 20."
+            "description": "Anything else a posting must or must not be, in their words, each up to 300 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -5293,7 +5316,8 @@
           "reason": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 200
               },
               {
                 "type": "null"
@@ -5350,7 +5374,8 @@
             "type": "array",
             "maxItems": 200,
             "title": "Offices",
-            "description": "Cities, as typed, where they would go into an office, and how many days a week; at most 20, one per city."
+            "description": "Cities, as typed, where they would go into an office, and how many days a week; at most 20, one per city.",
+            "x-most-taken": 20
           },
           "states": {
             "items": {
@@ -5412,7 +5437,8 @@
             "type": "array",
             "maxItems": 510,
             "title": "States",
-            "description": "US states they can work from, as two-letter postal codes, DC included; any case is taken and stored in upper case."
+            "description": "US states they can work from, as two-letter postal codes, DC included; any case is taken and stored in upper case.",
+            "x-most-taken": 51
           },
           "will_relocate": {
             "type": "boolean",
@@ -5421,12 +5447,14 @@
           },
           "relocate_for": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Relocate For",
-            "description": "Companies they would move for even though they would not move otherwise, each up to 100 characters; at most 20, and empty when they would move anyway."
+            "description": "Companies they would move for even though they would not move otherwise, each up to 100 characters; at most 20, and empty when they would move anyway.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -5739,7 +5767,8 @@
         "properties": {
           "question": {
             "type": "string",
-            "title": "Question"
+            "title": "Question",
+            "x-longest-taken": 500
           },
           "about": {
             "anyOf": [
@@ -6176,7 +6205,8 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "The skill, as the person names it, up to 60 characters."
+            "description": "The skill, as the person names it, up to 60 characters.",
+            "x-longest-taken": 60
           },
           "years": {
             "type": "integer",
@@ -6204,7 +6234,8 @@
             "type": "array",
             "maxItems": 1000,
             "title": "Skills",
-            "description": "Their skills, each named once; at most 100."
+            "description": "Their skills, each named once; at most 100.",
+            "x-most-taken": 100
           }
         },
         "additionalProperties": false,
@@ -6305,12 +6336,14 @@
         "properties": {
           "titles": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Titles",
-            "description": "Job titles they are looking for, each up to 100 characters; at most 20."
+            "description": "Job titles they are looking for, each up to 100 characters; at most 20.",
+            "x-most-taken": 20
           }
         },
         "additionalProperties": false,
@@ -6368,7 +6401,8 @@
           "text": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 15000
               },
               {
                 "type": "null"
@@ -6392,12 +6426,14 @@
         "properties": {
           "nearby_titles": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "x-longest-taken": 100
             },
             "type": "array",
             "maxItems": 200,
             "title": "Nearby Titles",
-            "description": "Job titles close to the target titles that are also worth seeing, each up to 100 characters; at most 20."
+            "description": "Job titles close to the target titles that are also worth seeing, each up to 100 characters; at most 20.",
+            "x-most-taken": 20
           },
           "lower_level_ok": {
             "type": "boolean",
@@ -6510,7 +6546,8 @@
           "note": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "x-longest-taken": 500
               },
               {
                 "type": "null"

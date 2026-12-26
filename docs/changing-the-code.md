@@ -6,7 +6,7 @@ A path begins at `backend/src/job_board/`, or at `backend/` when it begins with 
 
 Before your first commit, turn on [the git hooks](../tools/README.md#the-git-hooks), once in each clone: `sh tools/install-hooks.sh`. They refuse a commit that holds a private name, a personal email address or a phone number, and a push of commits made under such an address. Without them, the check runs only on GitHub, when the commit is already public.
 
-You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a section of the profile](#adding-a-section-of-the-profile) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop)
+You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a section of the profile](#adding-a-section-of-the-profile) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop) · [a limit the web app says too](#adding-a-limit-the-web-app-says-too)
 
 ## Before you change a package
 
@@ -170,3 +170,15 @@ The checks that drop postings by title are listed in `CHECKS` in `scoring/select
 1. `DropKind` in `title_filters/checks.py`;
 2. the check on `dropped_postings` in `models.py`, with a migration. No test compares the two lists;
 3. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
+
+## Adding a limit the web app says too
+
+The web app says many of the service's limits before it sends anything, such as the longest title or the most skills, so it holds a copy of each. A test compares each copy with the API description.
+
+1. **The service publishes it** where it checks it. `text_up_to` and `list_up_to` in `published_lengths.py` make the check of a short text or a list and put its number in the description; `Published` does it for a check of another kind. A smallest or a largest number is there already, from the field's own `ge` and `le`.
+2. **The web app's copy** goes in `frontend/src/api/serviceLimits.ts`, or in `frontend/src/components/profileLimits.ts` for the profile, and nowhere else.
+3. **Its place in the description** goes in `PLACES` in `frontend/src/components/numberLimits.test.ts`. The type check fails while one of the two files has a number with no place.
+
+These lengths have names of their own, `x-longest-taken` and `x-most-taken`. A `maxLength` would be false: the service trims and composes a text, and drops a list's repeats, before it counts. `maxItems` is the most items that may be sent, which is more.
+
+Nothing notices a copy written anywhere else, or inside a sentence.

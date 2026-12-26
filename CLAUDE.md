@@ -99,6 +99,7 @@ When you add one of these, read its section before you start. Some of the places
 | a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)`. What a posting could make the model do, which has [a table](docs/design-choices.md#what-an-obeyed-posting-can-do) |
 | a source of postings | [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) | that the employer's own posting goes first (`_LISTS_OTHERS_JOBS` in `duplicates.py`), the credit a source asks for, and the pages and messages that name every source |
 | a kind of drop, or a change to how titles are read | [Adding a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop) | that `DropKind` and the table's check differ; measure with `tests/invented_titles.txt` |
+| a limit that the web app says too | [Adding a limit the web app says too](docs/changing-the-code.md#adding-a-limit-the-web-app-says-too) | a copy outside `serviceLimits.ts` and `profileLimits.ts` |
 
 Other facts have one home each:
 

@@ -10,7 +10,7 @@ Nothing here logs a question or an answer, and a refusal quotes neither.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -23,6 +23,7 @@ from job_board.on_request.runs import ChatModelFactory, RunServices
 from job_board.on_request.services import services_with
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
+from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.questions.asking import Questions, questions_of, take_question
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.runs import answer_question
@@ -45,7 +46,7 @@ router = APIRouter()
 class QuestionToAsk(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    question: Annotated[str, AfterValidator(checked_question)]
+    question: Annotated[str, Published(checked_question, LONGEST_TAKEN, MAX_QUESTION_LENGTH)]
     about: int | None = Field(
         default=None,
         ge=1,

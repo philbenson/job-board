@@ -2,6 +2,7 @@ import { type Check, fieldsOf, isDate, passes, wholeFrom } from './checks.ts'
 import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
+import { LONGEST_ARRIVAL_SECONDS } from './serviceLimits.ts'
 
 type ReadOperation = paths['/resume']['get']
 type UploadOperation = paths['/resume']['put']
@@ -32,8 +33,8 @@ export type TooSlow = 'too slow'
 
 export type ResumeUpload = { resume: Resume } | Refused | Busy | TooSlow
 
-/** How long the service waits for a file (LONGEST_ARRIVAL_SECONDS in the backend's resumes/upload.py). */
-export const LONGEST_ARRIVAL_MS = 69_000
+/** How long the service waits for a file. */
+export const LONGEST_ARRIVAL_MS = LONGEST_ARRIVAL_SECONDS * 1000
 // That is 5 MB on a line of about 600 kilobits a second. Then the service waits up to
 // 15 seconds for a turn to read the text, since it reads one file at a time, and reads
 // it for up to 15 more (TURN_WAIT_SECONDS and wall_seconds in the backend's

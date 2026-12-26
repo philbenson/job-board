@@ -757,8 +757,8 @@ describe('the profile parts, past the first visit', () => {
     stored.shows()
   })
 
-  // One row per list: the backend's cap and longest length, hard-coded from
-  // profile_sections.py, so a page constant that drifts from it goes red.
+  // One row per list: its cap and longest length, typed here so that a list which
+  // takes another one's goes red. numberLimits.test.ts holds the constants to the service.
   type ListCase = {
     list: string
     heading: string

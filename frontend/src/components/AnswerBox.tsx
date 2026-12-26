@@ -1,9 +1,8 @@
+import { MAX_ANSWER_LENGTH } from '../api/serviceLimits.ts'
 import { composed } from './profileText.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { WritingBox } from './WritingBox.tsx'
 
-// The backend's cap, MAX_ANSWER_LENGTH in interview/answer_text.py, which refuses past it.
-const MAX_ANSWER_LENGTH = 4_000
 
 type Props = {
   text: string

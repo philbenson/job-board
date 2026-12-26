@@ -12,6 +12,7 @@ import {
 import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { components, paths } from './schema.ts'
+import { HIGHEST_RANK } from './serviceLimits.ts'
 
 /** The leads route's body, as the backend's OpenAPI description defines it. */
 export type LeadsBody =
@@ -47,9 +48,6 @@ export const EVERY_LEAD: LeadQuery = {
   by_company: false,
 }
 
-/** The backend's longest company and place to look for, in lead_search.py. */
-export const MAX_SEARCH_LENGTH = 100
-
 /** Some of the leads a query finds, and how many it finds in all. */
 export type LeadsPage = { items: ListedLead[]; total: number }
 
@@ -60,8 +58,6 @@ export type LeadsPage = { items: ListedLead[]; total: number }
  */
 export const LIST_LIMIT_MS = 15_000
 
-// The top of the backend's scale for a rank.
-const HIGHEST_RANK = 100
 
 /** Each workplace the backend knows, as the page says it. */
 export const WORKPLACE_NAMES: Record<Workplace, string> = {

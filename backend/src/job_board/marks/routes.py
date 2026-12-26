@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -30,7 +30,7 @@ from job_board.marks.saving import (
 )
 from job_board.models import Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.profile_rules import checked_text
+from job_board.published_lengths import text_up_to
 
 MAX_MARKS = 100  # a page, as of the leads
 LARGEST_ID = 2**63 - 1
@@ -51,7 +51,7 @@ NEWER_MARK: dict[MarkKind, str] = {
 }
 
 PostingId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
-Reason = Annotated[str, AfterValidator(checked_text("a reason", MAX_REASON_LENGTH))]
+Reason = Annotated[str, text_up_to("a reason", MAX_REASON_LENGTH)]
 
 router = APIRouter()
 

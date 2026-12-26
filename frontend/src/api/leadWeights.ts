@@ -1,4 +1,4 @@
-import { MAX_WEIGHT } from './maxWeight.ts'
+import { MAX_WEIGHT } from './serviceLimits.ts'
 import { firstProblem } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'

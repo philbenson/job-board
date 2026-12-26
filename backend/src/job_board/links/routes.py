@@ -16,7 +16,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -88,7 +88,7 @@ router = APIRouter()
 class LinkToAdd(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    address: str
+    address: str = Field(json_schema_extra={"maxLength": LONGEST_ADDRESS})  # as it is sent
 
 
 class Links(BaseModel):

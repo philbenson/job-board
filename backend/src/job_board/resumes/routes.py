@@ -33,8 +33,8 @@ from job_board.late_writes import DATA_DELETED
 from job_board.models import Person, ResumeRow
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.resumes.text_reading import ReadingBusy, ResumeTextReader
-from job_board.resumes.text_rules import Reading
-from job_board.resumes.upload import read_pdf
+from job_board.resumes.text_rules import MAX_RESUME_PAGES, Reading
+from job_board.resumes.upload import LONGEST_ARRIVAL_SECONDS, MAX_RESUME_BYTES, read_pdf
 
 READING_BUSY = "Resume reading is busy; try again in a minute"
 
@@ -79,7 +79,14 @@ async def read_resume(
     openapi_extra={
         "requestBody": {
             "required": True,
-            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+            "content": {
+                "application/pdf": {
+                    # In bytes, as a length is where the format is binary.
+                    "schema": {"type": "string", "format": "binary", "maxLength": MAX_RESUME_BYTES}
+                }
+            },
+            "x-longest-arrival-seconds": LONGEST_ARRIVAL_SECONDS,
+            "x-most-pages-read": MAX_RESUME_PAGES,
         }
     },
 )

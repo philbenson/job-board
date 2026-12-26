@@ -2,13 +2,13 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   fetchResumeText,
-  MAX_RESUME_TEXT_LENGTH,
   saveResumeText,
   type ReadState,
   type ResumeText,
   type TextSave,
 } from '../api/resumeText.ts'
 import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
+import { MAX_RESUME_PAGES, MAX_RESUME_TEXT_LENGTH } from '../api/serviceLimits.ts'
 import { nothingTaken } from './nothingTaken.ts'
 import { lengthOf } from './profileText.ts'
 import { resumeAsStored } from './storedText.ts'
@@ -33,7 +33,7 @@ const REPLACED =
 const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
   found:
     'Here is the text read from your resume. Check it, put anything out of order back in order, and save it.',
-  cut: 'Your resume is longer than 15,000 characters or 50 pages, so only its start is here. Check it and save.',
+  cut: `Your resume is longer than ${MAX_RESUME_TEXT_LENGTH.toLocaleString('en-US')} characters or ${MAX_RESUME_PAGES} pages, so only its start is here. Check it and save.`,
   none_found:
     'No text could be read from your resume; it may be a scanned image. Type or paste its text here and save it.',
   failed: 'Your resume’s text could not be read. Type or paste its text here and save it.',

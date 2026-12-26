@@ -9,13 +9,17 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolCall, ToolMessage
 from pydantic import BaseModel, ValidationError
 
+from job_board.published_lengths import LONGEST_TAKEN, MOST_TAKEN
+
 NO_SUCH_TOOL = "No tool has that name; the tools are the ones listed."
 
 
 def input_schema(body: type[BaseModel]) -> dict[str, Any]:
     """The model's schema with each ``$ref`` replaced by the definition it names, and no ``$defs``.
 
-    For models that never refer to themselves, so the replacing ends.
+    It is without the names of this service's own that ``job_board.published_lengths`` adds,
+    which mean nothing to a provider. For models that never refer to themselves, so the
+    replacing ends.
     """
     schema = body.model_json_schema()
     definitions: dict[str, Any] = schema.get("$defs", {})
@@ -26,7 +30,11 @@ def input_schema(body: type[BaseModel]) -> dict[str, Any]:
                 named = definitions[node["$ref"].removeprefix("#/$defs/")]
                 beside = {key: resolve(value) for key, value in node.items() if key != "$ref"}
                 return {**resolve(named), **beside}
-            return {key: resolve(value) for key, value in node.items() if key != "$defs"}
+            return {
+                key: resolve(value)
+                for key, value in node.items()
+                if key != "$defs" and key not in (LONGEST_TAKEN, MOST_TAKEN)
+            }
         if isinstance(node, list):
             return [resolve(item) for item in node]
         return node

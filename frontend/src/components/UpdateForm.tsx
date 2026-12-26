@@ -1,11 +1,11 @@
 import { type FormEvent, useId, useState } from 'react'
 import {
   isStage,
-  MAX_NOTE_LENGTH,
   STAGE_NAMES,
   type Update,
   type UpdateToWrite,
 } from '../api/applicationUpdates.ts'
+import { MAX_NOTE_LENGTH } from '../api/serviceLimits.ts'
 import { todayHere } from './day.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
 import type { Choice } from './profileChoices.ts'

@@ -40,9 +40,6 @@ export function isStage(value: unknown): value is Stage {
   return typeof value === 'string' && Object.hasOwn(STAGE_NAMES, value)
 }
 
-/** The backend's longest note, MAX_NOTE_LENGTH in marks/updates.py. */
-export const MAX_NOTE_LENGTH = 500
-
 const NO_SUCH_UPDATE = 'no such update'
 
 // What the backend says of what is not there, and not of a route that is not,

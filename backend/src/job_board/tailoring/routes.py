@@ -16,7 +16,7 @@ the same. Nothing here logs a resume, and a refusal quotes nothing of it.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import AfterValidator, Field
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -30,8 +30,7 @@ from job_board.on_request.runs import ChatModelFactory, RunServices
 from job_board.on_request.services import services_with
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
-from job_board.resumes.text_routes import TextRefused
-from job_board.resumes.text_rules import checked_resume_text
+from job_board.resumes.text_routes import TextOfAResume, TextRefused
 from job_board.tailoring.asking import (
     AsShown,
     ChangedSince,
@@ -76,7 +75,7 @@ router = APIRouter()
 class TheirText(AsShown):
     """What a person makes of the resume named, or null to go back to what was written."""
 
-    text: Annotated[str, AfterValidator(checked_resume_text)] | None = Field(
+    text: TextOfAResume | None = Field(
         description="The whole of it, under the rules that a resume's text keeps."
     )
 
