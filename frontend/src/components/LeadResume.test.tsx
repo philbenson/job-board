@@ -523,6 +523,23 @@ describe('a tailored resume, below its lead', () => {
     expect(sent).toHaveLength(3)
   })
 
+  it('does not call the text shown saved again when that save never arrived either', async () => {
+    const shown = stands({ edited: THEIRS, edits: 1 })
+    stubResumeService({ read: [shown, lost, shown], save: [lost, lost] })
+    mount()
+    await show()
+    await changeText()
+    type('Another text')
+    await press(/^Save/)
+    type(THEIRS)
+
+    await press(/^Save/)
+
+    expect(statusLine()).toBeEmptyDOMElement()
+    expect(job()).toHaveTextContent('Could not save that. Try again.')
+    expect(box()).toHaveValue(THEIRS)
+  })
+
   it('asks before what they typed is lost, and not when they typed nothing', async () => {
     const { asked } = stubResumeService({ read: [stands()] })
     mount()
@@ -770,6 +787,25 @@ describe('a tailored resume, below its lead', () => {
     expect(beside).toHaveTextContent('Could not save that. Try again.')
     expect(button(/^Go back to it/)).toHaveFocus()
     expect(sent).toHaveLength(1)
+  })
+
+  it.each([
+    ['another one stands', stands({ id: 22 }), () => button(/^Change the text/)],
+    ['none does', none, () => ownHeading()],
+  ])('takes the question away with their own text when it is refused as %s, and focus is not lost', async (_what, now, place) => {
+    stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 1 }), now],
+      save: [refused(NOT_AS_SHOWN)],
+    })
+    mount()
+    await show()
+    await press(/^Go back to what was written/)
+
+    await press(/^Go back to it/)
+
+    expect(screen.queryByRole('button', { name: /^Go back/ })).not.toBeInTheDocument()
+    expect(job()).toHaveTextContent(NOT_AS_SHOWN)
+    expect(place()).toHaveFocus()
   })
 
   it('does not say that it went back when the answer was lost and another one stands', async () => {

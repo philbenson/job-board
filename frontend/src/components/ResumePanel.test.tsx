@@ -302,6 +302,9 @@ describe('ResumePanel', () => {
     const user = userEvent.setup()
     render(<ResumePanel />)
     const retry = await screen.findByRole('button', { name: 'Retry resume' })
+    // On the page before its words are, for a screen reader to say them.
+    const line = status()
+    expect(line).toBeEmptyDOMElement()
 
     await user.click(retry)
     await user.click(retry)
@@ -309,7 +312,7 @@ describe('ResumePanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(retry).toHaveFocus()
     expect(retry).toHaveAttribute('aria-disabled', 'true')
-    expect(status()).toHaveTextContent(LOADING)
+    expect(line).toHaveTextContent(LOADING)
     expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
     await act(async () => {
       answerRead(new Response(JSON.stringify(NONE), { status: 200 }))

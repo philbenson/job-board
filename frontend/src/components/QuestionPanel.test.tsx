@@ -247,6 +247,45 @@ describe('the panel to ask about the leads', () => {
     expect(button('Take this job off')).toBeVisible()
   })
 
+  it('keeps the next words when a question of another tab is answered after one of its own was', async () => {
+    const own = lastQuestionWith({ question: 'Which first?' })
+    const elsewhere = { question: 'Asked elsewhere', asked_at: '2026-12-24T18:00:00Z' }
+    stubQuestionService({
+      read: [gives(null), gives(own), gives(runningQuestion(elsewhere)), gives(lastQuestionWith(elsewhere))],
+      ask: [taken({ question: 'Which first?', asked_at: own.asked_at }), () => questionsAnswer(409, { detail: 'Wait for it' })],
+    })
+    await mount()
+    await ask('Which first?')
+    await later(2_000)
+    expect(box()).toHaveValue('')
+
+    await ask('And then?')
+    await later(2_000)
+
+    expect(screen.getByText(/Asked elsewhere/)).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Your question is answered, below.')
+    expect(box()).toHaveValue('And then?')
+  })
+
+  it.each([
+    ['cannot be sent', () => Promise.reject(new Error('offline')), NOT_KNOWN],
+    ['finds nobody signed in', () => Promise.resolve(null), SIGN_IN_AGAIN],
+  ])('keeps Retry, and what it is for, after a question that may have been asked when the next press %s', async (_what, token, said) => {
+    const { asked } = stubQuestionService({ read: [gives(null), lost, never], ask: [lost, never] })
+    await mount()
+    await ask('Which first?')
+    expect(screen.getByRole('alert')).toHaveTextContent(NOT_KNOWN)
+    clerk.getToken.mockImplementationOnce(token)
+
+    await ask('Which first?')
+
+    expect(asked()).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(said)
+    fireEvent.click(button('Retry question'))
+    await later(0)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+  })
+
   it('leaves the words and the job of a question that failed, ready to be asked again', async () => {
     const failed = lastQuestionWith({ answer: null, failure: 'rate-limited' })
     const service = stubQuestionService({

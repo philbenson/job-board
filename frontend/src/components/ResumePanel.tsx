@@ -259,7 +259,9 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   return (
     <section ref={section} aria-labelledby={PAGE_PARTS.resume.id}>
       <PartHeading part={PAGE_PARTS.resume} ref={heading} />
-      {(loading.kind === 'loading' || retrying) && <p role="status">{LOADING}</p>}
+      {loading.kind !== 'loaded' && (
+        <p role="status">{loading.kind === 'loading' || retrying ? LOADING : ''}</p>
+      )}
       {loading.kind === 'failed' && (
         <>
           <p role="alert">{retrying ? '' : whyNot(loading.why, NOT_LOADED)}</p>

@@ -98,6 +98,9 @@ export function QuestionPanel({
   const [lostTouch, setLostTouch] = useState('')
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
+  // Whether a question whose reply was lost may have been asked, until a read
+  // shows the last: a press of Ask that comes to nothing says no more of it.
+  const mayBeAsked = useRef(false)
   const [text, setText] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
@@ -114,6 +117,7 @@ export function QuestionPanel({
     if (retryButton.current !== null && document.activeElement === retryButton.current) {
       heading.current?.focus()
     }
+    mayBeAsked.current = false
     setQuestions(now)
     setFirst('over')
     setLostTouch('')
@@ -217,13 +221,14 @@ export function QuestionPanel({
     }
     setAsking(false)
     if (failed(now)) {
+      mayBeAsked.current ||= outcome === 'unknown'
       if (typeof now === 'object') {
         readAgain()
         onRefused()
       } else {
-        setFirst(questions === null || outcome === 'unknown' ? now : 'over')
+        setFirst(questions === null || mayBeAsked.current ? now : 'over')
       }
-      setProblem(whyNot(now, outcome === 'unknown' ? NOT_KNOWN : NOT_ASKED))
+      setProblem(whyNot(now, mayBeAsked.current ? NOT_KNOWN : NOT_ASKED))
       return
     }
     show(now.questions)
