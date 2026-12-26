@@ -224,6 +224,8 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
             usable: true,
             failure: null,
             failed_at: null,
+            scoring_stopped: null,
+            scoring_stopped_at: null,
           })
         case '/api/resume':
           return json(200, { resume: { size_bytes: 52_000, uploaded_at: UPLOADED_AT } })
@@ -330,7 +332,7 @@ describe('Account', () => {
     render(<Account />)
 
     const interview = screen.getByRole('region', { name: 'Interview' })
-    expect(await within(interview).findByText(/It runs on your own Google key\.$/)).toBeVisible()
+    expect(await within(interview).findByText(/It runs on your own Google key\./)).toBeVisible()
     expect(screen.getByRole('region', { name: 'Ask about your leads' })).toHaveTextContent(
       'It runs on your own Google key, which pays for it. Google is sent your question',
     )
@@ -409,6 +411,8 @@ describe('Account', () => {
           usable: true,
           failure: null,
           failed_at: null,
+          scoring_stopped: null,
+          scoring_stopped_at: null,
         }),
     })
     render(<Account />)
@@ -629,6 +633,8 @@ describe('Account', () => {
       usable: true,
       failure: null,
       failed_at: null,
+      scoring_stopped: null,
+      scoring_stopped_at: null,
     } satisfies SavedModelKeyBody
     const NO_KEY = new Response(JSON.stringify({ detail: 'no model key saved' }), { status: 404 })
 

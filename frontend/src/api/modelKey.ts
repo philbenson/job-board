@@ -8,8 +8,8 @@ type ModelKeyRoute = paths['/model-key']
 
 /**
  * A saved key as the backend shows it: provider, last four characters, check
- * time, whether the service can still open it, and why the service stopped
- * using it, with when, if it did.
+ * time, whether the service can still open it, why the service stopped using it,
+ * with when, if it did, and why and when scoring last stopped on it.
  */
 export type SavedModelKeyBody =
   ModelKeyRoute['get']['responses'][200]['content']['application/json']
@@ -44,6 +44,13 @@ const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
   rejected: true,
   'not-permitted': true,
   'no-credit': true,
+}
+
+// Every reason the service keeps for a stop of scoring on a key it goes on using.
+const SCORING_STOPS: Record<NonNullable<SavedModelKeyBody['scoring_stopped']>, true> = {
+  'spend-limit': true,
+  'rate-limited': true,
+  'billing-or-country': true,
 }
 
 /**
@@ -124,7 +131,14 @@ function isSavedKey(body: unknown): body is SavedModelKeyBody {
     typeof fields.usable === 'boolean' &&
     (fields.failure === null ||
       (typeof fields.failure === 'string' && isKeyFailure(fields.failure))) &&
-    (fields.failed_at === null ||
-      (typeof fields.failed_at === 'string' && !Number.isNaN(Date.parse(fields.failed_at))))
+    isTimeOrNull(fields.failed_at) &&
+    (fields.scoring_stopped === null ||
+      (typeof fields.scoring_stopped === 'string' &&
+        Object.hasOwn(SCORING_STOPS, fields.scoring_stopped))) &&
+    isTimeOrNull(fields.scoring_stopped_at)
   )
+}
+
+function isTimeOrNull(value: unknown): boolean {
+  return value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)))
 }

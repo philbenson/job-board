@@ -297,6 +297,21 @@ async def failure_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool
     return failure, failed_at is not None
 
 
+async def stop_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool]:
+    """Why scoring last stopped, as kept beside the key, and whether its time is set."""
+    async with engine.connect() as connection:
+        stopped, stopped_at = (
+            await connection.execute(
+                text(
+                    "SELECT scoring_stopped, scoring_stopped_at FROM model_keys "
+                    "WHERE person_id = :person"
+                ),
+                {"person": person},
+            )
+        ).one()
+    return stopped, stopped_at is not None
+
+
 class Fake:
     """A model factory whose models answer from ``replies`` in turn, the last one again.
 
@@ -1825,6 +1840,57 @@ async def test_tells_the_cap_of_a_usage_tier_from_a_rate_limit(
 
     assert (result.end, result.reason) == ("stopped", reason)
     assert (await failure_of(engine, person))[0] is None  # either lifts by itself
+    assert await stop_of(engine, person) == (reason, True)
+
+
+async def test_keeps_why_scoring_stopped_until_a_batch_has_a_reply(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    with canned_anthropic(error(400, "invalid_request_error", OWN_LIMIT)) as server:
+        await run(engine, person, real(server.url))
+    assert await stop_of(engine, person) == ("spend-limit", True)
+
+    # None of these had a reply, so none of them shows that the limit has lifted.
+    await run(engine, person, Fake(status_error(500)))
+    assert await stop_of(engine, person) == ("spend-limit", True)
+
+    await add_posting(engine)
+    await run(engine, person, Fake(GOOD))
+    assert await stop_of(engine, person) == (None, False)
+
+
+async def test_a_limit_reached_after_a_reply_is_kept(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, 3)
+    result = await run(engine, person, Fake(GOOD, status_error(429)))
+    assert (result.rated, result.reason) == (1, "rate-limited")
+    assert await stop_of(engine, person) == ("rate-limited", True)
+
+
+@pytest.mark.parametrize("status", [401, 404, 500])
+async def test_keeps_no_stop_that_passes_or_that_the_key_or_the_operator_answers_for(
+    engine: AsyncEngine, status: int
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    assert (await run(engine, person, Fake(status_error(status)))).failed
+    assert await stop_of(engine, person) == (None, False)
+
+
+async def test_a_stop_is_not_kept_beside_a_key_saved_since(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    other = seal(new_key(), person, "anthropic", service_key=SERVICE_KEY)
+
+    def save_another() -> None:
+        change = "UPDATE model_keys SET sealed_key = :other WHERE person_id = :person"
+        sql(module_database_url, change, other=other, person=person)
+
+    result = await run(engine, person, Fake(status_error(429), meanwhile=save_another))
+    assert result.reason == "rate-limited"
+    assert await stop_of(engine, person) == (None, False)
 
 
 async def test_stops_when_anthropic_cannot_be_reached(

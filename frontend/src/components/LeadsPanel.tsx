@@ -368,8 +368,9 @@ export function LeadsPanel({
           target title are saved and your profile has gone half an hour without
           a change, when scoring next runs. They leave when you say you applied
           or pass. Only postings that match your titles and places
-          are scored; if no new ones appear, try a shorter or more common
-          title.
+          are scored. If no new ones appear, see whether the line on your saved
+          model key, above, says that scoring stopped. If it does not, try a
+          shorter or more common title.
         </p>
       )}
       {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (

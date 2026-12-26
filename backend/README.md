@@ -95,6 +95,7 @@ One posting's failure does not always stop a batch:
 - **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting and logs it. A second such refusal, with no reply between the two, stops the batch.
 - **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
 - **The connection fails.** The batch stops at once.
+- **The key's account has reached a limit**, or Google refuses it for its billing. The batch stops at once, and the reason is kept beside the key, where its owner reads it. The next batch tries again, and its first reply clears the reason.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 - **A reply holds no rating**, one that was cut off included. The batch goes on, and that posting is not asked about again. If none of its first five replies holds one, the batch stops, since the fault is then with more than one posting. [When no reply holds a rating](../infra/README.md#when-no-reply-holds-a-rating) says what to do.
 
@@ -172,7 +173,7 @@ Under `src/job_board/`, each larger feature has a package. The modules beside th
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
-| `model_key` | tries a person's model key, seals it, and never shows it again |
+| `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `on_request` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |

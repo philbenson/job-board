@@ -6073,6 +6073,34 @@
               }
             ],
             "title": "Failed At"
+          },
+          "scoring_stopped": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spend-limit",
+                  "rate-limited",
+                  "billing-or-country"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Stopped"
+          },
+          "scoring_stopped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Stopped At"
           }
         },
         "type": "object",
@@ -6082,7 +6110,9 @@
           "checked_at",
           "usable",
           "failure",
-          "failed_at"
+          "failed_at",
+          "scoring_stopped",
+          "scoring_stopped_at"
         ],
         "title": "SavedModelKey"
       },

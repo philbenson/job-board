@@ -36,6 +36,7 @@ from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.saved_key import of_a_provider_known_here
+from job_board.model_key.scoring_stop import ScoringStop
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
@@ -86,6 +87,10 @@ class SavedModelKey(BaseModel):
     # Set when a request on the key found that it cannot be used; saving a key clears it.
     failure: KeyFailure | None
     failed_at: datetime | None
+    # Why a batch of scoring last stopped on a key that still works. The next one asks
+    # again, and its first reply clears this, as saving a key does.
+    scoring_stopped: ScoringStop | None
+    scoring_stopped_at: datetime | None
 
 
 class ModelKeyRefused(BaseModel):
@@ -168,6 +173,8 @@ def saved(row: ModelKey, settings: Settings) -> SavedModelKey:
         usable=sealed_with(row.sealed_key, service_key=service_key),
         failure=cast(KeyFailure | None, row.failure),  # the table's check holds it to these
         failed_at=row.failed_at,
+        scoring_stopped=cast(ScoringStop | None, row.scoring_stopped),  # held to these too
+        scoring_stopped_at=row.scoring_stopped_at,
     )
 
 
@@ -268,6 +275,8 @@ async def _written(
                 "checked_at": upsert.excluded.checked_at,
                 "failure": None,
                 "failed_at": None,
+                "scoring_stopped": None,
+                "scoring_stopped_at": None,
                 "updated_at": func.now(),
             },
         ).returning(ModelKey)

@@ -71,6 +71,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, a
 
 from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
 from job_board.profile_sections import Pay
@@ -432,6 +433,8 @@ async def _rate_each(
             )
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.key, failure)
+            if (stop := scoring_stop(reason)) is not None:
+                await keep_scoring_stop(sessionmaker, person_id, found.key, stop)
             _pass_over(tally, person_id, posting.id, reason)
             continue
         except Exception as error:
@@ -455,6 +458,8 @@ async def _rate_each(
             tally.unreadable += 1
         else:
             tally.rated += 1
+        if tally.rated + tally.unreadable == 1:  # the key answers again
+            await keep_scoring_stop(sessionmaker, person_id, found.key, None)
         if tally.rated == 0 and tally.unreadable == FIRST_REPLIES:
             raise _Stopped("unusable-replies")
 

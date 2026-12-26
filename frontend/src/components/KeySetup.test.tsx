@@ -132,7 +132,7 @@ describe('KeySetup', () => {
       show(provider.code)
 
       expect(trouble(/nothing here says why/)).toHaveTextContent(
-        'If scoring, the interview, a question about your leads, a brief or a tailored resume stops',
+        'If the interview, a question about your leads, a brief or a tailored resume stops',
       )
     })
 

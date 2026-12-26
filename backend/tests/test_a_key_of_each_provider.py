@@ -8,12 +8,15 @@ The address of each provider the key is not of is a port that answers nobody.
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 
 import pytest
+from canned_anthropic import OWN_LIMIT
+from canned_anthropic import error as anthropic_error
 from canned_google import error as google_error
 from canned_openai import SEALED
 from canned_openai import error as openai_error
-from canned_providers import EVERY, GOOGLES, OPENAIS, Canned
+from canned_providers import ANTHROPICS, EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, Reply, canned_server
 from planted_briefs import DRAFT, save_resume
 from planted_leads import Planted, Reader
@@ -150,6 +153,51 @@ async def test_a_key_is_checked_saved_and_used_with_its_own_provider_alone(
             assert (tailored.failure, tailored.document["replaced"]) == (None, 0)
 
 
+@pytest.mark.parametrize(
+    ("canned", "refusal", "reason"),
+    [
+        (ANTHROPICS, anthropic_error(400, "invalid_request_error", OWN_LIMIT), "spend-limit"),
+        (OPENAIS, openai_error(429, "project_spend_limit_exceeded"), "spend-limit"),
+        (GOOGLES, google_error(429, "RESOURCE_EXHAUSTED"), "rate-limited"),
+    ],
+    ids=["anthropic", "openai", "google"],
+)
+async def test_the_key_says_why_scoring_last_stopped_until_one_is_saved_again(
+    canned: Canned,
+    refusal: Reply,
+    reason: str,
+    engine: AsyncEngine,
+    module_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    closed_port: int,
+) -> None:
+    accepted = canned.said("The model's own entry, which says nothing that is read.")
+    await add_posting(engine)
+    with answering(
+        canned, accepted, refusal, accepted, monkeypatch=monkeypatch, closed_port=closed_port
+    ):
+        for who in signed_up(module_database_url):
+            run(
+                module_database_url,
+                "INSERT INTO profiles (person_id, document) "
+                'VALUES (:person, \'{"target_titles": ["Staff Engineer"]}\')',
+                person=who.person_id(),
+            )
+            async with interview_service(module_database_url) as service:
+                key = {"provider": canned.provider.code, "key": KEY}
+                await service.client.put("/model-key", headers=who.headers, json=key)
+                batch = await scored(engine, who.person_id())
+                assert (batch.end, batch.reason) == ("stopped", reason)
+
+                read = await service.client.get("/model-key", headers=who.headers)
+                assert (read.json()["failure"], read.json()["scoring_stopped"]) == (None, reason)
+                assert datetime.fromisoformat(read.json()["scoring_stopped_at"]).tzinfo is not None
+
+                again = await service.client.put("/model-key", headers=who.headers, json=key)
+                assert again.json()["scoring_stopped"] is None
+                assert again.json()["scoring_stopped_at"] is None
+
+
 COUNTRY = "unsupported_country_region_territory"
 
 
@@ -184,6 +232,10 @@ async def test_a_refusal_that_can_be_of_where_the_service_asks_from_ends_each_us
         batch = await scored(engine, person)
         assert (batch.end, batch.reason, batch.rated) == ("stopped", failure, 0)
         assert len(server.received) == 1  # the next posting would be refused as this one was
+        # Only the one a person may put right by setting up billing is kept for them.
+        kept = failure if failure == "billing-or-country" else None
+        (key,) = run(module_database_url, "SELECT scoring_stopped FROM model_keys")
+        assert key.scoring_stopped == kept
 
         async with sessions() as session:
             asked = await take_question(session, person, "Is any of them remote?", None)

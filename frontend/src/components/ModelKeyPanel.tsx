@@ -18,6 +18,7 @@ import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
+import { ScoringStopped } from './ScoringStopped.tsx'
 
 const READ_FAILED = 'Could not load your model key'
 const SAVE_FAILED = 'Could not save the key. Try again.'
@@ -336,6 +337,7 @@ export function ModelKeyPanel({
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
           <p>{savedLine(saved, owner)}</p>
+          <ScoringStopped saved={saved} owner={owner} />
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without

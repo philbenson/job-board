@@ -22,6 +22,7 @@ A person chooses whose model does all of their work: Anthropic's, OpenAI's or Go
 - A person has one key. Saving another, of the same company or not, replaces it, and everything they had carries on with the new one.
 - The panel says about what each choice costs. For the one chosen it says how to get a key, step by step, and how to limit the spending.
 - When the company refuses a key later, or its account runs out of credit, nothing more is asked of a model on it, and the panel says why until a key is saved again.
+- A spending limit does not end the use of a key, since it lifts by itself. When one stops the scoring, the panel says so, with when it was, and the scoring tries again on its own. It says the same of a Google key that may be refused for want of billing.
 
 How well each company's model judges a posting has not been compared.
 
