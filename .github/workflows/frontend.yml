@@ -7,6 +7,8 @@ on:
       - 'frontend/**'
       # The web app's API types are generated from it.
       - 'backend/openapi.json'
+      # A test holds the web app to what the service keeps of each of these.
+      - 'backend/tests/stored_texts.json'
       - '.github/workflows/frontend.yml'
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:

@@ -5,7 +5,7 @@ table changes here first and then in a new migration.
 """
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, get_args
 
 from sqlalchemy import (
     BigInteger,
@@ -35,9 +35,21 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 from job_board import company_names
-from job_board.on_request.failures import failure_is_known
-from job_board.usage.purposes import purpose_is_known
-from job_board.writing_kinds import writing_kind_is_known
+from job_board.links.addresses import Source
+from job_board.model_key.failure import KeyFailure
+from job_board.on_request.failures import INTERVIEW_FAILURES
+from job_board.resumes.text_rules import ReadState
+from job_board.table_codes import (
+    DropKind,
+    MarkKind,
+    ProviderCode,
+    ScoringStop,
+    Stage,
+    Workplace,
+    is_one_of,
+)
+from job_board.usage.purposes import PURPOSES
+from job_board.writing_kinds import WRITING_KINDS
 
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
@@ -79,12 +91,10 @@ class ModelKey(Base):
     __tablename__ = "model_keys"
     __table_args__ = (
         UniqueConstraint("person_id"),
-        CheckConstraint("provider IN ('anthropic', 'openai', 'google')", name="provider_is_known"),
+        CheckConstraint(is_one_of("provider", get_args(ProviderCode)), name="provider_is_known"),
+        CheckConstraint(is_one_of("failure", get_args(KeyFailure)), name="failure_is_known"),
         CheckConstraint(
-            "failure IN ('rejected', 'not-permitted', 'no-credit')", name="failure_is_known"
-        ),
-        CheckConstraint(
-            "scoring_stopped IN ('spend-limit', 'rate-limited', 'billing-or-country')",
+            is_one_of("scoring_stopped", get_args(ScoringStop)),
             name="scoring_stopped_is_known",
         ),
     )
@@ -159,7 +169,7 @@ class Posting(Base):
     __tablename__ = "postings"
     __table_args__ = (
         UniqueConstraint("source", "board", "external_id"),
-        CheckConstraint("workplace IN ('remote', 'hybrid', 'on-site')", name="workplace"),
+        CheckConstraint(is_one_of("workplace", get_args(Workplace)), name="workplace"),
         # Finds the postings of one job. A hash index, because its entries are
         # of one size, while an ordinary one refuses a key past about 2,700
         # bytes, and the board's whole fetch with it.
@@ -291,7 +301,7 @@ class PastedLink(Base):
 
     __tablename__ = "pasted_links"
     __table_args__ = (
-        CheckConstraint("source IN ('greenhouse', 'lever', 'ashby')", name="source_is_known"),
+        CheckConstraint(is_one_of("source", get_args(Source)), name="source_is_known"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -387,9 +397,7 @@ class ResumeRow(Base):
     __tablename__ = "resumes"
     __table_args__ = (
         CheckConstraint("size_bytes BETWEEN 1 AND 5242880", name="size_bytes"),  # at most 5 MiB
-        CheckConstraint(
-            "text_state IN ('found', 'cut', 'none_found', 'failed')", name="text_state"
-        ),
+        CheckConstraint(is_one_of("text_state", get_args(ReadState.__value__)), name="text_state"),
         # The cap on a resume's text, in characters, as the text rules count them.
         CheckConstraint("char_length(text) BETWEEN 1 AND 15000", name="text_length"),
         CheckConstraint(
@@ -452,7 +460,7 @@ class Score(Base):
             name="pay_within_the_limit",
         ),
         CheckConstraint("posted_pay_low <= posted_pay_high", name="posted_pay_in_order"),
-        CheckConstraint("workplace IN ('remote', 'hybrid', 'on-site')", name="workplace"),
+        CheckConstraint(is_one_of("workplace", get_args(Workplace)), name="workplace"),
         CheckConstraint("office_days BETWEEN 1 AND 5", name="office_days_in_a_week"),
         CheckConstraint(
             "outcome = 'scored' OR num_nonnulls(fit, matches, gaps, pay_ask, posted_pay_low, "
@@ -498,7 +506,7 @@ class LeadMark(Base):
     __tablename__ = "lead_marks"
     __table_args__ = (
         UniqueConstraint("person_id", "posting_id"),
-        CheckConstraint("kind IN ('applied', 'passed')", name="kind"),
+        CheckConstraint(is_one_of("kind", get_args(MarkKind)), name="kind"),
         CheckConstraint("kind = 'passed' OR reason IS NULL", name="reason_only_when_passed"),
     )
 
@@ -522,8 +530,7 @@ class ApplicationUpdate(Base):
     __tablename__ = "application_updates"
     __table_args__ = (
         CheckConstraint(
-            "stage IN ('heard-back', 'recruiter-screen', 'interview', 'final-round', 'offer', "
-            "'rejected', 'withdrew', 'no-response')",
+            is_one_of("stage", get_args(Stage)),
             name="stage",
         ),
     )
@@ -642,7 +649,9 @@ class DroppedPosting(Base):
     """
 
     __tablename__ = "dropped_postings"
-    __table_args__ = (CheckConstraint("kind IN ('word', 'level', 'language')", name="kind"),)
+    __table_args__ = (
+        CheckConstraint(is_one_of("kind", get_args(DropKind.__value__)), name="kind"),
+    )
 
     person_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
@@ -669,7 +678,7 @@ class ModelUsage(Base):
 
     __tablename__ = "model_usage"
     __table_args__ = (
-        CheckConstraint(purpose_is_known("purpose"), name="purpose_is_known"),
+        CheckConstraint(is_one_of("purpose", PURPOSES), name="purpose_is_known"),
         CheckConstraint(
             "calls >= 0 AND input_tokens >= 0 AND cache_read_tokens >= 0 "
             "AND cache_write_tokens >= 0 AND output_tokens >= 0",
@@ -705,7 +714,7 @@ class LeadQuestion(Base):
 
     __tablename__ = "lead_questions"
     __table_args__ = (
-        CheckConstraint(failure_is_known("failure"), name="failure_is_known"),
+        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
         CheckConstraint(
             "num_nonnulls(answer, failure) = 0 "
             "OR (finished_at IS NOT NULL AND num_nonnulls(answer, failure) = 1)",
@@ -746,8 +755,8 @@ class LeadWriting(Base):
 
     __tablename__ = "lead_writings"
     __table_args__ = (
-        CheckConstraint(writing_kind_is_known("kind"), name="kind_is_known"),
-        CheckConstraint(failure_is_known("failure"), name="failure_is_known"),
+        CheckConstraint(is_one_of("kind", WRITING_KINDS), name="kind_is_known"),
+        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
         CheckConstraint(
             "num_nonnulls(document, failure) = 0 "
             "OR (finished_at IS NOT NULL AND num_nonnulls(document, failure) = 1)",
@@ -779,7 +788,7 @@ class InterviewRow(Base):
     __tablename__ = "interviews"
     __table_args__ = (
         CheckConstraint("(run_id IS NULL) = (running_since IS NULL)", name="claim_whole"),
-        CheckConstraint(failure_is_known("failure"), name="failure_is_known"),
+        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
     )
 
     person_id: Mapped[int] = mapped_column(

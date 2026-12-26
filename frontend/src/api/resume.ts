@@ -2,6 +2,7 @@ import { type Check, fieldsOf, isDate, passes, wholeFrom } from './checks.ts'
 import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
+import { LONGEST_ARRIVAL_SECONDS } from './serviceLimits.ts'
 
 type ReadOperation = paths['/resume']['get']
 type UploadOperation = paths['/resume']['put']
@@ -32,16 +33,19 @@ export type TooSlow = 'too slow'
 
 export type ResumeUpload = { resume: Resume } | Refused | Busy | TooSlow
 
-/** How long the service waits for a file (LONGEST_ARRIVAL_SECONDS in the backend's resumes/upload.py). */
-export const LONGEST_ARRIVAL_MS = 69_000
+/** How long the service waits for a file. */
+export const LONGEST_ARRIVAL_MS = LONGEST_ARRIVAL_SECONDS * 1000
 // That is 5 MB on a line of about 600 kilobits a second. Then the service waits up to
 // 15 seconds for a turn to read the text, since it reads one file at a time, and reads
 // it for up to 15 more (TURN_WAIT_SECONDS and wall_seconds in the backend's
 // resumes/text_reading.py). That is 99, and a few are left for the rest of the request.
 const UPLOAD_LIMIT_MS = LONGEST_ARRIVAL_MS + 36_000
 
-// The backend's sentence for the one 503 of its own that an upload can get.
-const READING_BUSY_DETAIL = 'Resume reading is busy; try again in a minute'
+type ReadingBusyBody = UploadOperation['responses'][503]['content']['application/json']
+
+// The backend's sentence for the one 503 of its own that an upload can get. Its type
+// is that sentence, so another wording fails the type check here.
+const READING_BUSY_DETAIL: ReadingBusyBody['detail'] = 'Resume reading is busy; try again in a minute'
 
 /** Reads the signed-in person's resume, null before the first upload. */
 export function fetchResume(
@@ -91,7 +95,7 @@ export function uploadResume(
         case 409:
           return refusalIn(status, body)
         case 503:
-          return fieldsOf<UploadRefusalBody>(body)?.detail === READING_BUSY_DETAIL ? 'busy' : null
+          return fieldsOf<ReadingBusyBody>(body)?.detail === READING_BUSY_DETAIL ? 'busy' : null
         default:
           return null
       }

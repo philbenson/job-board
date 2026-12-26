@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import (
     ColumnElement,
     SQLColumnExpression,
@@ -30,10 +30,10 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.lead_rank import TOP_PAY, WORKPLACE
 from job_board.models import Posting, Score
-from job_board.profile_rules import checked_text
-from job_board.scoring.model import Workplace
+from job_board.published_lengths import text_up_to
 from job_board.searches.place_names import folded
 from job_board.searches.places import FoundPlaces
+from job_board.table_codes import Workplace
 
 LARGEST_OFFSET = 2**63 - 1  # PostgreSQL's own
 MAX_PLACE_LENGTH = 100
@@ -42,8 +42,8 @@ MAX_DAYS = 365
 
 type Sort = Literal["best", "newest", "pay"]
 
-Place = Annotated[str, AfterValidator(checked_text("a place", MAX_PLACE_LENGTH))]
-Company = Annotated[str, AfterValidator(checked_text("a company", MAX_COMPANY_LENGTH))]
+Place = Annotated[str, text_up_to("a place", MAX_PLACE_LENGTH)]
+Company = Annotated[str, text_up_to("a company", MAX_COMPANY_LENGTH)]
 
 
 class LeadFilters(BaseModel):

@@ -23,7 +23,7 @@ from langsmith import Client
 from langsmith.env import get_langchain_env_var_metadata
 from langsmith.utils import get_env_var
 from per_run_database import server_url
-from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview
+from scripted_interviews import SHORTEST, Reply, asking, by_name, good_interview
 from scripted_model import Openings, ScriptedModel, scripted
 from sqlalchemy import create_engine, text
 from with_anthropic import anthropic_chooser, anthropic_interviewer
@@ -306,28 +306,26 @@ def test_without_langsmith_it_prints_the_marks_and_sends_langsmith_nothing(
 def test_the_line_above_the_table_changes_when_the_interviewers_instructions_do(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    goodbyes = [GOODBYE] * len(PEOPLE)
-    run(*ALONE, replies=goodbyes)
+    run(*ALONE, replies=SHORTEST * len(PEOPLE))
     before = capsys.readouterr().out.splitlines()[0]
     monkeypatch.setattr("job_board.evaluation.command.INSTRUCTIONS", "Ask it another way.")
-    run(*ALONE, replies=goodbyes)
+    run(*ALONE, replies=SHORTEST * len(PEOPLE))
     assert capsys.readouterr().out.splitlines()[0] != before
 
 
 def test_a_poor_mark_still_exits_zero_and_a_failed_interview_does_not(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    stops_at_once: list[Reply] = [GOODBYE] * len(PEOPLE)
-    assert run(*ALONE, replies=stops_at_once)[0] == EXIT_FINISHED
+    assert run(*ALONE, replies=SHORTEST * len(PEOPLE))[0] == EXIT_FINISHED
     assert "(0%)" in capsys.readouterr().out
-    unknown_topic_then_nothing = [asking("?"), asking(""), *[GOODBYE] * 2]
+    unknown_topic_then_nothing = [asking("?"), asking(""), *SHORTEST * 2]
     assert run(*ALONE, replies=unknown_topic_then_nothing)[0] == EXIT_STOPPED
     assert "failed: " in capsys.readouterr().out
 
 
 def test_the_run_leaves_no_database_behind() -> None:
     before = run_databases()
-    assert run(*ALONE, replies=[GOODBYE] * len(PEOPLE))[0] == EXIT_FINISHED
+    assert run(*ALONE, replies=SHORTEST * len(PEOPLE))[0] == EXIT_FINISHED
     assert set(run_databases()) <= set(before)
 
 
@@ -378,10 +376,11 @@ def test_the_marks_got_so_far_are_printed_when_the_owner_stops_the_run(
     before = run_databases()
 
     async def then_stop(question: str, answers: Sequence[Answer]) -> str | None:
-        signal.raise_signal(signal.SIGINT)  # what Ctrl-C sends
+        if question == "titles":
+            signal.raise_signal(signal.SIGINT)  # what Ctrl-C sends
         return await by_name(question, answers)
 
-    replies = [GOODBYE, asking("titles"), *[GOODBYE] * 2]
+    replies = [*SHORTEST, asking("titles"), *SHORTEST]
     with pytest.raises(KeyboardInterrupt):
         run(*arguments, replies=replies, choose=then_stop)
     assert named_rows(capsys) == [SLUGS[0], "overall"]
@@ -632,6 +631,6 @@ def test_a_person_held_twice_whose_interview_broke_is_not_paid_for_again(
     monkeypatch: pytest.MonkeyPatch, langsmith: CannedLangSmith
 ) -> None:
     twice_over(monkeypatch, langsmith)
-    code, model = run(replies=[RuntimeError(), GOODBYE, GOODBYE, GOODBYE])
+    code, model = run(replies=[RuntimeError(), *SHORTEST * 3])
     assert code == EXIT_STOPPED
-    assert model.script == [GOODBYE]
+    assert model.script == SHORTEST

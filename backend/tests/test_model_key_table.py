@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from job_board.providers.provider import ProviderCode
+from job_board.table_codes import ProviderCode
 
 
 @pytest.fixture

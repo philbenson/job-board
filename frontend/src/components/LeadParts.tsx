@@ -1,15 +1,12 @@
 import { useId } from 'react'
 import { type Lead, WORKPLACE_NAMES } from '../api/leads.ts'
+import { HIGHEST_RANK } from '../api/serviceLimits.ts'
 import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { grouped } from './profileText.ts'
 import { scoreFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
-
-// The top of the backend's scale for a rank. The page says "Overall" and never
-// "Rank", since a rank in an ordered list reads as a place in it.
-const HIGHEST_RANK = 100
 
 /** A lead's title, linked to its posting where its address is one a browser may open. */
 export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
@@ -54,6 +51,7 @@ export function LeadRating({ lead }: { lead: Lead }) {
       <Facts
         facts={[
           ...scoreFacts(lead.score, lead.fit),
+          // Never "Rank", since a rank in an ordered list reads as a place in it.
           `Overall ${lead.rank} out of ${HIGHEST_RANK}`,
         ]}
       />

@@ -22,14 +22,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from langgraph.types import Command
-from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.interview.answer_text import checked_answer
+from job_board.interview.answer_text import MAX_ANSWER_LENGTH, checked_answer
 from job_board.interview.answers import (
     Found,
     Interview,
@@ -49,6 +49,7 @@ from job_board.on_request.runs import ChatModelFactory
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.profiles import profile_of
 from job_board.providers.named import ANY_NAME
+from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.resumes.text_routes import TextRefused
 from job_board.settings import Settings
 
@@ -77,7 +78,7 @@ class AnswerToSend(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: Annotated[str, AfterValidator(checked_answer)]
+    text: Annotated[str, Published(checked_answer, LONGEST_TAKEN, MAX_ANSWER_LENGTH)]
     step: str
 
     @model_validator(mode="before")

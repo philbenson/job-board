@@ -8,6 +8,7 @@ import {
   type Resume,
 } from '../api/resume.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { MAX_RESUME_BYTES } from '../api/serviceLimits.ts'
 import { Confirm } from './Confirm.tsx'
 import { focusHere } from './focusHere.ts'
 import { PAGE_PARTS } from './pageParts.ts'
@@ -16,10 +17,6 @@ import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 import { showKeepingFocus } from './showKeepingFocus.ts'
 import { timeOf } from './timeOf.ts'
 
-// The backend's cap, MAX_RESUME_BYTES in resumes/upload.py, which refuses past it.
-// Checking here first lets the person hear it at once, before 5 MB goes up a slow
-// line for nothing.
-const MAX_RESUME_BYTES = 5 * 1024 * 1024
 // How every PDF file starts, which the backend checks too.
 const PDF_SIGNATURE = '%PDF-'
 
@@ -167,7 +164,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     }
     // Read from the file itself, not its name or the type the browser guessed.
     if (chosen.size > MAX_RESUME_BYTES) {
-      say('A resume can be at most 5 MB')
+      // Said at once, before the file goes up a slow line for nothing.
+      say(`A resume can be at most ${MAX_RESUME_BYTES / MEGABYTE} MB`)
       return
     }
     const file = chosen

@@ -14,7 +14,6 @@ the scorer's to judge, with the whole posting in front of it.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Literal
 
 from job_board.profiles import Profile
 from job_board.searches.role_names import role_of
@@ -25,6 +24,7 @@ from job_board.searches.title_spelling import (
     SMALL_WORDS,
     one_spelling,
 )
+from job_board.table_codes import DropKind
 from job_board.title_filters.languages import (
     known_by_what_it_is_written_in,
     known_from,
@@ -34,10 +34,6 @@ from job_board.title_filters.languages import (
 from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
 from job_board.title_filters.wanted_titles import wanted_titles
 from job_board.titles import contains, role_part, words
-
-# What dropped a posting: a word on the person's own list, a level below the
-# one they want, or a programming language they do not have.
-type DropKind = Literal["word", "level", "language"]
 
 
 @dataclass(frozen=True)

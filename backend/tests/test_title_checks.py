@@ -9,7 +9,8 @@ import pytest
 from job_board.profiles import Profile
 from job_board.scoring.selection import drops_among
 from job_board.searches.search import search_for
-from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
+from job_board.table_codes import DropKind
+from job_board.title_filters.checks import Drop, PostingHead, Seeker
 
 KINDS: dict[str, DropKind] = {kind: kind for kind in get_args(DropKind.__value__)}
 INVENTED_TITLES = Path(__file__).with_name("invented_titles.txt")

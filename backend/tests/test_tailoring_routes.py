@@ -21,7 +21,6 @@ from sqlalchemy import text
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
-from job_board.marks.routes import NO_SUCH_LEAD
 from job_board.model_runs import ModelRuns
 from job_board.on_request.failures import INTERVIEW_FAILURES
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
@@ -35,6 +34,7 @@ from job_board.tailoring.routes import (
     REFUSALS,
     tailoring_model_factory,
 )
+from job_board.told_apart import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
     "resume": None,
@@ -377,7 +377,7 @@ def test_the_description_declares_each_route_and_answer() -> None:
         "get": {"200", "401", "404", "422"},
         "delete": {"204", "401", "409", "422"},
     }
-    assert set(text_path["put"]["responses"]) == {"200", "401", "409", "422"}
+    assert set(text_path["put"]["responses"]) == {"200", "401", "404", "409", "422"}
     for route in (path["post"], text_path["put"]):
         assert "deleted" in route["responses"]["409"]["description"]
     found = schemas["ResumeOfJob"]

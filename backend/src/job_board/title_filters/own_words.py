@@ -9,8 +9,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import FilterWordsRow
-from job_board.profile_rules import checked_text, distinct_and_capped, sent_limit
+from job_board.profile_rules import sent_limit
 from job_board.profile_sections import MAX_TITLE_LENGTH, Section
+from job_board.published_lengths import list_up_to, text_up_to
 from job_board.titles import words
 
 MAX_FILTER_WORDS = 50  # a short list; each one past a few dozen drops little the rest do not
@@ -27,7 +28,7 @@ def _readable(entry: str) -> str:
 FilterWord = Annotated[
     str,
     # As long as a title, since an entry may be one whole.
-    AfterValidator(checked_text("a word", MAX_TITLE_LENGTH)),
+    text_up_to("a word", MAX_TITLE_LENGTH),
     AfterValidator(_readable),
 ]
 
@@ -46,7 +47,7 @@ class FilterWords(Section):
             ),
         ),
         # Two entries read as the same words would drop the same titles.
-        AfterValidator(distinct_and_capped("words", MAX_FILTER_WORDS, words)),
+        list_up_to("words", MAX_FILTER_WORDS, words),
     ]
 
 

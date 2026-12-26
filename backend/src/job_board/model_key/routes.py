@@ -38,13 +38,13 @@ from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
 from job_board.model_key.failure import KeyFailure
 from job_board.model_key.saved_key import of_a_provider_known_here
-from job_board.model_key.scoring_stop import ScoringStop
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.providers.named import provider_named
-from job_board.providers.provider import Provider, ProviderCode
+from job_board.providers.provider import Provider
 from job_board.settings import Settings
+from job_board.table_codes import ProviderCode, ScoringStop
 from job_board.waits import in_words
 
 RefusalReason = Literal[

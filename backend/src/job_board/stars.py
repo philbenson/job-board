@@ -23,9 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.duplicates import rating_read, stars_of_job
-from job_board.marks.routes import NO_SUCH_LEAD, PostingId
+from job_board.marks.routes import PostingId
 from job_board.models import LeadStar, Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.told_apart import NO_SUCH_LEAD, LeadNotThere
 
 router = APIRouter()
 
@@ -33,7 +34,7 @@ router = APIRouter()
 @router.put(
     "/stars/{posting_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={**SIGN_IN_REQUIRED, 404: {"model": Refused, "description": "No such lead"}},
+    responses={**SIGN_IN_REQUIRED, 404: {"model": LeadNotThere, "description": "No such lead"}},
 )
 async def star(
     posting_id: PostingId,

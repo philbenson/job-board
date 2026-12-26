@@ -22,11 +22,11 @@ from job_board.briefs.routes import REFUSALS as BRIEF_REFUSALS
 from job_board.briefs.routes import brief_model_factory
 from job_board.interview.routes import interview_model_factory
 from job_board.late_writes import NOT_SAVED
-from job_board.marks.routes import NO_SUCH_LEAD, NO_SUCH_MARK
 from job_board.model_key.check import get_key_checker
 from job_board.questions.routes import NO_WORKING_KEY, question_model_factory
 from job_board.tailoring.routes import REFUSALS as RESUME_REFUSALS
 from job_board.tailoring.routes import tailoring_model_factory
+from job_board.told_apart import NO_SUCH_LEAD, NO_SUCH_MARK
 
 WEIGHTS = {"fit": 40, "newness": 30, "pay": 20, "place": 10}
 AN_UPDATE = {"happened_on": "2026-10-01", "stage": "heard-back", "note": None}

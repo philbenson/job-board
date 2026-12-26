@@ -1,26 +1,100 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MAX_WEIGHT } from '../api/maxWeight.ts'
-import { MAX_PAY_USD, MAX_YEARS } from './profileLimits.ts'
-
-type Schema = { properties: Record<string, { maximum?: number }> }
-type Description = { components: { schemas: Record<string, Schema> } }
+import * as service from '../api/serviceLimits.ts'
+import * as profile from './profileLimits.ts'
 
 // Read as the test runs, never imported: the container image type-checks this
 // folder without the backend's beside it.
 const path = `${import.meta.dirname}/../../../backend/openapi.json`
-const { schemas } = (JSON.parse(readFileSync(path, 'utf8')) as Description).components
+const description: unknown = JSON.parse(readFileSync(path, 'utf8'))
 
-describe("the page's copies of the backend's number limits", () => {
-  it.each([
-    ['Pay', 'floor_usd', MAX_PAY_USD],
-    ['Pay', 'ask_usd', MAX_PAY_USD],
-    ['Skill', 'years', MAX_YEARS],
-    ['LeadWeights', 'fit', MAX_WEIGHT],
-    ['LeadWeights', 'newness', MAX_WEIGHT],
-    ['LeadWeights', 'pay', MAX_WEIGHT],
-    ['LeadWeights', 'place', MAX_WEIGHT],
-  ])('hold %s.%s to the largest number the API takes', (schema, field, copy) => {
-    expect(schemas[schema]?.properties[field]?.maximum).toBe(copy)
+// How the description names each: `maximum` of a number, and the service's own two of
+// a text and a list, which it counts once the text is trimmed and the repeats are
+// gone. A list's `maxItems` is another number, the most that may be sent.
+const LONGEST = 'x-longest-taken'
+const MOST = 'x-most-taken'
+
+const UPLOAD = ['paths', '/resume', 'put', 'requestBody']
+const FILE = [...UPLOAD, 'content', 'application/pdf', 'schema']
+
+/** Where a field of a body is described: `items` after it for each of a list. */
+const at = (schema: string, field: string, ...rest: string[]) => [
+  'components',
+  'schemas',
+  schema,
+  'properties',
+  field,
+  ...rest,
+]
+
+/** Each copy in the page, and every place where the description gives the number. */
+const PLACES: Record<keyof typeof service | keyof typeof profile, string[][]> = {
+  MAX_SEARCH_LENGTH: [at('LeadSearch', 'place', LONGEST), at('LeadSearch', 'company', LONGEST)],
+  MAX_REASON_LENGTH: [at('Passed', 'reason', LONGEST)],
+  MAX_NOTE_LENGTH: [at('UpdateToWrite', 'note', LONGEST)],
+  MAX_ANSWER_LENGTH: [at('AnswerToSend', 'text', LONGEST)],
+  MAX_QUESTION_LENGTH: [at('QuestionToAsk', 'question', LONGEST)],
+  MAX_RESUME_TEXT_LENGTH: [at('CheckedText', 'text', LONGEST), at('TheirText', 'text', LONGEST)],
+  LONGEST_ADDRESS: [at('LinkToAdd', 'address', 'maxLength')],
+  MAX_FILTER_WORDS: [at('FilterWords', 'words', MOST)],
+  MAX_DROPPED: [['paths', '/filters/dropped', 'get', 'x-most-listed']],
+  MAX_RESUME_BYTES: [[...FILE, 'maxLength']],
+  MAX_RESUME_PAGES: [[...UPLOAD, 'x-most-pages-read']],
+  LONGEST_ARRIVAL_SECONDS: [[...UPLOAD, 'x-longest-arrival-seconds']],
+  MAX_WEIGHT: ['fit', 'newness', 'pay', 'place'].map((part) => at('LeadWeights', part, 'maximum')),
+  LOWEST_SCORE: [at('Lead', 'score', 'minimum')],
+  HIGHEST_SCORE: [at('Lead', 'score', 'maximum')],
+  HIGHEST_FIT: [at('Lead', 'fit', 'maximum')],
+  HIGHEST_RANK: [at('Lead', 'rank', 'maximum')],
+
+  MAX_TARGET_TITLES: [at('TargetTitles', 'titles', MOST)],
+  MAX_TITLE_LENGTH: [
+    at('TargetTitles', 'titles', 'items', LONGEST),
+    at('TitleRange', 'nearby_titles', 'items', LONGEST),
+    at('Application', 'title', LONGEST),
+    at('FilterWords', 'words', 'items', LONGEST),
+  ],
+  MAX_NEARBY_TITLES: [at('TitleRange', 'nearby_titles', MOST)],
+  MAX_OFFICES: [at('Places', 'offices', MOST)],
+  MAX_CITY_LENGTH: [at('Office', 'city', LONGEST)],
+  DAYS_ON_SITE: [at('Office', 'days_a_week', 'maximum')],
+  MAX_RELOCATE_FOR: [at('Places', 'relocate_for', MOST)],
+  MAX_COMPANY_LENGTH: [
+    at('Places', 'relocate_for', 'items', LONGEST),
+    at('Companies', 'watch', 'items', LONGEST),
+    at('Application', 'company', LONGEST),
+  ],
+  MAX_PAY_USD: [at('Pay', 'floor_usd', 'maximum'), at('Pay', 'ask_usd', 'maximum')],
+  MAX_SKILLS: [at('Skills', 'skills', MOST)],
+  MAX_SKILL_LENGTH: [at('Skill', 'name', LONGEST)],
+  MAX_YEARS: [at('Skill', 'years', 'maximum')],
+  MAX_GAPS: [at('Gaps', 'apply_with', MOST), at('Gaps', 'trade_offs', MOST)],
+  MAX_GAP_LENGTH: [
+    at('Gaps', 'apply_with', 'items', LONGEST),
+    at('Gaps', 'trade_offs', 'items', LONGEST),
+  ],
+  MAX_INDUSTRIES: [at('DealBreakers', 'industries', MOST)],
+  MAX_INDUSTRY_LENGTH: [at('DealBreakers', 'industries', 'items', LONGEST)],
+  MAX_WATCHED: [at('Companies', 'watch', MOST)],
+  MAX_APPLIED: [at('Companies', 'applied', MOST)],
+  MAX_RULES: [at('OwnRules', 'rules', MOST)],
+  MAX_RULE_LENGTH: [at('OwnRules', 'rules', 'items', LONGEST)],
+}
+
+/** What the description holds there. A field that may be null is described in the first of two. */
+function found(place: string[]): unknown {
+  return place.reduce<unknown>((here, name) => {
+    const { anyOf, ...own } = here as Record<string, unknown> & { anyOf?: unknown[] }
+    return { ...(anyOf?.[0] as object | undefined), ...own }[name]
+  }, description)
+}
+
+describe("the page's copies of the service's limits", () => {
+  it.each(
+    Object.entries({ ...service, ...profile }).flatMap(([name, copy]) =>
+      PLACES[name as keyof typeof PLACES].map((place) => [name, place.join(' '), copy, place] as const),
+    ),
+  )('hold %s to the number at %s', (_name, _path, copy, place) => {
+    expect(found(place)).toBe(copy)
   })
 })

@@ -14,6 +14,7 @@ import {
   removeLink,
 } from '../api/links.ts'
 import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
+import { LONGEST_ADDRESS } from '../api/serviceLimits.ts'
 import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
@@ -41,10 +42,8 @@ const REMOVE_UNSURE =
   'Could not tell whether the job was removed. Try again: it is safe to press twice.'
 const NOTHING_PASTED = 'Paste the job’s address first.'
 
-// The service's own limit and sentence: LONGEST_ADDRESS in its links/addresses.py
-// and `too-long` in its links/routes.py. A paste of far more, such as a whole
-// page, is turned away before either is reached, so the page says it.
-const LONGEST_ADDRESS = 2048
+// The service's own sentence, `too-long` in its links/routes.py. A paste of far more,
+// such as a whole page, is turned away before that is reached, so the page says it.
 const TOO_LONG =
   `That address is too long. Paste only the job's own address, up to ${LONGEST_ADDRESS} characters.`
 

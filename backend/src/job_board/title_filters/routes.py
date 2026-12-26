@@ -28,17 +28,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profiles import read_profile
 from job_board.scoring.selection import drops_among, left_to_rate, within_search
-from job_board.title_filters.checks import Drop, DropKind, PostingHead, Seeker
+from job_board.table_codes import DropKind
+from job_board.title_filters.checks import Drop, PostingHead, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
+from job_board.told_apart import CHECKING_BUSY, TitleCheckBusy
 
 MAX_PREVIEWED = 50  # of each kind of change: enough to see what a word does
 MAX_DROPPED = 100  # as many as a page of leads
-
-CHECKING_BUSY = "A check is already running; try again in a moment"
 
 
 class FilteredPosting(BaseModel):
@@ -155,7 +155,7 @@ async def _first(session: AsyncSession, person_id: int, drops: dict[int, Drop]) 
     responses={
         **SIGN_IN_REQUIRED,
         503: {
-            "model": Refused,
+            "model": TitleCheckBusy,
             "description": "The person has a check running, or too many people do",
         },
     },
@@ -212,7 +212,12 @@ def dropped_statement(person_id: int) -> Select[*tuple[Any, ...]]:
     )
 
 
-@router.get("/filters/dropped", responses=SIGN_IN_REQUIRED)
+@router.get(
+    "/filters/dropped",
+    responses=SIGN_IN_REQUIRED,
+    # The page says it: only the newest are listed when there are more.
+    openapi_extra={"x-most-listed": MAX_DROPPED},
+)
 async def read_dropped_postings(person: SignedIn, session: Database) -> FilteredPostings:
     """The open postings the last scoring run dropped for the person, newest drop first."""
     found = (await session.execute(dropped_statement(person.id))).all()

@@ -16,12 +16,12 @@ the same. Nothing here logs a resume, and a refusal quotes nothing of it.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import AfterValidator, Field
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.late_writes import DATA_DELETED
-from job_board.marks.routes import NO_SUCH_LEAD, PostingId
+from job_board.marks.routes import PostingId
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.on_request.checked_resume import NoCheckedResume
@@ -30,8 +30,7 @@ from job_board.on_request.runs import ChatModelFactory, RunServices
 from job_board.on_request.services import services_with
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
-from job_board.resumes.text_routes import TextRefused
-from job_board.resumes.text_rules import checked_resume_text
+from job_board.resumes.text_routes import TextOfAResume, TextRefused
 from job_board.tailoring.asking import (
     AsShown,
     ChangedSince,
@@ -42,6 +41,7 @@ from job_board.tailoring.asking import (
 from job_board.tailoring.editing import NextUnderWay, NotAsShown, save_edit, throw_resume_away
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.runs import write_resume
+from job_board.told_apart import NO_SUCH_LEAD
 
 NO_CHECKED_RESUME = (
     "A tailored resume is written from your own: save one and check the text read from it first"
@@ -76,7 +76,7 @@ router = APIRouter()
 class TheirText(AsShown):
     """What a person makes of the resume named, or null to go back to what was written."""
 
-    text: Annotated[str, AfterValidator(checked_resume_text)] | None = Field(
+    text: TextOfAResume | None = Field(
         description="The whole of it, under the rules that a resume's text keeps."
     )
 
@@ -150,6 +150,7 @@ async def read_tailored_resume(
     "/leads/{posting_id}/resume/text",
     responses={
         **SIGN_IN_REQUIRED,
+        **NOT_A_LEAD,
         409: {
             "model": Refused,
             "description": f"{DATA_DELETED}, or the one named does not stand as it was named, or "

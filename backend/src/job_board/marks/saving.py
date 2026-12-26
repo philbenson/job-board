@@ -11,7 +11,6 @@ listed and taken back on its own, and the job returns once both are gone.
 """
 
 from datetime import UTC, datetime
-from typing import Literal
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,8 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.duplicates import mark_to_answer_with, marks_of_job
 from job_board.leads import lead_now
 from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
-
-MarkKind = Literal["applied", "passed"]
+from job_board.table_codes import MarkKind
 
 
 class MarkedOtherwise(Exception):

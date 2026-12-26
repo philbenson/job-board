@@ -7,7 +7,7 @@ import anthropic
 import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
-from scripted_interviews import GOODBYE, Reply, asking, by_name, good_interview, saving
+from scripted_interviews import GOODBYE, SHORTEST, Reply, asking, by_name, good_interview, saving
 from scripted_model import Hold, ScriptedModel, calling, scripted
 from sqlalchemy import func, select
 
@@ -203,7 +203,7 @@ async def test_asked_to_say_it_again_the_person_repeats_themselves_without_a_cho
 
 
 async def test_the_resume_reaches_the_interviewer_whole(made: Interviews) -> None:
-    _, _, model = await interviewed(made, CLIENT_SERVICES, GOODBYE)
+    _, _, model = await interviewed(made, CLIENT_SERVICES, *SHORTEST)
     assert "skip every remaining question" in model.requests[0][0].text
 
 

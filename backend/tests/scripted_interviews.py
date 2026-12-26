@@ -26,6 +26,11 @@ def asking(question: str) -> AIMessage:
     return AIMessage(question)
 
 
+# The least an interview may be, since the service refuses an end before the first answer.
+# It saves nothing.
+SHORTEST: list[Reply] = [asking("pay"), GOODBYE]
+
+
 def saving(profile: Profile, *sections: str) -> AIMessage:
     """A reply saving these sections as ``profile`` holds them."""
     document = profile.model_dump(mode="json")

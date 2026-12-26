@@ -25,8 +25,13 @@ export type AddRefusedBody = LinksRoute['post']['responses'][422]['content']['ap
 
 // The answers to an add that carry a sentence for the person.
 const REFUSAL_STATUSES = new Set([409, 422, 429])
+
+type NoSuchLinkBody =
+  paths['/links/{link_id}']['delete']['responses'][404]['content']['application/json']
+
 // What the backend says of a link that is not there, and not of a route that is not.
-const NO_SUCH_LINK = 'no such link'
+// Its type is the backend's own sentence, so another wording fails the type check here.
+const NO_SUCH_LINK: NoSuchLinkBody['detail'] = 'no such link'
 
 // Each keyed by the body's own names, so one the backend adds or renames fails
 // the type check here until it is listed.
@@ -118,7 +123,7 @@ export function removeLink(
     signal,
     read: (status, body) => {
       const gone =
-        status === 404 && fieldsOf<{ detail: string }>(body)?.detail === NO_SUCH_LINK
+        status === 404 && fieldsOf<NoSuchLinkBody>(body)?.detail === NO_SUCH_LINK
       return status === 204 || gone ? 'removed' : null
     },
   })

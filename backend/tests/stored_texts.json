@@ -1,0 +1,68 @@
+[
+  {
+    "with": "line breaks of every kind",
+    "sent": "one\r\ntwo\rthree\nfour\n\rfive",
+    "kept": "one\ntwo\nthree\nfour\n\nfive",
+    "kept_of_a_resume": "one\ntwo\nthree\nfour\n\nfive"
+  },
+  {
+    "with": "space around it",
+    "sent": " \n\tone two\n \u00a0\u2003",
+    "kept": "one two",
+    "kept_of_a_resume": "one two"
+  },
+  {
+    "with": "invisible characters around it",
+    "sent": "\ufeff\u200bone\u200d\u00ad",
+    "kept": "one",
+    "kept_of_a_resume": "one"
+  },
+  {
+    "with": "space and invisible characters inside",
+    "sent": "one\u00a0\u200b  two\tthree",
+    "kept": "one\u00a0\u200b  two\tthree",
+    "kept_of_a_resume": "one\u00a0\u200b  two\tthree"
+  },
+  {
+    "with": "letters in parts",
+    "sent": "cafe\u0301 A\u030angstro\u0308m",
+    "kept": "caf\u00e9 \u00c5ngstr\u00f6m",
+    "kept_of_a_resume": "caf\u00e9 \u00c5ngstr\u00f6m"
+  },
+  {
+    "with": "a flag spelled in tags at the end",
+    "sent": "from \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\n",
+    "kept": "from \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+    "kept_of_a_resume": "from \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f"
+  },
+  {
+    "with": "spaces at the ends of lines",
+    "sent": "Skills \t\nGo,  Rust\u00a0\n  since 2019 \u200b\nSQL",
+    "kept": "Skills \t\nGo,  Rust\u00a0\n  since 2019 \u200b\nSQL",
+    "kept_of_a_resume": "Skills\nGo,  Rust\u00a0\n  since 2019 \u200b\nSQL"
+  },
+  {
+    "with": "blank lines",
+    "sent": "one\n\ntwo\n \n\t\n\nthree\r\n\r\n\r\nfour",
+    "kept": "one\n\ntwo\n \n\t\n\nthree\n\n\nfour",
+    "kept_of_a_resume": "one\n\ntwo\n\nthree\n\nfour"
+  },
+  {
+    "with": "a line of an invisible character among blank ones",
+    "sent": "one\n\n\u200b\n\ntwo",
+    "kept": "one\n\n\u200b\n\ntwo",
+    "kept_of_a_resume": "one\n\n\u200b\n\ntwo"
+  },
+  {
+    "with": "only white space",
+    "sent": " \r\n\t\u3000",
+    "kept": "",
+    "kept_of_a_resume": ""
+  },
+  {
+    "with": "only characters drawn as nothing",
+    "sent": "\u200b\u3164\u2800\ufeff",
+    "kept": "",
+    "kept_of_a_resume": ""
+  }
+]

@@ -44,9 +44,8 @@ from langchain_core.runnables import Runnable
 from pydantic import BaseModel
 
 from job_board.model_key.failure import KeyFailure
+from job_board.table_codes import ProviderCode
 
-# As the seal binds it and the table and the routes name it, so a code never changes.
-ProviderCode = Literal["anthropic", "openai", "google"]
 # How a reply ended: before it was whole, by the model declining to go on, or neither.
 # The first is at the token limit, or in a tool call that cannot be read.
 Ending = Literal["whole", "cut-off", "declined"]

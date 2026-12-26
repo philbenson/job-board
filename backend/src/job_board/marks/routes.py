@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
@@ -23,21 +23,19 @@ from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
     MarkedSince,
-    MarkKind,
     WouldLoseUpdates,
     mark_lead,
     take_back,
 )
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.profile_rules import checked_text
+from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.published_lengths import text_up_to
+from job_board.table_codes import MarkKind
+from job_board.told_apart import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
 
 MAX_MARKS = 100  # a page, as of the leads
 LARGEST_ID = 2**63 - 1
 MAX_REASON_LENGTH = 200  # a sentence, which is what the interviewer reads
-
-NO_SUCH_LEAD = "no such lead"
-NO_SUCH_MARK = "no such mark"
 
 OTHER_MARK: dict[MarkKind, str] = {
     "applied": "You already marked this job as applied. Undo that first to pass on it.",
@@ -51,7 +49,7 @@ NEWER_MARK: dict[MarkKind, str] = {
 }
 
 PostingId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
-Reason = Annotated[str, AfterValidator(checked_text("a reason", MAX_REASON_LENGTH))]
+Reason = Annotated[str, text_up_to("a reason", MAX_REASON_LENGTH)]
 
 router = APIRouter()
 
@@ -111,7 +109,7 @@ async def read_marks(
     response_model=Mark,  # a refusal is returned as its own response
     responses={
         **SIGN_IN_REQUIRED,
-        404: {"model": Refused, "description": "No such lead"},
+        404: {"model": LeadNotThere, "description": "No such lead"},
         409: {"model": MarkRefused, "description": "The job is marked as the other kind"},
     },
 )
@@ -138,7 +136,7 @@ async def mark(
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         **SIGN_IN_REQUIRED,
-        404: {"model": Refused, "description": "No such mark"},
+        404: {"model": MarkNotThere, "description": "No such mark"},
         409: {
             "model": UndoRefused | MarkRefused,
             "description": "More updates would go with the mark than the person was told of, or "

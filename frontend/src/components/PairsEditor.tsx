@@ -151,6 +151,7 @@ export function PairsEditor<Item>({
                   aria-label={`Remove ${nameOf(item)}`}
                   aria-disabled={held}
                   ref={removeButton(key)}
+                  onKeyDown={ignoreHeldEnter}
                   onClick={() => {
                     remove(item)
                   }}

@@ -8,6 +8,11 @@ reading the model's schema as a tool's.
 Every section but the target titles is read back through these same rules, but for the
 one on blank texts, so tightening another rule or a limit needs the stored documents
 migrated first. Stored titles are read as they are.
+
+Raising a limit or adding a choice has the same trouble the other way round: a version
+without the change cannot read a profile saved with it. So either it ships in two steps,
+first a version that reads the new values and then one that lets them be saved, or the
+service is never put back to a version before it.
 """
 
 from typing import Annotated, Literal, get_args
@@ -17,11 +22,11 @@ from pydantic_core import PydanticCustomError
 
 from job_board.profile_rules import (
     checked_text,
-    distinct_and_capped,
     fold,
     may_be_stored_alone,
     sent_limit,
 )
+from job_board.published_lengths import LONGEST_TAKEN, Published, list_up_to
 
 # The validation context of a stored document, which tells the check of a text that nobody
 # is there to mend it: one it refused would make the whole profile unreadable.
@@ -37,7 +42,7 @@ TARGET_TITLES = (
 )
 
 
-def _text(noun: str, max_length: int) -> AfterValidator:
+def _text(noun: str, max_length: int) -> Published:
     """The check of one kind of text, ``checked_text``'s, as it was sent or as it is stored."""
     sent = checked_text(noun, max_length)
     stored = checked_text(noun, max_length, may_be_stored_alone)
@@ -45,7 +50,7 @@ def _text(noun: str, max_length: int) -> AfterValidator:
     def check(text: str, info: ValidationInfo) -> str:
         return (stored if info.context is STORED else sent)(text)
 
-    return AfterValidator(check)
+    return Published(check, LONGEST_TAKEN, max_length)
 
 
 TargetTitle = Annotated[str, _text("a target title", MAX_TITLE_LENGTH)]
@@ -59,7 +64,7 @@ class TargetTitles(BaseModel):
     titles: Annotated[
         list[TargetTitle],
         Field(max_length=MAX_SENT_TITLES, description=TARGET_TITLES),
-        AfterValidator(distinct_and_capped("target titles", MAX_TARGET_TITLES, fold)),
+        list_up_to("target titles", MAX_TARGET_TITLES, fold),
     ]
 
 
@@ -88,7 +93,7 @@ class TitleRange(Section):
                 f" {MAX_TITLE_LENGTH} characters; at most {MAX_NEARBY_TITLES}."
             ),
         ),
-        AfterValidator(distinct_and_capped("nearby titles", MAX_NEARBY_TITLES, fold)),
+        list_up_to("nearby titles", MAX_NEARBY_TITLES, fold),
     ]
     lower_level_ok: bool = Field(
         description="Whether a role one level below the target titles is fine."
@@ -161,9 +166,7 @@ class Places(Section):
                 f" at most {MAX_OFFICES}, one per city."
             ),
         ),
-        AfterValidator(
-            distinct_and_capped("offices", MAX_OFFICES, lambda office: fold(office.city))
-        ),
+        list_up_to("offices", MAX_OFFICES, lambda office: fold(office.city)),
     ]
     states: Annotated[
         list[State],
@@ -174,7 +177,7 @@ class Places(Section):
                 " any case is taken and stored in upper case."
             ),
         ),
-        AfterValidator(distinct_and_capped("states", len(US_STATES), fold)),
+        list_up_to("states", len(US_STATES), fold),
     ]
     will_relocate: bool = Field(description="Whether they would move for a role.")
     relocate_for: Annotated[
@@ -187,7 +190,7 @@ class Places(Section):
                 " they would move anyway."
             ),
         ),
-        AfterValidator(distinct_and_capped("companies", MAX_RELOCATE_FOR, fold)),
+        list_up_to("companies", MAX_RELOCATE_FOR, fold),
     ]
 
     @field_validator("relocate_for")
@@ -260,7 +263,7 @@ class Skills(Section):
             max_length=sent_limit(MAX_SKILLS),
             description=f"Their skills, each named once; at most {MAX_SKILLS}.",
         ),
-        AfterValidator(distinct_and_capped("skills", MAX_SKILLS, lambda skill: fold(skill.name))),
+        list_up_to("skills", MAX_SKILLS, lambda skill: fold(skill.name)),
     ]
 
 
@@ -283,7 +286,7 @@ class Gaps(Section):
                 f" {MAX_GAP_LENGTH} characters; at most {MAX_GAPS}."
             ),
         ),
-        AfterValidator(distinct_and_capped("gaps", MAX_GAPS, fold)),
+        list_up_to("gaps", MAX_GAPS, fold),
     ]
     trade_offs: Annotated[
         list[TradeOff],
@@ -294,7 +297,7 @@ class Gaps(Section):
                 f" {MAX_GAP_LENGTH} characters; at most {MAX_GAPS}."
             ),
         ),
-        AfterValidator(distinct_and_capped("trade-offs", MAX_GAPS, fold)),
+        list_up_to("trade-offs", MAX_GAPS, fold),
     ]
 
 
@@ -321,7 +324,7 @@ class DealBreakers(Section):
                 f" {MAX_INDUSTRY_LENGTH} characters; at most {MAX_INDUSTRIES}."
             ),
         ),
-        AfterValidator(distinct_and_capped("industries", MAX_INDUSTRIES, fold)),
+        list_up_to("industries", MAX_INDUSTRIES, fold),
     ]
     company_sizes: Annotated[
         list[CompanySize],
@@ -329,7 +332,7 @@ class DealBreakers(Section):
             max_length=sent_limit(len(COMPANY_SIZES)),
             description="Company sizes, by number of employees, they will not work at.",
         ),
-        AfterValidator(distinct_and_capped("company sizes", len(COMPANY_SIZES), fold)),
+        list_up_to("company sizes", len(COMPANY_SIZES), fold),
     ]
     no_agencies: bool = Field(
         description="Whether a posting from a recruiting agency, not the employer, rules it out."
@@ -369,7 +372,7 @@ class Companies(Section):
                 f" characters; at most {MAX_WATCHED}."
             ),
         ),
-        AfterValidator(distinct_and_capped("companies", MAX_WATCHED, fold)),
+        list_up_to("companies", MAX_WATCHED, fold),
     ]
     applied: Annotated[
         list[Application],
@@ -380,7 +383,7 @@ class Companies(Section):
                 f" at most {MAX_APPLIED}, the same company with another title being another job."
             ),
         ),
-        AfterValidator(distinct_and_capped("jobs applied to", MAX_APPLIED, _same_job)),
+        list_up_to("jobs applied to", MAX_APPLIED, _same_job),
     ]
 
 
@@ -402,5 +405,5 @@ class OwnRules(Section):
                 f" {MAX_RULE_LENGTH} characters; at most {MAX_RULES}."
             ),
         ),
-        AfterValidator(distinct_and_capped("rules", MAX_RULES, fold)),
+        list_up_to("rules", MAX_RULES, fold),
     ]
