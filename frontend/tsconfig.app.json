@@ -27,6 +27,7 @@
   "exclude": [
     "src/components/numberLimits.test.ts",
     "src/components/profileText.test.ts",
+    "src/components/storedText.test.ts",
     "src/licenses.test.ts"
   ]
 }

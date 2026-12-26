@@ -1488,6 +1488,7 @@ describe('InterviewPanel', () => {
       now: InterviewBody | null,
       onTurnEnded = vi.fn(),
       deleted: InterviewBody | null = null,
+      typed = said,
     ) {
       const user = userEvent.setup()
       const held = readsThen(waiting, now)
@@ -1501,7 +1502,7 @@ describe('InterviewPanel', () => {
         },
       })
       render(<InterviewPanel onTurnEnded={onTurnEnded} />)
-      await user.type(await screen.findByLabelText('Your answer'), said)
+      await user.type(await screen.findByLabelText('Your answer'), typed)
       await user.click(sendButton())
       await vi.waitFor(() => {
         expect(callsTo(fetchMock, 'read').length).toBeGreaterThan(1)
@@ -1509,14 +1510,10 @@ describe('InterviewPanel', () => {
     }
 
     it.each([
-      { as: 'word for word', entries: withAnswer },
-      // The service keeps an answer without the spaces around it, and in one form of its accents.
-      {
-        as: 'with other spaces',
-        entries: [...CONVERSATION, { kind: 'person' as const, text: ` ${said}\n` }],
-      },
-    ])('goes on with an answer that the running turn holds, $as', async ({ entries }) => {
-      await answerLost({ ...running, entries })
+      { as: 'word for word', typed: said },
+      { as: 'without the spaces it was typed with', typed: `  ${said} ` },
+    ])('goes on with an answer that the running turn holds, $as', async ({ typed }) => {
+      await answerLost({ ...running, entries: withAnswer }, undefined, null, typed)
 
       await vi.waitFor(() => {
         expect(status()).toHaveTextContent(TAKING_TURN)
@@ -1617,8 +1614,18 @@ describe('InterviewPanel', () => {
       expect(alertLine()).toHaveTextContent(/^$/)
     })
 
-    it('gives the answer back when the interview went on with another one', async () => {
-      await answerLost(gone)
+    it.each([
+      { other: 'another one', text: 'Something else' },
+      { other: 'the same words spaced otherwise', text: 'Staff  engineer' },
+    ])('gives the answer back when the interview went on with $other', async ({ text }) => {
+      await answerLost({
+        ...gone,
+        entries: [
+          ...CONVERSATION,
+          { kind: 'person', text },
+          { kind: 'interviewer', text: next },
+        ],
+      })
 
       expect(await screen.findByText(GONE_ON)).toBe(alertLine())
       expect(answerBox()).toHaveValue(said)

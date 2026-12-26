@@ -19,7 +19,7 @@ import { failureSentence } from './interviewFailures.ts'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { RATING_STARTS } from './ratingStarts.ts'
-import { sameWords } from './sameWords.ts'
+import { asStored } from './storedText.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 
 const LOADING = 'Loading your interview…'
@@ -709,9 +709,10 @@ function hasStarted(interview: InterviewBody): boolean {
 
 // Whether the person said this since: the same words in an older entry are another answer.
 function holds(now: InterviewBody, answer: Sent): boolean {
+  const stored = asStored(answer.text)
   return now.entries
     .slice(answer.after)
-    .some((entry) => entry.kind === 'person' && sameWords(entry.text, answer.text))
+    .some((entry) => entry.kind === 'person' && entry.text === stored)
 }
 
 // Whether an interview whose turn had failed is as it was then.
