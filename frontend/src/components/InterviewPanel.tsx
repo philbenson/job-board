@@ -392,6 +392,7 @@ export function InterviewPanel({
     setBusy('starting')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await startInterview(getToken, signal)
     const started =
       reply === 'unknown'
@@ -485,6 +486,7 @@ export function InterviewPanel({
     setBusy('retrying')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await retryInterview(getToken, signal)
     const retried =
       reply === 'unknown'
@@ -526,6 +528,7 @@ export function InterviewPanel({
     setBusy('deleting')
     dropReadOnce()
     setProblem('')
+    setNews('')
     const reply = await deleteInterview(getToken, signal)
     const removed = reply === 'unknown' ? await deletedAfterAll(signal) : reply
     if (removed === 'aborted') {

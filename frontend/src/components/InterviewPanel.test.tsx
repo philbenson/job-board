@@ -1448,6 +1448,40 @@ describe('InterviewPanel', () => {
       expect(heading()).toHaveFocus()
     })
 
+    it.each([
+      [
+        'got no answer',
+        () => Promise.reject(new TypeError('Failed to fetch')),
+        'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.',
+      ],
+      ['was made, and what is left could not be read', () => interviewAnswer(204), NOT_LOADED],
+    ])('says no more that the interview has ended once a delete %s', async (_what, remove, sentence) => {
+      vi.useFakeTimers()
+      let reads = 0
+      stubInterviewService({
+        read: () => {
+          reads += 1
+          if (reads > 2) {
+            return interviewAnswer(500)
+          }
+          return interviewAnswer(200, { ...FINISHED_INTERVIEW, status: reads === 1 ? 'running' : 'finished' })
+        },
+        remove,
+      })
+      render(<InterviewPanel />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(2_000))
+      expect(status()).toHaveTextContent(ENDED)
+
+      fireEvent.click(deleteButton())
+      fireEvent.click(deleteIt())
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(6_000))
+
+      expect(alertLine()).toHaveTextContent(sentence)
+      expect(status()).toBeEmptyDOMElement()
+    })
+
     it('leaves focus where the person has moved it outside the panel while the delete ran', async () => {
       const user = userEvent.setup()
       const remove = heldInterviewReply()
