@@ -119,6 +119,7 @@ export function TextListEditor({
                 aria-label={`Remove ${item}`}
                 aria-disabled={held}
                 ref={removeButton(item)}
+                onKeyDown={ignoreHeldEnter}
                 onClick={() => {
                   remove(item)
                 }}

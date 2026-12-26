@@ -75,6 +75,29 @@ function shown(): string[] {
 }
 
 describe('PairsEditor', () => {
+  it('removes one item for an Enter held down on its Remove, which passes focus to the next', async () => {
+    const user = userEvent.setup()
+    render(
+      <Offices
+        initial={[
+          { city: 'Boston', days_a_week: 1 },
+          { city: 'Denver', days_a_week: 1 },
+          { city: 'Austin', days_a_week: 5 },
+        ]}
+      />,
+    )
+    screen.getByRole('button', { name: 'Remove Boston' }).focus()
+
+    await user.keyboard('{Enter>6/}')
+
+    expect(shown()).toEqual(['Denver, 1 days a week', 'Austin, 5 days a week'])
+    expect(screen.getByRole('button', { name: 'Remove Denver' })).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+
+    expect(shown()).toEqual(['Austin, 5 days a week'])
+  })
+
   it('keeps saying what was added while the Enter that added it is held down', async () => {
     const user = userEvent.setup()
     render(<Offices initial={[]} />)
