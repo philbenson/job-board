@@ -1,7 +1,6 @@
 """The postings and fetch runs tables: their move to several sources, on rows, and their rules."""
 
 import secrets
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -53,36 +52,19 @@ def add_posting(connection: Connection, **given: object) -> int:
 
 
 @pytest.fixture
-def before_several_sources(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Config]:
-    """The migration tests' database, one revision before the move, holding Greenhouse rows.
-
-    Emptied after, since a row of another source would stop the next test's way down.
-    """
+def before_several_sources(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Config:
+    """The test's own database, one revision before the move, holding Greenhouse rows."""
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
     revision = ScriptDirectory.from_config(config).get_revision(SEVERAL_SOURCES)
     assert revision is not None
     assert isinstance(revision.down_revision, str)
-    if database_has_tables(database_url):
-        command.downgrade(config, "base")
     command.upgrade(config, revision.down_revision)
     engine = create_engine(database_url)
     with engine.begin() as connection:
         connection.execute(text(GREENHOUSE_ROWS))
-    yield config
-    with engine.begin() as connection:
-        connection.execute(text("TRUNCATE postings, fetch_runs CASCADE"))
     engine.dispose()
-
-
-def database_has_tables(database_url: str) -> bool:
-    engine = create_engine(database_url)
-    with engine.connect() as connection:
-        found: bool = connection.execute(
-            text("SELECT to_regclass('public.alembic_version') IS NOT NULL")
-        ).scalar_one()
-    engine.dispose()
-    return found
+    return config
 
 
 def test_greenhouse_rows_survive_the_move_up_and_back_down(

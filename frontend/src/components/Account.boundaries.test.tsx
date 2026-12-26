@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import type { FunctionComponent, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Account } from './Account.tsx'
+import { never } from '../test/requests.ts'
 
 vi.mock('@clerk/react', () => ({
   ClerkLoading: () => null,
@@ -62,7 +63,7 @@ describe('a panel that throws as it is drawn', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise<Response>(() => {})),
+      vi.fn(never),
     )
     // React writes each error that a boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => {})

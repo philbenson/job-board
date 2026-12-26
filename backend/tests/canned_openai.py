@@ -23,9 +23,9 @@ REPORTED = {
 }
 
 
-def reasoning(number: int = 1) -> dict[str, Any]:
+def reasoning() -> dict[str, Any]:
     return {
-        "id": f"rs_canned_{number}",
+        "id": "rs_canned_1",
         "type": "reasoning",
         "summary": [],
         "encrypted_content": SEALED,

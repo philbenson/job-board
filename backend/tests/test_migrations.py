@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from schema_catalog import Catalog, catalog, differences
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
@@ -112,8 +113,8 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     assert recorded_revisions(database_url) == [head]
     assert public_tables(database_url) == HEAD_TABLES
 
-    # Every downgrade undoes its upgrade: nothing is left behind at base, so a
-    # second upgrade does not trip over a table the first one created.
+    # Nothing is left behind at base, so a second upgrade does not trip over a table
+    # the first one created.
     command.downgrade(config, "base")
     assert recorded_revisions(database_url) == []
     assert public_tables(database_url) == ["alembic_version"]
@@ -123,6 +124,24 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     assert public_tables(database_url) == HEAD_TABLES
     assert postings_indexes(database_url) == [JOB_KEY_INDEX, OPEN_POSTINGS_INDEX]
     assert fetcher_constraints(database_url) == FETCHER_CONSTRAINTS
+
+
+def test_each_way_down_puts_the_schema_back_as_it_was_before_the_way_up(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One revision at a time, on tables with no rows, and the schema alone."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    newest_first = [one.revision for one in ScriptDirectory.from_config(config).walk_revisions()]
+    before: dict[str, Catalog] = {}
+    for revision in reversed(newest_first):
+        before[revision] = catalog(database_url)
+        command.upgrade(config, revision)
+
+    for revision in newest_first:
+        command.downgrade(config, "-1")
+        found = differences(before=before[revision], after=catalog(database_url))
+        assert not found, "\n".join([f"going back from {revision}", *found])
 
 
 def test_the_models_match_the_migrations_at_head(
@@ -183,11 +202,7 @@ def test_going_back_drops_the_counts_of_briefs_and_keeps_the_others(
 
     command.downgrade(config, "c1d8a57e02b4")
 
-    kept = query(
-        database_url,
-        "SELECT purpose FROM model_usage JOIN people ON people.id = person_id "
-        "WHERE clerk_user_id = 'user_2' ORDER BY 1",
-    )
+    kept = query(database_url, "SELECT purpose FROM model_usage ORDER BY 1")
     assert kept == ["interview", "questions", "scoring"]
 
 
@@ -218,18 +233,8 @@ def test_going_back_drops_the_tailored_resumes_and_their_counts_and_keeps_the_br
 
     command.downgrade(config, "4b7f0c92d6e1")
 
-    theirs = "JOIN people ON people.id = person_id WHERE clerk_user_id = 'user_3'"
-    purposes = query(database_url, f"SELECT purpose FROM model_usage {theirs}")
-    kinds = query(database_url, f"SELECT kind FROM lead_writings {theirs}")
-    # The other tests that go back share the database, and some go back to where a
-    # posting such as this one cannot be.
-    engine = create_engine(database_url)
-    with engine.begin() as connection:
-        connection.execute(text("DELETE FROM people WHERE clerk_user_id = 'user_3'"))
-        connection.execute(text("DELETE FROM postings WHERE external_id = 'going-back'"))
-    engine.dispose()
-    assert purposes == ["briefs"]
-    assert kinds == ["brief"]
+    assert query(database_url, "SELECT purpose FROM model_usage") == ["briefs"]
+    assert query(database_url, "SELECT kind FROM lead_writings") == ["brief"]
 
 
 def test_going_back_reads_an_interview_whose_key_went_as_interrupted(
@@ -265,7 +270,6 @@ def test_going_back_to_one_provider_drops_the_others_keys_and_names_their_failur
     command.upgrade(config, "4b7f0c92d6e1")
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE people CASCADE"))
         connection.execute(
             text(
                 "WITH had AS (SELECT * FROM (VALUES ('anthropic', 'key-gone'), "
@@ -310,14 +314,12 @@ def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
-    command.upgrade(config, "head")
-    command.downgrade(config, "a4c81e5b907d")
+    command.upgrade(config, "a4c81e5b907d")
     pace, pay = '"pace": {"leads_per_day": 5}', '"pay": {"floor_usd": 1, "ask_usd": 2}'
     # A pace inside another section, or of someone's own words, is not the section.
     rules = '"own_rules": {"rules": ["pace"], "pace": 1}'
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE people CASCADE"))
         connection.execute(
             text(
                 "WITH had AS (SELECT * FROM (VALUES ('both', :both), ('neither', :neither), "
@@ -394,28 +396,15 @@ def test_the_settings_boards_start_as_each_board_that_links_alone_did_not_bring_
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
-    command.upgrade(config, "head")
-    command.downgrade(config, "b60c2e7d1f94")
+    command.upgrade(config, "b60c2e7d1f94")
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        connection.execute(
-            text("TRUNCATE people, postings, fetch_runs, left_boards RESTART IDENTITY CASCADE")
-        )
         connection.execute(text(SEEDED_FROM))
+    engine.dispose()
 
     command.upgrade(config, "e17a94c3d5b2")
 
-    seeded = query(database_url, "SELECT board FROM settings_boards ORDER BY board")
-    # Another test's way down is refused while a posting of Lever's is there.
-    with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE people, postings, fetch_runs, left_boards, settings_boards"
-                " RESTART IDENTITY CASCADE"
-            )
-        )
-    engine.dispose()
-    assert seeded == [
+    assert query(database_url, "SELECT board FROM settings_boards ORDER BY board") == [
         "linked-and-taken-back",
         "linked-later",
         "never-linked",
@@ -496,10 +485,6 @@ def test_going_back_names_a_file_for_each_resume_that_has_none(
         "SELECT is_nullable FROM information_schema.columns "
         "WHERE table_name = 'resumes' AND column_name = 'object_key'",
     ) == ["NO"]
-    engine = create_engine(database_url)
-    with engine.begin() as connection:
-        connection.execute(text("DELETE FROM people"))
-    engine.dispose()
 
 
 def test_a_text_checked_before_corrections_were_kept_counts_as_corrected(
@@ -507,11 +492,9 @@ def test_a_text_checked_before_corrections_were_kept_counts_as_corrected(
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
-    command.upgrade(config, "head")
-    command.downgrade(config, "c8d15f7a30b9")
+    command.upgrade(config, "c8d15f7a30b9")
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        connection.execute(text("DELETE FROM people"))
         checked, unchecked = connection.execute(
             text("INSERT INTO people (clerk_user_id) VALUES ('user_a'), ('user_b') RETURNING id")
         ).scalars()
@@ -523,11 +506,9 @@ def test_a_text_checked_before_corrections_were_kept_counts_as_corrected(
             ),
             {"checked": checked, "unchecked": unchecked},
         )
+    engine.dispose()
 
     command.upgrade(config, "head")
 
     corrected = query(database_url, "SELECT text FROM resumes WHERE text_corrected")
-    with engine.begin() as connection:
-        connection.execute(text("DELETE FROM people"))
-    engine.dispose()
     assert corrected == ["As saved"]

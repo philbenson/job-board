@@ -38,6 +38,7 @@ import {
   runningQuestion,
 } from '../test/questionAnswers.ts'
 import { GOOGLE, MODEL_PROVIDERS_URL, providersAnswer } from '../test/providerAnswers.ts'
+import { never } from '../test/requests.ts'
 import { resumeAnswer, resumeOfJobWith, writtenResumeWith } from '../test/resumeAnswers.ts'
 import { Account } from './Account.tsx'
 
@@ -158,7 +159,7 @@ function stubPage(
         return providersAnswer()
       }
       const reply = others[`${init?.method ?? 'GET'} ${url}`]
-      return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+      return (reply ?? never)(init)
     },
   )
 }
@@ -259,7 +260,7 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
         case '/api/questions/latest':
           return questionsAnswer(200, questionsWith({ last: lastQuestionWith() }))
         default:
-          return new Promise<Response>(() => {})
+          return never()
       }
     },
   )
@@ -271,7 +272,7 @@ describe('Account', () => {
     clerk.getToken.mockReturnValue(new Promise<string | null>(() => {}))
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise<Response>(() => {})),
+      vi.fn(never),
     )
   })
 
@@ -484,7 +485,7 @@ describe('Account', () => {
     let profileReads = 0
     stubInterviewService({ read: read.reply }, (url) => {
       if (url !== '/api/profile') {
-        return new Promise<Response>(() => {})
+        return never()
       }
       profileReads += 1
       return json(200, profileWith(profileReads === 1 ? ['Designer'] : ['Designer', 'Platform Engineer']))
@@ -525,7 +526,7 @@ describe('Account', () => {
     let usageReads = 0
     stubInterviewService({ read: read.reply }, (url) => {
       if (url !== '/api/usage') {
-        return new Promise<Response>(() => {})
+        return never()
       }
       usageReads += 1
       return usageReads === 1 ? json(200, NOTHING_USED) : json(200, ONE_TURN_USED)
@@ -713,7 +714,7 @@ describe('Account', () => {
             return providersAnswer()
           }
           const reply = others[`${init?.method ?? 'GET'} ${url}`]
-          return reply === undefined ? new Promise<Response>(() => {}) : reply()
+          return (reply ?? never)()
         },
       )
       vi.useFakeTimers()
@@ -979,7 +980,7 @@ describe('Account', () => {
               return providersAnswer()
             }
             const reply = others[`${init?.method ?? 'GET'} ${url}`]
-            return reply === undefined ? new Promise<Response>(() => {}) : reply()
+            return (reply ?? never)()
           },
         )
         vi.useFakeTimers()

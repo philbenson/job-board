@@ -21,8 +21,8 @@ from canned_providers import ANTHROPICS, EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, Reply, canned_server
 from planted_briefs import DRAFT, save_resume
 from planted_leads import Planted, Reader
-from profile_requests import run
 from sqlalchemy.ext.asyncio import AsyncEngine
+from table_rows import run
 from test_interview_routes import (
     RESUME,
     answer,

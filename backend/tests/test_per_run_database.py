@@ -6,7 +6,7 @@ from pathlib import Path
 
 import per_run_database as module
 import pytest
-from per_run_database import START_COMMAND, per_run_database, server_url
+from per_run_database import START_COMMAND, existing, per_run_database, server_url
 from sqlalchemy import URL, Connection, Engine, create_engine, event, make_url, text
 
 from job_board.evaluation.run_database import STALE_AFTER, run_database
@@ -15,17 +15,6 @@ NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
 # A prefix of these tests' own, so that the start of another checkout's run on
 # the same server cannot drop what they plant.
 SWEPT = "job_board_sweep_test_"
-
-
-def existing(server: URL, names: list[str]) -> set[str]:
-    admin = create_engine(server)
-    with admin.connect() as connection:
-        found = connection.execute(
-            text("SELECT datname FROM pg_database WHERE datname = ANY(:names)"), {"names": names}
-        ).scalars()
-        result = set(found)
-    admin.dispose()
-    return result
 
 
 @contextmanager

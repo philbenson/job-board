@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import type { MeBody } from './api/me.ts'
+import { answerOnlyAbort, never, type Reply } from './test/requests.ts'
 
 // Clerk replaced by a stand-in whose sign-in state each test sets, so no test
 // reaches Clerk's servers.
@@ -59,16 +60,16 @@ const UNAVAILABLE =
 function serviceNeverAnswers() {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => new Promise<Response>(() => {})),
+    vi.fn(never),
   )
 }
 
 // The health check never answers; /api/me answers as the test says.
 function serviceAnswersMe(
-  me: (init?: RequestInit) => Promise<Response>,
+  me: Reply,
 ): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
-    url === '/api/me' ? me(init) : new Promise<Response>(() => {}),
+    url === '/api/me' ? me(init) : never(),
   )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -93,15 +94,6 @@ function answerText(status: number, text: string): Promise<Response> {
       headers: { 'Content-Type': 'application/json' },
     }),
   )
-}
-
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
 }
 
 describe('App', () => {

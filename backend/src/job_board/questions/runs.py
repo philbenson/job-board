@@ -29,7 +29,7 @@ from job_board.questions.asking import QUESTIONS, Asked, end_question
 from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, call_seconds
 from job_board.questions.model import question_model
 from job_board.questions.prompt import answer_now, opening_message, system_message
-from job_board.questions.tools import TOOLS, Reading
+from job_board.questions.tools import TOOLS, RunReading
 from job_board.tool_calls import unread_calls
 from job_board.usage.counting import counted
 
@@ -84,7 +84,7 @@ async def _worked_out(
 ) -> list[AnswerPart]:
     """What the model answers once it has read what it asked for."""
     provider = asked.key.provider
-    read = Reading(services.sessionmaker, asked.person_id)
+    read = RunReading(services.sessionmaker, asked.person_id)
     job = None
     if asked.about is not None:
         job = await read.job(asked.about)

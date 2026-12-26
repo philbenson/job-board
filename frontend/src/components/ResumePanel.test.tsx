@@ -8,6 +8,7 @@ import type {
 } from '../api/resume.ts'
 import type { ResumeTextBody } from '../api/resumeText.ts'
 import { ResumePanel } from './ResumePanel.tsx'
+import { answerOnlyAbort, type Reply } from '../test/requests.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.
@@ -115,17 +116,6 @@ function lostAnswer(): Promise<Response> {
 function inTurn(...replies: Reply[]): Reply {
   return (init) => ((replies.length > 1 ? replies.shift() : replies[0]) ?? lostAnswer)(init)
 }
-
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
-type Reply = (init?: RequestInit) => Promise<Response>
 
 // The resume route answers a read with `read`, an upload and a removal as the
 // test says; until a test says, they never answer. The text of the resume, until

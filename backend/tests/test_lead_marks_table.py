@@ -1,38 +1,15 @@
 """The table of what people did about their leads: one mark for a person and posting."""
 
-import secrets
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
-
-
-@pytest.fixture
-def connection(migrated_database_url: str) -> Iterator[Connection]:
-    """A connection whose writes are rolled back when the test ends."""
-    engine = create_engine(migrated_database_url)
-    with engine.connect() as connection:
-        yield connection
-        connection.rollback()
-    engine.dispose()
+from table_rows import new_person, new_posting
 
 
 def add(connection: Connection) -> tuple[int, int]:
     """A person and a posting."""
-    person: int = connection.execute(
-        text("INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id"),
-        {"user": f"user_{secrets.token_hex(12)}"},
-    ).scalar_one()
-    posting: int = connection.execute(
-        text(
-            "INSERT INTO postings (source, board, external_id, title, url, source_updated_at, "
-            "first_seen_at, last_seen_at) VALUES ('greenhouse', 'example', :external, "
-            "'Harbour Engineer', 'https://boards.example.com/1', now(), now(), now()) "
-            "RETURNING id"
-        ),
-        {"external": str(secrets.randbelow(10**12))},
-    ).scalar_one()
+    person = new_person(connection)
+    posting = new_posting(connection)
     return person, posting
 
 

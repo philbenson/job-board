@@ -8,8 +8,8 @@ import secrets
 from typing import Any
 
 from planted_leads import Planted, Reader
-from profile_requests import run
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
+from table_rows import run
 
 from job_board.model_key.sealing import seal
 

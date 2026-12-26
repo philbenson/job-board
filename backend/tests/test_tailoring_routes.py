@@ -14,10 +14,10 @@ from planted_briefs import PROFILE, BriefModel, lead, person_ready, save_resume,
 from planted_leads import Planted, Reader
 from planted_questions import KEY, save_key
 from planted_resumes import AS_TEXT, DRAFT, OWN, drafted_resume, kept_resumes
-from profile_requests import run
 from scripted_model import Hold, Openings
 from settings_for_tests import make_settings
 from sqlalchemy import text
+from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app

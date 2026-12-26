@@ -14,8 +14,8 @@ import {
   profileWith,
   sentTo,
   stubProfileService,
-  type Reply,
 } from '../test/profileAnswers.ts'
+import type { Reply } from '../test/requests.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.

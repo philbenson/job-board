@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { EVERY_LEAD, type LeadsBody, type ListedLead, readLeads } from './leads.ts'
 
@@ -66,12 +67,6 @@ function withLead(changes: Record<string, unknown>): Response {
     200,
     JSON.stringify({ leads: [{ ...LEAD, ...changes }], total: 1 }),
   )
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 function read() {

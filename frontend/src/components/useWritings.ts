@@ -4,7 +4,7 @@ import type { FailureCode } from '../api/interview.ts'
 import type { Lead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import { failed, type GetToken, isFinal, whyNot } from '../api/request.ts'
-import type { Read, Standing, ThrownAway } from '../api/writings.ts'
+import type { Read, ThrownAway, WritingStanding } from '../api/writings.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
@@ -17,7 +17,7 @@ const NOT_THROWN =
  * A kind of thing a model writes about a job when asked: what the pages call it,
  * how the service is asked for it, and where in the answer what was written is.
  */
-export type Kind<Of extends Standing, Written extends { id: number }> = {
+export type Kind<Of extends WritingStanding, Written extends { id: number }> = {
   /** What one is called inside a sentence, as "brief"; more of them end in an s. */
   noun: string
   read: (getToken: GetToken, postingId: number, signal: AbortSignal) => Promise<Read<Of>>
@@ -74,7 +74,7 @@ export type Held<Of> = {
 }
 
 /** How many more the person may ask for, over all their jobs. */
-export type Left = Pick<Standing, 'left' | 'a_day' | 'next_at'>
+export type Left = Pick<WritingStanding, 'left' | 'a_day' | 'next_at'>
 
 /** A change to send, and what tells that it was made and says that it was not. */
 export type Change<Of> = {
@@ -92,7 +92,7 @@ export type Change<Of> = {
   notKnown: string
 }
 
-export type Writings<Of extends Standing, Written extends { id: number }> = {
+export type Writings<Of extends WritingStanding, Written extends { id: number }> = {
   kind: Kind<Of, Written>
   held: ReadonlyMap<number, Held<Of>>
   /** Whose key is saved, for each to name as the one it is asked of. */
@@ -115,14 +115,14 @@ export type Writings<Of extends Standing, Written extends { id: number }> = {
 }
 
 /** Whether what is under way with one holds what would change it. A read of it does not. */
-export function isHeld(one: Held<Standing> | undefined): boolean {
+export function isHeld(one: Held<WritingStanding> | undefined): boolean {
   const doing = one?.doing ?? null
   return one?.of?.running === true || (doing !== null && doing !== 'reading')
 }
 
 /** Why the last one asked for was not written, or nothing when it was. */
 export function whyNotWritten(
-  of: Standing | null,
+  of: WritingStanding | null,
   noun: string,
   provider: ModelProvider | null,
 ): string {
@@ -150,7 +150,7 @@ export function whyNotWritten(
  * it: asked twice, it is paid for twice. So is one the service refused, since
  * what is shown may be behind what another tab did.
  */
-export function useWritings<Of extends Standing, Written extends { id: number }>(
+export function useWritings<Of extends WritingStanding, Written extends { id: number }>(
   kind: Kind<Of, Written>,
   listed: number[],
   provider: ModelProvider | null,
@@ -453,6 +453,6 @@ export function joined(...said: (string | false)[]): string {
  * asked for about this job, whatever became of it: how many are left changes with
  * another job's too, and as an old one comes back to the day.
  */
-function wasAsked(now: Standing, before: Standing): boolean {
+function wasAsked(now: WritingStanding, before: WritingStanding): boolean {
   return (now.last_asked ?? 0) > (before.last_asked ?? 0)
 }

@@ -31,9 +31,6 @@ from job_board.database import get_session
 from job_board.models import Person, ProfileRow
 from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profile_sections import (
-    MAX_SENT_TITLES,
-    MAX_TARGET_TITLES,
-    MAX_TITLE_LENGTH,
     STORED,
     TARGET_TITLES,
     Companies,
@@ -48,11 +45,7 @@ from job_board.profile_sections import (
 )
 
 __all__ = [
-    "MAX_SENT_TITLES",
-    "MAX_TARGET_TITLES",
-    "MAX_TITLE_LENGTH",
     "Profile",
-    "TargetTitles",
     "router",
     "save_section",
     "stored_profile",

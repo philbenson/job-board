@@ -9,7 +9,7 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -22,17 +22,16 @@ from canned_tool_use import tool_use
 from langsmith import Client
 from langsmith.env import get_langchain_env_var_metadata
 from langsmith.utils import get_env_var
-from per_run_database import server_url
+from per_run_database import existing, server_url
 from scripted_interviews import SHORTEST, Reply, asking, by_name, good_interview
 from scripted_model import Openings, ScriptedModel, scripted
-from sqlalchemy import create_engine, text
+from sqlalchemy import URL, make_url
 from with_anthropic import anthropic_chooser, anthropic_interviewer
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.evaluation.chooser import NONE_FITS
 from job_board.evaluation.command import (
     DATA_SET,
-    DATABASE_PREFIX,
     EXIT_FINISHED,
     EXIT_REFUSED,
     EXIT_STOPPED,
@@ -42,6 +41,7 @@ from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
+from job_board.evaluation.run_database import run_database
 from job_board.evaluation.settings import LANGSMITH_API, MEASURED, LangSmithRunSettings
 from job_board.interview.model import EFFORT
 from job_board.interview.tools import FINISH
@@ -121,16 +121,23 @@ def named_rows(capsys: pytest.CaptureFixture[str]) -> list[str]:
     return [line.split("  ")[0] for line in table.splitlines()[1:] if "(" in line]
 
 
-def run_databases() -> list[str]:
-    engine = create_engine(SERVER.set(database="postgres"))
-    with engine.connect() as connection:
-        names = connection.execute(
-            text("SELECT datname FROM pg_database WHERE starts_with(datname, :prefix)"),
-            {"prefix": DATABASE_PREFIX},
-        )
-        found = list(names.scalars())
-    engine.dispose()
-    return found
+@pytest.fixture
+def made(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The names of the databases the command makes in this test.
+
+    The server is shared with the other copies of this repository, so its list of
+    databases can grow by one that another copy's run has just made.
+    """
+    names: list[str] = []
+
+    @contextmanager
+    def noted(server: URL, prefix: str) -> Iterator[str]:
+        with run_database(server, prefix) as url:
+            names.append(str(make_url(url).database))
+            yield url
+
+    monkeypatch.setattr("job_board.evaluation.command.run_database", noted)
+    return names
 
 
 # Refusing to start
@@ -151,6 +158,7 @@ def test_it_refuses_without_each_setting_by_name_having_sent_and_made_nothing(
     environment: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     langsmith: CannedLangSmith,
+    made: list[str],
     missing: str,
     arguments: list[str],
     value: str | None,
@@ -159,12 +167,11 @@ def test_it_refuses_without_each_setting_by_name_having_sent_and_made_nothing(
         environment.delenv(missing)
     else:
         environment.setenv(missing, value)
-    before = run_databases()
     assert refused(*arguments)
     [line] = caplog.messages
     assert line.startswith(f"refusing to start: {missing}: ")
     assert langsmith.received == []
-    assert set(run_databases()) <= set(before)
+    assert made == []
 
 
 def test_it_names_every_missing_setting_at_once(
@@ -323,10 +330,10 @@ def test_a_poor_mark_still_exits_zero_and_a_failed_interview_does_not(
     assert "failed: " in capsys.readouterr().out
 
 
-def test_the_run_leaves_no_database_behind() -> None:
-    before = run_databases()
+def test_the_run_leaves_no_database_behind(made: list[str]) -> None:
     assert run(*ALONE, replies=SHORTEST * len(PEOPLE))[0] == EXIT_FINISHED
-    assert set(run_databases()) <= set(before)
+    assert len(made) == 1
+    assert existing(SERVER, made) == set()
 
 
 def test_an_interview_that_breaks_is_named_by_its_kind_and_the_next_person_still_runs(
@@ -371,10 +378,8 @@ def test_a_refused_anthropic_key_leaves_nobody_else_to_be_interviewed(
 
 @pytest.mark.parametrize("arguments", [[], ALONE], ids=["with", "without-langsmith"])
 def test_the_marks_got_so_far_are_printed_when_the_owner_stops_the_run(
-    capsys: pytest.CaptureFixture[str], arguments: list[str]
+    capsys: pytest.CaptureFixture[str], made: list[str], arguments: list[str]
 ) -> None:
-    before = run_databases()
-
     async def then_stop(question: str, answers: Sequence[Answer]) -> str | None:
         if question == "titles":
             signal.raise_signal(signal.SIGINT)  # what Ctrl-C sends
@@ -385,7 +390,8 @@ def test_the_marks_got_so_far_are_printed_when_the_owner_stops_the_run(
         run(*arguments, replies=replies, choose=then_stop)
     assert named_rows(capsys) == [SLUGS[0], "overall"]
     gc.collect()  # a connection left open is an error here, not in whichever test comes next
-    assert set(run_databases()) <= set(before)
+    assert len(made) == 1
+    assert existing(SERVER, made) == set()
 
 
 # In LangSmith

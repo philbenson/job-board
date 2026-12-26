@@ -11,8 +11,9 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-from resume_service import Someone, run, service_for
+from resume_service import Someone, service_for
 from sqlalchemy import create_engine, text
+from table_rows import run
 
 # What the service keeps that is nobody's, with every column of it. A table or a
 # column that says anything of one person, even by an id alone, never belongs here.
