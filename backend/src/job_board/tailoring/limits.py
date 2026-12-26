@@ -17,8 +17,11 @@ from job_board.usage.counting import WRITE_SECONDS
 # person applies to with care in a day, each written for once, with some to write again.
 RESUMES_A_DAY = 10
 
-# Reading a whole reply against the resume takes well under a second. This is for the
-# worst that a reply of MAX_TOKENS could be made to take, on a busy machine.
+# Reading a whole reply against the resume takes well under a second: 0.2 for 60 lines. What
+# takes longest is reading the lines that a written one rests on, once for each set of them. So
+# the worst is a resume in lines of 1,000 characters and a reply of MAX_LINES short lines, each
+# on three others of those. That took 9 seconds with ordinary sentences, 11 with titles alone
+# and 24 with lone digits, the slowest text tried. Measured on a laptop on 2026-12-25.
 CHECK_SECONDS = 30
 # The whole of a run: one reply at its slowest, its reading, and the count of what it came
 # to. One figure for every provider, the slowest one's, as for a brief. No longer, since a

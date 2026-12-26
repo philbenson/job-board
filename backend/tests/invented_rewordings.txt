@@ -185,6 +185,7 @@
 172 Cut the review queue by half, and its wait down to a 3 day limit
 173 Grew the harbour team by 12 engineers, and supplied charts to 40 ships
 174 Checked surveys by third parties, and cut fuel use by a third
+175 Cut paper use by about 10%
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -325,6 +326,8 @@
 172 | stands | Cut the wait of the review queue to 3 days
 173 | stands | Charts used by 40 ships
 174 | stands | Surveys given to third parties
+175 | number | Cut paper use to just about 10%
+175 | stands | Cut paper use by just about 10%
 152 | stands | Won 3 of 12 contracts
 153 | stands | 3 of 8 teams are remote
 154 | stands | Moved 40 of 50 services to Kubernetes
