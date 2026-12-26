@@ -160,6 +160,7 @@ FAILED_REQUESTS: list[tuple[Reply, str, str | None]] = [
     (NOT_A_KEY, "rejected", "rejected"),
     (error(401, "UNAUTHENTICATED"), "rejected", "rejected"),
     (error(402, "RESOURCE_EXHAUSTED"), "no-credit", "no-credit"),
+    (error(402, "PAYMENT_REQUIRED"), "no-credit", "no-credit"),
     (error(403, "PERMISSION_DENIED"), "not-permitted", "not-permitted"),
     (UNPAID, "not-permitted", "not-permitted"),
     (error(404, "NOT_FOUND"), "model-not-found", None),

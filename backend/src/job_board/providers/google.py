@@ -110,6 +110,12 @@ _OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
     (401, "UNAUTHENTICATED"): "rejected",
     (403, "PERMISSION_DENIED"): "not-permitted",
 }
+# The words that may come with a 402, for prepaid credit that is used up. Google documents
+# the 402 and no word for it (https://aistudio.google.com/docs/api-errors, read on
+# 2026-12-25): the first is its word for any limit reached, the second the 402's own name.
+# With another word a 402 is taken for one of something in front of the API, and the key
+# keeps no mark.
+_UNPAID = frozenset({"RESOURCE_EXHAUSTED", "PAYMENT_REQUIRED"})
 # The status of a 400 for a project that has no billing where the free tier is not
 # served, and of one for a country that Google does not serve at all, which is
 # judged by where this server stands. Only the message tells them apart, and Google
@@ -356,7 +362,9 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
     if status == 400 and named == _BILLING_OR_COUNTRY:
         return "billing-or-country", None
     if status == 402:
-        return "no-credit", "no-credit"
+        if named in _UNPAID:
+            return "no-credit", "no-credit"
+        return blocked(status), None
     if status == 404:
         # Most likely this app names a model Google no longer serves, which is no
         # fault of the key: the key is left as it is and the operator is told.

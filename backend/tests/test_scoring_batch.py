@@ -373,7 +373,11 @@ def status_error(status: int) -> anthropic.APIStatusError:
         500: anthropic.InternalServerError,
         529: anthropic.InternalServerError,
     }
-    said = {401: "authentication_error", 403: "permission_error"}.get(status)
+    said = {
+        401: "authentication_error",
+        402: "billing_error",
+        403: "permission_error",
+    }.get(status)
     body = said and {"type": "error", "error": {"type": said, "message": "refused"}}
     return kinds.get(status, anthropic.APIStatusError)("refused", response=response, body=body)
 
