@@ -245,7 +245,7 @@ Where a line is refused, the person's own words stand in its place, marked and c
 
 So the page asks the person to read each line against their own before they send it, and to look for a degree, a job title or an employer they never had. They can change the text, and go back to what was written. Their own changes are not checked.
 
-What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is in neither the leads nor the applications that the page shows, as after its posting closes, the page shows what they typed under the leads, to copy or to let go.
+What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is in neither the leads nor the applications that the page shows, as after its posting closes, the page shows what they typed above the leads, to copy or to let go.
 
 The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 

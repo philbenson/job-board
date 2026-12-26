@@ -36,6 +36,7 @@ const failed = () => resumeAnswer(200, resumeOfJobWith({ failure: 'declined', la
 /** The panel over `leads`, whose resume routes answer as told; marking takes a lead off. */
 async function mount(leads: ListedLead[], end = written) {
   let kept = leads
+  let changes = 0
   const briefs = [
     briefOfJobWith(),
     briefOfJobWith({ brief: writtenBriefWith(), left: 9 }),
@@ -63,8 +64,12 @@ async function mount(leads: ListedLead[], end = written) {
   return {
     ...service,
     onWritingEnded,
+    comeBack: () => {
+      kept = leads
+    },
     readAgain: async () => {
-      rerender(<LeadsPanel changes={1} onWritingEnded={onWritingEnded} />)
+      changes += 1
+      rerender(<LeadsPanel changes={changes} onWritingEnded={onWritingEnded} />)
       await later(0)
     },
   }
@@ -124,11 +129,12 @@ describe('the tailored resumes in the list of leads', () => {
   describe('when a job leaves the list with words typed over its resume', () => {
     const KEPT = `What you typed over the tailored resume for ${OF_TIDE} is not saved. Its job is not among the leads and applications this page shows now, so it is kept here.`
 
-    async function leave() {
-      const { readAgain } = await mount([TIDE])
+    async function leave(leads = [TIDE]) {
+      const panel = await mount(leads)
+      const { readAgain } = panel
       await press(`Show the tailored resume for ${OF_TIDE}`)
       await press(/^Close the tailored resume/)
-      await press(/^Tailor my resume/)
+      await press(`Tailor my resume for ${OF_TIDE}`)
       await press(/^Change the text/)
       fireEvent.change(screen.getByRole('textbox', { name: /tailored/ }), {
         target: { value: 'Typed by hand' },
@@ -136,7 +142,10 @@ describe('the tailored resumes in the list of leads', () => {
       expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
       await press(`I applied to ${OF_TIDE}`)
       await readAgain()
-      expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: `I applied to ${OF_TIDE}` }),
+      ).not.toBeInTheDocument()
+      return panel
     }
 
     it('keeps them on the page, to read, to copy or to let go', async () => {
@@ -162,6 +171,30 @@ describe('the tailored resumes in the list of leads', () => {
       expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Your leads' })).toHaveFocus()
       expect(asksBeforeLeaving()).toBe(false)
+    })
+
+    it('says in its status line, by the name of the job, that they are kept, until something else is done', async () => {
+      const { readAgain } = await leave([TIDE, HARBOUR])
+      const SAID = `What you typed for ${OF_TIDE} is kept, above the leads.`
+
+      expect(statusLine()).toHaveTextContent(SAID)
+      await readAgain()
+      expect(statusLine()).toHaveTextContent(SAID)
+      await press(`I applied to ${OF_HARBOUR}`)
+      expect(statusLine()).toHaveTextContent('Saved')
+      expect(statusLine()).not.toHaveTextContent(SAID)
+      expect(screen.getByText(KEPT)).toBeVisible()
+    })
+
+    it('moves focus from them to the heading when a list shows the job again', async () => {
+      const { readAgain, comeBack } = await leave()
+      button(/^Copy as text/).focus()
+      comeBack()
+      await readAgain()
+
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Tide Clerk')
+      expect(screen.getByRole('heading', { name: 'Your leads' })).toHaveFocus()
     })
 
     it('says so when the browser will not copy them', async () => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Confirm } from './Confirm.tsx'
 import { copyText } from './copyText.ts'
@@ -7,19 +7,32 @@ import type { Typed } from './useResumes.ts'
 /**
  * What a person typed over the tailored resume for a job that no list shows, so
  * that there is no box to save it from: to read, to copy or to let go, which asks
- * first. `onLetGo` is called once they say so, and moves focus, since the buttons
- * go with it.
+ * first, and then calls `onLetGo`. It goes with that, or once a list shows the job
+ * again. If focus is on it as it goes, focus moves to `onward`.
  */
 export function TypedAdrift({
   typed: { job, text },
+  onward,
   onLetGo,
 }: {
   typed: Typed
+  onward: RefObject<HTMLElement | null>
   onLetGo: () => void
 }) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const [asking, setAsking] = useState(false)
   const letGoButton = useRef<HTMLButtonElement>(null)
+  const block = useRef<HTMLDivElement>(null)
+  // Its cleanup runs before the block leaves the page, while focus is still on it.
+  useLayoutEffect(() => {
+    const here = block.current
+    const next = onward.current
+    return () => {
+      if (here?.contains(document.activeElement) === true) {
+        next?.focus()
+      }
+    }
+  }, [onward])
   const about = `what you typed over the tailored resume for ${job}`
 
   async function copy(): Promise<void> {
@@ -29,7 +42,7 @@ export function TypedAdrift({
   }
 
   return (
-    <div>
+    <div ref={block}>
       <p>
         What you typed over the tailored resume for {job} is not saved. Its job is not among the
         leads and applications this page shows now, so it is kept here.
