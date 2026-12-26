@@ -1,5 +1,6 @@
 """``/leads/{posting_id}/brief``: write one, read it, throw it away, and what is refused."""
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ from planted_leads import Planted, Reader
 from planted_questions import KEY, save_key
 from scripted_model import Hold, Openings
 from settings_for_tests import make_settings
+from sqlalchemy import text
+from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
 from job_board.briefs.limits import BRIEFS_A_DAY
@@ -243,6 +246,26 @@ async def test_a_later_brief_than_the_one_named_stands_and_the_refusal_says_so(
 
     assert (refused.status_code, refused.json()) == (409, {"detail": LATER_STANDS})
     assert await service.found(job) == second
+
+
+async def test_a_brief_is_thrown_away_only_once_the_persons_own_row_is_free(
+    service: Service, planted: Planted
+) -> None:
+    job = lead(planted, service.reader)
+    number = (await service.written(job))["brief"]["id"]
+
+    with another_connection(planted.database_url) as holding:
+        person = {"id": service.reader.id}
+        holding.execute(text("SELECT id FROM people WHERE id = :id FOR UPDATE"), person)
+        throwing = asyncio.create_task(service.throw_away(job, number))
+        await until_waiting(planted.database_url, 1)
+        holding.execute(  # refused if the one that waits had taken the brief's row already
+            text("SELECT id FROM lead_writings WHERE person_id = :id FOR UPDATE NOWAIT"), person
+        )
+        holding.rollback()
+
+    assert (await throwing).status_code == 204
+    assert (await service.found(job))["brief"] is None
 
 
 @pytest.mark.parametrize("number", [None, "0", "-1", "x", str(2**63)])

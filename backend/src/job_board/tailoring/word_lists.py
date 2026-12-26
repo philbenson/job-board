@@ -3,10 +3,16 @@
 Most of them make the check stricter. A title or a name on one must be in the person's own
 text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
 be left out.
-The words that may open a line make it looser, so a verb better known as the name of a tool
-or a company is not on that list as it stands: "Target", "Scale" and "Compose" are not on it,
-though "Targeted", "Scaled" and "Composed" are. One that is a name now and then, such as
-"Drive", is on it, and may open a line but not a part of a list (``may_open_a_part``).
+
+Four make it looser: the words that may open a line, the endings of a name, the ways to say that
+support was given, and the words that say a line is in English, since only a line in another
+language is held to its source's own words. Before you add to one of these, look for the made-up
+line that would pass with it.
+
+Of the verbs that may open a line, one better known as the name of a tool or a company is not
+listed as it stands: "Target", "Scale" and "Compose" are not, though "Targeted", "Scaled" and
+"Composed" are. One that is a name now and then, such as "Drive", is listed, and may open a
+line but not a part of a list (``may_open_a_part``).
 """
 
 import re
@@ -239,6 +245,25 @@ HOLDS_BACK = (
     r"|(?:^|[,:(]|\band\b)\W*(?:tr(?:ied|ying) to|attempt(?:ed|ing)|fail(?:ed|ing) to)\b"
     r"|^\W*(?:objective\b(?!-)|(?:help(?:ing)?|assist(?:ing)?|support(?:ing)?|contribute to"
     r"|participate in|shadow)(?= (?:the|an?|our|its|their|with|in|to|build|run)\b))"
+)
+
+# The words of ``HOLDS_BACK`` that tell of help given. Not "contributed to" or "took part in".
+HOLDS_BACK_HELP = r"^\W*(?:help|assist|support)"
+# How a line may open that says no more than those do: "supported 200 users" is "support for 200
+# users", and "helped 70 customers" is "served 70 customers". No "as" may follow, which gives a
+# post, as "served 3 years on the board" does. Nor is "worked on" here, which on a team is to be
+# one of it.
+GIVES_SUPPORT = (
+    r"^\W*(?!.*\bas\b)(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)\b"
+    r"|served\b(?!.* (?:at|for|in|on|under|with)\b))"
+)
+# What joins two things, or says where one of them is, so that "support for customers and design
+# of the gauge" tells of two. "Of" is left out, which only names a thing more closely.
+JOINS_TWO = frozenset(
+    separate("""
+        & + / after along alongside also and at before beside besides beyond by during for from in
+        including into nor on or over plus then through to under using via while with within
+    """)
 )
 
 # The small words of a language that say what a line is written in. English has the first

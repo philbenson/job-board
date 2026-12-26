@@ -22,6 +22,7 @@ from job_board.briefs.runs import write_brief
 from job_board.database import get_session
 from job_board.late_writes import DATA_DELETED
 from job_board.marks.routes import LARGEST_ID, NO_SUCH_LEAD, PostingId
+from job_board.marks.saving import take_turn
 from job_board.model_runs import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.on_request.checked_resume import NoCheckedResume
@@ -118,6 +119,7 @@ async def throw_brief_away(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     """Throw away the brief named, for good; the same answer when it is gone already."""
+    await take_turn(session, person.id)  # before the brief's rows, as whatever deletes them does
     if not await throw_away(session, BRIEFS, person.id, posting_id, brief):
         raise HTTPException(status.HTTP_409_CONFLICT, LATER_STANDS)
     await session.commit()

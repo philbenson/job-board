@@ -12,6 +12,7 @@ Whoever calls commits.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.marks.saving import take_turn
 from job_board.tailoring.asking import RESUMES, AsShown
 from job_board.writings import held, rewrite, standing, throw_away
 
@@ -40,7 +41,13 @@ async def save_edit(
 async def throw_resume_away(
     session: AsyncSession, person_id: int, posting_id: int, shown: AsShown
 ) -> None:
-    """Throws the one shown away, for good; nothing to do, and no error, when none stands."""
+    """Throws the one shown away, for good; nothing to do, and no error, when none stands.
+
+    The person's row is taken first. A deletion of their data holds it and comes to the
+    earlier rows of the job before this one, the other way round from here: without that row
+    PostgreSQL would have to end one of the two.
+    """
+    await take_turn(session, person_id)
     document = await held(session, RESUMES, person_id, posting_id)
     if document is not None and document.id == shown.resume and shown != AsShown.of(document):
         raise NotAsShown
