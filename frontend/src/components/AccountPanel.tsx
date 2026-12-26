@@ -20,9 +20,10 @@ const MESSAGES: Record<Shown, string> = {
 /**
  * Sends the signed-in person's session token to the backend on mount, and again
  * each time the page comes back into view, and says what the backend made of it.
- * Until a later check answers it goes on saying what the last one found. It says "Signed in" only when the backend
- * recognised the person: Clerk's own word is not enough. `ref` is its line, the
- * first of the signed-in page, for focus when the person starts again.
+ * Until a later check answers it goes on saying what the last one found. It says
+ * "Signed in" only when the backend recognised the person: Clerk's own word is
+ * not enough. `ref` is its line, the first of the signed-in page, for focus when
+ * the person starts again.
  */
 export function AccountPanel({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
   const { getToken } = useAuth()
