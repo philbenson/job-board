@@ -84,9 +84,8 @@ type PanelRead = {
  *
  * `onChange` hears of each key saved or removed, and of each reading that finds
  * one where none worked, or none where one did, which can change what the
- * interview is missing. `onProvider`
- * hears whose key is saved, for the page to name it, and null while none is or
- * it is not known.
+ * interview is missing. `onProvider` hears whose key is saved, for the page to
+ * name it, and null while none is or it is not known.
  *
  * The status and alert lines stay on the page, empty when there is nothing to
  * say, so a screen reader hears each change of their words. While a request
@@ -228,13 +227,17 @@ export function ModelKeyPanel({
       }
       const input = keyInput.current
       const typed = input?.value ?? ''
-      if (typed !== '' && isSentKey(now, chosen, typed, saved)) {
-        setReplacing(false)
-        focusNext.current = 'replace'
-      } else if (replacing || typed !== '' || focusIn(input?.form ?? null)) {
+      const sent = typed !== '' && isSentKey(now, chosen, typed, saved)
+      if (!sent && (replacing || typed !== '' || focusIn(input?.form ?? null))) {
         setReplacing(true)
-      } else {
-        setChosen(now.provider)
+        return
+      }
+      // Neither a form nor the key shown before stays, and the last problem was of one of them.
+      setReplacing(false)
+      setProblem('')
+      setChosen(now.provider)
+      if (sent) {
+        focusNext.current = 'replace'
       }
     })
     return () => {

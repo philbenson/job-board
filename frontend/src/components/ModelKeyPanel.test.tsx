@@ -1599,6 +1599,21 @@ describe('ModelKeyPanel', () => {
       expect(button('Replace key')).toHaveFocus()
     })
 
+    it('asks no more for a key to be pasted once the form for it has gone', async () => {
+      await shown(() => answer(404, NONE), NONE_SAVED, () => answer(200, NEWLY_SAVED))
+      await userEvent.setup().click(button('Save key'))
+      expect(screen.getByRole('alert')).toHaveTextContent('Paste a key first.')
+      act(() => {
+        keyInput().blur()
+      })
+
+      await comesBack()
+
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByLabelText(/API key$/)).toBeNull()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
     it('says no more that a key was removed once another is saved elsewhere', async () => {
       await shown(
         () => answer(200, SAVED),
