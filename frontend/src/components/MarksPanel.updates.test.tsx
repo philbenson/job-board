@@ -206,11 +206,11 @@ describe('adding an update', () => {
   })
 
   it.each([
-    ['a stage', 'Offer', undefined],
-    ['a letter of the note', 'Choose one', 'T'],
-  ])('keeps the day it showed past midnight once it has %s', async (_name, stage, note) => {
+    ['a stage', () => user.selectOptions(form().getByLabelText('Stage'), 'Offer')],
+    ['a letter of the note', () => user.type(form().getByLabelText('Note (optional)'), 'T')],
+  ])('keeps the day it showed past midnight once it has %s', async (_name, change) => {
     const api = await open([job(1)])
-    await fill(stage, undefined, note)
+    await change()
 
     vi.setSystemTime(new Date('2026-12-20T05:30:00Z'))
     await fill('Offer', undefined, 'The day before')
