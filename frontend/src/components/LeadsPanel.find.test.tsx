@@ -369,6 +369,22 @@ describe('finding a lead', () => {
     expect(screen.queryByText(/^No leads match/)).not.toBeInTheDocument()
   })
 
+  it('shows the order the leads are in when it comes back after they were all gone', async () => {
+    const { user, api } = await shown([job(1)])
+    api.remove(1)
+    await user.selectOptions(within(form()).getByLabelText('Order'), 'Newest first')
+    await user.click(find())
+    await settle()
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+
+    api.add(job(2))
+    await comeBack()
+
+    expect(titles()).toEqual(['Job 2'])
+    expect(api.asked.at(-1)).toMatchObject({ sort: 'newest' })
+    expect(within(form()).getByLabelText('Order')).toHaveDisplayValue('Newest first')
+  })
+
   it('tells the Place box how a place is read', async () => {
     await shown(fourJobs())
 

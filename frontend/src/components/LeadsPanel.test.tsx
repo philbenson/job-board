@@ -1412,19 +1412,69 @@ const WHY = { name: 'Why pass? (optional)' }
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
-  it('says the job has another mark when the service does, and has the page read the marks', async () => {
+  it('shows the other mark the service says the job has, with its Undo, and has the page read the marks', async () => {
     const user = userEvent.setup()
     const onMarked = vi.fn()
-    marksService(() => marksAnswer(409, { detail: ALREADY, marked: 'passed' }))
+    const { asked } = marksService(
+      () => marksAnswer(409, { detail: ALREADY, marked: 'passed' }),
+      () => standingAnswer({ mark: markWith({ lead: PLATFORM_LEAD, kind: 'passed' }) }),
+    )
     render(<LeadsPanel onMarked={onMarked} />)
     await shownLeads()
 
     await user.click(button(`I applied to ${ON_PLATFORM}`))
     await settle()
 
-    expect((await shownLeads())[0]).toHaveTextContent(ALREADY)
+    expect(asked[1]).toEqual({ method: 'GET', url: '/api/leads/7/standing', body: null })
+    const [first] = await shownLeads()
+    expect(first).toHaveTextContent(PASSED)
+    expect(first).toHaveTextContent('That was not saved: you already passed on this job.')
+    expect(button(`Undo passing on ${ON_PLATFORM}`)).toBeVisible()
     expect(screen.queryByText(APPLIED)).not.toBeInTheDocument()
     expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["the service's own words when the mark cannot be read", () => marksAnswer(500, { detail: 'down' }), ALREADY],
+    [
+      'to try again when it was taken back meanwhile',
+      () => standingAnswer(),
+      'That is not saved yet. Try again.',
+    ],
+  ])('says, of a job said to have another mark, %s', async (_what, read, says) => {
+    const user = userEvent.setup()
+    const onMarked = vi.fn()
+    marksService(() => marksAnswer(409, { detail: ALREADY, marked: 'passed' }), read)
+    render(<LeadsPanel onMarked={onMarked} />)
+    await shownLeads()
+
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+
+    expect((await shownLeads())[0]).toHaveTextContent(says)
+    expect(button(`I applied to ${ON_PLATFORM}`)).toBeVisible()
+    expect(onMarked).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the list again after an undo when one read meanwhile left the lead out', async () => {
+    const user = userEvent.setup()
+    const later = laterAnswer()
+    const { lists } = marksService(() => marked(), () => later.reply)
+    render(<LeadsPanel />)
+    await shownLeads()
+    await user.click(button(`I applied to ${ON_PLATFORM}`))
+    await settle()
+    lists.push(() => leads(STAFF_ENGINEER))
+    await user.click(button(`Undo applying to ${ON_PLATFORM}`))
+    showPage('visible')
+    await settle()
+    expect(titlesShown(await shownLeads())).toEqual(['Staff Engineer'])
+
+    later.send(undoneAnswer())
+    await settle()
+
+    expect(titlesShown(await shownLeads())).toEqual(['Platform Lead', 'Staff Engineer'])
+    expect(screen.getByRole('status')).toHaveTextContent('Undone')
   })
 
   it('lets a marked lead go with the next list, its focus to the heading, and shows one undone elsewhere unmarked', async () => {

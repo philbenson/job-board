@@ -702,6 +702,18 @@ describe('LinksPanel', () => {
     expect(screen.getByText('Harbour Engineer')).toBeVisible()
   })
 
+  it('moves focus to the heading when a read takes away the link whose button held it', async () => {
+    service({ get: [listed(linkWith()), listed({ ...openLink(), id: 99 })] })
+    render(<LinksPanel />)
+    await screen.findByRole('list')
+    button(`Remove ${NUMBERED}`).focus()
+
+    fireEvent(document, new Event('visibilitychange'))
+
+    expect(await screen.findByText('Harbour Engineer')).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus()
+  })
+
   it('reads the list once on mount, and again each time the page changes', async () => {
     const fetchMock = service({
       get: [listed(openLink()), listed(openLink({ marked: 'applied' }))],

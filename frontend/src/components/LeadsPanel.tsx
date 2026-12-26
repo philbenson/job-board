@@ -218,7 +218,7 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failure, retry, more, search, changed } = usePages(
+  const { shown, reading, failure, retry, more, search, refresh, changed } = usePages(
     readPage,
     postingId,
     changes,
@@ -363,6 +363,10 @@ export function LeadsPanel({
       showChange(lead.posting_id, null, () => {
         setStatus(UNDONE)
       })
+      // A list read before the undo was made, and shown since, has no such lead.
+      if (!latest.current.some(({ posting_id }) => posting_id === lead.posting_id)) {
+        refresh()
+      }
     } else if (undone !== null && 'notMade' in undone) {
       notKnownMade(lead, 'unmarked', undone)
     } else if (undone !== null && 'marked' in undone) {
@@ -458,7 +462,7 @@ export function LeadsPanel({
         </p>
       )}
       {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (
-        <LeadFilter onFind={find} />
+        <LeadFilter shown={shown.query} onFind={find} />
       )}
       {shown !== null && shown.items.length === 0 && lookedFor !== '' && (
         <p>{`No leads match: ${lookedFor}. Ask for less, or clear the form to see them all.`}</p>

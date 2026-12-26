@@ -18,7 +18,8 @@ export type Looked = { stands: Standing | 'unsent' | 'unknown' }
  * was running, or the panel has gone. `askOrLook` is the same for a change of
  * the mark or the star on one lead, but that a change with no answer, which may
  * have been made all the same, is followed by one read of how that lead stands,
- * before anything else can be sent.
+ * before anything else can be sent. A `send` that has read that itself resolves
+ * to it.
  */
 export function useMarking() {
   const { getToken } = useAuth()
@@ -50,7 +51,7 @@ export function useMarking() {
 
   function askOrLook<T>(
     postingId: number,
-    send: (signal: AbortSignal) => Promise<Outcome<T>>,
+    send: (signal: AbortSignal) => Promise<Outcome<T> | Looked>,
   ): Promise<T | Refused | Looked | null> {
     return ask<T | Refused | Looked>(async (signal) => {
       const outcome = await send(signal)

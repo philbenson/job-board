@@ -113,7 +113,10 @@ describe('markLead', () => {
     const detail = 'You already passed on this job. Undo that first to mark it as applied.'
     reply(() => marksAnswer(409, { detail, marked: 'passed' }))
 
-    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({ refused: detail })
+    expect(await markLead(signedIn, 7, { kind: 'applied' }, signal())).toEqual({
+      refused: detail,
+      other: 'passed',
+    })
   })
 
   it("gives the service's rule, as a sentence, when it refuses the reason", async () => {

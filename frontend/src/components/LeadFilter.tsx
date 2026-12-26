@@ -24,10 +24,18 @@ const SORT_CHOICES: readonly Choice<LeadSort>[] = [
  * What to look for among the leads, and how to order and group them. Nothing
  * is asked while it is being filled in: Find sends it all, and Clear empties it
  * and asks for every lead again. Neither is held while leads are read, since
- * each takes the place of the search before it.
+ * each takes the place of the search before it. `shown` is what the list on show
+ * was asked with, to start from: the form leaves the page while there are no
+ * leads, and the order chosen holds for those that come after.
  */
-export function LeadFilter({ onFind }: { onFind: (query: LeadQuery) => void }) {
-  const [typed, setTyped] = useState(EVERY_LEAD)
+export function LeadFilter({
+  shown,
+  onFind,
+}: {
+  shown: LeadQuery
+  onFind: (query: LeadQuery) => void
+}) {
+  const [typed, setTyped] = useState(shown)
   const headingId = useId()
   const edit = (change: Partial<LeadQuery>): void => {
     setTyped((query) => ({ ...query, ...change }))
