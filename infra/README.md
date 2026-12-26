@@ -430,7 +430,7 @@ A batch of fewer than five postings never stops for this reason, so a person wit
 
 ### When every run fails for something unexpected
 
-A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is the service's own, though, each run puts one more posting off and rates none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
+A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is the service's own, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
 
 1. Find the fault and mend it. The log gives only the kind of the error, since its text could quote a key.
 2. [Deploy](#deploying-a-change) the functions.
