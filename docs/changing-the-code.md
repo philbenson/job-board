@@ -49,7 +49,7 @@ A person's provider is read from their key's own row, never from a constant. The
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `on_request/failures.py`, in each table's check that lists them, with a migration, and in the pages' sentences, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
+6. **A failure no other provider has**, if there is one: in `on_request/failures.py`, with a migration, since each table's check is made from it, and in the pages' sentences, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. Nothing notices when one is missing.
 
@@ -97,7 +97,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 
 ## Adding a section of the profile
 
-1. **Its body** in `profile_sections.py`, with its limits. The interviewer's model reads the descriptions of its fields too.
+1. **Its body** in `profile_sections.py`, with [its limits](#adding-a-limit-the-web-app-says-too). The interviewer's model reads the descriptions of its fields too.
 2. **Its field and its route** in `profiles.py`. The field is null until the section is saved, and the table needs no migration.
 3. **The interviewer's tool that saves it**, in `SectionName` and `SECTION_TOOLS` in `interview/tools.py`.
 4. **Its lines** in `scoring/profile_text.py`. A rating reads that text alone.
@@ -141,7 +141,7 @@ If a person can paste a link to it, there is more:
 | Where | What | If you forget |
 | --- | --- | --- |
 | `Source` in `links/addresses.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
-| `source_is_known` on `pasted_links` in `models.py`, with a migration | its name | a test compares it with `Source`, and another with the fetcher's list |
+| a migration in `backend/migrations/versions/` | its name in the check on `pasted_links`, which is made from `Source` | `tests/test_schema_catalog.py` fails. Once it is there, a test of the fetcher fails until the fetcher has that source |
 | `frontend/src/api/links.ts` and `LinksPanel.tsx` | its name, in two lists | the type check fails |
 | `LinksPanel.tsx`, `links/routes.py`, [what the job board does](what-it-does.md) and the [front page](../README.md) | the sentences that name such sources | nothing notices |
 
