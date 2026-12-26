@@ -2,19 +2,31 @@ import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { Update, UpdateToWrite } from '../api/applicationUpdates.ts'
 import type { Mark } from '../api/marks.ts'
-import { marksAnswer, newerMark, standingAnswer, undoneAnswer, undoRefused } from './markAnswers.ts'
+import {
+  MAX_UPDATES,
+  marksAnswer,
+  newerMark,
+  standingAnswer,
+  TOO_MANY,
+  undoneAnswer,
+  undoRefused,
+} from './markAnswers.ts'
 
 const PAGE = 2
 
 /**
  * The marks routes over `marks`, two to a page, with the updates on them. They
- * keep what they are sent, as the backend does, and a new update is the last
- * written. `fail` answers the next request a 500 and `refuse` answers it what
- * it is given, with nothing changed; `lose` makes the next change and answers it
- * a 500 all the same; `hold` keeps the next waiting until the function it gives
- * is called. How a lead stands is read from the same marks, and `loseStanding`
- * answers the next such read a 500. An undo has to name the mark there is by when
- * it was made, or it is refused, so `asked` leaves that out of each undo's address.
+ * keep what they are sent, as the backend does, list the marks of the kind asked
+ * for and the updates in its order, and answer a 404 for a mark or an update that is
+ * not kept and a 409 for an update past the most there can be. They check no body, so
+ * a test of a refused field uses `refuse`. A new update is the last written.
+ * `fail` answers the next request a 500 and `refuse` answers it what it is given,
+ * with nothing changed; `lose` makes the next change and answers it a 500 all the
+ * same; `hold` keeps the next waiting until the function it gives is called. How a
+ * lead stands is read from the same marks, and `loseStanding` answers the next such
+ * read a 500. An undo has to name the mark there is by when it was made, or it is
+ * refused, where the backend takes one that names none; `asked` leaves that out of
+ * each undo's address.
  */
 export function marksService(marks: Mark[]) {
   let kept = marks
@@ -28,7 +40,9 @@ export function marksService(marks: Mark[]) {
 
   function keepUpdates(postingId: number, edit: (updates: Update[]) => Update[]): void {
     kept = kept.map((mark) =>
-      mark.posting_id === postingId ? { ...mark, updates: edit(mark.updates) } : mark,
+      mark.posting_id === postingId
+        ? { ...mark, updates: edit(mark.updates).toSorted(latestFirst) }
+        : mark,
     )
   }
 
@@ -42,32 +56,47 @@ export function marksService(marks: Mark[]) {
     }
     if (method === 'GET') {
       const offset = Number(url.searchParams.get('offset'))
-      return marksAnswer(200, { marks: kept.slice(offset, offset + PAGE), total: kept.length })
+      const listed = kept.filter((mark) => mark.kind === url.searchParams.get('kind'))
+      return marksAnswer(200, { marks: listed.slice(offset, offset + PAGE), total: listed.length })
     }
     const [postingId = 0, updateId = 0] = (url.pathname.match(/\d+/g) ?? []).map(Number)
-    if (method === 'DELETE') {
-      if (updateId === 0) {
-        const mark = kept.find((one) => one.posting_id === postingId)
-        if (mark !== undefined && url.searchParams.get('marked_at') !== mark.marked_at) {
-          return newerMark(mark.kind)
-        }
-        const updates = mark?.updates.length ?? 0
-        if (updates > Number(url.searchParams.get('losing'))) {
-          return undoRefused(updates)
-        }
-        kept = kept.filter((mark) => mark.posting_id !== postingId)
-      } else {
-        keepUpdates(postingId, (updates) => updates.filter((one) => one.id !== updateId))
+    const mark = kept.find((one) => one.posting_id === postingId)
+    if (method === 'DELETE' && !url.pathname.includes('/updates')) {
+      if (mark === undefined) {
+        return marksAnswer(404, { detail: 'no such mark' })
       }
+      if (url.searchParams.get('marked_at') !== mark.marked_at) {
+        return newerMark(mark.kind)
+      }
+      const updates = mark.updates.length
+      if (updates > Number(url.searchParams.get('losing'))) {
+        return undoRefused(updates)
+      }
+      kept = kept.filter((one) => one !== mark)
       return undoneAnswer()
     }
-    const says = JSON.parse(String(init?.body)) as UpdateToWrite
-    sent.push(says)
-    const before = kept.find((mark) => mark.posting_id === postingId)?.updates ?? []
+    const says = method === 'DELETE' ? null : (JSON.parse(String(init?.body)) as UpdateToWrite)
+    if (says !== null) {
+      sent.push(says)
+    }
+    if (mark?.kind !== 'applied') {
+      return marksAnswer(404, { detail: 'no such mark' })
+    }
+    const there = mark.updates.find((one) => one.id === updateId)
+    if (method !== 'POST' && there === undefined) {
+      return marksAnswer(404, { detail: 'no such update' })
+    }
+    if (says === null) {
+      keepUpdates(postingId, (updates) => updates.filter((one) => one !== there))
+      return undoneAnswer()
+    }
+    if (method === 'POST' && mark.updates.length >= MAX_UPDATES) {
+      return marksAnswer(409, { detail: TOO_MANY })
+    }
     const made: Update = {
       id: nextUpdate,
       written_at: `2026-12-19T12:00:00.${nextUpdate}Z`,
-      ...before.find((one) => one.id === updateId),
+      ...there,
       ...says,
       note: says.note ?? null,
     }
@@ -128,6 +157,15 @@ export function marksService(marks: Mark[]) {
       }
     },
   }
+}
+
+/** The backend's LATEST_FIRST, in its marks/updates.py: by day, when written, and number. */
+function latestFirst(one: Update, other: Update): number {
+  return (
+    Date.parse(other.happened_on) - Date.parse(one.happened_on) ||
+    Date.parse(other.written_at) - Date.parse(one.written_at) ||
+    other.id - one.id
+  )
 }
 
 function withoutTime(address: string): string {

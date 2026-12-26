@@ -36,11 +36,11 @@ describe('the questions routes', () => {
     ['a part that is neither words nor a lead', { ...lastQuestionWith(), answer: [{ html: '<b>' }] }],
     ['a lead with no address', { ...lastQuestionWith(), answer: [{ lead: { ...namedLeadWith(), url: null } }] }],
     ['a question with no words', { ...lastQuestionWith(), question: null }],
-  ])('reads %s as no answer', async (_what, last) => {
+  ])('says that the page is too old for %s', async (_what, last) => {
     const body = { ...questionsWith(), last } as ReturnType<typeof questionsWith>
     stubQuestionService({ read: [() => questionsAnswer(200, body)] })
 
-    expect(await fetchQuestions(signedIn)).toBe('not-sent')
+    expect(await fetchQuestions(signedIn)).toBe('page-too-old')
   })
 
   it('asks a question about a job in the body, and gives it as running', async () => {
@@ -56,7 +56,11 @@ describe('the questions routes', () => {
   it.each([
     [404, 'no such lead', 'This job is no longer among your leads. Take it off to ask without it.'],
     [409, 'Your last question is still being answered; wait for it to finish', 'Your last question is still being answered; wait for it to finish'],
-    [422, [{ msg: 'a question must be at most 500 characters' }], 'a question must be at most 500 characters.'],
+    [
+      422,
+      [{ type: 'question_too_long', loc: ['body', 'question'], msg: 'A question can be at most 500 characters' }],
+      'A question can be at most 500 characters.',
+    ],
     [429, 'You can ask the next in 5 minutes.', 'You can ask the next in 5 minutes.'],
   ])('says why a question was refused with a %i', async (status, detail, message) => {
     stubQuestionService({ ask: [() => questionsAnswer(status, { detail })] })

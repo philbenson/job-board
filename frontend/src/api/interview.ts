@@ -1,4 +1,4 @@
-import { firstProblem, refusedFor } from './refusals.ts'
+import { refusalIn, refusedFor } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
@@ -173,8 +173,7 @@ export function answerInterview(
     signal,
     read: (status, body) => {
       if (status === 422) {
-        const problem = firstProblem(body)
-        return problem && { refused: problem.says }
+        return refusalIn(status, body)
       }
       return status === 202 ? gotFrom(body) : notInAState(status, body)
     },
@@ -238,7 +237,7 @@ function isOneOf<T extends string>(choices: Record<T, true>, value: unknown): va
 /**
  * Whether the body has the interview's shape. A status, failure code or
  * section this page does not know means it is older than the backend, and
- * only a reload brings the newer, so the body reads as no answer.
+ * only a reload brings the newer, so the body reads as "page-too-old".
  */
 function isInterview(body: unknown): body is InterviewBody {
   if (typeof body !== 'object' || body === null) {

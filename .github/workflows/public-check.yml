@@ -2,7 +2,7 @@ name: public check
 
 # Every push checks every tracked file, path, commit message, commit identity,
 # ref name and annotated tag, in every commit of the history, for a private name
-# or personal contact details. A file that is not text has only its path checked.
+# or personal contact details. A binary file has only its path checked.
 on:
   push:
   workflow_dispatch:

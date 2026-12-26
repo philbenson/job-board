@@ -28,6 +28,8 @@ Nothing here is needed to run job-board on your own machine. The web service, th
  six hours, or silence ---> an email to you
 ```
 
+If an alarm has just emailed you, go to [When an alarm comes](#when-an-alarm-comes). To set all this up, go to [Setting it up](#setting-it-up), and after each merge to [Deploying a change](#deploying-a-change). To pause or remove it, go to [Stopping it for a while](#stopping-it-for-a-while) or [Taking it all down](#taking-it-all-down).
+
 ## What each part is for
 
 There are two Terraform folders, because the deployment needs some things to exist before it can run.
@@ -51,15 +53,9 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 ## What it costs
 
-**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 31 dollars if scoring never stopped. Model calls are not part of this: each person's scoring is paid by their own key.
+**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 36 dollars if scoring never stopped and every other run took as long as its limit allows. Model calls are not part of this: each person's scoring is paid by their own key.
 
 The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: four minutes for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
-
-The fetcher's four minutes are one for the job boards and three for the application forms it reads after them. It reads at most 300 forms a run, half a second or more apart, which is at least two and a half minutes. Those three minutes are for the first runs alone, while the jobs already stored wait to have their forms read. After that a run reads only the forms of new and changed jobs, and should take little more than a minute: 30 × 60 s × 1 GB = 1,800 gigabyte-seconds a month. The table counts every run as one of the first.
-
-A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
-
-Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
@@ -80,9 +76,17 @@ The most it could cost is set by the limits in `app/`. Two scoring runs going ev
 
 The pages and AWS's published price lists were read on 18 December 2026. Prices change, and a new account also starts with credits: see [the free plan](https://aws.amazon.com/free/).
 
+### Where the lengths of the runs come from
+
+The fetcher's four minutes are one for the job boards and three for the application forms it reads after them. It reads at most 300 forms a run, half a second or more apart, which is at least two and a half minutes. Those three minutes are for the first runs alone, while the jobs already stored wait to have their forms read. After that a run reads only the forms of new and changed jobs, and should take little more than a minute: 30 × 60 s × 1 GB = 1,800 gigabyte-seconds a month. The table counts every run as one of the first.
+
+A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
+
+Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
+
 ## Setting it up
 
-You need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. You also need [GitHub's command line](https://cli.github.com/), `gh`, signed in, for one question in step 2. The database must already be on its newest migration and reachable from the internet over an encrypted connection.
+You need the web service running, as [deploying it](../docs/deploying.md) sets it up. You also need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. Step 2 asks one question of [GitHub's command line](https://cli.github.com/), `gh`, signed in, and step 4 runs a check with [uv](https://docs.astral.sh/uv/). The database must already be on its newest migration and reachable from the internet over an encrypted connection.
 
 Run the commands from this folder, `infra/`. They use `us-east-1`. For another region, change it everywhere it appears.
 
@@ -139,13 +143,19 @@ cd ..
 
 **Follow the link in the email AWS sends you.** No alarm reaches you until you do.
 
-`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies. If AWS says an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, and remember that both projects now share it.
+`bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies.
+
+If `terraform apply` stops because an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, with the account's number for `ACCOUNT`, then run `terraform apply` again. Remember that both projects now share it.
 
 ### 4. The two secrets
 
 Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
 
-The database's address. Copy the external URL from the Connect menu on the database's page on Render, not the internal one, which works only inside Render. Give it this ending: `postgresql://user:password@host:port/database?sslmode=verify-full&sslrootcert=system`. If it already ends in `?sslmode=require`, replace that ending instead of adding to it. The new ending encrypts the connection and also checks that the server is the one the address names. `sslmode=require` encrypts without that check, so the password could go to a server pretending to be the database. The functions refuse an address that does not demand an encrypted connection. Use the direct address, not the pooled one on port 6432. A pooler can send one run's statements over several connections, and the locks that keep two runs off one person or one board belong to the connection that took them. Two runs could then work at once, or a lock could stay held and keep every later run out. A line with `not held at its release` in a function's log means that this has happened:
+The database's address. Copy it from the Connect menu on the database's page on Render, and make it right in three ways before you paste it:
+
+- **The external one, not the internal one**, which works only inside Render.
+- **The direct one, not the pooled one** on port 6432. The locks that keep two runs off one person or one board belong to the connection that took them, and a pooler can send one run's statements over several. Two runs could then work at once, or a lock could stay held and keep every later run out.
+- **With this ending:** `postgresql://user:password@host:port/database?sslmode=verify-full&sslrootcert=system`. If it already ends in `?sslmode=require`, replace that ending instead of adding to it. The new ending encrypts the connection and also checks that the server is the one the address names. `sslmode=require` encrypts without that check, so the password could go to a server pretending to be the database. The functions refuse an address that does not demand an encrypted connection.
 
 ```sh
 read -rs VALUE && printf %s "$VALUE" | aws ssm put-parameter --type SecureString \
@@ -166,7 +176,7 @@ aws ssm get-parameters --names /job-board/database-url /job-board/model-key-encr
   --query 'Parameters[].[Name,Type]' --output text
 ```
 
-Check also that the database takes the two limits the functions ask of it, which end a session whose function has gone and free the locks it held. This needs [uv](https://docs.astral.sh/uv/), and asks for the database's address once more, with the same ending:
+Check also that the database takes the two limits the functions ask of it, which end a session whose function has gone and free the locks it held. This asks for the database's address once more, with the same ending:
 
 ```sh
 read -rs VALUE && printf %s "$VALUE" | SSL_CERT_FILE="$(uv run --project ../backend python -m certifi)" \
@@ -206,13 +216,25 @@ Open the repository's **Actions** page, choose **deploy to AWS**, and run it on 
 gh workflow run deploy-aws.yml --ref main
 ```
 
-It builds the fetcher and the image from that commit, pushes the image, shows the plan, and applies that same plan.
+It builds the fetcher and the image from that commit, pushes the image, shows the plan, and applies that same plan. If the environment has a required reviewer, the run first waits for your approval.
+
+The run is green when it worked. If a step fails, its log says why. Mend the cause and start the workflow again, which is safe on the same commit.
 
 ### 7. Start the fetcher once
+
+The fetcher's schedule comes round once a day, at 09:17, so start it by hand to have postings today:
 
 ```sh
 aws lambda invoke --function-name job-board-fetcher --invocation-type Event /dev/null
 ```
+
+It prints `"StatusCode": 202`, which says that the run was asked for. A few minutes later the fetcher's log has a line with `board fetched` for each board, which says how many jobs it saw:
+
+```sh
+aws logs tail /aws/lambda/job-board-fetcher --since 30m
+```
+
+At the next quarter of an hour, dispatch queues each person who has a working model key and a target title, and whose profile has gone half an hour without a change. Their first leads are on the page some minutes after that, at most 25 for each run.
 
 Two emails come soon after the first deployment, saying that the fetcher and dispatch have been silent. They are right: neither has run yet. Dispatch's alarm clears once its first quarter of an hour has come round, and the fetcher's within an hour or two of this command, since AWS looks at an alarm that covers more than a day only once an hour.
 
@@ -237,13 +259,15 @@ Run the workflow as well after a change to the backend code that scoring uses, s
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
 
+GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and counts what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
+
 GitHub switches the daily look off when a public repository has had no activity for 60 days, and leaves it off in a new fork. To turn it on, choose **functions behind** on the **Actions** page, then **Enable workflow**. A run of it that fails could not look, and says nothing about the functions. Run it again from its own page, since it counts as a check on the commit too.
 
 Nothing here deploys by itself. Running the workflow twice on `main`'s newest commit is safe. It refuses any older one: running an old run again would put the functions back to that run's code. To go back, revert the change on `main` and deploy that in the same way, but keep the file of any migration that has already run: without it the web service's next deployment fails.
 
 A change in `bootstrap/` is applied by you, from your machine, with `terraform apply` in that folder. That includes any new permission the deploy role needs: the workflow cannot widen its own role.
 
-If a run was killed halfway, the next one may say the state is locked. Make sure no other run is going, then use the number it prints: `terraform force-unlock NUMBER` in `app/`, after the `terraform init` shown under *Taking it all down*.
+If a run was killed halfway, the next one may say the state is locked. Make sure no other run is going, then use the `ID` it prints under *Lock Info*: `terraform force-unlock ID` in `app/`, after the `terraform init` shown under *Taking it all down*.
 
 ## Looking for security holes in the functions' image
 
@@ -272,7 +296,14 @@ done
 
 The next deployment puts the descriptions back.
 
-**The database's address.** When its password changes, change it here and in the web service.
+**The database's address.** Render does not change a password in place. Instead you [add a new user](https://render.com/docs/postgresql-credentials), which becomes the default one, and delete the old one:
+
+1. On the database's page on Render, under **Credential Rotation**, add a new default credential.
+2. Sync the blueprint on Render. The web service's `DATABASE_URL` comes from it, and takes the new user only then. See on the service's Environment page that it did, and that the service is live with it.
+3. Store the new external address here, with the ending of [step 4](#4-the-two-secrets), and make every copy fresh as above.
+4. Delete the old user, once both run on the new one. Until then the old password still opens the database.
+
+Render's page was read on 25 December 2026, and these steps have not been tried on a real account.
 
 **The key that opens people's model keys lives in two places, here and in the web service, and the two must match.** Replacing it makes every saved model key unreadable, for good: each person has to enter theirs again. Do it only when the key may have leaked. Change the web service first, then this copy straight after. Until both match, scoring skips each person whose key was saved under the other one, with a warning in its log and no alarm. It fails, and so raises an alarm, only when it can open nobody's saved key. So read the scoring log after changing the key:
 
@@ -297,7 +328,7 @@ Replacing the secrets is not enough. Whoever ran that deployment could also have
 
    The roles should be `job-board-fetcher`, `job-board-dispatch`, `job-board-scoring`, `job-board-fetcher-schedule` and `job-board-dispatch-schedule`, and the functions the first three of those names. Delete any other role, and any other function that uses a role of this project, in the AWS console.
 3. Deploy the new commit. Terraform puts back what it manages, such as who may take each role.
-4. Only now replace both secrets, as above. Change the database's password itself, and not only the copy of it here.
+4. Only now replace both secrets, as under [Changing a secret](#changing-a-secret). For the database that means a new user and the old one deleted, not only a new copy of the address here.
 5. Tell each person to replace their model key with the company it is from, then to enter the new one. Such a deployment could have read every key saved here, and a key that was read works until it is withdrawn there.
 
 Terraform does not see what was added beside its own work, such as a second policy on one of its roles. If you cannot tell what was changed, remove everything in `app/` with the first step of *Taking it all down*, delete whatever of this project the two lists still show, and deploy again before replacing the secrets.
@@ -316,6 +347,8 @@ Read the last hours of a log:
 ```sh
 aws logs tail /aws/lambda/job-board-scoring --since 6h
 ```
+
+A line with `not held at its release` in a function's log means that the stored address is probably the pooled one. Store the direct one, as in [step 4](#4-the-two-secrets) and with `--overwrite`, and [make every copy fresh](#changing-a-secret).
 
 See which alarms are ringing now:
 
@@ -354,8 +387,14 @@ The error in its log gives the number of the person whose rating stopped, and th
 | `blocked-401`, `blocked-402` or `blocked-403` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. If `blocked-402` goes on for one person's Google key alone, their credit is probably used up, and Google said so in a word that this service does not know. |
 | `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
 | `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The person reads both beside their key. If the keys of several people are refused so, it is the country. |
+| `country-refused` | The company does not serve the place that the functions run in. It refuses everybody whose key is with that company, and waiting does not mend it. What does is a key of another company, which each of them saves in place of theirs. |
+| `model-not-found` | The company no longer serves the model that this service asks it for. Nobody's key is at fault and none is marked. Everybody whose key is with that company goes unrated until you change `MODEL` in its module under `backend/src/job_board/providers/`, and deploy both the web service and the functions. |
 | `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
 | `unusable-replies` | The first five replies of a batch were read, and none held a rating. [What to do](#when-no-reply-holds-a-rating) cannot wait. |
+| `unopenable` | The person's saved key is damaged, and this service cannot open it. Every run for them fails until they save their key again. The panel that holds their key does not say so: they read it only when they ask for something that a model writes. So tell them. [The list of everybody](../docs/deploying.md#removing-somebody) has the user ID that goes with the number in the log. |
+| `connection-error` | The company's API could not be reached, and the run had rated nothing before that. The next run asks again. If it goes on, see what the company says of its API's state. |
+| `lost-the-lock` | The run lost the connection to the database that keeps other runs off this person, so it stopped. The next run asks again. If it goes on, see that the stored address is [the direct one](#4-the-two-secrets). |
+| `unexpected: …`, with the kind of error | Something that nobody foresaw. If the person's next run rates postings, the fault was probably one posting's, and that one waits a day. If their runs go on failing so, [the fault is not one posting's](#when-every-run-fails-for-something-unexpected). |
 
 ### When no reply holds a rating
 
@@ -389,6 +428,21 @@ A run that stops for this has asked about five more postings, and stops there. T
 5. [Deploy](#deploying-a-change). That has the function read the queue again.
 
 A batch of fewer than five postings never stops for this reason, so a person with little left to rate does not ring the alarm.
+
+### When every run fails for something unexpected
+
+A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is not one posting's, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
+
+1. Find the fault and mend it. The log gives only the kind of the error, since its text could quote a key.
+2. [Deploy](#deploying-a-change) the functions.
+3. If you do not want to wait a day for those postings, delete what counts them from the service's database, from when the fault began:
+
+   ```sql
+   DELETE FROM unrated_requests
+   WHERE reason LIKE 'unexpected: %' AND asked_at >= '2026-01-31 14:15+00';
+   ```
+
+   The time is when the first run that failed started, in UTC, as for [empty answers](#when-no-reply-holds-a-rating). The next runs ask about those postings again. The company may have billed some of the requests that this takes out of the count, so a person can pay for more than 100 that day.
 
 ### A company's board that lists nothing
 
@@ -456,7 +510,7 @@ QUEUE_READER=$(aws lambda list-event-source-mappings --function-name job-board-s
 aws lambda update-event-source-mapping --uuid "$QUEUE_READER" --no-enabled --query State --output text
 ```
 
-A run under way can last fifteen minutes more. The silence alarms then ring, as they should.
+A run under way can last fifteen minutes more. The silence alarms then ring, as they should, and so does the overdue alarm if anybody was still queued.
 
 To start it again, run the last command with `--enabled` in place of `--no-enabled`, and switch the schedules on. The next deployment does both too, so deploy nothing while it has to stay stopped, even if an issue says that the functions are behind.
 

@@ -98,7 +98,7 @@ describe('the briefs in the lists of marked jobs', () => {
   })
 
   it.each([
-    ['status', briefOfJobWith({ brief: writtenBriefWith(), left: 9 }), 'Undone', `Undone ${OF_HARBOUR}: its brief is written, and is kept with the job.`],
+    ['status', briefOfJobWith({ brief: writtenBriefWith(), left: 9 }), 'Undone', `Undone. ${OF_HARBOUR}: its brief is written, and is kept with the job.`],
     ['alert', briefOfJobWith({ failure: 'declined', last_asked: 12, left: 9 }), '', `${OF_HARBOUR}: Your brief was not written. The model declined to reply.`],
   ])('says by its name in the %s line what became of one whose job was taken back, until the next change', async (role, end, before, said) => {
     await mount('applied', end)

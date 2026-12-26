@@ -4,6 +4,7 @@ import { Confirm } from './Confirm.tsx'
 import { focusHere } from './focusHere.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 import { updateText } from './updateText.ts'
+import type { OnUnsent } from './useUnsent.ts'
 
 /** What the person is doing with an update: the list holds it, through `onDoing`. */
 export type Doing = 'correct' | 'remove' | null
@@ -23,6 +24,7 @@ export function UpdateItem({
   held,
   onDoing,
   onChange,
+  onUnsent,
   onLeft,
 }: {
   job: string
@@ -32,6 +34,7 @@ export function UpdateItem({
   held: boolean
   onDoing: (next: Doing) => void
   onChange: (change: UpdateChange) => Promise<UpdateOutcome>
+  onUnsent: OnUnsent
   onLeft: () => void
 }) {
   const [problem, setProblem] = useState('')
@@ -66,6 +69,7 @@ export function UpdateItem({
           save="Save"
           saveName={`Save ${name}`}
           held={held}
+          onUnsent={onUnsent}
           onSave={async (says) => {
             const outcome = await onChange({ do: 'correct', id: update.id, says })
             if (outcome === 'made') {

@@ -42,11 +42,11 @@ describe('the routes of a brief', () => {
     ['a brief of no number', { brief: { ...writtenBriefWith(), id: null } }],
     ['a last one that is no number', { last_asked: '12' }],
     ['a brief of no day', { brief: { ...writtenBriefWith(), posting_read_at: null } }],
-  ])('reads %s as no answer', async (_what, fields) => {
+  ])('says that the page is too old for %s', async (_what, fields) => {
     const body = { ...briefOfJobWith(), ...fields } as BriefOfJob
     stubBriefService({ read: [() => briefAnswer(200, body)] })
 
-    expect(await fetchBrief(signedIn, 7)).toBe('not-sent')
+    expect(await fetchBrief(signedIn, 7)).toBe('page-too-old')
   })
 
   it('asks for a brief about the job, and gives it as being written', async () => {

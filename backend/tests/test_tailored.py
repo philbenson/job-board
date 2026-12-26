@@ -4,6 +4,7 @@ import pytest
 
 from job_board.on_request.failures import EmptyReply
 from job_board.resumes.text_rules import checked_resume_text
+from job_board.tailoring import ranks
 from job_board.tailoring.draft import Draft
 from job_board.tailoring.own_lines import own_lines
 from job_board.tailoring.tailored import (
@@ -16,6 +17,7 @@ from job_board.tailoring.tailored import (
     as_text,
     tailored,
 )
+from job_board.tailoring.wording import stretches
 
 OWN = [
     "Mara Quill",  # 1
@@ -304,6 +306,25 @@ def test_a_line_put_under_a_job_it_was_not_done_in_is_past_what_the_check_can_te
     written = of(moved, heading="Harbour Engineer, Quillfeather, 2019 to 2021")
 
     assert counts(written) == (0, 0, 0)
+
+
+def test_the_titles_of_a_line_are_read_once_however_many_lines_rest_on_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read: list[str] = []
+
+    def noted(text: str) -> list[str]:
+        read.append(text)
+        return stretches(text)
+
+    monkeypatch.setattr(ranks, "stretches", noted)
+    tides = {"text": "Kept tide tables.", "rests_on": [9]}
+    freight = {"text": "Assistant at Lantern Freight", "rests_on": [8]}
+
+    of(tides, freight, tides, {**tides, "text": "Kept the tables."}, freight)
+
+    assert sum("Kept the tide tables" in text for text in read) == 1
+    assert sum("Assistant, Lantern Freight" in text for text in read) == 1
 
 
 def test_as_text_it_reads_as_it_is_shown() -> None:

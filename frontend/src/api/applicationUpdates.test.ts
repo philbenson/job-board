@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
-import { marksAnswer, undoneAnswer, updateWith } from '../test/markAnswers.ts'
+import { marksAnswer, TOO_MANY, undoneAnswer, updateWith } from '../test/markAnswers.ts'
 import {
   changeUpdates,
   type UpdateChange,
@@ -81,9 +81,8 @@ describe('changeUpdates', () => {
   })
 
   it("gives the service's sentence when the application is full, and its rule when a field is refused", async () => {
-    const full = 'This application has 50 updates, the most it can hold.'
-    reply(() => marksAnswer(409, { detail: full }))
-    expect(await send(ADD)).toEqual({ refused: full })
+    reply(() => marksAnswer(409, { detail: TOO_MANY }))
+    expect(await send(ADD)).toEqual({ refused: TOO_MANY })
 
     const msg = 'The day cannot be before January 1, 2000: type the year in full'
     reply(text(422, JSON.stringify({ detail: [{ msg, loc: ['body', 'happened_on'] }] })))
@@ -96,6 +95,9 @@ describe('changeUpdates', () => {
     ['a route that is not there, removing', REMOVE, () => marksAnswer(404, { detail: 'Not Found' })],
     ['another status', CORRECT, () => marksAnswer(500, { detail: 'no' })],
     ['another status, removing', REMOVE, () => marksAnswer(500, { detail: 'no' })],
+    ['a refusal by a name every object has', CORRECT, text(404, '{"detail": "constructor"}')],
+    ['a refusal by the name of what every object is made from', CORRECT, text(404, '{"detail": "__proto__"}')],
+    ['a refusal by such a name, removing', REMOVE, text(404, '{"detail": "constructor"}')],
     ['a body that is not JSON', ADD, text(201, '<html>')],
     ['no connection', REMOVE, down],
   ])('has no answer for %s', async (_name, change, answer) => {

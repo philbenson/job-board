@@ -42,7 +42,6 @@ class FakeGitHub:
         self.issues: list[dict[str, object]] = []
 
     def deployed(self, commit: str) -> None:
-        # The newest is not put first: GitHub's page promises no order.
         self.runs.append({"run_number": len(self.runs) + 1, "head_sha": commit})
 
     def opened_by(self, login: str, title: str, body: str = "") -> dict[str, object]:
@@ -64,8 +63,9 @@ class FakeGitHub:
         fields = dict(fields or {})
         if (method, path) == ("GET", "actions/workflows/deploy-aws.yml/runs"):
             assert "branch=main" in query and "status=success" in query, query
-            # A page of its own for each, so reading only the first page is noticed.
-            return [{"workflow_runs": [run]} for run in self.runs] or [{"workflow_runs": []}]
+            # The newest first, as GitHub lists them, and a page of its own for each.
+            pages = [{"workflow_runs": [run]} for run in reversed(self.runs)]
+            return pages or [{"workflow_runs": []}]
         if (method, path) == ("GET", "issues"):
             assert "state=open" in query, query
             return [[issue] for issue in self.open_issues()] or [[]]
@@ -258,6 +258,98 @@ This issue closes by itself. The workflow **functions behind** compares the func
         self.assertIn("No deployment", self.look())
         self.assertEqual(self.github.issues, [])
 
+    def test_with_no_run_left_a_change_of_the_last_90_days_opens_the_issue(self) -> None:
+        self.change("backend/uv.lock", 95 * DAY)
+        self.change("backend/src/job_board/titles.py", 30 * DAY)
+        self.change("fetcher/go.mod", HOUR)
+        self.github.runs.clear()
+        self.assertIn("Opened issue 1", self.look())
+        [issue] = self.github.open_issues()
+        self.assertTrue(
+            str(issue["body"]).startswith(
+                f"""\
+No deployment of the scheduled functions on AWS has succeeded in the last 90 days. GitHub keeps no \
+record of an older one, so which code they run is not known here. The web service takes each \
+change by itself and the functions do not, so for now the two may follow different rules.
+
+When this issue was opened, `main` was at `{self.short("HEAD")}`. Of the files that the functions \
+are made of, 2 had changed in those 90 days:
+
+- `backend/src`: 1
+- `fetcher`: 1
+
+To bring the functions up to date, """
+            ),
+            issue["body"],
+        )
+        self.assertIn("already", self.look())
+
+    def test_with_no_run_left_a_quiet_main_opens_nothing(self) -> None:
+        self.change("backend/uv.lock", 95 * DAY)
+        self.github.runs.clear()
+        self.assertIn("No deployment succeeded in the last 90 days", self.look())
+        self.change("backend/uv.lock", HOUR)
+        self.assertIn("less than a day", self.look())
+        self.assertEqual(self.github.issues, [])
+
+    def test_with_no_run_left_a_branch_counts_from_its_merge(self) -> None:
+        self.github.runs.clear()
+        main = self.change("backend/uv.lock", 100 * DAY)
+        branch = self.change("backend/src/job_board/titles.py", 95 * DAY)
+        merge = self.git(
+            *("commit-tree", f"{branch}^{{tree}}", "-p", main, "-p", branch, "-m", "merge"),
+            environment={**self.environment, "GIT_COMMITTER_DATE": f"{NOW - 30 * DAY} +0000"},
+        )
+        self.git("update-ref", "HEAD", merge)
+        self.assertIn("Opened issue 1", self.look())
+
+    def test_an_issue_stays_open_until_a_deployment_though_its_change_grows_old(self) -> None:
+        deployed = self.change("backend/uv.lock", 100 * DAY)
+        self.github.deployed(deployed)
+        self.change("backend/uv.lock", 95 * DAY)
+        self.look()
+        self.assertEqual(len(self.github.open_issues()), 1)
+
+        self.github.runs.clear()
+        self.assertIn("Issue 1 stays open", self.look())
+        self.assertEqual(len(self.github.open_issues()), 1)
+
+    def test_a_deployed_commit_that_main_no_longer_holds_is_said_at_once(self) -> None:
+        kept = self.head()
+        taken_off = self.change("backend/src/job_board/titles.py", 3 * HOUR)
+        self.github.deployed(taken_off)
+        self.git("update-ref", "HEAD", kept)
+        for commit, change in ((taken_off, False), (taken_off, True), ("1" * 40, True)):
+            with self.subTest(commit=commit, change=change):
+                self.github.issues.clear()
+                self.github.deployed(commit)
+                if change:
+                    self.change("backend/src/job_board/titles.py", HOUR)
+                self.assertIn("Opened issue 1", self.look())
+                [issue] = self.github.open_issues()
+                self.assertTrue(
+                    str(issue["body"]).startswith(
+                        f"""\
+The scheduled functions on AWS run code that `main` does not hold. The web service runs `main`, so \
+for now the two may follow different rules.
+
+When this issue was opened, the functions ran `{commit[:7]}`, and `main` was at \
+`{self.short("HEAD")}` without that commit in its history.
+
+To bring the functions up to date, """
+                    ),
+                    issue["body"],
+                )
+                self.assertIn("already", self.look())
+
+    def test_a_deployed_change_that_its_merge_left_out_is_said_at_once(self) -> None:
+        main = self.head()
+        deployed = self.change("backend/src/job_board/titles.py", 3 * HOUR)
+        self.github.deployed(deployed)
+        merge = self.git("commit-tree", f"{main}^{{tree}}", "-p", main, "-p", deployed, "-m", "x")
+        self.git("update-ref", "HEAD", merge)
+        self.assertIn("Opened issue 1", self.look())
+
     def run_main(self, in_a_workflow: str = "true") -> tuple[int, str, str]:
         output, errors = io.StringIO(), io.StringIO()
         with (
@@ -282,10 +374,17 @@ This issue closes by itself. The workflow **functions behind** compares the func
         self.assertIn("Actions page", errors)
 
     def test_a_look_that_could_not_be_made_fails(self) -> None:
-        self.github.deployed("0" * 40)
+        (self.repository / ".git" / "HEAD").unlink()
         status, output, errors = self.run_main()
         self.assertEqual((status, output), (2, ""))
-        self.assertIn("git diff failed", errors)
+        self.assertIn("git rev-parse failed", errors)
+
+    def test_a_copy_that_holds_part_of_the_history_is_refused(self) -> None:
+        # In such a copy a deployed commit could be missing though main holds it.
+        self.write(".git/shallow", f"{self.head()}\n")
+        status, output, errors = self.run_main()
+        self.assertEqual((status, output), (2, ""))
+        self.assertIn("part of main's history", errors)
 
 
 class RequestTest(unittest.TestCase):

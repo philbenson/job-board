@@ -13,7 +13,14 @@ import {
   providerOf,
   readModelProviders,
 } from '../api/modelProviders.ts'
-import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import {
+  failed,
+  type GetToken,
+  isFinal,
+  type NoAnswer,
+  type Refused,
+  whyNot,
+} from '../api/request.ts'
 import { inAMinute } from './askInView.ts'
 import { focusHere } from './focusHere.ts'
 import { ignoreHeldEnter } from './heldEnter.ts'
@@ -25,7 +32,7 @@ import { ProviderChoice } from './ProviderChoice.tsx'
 import { ScoringStopped } from './ScoringStopped.tsx'
 import { whenVisible } from './whenVisible.ts'
 
-const READ_FAILED = 'Could not load your model key'
+const READ_FAILED = 'Could not load your model key.'
 const SAVE_FAILED = 'Could not save the key. Try again.'
 // The service goes on checking a key after the connection has dropped, for up to 25
 // seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
@@ -44,6 +51,7 @@ const UNSURE = [NOT_SAVED_YET, SAVE_UNSURE, REMOVE_UNSURE]
 const LOADING = 'Loading your model key…'
 const REMOVING = 'Removing the key…'
 const REMOVED = 'Key removed'
+const KEY_SAVED = 'Key saved'
 
 // Whose key the steps and the form are for until a saved one says.
 const FIRST_CHOSEN: ProviderCode = 'anthropic'
@@ -85,7 +93,8 @@ type PanelRead = {
  * page comes back into view, since it may have been saved, replaced or removed in
  * another window, and after the service refuses to remove it, as it does when
  * another has been saved since. Nothing is said while it is read, or if that has
- * no answer, and then it is read again a minute later while the page is in view.
+ * no answer, and then it is read again a minute later while the page is in view,
+ * unless only signing in or loading the page again can bring one.
  * What it finds changes only what is said of the key: a form in use, a key being
  * typed in it, the steps and focus stay as they are, but for two cases. The form
  * closes when what was typed in it is the key found. And when none is found, focus
@@ -181,10 +190,15 @@ export function ModelKeyPanel({
     }
   }, [])
 
+  // The token function of the first read, so the panel's lifetime below depends on
+  // nothing: were it to end and begin again while a request was out, the request
+  // would be aborted, and the panel stay held.
+  const firstToken = useRef(getToken)
+
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
-    void readBoth(getToken, controller.signal).then((read) => {
+    void readBoth(firstToken.current, controller.signal).then((read) => {
       if (read !== 'aborted') {
         showRead(read)
       }
@@ -192,7 +206,7 @@ export function ModelKeyPanel({
     return () => {
       controller.abort()
     }
-  }, [getToken, showRead])
+  }, [showRead])
 
   // A key the service can no longer open is as good as none: ask for it again.
   const usable = typeof saved === 'object' && saved.usable
@@ -225,8 +239,7 @@ export function ModelKeyPanel({
         return
       }
       if (failed(read)) {
-        // Asking again would not help a person signed out: signing in brings a new panel.
-        if (read !== 'signed-out') {
+        if (!isFinal(read)) {
           stopWaiting = inAMinute(() => {
             setWanted((count) => count + 1)
           })
@@ -268,6 +281,7 @@ export function ModelKeyPanel({
       setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
       setChosen(now.provider)
       if (sent) {
+        setStatus(KEY_SAVED)
         focusNext.current = 'replace'
       }
     })
@@ -325,14 +339,15 @@ export function ModelKeyPanel({
       return
     }
     setBusy(null)
-    setStatus('')
     if (failed(outcome)) {
+      setStatus('')
       setProblem(whyNot(outcome, SAVE_FAILED))
       focusNext.current = 'input'
       return
     }
     // The form leaves the page now, and the key in its input goes with it;
     // focus goes from its Save button to Replace.
+    setStatus(KEY_SAVED)
     setSaved(outcome.saved)
     setReplacing(false)
     if (!focusIn(guide.current)) {

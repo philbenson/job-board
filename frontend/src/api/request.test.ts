@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { failed, request, SIGN_IN_AGAIN, whyNot } from './request.ts'
+import {
+  failed,
+  isFinal,
+  RELOAD,
+  request,
+  SIGN_IN_AGAIN,
+  whyNot,
+} from './request.ts'
 
 const TOKEN = 'header.payload.signature'
 const LIMIT_MS = 5_000
@@ -117,6 +124,21 @@ describe('request', () => {
     expect(await request(aRead)).toBe('not-sent')
   })
 
+  it('says that the page is too old of a read that succeeded with a body its client cannot read', async () => {
+    answers(200, '{"status":"new"}')
+    const newer = { read: () => null }
+
+    expect(await request({ ...aRead, ...newer })).toBe('page-too-old')
+    expect(await request({ ...aChange, ...newer, onlyReads: true })).toBe('page-too-old')
+    expect(await request({ ...aChange, ...newer })).toBe('unknown')
+  })
+
+  it('says of a read answered by a page in the service’s place that it had no answer', async () => {
+    answers(200, '<html>')
+
+    expect(await request({ ...aRead, read: () => null })).toBe('not-sent')
+  })
+
   it('says of a change whose token could not be had that it was not sent', async () => {
     const fetchMock = answers(200)
 
@@ -197,11 +219,24 @@ describe('request', () => {
 })
 
 describe('whyNot', () => {
-  it('says to sign in again, repeats a refusal, and leaves the rest to the panel', () => {
+  it('says to sign in or to reload the page where that is the cure, repeats a refusal, and leaves the rest to the panel', () => {
+    expect(whyNot('page-too-old', 'Could not load.')).toBe(RELOAD)
     expect(whyNot('signed-out', 'Could not save.')).toBe(SIGN_IN_AGAIN)
     expect(whyNot({ refused: 'Too long.' }, 'Could not save.')).toBe('Too long.')
     expect(whyNot('not-sent', 'Could not save.')).toBe('Could not save.')
     expect(whyNot('unknown', 'Could not tell.')).toBe('Could not tell.')
+  })
+})
+
+describe('isFinal', () => {
+  it.each([
+    ['signed-out', true],
+    ['page-too-old', true],
+    ['not-sent', false],
+    ['unknown', false],
+    [{ refused: 'Too long.' }, false],
+  ] as const)('of %o is %s', (failure, expected) => {
+    expect(isFinal(failure)).toBe(expected)
   })
 })
 
@@ -210,6 +245,7 @@ describe('failed', () => {
     ['signed-out', true],
     ['not-sent', true],
     ['unknown', true],
+    ['page-too-old', true],
     [{ refused: 'Too long.' }, true],
     ['saved', false],
     [{ saved: 1 }, false],

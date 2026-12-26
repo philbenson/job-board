@@ -1,5 +1,6 @@
 import { changeUpdates, type UpdateChange } from '../api/applicationUpdates.ts'
 import { type Mark, type MarkKind, markLead, type MarkToMake, undoMark } from '../api/marks.ts'
+import type { RefusedForm } from '../api/refusals.ts'
 import { failed, type Outcome, type Refused } from '../api/request.ts'
 import { readStanding, type Standing } from '../api/standing.ts'
 import { starLead } from '../api/stars.ts'
@@ -45,9 +46,8 @@ const LOOK_AMONG: Record<MarkKind, string> = {
  * to what the service answered or, when its answer was lost, to what that
  * answer would have been, by how the lead then stands; to `marked` when the job
  * holds another mark than the one asked for, or than the one undone, which is
- * read when the service refuses an undo for that; to `notMade`
- * when it was not made or that cannot be told; and to null when there is nothing
- * to say.
+ * read when the service refuses the change for that; to `notMade` when it was
+ * not made or that cannot be told; and to null when there is nothing to say.
  * `update` changes an application's updates, whose answer the panel looks up itself.
  * `held` is that of `useMarking`.
  */
@@ -55,9 +55,18 @@ export function useLeadChanges() {
   const { getToken, held, ask, askOrLook } = useMarking()
 
   async function mark(postingId: number, toMake: MarkToMake) {
-    const made = await askOrLook(postingId, (signal) =>
-      markLead(getToken, postingId, toMake, signal),
-    )
+    type Made = Outcome<{ mark: Mark } | RefusedForm> | Looked
+    const made = await askOrLook(postingId, async (signal): Promise<Made> => {
+      const outcome = await markLead(getToken, postingId, toMake, signal)
+      if (typeof outcome !== 'object' || !('other' in outcome)) {
+        return outcome
+      }
+      const standing = await readStanding(getToken, postingId, signal)
+      if (standing === 'aborted') {
+        return standing
+      }
+      return failed(standing) ? { refused: outcome.refused } : { stands: standing }
+    })
     return settled(made, 'saved', LOOK_AMONG[toMake.kind], (standing) =>
       markStands(standing, toMake),
     )

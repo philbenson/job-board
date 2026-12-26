@@ -218,7 +218,7 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failure, retry, more, search, changed } = usePages(
+  const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = usePages(
     readPage,
     postingId,
     changes,
@@ -233,9 +233,13 @@ export function LeadsPanel({
     onWritingEnded,
     typing,
     onWritingRefused,
+    isRead,
   )
 
-  const { adrift } = writings.resumes
+  // A job on its way from one list to the other is in neither until the other is
+  // read, so one that has only now left them is judged once no list is being read.
+  const isAnyRead = isRead || writings.resumes.isRead
+  const adrift = writings.resumes.adrift.filter(([id]) => !isAnyRead || knownAdrift.includes(id))
   const adriftIds = adrift.map(([id]) => id)
   if (adriftIds.join() !== knownAdrift.join()) {
     setKnownAdrift(adriftIds)
@@ -363,6 +367,10 @@ export function LeadsPanel({
       showChange(lead.posting_id, null, () => {
         setStatus(UNDONE)
       })
+      // A list read before the undo was made, and shown since, has no such lead.
+      if (!latest.current.some(({ posting_id }) => posting_id === lead.posting_id)) {
+        refresh()
+      }
     } else if (undone !== null && 'notMade' in undone) {
       notKnownMade(lead, 'unmarked', undone)
     } else if (undone !== null && 'marked' in undone) {
@@ -458,7 +466,7 @@ export function LeadsPanel({
         </p>
       )}
       {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (
-        <LeadFilter onFind={find} />
+        <LeadFilter shown={shown.query} onFind={find} />
       )}
       {shown !== null && shown.items.length === 0 && lookedFor !== '' && (
         <p>{`No leads match: ${lookedFor}. Ask for less, or clear the form to see them all.`}</p>
@@ -481,6 +489,7 @@ export function LeadsPanel({
                   onStar={(starred) => {
                     void star(lead, starred)
                   }}
+                  onUnsent={() => hold(lead.posting_id)}
                   onAsk={
                     onAsk &&
                     (() => {

@@ -107,6 +107,14 @@ describe('fetchResume', () => {
 
   it.each([
     ['a success code other than 200', () => answer(203, HELD)],
+    ['a body that does not parse', () => answerText(200, 'resume')],
+  ])('has no answer for %s', async (_case, reply) => {
+    stubFetch(async () => reply())
+
+    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
+  })
+
+  it.each([
     ['a 200 without the resume', () => answerText(200, '{}')],
     ['a 200 whose resume is not an object', () => answerText(200, '{"resume": 7}')],
     [
@@ -121,12 +129,11 @@ describe('fetchResume', () => {
       'a 200 whose time is not a time',
       () => answerText(200, '{"resume": {"size_bytes": 2064, "uploaded_at": "yesterday"}}'),
     ],
-    ['a body that does not parse', () => answerText(200, 'resume')],
     ['a body that is not an object', () => answerText(200, 'null')],
-  ])('has no answer for %s', async (_case, reply) => {
+  ])('says that the page is too old for %s', async (_case, reply) => {
     stubFetch(async () => reply())
 
-    await expect(fetchResume(signedIn)).resolves.toBe('not-sent')
+    await expect(fetchResume(signedIn)).resolves.toBe('page-too-old')
   })
 })
 
