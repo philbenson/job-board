@@ -45,10 +45,10 @@ _RUNS_IT = frozenset(
         *("administrator", "advisor", "recruiter", "officer"),
     }
 )
+# Right after the name, "head" as often begins something else: "Internship - Head
+# Office", "Apprenticeship - Head Chef".
+_RUNS_IT_AFTER_ITS_NAME = _RUNS_IT - {"head"}
 _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
-# "Internship Programs - Program Manager". After a program's name a lesser role is as
-# often the trainee's own: "Internship Program - Marketing Specialist".
-_IN_CHARGE = frozenset({"manager", "mgr", "director", "head"})
 _ONLY_A_PROGRAMME = frozenset(
     {*_PLURAL_PROGRAMMES, *((*phrase, word) for phrase in TRAINING for word in _PROGRAMME)}
 )
@@ -94,7 +94,7 @@ def training_in(title: str, title_words: Phrase) -> str | None:
             if end in run and (a_programme or phrase in _PLURAL_PROGRAMMES):
                 continue
             runs = after[1:] if a_programme else after[:1]
-            if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT):
+            if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT_AFTER_ITS_NAME):
                 return " ".join(phrase)
     return None
 
@@ -103,7 +103,9 @@ def _where_it_runs_one(title: str) -> frozenset[int]:
     """After how many of the title's words a programme named there is one the job runs.
 
     In its role or after it, in "Head of Internships" and "Remote - Program Manager,
-    Internships", and before it in a part that names nothing else. Nowhere if the role
+    Internships". Before it only in a part that names nothing else, and only if the role
+    names a programme too: "Internship Programs - Program Manager", since "Internship
+    Program - Product Manager" is as often the trainee's own job. Nowhere if the role
     runs none: "Program Intern, Internship Program", "Manager Trainee Program". One
     internship is still the job's own level, whatever the role: "Marketing Manager,
     Internship".
@@ -117,8 +119,8 @@ def _where_it_runs_one(title: str) -> frozenset[int]:
     for said in map(words, parts(title)):
         if said == role:
             return frozenset({*before, *range(read + 1, len(words(title)) + 1)})
-        if said in _ONLY_A_PROGRAMME and not _IN_CHARGE.isdisjoint(role):
-            before.update(range(read, read + len(said) + 1))
+        if said in _ONLY_A_PROGRAMME and not _PROGRAMME.isdisjoint(role):
+            before.update(range(read + 1, read + len(said) + 1))
         read += len(said)
     return frozenset()
 

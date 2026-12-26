@@ -122,6 +122,7 @@ describe('a refresh that looks for an item with words kept for it', () => {
     await refresh(6)
     expect(panel().shown?.items).toEqual([10, 1, 2, 3, 4, 5, 6])
   })
+
   it('reads the list a second time for one that a change of the same total moved between two pages', async () => {
     const { asked, panel, refresh } = await open(
       (list, request) => (request === 1 ? [...list.slice(1), 7] : list),
