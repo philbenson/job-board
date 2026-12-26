@@ -361,6 +361,42 @@ describe('ResumePanel', () => {
     expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
   })
 
+  it('does not show a removed resume again when a read that was out before is answered late', async () => {
+    let answerLate: () => void = () => {}
+    service(
+      inTurn(
+        () => answer(200, held(2064, EARLIER)),
+        (init) =>
+          new Promise<Response>((resolve, reject) => {
+            answerLate = () => {
+              void answer(200, held(2064, EARLIER)).then(resolve)
+            }
+            void answerOnlyAbort(init).catch(reject)
+          }),
+      ),
+      {
+        text: () =>
+          Promise.resolve(
+            new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }),
+          ),
+        remove: () => Promise.resolve(new Response(null, { status: 204 })),
+      },
+    )
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    await user.click(await screen.findByRole('button', { name: 'Retry resume text' }))
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+    await user.click(screen.getByRole('button', { name: 'Remove it: your resume' }))
+    expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
+
+    await act(async () => {
+      answerLate()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(screen.getByText(NONE_YET)).toBeInTheDocument()
+  })
+
   it('uploads the chosen file as it is, holding the button while it goes, then shows it', async () => {
     let answerUpload: (response: Response) => void = () => {}
     const fetchMock = service(() => answer(200, NONE), {
