@@ -218,7 +218,7 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failure, retry, more, search, refresh, changed, hold } = usePages(
+  const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = usePages(
     readPage,
     postingId,
     changes,
@@ -233,9 +233,13 @@ export function LeadsPanel({
     onWritingEnded,
     typing,
     onWritingRefused,
+    isRead,
   )
 
-  const { adrift } = writings.resumes
+  // A job on its way from one list to the other is in neither until the other is
+  // read, so one that has only now left them is judged once no list is being read.
+  const isAnyRead = isRead || writings.resumes.isRead
+  const adrift = writings.resumes.adrift.filter(([id]) => !isAnyRead || knownAdrift.includes(id))
   const adriftIds = adrift.map(([id]) => id)
   if (adriftIds.join() !== knownAdrift.join()) {
     setKnownAdrift(adriftIds)

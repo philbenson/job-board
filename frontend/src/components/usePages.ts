@@ -92,6 +92,8 @@ export function usePages<Item, Query>(
   const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
   const [reading, setReading] = useState<Reading>('first')
   const [failure, setFailure] = useState<ReadFailure | null>(null)
+  // Whether a read is under way, one that `reading` keeps quiet about too.
+  const [isRead, setIsRead] = useState(true)
   // The read under way, if any is.
   const newest = useRef<AbortController | null>(null)
   // `reading`, for a read to look at when it ends.
@@ -111,6 +113,7 @@ export function usePages<Item, Query>(
       newest.current?.abort()
       const controller = new AbortController()
       newest.current = controller
+      setIsRead(true)
       // A change of what is wanted always starts a new read, so these hold.
       const { query, pages } = wanted.current
       const askPage = (offset: number) =>
@@ -132,6 +135,7 @@ export function usePages<Item, Query>(
         if (failed(found)) {
           wanted.current = { ...held.current, pages: Math.max(held.current.pages, 1) }
           setReading(null)
+          setIsRead(false)
           setFailure({ of: asked === 'more' || asked === 'search' ? asked : 'list', why: found })
           return
         }
@@ -143,6 +147,7 @@ export function usePages<Item, Query>(
           moreButton.current !== null && document.activeElement === moreButton.current
         showKeepingFocus(onMore ? countLine.current : heading.current, () => {
           setReading(null)
+          setIsRead(false)
           setFailure(null)
           setShown({ ...list, query })
           onList?.(list, asked, onMore)
@@ -254,7 +259,20 @@ export function usePages<Item, Query>(
     }
   }, [])
 
-  return { shown, reading, failure, retry, more, search, refresh, changed, change, drop, hold }
+  return {
+    shown,
+    reading,
+    isRead,
+    failure,
+    retry,
+    more,
+    search,
+    refresh,
+    changed,
+    change,
+    drop,
+    hold,
+  }
 }
 
 /**

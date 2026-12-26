@@ -167,7 +167,7 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold } = usePages(
+  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } = usePages(
     readPage,
     postingId,
     changes,
@@ -183,6 +183,7 @@ export function MarksPanel({
     onWritingEnded,
     typing,
     onWritingRefused,
+    isRead,
   )
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {

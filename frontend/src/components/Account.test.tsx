@@ -1082,6 +1082,134 @@ describe('Account', () => {
     expect(jobs.getByText('Typed among the leads')).toBeInTheDocument()
   })
 
+  describe('while the job a resume was typed over goes from one list to the other', () => {
+    const KEPT = /^What you typed over the tailored resume for Tide Clerk/
+    const LEADS = 'Your leads'
+    const APPLIED = 'Jobs you applied to'
+
+    /** The page with a text typed over the resume of a job in `from`, whose service moves it on a press. */
+    async function typedIn(from: string) {
+      vi.useFakeTimers()
+      clerk.signedIn = true
+      clerk.getToken.mockResolvedValue('header.payload.signature')
+      let isLead = from === LEADS
+      const mark = markWith({ posting_id: 7, lead: lead(7, 'Tide Clerk') })
+      // The answers held back, by the list they are for; the others come at once.
+      const waiting = new Map<string, (answer: () => Promise<Response>) => void>()
+      const holding = new Set<string>()
+      const answers: Record<string, () => Promise<Response>> = {
+        [LEADS]: () =>
+          json(200, isLead ? { leads: [lead(7, 'Tide Clerk')], total: 1 } : { leads: [], total: 0 }),
+        [APPLIED]: () =>
+          marksAnswer(200, isLead ? { marks: [], total: 0 } : { marks: [mark], total: 1 }),
+      }
+      const answer = (list: string) => (): Promise<Response> =>
+        holding.has(list)
+          ? new Promise((resolve) => {
+              waiting.set(list, (reply) => {
+                resolve(reply())
+              })
+            })
+          : answers[list]!()
+      stubPage('working-key', {
+        'POST /api/leads/search': answer(LEADS),
+        'GET /api/marks?kind=applied&offset=0': answer(APPLIED),
+        'GET /api/leads/7/resume': () =>
+          resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith() })),
+        'PUT /api/marks/7': () => {
+          isLead = false
+          return marksAnswer(200, mark)
+        },
+        [`DELETE /api/marks/7?marked_at=${encodeURIComponent(mark.marked_at)}`]: () => {
+          isLead = true
+          return undoneAnswer()
+        },
+      })
+      render(<Account />)
+      const settle = () => act(() => vi.advanceTimersByTimeAsync(0))
+      await settle()
+      const inList = (list: string) => within(screen.getByRole('region', { name: list }))
+      const press = async (list: string, name: RegExp) => {
+        fireEvent.click(inList(list).getByRole('button', { name }))
+        await settle()
+      }
+      await press(from, /^Tailor my resume for/)
+      await press(from, /^Change the text/)
+      fireEvent.change(inList(from).getByRole('textbox', { name: /tailored/i }), {
+        target: { value: 'Typed by hand' },
+      })
+      return {
+        hold: (list: string) => holding.add(list),
+        /** Lets the answer held for a list come, as the service gives it or as told. */
+        letGo: async (list: string, reply = answers[list]!) => {
+          holding.delete(list)
+          waiting.get(list)!(reply)
+          await settle()
+        },
+        comeBack: async () => {
+          act(() => {
+            document.dispatchEvent(new Event('visibilitychange'))
+          })
+          await settle()
+        },
+        press,
+        inList,
+        statusLine: () => inList(LEADS).getAllByRole('status')[0],
+      }
+    }
+
+    it('says nothing of the text when an application is undone, until the leads are read', async () => {
+      const { hold, letGo, press, inList, statusLine } = await typedIn(APPLIED)
+      hold(LEADS)
+      await press(APPLIED, /^Undo the mark on/)
+
+      expect(inList(APPLIED).queryByRole('button', { name: /^Undo the mark/ })).toBeNull()
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      expect(statusLine()).not.toHaveTextContent('is kept, above the leads')
+
+      await letGo(LEADS)
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      await press(LEADS, /^Tailor my resume for/)
+      expect(inList(LEADS).getByRole('textbox', { name: /tailored/i })).toHaveValue('Typed by hand')
+    })
+
+    it('shows the text above the leads when the read that could bring its job back fails', async () => {
+      const { hold, letGo, comeBack, press, statusLine } = await typedIn(APPLIED)
+      hold(LEADS)
+      await press(APPLIED, /^Undo the mark on/)
+      await letGo(LEADS, () => Promise.resolve(Response.json({}, { status: 500 })))
+
+      expect(screen.getByText(KEPT)).toBeVisible()
+      expect(statusLine()).toHaveTextContent('is kept, above the leads.')
+
+      hold(LEADS)
+      await comeBack()
+      expect(screen.getByText(KEPT)).toBeVisible()
+      await letGo(LEADS)
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+    })
+
+    it('says nothing of the text when a lead is marked during a read, until the applications are read', async () => {
+      const { hold, letGo, comeBack, press, inList, statusLine } = await typedIn(LEADS)
+      hold(LEADS)
+      await comeBack()
+      hold(APPLIED)
+      await press(LEADS, /^I applied to/)
+      await letGo(LEADS)
+
+      expect(inList(LEADS).queryByRole('button', { name: /^(Undo|I) appl/ })).toBeNull()
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      expect(statusLine()).not.toHaveTextContent('is kept, above the leads')
+
+      await letGo(APPLIED)
+      expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
+      await press(APPLIED, /^Tailor my resume for/)
+      expect(inList(APPLIED).getByRole('textbox', { name: /tailored/i })).toHaveValue(
+        'Typed by hand',
+      )
+    })
+  })
+
   it('moves to the box to ask about a lead, or a job applied to, and names the job there', async () => {
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')
