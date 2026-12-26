@@ -80,16 +80,23 @@ class Jobs:
         published: datetime = START,
         seen: datetime = START,
         last_seen: datetime | None = None,
+        named: bool = True,
     ) -> int:
-        """A posting first seen at ``seen``, and last seen then too unless said otherwise."""
+        """A posting first seen at ``seen``, and last seen then too unless said otherwise.
+
+        ``named`` says whether the settings name its board.
+        """
         source, board = on
         return await self._run(
+            "WITH named AS (INSERT INTO settings_boards (source, board) "
+            "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
             "INSERT INTO postings (source, board, external_id, title, company_name, location, "
             "url, first_published_at, first_seen_at, last_seen_at) VALUES (:source, :board, "
             ":external, :title, :company, :location, 'https://jobs.example.com/1', :published, "
             ":seen, :last_seen) RETURNING id",
             source=source,
             board=board,
+            named=named,
             external=secrets.token_hex(8),
             title=title,
             company=company,
@@ -139,11 +146,11 @@ class Jobs:
             rows = await connection.execute(select(still_to_be_rated(person)))
         return [Listed(**row) for row in rows.mappings()]
 
-    async def shown(self, postings: list[int]) -> list[int]:
-        """Of these postings, those a list of postings nobody rated shows."""
+    async def shown(self, person: int, postings: list[int]) -> list[int]:
+        """Of these postings, those a list of postings nobody rated shows this person."""
         given = select(Posting.id).where(Posting.id.in_(postings))
         async with self.engine.connect() as connection:
-            return list(await connection.scalars(select(shown_among(given).c.posting_id)))
+            return list(await connection.scalars(select(shown_among(given, person).c.posting_id)))
 
     async def are_twins(self, one: int, other: int) -> bool:
         """Whether two postings are one job on two boards, whichever is asked about first."""
@@ -180,7 +187,9 @@ class Jobs:
 async def jobs(module_database_url: str) -> AsyncIterator[Jobs]:
     engine = create_async_engine(module_database_url)
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
+        await connection.execute(
+            text("TRUNCATE people, postings, settings_boards RESTART IDENTITY CASCADE")
+        )
     yield Jobs(engine)
     await engine.dispose()
 
@@ -522,7 +531,7 @@ async def test_the_database_and_python_put_the_boards_in_one_order(jobs: Jobs) -
 
     order = []
     while left:
-        [shown] = await jobs.shown([row.posting_id for row in left])
+        [shown] = await jobs.shown(person, [row.posting_id for row in left])
         assert [row.posting_id for row in one_board_each(left)] == [shown]
         assert [row.posting_id for row in asked_for_first(left, [])[0]] == [shown]
         order.append(boards[shown])

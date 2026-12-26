@@ -99,6 +99,52 @@ async def test_leaves_out_unreadable_ratings_and_closed_postings(planted: Plante
     assert body["total"] == 1
 
 
+async def test_a_board_only_links_name_is_in_the_leads_of_those_who_link_it_alone(
+    planted: Planted,
+) -> None:
+    linker, other = planted.person(), planted.person()
+    board = f"linked-{linker.id}"
+    linked = planted.posting(title="Linked Engineer", board=board, named=False)
+    beside = planted.posting(title="Harbour Engineer", board=board, named=False)
+    planted.link(linker, linked)
+    for posting, score in ((linked, 5), (beside, 4)):
+        planted.score(linker, posting, score=score)
+        planted.score(other, posting, score=score)
+    planted.star(linker, beside)
+
+    assert await leads_for(planted, other) == {"leads": [], "total": 0}
+    theirs = ranked(await leads_for(planted, linker))
+    assert theirs == [(beside, 4, "A fair match."), (linked, 5, "A fair match.")]
+
+    planted.take_back(linker)
+    assert await leads_for(planted, linker) == {"leads": [], "total": 0}
+
+    # Their ratings and their star were kept, and come back with the board.
+    planted.link(linker, linked)
+    assert ranked(await leads_for(planted, linker)) == theirs
+
+
+async def test_a_copy_someone_else_linked_never_takes_the_real_jobs_place(
+    planted: Planted,
+) -> None:
+    linker, other = planted.person(), planted.person()
+    company = f"Example {linker.id}"  # so that the two are one job, and no other test's
+    linked = planted.posting(
+        company=company, source="ashby", board=f"linked-{linker.id}", named=False
+    )
+    real = planted.posting(company=company, source="greenhouse")
+    planted.link(linker, linked)
+    for reader in (linker, other):
+        planted.score(reader, linked, score=5, reason="Of the copy.")
+
+    # Rated by the copy alone, the real job is a lead all the same.
+    assert ranked(await leads_for(planted, linker)) == [(linked, 5, "Of the copy.")]
+    assert ranked(await leads_for(planted, other)) == [(real, 5, "Of the copy.")]
+
+    planted.score(other, real, score=2, reason="Of the job.")
+    assert ranked(await leads_for(planted, other)) == [(real, 2, "Of the job.")]
+
+
 async def test_orders_by_rank_then_score_then_newest_published_then_newest_seen_then_highest_id(
     planted: Planted,
 ) -> None:

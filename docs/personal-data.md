@@ -38,7 +38,7 @@ Deleting all their data takes every one of these at once.
 
 **The model key is sealed** with AES-256-GCM, under a key that only the service's settings hold. The seal is bound to the person and the company, so a sealed key copied to another person's row does not open. Someone with the database alone cannot read a key; someone with the database and the service's settings can.
 
-Postings, application forms and the fetcher's record of its runs are shared by everyone, and say nothing of any person.
+Postings, application forms, the boards the fetcher's settings name and its record of its runs are shared by everyone, and say nothing of any person.
 
 ## What is sent to a model
 

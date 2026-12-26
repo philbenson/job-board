@@ -3,7 +3,6 @@ package ashby
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/philbenson/job-board/fetcher/internal/feed"
@@ -13,7 +12,7 @@ import (
 // board is the part of the API's answer that the fetcher reads; every other
 // field is ignored.
 type board struct {
-	Jobs *[]job `json:"jobs"` // a pointer, so a missing list is told apart from an empty one
+	Jobs feed.List[job] `json:"jobs"`
 }
 
 type job struct {
@@ -40,18 +39,16 @@ type job struct {
 // hold it, but the company keeps it off its own board for people sent the
 // link. One taken off the board this way closes like any other.
 func Decode(body []byte) ([]posting.Posting, error) {
-	var decoded board
+	decoded := board{Jobs: feed.List[job]{Check: job.posting, Unlisted: job.unlisted}}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		return nil, fmt.Errorf("%w: %v", feed.ErrDecode, err)
 	}
-	if decoded.Jobs == nil {
-		return nil, fmt.Errorf("%w: it has no jobs list", feed.ErrDecode)
-	}
-	listed := slices.DeleteFunc(*decoded.Jobs, func(j job) bool { return j.IsListed != nil && !*j.IsListed })
-	return feed.Postings(listed, job.posting)
+	return decoded.Jobs.Postings()
 }
 
-// posting is the check feed.Postings makes of each job: the id must have the
+func (j job) unlisted() bool { return j.IsListed != nil && !*j.IsListed }
+
+// posting is the check feed.List makes of each job: the id must have the
 // shape of one, the title not be empty, the jobUrl be an absolute http or
 // https URL, and any publishedAt be an RFC 3339 time.
 //

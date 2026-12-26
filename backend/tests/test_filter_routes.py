@@ -79,15 +79,24 @@ class Service:
         closed: bool = False,
         source: str = "greenhouse",
         unseen_for: int = 0,
+        board: str = "example-board",
+        named: bool = True,
     ) -> int:
-        """A posting published this many days after the start, last seen this many days ago."""
+        """A posting published this many days after the start, last seen this many days ago.
+
+        ``named`` says whether the settings name its board.
+        """
         rows = await self.run(
+            "WITH named AS (INSERT INTO settings_boards (source, board) "
+            "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
             "INSERT INTO postings (source, board, external_id, title, company_name, url, "
             "first_published_at, source_updated_at, first_seen_at, last_seen_at, closed_at) "
-            "VALUES (:source, 'example-board', :external, :title, :company, :url, "
+            "VALUES (:source, :board, :external, :title, :company, :url, "
             ":published, now(), :seen, now() - make_interval(days => :unseen), "
             "CASE WHEN :closed THEN now() END) RETURNING id",
             source=source,
+            board=board,
+            named=named,
             unseen=unseen_for,
             external=str(secrets.randbelow(10**12)),
             title=title,
@@ -448,6 +457,21 @@ async def test_dropped_postings_are_the_persons_own_and_open(service: Service) -
 
     assert await service.ask("GET", "/filters/dropped", person) == NOTHING
     assert ids(await service.ask("GET", "/filters/dropped", other)) == [theirs]
+
+
+async def test_a_dropped_posting_leaves_the_list_when_its_board_is_only_someone_elses_link(
+    service: Service,
+) -> None:
+    person = await service.person()
+    # Dropped by a run from before the board stopped being theirs.
+    linked = await service.posting("Sales Engineer", source="ashby", board="linked", named=False)
+    real = await service.posting("Sales Engineer", source="lever")
+    for posting in (linked, real):
+        await service.drop(person, posting)
+
+    dropped = await service.ask("GET", "/filters/dropped", person)
+
+    assert (ids(dropped), dropped["total"]) == ([real], 1)
 
 
 async def test_a_job_dropped_on_several_boards_is_listed_and_counted_once(

@@ -240,8 +240,11 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       <p>
         Paste the whole address of a job on Greenhouse, Lever or Ashby, which
         starts with https://. Boards are read once a day, so a job you add
-        shows its details after the next reading. Jobs are scored once you have saved a working model key and a
-        target title; past the limit for 24 hours, they wait for a later run.
+        shows its details after the next reading. The other jobs on its board
+        can become leads too, for you and for others who added a job from it, or
+        for everyone if the job board follows that board already. Jobs are scored
+        once you have saved a working model key and a target title; past the
+        limit for 24 hours, they wait for a later run.
       </p>
       <form
         noValidate
@@ -291,8 +294,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         ) : (
           <>
             <p>
-              A job you remove keeps its score, but leaves your leads if nothing
-              else reads its board.
+              A job you remove keeps its score. It leaves your leads with the
+              rest of its board, unless you added another job from it or the job
+              board follows that board for everyone.
             </p>
             <ul aria-label="Jobs you added, newest first">
               {links.map((link) => (

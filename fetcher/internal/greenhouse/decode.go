@@ -13,7 +13,7 @@ import (
 // board is the part of the Job Board API's list of jobs that the fetcher reads;
 // every other field is ignored.
 type board struct {
-	Jobs *[]job `json:"jobs"` // a pointer, so a missing list is told apart from an empty one
+	Jobs feed.List[job] `json:"jobs"`
 }
 
 type job struct {
@@ -32,17 +32,14 @@ type job struct {
 // Decode reads a board's feed and checks every posting in it. An empty list of
 // jobs is a board with no open postings, not an error.
 func Decode(body []byte) ([]posting.Posting, error) {
-	var decoded board
+	decoded := board{Jobs: feed.List[job]{Check: job.posting}}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		return nil, fmt.Errorf("%w: %v", feed.ErrDecode, err)
 	}
-	if decoded.Jobs == nil {
-		return nil, fmt.Errorf("%w: it has no jobs list", feed.ErrDecode)
-	}
-	return feed.Postings(*decoded.Jobs, job.posting)
+	return decoded.Jobs.Postings()
 }
 
-// posting is the check feed.Postings makes of each job: the id must be
+// posting is the check feed.List makes of each job: the id must be
 // positive, the title not empty, the absolute_url an absolute http or https
 // URL, and updated_at and any first_published RFC 3339 times.
 func (j job) posting() (posting.Posting, string) {

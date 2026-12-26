@@ -83,6 +83,7 @@ type Runner struct {
 	betweenForms time.Duration  // zero, outside the tests, means betweenForms
 	lockNotHeld  bool           // the run now under way released a lock it did not hold
 	refusals     map[string]int // of each source in the run now under way: how many boards in a row it answered with 429
+	timeouts     map[string]int // and how many in a row it kept waiting until the request was given up
 }
 
 // Boards fetches every board in turn, source by source in the order given,
@@ -96,20 +97,27 @@ type Runner struct {
 // Invariant: one board failing never stops another, on its source or the next,
 // and a dropped database connection fails at most the board in hand. The one
 // exception is a source that answers two of its boards in a row with 429, too
-// many requests: it may count them over all its boards, so it is asked for no
-// other board and no form in this run. One such answer is not enough, since a
-// board that always gives it would keep the boards after it from ever being
-// read. Each board is written whole or not at all, and each attempt is recorded
-// in fetch_runs whether it succeeded or not. Once ctx ends, the board in hand
-// rolls back and is recorded as failed with the code interrupted, and no further
-// board is started.
+// many requests, or leaves three in a row without an answer until the request is
+// given up: it is asked for no other board and no form in this run. It may count
+// requests over all its boards, and a source that is down would use up the run's
+// time, half a minute a board. One such board is not enough, since a board that
+// is always like that would keep the boards after it from ever being read. Each
+// board is written whole or not at all, and each attempt is recorded in
+// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls
+// back and is recorded as failed with the code interrupted, and no further board
+// is started.
 //
 // A board that lists nothing succeeds, with the outcome empty. One left alone
 // was not attempted, so it has a line in the log and no row in fetch_runs.
 //
+// The boards of the settings are recorded before any is read, and a board that
+// only links name is taken off that record before it is read. The backend shows
+// and rates a board's postings for everybody while the record has it, and
+// otherwise only for the people whose links name it. A run that cannot take
+// boards off reads none that only links name, and either failure fails the run.
+//
 // A board a link names is read like any other, so every posting on it is
-// stored, not only the one pasted, and the others can reach other people
-// through their own searches. Once its last link is removed no run reads it
+// stored, not only the one pasted. Once its last link is removed no run reads it
 // again, so its open postings are closed here: before any linked board is read,
 // so that a run whose time ends among those has closed them already.
 //
@@ -126,7 +134,7 @@ type Runner struct {
 // A lock the run turns out not to have held when it lets go of it fails the run.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	r.lockNotHeld = false
-	r.refusals = map[string]int{}
+	r.refusals, r.timeouts = map[string]int{}, map[string]int{}
 	allSucceeded := r.everyBoard(ctx, sources)
 	allSucceeded = r.closeExpired(ctx) && allSucceeded
 	allSucceeded = r.forms(ctx, sources) && allSucceeded
@@ -135,7 +143,7 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 
 // everyBoard is Boards without its last two steps.
 func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
-	allSucceeded := true
+	allSucceeded := r.recordSettings(ctx, sources)
 	for _, source := range sources {
 		for _, board := range source.Boards {
 			if ended := r.boardOrSkip(ctx, source, board, false); ended != read && ended != heldBack {
@@ -155,6 +163,20 @@ func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 		allSucceeded = false
 	}
 	return allSucceeded
+}
+
+// recordSettings records the boards of the settings and reports whether it could.
+func (r *Runner) recordSettings(ctx context.Context, sources []Source) bool {
+	for _, source := range sources {
+		if len(source.Boards) == 0 {
+			continue
+		}
+		if err := r.Store.AddSettingsBoards(ctx, source.Name, source.Boards); err != nil {
+			r.problem(ctx, "boards of the settings not recorded", err, "source", source.Name)
+			return false
+		}
+	}
+	return true
 }
 
 // closeExpired closes what has expired and reports whether it could. Like a
@@ -193,8 +215,8 @@ func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, l
 		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
 		return skipped
 	}
-	if r.hadEnough(source.Name) {
-		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "too-many-requests")
+	if why := r.leftAlone(source.Name); why != "" {
+		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", why)
 		return heldBack
 	}
 	return r.board(ctx, source, board, linked)
@@ -298,7 +320,7 @@ func (r *Runner) released(err error, attributes ...any) {
 // the lock with it and fails the board.
 func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
 	postings, err := source.Feed.Fetch(ctx, board)
-	r.countRefusal(source.Name, err)
+	r.countAnswer(source.Name, err)
 	if err != nil {
 		return store.Counts{}, err
 	}
@@ -315,24 +337,50 @@ func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, sourc
 	return r.Store.WriteBoard(ctx, lock, reading)
 }
 
-// refusalsInARow end a source for the run.
-const refusalsInARow = 2
+// Either ends a source for the run: refusalsInARow boards it answered with 429,
+// or timeoutsInARow it kept waiting until the request was given up.
+const (
+	refusalsInARow = 2
+	timeoutsInARow = 3
+)
 
-// countRefusal counts a board its source answered with 429, too many requests,
-// given the error of fetching it. Any other answer sets the count back, and a
-// request that got none leaves it.
-func (r *Runner) countRefusal(source string, err error) {
+// countAnswer counts what a source did when asked for a board, given the error
+// of fetching it. An answer sets the timeouts back, and the refusals too unless
+// it is one. A request that got no answer leaves the refusals, and counts as a
+// timeout only if it took all the time it had: one cut off at once costs none.
+func (r *Runner) countAnswer(source string, err error) {
 	status := (*feed.StatusError)(nil)
 	switch {
+	case errors.Is(err, feed.ErrRequest):
+		if timedOut(err) {
+			r.timeouts[source]++
+		}
+		return
 	case errors.As(err, &status) && status.Code == http.StatusTooManyRequests:
 		r.refusals[source]++
-	case !errors.Is(err, feed.ErrRequest):
+	default:
 		r.refusals[source] = 0
 	}
+	r.timeouts[source] = 0
 }
 
-// hadEnough reports whether a source is asked for nothing more in this run.
-func (r *Runner) hadEnough(source string) bool { return r.refusals[source] >= refusalsInARow }
+// leftAlone says why a source is asked for nothing more in this run, or "" while
+// it still is.
+func (r *Runner) leftAlone(source string) string {
+	switch {
+	case r.refusals[source] >= refusalsInARow:
+		return "too-many-requests"
+	case r.timeouts[source] >= timeoutsInARow:
+		return "not-answering"
+	}
+	return ""
+}
+
+// timedOut reports whether a request was given up because its time ran out.
+func timedOut(err error) bool {
+	var network net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout())
+}
 
 // detail is what the log says beside a failure code to help act on it: the
 // status a board answered, the posting and the check it failed, the
@@ -343,7 +391,6 @@ func detail(code string, err error) []any {
 	var status *feed.StatusError
 	var invalid *feed.InvalidPostingError
 	var refused *pgconn.PgError
-	var network net.Error
 	switch {
 	case code == FailureStatus && errors.As(err, &status):
 		return []any{"http_status", status.Code}
@@ -355,8 +402,7 @@ func detail(code string, err error) []any {
 	case code == FailureDatabase && errors.As(err, &refused):
 		return []any{"condition", refused.Code}
 	case code == FailureRequest:
-		timedOut := errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout())
-		return []any{"timed_out", timedOut}
+		return []any{"timed_out", timedOut(err)}
 	}
 	return nil
 }

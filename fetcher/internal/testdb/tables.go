@@ -22,10 +22,11 @@ func Connect(t *testing.T) *pgx.Conn {
 	return conn
 }
 
-// EmptyTables empties the postings, all that refers to them and the record of runs.
+// EmptyTables empties the postings, all that refers to them, the record of runs
+// and the boards the settings name.
 func EmptyTables(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
-	if _, err := conn.Exec(context.Background(), "TRUNCATE postings, fetch_runs CASCADE"); err != nil {
+	if _, err := conn.Exec(context.Background(), "TRUNCATE postings, fetch_runs, settings_boards CASCADE"); err != nil {
 		t.Error(err)
 	}
 }

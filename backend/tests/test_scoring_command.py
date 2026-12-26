@@ -87,6 +87,8 @@ async def one_person_one_posting(module_database_url: str) -> AsyncIterator[int]
         )
         await connection.execute(
             text(
+                "WITH named AS (INSERT INTO settings_boards (source, board) "
+                "VALUES ('greenhouse', 'example') ON CONFLICT DO NOTHING) "
                 "INSERT INTO postings (source, board, external_id, title, url, "
                 "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
                 "'example', '1', 'Engineer', 'https://boards.example.com/1', now(), now(), now())"
@@ -306,6 +308,8 @@ async def test_exits_one_when_no_key_opens_under_this_service_key(
         await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
         await connection.execute(
             text(
+                "WITH named AS (INSERT INTO settings_boards (source, board) "
+                "VALUES ('greenhouse', 'example') ON CONFLICT DO NOTHING) "
                 "INSERT INTO postings (source, board, external_id, title, url, "
                 "source_updated_at, first_seen_at, last_seen_at) VALUES ('greenhouse', "
                 "'example', '1', 'Engineer', 'https://boards.example.com/1', now(), now(), now())"

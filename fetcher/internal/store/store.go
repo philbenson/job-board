@@ -49,7 +49,7 @@ var ErrNotMigrated = errors.New("the database is not migrated")
 // table or column names that one here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
-	err := s.conn.QueryRow(ctx, `SELECT to_regclass('left_boards') IS NOT NULL`).Scan(&migrated)
+	err := s.conn.QueryRow(ctx, `SELECT to_regclass('settings_boards') IS NOT NULL`).Scan(&migrated)
 	if err != nil {
 		return err
 	}

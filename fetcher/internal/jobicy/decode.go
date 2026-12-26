@@ -19,10 +19,10 @@ const (
 // page is the part of one page of the feed that the fetcher reads; every other
 // field is ignored.
 type page struct {
-	Success    bool   `json:"success"`
-	Jobs       *[]job `json:"jobs"` // pointers, so a field that is missing is told apart
-	HasMore    *bool  `json:"hasMore"`
-	NextCursor string `json:"nextCursor"` // null on the last page
+	Success    bool           `json:"success"`
+	Jobs       feed.List[job] `json:"jobs"`
+	HasMore    *bool          `json:"hasMore"`    // a pointer, so a missing one is told apart
+	NextCursor string         `json:"nextCursor"` // null on the last page
 }
 
 type job struct {
@@ -47,11 +47,11 @@ type job struct {
 // is more but not where is refused, since stopping there would take half the
 // feed for the whole.
 func decodePage(body []byte) (jobs []posting.Posting, next string, err error) {
-	var decoded page
+	decoded := page{Jobs: feed.List[job]{Check: job.posting}}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		return nil, "", fmt.Errorf("%w: %v", feed.ErrDecode, err)
 	}
-	if !decoded.Success || decoded.Jobs == nil || decoded.HasMore == nil {
+	if !decoded.Success || !decoded.Jobs.Present() || decoded.HasMore == nil {
 		return nil, "", fmt.Errorf("%w: it is not a page of jobs", feed.ErrDecode)
 	}
 	if *decoded.HasMore {
@@ -59,11 +59,11 @@ func decodePage(body []byte) (jobs []posting.Posting, next string, err error) {
 			return nil, "", fmt.Errorf("%w: it has another page and does not say where", feed.ErrDecode)
 		}
 	}
-	jobs, err = feed.Postings(*decoded.Jobs, job.posting)
+	jobs, err = decoded.Jobs.Postings()
 	return jobs, next, err
 }
 
-// posting is the check feed.Postings makes of each job: the id must be one the
+// posting is the check feed.List makes of each job: the id must be one the
 // status request takes, the title not empty, the url a page on Jobicy's site,
 // and pubDate and any expiryDate RFC 3339 times.
 func (j job) posting() (posting.Posting, string) {

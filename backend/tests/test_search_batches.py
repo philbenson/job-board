@@ -72,6 +72,8 @@ async def add_postings(engine: AsyncEngine, postings: Iterable[Posting]) -> None
     async with engine.begin() as connection:
         await connection.execute(
             text(
+                "WITH named AS (INSERT INTO settings_boards (source, board) "
+                "VALUES ('greenhouse', 'example') ON CONFLICT DO NOTHING) "
                 "INSERT INTO postings (source, board, external_id, title, company_name, location, "
                 "url, content_html, first_published_at, source_updated_at, first_seen_at, "
                 "last_seen_at) VALUES ('greenhouse', 'example', :number, :title, 'Example Co', "
