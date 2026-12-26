@@ -355,6 +355,19 @@ async def test_an_answer_the_parent_cannot_check_fails(
     assert logged(caplog) == ["resume text reading answered in the wrong shape"]
 
 
+async def test_a_reading_that_cannot_be_started_fails_and_says_why(
+    caplog: pytest.LogCaptureFixture, tmp_path: Path
+) -> None:
+    # The start fails with an OSError here, as it does with no memory or no process to spare.
+    reader = ResumeTextReader(command=(str(tmp_path / "nothing here"),))
+
+    with caplog.at_level(logging.WARNING, logger=OURS):
+        reading = await reader.read(pdf(resume_lines()))
+
+    assert reading == FAILED
+    assert logged(caplog) == ["resume text reading could not be started: No such file or directory"]
+
+
 async def test_an_answer_past_its_bound_is_not_read_on(caplog: pytest.LogCaptureFixture) -> None:
     program = f"import sys; sys.stdout.write('x' * {LONGEST_ANSWER_BYTES + 1}); sys.stdout.flush()"
     program += "\nimport time; time.sleep(60)"

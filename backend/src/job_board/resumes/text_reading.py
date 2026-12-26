@@ -17,8 +17,8 @@ clock, which bounds the reading alone.
 The child's answer is checked as though anyone had written it: it must be one
 JSON object of exactly the state and the text, no longer than the longest
 answer the cap allows, with text the rules would leave unchanged. Anything
-else, an exit that is not clean, or a reading past its time is a reading that
-failed, logged by kind and never with the text.
+else, a child that cannot be started, an exit that is not clean, or a reading
+past its time is a reading that failed, logged by kind and never with the text.
 """
 
 import asyncio
@@ -183,14 +183,18 @@ class ResumeTextReader:
 
     async def _read(self, file: bytes | bytearray) -> Reading:
         limits = (self.cpu_seconds, self.address_space_bytes, MAX_RESUME_BYTES)
-        child = await asyncio.create_subprocess_exec(
-            *self.command,
-            *map(str, limits),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-            env={},
-        )
+        try:
+            child = await asyncio.create_subprocess_exec(
+                *self.command,
+                *map(str, limits),
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+                env={},
+            )
+        except OSError as error:  # such as no memory, or no process, to spare
+            logger.warning("resume text reading could not be started: %s", error.strerror)
+            return FAILED
         assert child.stdin is not None and child.stdout is not None
         sending = asyncio.create_task(_send(child.stdin, file))
         try:
