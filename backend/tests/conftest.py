@@ -49,9 +49,13 @@ def no_tracing_custom_headers_or_library_log(monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def database_url() -> Iterator[str]:
-    """The URL of a database that exists for this test run only."""
+    """The URL of an empty database that exists for one test only.
+
+    So a test that takes the migrations up and down finds no table and no row that
+    another left, whatever order they run in.
+    """
     with per_run_database(server_url()) as url:
         yield url
 
@@ -66,11 +70,7 @@ def _migrated_database() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def migrated_database_url() -> Iterator[str]:
-    """A second database for this run, at the migrations' head.
-
-    Its own, so the migration tests can take theirs down to nothing and back
-    without touching rows another test is reading.
-    """
+    """A database for this run, at the migrations' head, that its tests share."""
     yield from _migrated_database()
 
 
