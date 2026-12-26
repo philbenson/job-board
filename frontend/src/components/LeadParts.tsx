@@ -8,7 +8,6 @@ import { scoreFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
-
 /** A lead's title, linked to its posting where its address is one a browser may open. */
 export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
   return isWebAddress(lead.url) ? (

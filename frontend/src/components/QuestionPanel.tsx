@@ -25,7 +25,6 @@ import { asStored } from './storedText.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 import { WritingBox } from './WritingBox.tsx'
 
-
 const LOADING = 'Loading your last question…'
 const NOT_LOADED = 'Could not load your last question.'
 const ASKING = 'Sending your question…'

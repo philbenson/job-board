@@ -3,7 +3,6 @@ import { composed } from './profileText.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { WritingBox } from './WritingBox.tsx'
 
-
 type Props = {
   text: string
   onText: (text: string) => void

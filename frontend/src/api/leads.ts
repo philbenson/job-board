@@ -58,7 +58,6 @@ export type LeadsPage = { items: ListedLead[]; total: number }
  */
 export const LIST_LIMIT_MS = 15_000
 
-
 /** Each workplace the backend knows, as the page says it. */
 export const WORKPLACE_NAMES: Record<Workplace, string> = {
   remote: 'Remote',
