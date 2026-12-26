@@ -700,7 +700,7 @@ describe('ModelKeyPanel', () => {
   })
 
   it('shows the backend sentence when the person’s data was deleted during the save', async () => {
-    const detail = 'Your data was deleted while this was on its way, so nothing was saved'
+    const detail = 'Your data was deleted while this was on its way, so nothing was saved.'
     service({ get: () => answer(404, NONE), put: () => answer(409, { detail }) })
     const user = userEvent.setup()
     render(<ModelKeyPanel />)

@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from job_board.models import Base, Person
 from job_board.people import Refused
 
-NOT_SAVED = "Your data was deleted while this was on its way, so nothing was saved"
+NOT_SAVED = "Your data was deleted while this was on its way, so nothing was saved."
 DATA_DELETED = "The person's data was deleted while this was on its way"  # for the description
 
 # Sent as a PUT or a POST for a signed-in person, and never answered so: two only

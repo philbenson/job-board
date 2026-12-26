@@ -10,7 +10,7 @@ export type NotDeletedBody =
 
 /**
  * What came of asking: the data is deleted, or it is not, for the reason the
- * service gives in a sentence without a full stop.
+ * service gives in a sentence.
  */
 export type Deletion = 'deleted' | { notDeleted: string }
 

@@ -59,7 +59,7 @@ describe('the routes of a brief', () => {
 
   it.each([
     [404, 'no such lead', NOT_RATED],
-    [409, 'Your last brief is still being written; wait for it to finish', 'Your last brief is still being written; wait for it to finish'],
+    [409, 'Your last brief is still being written; wait for it to finish.', 'Your last brief is still being written; wait for it to finish.'],
     [429, 'You can ask for the next in 5 minutes.', 'You can ask for the next in 5 minutes.'],
   ])('says why a brief was refused with a %i', async (status, detail, message) => {
     stubBriefService({ write: [() => briefAnswer(status, { detail })] })
@@ -81,7 +81,7 @@ describe('the routes of a brief', () => {
   })
 
   it('says why one was not thrown away', async () => {
-    const detail = 'A newer brief about this job was written since, so nothing was thrown away'
+    const detail = 'A newer brief about this job was written since, so nothing was thrown away.'
     stubBriefService({ remove: [() => briefAnswer(409, { detail })] })
 
     expect(await throwBriefAway(signedIn, 7, 12)).toEqual({ refused: detail })

@@ -11,8 +11,8 @@ from table_rows import run
 from job_board.app import create_app
 from job_board.logging_setup import LOGGER_NAME
 
-NO_RESUME = {"detail": "No resume uploaded"}
-REPLACED = {"detail": "Your resume was replaced since this text was read"}
+NO_RESUME = {"detail": "No resume uploaded."}
+REPLACED = {"detail": "Your resume was replaced since this text was read."}
 CHECKED = "Avery Example\nStaff Engineer, Example Widgets\n\nLed the move to small services."
 
 

@@ -12,7 +12,7 @@ from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 
 STILL_BEING_SAVED = (
     "Your data is not deleted yet: something of yours was still being saved. "
-    "Try again, and that finishes it"
+    "Try again, and that finishes it."
 )
 
 router = APIRouter()

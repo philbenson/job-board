@@ -173,6 +173,8 @@ Internship Programs - Program Manager | ada: word manager
 Internship Program - Marketing Specialist | ada: level internship | ben: level internship | eli: level internship
 Internship Program - Product Manager | ada: word manager | ben: level internship | eli: level internship
 Internship - Head Office | ada: level internship | ben: level internship | eli: level internship
+Apprenticeships - Head of Delivery
+Internship Program - Head of Operations
 Engineering Apprenticeships - Apprentice Programme - Program Manager, UK | ada: word manager | ben: level apprenticeships | eli: level apprenticeships
 Marketing Intern - Program Manager, Internships | ada: level intern | ben: level intern | eli: level intern
 Junior High Math Teacher

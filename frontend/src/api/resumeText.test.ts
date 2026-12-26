@@ -23,9 +23,9 @@ const FOUND = {
   corrected: false,
 } satisfies ResumeTextBody
 const CHECKED = { ...FOUND, checked_at: CHECKED_AT } satisfies ResumeTextBody
-const NO_RESUME = { detail: 'No resume uploaded' } satisfies UploadRefusalBody
+const NO_RESUME = { detail: 'No resume uploaded.' } satisfies UploadRefusalBody
 const REPLACED = {
-  detail: 'Your resume was replaced since this text was read',
+  detail: 'Your resume was replaced since this text was read.',
 } satisfies UploadRefusalBody
 const TOO_LONG = {
   detail: [

@@ -39,7 +39,7 @@ const TOO_MANY_CHECKS = {
   reason: 'too-many-checks',
 } satisfies ModelKeyRefusedBody
 const DATA_DELETED = {
-  detail: 'Your data was deleted while this was on its way, so nothing was saved',
+  detail: 'Your data was deleted while this was on its way, so nothing was saved.',
 } satisfies ModelKeyRefusedBody
 
 // A body the contract allows, typed so it changes when the backend's does.

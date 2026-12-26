@@ -44,11 +44,11 @@ from job_board.tailoring.runs import write_resume
 from job_board.told_apart import NO_SUCH_LEAD
 
 NO_CHECKED_RESUME = (
-    "A tailored resume is written from your own: save one and check the text read from it first"
+    "A tailored resume is written from your own: save one and check the text read from it first."
 )
 REFUSALS = Refusals(
-    no_working_key=f"Tailoring your resume needs a working {ANY_NAME} key saved first",
-    still_running="Your last tailored resume is still being written; wait for it to finish",
+    no_working_key=f"Tailoring your resume needs a working {ANY_NAME} key saved first.",
+    still_running="Your last tailored resume is still being written; wait for it to finish.",
     none_left=f"You have asked for {RESUMES_A_DAY} tailored resumes in the last 24 hours, the "
     "most you can. You can ask for the next in",
 )
@@ -56,18 +56,18 @@ REFUSALS = Refusals(
 # tab, another one written since, and one that is gone, with the rest of their data or not.
 CHANGES_NOT_SHOWN = (
     "You changed this resume since this page read it, and another would take its place, so no "
-    "other was asked for"
+    "other was asked for."
 )
 NOT_SAVED = (
     "This resume was changed, written again or thrown away since this page read it, so nothing "
-    "was saved"
+    "was saved."
 )
 NEXT_UNDER_WAY = (
     "Another resume for this job is being written and would take the place of this one, so "
-    "nothing was saved"
+    "nothing was saved."
 )
 NOT_THROWN_AWAY = (
-    "This resume was changed or written again since this page read it, so nothing was thrown away"
+    "This resume was changed or written again since this page read it, so nothing was thrown away."
 )
 
 router = APIRouter()

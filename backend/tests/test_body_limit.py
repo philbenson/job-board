@@ -11,7 +11,7 @@ from starlette.types import Message, Receive, Scope, Send
 from job_board.app import create_app
 from job_board.body_limit import LARGEST_BODY_BYTES, BodyLimit
 
-TOO_LARGE = {"detail": "The request body is too large"}
+TOO_LARGE = {"detail": "The request body is too large."}
 
 
 def counting_app() -> tuple[FastAPI, list[int]]:
@@ -119,7 +119,7 @@ async def test_ends_a_body_that_takes_too_long_to_arrive(pause: float) -> None:
 
     assert start["status"] == 408
     assert (b"connection", b"close") in start["headers"]
-    assert json.loads(body["body"]) == {"detail": "The request body took too long to arrive"}
+    assert json.loads(body["body"]) == {"detail": "The request body took too long to arrive."}
 
 
 async def test_the_service_refuses_an_oversized_body_before_asking_who_sent_it() -> None:

@@ -744,9 +744,9 @@ class LeadWriting(Base):
 
     Invariant: at most one document of a kind for a person and job, the last one
     written, on whichever board it was asked for. Finishing the next empties it, and
-    one that fails leaves it. Every other row holds only when it was asked for, which
-    the day's limit counts, and how it ended, and goes as the next is asked for, once
-    it is a day old.
+    one that fails leaves it. Every other row still says its kind, the posting it was
+    about, when it was asked for, which the day's limit counts, and how it ended. It
+    goes as the next of its kind is asked for, once it is a day old.
 
     An unfinished row is a run still going, or one that is over and never said so, as when
     its process died: its age says which (see ``job_board.on_request.taking``). As with a

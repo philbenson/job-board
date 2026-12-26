@@ -32,9 +32,12 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 
 [The example file](.env.example) has the command that makes the last. Keep it safe and keep it fixed: if it is lost or changed, no saved key can be opened, and each person has to enter theirs again.
 
-**`PAGES_DIRECTORY`** is the folder of the built web app, for the program that serves the pages at `/` and the API under `/api`: `uvicorn job_board.pages:create_site --factory`. The container image runs that one and sets the folder. Leave it out in development, where `job_board.app` serves the API alone, at the root.
+**`PAGES_DIRECTORY`** is the folder of the built web app. Leave it out in development, where `job_board.app` serves the API alone, at the root. The program that serves the pages at `/` and the API under `/api` needs it: `uvicorn job_board.pages:create_site --factory`. The container image runs that one and sets the folder.
 
-The image also gives uvicorn `--http job_board.unread_answers:UnreadAnswerLimit`, which ends a connection whose reader has stopped taking an answer while the service still holds part of it. uvicorn alone would keep both in memory for as long as the reader liked.
+If you start that program without the image, give uvicorn at least these two arguments from the last line of the `Dockerfile`. The comment above that line has the reason for each of the others.
+
+- **`--workers 1`**, for a single process. Its memory holds how often each person had a model key checked, and whose turn it is to have a resume read, a preview of title filters made or their leads searched. A second process would keep its own count and its own turns, and so let through as much again. uvicorn starts one by itself, unless `WEB_CONCURRENCY` in the environment asks for more.
+- **`--http job_board.unread_answers:UnreadAnswerLimit`**, which ends a connection whose reader has stopped taking an answer while the service still holds part of it. uvicorn alone would keep the answer and the connection for as long as the reader liked.
 
 Everything else you can run reads less, or settings of its own:
 
@@ -65,7 +68,7 @@ The service sends people's words and keys to the model providers, through librar
 
 The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates.
 
-Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
+Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `src/job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `src/job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
 ## Scoring by hand
 
@@ -86,7 +89,7 @@ The command rates a profile saved a moment ago. The wait of half an hour after a
 
 | Code | When |
 | --- | --- |
-| 0 | every batch finished or had nothing to do: no posting left, the day's limit reached, another run at work for that person, their data deleted meanwhile, or that one key sealed under another `MODEL_KEY_ENCRYPTION_KEY` |
+| 0 | every batch finished or had nothing to do: no posting left, the day's limit reached, another run at work for that person, their data deleted or their key removed or replaced meanwhile, or their key, though not everybody's, sealed under another `MODEL_KEY_ENCRYPTION_KEY` |
 | 1 | a batch stopped on a failure, such as a key its provider refused or a model it no longer finds; or no key at all opens under this `MODEL_KEY_ENCRYPTION_KEY` |
 | 2 | it refused to start, on a setting that is missing, malformed or refused |
 
@@ -99,7 +102,7 @@ One posting's failure does not always stop a batch:
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
 - **A reply holds no rating**, one that was cut off included. The batch goes on, and that posting is not asked about again. If none of its first five replies holds one, the batch stops, since the fault is then with more than one posting. [When no reply holds a rating](../infra/README.md#when-no-reply-holds-a-rating) says what to do.
 
-Each posting that was refused, or whose request got no answer, waits a day before it is asked about again. So does the one that a batch stopped on, one that failed in a way nobody foresaw included. Otherwise two postings that a provider never takes would stop every later batch before it reached the others.
+Each posting that was refused, or whose request got no answer, waits a day before it is asked about again, the one that stopped the batch too. So does one at which something failed in a way nobody foresaw. Otherwise two postings that a provider never takes would stop every later batch before it reached the others. A posting does not wait if the batch stopped at it because the connection failed, or because the key was refused or had reached a limit: the next batch may ask about it.
 
 ## Deleting a person's data by hand
 
@@ -116,8 +119,10 @@ It takes the person's number here, or the id Clerk gives their account, which be
 | Code | When |
 | --- | --- |
 | 0 | the person was deleted, and the line it prints gives their number |
-| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; something of theirs was still being saved, so run it again; or the database did not answer. If it breaks off with an error, they may be deleted all the same. Run it again: that nobody has that number or id then means they are |
+| 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; or something of theirs was still being saved, so run it again. Or it broke off with an error, and cannot say |
 | 2 | it refused to start: it was not told whom, or `DATABASE_URL` is missing or malformed |
+
+It breaks off with an error when the database does not answer or the connection is lost. If that was just as the deletion was written, the person is deleted and no line says so. Run it again: that nobody has that number or id then means they are.
 
 ## Testing it
 
@@ -158,7 +163,7 @@ cd ../frontend
 npm run api:types
 ```
 
-The second needs its generator, [installed once](../frontend/README.md#commands). A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
+The second needs its generator [installed](../frontend/README.md#commands), and installed again after each change to `frontend/codegen/package-lock.json`. A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
 
 ## The packages
 

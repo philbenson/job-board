@@ -12,7 +12,7 @@ The service describes its own routes, with what each takes and answers. A copy y
 
 The web app signs a person in through Clerk. The service checks their sign-in on every request that needs a person, and keeps one row for each person, added at their first request.
 
-The page says whether the service answers, and once signed in, whether it recognised the person. It asks both again as it comes back into view. A check of the sign-in that gets no answer changes nothing said before, and is made again a minute later.
+The page says whether the service answers, and once signed in, whether it recognised the person. It asks both again as it comes back into view. While it stays there, it asks every minute whether the service answers. A check of the sign-in that gets no answer changes nothing said before, and is made again a minute later.
 
 ## The model key
 
@@ -91,22 +91,25 @@ The filters drop a posting by its title alone, before any model reads it. They j
 | --- | --- | --- |
 | A word | the part of the title that names the role holds a word or phrase the person ruled out, its plural and its common short forms among them. A level or a kind of contract that stands alone before the role is read with it: "Senior - Nurse", "Contract: Nurse". With more words beside it, as in "6 Month Contract - Nurse", it is not. Where the search knows no role in the title, the part it begins with is read as the role: "Sales - Barista" is read as "Sales" | the title also names the role of one of their target or nearby titles, and holds the rest of that title, such as its team |
 | A training level | the title names an internship or other training | one of their target or nearby titles names training too, or the title is a recruiting job's and names whom it hires, or it is of someone who runs such a program |
-| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or is a recruiting job's and names whom it hires, or the person said that a lower level is fine, or one of their titles names such a level |
+| A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or is a recruiting job's and names whom it hires, or the person said that a lower level is fine, or one of their titles names such a level or training |
 | A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or the language that a framework among them is written in, or their skills name no language yet |
 
 Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list or their profile, never for one posting alone:
 
 - for a word, by taking it off the list, or by adding the job to their target or nearby titles;
-- for a level, by listing a title that names it, or for a junior job by saying that a lower level is fine;
+- for training, by listing a title that names it;
+- for a junior job, by listing a title that names such a level or training, or by saying that a lower level is fine;
 - for a language, by adding a skill that the title names.
 
-The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person, and refuses one past that as busy.
+The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person. It refuses one past that as busy, and one that waits five seconds without a turn.
 
 The filters read words, not meaning, and they do not read the level that a job board gives a posting, since it is wrong too often.
 
 ## Scoring
 
 Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links). It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
+
+Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
 Each job is rated once, against the profile as it was then. So where scoring runs on a schedule, it waits until the profile has gone half an hour without a change. An interview left alone for longer than that is rated on what it has saved so far. A person who runs the scoring command themselves does not wait.
 
@@ -119,23 +122,23 @@ For each posting it keeps:
 
 The posted pay is the model's reading of the posting, which can be wrong, and the page says so.
 
-At most 100 postings are rated for a person in 24 hours, which holds down what a day of scoring costs them. A request that brought no rating counts as one of them where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted. A posting that the company refused for what it holds, or gave no answer about, waits a day and is then asked about again. So does one that scoring fails on in any way nobody foresaw, and it counts as one of the 100 even if nothing was sent. Only that board's copy of it waits: a copy of the job on another board may be asked about meanwhile.
+**At most 100 postings are rated for a person in 24 hours**, which holds down what a day of scoring costs them. A request that brought no rating counts as one of the 100 where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted.
 
-**A model reads the words a person would see on the posting's page.** Words that the posting's own HTML hides are left out, for scoring and for all else a model does with a posting, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
+**Some postings that could not be rated wait a day** before they are asked about again. They are the ones that the company refused for what they hold, or gave no answer about, and any that scoring failed on in a way nobody foresaw. One of these last counts as one of the 100 even if nothing was sent. A posting whose reply came, but held no usable rating, is not asked about again at all. Both hold for that board's copy alone: a copy of the job on another board may still be asked about.
+
+**A model reads the words a person would see on the posting's page**, for scoring and for all else it does with a posting. Words that the posting's own HTML hides are left out, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
 - a kind of element that a browser never draws, such as a script, a template or a closed dialog;
 - the `hidden` attribute;
-- an element's own style, where it takes the words off the page, makes them invisible or gives their letters no size.
+- an element's own style, where it says not to draw the element, makes it invisible or gives its letters no size.
 
-Words hidden in any other way are read as if they were seen, and reach the model. Such are words hidden by a style sheet, or by another style, such as the color of the page behind them, and words hidden by an element that stands inside 100 open ones.
+Words hidden in any other way are read as if they were seen, and reach the model. They may be hidden by a style sheet, by another style, such as a place off the page or the color of the page behind them, or by an element that stands inside 100 open ones.
 
 A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of one of up to 24,000 characters.
 
-Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
-
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person never added a job from it.
 
-**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person marked is then a lead again, or is scored again, and a copy of one that they starred has no star.
+**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
 
 ## The leads and their order
 
@@ -154,7 +157,7 @@ Near a city means in its area, by the same list of cities that the search uses. 
 
 A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
 
-**Finding leads.** A person can ask for one place, company, kind of workplace or age. They can put the newest or the highest paid first, and keep each company's leads together. A posting that does not say its workplace is left out when one is asked for, and one that does not say its pay goes last when the highest paid is first, unless it is starred.
+**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, and how lately a job was published. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
 
 **Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
 
@@ -225,23 +228,28 @@ A person has their checked resume cut and put in order for one posting rated for
 **Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
 
 - it has a number, a date, a name or a job title that those lines do not have;
-- it has a link, an address, a telephone number or a handle, such as `@tidetools`, that those lines do not have;
+- it has a link, an address or a telephone number, or one of those lines has, and it is not a whole copy of one of them or of them all;
+- it has a handle, such as `@tidetools`, that those lines do not have;
 - it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
-- it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
-- the resume is not in English, and the line uses a word that its own lines do not.
+- it leaves out a word that made them say less, such as "no", "assistant" or "helped with", or adds a "no" that they do not have;
+- the resume is not in English, and the line uses a word that its own lines do not;
+- it has nothing in common with those lines: no number, and no word of theirs but such as any line may have, like "the" or "new".
 
 Where a line is refused, the person's own words stand in its place, marked and counted.
 
 **The check compares words, not meanings.** It lets through:
 
 - a line that says "led" where the resume says "worked on";
-- a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped". That is on purpose: a stricter check would refuse honest lines too, which was judged worse;
-- a line that says "support for 70 customers" or "served 70 customers" where the resume says "helped 70 customers". It holds back less than "helped", so it stands only if it tells of nothing else, and "served" only with the same number of the same thing. That is on purpose too;
-- a degree, a job title, an employer or a skill the person never had, where their resume names it in a way the check does not know. "Completed 60 credits toward a bachelor's degree" can become "Bachelor's degree", "Worked for the chief executive" can become "Chief executive", and "Applied to Harbour Bank" can become "Harbour Bank". The check knows some such words, such as "expected" and "reported to", and leaves the rest alone on purpose, since more of them would refuse honest lines too;
 - a name or a job title in small letters that it does not know, such as "team leader";
 - a line that joins two true things into a false one, such as "Fluent in French and Italian" where the resume says fluent of Italian and beginner of French;
 - a line made from half a sentence, where the "helped" or the "not" stands in the other half. In the text of a PDF a sentence often runs over several lines, and the model may name only one of them. The page looks for the rest of the sentence, and shows it with the line that was named;
 - a resume that leaves out something that matters.
+
+It lets three more through on purpose. A stricter check would refuse honest lines too, which was judged worse:
+
+- a line that says "built the import service and supported customers" where the resume says "helped build the import service", since "supported" is a word like "helped";
+- a line that says "support for 70 customers" or "served 70 customers" where the resume says "helped 70 customers". Those words hold back less than "helped", so the line stands only if it tells of nothing else, and "served" only with the same number of the same thing;
+- a degree, a job title, an employer or a skill the person never had, where their resume names it in a way the check does not know. "Completed 60 credits toward a bachelor's degree" can become "Bachelor's degree", "Worked for the chief executive" can become "Chief executive", and "Applied to Harbour Bank" can become "Harbour Bank". The check knows some of those ways, such as "expected" and "reported to", and not the rest.
 
 So the page asks the person to read each line against their own before they send it, and to look for a degree, a job title or an employer they never had. They can change the text, and go back to what was written. Their own changes are not checked.
 

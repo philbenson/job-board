@@ -872,7 +872,7 @@ describe('Account', () => {
     // A run that ended on the page is heard of above. The service can also have
     // stopped using the key for something this page never saw, as the ratings do.
     describe('or was refused before it began', () => {
-      const REFUSED = 'This needs a working key saved first'
+      const REFUSED = 'This needs a working key saved first.'
       const refused = () => interviewAnswer(409, { detail: REFUSED })
 
       const ASKS: {

@@ -403,7 +403,7 @@ describe('ResumeTextCheck', () => {
   it('says the resume was replaced for a 409, keeping the typed text', async () => {
     service(
       () => answer(200, read()),
-      () => answer(409, { detail: 'Your resume was replaced since this text was read' }),
+      () => answer(409, { detail: 'Your resume was replaced since this text was read.' }),
     )
     const user = userEvent.setup()
     render(<ResumeTextCheck />)
@@ -448,7 +448,7 @@ describe('ResumeTextCheck', () => {
       () => {
         saves += 1
         return saves === 1
-          ? answer(409, { detail: 'Your resume was replaced since this text was read' })
+          ? answer(409, { detail: 'Your resume was replaced since this text was read.' })
           : saves === 2
             ? Promise.reject(new TypeError('Failed to fetch'))
             : answer(200, read({ checked_at: CHECKED_AT }))
@@ -557,7 +557,7 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), GONE],
+    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded.' }), GONE],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
     [
       'the sign-in has ended',
@@ -577,7 +577,7 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NO_RESUME],
+    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded.' }), NO_RESUME],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_LOADED],
   ])('says so, offering no box, when the read fails because %s', async (_case, reply, said) => {
     service(reply)

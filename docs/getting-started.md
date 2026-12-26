@@ -87,7 +87,7 @@ Choose "Sign in" and make an account. The page says "Signed in" once the service
 
 **2. Add a target title.** In your profile, under "Target titles", add a title that many jobs have, such as "Software engineer", and save. The panel says "Saved". Only postings whose titles come near one of yours are rated.
 
-**3. Run the fetcher**, in a third terminal, from the repository's folder:
+**3. Run the fetcher**, in a third terminal, from the repository's folder. It reads [Jobicy](https://jobicy.com/), which asks not to be read at minute 00 of an hour, so do not start it as the hour turns:
 
 ```sh
 cd fetcher
@@ -96,13 +96,13 @@ JOBICY_GEO=usa,canada \
 go run ./cmd/fetcher
 ```
 
-It reads about a week of remote jobs in two countries from [Jobicy](https://jobicy.com/), and prints a line like this one:
+It reads about a week of remote jobs in two countries, and prints a line like this one:
 
 ```text
-time=2026-12-24T12:00:00.000-05:00 level=INFO msg="board fetched" source=jobicy board=jobicy outcome=succeeded seen=180 new=180 closed=0
+time=2026-12-24T12:17:04.000-05:00 level=INFO msg="board fetched" source=jobicy board=jobicy outcome=succeeded seen=180 new=180 closed=0
 ```
 
-A second run within the hour says `outcome=skipped reason=too-soon`, since Jobicy asks to be read no more often. To read the boards of companies you choose, add `GREENHOUSE_BOARDS`, `LEVER_BOARDS` or `ASHBY_BOARDS`. [The fetcher's settings](../fetcher/README.md#settings) say where to find a board's name.
+A second run within the hour says `outcome=skipped reason=too-soon`, since Jobicy also asks to be read no more than once an hour. To read the boards of companies you choose, add `GREENHOUSE_BOARDS`, `LEVER_BOARDS` or `ASHBY_BOARDS`. [The fetcher's settings](../fetcher/README.md#settings) say where to find a board's name.
 
 **4. Run scoring**, in the same terminal:
 

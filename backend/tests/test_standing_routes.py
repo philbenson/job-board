@@ -214,7 +214,7 @@ async def test_gives_up_waiting_for_a_change_that_does_not_end(
 
         assert (answer.status_code, answer.json()) == (
             503,
-            {"detail": "Another change of yours is still being made; try again in a moment"},
+            {"detail": "Another change of yours is still being made; try again in a moment."},
         )
         assert await standing(client, reader, posting) == UNTOUCHED
 

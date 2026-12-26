@@ -31,8 +31,8 @@ LARGEST_BODY_BYTES = 64 * 1024
 # A body at the cap arrives in this at 2 KB a second, slower than any connection
 # that could load the pages.
 LONGEST_ARRIVAL_SECONDS = 30.0
-TOO_SLOW = json.dumps({"detail": "The request body took too long to arrive"}).encode()
-TOO_LARGE = json.dumps({"detail": "The request body is too large"}).encode()
+TOO_SLOW = json.dumps({"detail": "The request body took too long to arrive."}).encode()
+TOO_LARGE = json.dumps({"detail": "The request body is too large."}).encode()
 # Routes that read and cap their own bodies, matched exactly on the path the
 # router matches, with any root path taken off: a resume upload
 # runs to 5 MiB, so buffering it here would read it before the sign-in check.

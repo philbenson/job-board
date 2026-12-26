@@ -45,9 +45,9 @@ _RUNS_IT = frozenset(
         *("administrator", "advisor", "recruiter", "officer"),
     }
 )
-# Right after the name, "head" as often begins something else: "Internship - Head
-# Office", "Apprenticeship - Head Chef".
-_RUNS_IT_AFTER_ITS_NAME = _RUNS_IT - {"head"}
+# Right after the name, "head" without "of" as often begins something else:
+# "Internship - Head Office", "Apprenticeship - Head Chef".
+_RUNS_IT_AFTER_ITS_NAME = (*((word,) for word in _RUNS_IT - {"head"}), ("head", "of"))
 _PROGRAMME = frozenset({"program", "programs", "programme", "programmes"})
 _ONLY_A_PROGRAMME = frozenset(
     {*_PLURAL_PROGRAMMES, *((*phrase, word) for phrase in TRAINING for word in _PROGRAMME)}
@@ -89,12 +89,13 @@ def training_in(title: str, title_words: Phrase) -> str | None:
             continue
         run = _where_it_runs_one(title)
         for end in _ends(title_words, phrase):
-            after = title_words[end : end + 2]
+            after = title_words[end:]
             a_programme = bool(after) and after[0] in _PROGRAMME
             if end in run and (a_programme or phrase in _PLURAL_PROGRAMMES):
                 continue
-            runs = after[1:] if a_programme else after[:1]
-            if not (phrase in _TRAINING_PROGRAMMES and runs and runs[0] in _RUNS_IT_AFTER_ITS_NAME):
+            role = after[1:] if a_programme else after
+            runs_it = any(role[: len(name)] == name for name in _RUNS_IT_AFTER_ITS_NAME)
+            if not (phrase in _TRAINING_PROGRAMMES and runs_it):
                 return " ".join(phrase)
     return None
 

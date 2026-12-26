@@ -1112,7 +1112,7 @@ describe('InterviewPanel', () => {
 
     it('shows the backend sentence when the retry is refused, reads again, and keeps Try again while it still failed', async () => {
       const user = userEvent.setup()
-      const sentence = 'The interview needs a working Anthropic, OpenAI or Google key saved first'
+      const sentence = 'The interview needs a working Anthropic, OpenAI or Google key saved first.'
       const fetchMock = stubInterviewService({
         read: always(FAILED),
         retry: () => interviewAnswer(409, { detail: sentence }),

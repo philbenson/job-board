@@ -20,13 +20,13 @@ MAX_RESUME_BYTES = 5 * 1024 * 1024  # longer than any resume; the table checks t
 LONGEST_ARRIVAL_SECONDS = 69.0
 PDF_SIGNATURE = b"%PDF-"  # how every PDF file starts
 
-SEND_A_PDF = "Send the resume as a PDF"
-NOT_A_PDF = "That file is not a PDF"
-SEND_THE_LENGTH = "Send the file's length"
-TOO_LARGE = "A resume can be at most 5 MB"
-LONGER_THAN_DECLARED = "The file is longer than its declared length"
-ENDED_EARLY = "The file ended before its declared length"
-TOOK_TOO_LONG = "The file took too long to arrive"
+SEND_A_PDF = "Send the resume as a PDF."
+NOT_A_PDF = "That file is not a PDF."
+SEND_THE_LENGTH = "Send the file's length."
+TOO_LARGE = "A resume can be at most 5 MB."
+LONGER_THAN_DECLARED = "The file is longer than its declared length."
+ENDED_EARLY = "The file ended before its declared length."
+TOOK_TOO_LONG = "The file took too long to arrive."
 
 
 def refused(status_code: int, detail: str) -> HTTPException:

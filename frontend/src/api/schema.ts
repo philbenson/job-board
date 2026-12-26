@@ -4572,7 +4572,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description No resume uploaded */
+            /** @description No resume uploaded. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4614,7 +4614,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description No resume uploaded */
+            /** @description No resume uploaded. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4623,7 +4623,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description Your resume was replaced since this text was read */
+            /** @description Your resume was replaced since this text was read. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -55,7 +55,7 @@ describe('the questions routes', () => {
 
   it.each([
     [404, 'no such lead', 'This job is no longer among your leads. Take it off to ask without it.'],
-    [409, 'Your last question is still being answered; wait for it to finish', 'Your last question is still being answered; wait for it to finish'],
+    [409, 'Your last question is still being answered; wait for it to finish.', 'Your last question is still being answered; wait for it to finish.'],
     [
       422,
       [{ type: 'question_too_long', loc: ['body', 'question'], msg: 'A question can be at most 500 characters' }],

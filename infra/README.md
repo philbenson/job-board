@@ -202,7 +202,7 @@ Then, under **Secrets and variables**, **Actions**, **Variables**, set these for
 | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` from the output of step 3 |
 | `AWS_REGION` | `us-east-1` |
 | `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
-| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces, each in lower-case letters, digits, `_` and `-`. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
+| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces, each in lower-case letters, digits, `_` and `-`, beginning with a letter or a digit. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
 | `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
 | `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. Dispatch stays in UTC and starts every fifteen minutes. |
 
@@ -222,7 +222,7 @@ The run is green when it worked. If a step fails, its log says why. Mend the cau
 
 ### 7. Start the fetcher once
 
-The fetcher's schedule comes round once a day, at 09:17, so start it by hand to have postings today:
+The fetcher's schedule comes round once a day, at 09:17, so start it by hand to have postings today. Do not start it at minute 00 of an hour, when Jobicy asks not to be read:
 
 ```sh
 aws lambda invoke --function-name job-board-fetcher --invocation-type Event /dev/null
@@ -406,7 +406,7 @@ A run that stops for this has asked about five more postings, and stops there. T
    aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
    ```
 
-   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings a day holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
+   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings in any 24 hours holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
    - **Several people, or nobody was rated.** The model has probably changed how it answers, or an update here has changed how a reply is read. Everybody is paying for it, so do each step below.
 2. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
 3. Find what changed and mend it.
