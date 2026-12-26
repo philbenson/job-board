@@ -190,10 +190,15 @@ export function ModelKeyPanel({
     }
   }, [])
 
+  // The token function of the first read, so the panel's lifetime below depends on
+  // nothing: were it to end and begin again while a request was out, the request
+  // would be aborted, and the panel stay held.
+  const firstToken = useRef(getToken)
+
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
-    void readBoth(getToken, controller.signal).then((read) => {
+    void readBoth(firstToken.current, controller.signal).then((read) => {
       if (read !== 'aborted') {
         showRead(read)
       }
@@ -201,7 +206,7 @@ export function ModelKeyPanel({
     return () => {
       controller.abort()
     }
-  }, [getToken, showRead])
+  }, [showRead])
 
   // A key the service can no longer open is as good as none: ask for it again.
   const usable = typeof saved === 'object' && saved.usable

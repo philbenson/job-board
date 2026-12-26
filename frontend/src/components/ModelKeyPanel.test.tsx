@@ -2088,6 +2088,28 @@ describe('ModelKeyPanel', () => {
     })
   })
 
+  it('lets a save out finish when Clerk hands the panel a new token function', async () => {
+    const check = later()
+    const keyRoute = service({ get: () => answer(404, NONE), put: check.reply })
+    const user = userEvent.setup()
+    const { rerender } = render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.type(keyInput(), KEY)
+    await user.click(button('Save key'))
+    const first = clerk.getToken
+    clerk.getToken = vi.fn<() => Promise<string | null>>().mockResolvedValue(SESSION_TOKEN)
+    try {
+      rerender(<ModelKeyPanel />)
+
+      check.give(await answer(200, NEWLY_SAVED))
+
+      expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(callsWith(keyRoute, 'GET')).toHaveLength(1)
+    } finally {
+      clerk.getToken = first
+    }
+  })
+
   it('leaves the steps open, and focus in them, when a key is saved while they are read', async () => {
     const check = later()
     service({ get: () => answer(404, NONE), put: check.reply })
