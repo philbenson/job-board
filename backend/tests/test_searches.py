@@ -457,8 +457,11 @@ def test_the_field_typed_as_a_title_searches_for_who_works_in_it(typed: str) -> 
     assert outside(profile, "Engineering Recruiter") == "title"
 
 
-def test_whoever_runs_internships_is_no_intern() -> None:
-    profile = titles_only("Internship Program Coordinator")
+@pytest.mark.parametrize(
+    "typed", ["Internship Program Coordinator", "Program Coordinator, Internships"]
+)
+def test_whoever_runs_internships_is_no_intern(typed: str) -> None:
+    profile = titles_only(typed)
     assert outside(profile, "Program Coordinator") is None
     assert outside(profile, "Project Coordinator") is None
     assert outside(profile, "Internship Coordinator, Programs") is None

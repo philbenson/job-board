@@ -221,6 +221,9 @@ def test_a_level_down_being_fine_lets_in_junior_and_not_an_internship() -> None:
         "Internship Program Coordinator",
         "Manager, Apprenticeship Programmes Lead",
         "Traineeships Administrator",
+        "Manager, Internship Programs",
+        "Program Manager, Internships",
+        "Engineering Manager, Intern Program",
         "Junior High Math Teacher",
         "Junior Varsity Coach",
     ],
@@ -230,12 +233,36 @@ def test_a_level_word_that_names_a_programme_or_a_school_drops_nothing(title: st
 
 
 @pytest.mark.parametrize(
+    "title",
+    [
+        "University Recruiting Manager, New Grads",
+        "Recruiting Manager (New Grad Hiring)",
+        "Senior Manager, New Grad Recruiting",
+        "Campus - Recruiting Coordinator, New Grads",
+    ],
+)
+def test_whom_a_recruiting_job_hires_is_not_its_level(title: str) -> None:
+    person = seeker(titles=("Senior Recruiter", "Recruiting Manager"), nearby=())
+
+    assert drop(person, title) is None
+
+
+@pytest.mark.parametrize(
     ("title", "word"),
     [
         ("Intern, Program Manager", "intern"),  # an intern's job, and "Intern Program Manager" too
         ("Internship Program, Engineering", "internship"),
         ("Internship Coordinator Intern", "intern"),
         ("Internship Coordinator, Summer Internship", "internship"),
+        ("Marketing Manager, Internship", "internship"),
+        ("Program Intern, Internship Program", "intern"),
+        ("Internship Program - Marketing Specialist", "internship"),
+        ("Engineer, Internship Program", "internship"),
+        ("Manager, Internship Programs (Internship)", "internship"),
+        ("Recruiting Intern", "intern"),
+        ("Recruiting - Summer Intern", "intern"),
+        ("Recruiting Manager (Entry Level)", "entry level"),
+        ("People Team, Junior Recruiting Coordinator", "junior"),
         ("Junior High School Liaison, Junior Grade", "junior"),
     ],
 )
