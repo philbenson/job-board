@@ -30,6 +30,7 @@ import {
   shownMore,
   usePages,
 } from './usePages.ts'
+import type { OnUnsent } from './useUnsent.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
@@ -166,7 +167,7 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop } = usePages(
+  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold } = usePages(
     readPage,
     postingId,
     changes,
@@ -340,6 +341,7 @@ export function MarksPanel({
                     })
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
+                  onUnsent={() => hold(mark.posting_id)}
                   onAsk={onAsk}
                   writings={writings}
                 />
@@ -384,6 +386,7 @@ function MarkItem({
   onUndo,
   onKeep,
   onChangeUpdate,
+  onUnsent,
   onAsk,
   writings,
 }: {
@@ -394,6 +397,7 @@ function MarkItem({
   onUndo: (item: Element | null) => void
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
+  onUnsent: OnUnsent
   onAsk: ((lead: Lead) => void) | undefined
   writings: AllWritings
 }) {
@@ -418,6 +422,7 @@ function MarkItem({
           updates={mark.updates}
           held={held}
           onChange={onChangeUpdate}
+          onUnsent={onUnsent}
         />
       )}
       {/* As it stood when the job was marked: a later rating changes the lead,

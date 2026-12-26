@@ -718,6 +718,38 @@ describe('a list whose order or length changes between two of its pages', () => 
   })
 })
 
+describe('a reason for passing not sent yet', () => {
+  const why = () => screen.getByRole('textbox', { name: 'Why pass? (optional)' })
+
+  async function typed() {
+    const page = await shown([job(1), job(2)])
+    await page.user.click(screen.getByRole('button', { name: 'Pass on Job 2, Ottermere Example, Remote' }))
+    await page.user.type(why(), 'Too far')
+    page.api.add(job(3))
+    return page
+  }
+
+  it('stays in its form when a better lead moves its own past those shown', async () => {
+    await typed()
+
+    await comeBack()
+
+    expect(why()).toHaveValue('Too far')
+    expect(titles()).toEqual(['Job 3', 'Job 1', 'Job 2'])
+  })
+
+  it('has nothing more read once the person looks for something else', async () => {
+    const { user, api } = await typed()
+
+    await user.type(company(), 'Example')
+    await user.click(find())
+    await settle()
+
+    expect(titles()).toEqual(['Job 3', 'Job 1'])
+    expect(api.asked).toHaveLength(2)
+  })
+})
+
 describe('marking a lead while more are to be read', () => {
   const applied = (title: string) =>
     screen.getByRole('button', { name: `I applied to ${title}, Remote` })

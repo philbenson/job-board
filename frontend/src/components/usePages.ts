@@ -70,6 +70,11 @@ export type PageRefs = {
  * and be on neither. When it changes under that reading too, what came is shown,
  * and the next page asked for reads the whole list.
  *
+ * An item whose form holds words not sent yet would leave with them once others
+ * moved it past the pages shown. So a refresh reads on until it has every item
+ * the panel tells of through `hold`, and the pages up to it are shown. One that is
+ * nowhere on the list goes, and makes the list no longer.
+ *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders.
  * `onList` is called with each list as it is shown, for the state a panel keeps
  * of the one before, and told what the person was waiting on and whether "Show
@@ -95,6 +100,8 @@ export function usePages<Item, Query>(
   const wanted = useRef({ query: firstQuery, pages: 1 })
   // Whether the service's list may be another than the one shown.
   const refreshDue = useRef(false)
+  // The items whose forms hold words, by how many of their forms do.
+  const holding = useRef(new Map<number, number>())
 
   // Reads what is wanted: all of it, or what comes after `start`. `again` is a
   // reading made since the list changed under the one before.
@@ -109,7 +116,8 @@ export function usePages<Item, Query>(
       const askPage = (offset: number) =>
         readPage(getToken, offset, controller.signal, query)
       const toRead = start === null ? pages : pages - held.current.pages
-      void readOn(start, toRead, keyOf, askPage).then((found) => {
+      const kept = start === null && waitedOn.current !== 'search' ? holding.current : null
+      void readOn(start, toRead, keyOf, askPage, kept).then((found) => {
         // An aborted read has been replaced by a newer one, or the list has gone.
         if (found === 'aborted') {
           return
@@ -128,7 +136,8 @@ export function usePages<Item, Query>(
           return
         }
         const { list, moved } = found
-        held.current = { query, pages }
+        held.current = { query, pages: pages - toRead + found.pages }
+        wanted.current = held.current
         refreshDue.current = moved
         const onMore =
           moreButton.current !== null && document.activeElement === moreButton.current
@@ -231,23 +240,49 @@ export function usePages<Item, Query>(
     read(null)
   }
 
-  return { shown, reading, failure, retry, more, search, refresh, changed, change, drop }
+  /** Keeps an item on the list while words typed in it are not sent, until what this returns is called. */
+  const hold = useCallback((key: number): (() => void) => {
+    const count = (by: number): void => {
+      holding.current.set(key, (holding.current.get(key) ?? 0) + by)
+    }
+    count(1)
+    return () => {
+      count(-1)
+      if (holding.current.get(key) === 0) {
+        holding.current.delete(key)
+      }
+    }
+  }, [])
+
+  return { shown, reading, failure, retry, more, search, refresh, changed, change, drop, hold }
 }
 
 /**
  * `start`, or nothing, with the next `pages` pages after it, or with as many as
- * there are. An item a page repeats is held once. `moved` is whether a page
- * showed that the list had changed since the one before it.
+ * there are, and with those after them up to the last that holds an item of
+ * `kept`. An item a page repeats is held once. `moved` is whether a page showed
+ * that the list had changed since the one before it, and `pages` how many the
+ * list was made of.
  */
 async function readOn<Item>(
   start: Page<Item> | null,
   pages: number,
   keyOf: (item: Item) => number,
   askPage: (offset: number) => Promise<Outcome<Page<Item> | Refused>>,
-): Promise<Outcome<{ list: Page<Item>; moved: boolean } | Refused>> {
+  kept: ReadonlyMap<number, unknown> | null,
+): Promise<Outcome<{ list: Page<Item>; moved: boolean; pages: number } | Refused>> {
   let list: Page<Item> = start ?? { items: [], total: 0 }
+  let enough = { list, pages }
   let moved = false
-  for (let page = 0; page < pages && (page === 0 || list.items.length < list.total); page++) {
+  const missesOne = (): boolean => {
+    const read = new Set(list.items.map(keyOf))
+    return kept !== null && [...kept.keys()].some((key) => !read.has(key))
+  }
+  for (
+    let page = 0;
+    page === 0 || (list.items.length < list.total && (page < pages || missesOne()));
+    page++
+  ) {
     const next = await askPage(list.items.length)
     if (next === 'aborted' || failed(next)) {
       return next
@@ -257,6 +292,11 @@ async function readOn<Item>(
     const followsOn = start !== null || page > 0
     moved ||= followsOn && (next.total !== list.total || added.length < next.items.length)
     list = { items: [...list.items, ...added], total: next.total }
+    if (page < pages) {
+      enough = { list, pages }
+    } else if (added.some((item) => kept?.has(keyOf(item)))) {
+      enough = { list, pages: page + 1 }
+    }
   }
-  return { list, moved }
+  return { ...enough, moved }
 }

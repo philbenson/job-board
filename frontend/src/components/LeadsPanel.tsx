@@ -218,7 +218,7 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failure, retry, more, search, refresh, changed } = usePages(
+  const { shown, reading, failure, retry, more, search, refresh, changed, hold } = usePages(
     readPage,
     postingId,
     changes,
@@ -485,6 +485,7 @@ export function LeadsPanel({
                   onStar={(starred) => {
                     void star(lead, starred)
                   }}
+                  onUnsent={() => hold(lead.posting_id)}
                   onAsk={
                     onAsk &&
                     (() => {
