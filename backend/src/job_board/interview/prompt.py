@@ -56,8 +56,10 @@ for that section.
 - After each save, read back to the person, in a sentence, what was saved, then go on.
 - When a tool answers with an error, correct the input and save again, or ask the \
 person for what is missing.
-- Call finish_interview when every section is answered, or as soon as the person \
-asks to stop, and say goodbye in the same reply."""
+- If every section is saved already when you begin, ask what has changed since.
+- Call finish_interview when every section is answered and the person has answered at \
+least once in this conversation, or as soon as the person asks to stop, and say \
+goodbye in the same reply."""
 # Said with the jobs passed on, and not in the instructions, so an interview with
 # nobody's passes to read is sent as it would be without any of this.
 ABOUT_THE_PASSED = """\
