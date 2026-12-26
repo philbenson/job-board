@@ -80,6 +80,51 @@ h6 {
   white-space: pre-wrap;
 }
 
+/* A browser draws what is pressed and typed in smaller than the text beside it,
+   and a phone enlarges the page when a box of small letters is tapped. */
+button,
+input,
+select,
+textarea,
+::file-selector-button {
+  font: inherit;
+}
+
+/* Never wider than the page, however large the text, so that nobody has to push
+   the page sideways to reach the end of a box. */
+input,
+select {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* Left to itself, a group of fields is never narrower than the widest of them. */
+fieldset {
+  min-inline-size: 0;
+}
+
+/* Tall enough for a thumb, and a box as tall as the button beside it. Not what
+   Clerk draws, whose classes begin with cl-. */
+button:not([class*='cl-']),
+input:not([class*='cl-'], [type='checkbox'], [type='radio']),
+select:not([class*='cl-']),
+::file-selector-button {
+  min-height: 2.75rem;
+}
+
+button:not([class*='cl-']),
+::file-selector-button {
+  margin-block: 0.125rem;
+  padding: 0.25rem 0.75rem;
+}
+
+/* A check box stays with its words where a line ends, and stands further from the
+   choice before it than from its own words. */
+label:has(> input[type='checkbox']) {
+  display: inline-block;
+  margin-inline-end: 1rem;
+}
+
 /* A box to write in is as wide as the page's text and starts on a line of its own.
    Left to itself it is twenty letters wide and starts where its label's last line
    ends. */
