@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BriefOfJob } from '../api/briefs.ts'
+import type { BriefOfJob, WrittenBrief } from '../api/briefs.ts'
 import type { ListedLead } from '../api/leads.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import {
@@ -13,6 +13,7 @@ import {
 } from '../test/briefAnswers.ts'
 import { listedLeadWith } from '../test/listedLeads.ts'
 import { ANTHROPIC, GOOGLE, OPENAI } from '../test/providerAnswers.ts'
+import type { Stands } from '../test/writingService.ts'
 import { briefAsText } from './briefText.ts'
 import { dayOfMoment } from './day.ts'
 import { LeadBrief } from './LeadBrief.tsx'
@@ -83,11 +84,19 @@ function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null =
 
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
 
-const gives = (fields: Partial<BriefOfJob> = {}) => () => briefAnswer(200, briefOfJobWith(fields))
-const written = (fields: Partial<BriefOfJob> = {}) =>
+const gives = (fields: Stands<BriefOfJob> = {}) => () => briefAnswer(200, briefOfJobWith(fields))
+const written = (fields: Stands<BriefOfJob> = {}) =>
   gives({ brief: writtenBriefWith(), left: 9, ...fields })
-const taken = (fields: Partial<BriefOfJob> = {}) => () =>
-  briefAnswer(202, briefOfJobWith({ running: true, left: 9, ...fields }))
+const taken = (fields: { brief?: WrittenBrief | null; last_asked?: number; left?: number } = {}) => () =>
+  briefAnswer(
+    202,
+    briefOfJobWith({
+      running: true,
+      last_asked: (fields.brief?.id ?? 11) + 1,
+      left: 9,
+      ...fields,
+    }),
+  )
 const lost = () => briefAnswer(500, { detail: 'Internal Server Error' })
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -158,7 +167,7 @@ describe('a brief about a job, below its lead', () => {
     ['Google', GOOGLE, 'It runs on your own Google key, which pays for it. Google is sent the posting,'],
     ['nobody by name while it is not known whose key is saved', null, 'It runs on your own key, which pays for it. The model’s provider is sent the posting,'],
   ])('names whom a brief is asked of, and not in why it was not written: %s', async (_whom, provider, sent) => {
-    stubBriefService({ read: [gives(), gives({ failure: 'timed-out', left: 9 })], write: [taken()] })
+    stubBriefService({ read: [gives(), gives({ failure: 'timed-out', last_asked: 12, left: 9 })], write: [taken()] })
     mount([HARBOUR], provider)
 
     await open()
@@ -173,7 +182,7 @@ describe('a brief about a job, below its lead', () => {
 
   it('has a brief written, and shows it once it is, with focus left where it was', async () => {
     const { asked } = stubBriefService({
-      read: [gives(), gives({ running: true, left: 9 }), written()],
+      read: [gives(), gives({ running: true, last_asked: 12, left: 9 }), written()],
       write: [taken()],
     })
     const { onEnded } = mount()
@@ -227,13 +236,13 @@ describe('a brief about a job, below its lead', () => {
   it('says that writing it again replaces this one and counts, and keeps this one until then', async () => {
     const next = writtenBriefWith({ job: ['You would also paint them.'] })
     stubBriefService({
-      read: [written(), written({ running: true, left: 8 }), written({ brief: next, left: 8 })],
+      read: [written(), written({ running: true, last_asked: 13, left: 8 }), written({ brief: next, left: 8 })],
       write: [taken({ brief: writtenBriefWith(), left: 8 })],
     })
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
     expect(button(/^Write it again/)).toHaveAccessibleDescription(
-      'Writing it again replaces this one, and counts toward the 10 a day.',
+      'Writing it again replaces this one, and counts toward the 10 a day. It runs on your own Anthropic key, which pays for it. Anthropic is sent the posting, your profile, and the text of your resume as you checked it. It looks nothing up on the web.',
     )
 
     await press(/^Write it again/)
@@ -282,7 +291,7 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it('says by its name in the list why one was not written whose lead has left it', async () => {
-    stubBriefService({ read: [gives(), gives({ failure: 'timed-out', left: 9 })], write: [taken()] })
+    stubBriefService({ read: [gives(), gives({ failure: 'timed-out', last_asked: 12, left: 9 })], write: [taken()] })
     const { list } = mount([HARBOUR, TIDE])
     await open()
     await press(/^Write it now/)
@@ -312,7 +321,7 @@ describe('a brief about a job, below its lead', () => {
     [writtenBriefWith(), 'Your brief was not written. The model declined to reply. The one below is from before.'],
   ])('says why one was not written, and leaves the one before it', async (before, said) => {
     stubBriefService({
-      read: [gives({ brief: before }), gives({ brief: before, failure: 'declined', left: 9 })],
+      read: [gives({ brief: before }), gives({ brief: before, failure: 'declined', last_asked: 13, left: 9 })],
       write: [taken({ brief: before })],
     })
     const { onEnded } = mount()
@@ -347,7 +356,8 @@ describe('a brief about a job, below its lead', () => {
     expect(onEnded).not.toHaveBeenCalled()
   })
 
-  it('says when the next may be asked for once none is left', async () => {
+  it('says when the next may be asked for once none is left, and that it may be once that time has come', async () => {
+    vi.setSystemTime('2026-12-25T14:59:00Z')
     const next_at = '2026-12-25T15:00:00Z'
     stubBriefService({ read: [gives({ left: 0, next_at })] })
     mount()
@@ -357,6 +367,10 @@ describe('a brief about a job, below its lead', () => {
     expect(job('Harbour Engineer')).toHaveTextContent(
       `You have asked for 10 briefs in the last 24 hours, the most you can. You can ask for the next from ${timeOf(new Date(next_at))}.`,
     )
+
+    await later(60_000)
+    expect(job('Harbour Engineer')).not.toHaveTextContent('the most you can')
+    expect(job('Harbour Engineer')).toHaveTextContent('You can ask for the next one now.')
   })
 
   it.each([
@@ -435,7 +449,7 @@ describe('a brief about a job, below its lead', () => {
   })
 
   it('says that it lost touch while one is being written, and goes on asking', async () => {
-    stubBriefService({ read: [gives({ running: true }), lost, written()] })
+    stubBriefService({ read: [gives({ running: true, last_asked: 12 }), lost, written()] })
     mount([{ ...HARBOUR, has_brief: true }])
     await show()
     await later(2_000)
@@ -462,7 +476,7 @@ describe('a brief about a job, below its lead', () => {
 
   it('stops asking about a job that is no longer rated, and says so', async () => {
     const { asked } = stubBriefService({
-      read: [gives({ running: true }), () => briefAnswer(404, { detail: 'no such lead' })],
+      read: [gives({ running: true, last_asked: 12 }), () => briefAnswer(404, { detail: 'no such lead' })],
     })
     mount([{ ...HARBOUR, has_brief: true }])
     await show()

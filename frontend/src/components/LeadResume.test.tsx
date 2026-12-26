@@ -12,7 +12,7 @@ import {
   stubResumeService,
   writtenResumeWith,
 } from '../test/resumeAnswers.ts'
-import { type Reply, never, thrownAway } from '../test/writingService.ts'
+import { type Reply, type Stands, never, thrownAway } from '../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 
@@ -42,6 +42,7 @@ function List({ leads, provider }: { leads: ListedLead[]; provider: ModelProvide
   return (
     <>
       <p aria-label="What the list says">{resumes.said}</p>
+      <p aria-label="What the list says went wrong">{resumes.problem}</p>
       <ul>
         {leads.map((lead) => (
           <li key={lead.posting_id} aria-label={lead.title}>
@@ -65,10 +66,10 @@ function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null =
 
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
 
-const stands = (written: Partial<WrittenResume> = {}, fields: Partial<ResumeOfJob> = {}): Reply =>
+const stands = (written: Partial<WrittenResume> = {}, fields: Stands<ResumeOfJob> = {}): Reply =>
   () => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith(written), left: 9, ...fields }))
 const none: Reply = () => resumeAnswer(200, resumeOfJobWith())
-const taken: Reply = () => resumeAnswer(202, resumeOfJobWith({ running: true, left: 9 }))
+const taken: Reply = () => resumeAnswer(202, resumeOfJobWith({ running: true, last_asked: 22, left: 9 }))
 const lost: Reply = () => resumeAnswer(500, { detail: 'Internal Server Error' })
 const refused = (detail: string): Reply => () => resumeAnswer(409, { detail })
 
@@ -240,7 +241,7 @@ describe('a tailored resume, below its lead', () => {
   })
 
   it('holds what would change the text while another is written', async () => {
-    stubResumeService({ read: [stands({ edited: THEIRS, edits: 1 }, { running: true })] })
+    stubResumeService({ read: [stands({ edited: THEIRS, edits: 1 }, { running: true, last_asked: 22 })] })
     mount()
     await show()
     const change = button(/^Change the text/)
@@ -330,12 +331,11 @@ describe('a tailored resume, below its lead', () => {
   })
 
   it('takes a save whose answer was lost for made when their text stands, however it was cleaned', async () => {
-    const cleaned = THEIRS.replace('\n\n', '\n')
-    stubResumeService({ read: [stands(), stands({ edited: cleaned, edits: 1 })], save: [lost] })
+    stubResumeService({ read: [stands(), stands({ edited: THEIRS, edits: 1 })], save: [lost] })
     mount()
     await show()
     await changeText()
-    type(`${THEIRS}  \n`)
+    type(`${THEIRS.replace('\n\n', ' \n\n\t\n\n')}  \n`)
 
     await press(/^Save/)
 
@@ -360,6 +360,101 @@ describe('a tailored resume, below its lead', () => {
     expect(inJob().getAllByRole('alert')[1]).toHaveTextContent(says)
   })
 
+  it('does not take a save for made when only the older text of theirs stands, which it laid out anew', async () => {
+    const before = stands({ edited: THEIRS, edits: 1 })
+    stubResumeService({ read: [before, before], save: [lost] })
+    mount()
+    await show()
+    await changeText()
+    const apart = THEIRS.replace('\nCranes', '\n\nCranes')
+    type(apart)
+
+    await press(/^Save/)
+
+    expect(box()).toHaveValue(apart)
+    expect(inJob().getAllByRole('alert')[1]).toHaveTextContent('Could not save that. Try again.')
+  })
+
+  it.each([
+    ['what was written', {}],
+    ['their own text', { edited: THEIRS, edits: 1 }],
+  ])('closes the box and sends nothing when they save %s as it stands', async (_what, now) => {
+    const { asked } = stubResumeService({ read: [stands(now)] })
+    mount()
+    await show()
+    await changeText()
+    // The service takes away what stands around a text.
+    type(`${box().textContent}\n`)
+
+    await press(/^Save/)
+
+    noBox()
+    expect(asked).toEqual(['GET 7/resume'])
+    expect(statusLine()).toBeEmptyDOMElement()
+    expect(button(/^Change the text/)).toHaveFocus()
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it('goes back to what was written when that is the text they save', async () => {
+    const { sent } = stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 1 })],
+      save: [stands({ edits: 2 })],
+    })
+    mount()
+    await show()
+    await changeText()
+    type(writtenResumeWith().text)
+
+    await press(/^Save/)
+
+    expect(sent).toEqual([{ resume: 21, edits: 1, text: null }])
+    noBox()
+    expect(statusLine()).toHaveTextContent('What was written is back in its place.')
+    expect(asksBeforeLeaving()).toBe(false)
+  })
+
+  it('puts a text they left as it was in the place of another that stands by now', async () => {
+    const { sent } = stubResumeService({
+      read: [stands({ edited: THEIRS, edits: 1 }), stands({ edited: 'Typed in another tab.', edits: 2 })],
+      save: [stands({ edited: THEIRS, edits: 3 })],
+    })
+    mount()
+    await show()
+    await changeText()
+    await press(`Close the tailored resume for ${OF_HARBOUR}`)
+    await show()
+
+    await press(/^Save/)
+
+    expect(sent).toEqual([{ resume: 21, edits: 2, text: THEIRS }])
+  })
+
+  it('says of a save that ended out of sight only what came of it, and not again why another was not written', async () => {
+    let answer: (response: Response) => void = () => {}
+    const saving = new Promise<Response>((resolve) => {
+      answer = resolve
+    })
+    stubResumeService({
+      read: [stands({}, { failure: 'declined', last_asked: 22 })],
+      save: [() => saving],
+    })
+    mount()
+    await show()
+    expect(inJob().getByRole('alert')).toHaveTextContent('Your tailored resume was not written.')
+    await changeText()
+    type(THEIRS)
+    await press(/^Save/)
+    await press(`Close the tailored resume for ${OF_HARBOUR}`)
+
+    answer(await stands({ edited: THEIRS, edits: 1 }, { failure: 'declined', last_asked: 22 })())
+    await later(0)
+
+    expect(screen.getByLabelText('What the list says')).toHaveTextContent(
+      `${OF_HARBOUR}: your changes to its tailored resume are saved.`,
+    )
+    expect(screen.getByLabelText('What the list says went wrong')).toBeEmptyDOMElement()
+  })
+
   it('takes a second save for made when it is refused because the first one was', async () => {
     stubResumeService({
       read: [stands(), lost, stands({ edited: THEIRS, edits: 1 })],
@@ -376,6 +471,56 @@ describe('a tailored resume, below its lead', () => {
     noBox()
     expect(statusLine()).toHaveTextContent('Your changes are saved.')
     expect(inJob().getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('does not call a layout saved when what stands, by a save of before, is laid out otherwise', async () => {
+    stubResumeService({
+      read: [stands(), lost, stands({ edited: THEIRS, edits: 1 })],
+      save: [lost, refused(NOT_AS_SHOWN)],
+    })
+    mount()
+    await show()
+    await changeText()
+    type(THEIRS)
+    await press(/^Save/)
+    const apart = THEIRS.replace('\nCranes', '\n\nCranes')
+    type(apart)
+
+    await press(/^Save/)
+
+    expect(box()).toHaveValue(apart)
+    expect(inJob().getAllByRole('alert')[1]).toHaveTextContent(NOT_AS_SHOWN)
+  })
+
+  it('sends the text shown when a save before it may have been made, and not once that is known', async () => {
+    const { sent } = stubResumeService({
+      read: [
+        stands({ edited: 'As it was', edits: 1 }),
+        lost,
+        stands({ edited: THEIRS, edits: 2 }),
+      ],
+      save: [lost, refused(NOT_AS_SHOWN), stands({ edited: 'As it was', edits: 3 })],
+    })
+    mount()
+    await show()
+    await changeText()
+    type(THEIRS)
+    await press(/^Save/)
+    type('As it was')
+
+    await press(/^Save/)
+
+    // Refused, since the first save was made: that one is shown now, and theirs is kept.
+    expect(box()).toHaveValue('As it was')
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual({ resume: 21, edits: 1, text: 'As it was' })
+    await press(/^Save/)
+    noBox()
+    expect(sent[2]).toEqual({ resume: 21, edits: 2, text: 'As it was' })
+    await changeText()
+    await press(/^Save/)
+    noBox()
+    expect(sent).toHaveLength(3)
   })
 
   it('asks before what they typed is lost, and not when they typed nothing', async () => {
@@ -404,6 +549,19 @@ describe('a tailored resume, below its lead', () => {
     expect(box()).toHaveValue(writtenResumeWith().text)
   })
 
+  it('asks nothing when they typed nothing and another stands by now', async () => {
+    stubResumeService({ read: [stands(), stands({ id: 22, text: 'Written since.' })] })
+    mount()
+    await show()
+    await changeText()
+    await press(`Close the tailored resume for ${OF_HARBOUR}`)
+    await show()
+
+    await press(/^Stop without saving/)
+
+    noBox()
+  })
+
   it('keeps what they typed while it is closed, and while its lead is off the list', async () => {
     stubResumeService({ read: [stands()] })
     const { list } = mount([HARBOUR, TIDE])
@@ -425,7 +583,7 @@ describe('a tailored resume, below its lead', () => {
   it('has the browser ask before the page goes with what they typed, wherever it is held', async () => {
     stubResumeService({
       read: [stands()],
-      save: [() => resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith({ edits: 1 }) }))],
+      save: [stands({ edited: THEIRS, edits: 1 })],
     })
     const { list } = mount([HARBOUR, TIDE])
     await show()
@@ -497,7 +655,7 @@ describe('a tailored resume, below its lead', () => {
     await show()
     expect(box()).toHaveValue(THEIRS)
     type(`${THEIRS} And more.`)
-    answer(await resumeAnswer(200, resumeOfJobWith({ resume: writtenResumeWith({ edits: 1 }) })))
+    answer(await stands({ edited: THEIRS, edits: 1 })())
     await later(0)
 
     expect(box()).toHaveValue(`${THEIRS} And more.`)
@@ -505,7 +663,7 @@ describe('a tailored resume, below its lead', () => {
 
   it('holds the box while another is written, which then is not the one they began from', async () => {
     stubResumeService({
-      read: [stands(), stands({}, { running: true }), stands({ id: 22 })],
+      read: [stands(), stands({}, { running: true, last_asked: 22 }), stands({ id: 22 })],
     })
     mount()
     await show()

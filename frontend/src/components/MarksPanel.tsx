@@ -244,7 +244,7 @@ export function MarksPanel({
       return
     }
     setAsking(null)
-    setStatus(mark.listed ? UNDONE : UNDONE_UNLISTED)
+    setStatus(mark.still_open ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
       const next = titleIn(beside) ?? heading.current
@@ -408,7 +408,7 @@ function MarkItem({
         facts={[
           `Marked ${dayOfMoment(mark.marked_at)}`,
           latest !== undefined && updateText(latest),
-          !mark.listed && 'No longer listed on its board',
+          !mark.still_open && 'No longer listed on its board',
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}

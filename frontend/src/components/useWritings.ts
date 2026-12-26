@@ -64,6 +64,11 @@ export type Held<Of> = {
   problem: string
   /** Whether the last two were not in sight as they came. */
   unseen: boolean
+  /**
+   * Whether a change was sent and nothing has told since if it was made, so that
+   * what stands may be another than `of`.
+   */
+  unsure: boolean
 }
 
 /** How many more the person may ask for, over all their jobs. */
@@ -188,7 +193,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
   }
 
   function show(id: number, of: Of): void {
-    put(id, { of, doing: null, lostTouch: '' })
+    put(id, { of, doing: null, lostTouch: '', unsure: false })
     setLeft(of)
   }
 
@@ -266,6 +271,7 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
       job: spokenPosting(lead),
       open: true,
       unseen: false,
+      unsure: before?.unsure ?? false,
     })
     setHeld(newest.current)
     if (before !== undefined && (before.doing !== null || before.of?.running === true)) {
@@ -310,6 +316,9 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     if (failed(now)) {
       if (typeof now === 'object') {
         return refused(id, now.refused, signal, mayBeMadeBefore ? wasMade : undefined)
+      }
+      if (outcome === 'unknown') {
+        put(id, { unsure: true })
       }
       tell(id, null, outcome === 'unknown' ? notKnown : whyNot(now, notMade))
     } else if (outcome === 'unknown' && !wasMade(now.stands)) {
@@ -402,7 +411,11 @@ export function useWritings<Of extends Standing, Written extends { id: number }>
     left,
     provider,
     said: byName(({ said }) => (said === null ? '' : saidElsewhere(said, kind.noun))),
-    problem: byName(({ of, problem }) => problem || whyNotWritten(of, kind.noun, provider)),
+    // Of what a change came to, that is all: why the last one was not written is older news.
+    problem: byName(
+      ({ of, said, problem }) =>
+        problem || (said === null ? whyNotWritten(of, kind.noun, provider) : ''),
+    ),
     open,
     close,
     write,

@@ -17,10 +17,11 @@ describe('what the page says of a tailored resume', () => {
   it('says first of a text of their own that it is theirs, and then what they began from', () => {
     const on = dayOfMoment(writtenResumeWith().resume_read_at)
     const from = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from the text of your resume as it was on ${on}.`
+    const look = 'Read each line against your own before you send it. Look for a degree, a job title or an employer you never had.'
 
-    expect(writtenFromResume(writtenResumeWith({ edited: 'Mine' }))).toBe(from)
+    expect(writtenFromResume(writtenResumeWith({ edited: 'Mine' }))).toBe(`${from} ${look}`)
     expect(writtenFromResume(writtenResumeWith({ edited: 'Mine', changed: true }))).toBe(
-      `${from} The text of your resume has been changed or removed since then.`,
+      `${from} The text of your resume has been changed or removed since then. ${look}`,
     )
   })
 

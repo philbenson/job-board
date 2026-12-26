@@ -28,6 +28,10 @@ vi.mock('@clerk/react', () => ({
 }))
 
 const NOT_ASKED = 'Could not ask your question. Try again.'
+const NOT_KNOWN =
+  'Could not tell whether your question was asked. Press Retry to see your last question before you ask it again.'
+const LOOK_BELOW =
+  'Could not tell whether your question was asked. Your last question is below: look at it before you ask again.'
 const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const ANSWER = 'The one with the most in common with your profile.'
 
@@ -217,7 +221,7 @@ describe('the panel to ask about the leads', () => {
   })
 
   it('says why a question was refused, keeps its words and job, and reads the last again', async () => {
-    const still = 'Your last question is still being answered.'
+    const still = 'Your last question is still being answered; wait for it to finish'
     const service = stubQuestionService({
       read: [gives(null), gives(runningQuestion()), gives(lastQuestionWith())],
       ask: [() => questionsAnswer(409, { detail: still })],
@@ -290,12 +294,13 @@ describe('the panel to ask about the leads', () => {
   const before = lastQuestionWith({ question: 'An earlier one', asked_at: '2026-12-24T14:00:00Z' })
 
   it.each([
-    ['was asked', before, gives(runningQuestion()), '', 'Which first?'],
-    ['was asked and answered', before, gives(lastQuestionWith()), '', ''],
+    ['was asked', before, gives(runningQuestion({ question: 'Which first?' })), '', 'Which first?'],
+    ['was asked and answered', before, gives(lastQuestionWith({ question: 'Which first?' })), '', ''],
     ['was not asked', before, gives(before), NOT_ASKED, 'Which first?'],
-    ['was asked, by its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), '', ''],
-    ['was not asked, by its words', undefined, gives(before), NOT_ASKED, 'Which first?'],
-    ['cannot be told', before, lost, 'Could not tell whether your question was asked.', 'Which first?'],
+    ['was the first of all, and not asked', undefined, gives(null), NOT_ASKED, 'Which first?'],
+    ['cannot be told from an old one in its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), LOOK_BELOW, 'Which first?'],
+    ['cannot be told from another asked elsewhere meanwhile', before, gives(lastQuestionWith({ question: 'Asked in another tab' })), LOOK_BELOW, 'Which first?'],
+    ['cannot be told', before, lost, NOT_KNOWN, 'Which first?'],
   ])('looks up a question whose reply was lost: it %s', async (_what, first, now, said, left) => {
     stubQuestionService({ read: [first === undefined ? lost : gives(first), now], ask: [lost] })
     const { onEnded } = await mount()
@@ -307,6 +312,17 @@ describe('the panel to ask about the leads', () => {
     const ended = screen.getByRole('status').textContent === 'Your question is answered, below.'
     expect(onEnded).toHaveBeenCalledTimes(ended ? 1 : 0)
     expect(ended).toBe(left === '' && screen.queryByText(ANSWER) !== null)
+  })
+
+  it('knows a question whose reply was lost though the service took a space from its end', async () => {
+    const kept = lastQuestionWith({ question: 'Which\nfirst?' })
+    stubQuestionService({ read: [gives(before), gives(kept)], ask: [lost] })
+    await mount()
+
+    await ask(' Which\nfirst? \n')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Your question is answered, below.')
+    expect(box()).toHaveValue('')
   })
 
   it('says to sign in again when a question is refused for the sign-in, keeping it', async () => {
@@ -351,7 +367,8 @@ describe('the panel to ask about the leads', () => {
     expect(service.asked()).toEqual([{ question: 'Which first?', about: null }])
   })
 
-  it('says from when the next can be asked once none is left', async () => {
+  it('says from when the next can be asked once none is left, and that it can once that time has come', async () => {
+    vi.setSystemTime('2026-12-25T14:59:00Z')
     const next_at = '2026-12-25T15:00:00Z'
     stubQuestionService({ read: [gives(null, { left: 0, next_at })] })
     await mount()
@@ -361,6 +378,13 @@ describe('the panel to ask about the leads', () => {
         `You have asked 20 questions in the last 24 hours, the most you can. You can ask the next from ${timeOf(new Date(next_at))}.`,
       ),
     ).toBeVisible()
+
+    // A page asleep past that time runs no timer, and looks as it comes back.
+    vi.setSystemTime('2026-12-25T15:00:00Z')
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(screen.getByText('You can ask the next one now.')).toBeVisible()
   })
 
   it('sends no more than 500 characters', async () => {
@@ -382,6 +406,51 @@ describe('the panel to ask about the leads', () => {
     await ask('Which first?')
 
     expect(screen.getByRole('alert')).toHaveTextContent('')
+    expect(screen.getByRole('status')).toHaveTextContent('Reading your leads…')
+  })
+
+  it('reads the last question again on Retry, which waits for the one read and then hands focus to the heading', async () => {
+    let answer: () => void = () => {}
+    const second = new Promise<Response>((resolve) => {
+      answer = () => {
+        void gives(lastQuestionWith())().then(resolve)
+      }
+    })
+    const service = stubQuestionService({ read: [lost, lost, () => second] })
+    await mount()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load your last question.')
+    const retry = button('Retry question')
+    retry.focus()
+    fireEvent.click(retry)
+    await later(0)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load your last question.')
+    expect(retry).toHaveFocus()
+
+    fireEvent.click(retry)
+    fireEvent.click(retry)
+    await later(0)
+    expect(service.reads()).toHaveLength(3)
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your last question…')
+    expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
+    answer()
+    await later(0)
+
+    expect(screen.getByText(ANSWER)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Retry question' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ask about your leads' })).toHaveFocus()
+  })
+
+  it('shows the last question on Retry when it could not tell whether one was asked', async () => {
+    stubQuestionService({ read: [gives(before), lost, gives(runningQuestion())], ask: [lost] })
+    await mount()
+    await ask('Which first?')
+    expect(screen.getByRole('alert')).toHaveTextContent(NOT_KNOWN)
+
+    fireEvent.click(button('Retry question'))
+    await later(0)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/^$/)
     expect(screen.getByRole('status')).toHaveTextContent('Reading your leads…')
   })
 

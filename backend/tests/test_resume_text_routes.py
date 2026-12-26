@@ -82,6 +82,7 @@ async def test_reads_the_text_the_upload_read_unchecked(service: Service, someon
         "state": "found",
         "text": A_PDF_TEXT,
         "checked_at": None,
+        "corrected": False,
     }
 
 
@@ -104,6 +105,25 @@ async def test_a_save_keeps_the_text_cleaned_and_the_time_it_was_checked(
     assert tuple(someone.text_row())[:2] == ("found", CHECKED)
 
 
+async def test_a_text_is_corrected_from_the_first_save_that_changes_it_until_the_next_upload(
+    service: Service, someone: Someone
+) -> None:
+    read = await uploaded(service, someone)
+
+    async def corrected_after(text: str) -> bool:
+        saved = await save(service, someone, {"text": text, "uploaded_at": read["uploaded_at"]})
+        assert saved.status_code == 200
+        answer: bool = saved.json()["corrected"]
+        return answer
+
+    # As it was read, but for what the service cleans away.
+    assert await corrected_after(f"{A_PDF_TEXT}\r\n") is False
+    assert await corrected_after(CHECKED) is True
+    assert await corrected_after(CHECKED) is True
+
+    assert (await uploaded(service, someone))["corrected"] is False
+
+
 async def test_a_save_of_text_no_reading_found_is_the_persons_word(
     service: Service, someone: Someone
 ) -> None:
@@ -114,6 +134,7 @@ async def test_a_save_of_text_no_reading_found_is_the_persons_word(
 
     assert saved.status_code == 200
     assert (saved.json()["state"], saved.json()["text"]) == ("failed", CHECKED)
+    assert saved.json()["corrected"] is True
 
 
 async def test_a_resume_from_before_the_reading_reads_with_no_state_and_takes_a_save(

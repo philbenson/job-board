@@ -3,13 +3,13 @@ import { flushSync } from 'react-dom'
 import type { Lead } from '../api/leads.ts'
 import type { Standing } from '../api/writings.ts'
 import { Confirm } from './Confirm.tsx'
+import { copyText } from './copyText.ts'
 import { focusHere } from './focusHere.ts'
+import { LeftLine } from './LeftLine.tsx'
 import { isSentOnYourKey } from './providerWords.ts'
 import { spokenPosting } from './spokenPosting.ts'
-import { timeOf } from './timeOf.ts'
 import {
   type Held,
-  type Left,
   type Said,
   type Writings,
   isHeld,
@@ -174,14 +174,7 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
     // Taken back first: a line that says again what it says already is not heard.
     setCopied(null)
     const text = asText(from, name)
-    let done = true
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      // A browser may refuse it, or offer no clipboard to a page with no certificate.
-      done = false
-    }
-    setCopied({ id: from.id, text, done })
+    setCopied({ id: from.id, text, done: await copyText(text) })
   }
 
   function keep(): void {
@@ -332,10 +325,10 @@ export function LeadWriting<Of extends Standing, Written extends { id: number }>
               {written !== null && (
                 <span id={againId}>
                   Writing it again replaces this one, and counts toward the {writings.left.a_day} a
-                  day.
+                  day. {isSentOnYourKey(writings.provider)} {words.sends}
                 </span>
               )}{' '}
-              {leftText(writings.left, noun)}
+              <LeftLine left={writings.left} many={`${noun}s`} ask="ask for" />
             </p>
           )}
         </>
@@ -352,12 +345,6 @@ function statusOf({ of, doing, lostTouch, said }: Held<Standing>, noun: string):
     return lostTouch || `Writing your ${noun}…`
   }
   return said === null ? '' : saidText(said, noun)
-}
-
-function leftText({ left, a_day, next_at }: Left, noun: string): string {
-  return next_at === null
-    ? `${left} of ${a_day} ${noun}s left. Each comes back 24 hours after you asked for it.`
-    : `You have asked for ${a_day} ${noun}s in the last 24 hours, the most you can. You can ask for the next from ${timeOf(new Date(next_at))}.`
 }
 
 /** A part of what was written under its heading, which names its list too. */

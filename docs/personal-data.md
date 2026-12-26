@@ -10,7 +10,7 @@ Everything is in the database.
 | --- | --- | --- |
 | The person's row | the id Clerk gives their account, and when they first came; no name and no email address | until they delete their data |
 | The model key | the key, sealed, with its company, its last four characters, when it was tried, whether and when it stopped working, and why and when scoring last stopped on it | until they replace or remove it |
-| The resume | its text, when the person checked it, and the size of the PDF it was read from and when that was uploaded; not the PDF, nor its name | until they replace or remove it, though [copies of it stay](#copies-of-the-resumes-text) |
+| The resume | its text, when the person checked it, whether they corrected or typed any of it, and the size of the PDF it was read from and when that was uploaded; not the PDF, nor its name | until they replace or remove it, though [copies of it stay](#copies-of-the-resumes-text) |
 | The profile | what they or the interviewer saved | until they change it |
 | The interview | the whole conversation, with the text of the resume, the profile and the passed jobs it was given | until they delete the interview |
 | Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or for a drop, until the filters let the posting back |
