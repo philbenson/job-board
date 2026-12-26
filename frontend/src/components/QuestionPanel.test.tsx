@@ -8,12 +8,12 @@ import { leadWith } from '../test/markAnswers.ts'
 import {
   lastQuestionWith,
   namedLeadWith,
-  never,
   questionsAnswer,
   questionsWith,
   runningQuestion,
   stubQuestionService,
 } from '../test/questionAnswers.ts'
+import { never } from '../test/requests.ts'
 import { failureSentence } from './interviewFailures.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 import { timeOf } from './timeOf.ts'

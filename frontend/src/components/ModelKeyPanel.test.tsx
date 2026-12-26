@@ -17,6 +17,7 @@ import {
   OPENAI,
   providersAnswer,
 } from '../test/providerAnswers.ts'
+import { never, type Reply } from '../test/requests.ts'
 import { Account } from './Account.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 import { timeOf } from './timeOf.ts'
@@ -91,7 +92,6 @@ const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const DAILY_LIMIT =
   'Scoring rates up to 100 new postings for you in any 24 hours, newest first, and Anthropic bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.'
 
-type Reply = (init?: RequestInit) => Promise<Response>
 type KeyReplies = { get?: Reply; put?: Reply; delete?: Reply }
 
 // The key's route, answered per method as each test says; a method a test does
@@ -101,7 +101,7 @@ function service({ offered = () => providersAnswer(), ...replies }: KeyReplies &
   const keyRoute = vi.fn((_url: string, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toLowerCase() as keyof KeyReplies
     const reply = replies[method]
-    return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+    return (reply ?? never)(init)
   })
   vi.stubGlobal(
     'fetch',

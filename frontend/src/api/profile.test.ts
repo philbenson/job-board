@@ -12,6 +12,7 @@ import {
   type StoredSection,
 } from './profile.ts'
 import { fullProfile, profileWith } from '../test/profileAnswers.ts'
+import { stubFetch } from '../test/requests.ts'
 
 const FULL = fullProfile()
 const TOO_LONG = {
@@ -36,12 +37,6 @@ function answerText(status: number, text: string): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 // The full profile as JSON, with one place in it changed by `change`, which

@@ -14,6 +14,7 @@ import {
   undoRefused,
   updateWith,
 } from '../test/markAnswers.ts'
+import { never } from '../test/requests.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -128,7 +129,7 @@ function service(...replies: Array<(init?: RequestInit) => Promise<Response>>) {
       return Promise.reject(new TypeError(`unexpected request to ${url}`))
     }
     const reply = replies.shift()
-    return reply === undefined ? new Promise<Response>(() => {}) : reply(init)
+    return (reply ?? never)(init)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -233,7 +234,7 @@ describe('LeadsPanel', () => {
     })
 
     it('says after 15 seconds without an answer that they could not be loaded', async () => {
-      service(() => new Promise(() => {}))
+      service(never)
       render(<LeadsPanel />)
 
       await act(() => vi.advanceTimersByTimeAsync(14_999))
@@ -749,7 +750,7 @@ const WHY = { name: 'Why pass? (optional)' }
       }
       const { method = 'GET', body } = init ?? {}
       asked.push({ method, url, body: body === undefined ? null : JSON.parse(String(body)) })
-      return (replies.shift() ?? (() => new Promise<Response>(() => {})))()
+      return (replies.shift() ?? never)()
     })
     return { asked, lists }
   }
@@ -1530,7 +1531,7 @@ describe('starring a lead', () => {
         return (lists.shift() ?? (() => leads(PLATFORM_LEAD, STARRED)))()
       }
       asked.push(`${init?.method ?? 'GET'} ${url}`)
-      return (replies.shift() ?? (() => new Promise<Response>(() => {})))()
+      return (replies.shift() ?? never)()
     })
     return { asked, lists }
   }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { answerOnlyAbort, stubFetch, watched } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import {
   fetchResume,
@@ -40,30 +41,6 @@ function answerText(status: number, text: string): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-// A request that never answers, and fails the way fetch does when aborted.
-function answerOnlyAbort(_url: string, init?: RequestInit): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('The request was aborted', 'AbortError'))
-    })
-  })
-}
-
-function stubFetch(reply: (url: string, init?: RequestInit) => Promise<Response>) {
-  const fetchMock = vi.fn(reply)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-// Resolves to what `start` resolves to, recording whether it has yet.
-function watched<T>(start: () => Promise<T>): { result: T | undefined } {
-  const seen: { result: T | undefined } = { result: undefined }
-  void start().then((result) => {
-    seen.result = result
-  })
-  return seen
 }
 
 afterEach(() => {
@@ -196,7 +173,7 @@ describe('uploadResume', () => {
 
   it('waits for a slow line, a turn to read and the reading before it gives up', async () => {
     vi.useFakeTimers()
-    stubFetch(answerOnlyAbort)
+    stubFetch((_url, init) => answerOnlyAbort(init))
     const upload = watched(() => uploadResume(signedIn, A_PDF))
 
     await vi.advanceTimersByTimeAsync(104_999)
