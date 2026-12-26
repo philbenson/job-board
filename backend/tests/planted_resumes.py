@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 from planted_briefs import RESUME
 from planted_leads import Planted, Reader
-from profile_requests import run
+from table_rows import run
 
 OWN = RESUME.splitlines()
 DRAFT: dict[str, Any] = {

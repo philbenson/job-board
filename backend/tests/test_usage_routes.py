@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from typing import Any
 
 import pytest
-from profile_requests import Someone, client_for, run
+from profile_requests import Someone, client_for
+from table_rows import run
 
 from job_board.providers.named import PROVIDERS
 from job_board.usage.prices import PRICES

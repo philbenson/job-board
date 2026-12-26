@@ -9,7 +9,8 @@ read from the column or written to it.
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
-from resume_service import A_PDF, A_PDF_TEXT, Service, Someone, pdf_headers, run, service_for
+from resume_service import A_PDF, A_PDF_TEXT, Service, Someone, pdf_headers, service_for
+from table_rows import run
 
 CHECKED = "Avery Example\nStaff Engineer, Example Widgets"
 

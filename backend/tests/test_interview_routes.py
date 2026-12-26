@@ -37,11 +37,12 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.tool import invalid_tool_call
 from planted_questions import KEY_GOES
-from profile_requests import Someone, run
+from profile_requests import Someone
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
 from scripted_model import Hold, Openings, ScriptedModel, calling, scripted
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY, make_settings
+from table_rows import run
 
 from job_board.app import create_app
 from job_board.interview import graph, runs

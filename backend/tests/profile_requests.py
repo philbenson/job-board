@@ -1,6 +1,4 @@
-"""A client of the service, a person to sign in as, and a way to run a statement
-on the database, for any test that asks the service.
-"""
+"""A client of the service and a person to sign in as, for any test that asks the service."""
 
 import secrets
 from collections.abc import AsyncIterator
@@ -10,7 +8,7 @@ from typing import Any
 import httpx
 from session_tokens import claims, signed
 from settings_for_tests import make_settings
-from sqlalchemy import create_engine, text
+from table_rows import run
 
 from job_board.app import create_app
 
@@ -42,15 +40,6 @@ async def client_for(
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=raise_app_exceptions)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
-
-
-def run(database_url: str, sql: str, **values: Any) -> list[Any]:
-    engine = create_engine(database_url)
-    with engine.begin() as connection:
-        result = connection.execute(text(sql), values)
-        rows = list(result) if result.returns_rows else []
-    engine.dispose()
-    return rows
 
 
 class Someone:

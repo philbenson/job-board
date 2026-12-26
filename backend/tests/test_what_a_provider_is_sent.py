@@ -29,8 +29,9 @@ from canned_providers import EVERY, Canned
 from canned_server import CannedServer, Reply, canned_server
 from planted_briefs import DRAFT
 from planted_leads import Planted, Reader
-from profile_requests import Someone, run
+from profile_requests import Someone
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from table_rows import run
 from test_interview_routes import (
     Service,
     answer,
