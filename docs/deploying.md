@@ -97,6 +97,24 @@ If you run the scheduled functions on AWS, a migration must suit them too. They 
 
 **An address the service has answered at over https** cannot go back to plain http for a year. Every answer carries the header `Strict-Transport-Security`, which has a browser that visited use https alone for that address. Removing the header does not undo it. Only an answer over https with `max-age=0` in that header does.
 
+## When a deploy is bad
+
+What this says of Render rests on its pages as read on December 25, 2026, and has not been tried on a real account.
+
+**A deploy that fails changes nothing for visitors.** If the build, the migration or the first [health check](https://render.com/docs/health-checks) fails, Render gives the deploy up and the version before it goes on serving.
+
+**Where to look.** In the service's dashboard, the Deploys page has the log of each deploy, and the [Logs page](https://render.com/docs/logging) what the running service writes, kept for seven days on Render's smallest plan. Render can email you when a deploy fails or the running service stops answering: see that failure notices are on, under [Integrations, then Notifications](https://render.com/docs/notifications).
+
+**If the bad version is live and brought no migration**, [roll back](https://render.com/docs/rollbacks):
+
+1. On the Deploys page, choose Rollback beside the last good deploy. The smallest plan keeps five builds before the live one. The settings that deploy had come back with it.
+2. Push the fix to `main`. It is not deployed yet, since a rollback turns automatic deploys off.
+3. Turn automatic deploys on again in the service's Settings, and see that the fix goes live.
+
+**If it brought a migration**, a rollback fails and the bad version stays live. The older version runs `alembic upgrade head` again before it starts, and does not know the newer migration: its log says `Can't locate revision identified by`. Push a commit to `main` instead that takes the change back but keeps the migration's file and what `models.py` says of the tables. It goes live once its checks pass.
+
+**Neither way takes the database back.** The older code then works with the newer tables, which is one more reason for a migration to suit both versions, and with whatever the bad version wrote. If that did harm, there are the backups.
+
 ## Putting the database back from a backup
 
 A backup holds everyone who has deleted their data since it was made, with their model keys. Once anything uses it, those keys rate postings again, so these steps delete the same people from it first. The steps rest on the pages of Render and AWS as read on December 25, 2026, and have not been tried on a real account.
