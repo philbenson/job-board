@@ -18,10 +18,10 @@ const REFS = {
 const TOO_MANY = 40
 
 /**
- * A list of six, two to a page, with its first page shown. `changes` makes the
- * list another before each request after the first of a refresh.
+ * A list of six, two to a page, with its first page shown, or its first two.
+ * `changes` makes the list another before each request after the first of a refresh.
  */
-async function open(changes: (list: number[], request: number) => number[]) {
+async function open(changes: (list: number[], request: number) => number[], pages = 1) {
   let list = [1, 2, 3, 4, 5, 6]
   let refreshing = false
   const asked: number[] = []
@@ -40,6 +40,14 @@ async function open(changes: (list: number[], request: number) => number[]) {
   await waitFor(() => {
     expect(result.current.isRead).toBe(false)
   })
+  if (pages === 2) {
+    act(() => {
+      result.current.more()
+    })
+    await waitFor(() => {
+      expect(result.current.shown?.items).toEqual([1, 2, 3, 4])
+    })
+  }
   return {
     asked,
     panel: () => result.current,
@@ -58,12 +66,12 @@ async function open(changes: (list: number[], request: number) => number[]) {
 }
 
 describe('a refresh that looks for an item with words kept for it', () => {
-  it('reads each page once for one that is gone, and makes the list no longer', async () => {
+  it('reads the list twice and no more for one that is gone, and makes the list no longer', async () => {
     const { asked, panel, refresh } = await open((list) => list)
 
     await refresh(9)
 
-    expect(asked).toEqual([0, 2, 4])
+    expect(asked).toEqual([0, 2, 4, 0, 2, 4])
     expect(panel().shown?.items).toEqual([1, 2])
     expect(panel().failure).toBeNull()
   })
@@ -113,5 +121,16 @@ describe('a refresh that looks for an item with words kept for it', () => {
 
     await refresh(6)
     expect(panel().shown?.items).toEqual([10, 1, 2, 3, 4, 5, 6])
+  })
+  it('reads the list a second time for one that a change of the same total moved between two pages', async () => {
+    const { asked, panel, refresh } = await open(
+      (list, request) => (request === 1 ? [...list.slice(1), 7] : list),
+      2,
+    )
+
+    await refresh(3)
+
+    expect(asked).toEqual([0, 2, 4, 0, 2])
+    expect(panel().shown?.items).toEqual([2, 3, 4, 5])
   })
 })
