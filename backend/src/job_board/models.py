@@ -603,10 +603,12 @@ class UnratedRequest(Base):
     ``posting_waits`` says that the fault may be the posting's own, so that it is
     not asked about again for a day. The reasons are the words of the batch's log.
 
-    Invariant: a request whose rating or unreadable reply is in ``scores`` has no row
-    here, since both are counted. One refused before the model started on it has
-    neither. ``job_board.scoring.unrated_requests`` alone writes
-    here, and deletes what is more than a day old.
+    A request whose rating or unreadable reply is in ``scores`` has no row here, since
+    both are counted, unless the connection was lost as the rating was written. One
+    refused before the model started on it has neither.
+
+    Invariant: ``job_board.scoring.unrated_requests`` alone writes here, and deletes
+    what is more than a day old.
     """
 
     __tablename__ = "unrated_requests"

@@ -61,6 +61,7 @@ import asyncio
 import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
@@ -482,9 +483,17 @@ async def _rate_each(
             )
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
-        await _record(
-            sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
-        )
+        try:
+            await _record(
+                sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
+            )
+        except Exception:
+            # Paid for and lost, so it is counted; the first fault is the one to report.
+            with suppress(Exception):
+                await keep_unrated(
+                    sessionmaker, person_id, posting.id, "not-recorded", posting_waits=False
+                )
+            raise
         if scored is None:
             tally.unreadable += 1
         else:

@@ -641,6 +641,35 @@ async def test_a_reply_that_came_after_the_lock_was_lost_counts_too(
     assert (await run(engine, person, Fake(GOOD))).rated == 1
 
 
+async def test_a_rating_the_database_will_not_take_counts_and_its_fault_is_the_one_reported(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse(*_: object) -> None:
+        raise ArithmeticError("no such column")
+
+    monkeypatch.setattr(batch, "_record", refuse)
+    person = await add_person(engine)
+    posting = await add_posting(engine)
+    assert (await run(engine, person, Fake(GOOD))).reason == "unexpected: ArithmeticError"
+    assert await unrated_of(engine, person) == [(posting, "not-recorded", False)]
+
+
+async def test_a_rating_no_table_takes_reports_the_fault_of_the_rating(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse(*_: object, **__: object) -> None:
+        raise ArithmeticError("no such column")
+
+    async def refuse_the_row_too(*_: object, **__: object) -> None:
+        raise ConnectionError("no database")
+
+    monkeypatch.setattr(batch, "_record", refuse)
+    monkeypatch.setattr(batch, "keep_unrated", refuse_the_row_too)
+    person = await add_person(engine)
+    await add_posting(engine)
+    assert (await run(engine, person, Fake(GOOD))).reason == "unexpected: ArithmeticError"
+
+
 async def test_the_daily_limit_is_each_persons_own(engine: AsyncEngine) -> None:
     first, second = await add_person(engine), await add_person(engine)
     await add_answered(engine, first, DAILY_LIMIT)
