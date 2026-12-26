@@ -406,7 +406,7 @@ A run that stops for this has asked about five more postings, and stops there. T
    aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
    ```
 
-   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings a day holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
+   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings in any 24 hours holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
    - **Several people, or nobody was rated.** The model has probably changed how it answers, or an update here has changed how a reply is read. Everybody is paying for it, so do each step below.
 2. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
 3. Find what changed and mend it.

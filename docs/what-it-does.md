@@ -124,7 +124,7 @@ The posted pay is the model's reading of the posting, which can be wrong, and th
 
 **At most 100 postings are rated for a person in 24 hours**, which holds down what a day of scoring costs them. A request that brought no rating counts as one of the 100 where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted.
 
-**Some postings that could not be rated wait a day** before they are asked about again. They are the ones that the company refused for what they hold, or gave no answer about, and any that scoring failed on in a way nobody foresaw. One of these last counts as one of the 100 even if nothing was sent. Only that board's copy waits: a copy of the job on another board may be asked about meanwhile.
+**Some postings that could not be rated wait a day** before they are asked about again. They are the ones that the company refused for what they hold, or gave no answer about, and any that scoring failed on in a way nobody foresaw. One of these last counts as one of the 100 even if nothing was sent. A posting whose reply came, but held no usable rating, is not asked about again at all. Both hold for that board's copy alone: a copy of the job on another board may still be asked about.
 
 **A model reads the words a person would see on the posting's page**, for scoring and for all else it does with a posting. Words that the posting's own HTML hides are left out, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
@@ -232,7 +232,8 @@ A person has their checked resume cut and put in order for one posting rated for
 - it has a handle, such as `@tidetools`, that those lines do not have;
 - it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
 - it leaves out a word that made them say less, such as "no", "assistant" or "helped with";
-- the resume is not in English, and the line uses a word that its own lines do not.
+- the resume is not in English, and the line uses a word that its own lines do not;
+- it has nothing in common with those lines: no number, and no word of theirs but such as any line may have, like "the" or "new".
 
 Where a line is refused, the person's own words stand in its place, marked and counted.
 

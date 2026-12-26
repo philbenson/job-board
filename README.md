@@ -52,7 +52,7 @@ With Docker, uv and Node on your computer, three blocks of commands start the da
 
 - **Plain code reads first.** A title and a place rule many postings out at no cost, so your key is spent on the rest.
 - **The order needs no model.** The database works it out from the scores at each read, so changing a weight costs nothing.
-- **A model that answers questions can only read.** A posting may hold orders meant for it, and the worst they can do is spoil an answer.
+- **A model that answers questions can only read.** A posting may hold orders meant for it, and the worst they can do is spoil one answer and use up the six requests a question may make on your key.
 - **A tailored line is refused when in doubt.** One made-up line can cost you a job, so plain code has the last word on each.
 - **An interview is saved after every step.** You can close the page, come back, and go on where you were.
 
