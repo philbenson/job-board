@@ -51,6 +51,7 @@ from job_board.interview.graph import (
     INTERVIEW_MODEL_CALLS,
     NOT_BEFORE_AN_ANSWER,
     NOT_ENDED,
+    NOT_ENDED_BEFORE_AN_ANSWER,
     NOT_WHOLE,
     Context,
     InterviewGraph,
@@ -882,13 +883,33 @@ async def test_the_interview_stops_after_its_last_model_call(interview: Run) -> 
 
 
 async def test_finishing_ends_the_interview_finished(interview: Run) -> None:
-    script(interview, calling((FINISH, {}), text="Thank you, that is everything."))
+    goodbye = calling((FINISH, {}), text="Thank you, that is everything.")
+    script(interview, AIMessage(FIRST_QUESTION), goodbye)
     await interview.start()
+    await interview.answer("Nothing more, thank you.")
 
     snapshot = await interview.snapshot()
     assert snapshot.next == ()
     assert snapshot.values["ended"] == "finished"
-    assert len(interview.model.requests) == 1
+    assert len(interview.model.requests) == 2
+
+
+async def test_an_end_before_the_person_has_answered_is_refused_and_the_model_asks(
+    interview: Run,
+) -> None:
+    """An interview that ended with no question could only be deleted and started again."""
+    script(
+        interview,
+        calling((FINISH, {}), text="Goodbye."),
+        AIMessage(FIRST_QUESTION),
+    )
+    await interview.start()
+
+    heard = interview.model.requests[1][-1]
+    assert isinstance(heard, ToolMessage)
+    assert (heard.status, heard.text) == ("error", NOT_ENDED_BEFORE_AN_ANSWER)
+    assert (await interview.snapshot()).values["ended"] is None
+    assert await interview.question() == FIRST_QUESTION
 
 
 async def test_a_reply_that_ends_beside_a_refused_save_goes_on_until_the_save_is_kept(

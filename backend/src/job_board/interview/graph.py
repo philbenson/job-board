@@ -89,6 +89,7 @@ NOT_WHOLE = (
     "Call the tool again with the whole input."
 )
 NOT_ENDED = "Not ended: a save in this reply was refused. Correct it, then end."
+NOT_ENDED_BEFORE_AN_ANSWER = "Not ended: the person has not answered yet. Ask first."
 
 type Ended = Literal["finished", "stopped"]
 
@@ -287,10 +288,12 @@ def _profile_after(shown: str, answers: Sequence[ToolMessage]) -> str:
 async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
     """Runs the reply's saves in order, answers every call, then ends the interview if asked to.
 
-    Before the person's first answer it saves nothing: all the model has read by
-    then is a resume, a profile and the titles and companies of jobs passed on,
-    which are other people's words. That holds back an instruction in a title for
-    the first reply alone, since the titles stay in the conversation.
+    Before the person's first answer it saves nothing and does not end: all the
+    model has read by then is a resume, a profile and the titles and companies of
+    jobs passed on, which are other people's words. An interview that ended there
+    would have no question to answer, so the person could only delete it and pay
+    for another. That holds back an instruction in a title only until then, since
+    the titles stay in the conversation.
 
     A reply that ends the interview says goodbye before it hears what became of
     its saves, so one with a refused call goes on instead, for the model to put
@@ -315,15 +318,17 @@ async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewS
     ]
     answers += unread_calls(last, NOT_WHOLE)
     all_kept = all(answer.status == "success" for answer in answers)
+    ends = answered and all_kept
+    why_not = NOT_ENDED if answered else NOT_ENDED_BEFORE_AN_ANSWER
     ending = [call for call in last.tool_calls if call["name"] == FINISH]
-    answers += [finished(call) if all_kept else refused(call, NOT_ENDED) for call in ending]
+    answers += [finished(call) if ends else refused(call, why_not) for call in ending]
     update: InterviewState = {
         "messages": list(answers),
         # The sections this step saved and no others, so that a change made by
         # hand while the model answered still goes with the next answer.
         "profile_shown": _profile_after(state["profile_shown"], answers),
     }
-    if ending and all_kept:
+    if ending and ends:
         update["ended"] = "finished"
     return update
 
