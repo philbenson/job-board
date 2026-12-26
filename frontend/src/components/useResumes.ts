@@ -9,7 +9,7 @@ import {
 } from '../api/tailoredResumes.ts'
 import type { FailureCode } from '../api/interview.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
-import { composed } from './profileText.ts'
+import { resumeAsStored } from './storedText.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
@@ -123,9 +123,9 @@ export function useResumes(
         wasMade: ({ resume }) =>
           resume !== null &&
           resume.id === shown.id &&
-          // Every save that was made counts, and the comparison below passes over layout.
+          // Every save that was made counts, so with the same count this one was not.
           resume.edits !== shown.edits &&
-          isSameText(resume.edited, text),
+          isKeptAs(resume.edited, text),
         mayBeMadeBefore: true,
         notMade: 'Could not save that. Try again.',
         notKnown: 'Could not tell whether that was saved. Try again: it is safe to press twice.',
@@ -137,9 +137,9 @@ export function useResumes(
   return { ...resumes, ...typed, save }
 }
 
-/** Whether the service kept this text: it tidies the ends of lines, and the empty ones. */
-function isSameText(kept: string | null, sent: string | null): boolean {
-  return kept === null || sent === null ? kept === sent : bare(kept) === bare(sent)
+/** Whether what the service keeps is what it would make of the text sent. */
+function isKeptAs(kept: string | null, sent: string | null): boolean {
+  return kept === null || sent === null
+    ? kept === sent
+    : resumeAsStored(kept) === resumeAsStored(sent)
 }
-
-const bare = (text: string): string => composed(text).replaceAll(/\s+/gu, '')

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -318,6 +318,47 @@ describe('ResumePanel', () => {
     expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
     expect(retry).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Resume' })).toHaveFocus()
+  })
+
+  it('ends with no resume and the upload when Retry finds that it was removed elsewhere', async () => {
+    const gone = () =>
+      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }))
+    service(
+      inTurn(
+        () => answer(200, held(2064, EARLIER)),
+        () => answer(200, NONE),
+      ),
+      { text: gone },
+    )
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+
+    await user.click(await screen.findByRole('button', { name: 'Retry resume text' }))
+
+    expect(await screen.findByText(NONE_YET)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload resume' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Resume text' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resume' })).toHaveFocus()
+  })
+
+  it('keeps the resume on the page when the read that Retry on its text asks for fails', async () => {
+    const gone = () =>
+      Promise.resolve(new Response(JSON.stringify({ detail: 'No resume uploaded' }), { status: 404 }))
+    const fetchMock = service(
+      inTurn(() => answer(200, held(2064, EARLIER)), lostAnswer),
+      { text: gone },
+    )
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+
+    await user.click(await screen.findByRole('button', { name: 'Retry resume text' }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    })
+
+    expect(await screen.findByText(/^You have no resume any more/)).toBeInTheDocument()
+    expect(chooser()).toBeInTheDocument()
+    expect(screen.queryByText(NOT_LOADED)).not.toBeInTheDocument()
   })
 
   it('uploads the chosen file as it is, holding the button while it goes, then shows it', async () => {

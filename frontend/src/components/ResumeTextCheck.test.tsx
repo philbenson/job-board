@@ -36,6 +36,8 @@ const LOADING = 'Loading your resume’s text…'
 const NOT_LOADED = 'Could not load your resume’s text.'
 const GONE =
   'You have no resume any more, so there is nothing to save this to. Copy what you want to keep, then load the page again.'
+const NO_RESUME =
+  'You have no resume any more. Press Retry to bring this part of the page up to date.'
 const NOT_SAVED = 'Could not save your resume’s text. Try again.'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
@@ -235,6 +237,10 @@ describe('ResumeTextCheck', () => {
     expect(count).not.toHaveAttribute('aria-live')
     expect(save()).toHaveAttribute('aria-disabled', 'false')
 
+    // As the service keeps it, without the space at each line's end and past one blank line.
+    fireEvent.change(box(), { target: { value: `\n${'😀'.repeat(14_996)}  \n\n\n\nxy \n` } })
+    expect(box()).toHaveAccessibleDescription('15,000 of 15,000 characters')
+    expect(save()).toHaveAttribute('aria-disabled', 'false')
     fireEvent.change(box(), { target: { value: '😀'.repeat(15_000) } })
     expect(box()).toHaveAccessibleDescription('15,000 of 15,000 characters')
     expect(save()).toHaveAttribute('aria-disabled', 'false')
@@ -519,6 +525,46 @@ describe('ResumeTextCheck', () => {
     expect(alertLine()).toHaveTextContent(/^$/)
   })
 
+  it('does not take a save for made when only the older text stands, which was laid out anew', async () => {
+    const OLDER = 'Built a data base.\nLed.'
+    const ANEW = 'Built a database.\n\nLed.'
+    service(
+      () => answer(200, read({ text: OLDER, checked_at: CHECKED_AT })),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(/^You checked this text on /)
+    fireEvent.change(box(), { target: { value: ANEW } })
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(NOT_SAVED)).toBe(alertLine())
+    expect(box()).toHaveValue(ANEW)
+    expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it('takes a lost save for made when what stands is the text as the service lays it out', async () => {
+    let reads = 0
+    service(
+      () => {
+        reads += 1
+        return answer(
+          200,
+          reads === 1 ? read() : read({ text: 'Built.\n\nLed.', checked_at: CHECKED_AT }),
+        )
+      },
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    )
+    render(<ResumeTextCheck />)
+    await within(check()).findByText(FOUND_LINE)
+    fireEvent.change(box(), { target: { value: '\nBuilt. \t\n\n \n\nLed.\n' } })
+
+    fireEvent.click(save())
+
+    expect(await within(check()).findByText(SAVED)).toBe(status())
+    expect(box()).toHaveValue('Built.\n\nLed.')
+  })
+
   it.each([
     ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), GONE],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_SAVED],
@@ -540,7 +586,7 @@ describe('ResumeTextCheck', () => {
   })
 
   it.each([
-    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NOT_LOADED],
+    ['the resume is gone', () => answer(404, { detail: 'No resume uploaded' }), NO_RESUME],
     ['the request failed', () => Promise.reject(new TypeError('Failed to fetch')), NOT_LOADED],
   ])('says so, offering no box, when the read fails because %s', async (_case, reply, said) => {
     service(reply)

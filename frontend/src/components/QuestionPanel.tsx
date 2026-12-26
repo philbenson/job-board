@@ -20,6 +20,7 @@ import { LeftLine } from './LeftLine.tsx'
 import { isSentOnYourKey } from './providerWords.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
+import { asStored } from './storedText.ts'
 import { LOST_TOUCH, usePoll } from './usePoll.ts'
 import { WritingBox } from './WritingBox.tsx'
 
@@ -57,8 +58,9 @@ const LOOK_BELOW =
  * of each the service would not take. A question refused reads it again, since
  * another tab can have asked one. So does one whose reply was lost, before
  * anything is said of it: asked twice, it is paid for twice. Whether that one was
- * asked is told by the last question before it, so where that was never read the
- * person is shown what is last now, and left to tell.
+ * asked is told by the last question before it, and by its words, since another tab
+ * may have asked one meanwhile. Where the one before was never read, or the words
+ * are others, the person is shown what is last now, and left to tell.
  *
  * Where the last question could not be read, Retry reads it, held while it does,
  * and hands focus to the heading as it goes.
@@ -227,15 +229,15 @@ export function QuestionPanel({
     }
     show(now.questions)
     const taken = now.questions.last
-    if (taken !== null && outcome === 'unknown' && questions === null) {
-      setProblem(LOOK_BELOW)
-      return
-    }
     if (
       taken === null ||
-      (outcome === 'unknown' && taken.asked_at === questions?.last?.asked_at)
+      (outcome === 'unknown' && questions !== null && taken.asked_at === questions.last?.asked_at)
     ) {
       setProblem(NOT_ASKED)
+      return
+    }
+    if (outcome === 'unknown' && (questions === null || taken.question !== asStored(text))) {
+      setProblem(LOOK_BELOW)
       return
     }
     asked.current = { at: taken.asked_at, about }

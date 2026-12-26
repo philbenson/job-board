@@ -7,6 +7,7 @@ import { focusHere } from './focusHere.ts'
 import { LeadWriting, type PartLevel, type Under, type Words } from './LeadWriting.tsx'
 import { ResumeEdit } from './ResumeEdit.tsx'
 import { spokenPosting } from './spokenPosting.ts'
+import { resumeAsStored } from './storedText.ts'
 import { TailoredLines } from './TailoredLines.tsx'
 import { resumeAsText, writtenFromResume } from './tailoredText.ts'
 import type { Resumes } from './useResumes.ts'
@@ -98,14 +99,15 @@ export function LeadResume({
 
   /**
    * Saves what they typed in the place of the one shown. That very text again is
-   * no change of theirs, and what the model wrote is not their own text.
+   * no change of theirs, and what the model wrote is not their own text. It is
+   * sent all the same while an earlier save may have been made, since what stands
+   * may then be another than the one shown.
    */
   async function save(shown: WrittenResume, text: string): Promise<void> {
-    // The service keeps no space around a text.
-    const kept = text.trim()
-    if (kept === resumeAsText(shown)) {
+    const kept = resumeAsStored(text)
+    if (kept === resumeAsStored(resumeAsText(shown)) && one?.unsure !== true) {
       letGo(text)
-    } else if (await resumes.save(id, shown, kept === shown.text ? null : text)) {
+    } else if (await resumes.save(id, shown, kept === resumeAsStored(shown.text) ? null : text)) {
       moveOn(() => {
         resumes.letGo(id, text)
       })

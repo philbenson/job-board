@@ -83,20 +83,21 @@ type Shown =
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
   const [loading, setLoading] = useState<Loading>({ kind: 'loading' })
-  // Whether the read that Retry asked for is out, and how many it has asked for,
-  // which runs the loading effect again.
+  // Whether the read that Retry asked for is out, and how many were asked for, by
+  // it or by the text's own Retry, which runs the loading effect again.
   const [retrying, setRetrying] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
+  // The read of the resume, which a change to it gives up: it would show it as before.
+  const readController = useRef<AbortController | null>(null)
   // Whether the text may hold the person's own words, as its check tells, and the
   // change that waits for them to say so.
   const [ownWords, setOwnWords] = useState(true)
   const [asking, setAsking] = useState<Change | null>(null)
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
   const held =
     shown.kind === 'checking' || shown.kind === 'uploading' || shown.kind === 'removing'
@@ -106,6 +107,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    readController.current = controller
     void fetchResume(getToken, controller.signal).then((read) => {
       // An aborted load belongs to an effect that has been cleaned up; see
       // ServiceStatus for why its answer must not be shown.
@@ -114,14 +116,14 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       }
       setRetrying(false)
       if (failed(read)) {
-        setLoading({ kind: 'failed', why: read })
+        // Read again for its text, the resume on the page stays, with why that failed.
+        setLoading((before) => (before.kind === 'loaded' ? before : { kind: 'failed', why: read }))
         return
       }
-      setLoading({ kind: 'loaded', resume: read.resume })
-      // The heading stays, so it can take focus now, before Retry goes.
-      if (retryButton.current !== null && document.activeElement === retryButton.current) {
-        heading.current?.focus()
-      }
+      // The Retry that asked, here or beside the text, may go with focus on it.
+      showKeepingFocus(heading.current, () => {
+        setLoading({ kind: 'loaded', resume: read.resume })
+      })
     })
     return () => {
       controller.abort()
@@ -144,6 +146,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   )
 
   function begin(kind: 'checking' | 'removing'): AbortSignal {
+    readController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
     setShown({ kind })
@@ -262,7 +265,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       {loading.kind === 'failed' && (
         <>
           <p role="alert">{retrying ? '' : whyNot(loading.why, NOT_LOADED)}</p>
-          <button ref={retryButton} type="button" aria-disabled={retrying} onClick={retry}>
+          <button type="button" aria-disabled={retrying} onClick={retry}>
             Retry <span className="visually-hidden">resume</span>
           </button>
         </>
@@ -354,6 +357,12 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               key={loading.resume.uploadedAt.getTime()}
               held={held}
               onOwnWords={setOwnWords}
+              onNoResume={() => {
+                // A change that is out will show the resume as it leaves it.
+                if (!held) {
+                  setAttempt((count) => count + 1)
+                }
+              }}
               onChange={onChange}
             />
           )}

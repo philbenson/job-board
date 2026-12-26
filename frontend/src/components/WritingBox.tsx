@@ -1,15 +1,7 @@
 import { type Ref, useId, useState } from 'react'
 import { nothingTaken } from './nothingTaken.ts'
-import { composed, lengthOf } from './profileText.ts'
-
-/**
- * The length of what was written as the backend stores it: line breaks unified
- * to `\n`, then trimmed and composed as a profile value is. The backend stays
- * the guard, and refuses what this lets past.
- */
-function storedLength(text: string): number {
-  return lengthOf(composed(text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')))
-}
+import { lengthOf } from './profileText.ts'
+import { asStored } from './storedText.ts'
 
 type Props = {
   label: string
@@ -17,6 +9,8 @@ type Props = {
   cap: number
   rows: number
   text: string
+  // The text as the backend stores it, which is what it counts.
+  stored?: (text: string) => string
   onText: (text: string) => void
   // While what was sent is out, and while what it started runs.
   held: boolean
@@ -37,7 +31,8 @@ type Props = {
  * line, as in the resume's text box; the button sends. The box describes itself
  * by what it is about and its count, which is in code points of the text as the
  * backend stores it. While the box shows nothing or is past the cap, the button
- * sends nothing, and a press on it says why until the text changes.
+ * sends nothing, and a press on it says why until the text changes. The backend
+ * stays the guard, and refuses what this lets past.
  *
  * Held, the box is read-only and ignores input, and the button does nothing, so
  * focus stays where it is and what the box shows is what was sent.
@@ -47,6 +42,7 @@ export function WritingBox({
   cap,
   rows,
   text,
+  stored = asStored,
   onText,
   held,
   aboutId,
@@ -58,7 +54,7 @@ export function WritingBox({
 }: Props) {
   const boxId = useId()
   const countId = useId()
-  const length = storedLength(text)
+  const length = lengthOf(stored(text))
   const problem = nothingTaken(does, length, cap)
   const [pressed, setPressed] = useState(false)
   return (

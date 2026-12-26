@@ -331,12 +331,11 @@ describe('a tailored resume, below its lead', () => {
   })
 
   it('takes a save whose answer was lost for made when their text stands, however it was cleaned', async () => {
-    const cleaned = THEIRS.replace('\n\n', '\n')
-    stubResumeService({ read: [stands(), stands({ edited: cleaned, edits: 1 })], save: [lost] })
+    stubResumeService({ read: [stands(), stands({ edited: THEIRS, edits: 1 })], save: [lost] })
     mount()
     await show()
     await changeText()
-    type(`${THEIRS}  \n`)
+    type(`${THEIRS.replace('\n\n', ' \n\n\t\n\n')}  \n`)
 
     await press(/^Save/)
 
@@ -472,6 +471,56 @@ describe('a tailored resume, below its lead', () => {
     noBox()
     expect(statusLine()).toHaveTextContent('Your changes are saved.')
     expect(inJob().getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('does not call a layout saved when what stands, by a save of before, is laid out otherwise', async () => {
+    stubResumeService({
+      read: [stands(), lost, stands({ edited: THEIRS, edits: 1 })],
+      save: [lost, refused(NOT_AS_SHOWN)],
+    })
+    mount()
+    await show()
+    await changeText()
+    type(THEIRS)
+    await press(/^Save/)
+    const apart = THEIRS.replace('\nCranes', '\n\nCranes')
+    type(apart)
+
+    await press(/^Save/)
+
+    expect(box()).toHaveValue(apart)
+    expect(inJob().getAllByRole('alert')[1]).toHaveTextContent(NOT_AS_SHOWN)
+  })
+
+  it('sends the text shown when a save before it may have been made, and not once that is known', async () => {
+    const { sent } = stubResumeService({
+      read: [
+        stands({ edited: 'As it was', edits: 1 }),
+        lost,
+        stands({ edited: THEIRS, edits: 2 }),
+      ],
+      save: [lost, refused(NOT_AS_SHOWN), stands({ edited: 'As it was', edits: 3 })],
+    })
+    mount()
+    await show()
+    await changeText()
+    type(THEIRS)
+    await press(/^Save/)
+    type('As it was')
+
+    await press(/^Save/)
+
+    // Refused, since the first save was made: that one is shown now, and theirs is kept.
+    expect(box()).toHaveValue('As it was')
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual({ resume: 21, edits: 1, text: 'As it was' })
+    await press(/^Save/)
+    noBox()
+    expect(sent[2]).toEqual({ resume: 21, edits: 2, text: 'As it was' })
+    await changeText()
+    await press(/^Save/)
+    noBox()
+    expect(sent).toHaveLength(3)
   })
 
   it('asks before what they typed is lost, and not when they typed nothing', async () => {

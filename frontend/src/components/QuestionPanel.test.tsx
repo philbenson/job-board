@@ -294,11 +294,12 @@ describe('the panel to ask about the leads', () => {
   const before = lastQuestionWith({ question: 'An earlier one', asked_at: '2026-12-24T14:00:00Z' })
 
   it.each([
-    ['was asked', before, gives(runningQuestion()), '', 'Which first?'],
-    ['was asked and answered', before, gives(lastQuestionWith()), '', ''],
+    ['was asked', before, gives(runningQuestion({ question: 'Which first?' })), '', 'Which first?'],
+    ['was asked and answered', before, gives(lastQuestionWith({ question: 'Which first?' })), '', ''],
     ['was not asked', before, gives(before), NOT_ASKED, 'Which first?'],
     ['was the first of all, and not asked', undefined, gives(null), NOT_ASKED, 'Which first?'],
     ['cannot be told from an old one in its words', undefined, gives(lastQuestionWith({ question: 'Which first?' })), LOOK_BELOW, 'Which first?'],
+    ['cannot be told from another asked elsewhere meanwhile', before, gives(lastQuestionWith({ question: 'Asked in another tab' })), LOOK_BELOW, 'Which first?'],
     ['cannot be told', before, lost, NOT_KNOWN, 'Which first?'],
   ])('looks up a question whose reply was lost: it %s', async (_what, first, now, said, left) => {
     stubQuestionService({ read: [first === undefined ? lost : gives(first), now], ask: [lost] })
@@ -311,6 +312,17 @@ describe('the panel to ask about the leads', () => {
     const ended = screen.getByRole('status').textContent === 'Your question is answered, below.'
     expect(onEnded).toHaveBeenCalledTimes(ended ? 1 : 0)
     expect(ended).toBe(left === '' && screen.queryByText(ANSWER) !== null)
+  })
+
+  it('knows a question whose reply was lost though the service took a space from its end', async () => {
+    const kept = lastQuestionWith({ question: 'Which\nfirst?' })
+    stubQuestionService({ read: [gives(before), gives(kept)], ask: [lost] })
+    await mount()
+
+    await ask(' Which\nfirst? \n')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Your question is answered, below.')
+    expect(box()).toHaveValue('')
   })
 
   it('says to sign in again when a question is refused for the sign-in, keeping it', async () => {

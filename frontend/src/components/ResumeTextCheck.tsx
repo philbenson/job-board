@@ -10,8 +10,8 @@ import {
 } from '../api/resumeText.ts'
 import { failed, type GetToken, type Outcome, whyNot } from '../api/request.ts'
 import { nothingTaken } from './nothingTaken.ts'
-import { composed, lengthOf } from './profileText.ts'
-import { sameWords } from './sameWords.ts'
+import { lengthOf } from './profileText.ts'
+import { resumeAsStored } from './storedText.ts'
 import { timeOf } from './timeOf.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 
@@ -22,6 +22,8 @@ const NOT_LOADED = 'Could not load your resume’s text.'
 const NOT_SAVED = 'Could not save your resume’s text. Try again.'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
+const NO_RESUME =
+  'You have no resume any more. Press Retry to bring this part of the page up to date.'
 const GONE =
   'You have no resume any more, so there is nothing to save this to. Copy what you want to keep, then load the page again.'
 const REPLACED =
@@ -46,7 +48,9 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * hears of each text saved, which can change what the interview is missing.
  * `onOwnWords` hears whether the text, saved or not, may hold words of the
  * person's own, which the panel asks about before the resume goes: false only
- * once the text is known to be as it was read. `held` is set while the panel
+ * once the text is known to be as it was read. `onNoResume` hears of a Retry
+ * after an answer that there is no resume, for the panel to read that again: the
+ * text alone could be asked for without end. `held` is set while the panel
  * replaces or removes the resume, and with it this text.
  *
  * Invariant: the save names the upload by the exact time string the read
@@ -63,10 +67,12 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
 export function ResumeTextCheck({
   held: resumeHeld = false,
   onOwnWords,
+  onNoResume,
   onChange,
 }: {
   held?: boolean
   onOwnWords?: (own: boolean) => void
+  onNoResume?: () => void
   onChange?: () => void
 }) {
   const { getToken } = useAuth()
@@ -76,6 +82,8 @@ export function ResumeTextCheck({
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
+  // Whether the last read of the text said that there is no resume.
+  const [noResume, setNoResume] = useState(false)
   const [said, setSaid] = useState('')
   const [alerted, setAlerted] = useState('')
   // Why the last press on Save did nothing, until the text changes.
@@ -87,7 +95,8 @@ export function ResumeTextCheck({
   const headingId = useId()
   const boxId = useId()
   const countId = useId()
-  const length = lengthOf(text)
+  // As the backend stores it, which is what it counts; it stays the guard.
+  const length = lengthOf(resumeAsStored(text))
   const overCap = length > MAX_RESUME_TEXT_LENGTH
   const unsaved = kept !== null && text !== (kept.text ?? '')
   const ownWords = kept === null || kept.corrected || unsaved
@@ -108,7 +117,8 @@ export function ResumeTextCheck({
       }
       setReading(null)
       if (read === 'no resume' || failed(read)) {
-        setAlerted(read === 'no resume' ? NOT_LOADED : whyNot(read, NOT_LOADED))
+        setNoResume(read === 'no resume')
+        setAlerted(read === 'no resume' ? NO_RESUME : whyNot(read, NOT_LOADED))
         return
       }
       setKept(read.resumeText)
@@ -135,11 +145,7 @@ export function ResumeTextCheck({
     if (kept === null || held) {
       return
     }
-    const problem = nothingTaken(
-      'save',
-      composed(text) === '' ? 0 : length,
-      MAX_RESUME_TEXT_LENGTH,
-    )
+    const problem = nothingTaken('save', length, MAX_RESUME_TEXT_LENGTH)
     setNotTaken(problem)
     if (problem !== '') {
       return
@@ -180,6 +186,9 @@ export function ResumeTextCheck({
       setReading('retry')
       setAlerted('')
       setAttempt((count) => count + 1)
+      if (noResume) {
+        onNoResume?.()
+      }
     }
   }
 
@@ -250,7 +259,8 @@ export function ResumeTextCheck({
 }
 
 // What a save that had no answer came to, by the text there is now: one that is
-// checked and has these words is as good as this save, whoever made it.
+// checked, and is what the backend makes of this one, is as good as this save,
+// whoever made it.
 async function savedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
@@ -269,7 +279,7 @@ async function savedAfterAll(
     return 'replaced'
   }
   return resumeText.checkedAt !== null &&
-    sameWords(resumeText.text ?? '', text)
+    resumeAsStored(resumeText.text ?? '') === resumeAsStored(text)
     ? now
     : { refused: NOT_SAVED }
 }

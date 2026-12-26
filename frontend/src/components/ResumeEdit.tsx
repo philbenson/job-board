@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { MAX_RESUME_TEXT_LENGTH } from '../api/resumeText.ts'
 import type { WrittenResume } from '../api/tailoredResumes.ts'
 import { Confirm } from './Confirm.tsx'
+import { resumeAsStored } from './storedText.ts'
 import { type Typed, wouldBeLost } from './useResumes.ts'
 import { WritingBox } from './WritingBox.tsx'
 
@@ -79,6 +80,7 @@ export function ResumeEdit({
         cap={MAX_RESUME_TEXT_LENGTH}
         rows={20}
         text={typed.text}
+        stored={resumeAsStored}
         onText={onText}
         held={held || shown === null}
         aboutId={aboutId}
