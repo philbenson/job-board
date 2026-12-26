@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     ColumnElement,
     Computed,
@@ -69,7 +70,9 @@ class ModelKey(Base):
     A person has one, whichever provider it is of. Only the last four characters
     are kept in the clear, to show which key is saved. ``failure`` says why
     the last request on the key found that it cannot be used, if it did: nothing is asked on
-    it until a key is saved again, which clears it.
+    it until a key is saved again, which clears it. ``scoring_stopped`` says why a batch
+    of scoring last stopped on the key though it still works, for its owner to read. The next
+    batch asks all the same, and the first reply clears it, as saving a key does.
     """
 
     __tablename__ = "model_keys"
@@ -78,6 +81,10 @@ class ModelKey(Base):
         CheckConstraint("provider IN ('anthropic', 'openai', 'google')", name="provider_is_known"),
         CheckConstraint(
             "failure IN ('rejected', 'not-permitted', 'no-credit')", name="failure_is_known"
+        ),
+        CheckConstraint(
+            "scoring_stopped IN ('spend-limit', 'rate-limited', 'billing-or-country')",
+            name="scoring_stopped_is_known",
         ),
     )
 
@@ -89,6 +96,8 @@ class ModelKey(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     failure: Mapped[str | None] = mapped_column(Text)
     failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scoring_stopped: Mapped[str | None] = mapped_column(Text)
+    scoring_stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -586,6 +595,33 @@ class FilterWordsRow(Base):
     )
     words: Mapped[list[str]] = mapped_column(ARRAY(Text))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UnratedRequest(Base):
+    """A request for a person's rating of a posting that brought none but may be billed, and why.
+
+    ``posting_waits`` says that the fault may be the posting's own, so that it is
+    not asked about again for a day. The reasons are the words of the batch's log.
+
+    A request whose rating or unreadable reply is in ``scores`` has no row here, since
+    both are counted, unless the connection was lost as the rating was written. One
+    refused before the model started on it has neither.
+
+    Invariant: ``job_board.scoring.unrated_requests`` alone writes here, and deletes
+    what is more than a day old.
+    """
+
+    __tablename__ = "unrated_requests"
+    __table_args__ = (Index("ix_unrated_requests_person_id_asked_at", "person_id", "asked_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE")
+    )
+    reason: Mapped[str] = mapped_column(Text)
+    posting_waits: Mapped[bool] = mapped_column(Boolean)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class DroppedPosting(Base):

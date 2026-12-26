@@ -10,6 +10,7 @@ import type {
 } from '../api/modelKey.ts'
 import type { ModelProvider } from '../api/modelProviders.ts'
 import {
+  ANTHROPIC,
   GOOGLE,
   MODEL_PROVIDERS_URL,
   OFFERED,
@@ -18,6 +19,7 @@ import {
 } from '../test/providerAnswers.ts'
 import { Account } from './Account.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
+import { timeOf } from './timeOf.ts'
 
 // Clerk replaced by a stand-in, as in App.test.tsx, so no test reaches Clerk.
 const clerk = vi.hoisted(() => ({
@@ -67,6 +69,8 @@ const SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const SAVED_LINE = 'Anthropic key ending in abcd, checked Nov 7, 2026'
 const NEWLY_SAVED = {
@@ -76,6 +80,8 @@ const NEWLY_SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const NEWLY_SAVED_LINE = 'Anthropic key ending in wxyz, checked Nov 8, 2026'
 // A key no longer used is dated by when it stopped, not when it was checked.
@@ -310,6 +316,104 @@ describe('ModelKeyPanel', () => {
 
     expect(await screen.findByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
     expect(screen.queryByText(sentence)).not.toBeInTheDocument()
+  })
+
+  describe('when scoring stopped on a key that still works', () => {
+    const STOPPED_AT = '2026-11-09T12:00:00Z'
+    const showing = (saved: Partial<SavedModelKeyBody>): void => {
+      service({ get: () => answer(200, { ...SAVED, scoring_stopped_at: STOPPED_AT, ...saved }) })
+      render(<ModelKeyPanel />)
+    }
+
+    it('says that a spending limit stopped it, and links the page where it is raised', async () => {
+      showing({ scoring_stopped: 'spend-limit' })
+
+      const line = await screen.findByText(/^Scoring last stopped on/)
+      expect(line).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: this key’s account has reached a spending limit, one you set or the one of its usage tier. Scoring goes on by itself once the limit lifts, or once you raise yours on Anthropic’s ${ANTHROPIC.limits_page.name}.`,
+      )
+      expect(within(line).getByRole('link', { name: ANTHROPIC.limits_page.name })).toHaveAttribute(
+        'href',
+        ANTHROPIC.limits_page.address,
+      )
+      expect(screen.getByText(SAVED_LINE)).toBeInTheDocument()
+    })
+
+    it('says that Google limiting requests may be for want of billing', async () => {
+      showing({ provider: 'google', scoring_stopped: 'rate-limited' })
+
+      expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google was limiting requests on this key. Scoring tries again by itself. If this goes on, check that the key’s project has billing set up, in step 2 of How to get a key, below: Google may refuse one that has none in the same way.`,
+      )
+    })
+
+    it('says both things a refusal for billing or country can mean', async () => {
+      showing({ provider: 'google', scoring_stopped: 'billing-or-country' })
+
+      expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
+        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google refused the request. Either the key’s project has no billing set up, which step 2 of How to get a key, below, puts right, or Google does not serve the country this service asks from. If billing is set up, tell whoever runs this service. Scoring tries again by itself.`,
+      )
+    })
+
+    it.each([
+      ['rate-limited', /check that the key’s project has billing set up: Google may refuse/],
+      ['billing-or-country', /Either the key’s project has no billing set up, or Google does not/],
+    ] as const)(
+      'points from %s to the step on billing only while the steps are Google’s',
+      async (stop, alone) => {
+        showing({ provider: 'google', scoring_stopped: stop })
+        const user = userEvent.setup()
+        const line = await screen.findByText(/^Scoring last stopped on/)
+        await user.click(button('Replace key'))
+        expect(line).toHaveTextContent(/step 2 of How to get a key, below/)
+
+        await user.click(screen.getByRole('radio', { name: /^Anthropic/ }))
+
+        expect(line).toHaveTextContent(alone)
+        expect(line).not.toHaveTextContent(/step 2/)
+      },
+    )
+
+    it('says so, and no longer, by what each return to the page finds', async () => {
+      const stopped: SavedModelKeyBody = {
+        ...SAVED,
+        scoring_stopped: 'spend-limit',
+        scoring_stopped_at: STOPPED_AT,
+      }
+      service({
+        get: inTurn(
+          () => answer(200, SAVED),
+          () => answer(200, stopped),
+          () => answer(200, SAVED),
+        ),
+      })
+      render(<ModelKeyPanel />)
+      expect(await screen.findByText(SAVED_LINE)).toBeInTheDocument()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.getByText(/^Scoring last stopped on/)).toBeInTheDocument()
+
+      await comesBack()
+      expect(screen.queryByText(/^Scoring last stopped on/)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['another provider’s limit on requests, which passes', { scoring_stopped: 'rate-limited' }],
+      [
+        'a key that has failed since',
+        { scoring_stopped: 'spend-limit', failure: 'rejected', failed_at: STOPPED_AT },
+      ],
+      ['a key that cannot be opened', { scoring_stopped: 'spend-limit', usable: false }],
+    ] satisfies [string, Partial<SavedModelKeyBody>][])(
+      'says nothing of it for %s',
+      async (_, saved) => {
+        showing(saved)
+
+        expect(await screen.findByText(/key ending in abcd/)).toBeInTheDocument()
+        expect(screen.queryByText(/Scoring last stopped/)).not.toBeInTheDocument()
+      },
+    )
   })
 
   it('asks for a key saved under an old encryption key to be entered again, with the form open', async () => {

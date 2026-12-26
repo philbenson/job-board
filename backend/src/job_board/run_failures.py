@@ -41,7 +41,7 @@ def _stored(reason: str) -> InterviewFailure:
         return "no-credit"
     if reason == "unreadable-reply":
         return "server-error"
-    if reason.startswith("refused-"):
+    if reason.startswith(("refused-", "blocked-")):
         return "refused"
     for code in INTERVIEW_FAILURES:
         if reason == code:

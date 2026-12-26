@@ -19,6 +19,7 @@ import { focusHere } from './focusHere.ts'
 import { KeySetup } from './KeySetup.tsx'
 import { Outside } from './Outside.tsx'
 import { ProviderChoice } from './ProviderChoice.tsx'
+import { ScoringStopped } from './ScoringStopped.tsx'
 import { whenVisible } from './whenVisible.ts'
 
 const READ_FAILED = 'Could not load your model key'
@@ -413,6 +414,7 @@ export function ModelKeyPanel({
         <>
           {saved.failure !== null && <p>{stoppedSentence(saved.failure, owner)}</p>}
           <p>{savedLine(saved, owner)}</p>
+          <ScoringStopped saved={saved} owner={owner} withItsSteps={chosen === owner.code} />
           {owner.code === 'google' && (
             <p>
               This app cannot see whether the project of this key has billing set up. Without
@@ -612,8 +614,8 @@ function stoppedSentence(
 const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
 
 // What a key is used for and how much, said before one is given. The number
-// counts ratings: a request that got no answer is outside it and may be billed
-// too, so this promises neither a number of requests nor an amount of money.
+// bounds what scoring asks for and may be billed, answered or not, but for a request
+// that the service was stopped in the middle of. It promises no amount of money.
 function dailyLimit(ratings: number, { name }: ModelProvider): string {
   return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`
 }

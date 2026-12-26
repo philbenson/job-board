@@ -2,6 +2,7 @@
 
 import logging
 import os
+import traceback
 from collections.abc import Callable
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -122,12 +123,19 @@ async def test_the_server_drops_a_session_whose_client_has_gone_within_a_minute(
     assert (silent, silent_inside) == ("15min", "1min")
 
 
-@each_function
+@pytest.mark.parametrize(
+    ("run", "said"),
+    [
+        (run_dispatch, "unexpected: OperationalError"),
+        (run_scoring, "person 1: unexpected: OperationalError"),
+    ],
+)
 def test_an_unreachable_database_is_named_by_kind_alone(
     surroundings: Surroundings,
     caplog: pytest.LogCaptureFixture,
     closed_port: int,
     run: Callable[[], None],
+    said: str,
 ) -> None:
     surroundings.environment.setenv("SCORING_QUEUE_URL", surroundings.queue_url)
     surroundings.keep("MODEL_KEY_ENCRYPTION_KEY_PARAMETER", MODEL_KEY_ENCRYPTION_KEY)
@@ -137,9 +145,10 @@ def test_an_unreachable_database_is_named_by_kind_alone(
     )
     with pytest.raises(RunFailed) as failure:
         run()
-    assert str(failure.value) == "unexpected: OperationalError"
-    assert failure.value.__suppress_context__  # the driver's text names the server and user
-    assert str(closed_port) not in caplog.text
+    assert str(failure.value) == said
+    # What Lambda logs of it, whose driver's own text names the server and the user.
+    logged = "".join(traceback.format_exception(failure.value)) + caplog.text
+    assert str(closed_port) not in logged and "scorer" not in logged
 
 
 def test_names_every_refused_parameter_and_no_value(surroundings: Surroundings) -> None:

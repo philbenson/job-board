@@ -87,8 +87,8 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
           make a new one to save: step 4.
         </li>
         <li>
-          If scoring, the interview, a question about your leads, a brief or a tailored resume
-          stops and nothing here says why, you may have reached your own monthly limit (step 3),
+          If the interview, a question about your leads, a brief or a tailored resume stops and
+          nothing here says why, you may have reached your own monthly limit (step 3),
           or the one OpenAI sets for your account’s usage tier, which you cannot raise in step 3
           and which is higher for an account that has bought more credit.
         </li>

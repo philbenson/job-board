@@ -19,6 +19,8 @@ const SAVED = {
   usable: true,
   failure: null,
   failed_at: null,
+  scoring_stopped: null,
+  scoring_stopped_at: null,
 } satisfies SavedModelKeyBody
 const NONE = { detail: 'no model key saved' } satisfies NoModelKeyBody
 const REJECTED = {
@@ -137,6 +139,15 @@ describe('readModelKey', () => {
     [
       'a 200 with a failure of no known kind',
       () => answerText(200, JSON.stringify({ ...SAVED, failure: 'expired' })),
+    ],
+    [
+      'a 200 with a stop of scoring of no known kind',
+      () => answerText(200, JSON.stringify({ ...SAVED, scoring_stopped: 'server-error' })),
+    ],
+    [
+      'a 200 whose stop of scoring has a time that is not one',
+      () =>
+        answer(200, { ...SAVED, scoring_stopped: 'spend-limit', scoring_stopped_at: 'yesterday' }),
     ],
     [
       'a 200 whose failure time is not a time',

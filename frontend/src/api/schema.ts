@@ -1938,6 +1938,10 @@ export interface components {
             failure: ("rejected" | "not-permitted" | "no-credit") | null;
             /** Failed At */
             failed_at: string | null;
+            /** Scoring Stopped */
+            scoring_stopped: ("spend-limit" | "rate-limited" | "billing-or-country") | null;
+            /** Scoring Stopped At */
+            scoring_stopped_at: string | null;
         };
         /** SavedResume */
         SavedResume: {

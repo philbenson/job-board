@@ -68,6 +68,7 @@ async def one_person_one_posting(module_database_url: str) -> AsyncIterator[int]
                 text("INSERT INTO people (clerk_user_id) VALUES ('user_command') RETURNING id")
             )
         ).scalar_one()
+        # Saved this moment: the command waits for no profile to settle.
         await connection.execute(
             text(
                 "INSERT INTO profiles (person_id, document) VALUES "

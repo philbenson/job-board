@@ -1,11 +1,13 @@
 package run
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -304,6 +306,23 @@ func TestTwoFormsAreAskedForAtLeastHalfASecondApartWhateverTheirSource(t *testin
 	}
 }
 
+// endInThePause ends a run once it waits between two forms. Only the run's own
+// goroutine shows that it does: a form can be seen in the database before the run
+// has counted it, and a run ended then does not count it.
+func endInThePause(t *testing.T, ctx context.Context, end context.CancelFunc) {
+	defer end()
+	stacks := make([]byte, 1<<20)
+	for giveUp := time.Now().Add(time.Minute); ctx.Err() == nil; time.Sleep(time.Millisecond) {
+		if bytes.Contains(stacks[:runtime.Stack(stacks, true)], []byte("run.waitUntil(")) {
+			return
+		}
+		if time.Now().After(giveUp) {
+			t.Error("the run never came to waitUntil, where it waits between two forms")
+			return
+		}
+	}
+}
+
 func TestFormsStopWhenTheRunsTimeEnds(t *testing.T) {
 	for name, pause := range map[string]time.Duration{
 		"while a form is awaited": time.Millisecond, "in the pause between two": time.Hour,
@@ -316,7 +335,7 @@ func TestFormsStopWhenTheRunsTimeEnds(t *testing.T) {
 			defer end()
 			forms := &reader{answer: func(_ context.Context, id string) (*form.Counts, error) {
 				if pause == time.Hour {
-					time.AfterFunc(50*time.Millisecond, end)
+					go endInThePause(t, ctx, end)
 				} else if id == "2" {
 					end()
 					return nil, feed.ErrRequest

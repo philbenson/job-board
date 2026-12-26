@@ -26,22 +26,28 @@ Invariants:
 - A posting outside the person's search costs none either and is not recorded:
   the batch's log line counts them, by title and by place. It counts postings,
   so a job outside on two boards is two.
-- A posting is recorded once: each result is a row, unreadable replies included,
-  and a failed request writes nothing, leaving the posting for the next run. A
-  batch that fails between a reply and its row has paid for that one posting,
-  and the next run pays for it again.
-- A posting the service itself refuses is passed over, once in a batch, so that
-  one it will never take cannot keep every other from being rated. Nothing is
-  recorded of it and the log names it. A second refusal says something is wrong
-  with more than the posting, and stops the batch as any other failure does.
+- A posting is recorded once: each result is a row, unreadable replies included.
+  A request that brought no result has a row in ``unrated_requests`` instead, and
+  so counts toward the daily limit, but for a refusal that ``_cost_nothing``.
+- A posting the provider refuses is passed over, so that one it will never take
+  cannot keep every other from being rated. A second refusal with no reply
+  between the two says something is wrong with more than the posting, and stops
+  the batch as any other failure does.
+- A batch stops when none of its first FIRST_REPLIES replies holds a rating. An
+  unreadable reply is paid for and its posting never asked about again, so a
+  change in how the model answers would otherwise use up every posting unsaid.
+  A batch of fewer postings than that never stops for it.
 - What a reply came to is counted, by ``usage.counting``, before anything is done
   with it, so one that is unreadable or can no longer be kept is counted too.
 - A posting whose request gets no answer, for want of time or by a fault of the
-  service's own, is passed over once in a batch in the same way, and may have
-  been paid for. The next answer, a refusal too, shows that the fault was not
-  everyone's. A second such request stops the batch, and a batch that ends with
-  no answer after the first has stopped on it, whatever else ended it. A lost
-  connection is never passed over: it would meet every posting.
+  provider's own, is passed over once in a batch, and may have been paid for. The
+  next answer, a refusal too, shows that the fault was not everyone's. A second
+  such request stops the batch, and a batch that ends with no answer after the
+  first has stopped on it, whatever else ended it. A lost connection is never
+  passed over: it would meet every posting.
+- Each posting that was refused or got no answer waits a day, the one that the
+  batch stopped on too. Asked about again at once, two of them would stop every
+  later batch before it reached the others.
 - Where the caller can be cut off at a set time, as a scheduled function is, no
   rating starts without time for a whole one: a rating cut off midway would be
   paid for and lost.
@@ -55,6 +61,7 @@ import asyncio
 import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
@@ -65,10 +72,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, a
 
 from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey, still_saved
+from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Person, Score
 from job_board.profile_sections import Pay
-from job_board.providers.provider import Provider
+from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
 from job_board.scoring.model import (
@@ -86,6 +94,7 @@ from job_board.scoring.posting_text import (
 )
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
+from job_board.scoring.unrated_requests import forget_older, keep_unrated
 from job_board.searches.search import Outside
 from job_board.usage.counting import counted
 
@@ -95,10 +104,13 @@ BATCH_SIZE = 25
 LOCK_CLASS = 0x53434F52
 # A key sealed under another service key: the operator's to fix, since no key here will open.
 NOT_SEALED_HERE = "not-sealed-with-this-service-key"
+# Replies that all lack a rating before the prompt, the form or the client is to blame.
+FIRST_REPLIES = 5
 MARGIN_SECONDS = 15  # to record an answer and let go of the lock
 # The reasons that may be one posting's alone, which only the next request tells. A reply
 # that cannot be read is no answer either.
-UNANSWERED = frozenset({"timed-out", "server-error", "unreadable-reply"})
+UNREADABLE = "unreadable-reply"
+UNANSWERED = frozenset({"timed-out", "server-error", UNREADABLE})
 
 log = logging.getLogger(__name__)
 
@@ -117,20 +129,24 @@ type End = Literal[
 class BatchResult:
     """How one person's batch went.
 
-    ``finished``: every posting picked was asked about, and each has its row,
-    unreadable replies included, but for the one that may have been passed over,
-    which ``refused`` counts and is not a failure, and one whose request got no
-    answer, which only the log names. ``daily limit reached``: none was left to
-    the person for now, so no request was made; an ordinary end, not a failure.
-    ``out of time``: too little time was left to rate another, so the rest wait
-    for the next run; an ordinary end, not a failure. ``locked``: another run
-    holds the person. ``skipped``: nothing to do, or nothing more, with this key
-    here, such as a key sealed under another service key, or one removed, replaced
-    or failed while the batch ran. ``person gone``: everything kept of the person
-    was deleted before the batch or while it ran; an ordinary end, not a failure.
-    ``stopped``: a failure, named by ``reason``, ended the batch early, or no
-    request was answered after one that was passed over for want of an answer; the
-    command exits 1.
+    Every way a batch can end. Only the last is a failure, for which the command
+    exits 1; ``functions.scoring`` says which of its reasons fail a run.
+
+    - ``finished``: every posting picked was asked about. Each has its row, an
+      unreadable reply's included, but for those passed over: the ones that
+      ``refused`` counts, and one whose request got no answer.
+    - ``daily limit reached``: none was left to the person for now, so no request
+      was made.
+    - ``out of time``: too little was left to rate another, so the rest wait for
+      the next run.
+    - ``locked``: another run holds the person.
+    - ``skipped``: nothing to do, or nothing more, with this key here, such as one
+      sealed under another service key, or one removed, replaced or failed while
+      the batch ran.
+    - ``person gone``: everything kept of the person was deleted before the batch
+      or while it ran.
+    - ``stopped``: a failure, named by ``reason``, ended the batch early, or no
+      request was answered after one that was passed over for want of an answer.
 
     The two named ``outside`` count the open postings, not the jobs, outside the
     person's search. Both are 0 as well when the batch ended before it read any.
@@ -160,12 +176,13 @@ class _Tally:
     unreadable: int = 0
     refused: int = 0
     outside: Counter[Outside] = field(default_factory=Counter)
-    unanswered: str | None = None  # why the one request passed over got no answer
+    why_unanswered: str | None = None  # of the one request passed over with no answer
     answered_since: bool = True  # whether a later request was answered
+    refused_last: bool = False  # whether the last answer was a refusal of its posting
 
     def result(self, person_id: int, end: End, reason: str | None = None) -> BatchResult:
         if end != "stopped" and not self.answered_since:
-            end, reason = "stopped", self.unanswered
+            end, reason = "stopped", self.why_unanswered
         return BatchResult(
             person_id,
             self.rated,
@@ -200,14 +217,45 @@ def _of_the_posting(reason: str) -> bool:
     return reason.startswith(("refused-400", "refused-413", "refused-403", "refused-200"))
 
 
+# What a request is refused for before the model starts on it, beside a refusal's bare status.
+_REFUSED_UNREAD = frozenset(
+    {
+        "rejected",
+        "not-permitted",
+        "no-credit",
+        "spend-limit",
+        "rate-limited",
+        "billing-or-country",
+        "country-refused",
+        "model-not-found",
+    }
+)
+
+
+def _cost_nothing(error: Exception, reason: str) -> bool:
+    """Whether the request was refused before the model started on it, and not for its posting.
+
+    It is then counted nowhere: a run comes every quarter of an hour, and a day of runs
+    refused for a limit or a missing model would use up the daily limit with nothing
+    rated. What this does not know is counted, since the provider may have billed it. So
+    is a reply that began and then failed, whatever reason it is given, and a refusal of
+    the posting, whose row makes the posting wait.
+    """
+    if isinstance(error, ReplyFailed) or _of_the_posting(reason):
+        return False
+    return reason in _REFUSED_UNREAD or reason.startswith(("blocked-", "refused-4"))
+
+
 def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:
     """Note the failed posting as passed over, or stop the batch where it may not be."""
-    if _of_the_posting(reason) and not tally.refused:
+    if _of_the_posting(reason) and not tally.refused_last:
         tally.refused += 1
-        tally.answered_since = True  # a refusal is an answer
-    elif reason in UNANSWERED and tally.unanswered is None:
-        tally.unanswered = reason
+        tally.answered_since = tally.refused_last = True  # a refusal is an answer
+    elif reason in UNANSWERED and tally.why_unanswered is None:
+        tally.why_unanswered = reason
         tally.answered_since = False
+    elif reason in UNANSWERED and tally.why_unanswered == UNREADABLE and not tally.answered_since:
+        raise _Stopped(UNREADABLE) from None  # the one of the two that time does not mend
     else:
         raise _Stopped(reason) from None
     log.warning("person %d, posting %d: passed over: %s", person_id, posting_id, reason)
@@ -227,7 +275,7 @@ async def _record(
         # No figure in it: the floor is the person's, and the ask is drawn from it.
         log.info(
             "person %d, posting %d: pay ask left out, "
-            "below the person's floor or above the top of the posted pay",
+            "below the person's floor, above the top of the posted pay or far above their own ask",
             person_id,
             posting_id,
         )
@@ -347,6 +395,8 @@ async def _rate_batch(
 ) -> None:
     async with sessionmaker() as session, session.begin():
         found = await candidate(session, person_id)
+        if found is not None:  # and so their row is held, as whoever deletes theirs must
+            await forget_older(session, person_id)
         left = await ratings_left(session, person_id)
         # With none left it still picks, for the drops it records and the count outside.
         selection = (
@@ -404,24 +454,53 @@ async def _rate_each(
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
             reason, failure = failure_reason(provider, error)
+            if not _cost_nothing(error, reason):
+                await keep_unrated(
+                    sessionmaker,
+                    person_id,
+                    posting.id,
+                    reason,
+                    posting_waits=_of_the_posting(reason) or reason in UNANSWERED,
+                )
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.key, failure)
+            if (stop := scoring_stop(reason)) is not None:
+                await keep_scoring_stop(sessionmaker, person_id, found.key, stop)
             _pass_over(tally, person_id, posting.id, reason)
             continue
-        tally.answered_since = True
+        except Exception as error:
+            kind = f"unexpected: {type(error).__name__}"
+            await keep_unrated(sessionmaker, person_id, posting.id, kind, posting_waits=False)
+            raise
+        tally.answered_since, tally.refused_last = True, False
         if rating == "cut-off":
             # One line each, quoting nothing: mostly the sign that MAX_TOKENS is too low.
             log.warning("person %d, posting %d: reply cut off", person_id, posting.id)
         if not await _still_locked(lock, person_id):
+            await keep_unrated(
+                sessionmaker, person_id, posting.id, "lost-the-lock", posting_waits=False
+            )
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
-        await _record(
-            sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
-        )
+        try:
+            await _record(
+                sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
+            )
+        except Exception:
+            # Paid for and lost, so it is counted; the first fault is the one to report.
+            with suppress(Exception):
+                await keep_unrated(
+                    sessionmaker, person_id, posting.id, "not-recorded", posting_waits=False
+                )
+            raise
         if scored is None:
             tally.unreadable += 1
         else:
             tally.rated += 1
+        if tally.rated + tally.unreadable == 1:  # the key answers again
+            await keep_scoring_stop(sessionmaker, person_id, found.key, None)
+        if tally.rated == 0 and tally.unreadable == FIRST_REPLIES:
+            raise _Stopped("unusable-replies")
 
 
 async def _is_gone(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> bool:
@@ -469,29 +548,32 @@ async def score_person(
     ``time_left`` gives the seconds until the caller is cut off; without it
     nothing cuts the batch off, as when the scoring command runs it.
     """
-    async with engine.connect() as connection:
-        lock = await connection.execution_options(isolation_level="AUTOCOMMIT")
-        if not await lock.scalar(select(func.pg_try_advisory_lock(LOCK_CLASS, person_id))):
-            return _logged(BatchResult(person_id, 0, 0, "locked"))
-        tally = _Tally()
-        try:
-            await _rate_batch(
-                lock,
-                sessionmaker,
-                person_id,
-                tally,
-                service_key=service_key,
-                model_factory=model_factory,
-                time_left=time_left,
-            )
-        except _Stopped as stopped:
-            result = tally.result(person_id, stopped.end, stopped.reason)
-        except Exception as error:  # named by kind only: its text may quote the key
-            result = tally.result(person_id, "stopped", f"unexpected: {type(error).__name__}")
-        else:
-            result = tally.result(person_id, "finished")
-        finally:
-            await _unlock(lock, person_id)
+    tally = _Tally()
+    # The connection is taken in here too, so that one the database refuses ends this
+    # person's batch and not the run.
+    try:
+        async with engine.connect() as connection:
+            lock = await connection.execution_options(isolation_level="AUTOCOMMIT")
+            if not await lock.scalar(select(func.pg_try_advisory_lock(LOCK_CLASS, person_id))):
+                return _logged(BatchResult(person_id, 0, 0, "locked"))
+            try:
+                await _rate_batch(
+                    lock,
+                    sessionmaker,
+                    person_id,
+                    tally,
+                    service_key=service_key,
+                    model_factory=model_factory,
+                    time_left=time_left,
+                )
+            finally:
+                await _unlock(lock, person_id)
+    except _Stopped as stopped:
+        result = tally.result(person_id, stopped.end, stopped.reason)
+    except Exception as error:  # named by kind only: its text may quote the key
+        result = tally.result(person_id, "stopped", f"unexpected: {type(error).__name__}")
+    else:
+        result = tally.result(person_id, "finished")
     if result.end != "finished" and await _is_gone(sessionmaker, person_id):
         # A deletion shows as a rating the database will not take, or as a key no longer saved.
         result = replace(result, end="person gone", reason=None)

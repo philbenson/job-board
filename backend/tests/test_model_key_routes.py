@@ -178,8 +178,12 @@ async def test_saves_a_checked_key_sealed_to_its_owner_and_shows_only_its_last_f
         "usable",
         "failure",
         "failed_at",
+        "scoring_stopped",
+        "scoring_stopped_at",
     }
     assert (saved.json()["failure"], saved.json()["failed_at"]) == (None, None)
+    assert saved.json()["scoring_stopped"] is None
+    assert saved.json()["scoring_stopped_at"] is None
     assert saved.json()["provider"] == "anthropic"
     assert saved.json()["usable"] is True
     assert saved.json()["last_four"] == key[-4:]
@@ -820,10 +824,17 @@ def test_the_description_declares_each_answer() -> None:
         "usable",
         "failure",
         "failed_at",
+        "scoring_stopped",
+        "scoring_stopped_at",
     ]
     failure = schemas["SavedModelKey"]["properties"]["failure"]
     assert failure["anyOf"] == [
         {"type": "string", "enum": ["rejected", "not-permitted", "no-credit"]},
+        {"type": "null"},
+    ]
+    stopped = schemas["SavedModelKey"]["properties"]["scoring_stopped"]
+    assert stopped["anyOf"] == [
+        {"type": "string", "enum": ["spend-limit", "rate-limited", "billing-or-country"]},
         {"type": "null"},
     ]
     assert schemas["ModelKeyToSave"]["required"] == ["provider", "key"]

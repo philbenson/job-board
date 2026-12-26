@@ -10,7 +10,7 @@ from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_key.failure import KeyFailure
-from job_board.model_key.saved_key import SavedKey
+from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.models import ModelKey
 from job_board.providers.provider import Provider
 
@@ -41,11 +41,6 @@ async def mark_key_failure(
     async with sessionmaker() as session, session.begin():
         await session.execute(
             update(ModelKey)
-            .where(
-                ModelKey.person_id == person_id,
-                ModelKey.provider == key.provider.code,
-                ModelKey.sealed_key == key.sealed,
-                ModelKey.failure.is_(None),
-            )
+            .where(*still_saved_row(person_id, key))
             .values(failure=failure, failed_at=func.now())
         )

@@ -22,7 +22,7 @@ from job_board.scoring.model import (
     MAX_LINES,
     MAX_REASON_LENGTH,
     Rating,
-    ReplyCutOff,
+    RatingCutOff,
     rating_model,
     reply_seconds,
 )
@@ -80,6 +80,31 @@ def test_a_rating_refuses_a_reason_holding_a_control_a_surrogate_or_a_direction_
 def test_a_rating_keeps_a_reason_of_the_longest_length_trimmed() -> None:
     reason = "x" * MAX_REASON_LENGTH
     assert Rating.model_validate({"score": 3, "reason": f" {reason}\n"}).reason == reason
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        ("A clo\u200bse match.", "A close match."),
+        ("A close\ufe0f match.", "A close match."),
+        ("\u2800A close match.\u200b ", "A close match."),
+        ("A close match \u2764\ufe0f", "A close match \u2764\ufe0f"),  # it makes the heart red
+        ("x" * MAX_LINE_LENGTH + "\u200b", "x" * MAX_LINE_LENGTH),  # too long only unseen
+    ],
+    ids=["a space of no width", "a variation selector", "at the ends", "an emoji", "the longest"],
+)
+def test_a_rating_keeps_no_character_of_a_reason_or_a_line_that_shows_nothing(
+    written: str, kept: str
+) -> None:
+    rating = Rating.model_validate(
+        {"score": 3, "reason": written, "matches": [written], "gaps": [written, "\u200b\ufe0f"]}
+    )
+    assert (rating.reason, rating.matches, rating.gaps) == (kept, [kept], [kept])
+
+
+def test_a_rating_refuses_a_reason_that_shows_nothing() -> None:
+    with pytest.raises(ValidationError, match="is empty"):
+        Rating.model_validate({"score": 3, "reason": "\u200b\u2060"})
 
 
 BARE = {"score": 4, "reason": "A close match."}
@@ -277,6 +302,30 @@ def test_a_pay_ask_above_both_the_posted_top_and_the_floor_is_left_out(
     assert asked == (ask if kept else None)
 
 
+@pytest.mark.parametrize(
+    ("ask", "high", "kept"),
+    [
+        (360_000, None, True),
+        (360_001, None, False),
+        (1_200_000, None, False),
+        (1_200_000, 1_500_000, False),  # the reply writes the posted top as well
+    ],
+)
+def test_a_pay_ask_far_above_the_persons_own_is_left_out_whatever_the_reply_says_is_posted(
+    ask: int, high: int | None, kept: bool
+) -> None:
+    rating = Rating(score=5, reason="A close match.", pay_ask=ask, posted_pay_high=high)
+
+    asked = rating.ask_within(Pay(floor_usd=90_000, ask_usd=120_000))
+
+    assert asked == (ask if kept else None)
+
+
+def test_a_person_who_asks_for_nothing_gives_no_measure_of_an_ask() -> None:
+    rating = Rating(score=5, reason="A close match.", pay_ask=95_000)
+    assert rating.ask_within(Pay(floor_usd=0, ask_usd=0)) == 95_000
+
+
 async def test_the_real_model_sends_the_key_the_model_id_the_effort_the_cap_and_the_schema() -> (
     None
 ):
@@ -370,7 +419,7 @@ async def test_the_real_model_tells_a_reply_cut_off_at_the_limit_from_an_unreada
     text: str | None,
 ) -> None:
     cut_off = message(text, stop_reason="max_tokens")
-    with canned_anthropic(cut_off) as server, pytest.raises(ReplyCutOff) as raised:
+    with canned_anthropic(cut_off) as server, pytest.raises(RatingCutOff) as raised:
         async with anthropic_model(fake_key(), base_url=server.url) as model:
             await model.ainvoke("Rate this.")
     assert str(raised.value) == ""  # it carries none of the reply

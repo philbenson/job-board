@@ -299,7 +299,8 @@ def status_error(
         500: anthropic.InternalServerError,
     }
     details = {} if code is None else {"details": {"error_code": code}}
-    body = {"type": "error", "error": {"type": "api_error", "message": said, **details}}
+    kind = "authentication_error" if status == 401 else "api_error"
+    body = {"type": "error", "error": {"type": kind, "message": said, **details}}
     return kinds.get(status, anthropic.APIStatusError)(said, response=response, body=body)
 
 
@@ -1165,6 +1166,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         (status_error(500), "server-error"),
         (UnreadableReply("TypeError"), "server-error"),
         (status_error(418), "refused"),
+        (status_error(403), "refused"),  # not in Anthropic's own words
         (timed_out(), "timed-out"),
         (never_connected(), "connection-error"),
         (cut_off(), "cut-off"),
@@ -1176,6 +1178,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
         "server-error",
         "unreadable-reply",
         "refused",
+        "not-anthropics-own-refusal",
         "timed-out",
         "never-connected",
         "cut-off",

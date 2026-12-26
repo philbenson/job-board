@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import secrets
+from dataclasses import replace
 
 import pytest
 from canned_providers import ANTHROPICS, CLOSED_BY_WHOEVER_BUILT, EVERY, OPENAIS, Canned
@@ -184,6 +185,31 @@ async def test_json_that_is_no_reply_has_a_reason_of_its_own_and_its_error_is_lo
         (said,) = [r.getMessage() for r in caplog.records if r.name.startswith("job_board")]
         assert said == f"a reply that came could not be read: {failure.value}"
         assert str(failure.value).isidentifier()  # the kind of the error, and no word of it
+
+
+# What something in front of a provider's API may answer in its place. It judges the address
+# that asked, and never saw a key.
+NOT_THE_PROVIDERS = (
+    Reply(0, {}, {"Content-Type": "text/html"}, raw=b"<html>Access denied.</html>"),
+    Reply(0, {}, raw=b""),
+    Reply(0, {"message": "Forbidden"}),
+    Reply(0, {"type": "forbidden"}),
+)
+
+
+@every_provider
+async def test_a_refusal_that_is_not_the_providers_own_says_nothing_of_the_key(
+    canned: Canned, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for status in (401, 403):
+        for block in NOT_THE_PROVIDERS:
+            reply = replace(block, status=status)
+            with pytest.raises(failed_requests(canned.provider)) as failure:
+                await rated(canned, reply)
+            assert failure_reason(canned.provider, failure.value) == (f"blocked-{status}", None)
+            with canned_server(reply) as server:
+                monkeypatch.setattr(*canned.address, server.url)
+                assert await check_key(canned.provider, new_key()) == "unavailable"
 
 
 @pytest.mark.parametrize("canned", [ANTHROPICS, OPENAIS], ids=["anthropic", "openai"])

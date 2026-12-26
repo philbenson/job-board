@@ -5,7 +5,9 @@ import logging
 import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from lambda_surroundings import Surroundings, off_the_loop
@@ -17,6 +19,7 @@ from job_board.functions import dispatch
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.scoring.daily_limit import DAILY_LIMIT
+from job_board.scoring.people import SETTLED_AFTER
 
 
 @pytest.fixture
@@ -82,8 +85,49 @@ async def test_queues_one_message_for_each_person_with_a_posting_to_be_scored(
     ]
     assert (
         "2 people with postings left to rate, before their search and title filters; "
-        "2 messages sent" in caplog.messages
+        "2 messages sent; 0 more wait until their profile has gone 30 minutes without a change"
+        in caplog.messages
     )
+
+
+async def test_holds_back_a_person_whose_profile_changed_in_the_last_half_hour(
+    engine: AsyncEngine, dispatching: Surroundings, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
+    posting = await add_posting(engine)
+    settled = await add_person(engine, profile_age=timedelta(minutes=31))
+    await add_person(engine, profile_age=timedelta(0))
+    await add_person(engine, profile_age=timedelta(minutes=29))
+    nothing_left = await add_person(engine, profile_age=timedelta(0))
+    await mark_scored(engine, nothing_left, posting)
+    await run()
+    assert dispatching.queued() == [f'{{"person_id": {settled}}}']
+    assert (
+        "1 people with postings left to rate, before their search and title filters; "
+        "1 messages sent; 2 more wait until their profile has gone 30 minutes without a change"
+        in caplog.messages
+    )
+
+
+def test_the_pages_say_the_wait_as_it_is() -> None:
+    assert timedelta(minutes=30) == SETTLED_AFTER
+    components = Path(__file__).parents[2] / "frontend" / "src" / "components"
+    said = "half an hour after your last change to your profile"
+    assert said in (components / "ratingStarts.ts").read_text()
+
+
+async def test_a_profile_that_cannot_be_read_fails_the_run_once_everyone_else_is_queued(
+    engine: AsyncEngine, dispatching: Surroundings, caplog: pytest.LogCaptureFixture
+) -> None:
+    await add_posting(engine)
+    unreadable = await add_person(engine, {"target_titles": "ada@example.com"})
+    await add_person(engine, {"target_titles": 1}, key="")  # no key, so nobody to be scored
+    sound = await add_person(engine)
+    with pytest.raises(RunFailed, match=r"^1 profiles could not be read$"):
+        await run()
+    assert dispatching.queued() == [f'{{"person_id": {sound}}}']
+    assert f"person {unreadable}: profile unreadable, not scored" in caplog.messages
+    assert "ada@example.com" not in caplog.text
 
 
 async def test_a_copy_of_a_rated_posting_on_another_board_queues_nobody(

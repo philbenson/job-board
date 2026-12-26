@@ -75,12 +75,14 @@ Scoring is a command that a schedule can start. From `backend/`, with `.env` in 
 uv run python -m job_board.scoring
 ```
 
-It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, in this order:
+It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, where a request that brought no rating counts as one if it may have been billed. They come in this order:
 
 1. the postings whose links they pasted, whatever their title, place or title filters say;
 2. the newest of the others that are inside [their search](../docs/what-it-does.md#searches) and pass [their title filters](../docs/what-it-does.md#title-filters).
 
 It logs one line for each person, and says how many postings their search left out by title and by place. Those are counted in the log alone and recorded nowhere. With nobody ready, it prints nothing and exits 0.
+
+The command rates a profile saved a moment ago. The wait of half an hour after a change belongs to the schedule on AWS, so a schedule of your own that starts this command has none.
 
 | Code | When |
 | --- | --- |
@@ -90,10 +92,14 @@ It logs one line for each person, and says how many postings their search left o
 
 One posting's failure does not always stop a batch:
 
-- **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting, records nothing of it, and logs it. A second such refusal stops the batch.
+- **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting and logs it. A second such refusal, with no reply between the two, stops the batch.
 - **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
 - **The connection fails.** The batch stops at once.
+- **The key's account has reached a limit**, or Google refuses it for its billing. The batch stops at once, and the reason is kept beside the key, where its owner reads it. The next batch tries again, and its first reply clears the reason.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
+- **A reply holds no rating**, one that was cut off included. The batch goes on, and that posting is not asked about again. If none of its first five replies holds one, the batch stops, since the fault is then with more than one posting. [When no reply holds a rating](../infra/README.md#when-no-reply-holds-a-rating) says what to do.
+
+Each posting that was refused, or whose request got no answer, waits a day before it is asked about again. So does the one that a batch stopped on. Otherwise two postings that a provider never takes would stop every later batch before it reached the others.
 
 ## Deleting a person's data by hand
 
@@ -167,7 +173,7 @@ Under `src/job_board/`, each larger feature has a package. The modules beside th
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
-| `model_key` | tries a person's model key, seals it, and never shows it again |
+| `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `on_request` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |

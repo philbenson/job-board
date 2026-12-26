@@ -7,6 +7,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from dataclasses import dataclass
+from datetime import timedelta
 
 import anthropic
 import pytest
@@ -32,11 +33,14 @@ from test_scoring_batch import (
     SERVICE_KEY,
     UNREADABLE,
     Fake,
+    a_day_later,
     add_answered,
     add_person,
     add_posting,
+    add_postings,
     connection_error,
     deletes,
+    failure_of,
     scores_of,
     status_error,
 )
@@ -48,8 +52,9 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.providers import anthropic_chat
 from job_board.providers.anthropic import ANTHROPIC
+from job_board.providers.failed_requests import UnreadableReply
 from job_board.scoring import batch, graph
-from job_board.scoring.batch import LOCK_CLASS, time_for_one_rating
+from job_board.scoring.batch import BATCH_SIZE, LOCK_CLASS, time_for_one_rating
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating
 
@@ -228,10 +233,47 @@ async def test_a_second_reply_that_cannot_be_read_fails_the_run_and_one_does_not
 
     with pytest.raises(RunFailed, match=f"^person {person}: unreadable-reply$"):
         await asked(unknown)
-    assert await scores_of(engine, person) == []  # so each is asked about again
+    assert await scores_of(engine, person) == []  # so each is asked about again, in a day
     assert "a reply that came could not be read: TypeError" in caplog.messages
+    await a_day_later(engine)
     assert await asked(unknown, rating(4, "Fits.")) == 3
     assert caplog.messages[-1] == f"person {person}: 2 rated, 0 unreadable, finished"
+
+
+async def test_one_unreadable_reply_with_nothing_else_to_ask_about_fails_one_run_alone(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    # That run did nothing useful. The queue then gives its message out again.
+    person = await add_person(engine)
+    await add_posting(engine)
+    fake = Fake(UnreadableReply("TypeError"))
+    with pytest.raises(RunFailed, match=f"^person {person}: unreadable-reply$"):
+        await run(person, fake)
+    await run(person, fake)
+    assert fake.calls == 1
+    assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, finished"
+
+
+async def test_five_first_replies_with_no_rating_in_them_fail_the_run(engine: AsyncEngine) -> None:
+    person = await add_person(engine)
+    await add_postings(engine, BATCH_SIZE)
+    with pytest.raises(RunFailed, match=f"^person {person}: unusable-replies$"):
+        await run(person, Fake(UNREADABLE))
+
+
+async def test_a_refusal_that_is_not_anthropics_own_fails_the_run_and_leaves_the_key(
+    engine: AsyncEngine,
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    with canned_anthropic(Reply(403, {"message": "Forbidden"})) as server:
+        with pytest.raises(RunFailed, match=f"^person {person}: blocked-403$"):
+            await run(
+                person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
+            )
+        assert len(server.received) == 1  # it would meet every request, so no second is sent
+    assert await failure_of(engine, person) == (None, False)
 
 
 async def test_one_posting_passed_over_ends_the_run_well(
@@ -402,7 +444,8 @@ async def test_one_key_sealed_under_another_service_key_is_a_warning(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
     person = await add_person(engine, sealed=sealed_elsewhere)
-    await add_person(engine)
+    # Dispatch holds the other back, and their key still shows that the service key is right.
+    await add_person(engine, profile_age=timedelta(0))
     await add_posting(engine)
     await run(person, Fake(GOOD))
     [line] = [r for r in caplog.records if r.getMessage().startswith(f"person {person}:")]

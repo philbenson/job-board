@@ -59,7 +59,7 @@ The fetcher's four minutes are one for the job boards and three for the applicat
 
 A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
 
-Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again.
+Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
 
 | Part | In a month | Free every month | Price beyond that | Cost |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ Dispatch queues everyone with a posting left to rate, before the scoring functio
 | [Traffic out of AWS](https://aws.amazon.com/ec2/pricing/on-demand/) to the database and the job boards | a few gigabytes | 100 GB | not worked out | $0 |
 | [Budget](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) | 1 | budgets that only warn are free | | $0 |
 
-The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full minute adds 2,880 × 60 × 0.5 = 86,400, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 2,705,400, less the free 400,000: 2,305,400 × $0.0000133334 = **$30.74**, and the images make it about $31. The budget's emails would have come long before.
+The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full five minutes adds 2,880 × 300 × 0.5 = 432,000, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 3,051,000, less the free 400,000: 2,651,000 × $0.0000133334 = **$35.35**, and the images make it about $36. The budget's emails would have come long before.
 
 The pages and AWS's published price lists were read on 18 December 2026. Prices change, and a new account also starts with credits: see [the free plan](https://aws.amazon.com/free/).
 
@@ -233,7 +233,7 @@ Do not start the workflow sooner. The functions could run new code on old tables
 
 A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration. A rename is an addition and then a removal: add the new column first, in the ordinary order, and remove the old one this way.
 
-Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`, and no alarm rings.
+Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`. Each run of dispatch then fails, once it has queued everyone else, so its errors alarm rings.
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
 
@@ -306,7 +306,7 @@ Terraform does not see what was added beside its own work, such as a second poli
 
 | The alarm's name | What happened | Where to look |
 |---|---|---|
-| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
+| `job-board-fetcher-errors`, `job-board-dispatch-errors`, `job-board-scoring-errors` | A run failed or ran out of time. For the fetcher, one board that could not be read is enough, and for dispatch, one profile. | That function's log, and for the fetcher [each error in it](#when-the-fetcher-fails) |
 | `job-board-fetcher-silent`, `job-board-dispatch-silent` | The function has not run for a day and a half, or for an hour. | Its schedule: switched off, deleted, or no longer allowed to start the function |
 | `job-board-scoring-dead-letter-not-empty` | Scoring gave up on a message after three tries. | The scoring function's log, then the queue |
 | `job-board-scoring-overdue` | Somebody has waited more than six hours to be scored. Scoring is no longer started, or has more to do than it can keep up with. | The scoring function's log. If it has no new lines, the function's queue connection: switched off, or its role no longer allowed to read the queue |
@@ -326,6 +326,12 @@ aws cloudwatch describe-alarms --alarm-name-prefix job-board- --state-value ALAR
 
 An alarm emails once when it starts ringing, and not again until it has cleared and rung anew. The three errors alarms look back over an hour, so each clears an hour after the start of the last run that failed.
 
+No alarm says that the runs found nothing to rate. A day with no new job in anybody's search looks the same as a fault that nobody has thought of. If people say that no new leads come, look at what each run of the last day did:
+
+```sh
+aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
+```
+
 ### When the fetcher fails
 
 One board from your lists that cannot be read fails the whole run, though every other board was still read. A company that has closed its board does this every day, and each day's email is the same as the last. It would also be the same if the database had refused everything. So do not assume that today's email has yesterday's cause. List each error of the last day:
@@ -338,6 +344,51 @@ aws logs filter-log-events --log-group-name /aws/lambda/job-board-fetcher \
 ```
 
 A line that names a `board` is about that board alone, unless its `failure` is about the database. If the same board fails for some days, look at the company's own page of jobs. Then take the board out of its list in [step 5](#5-github), or put the right name there, and [deploy again](#deploying-a-change), so that the next email means something new.
+
+### When scoring fails
+
+The error in its log gives the number of the person whose rating stopped, and the reason. Nothing in it is of the person or of their key.
+
+| The reason | What it means |
+|---|---|
+| `blocked-403` or `blocked-401` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. |
+| `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
+| `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The person reads both beside their key. If the keys of several people are refused so, it is the country. |
+| `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
+| `unusable-replies` | The first five replies of a batch were read, and none held a rating. [What to do](#when-no-reply-holds-a-rating) cannot wait. |
+
+### When no reply holds a rating
+
+A run that stops for this has asked about five more postings, and stops there. The person pays for the replies, and those postings are never asked about again. So:
+
+1. See whom it happens to. Each run has a line here that names the person by number, and says how many postings were rated and how many replies held no rating:
+
+   ```sh
+   aws logs tail /aws/lambda/job-board-scoring --since 1d --filter-pattern rated
+   ```
+
+   - **One person, while others were rated.** The model answers as it should, so what fails is in what is sent for that person: their profile. Stop nothing. The limit of 100 postings a day holds what this can cost them. Find what in the profile does it and mend it, then do step 4 for that person alone.
+   - **Several people, or nobody was rated.** The model has probably changed how it answers, or an update here has changed how a reply is read. Everybody is paying for it, so do each step below.
+2. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
+3. Find what changed and mend it.
+4. Delete the empty answers from the service's database, from when it began. Their postings can then be rated:
+
+   ```sql
+   WITH deleted AS (
+     DELETE FROM scores
+     WHERE outcome = 'unreadable' AND scored_at >= '2026-01-31 14:15+00'
+     RETURNING person_id, posting_id, scored_at
+   )
+   INSERT INTO unrated_requests (person_id, posting_id, reason, posting_waits, asked_at)
+   SELECT person_id, posting_id, 'empty answer deleted', false, scored_at FROM deleted;
+   ```
+
+   The time is when the first run that failed started: its `START` line in the log has it, in UTC, which `+00` says here. For one person alone, add `AND person_id = 12`, with their number, after the time.
+
+   The second half of the statement keeps the count. Those replies were paid for, so they still count toward each person's limit of the day.
+5. [Deploy](#deploying-a-change). That has the function read the queue again.
+
+A batch of fewer than five postings never stops for this reason, so a person with little left to rate does not ring the alarm.
 
 ### A company's board that lists nothing
 
@@ -371,7 +422,7 @@ Find the cause in the log and mend it. Then delete the messages:
 aws sqs purge-queue --queue-url "$QUEUE"
 ```
 
-Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate. To try the old messages again instead, move them back:
+Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate, once their profile has gone half an hour without a change. To try the old messages again instead, move them back:
 
 ```sh
 aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --queue-url "$QUEUE" \
