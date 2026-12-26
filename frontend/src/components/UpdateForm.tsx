@@ -7,6 +7,7 @@ import {
   type UpdateToWrite,
 } from '../api/applicationUpdates.ts'
 import { todayHere } from './day.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import type { Choice } from './profileChoices.ts'
 import { ChoiceField } from './ProfileFields.tsx'
 
@@ -55,7 +56,8 @@ export function UpdateForm({
   cancel?: { name: string; onCancel: () => void }
 }) {
   const [opened] = useState(update)
-  // Null until a day is chosen, so a page left open past midnight moves on.
+  // Null until something is filled in, so a page left open past midnight moves
+  // on, but not under an update that is half written.
   const [chosenDay, setChosenDay] = useState<string | null>(update?.happened_on ?? null)
   const [stage, setStage] = useState<string>(update?.stage ?? '')
   const [note, setNote] = useState(update?.note ?? '')
@@ -73,10 +75,14 @@ export function UpdateForm({
     news = CHANGED
   }
 
+  function keepDay(): void {
+    setChosenDay((chosen) => chosen ?? todayHere())
+  }
+
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     const fields = event.currentTarget
-    if (day === '' || (day > todayHere() && day !== saved)) {
+    if (day === '' || (isToCome(day) && day !== saved)) {
       setProblem(day === '' ? NO_DAY : DAY_TO_COME)
       fields.querySelector('input')?.focus()
       return
@@ -104,6 +110,7 @@ export function UpdateForm({
       aria-describedby={
         [news && newsId, problem && problemId].filter(Boolean).join(' ') || undefined
       }
+      onKeyDown={ignoreHeldEnter}
       onSubmit={(event) => {
         void submit(event)
       }}
@@ -127,7 +134,16 @@ export function UpdateForm({
           />
         </label>
       </p>
-      <ChoiceField label="Stage" options={STAGES} value={stage} held={held} onChange={setStage} />
+      <ChoiceField
+        label="Stage"
+        options={STAGES}
+        value={stage}
+        held={held}
+        onChange={(chosen) => {
+          keepDay()
+          setStage(chosen)
+        }}
+      />
       <p>
         <label>
           Note (optional){' '}
@@ -138,6 +154,7 @@ export function UpdateForm({
             value={note}
             readOnly={held}
             onChange={(event) => {
+              keepDay()
               setNote(event.target.value)
             }}
           />
@@ -166,6 +183,13 @@ export function UpdateForm({
       )}
     </form>
   )
+}
+
+// The letters of two days compare as the days do only while both have a year of
+// four digits. The field takes one of six, and any with more than four is to come.
+function isToCome(day: string): boolean {
+  const today = todayHere()
+  return day.length > today.length || day > today
 }
 
 type Said = { happened_on: string; stage: string; note: string | null }

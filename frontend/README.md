@@ -2,7 +2,7 @@
 
 The job board's web app: React and TypeScript, built with Vite. It shows the app's name, whether the backend service answers, sign-in through Clerk, and a link to the licenses of the packages in it. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves.
 
-Once a person is signed in, the page says whether the service recognised them. Below that is everything they can do, a panel for each, in this order:
+Once a person is signed in, the page says whether the service recognised them. Below that is a link to each panel, those read each day first, and then the panels, in this order:
 
 - **Model key.** They choose whose model to use, Anthropic's, OpenAI's or Google's, and save, replace or remove their own API key from that company. The page sends the key to the service and keeps it nowhere itself. A browser may offer to save it, and the steps say to refuse. The panel reads again which key is saved as the page comes back into view, in case it was changed in another tab, after anything asked of a model fails on the key or is refused, and after the service refuses to remove the key. A reading that gets no answer says nothing, and is made again a minute later while the page is in view. Remove names the key on show by when it was checked, so that one saved since is never removed unseen.
 - **What the key was used for**, in the last 30 days, and about what it cost.
@@ -11,11 +11,13 @@ Once a person is signed in, the page says whether the service recognised them. B
 - **Profile.** Each section is edited and saved on its own: the job titles they are looking for, then nearby titles, places, pay, skills, gaps and trade-offs, deal-breakers, companies, and rules of their own. Scoring reads every section.
 - **How the leads are ranked.** They set how much fit, newness, pay and place each count in the total.
 - **Leads.** These are the open postings scored for them, described below.
-- **A question** about the leads, or about one job, chosen from a lead or a job applied to. The panel says what is sent to the provider of their key and how many questions are left, and shows the last question with its answer, in which a lead is a link and nothing else is.
+- **A question** about the leads, or about one job, chosen from a lead or a job applied to, with a button that goes back to that job. The panel says what is sent to the provider of their key and how many questions are left, and shows the last question with its answer, in which a lead is a link and nothing else is.
 - **Jobs applied to, and jobs passed on.** Each has an undo. A job applied to also shows its latest stage and opens to its dated updates, which can be added, corrected and removed; undoing one that has any asks first.
 - **Jobs they found themselves.** The panel takes the address of a job, says how each one added this way stands, and removes it. Once a job is scored, it shows the score, the fit and the reason.
 - **Filtered out.** It holds the words they rule out of a job title and shows what a change to them would drop or let back before it is saved. Under those it lists the open postings that were left out before scoring, each with why, and says what would let each kind back.
 - **Delete my data.** The page says what goes and what stays, and asks first. From that yes on every other panel is off the page, since any request would make the person's row anew. Once the service says it is done, a message stands in their place until the person starts again.
+
+Each panel from the leads to what was filtered out ends with a link back to the links at the top. A panel's heading and the link to it are in `src/components/pageParts.ts`.
 
 The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. Where it could not load at all, the panel offers Retry. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view.
 
@@ -23,7 +25,7 @@ The browser asks before the page is left, closed or loaded again while it holds 
 
 ## The leads
 
-The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says "Form unknown".
+The starred leads come first, then the highest total, with a job rated 1 last. Each shows its score out of 5 with the reason for it, its fit, its total out of 100, and what matches the person and what falls short. It also shows the workplace, the pay posted and the pay to ask for, as far as each is known, and a link to the posting; one that comes from Jobicy says so, with a link to it there. One whose application form asks for at most one short written answer is tagged "Quick apply", and one whose form the service has not read says that it is not known how long the form is.
 
 A search above them keeps those of one company, place, kind of workplace or age. It can put the newest or the highest pay first, and each company's together. It covers every lead, of which the list shows 100 at a time.
 

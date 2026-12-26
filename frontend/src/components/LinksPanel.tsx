@@ -13,10 +13,13 @@ import {
   readLinks,
   removeLink,
 } from '../api/links.ts'
-import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
-import { dateText } from './dateText.ts'
+import { failed, type GetToken, type NoAnswer, type Outcome, type Refused, whyNot } from '../api/request.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
+import { ignoreHeldEnter } from './heldEnter.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { scoreFacts } from './scoreText.ts'
 import { spokenPosting } from './spokenPosting.ts'
 import { isWebAddress } from './webAddress.ts'
@@ -38,6 +41,13 @@ const REMOVE_UNSURE =
   'Could not tell whether the job was removed. Try again: it is safe to press twice.'
 const NOTHING_PASTED = 'Paste the job’s address first.'
 
+// The service's own limit and sentence: LONGEST_ADDRESS in its links/addresses.py
+// and `too-long` in its links/routes.py. A paste of far more, such as a whole
+// page, is turned away before either is reached, so the page says it.
+const LONGEST_ADDRESS = 2048
+const TOO_LONG =
+  `That address is too long. Paste only the job's own address, up to ${LONGEST_ADDRESS} characters.`
+
 const SOURCE_NAMES: Record<Link['source'], string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
@@ -47,7 +57,7 @@ const SOURCE_NAMES: Record<Link['source'], string> = {
 const SCORING_SENTENCES: Record<NonNullable<Link['posting']>['scoring'], string> = {
   not_yet: 'Open. Not scored yet.',
   scored: 'Open, and scored.',
-  unreadable: 'Open, but the score that came back could not be read.',
+  unreadable: 'Open, but the score that came back could not be read. It is not scored again.',
 }
 
 const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked']>, string> = {
@@ -91,12 +101,14 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const [busy, setBusy] = useState<'adding' | 'removing' | null>(null)
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
-  const [addProblem, setAddProblem] = useState('')
+  // Why the job was not added, as far as is known. Only `unfit`, when the address
+  // is why, marks it as wrong: no answer, a sign-in that ended or a limit reached
+  // says nothing of it.
+  const [addProblem, setAddProblem] = useState<{ says: string; unfit: boolean } | null>(null)
   // The link the last removal failed for, and what to say of it while that job
   // is listed: a removal that neither an answer nor a read told of may have
   // been made, and a later list shows it.
   const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
-  const headingId = useId()
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const addressInput = useRef<HTMLInputElement>(null)
@@ -165,14 +177,15 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     }
     setStatus('')
     setNotRemoved(null)
-    if (address.trim() === '') {
-      setAddProblem(NOTHING_PASTED)
+    const unfit = whyUnfit(address)
+    if (unfit !== null) {
+      setAddProblem({ says: unfit, unfit: true })
       addressInput.current?.focus()
       return
     }
     setBusy('adding')
     setStatus(ADDING)
-    setAddProblem('')
+    setAddProblem(null)
     const sent = await addLink(getToken, address, signal)
     const outcome = sent === 'unknown' ? await addedAfterAll(getToken, signal, address, links) : sent
     if (outcome === 'aborted') {
@@ -181,7 +194,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     setBusy(null)
     if (failed(outcome)) {
       setStatus('')
-      setAddProblem(whyNot(outcome, ADD_FAILED))
+      setAddProblem({
+        says: whyNot(outcome, sent === 'unknown' ? ADD_UNSURE : ADD_FAILED),
+        unfit: typeof outcome === 'object' && outcome.unfit === true,
+      })
       if (focusHere(form)) {
         addressInput.current?.focus()
       }
@@ -201,7 +217,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     }
     setBusy('removing')
     setStatus(REMOVING)
-    setAddProblem('')
+    setAddProblem(null)
     setNotRemoved(null)
     const button = document.activeElement
     const sent = await removeLink(getToken, link.id, signal)
@@ -233,10 +249,8 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        Add a job by its link
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.links.id}>
+      <PartHeading part={PAGE_PARTS.links} ref={heading} />
       <p>
         Paste the whole address of a job on Greenhouse, Lever or Ashby, which
         starts with https://. Boards are read once a day, so a job you add
@@ -249,6 +263,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
       </p>
       <form
         noValidate
+        onKeyDown={ignoreHeldEnter}
         onSubmit={(event) => {
           void add(event)
         }}
@@ -262,7 +277,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
             autoComplete="off"
             value={address}
             readOnly={busy === 'adding'}
-            aria-invalid={addProblem !== ''}
+            aria-invalid={addProblem?.unfit ?? false}
             aria-describedby={problemId}
             onChange={(event) => {
               setAddress(event.target.value)
@@ -273,7 +288,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
           Add
         </button>
         <p id={problemId} role="alert">
-          {addProblem}
+          {addProblem?.says}
         </p>
       </form>
       <p role="status">{reading === null || busy !== null ? status : LOADING}</p>
@@ -317,6 +332,14 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   )
 }
 
+/** What is wrong with an address before the service is asked, or null when nothing is. */
+function whyUnfit(address: string): string | null {
+  if (address.trim() === '') {
+    return NOTHING_PASTED
+  }
+  return address.length > LONGEST_ADDRESS ? TOO_LONG : null
+}
+
 // What an add that had no answer came to, by whether the list there is now holds
 // the job of the address typed. Any other new job there may have been added from
 // another page, and an add whose job is not there may still land.
@@ -325,17 +348,17 @@ async function addedAfterAll(
   signal: AbortSignal,
   address: string,
   shown: Link[] | null,
-): Promise<{ link: Link; added: boolean } | Refused | 'aborted'> {
+): Promise<Outcome<{ link: Link; added: boolean }>> {
   const now = await readLinks(getToken, signal)
-  if (now === 'aborted') {
+  if (now === 'aborted' || now === 'signed-out') {
     return now
   }
   if (failed(now)) {
-    return { refused: whyNot(now, ADD_UNSURE) }
+    return 'unknown'
   }
   const link = now.links.find((one) => isJobOf(address, one))
   return link === undefined
-    ? { refused: ADD_UNSURE }
+    ? 'unknown'
     : { link, added: !(shown?.some(({ id }) => id === link.id) ?? false) }
 }
 
@@ -399,7 +422,7 @@ function LinkItem({
           <p>{posting.reason}</p>
         </>
       )}
-      <p>Added {dateText(link.pasted_at)}</p>
+      <p>Added {dayOfMoment(link.pasted_at)}</p>
       <button
         type="button"
         aria-disabled={held}

@@ -75,6 +75,17 @@ function shown(): string[] {
 }
 
 describe('PairsEditor', () => {
+  it('keeps saying what was added while the Enter that added it is held down', async () => {
+    const user = userEvent.setup()
+    render(<Offices initial={[]} />)
+    await user.type(screen.getByRole('textbox', { name: 'City' }), 'Boston')
+
+    await user.keyboard('{Enter>30/}')
+
+    expect(shown()).toEqual(['Boston, 1 days a week'])
+    expect(screen.getByRole('status')).toHaveTextContent('Boston added')
+  })
+
   it('adds a pair from its two labelled inputs, trimmed, then clears them', async () => {
     const user = userEvent.setup()
     render(<Offices initial={[]} />)

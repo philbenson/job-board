@@ -1221,7 +1221,7 @@ describe('InterviewPanel', () => {
       expect(callsTo(fetchMock, 'remove')).toHaveLength(0)
     })
 
-    it('deletes with the token, holds Delete it while it runs, then reads as not started with focus on Start', async () => {
+    it('deletes with the token, holds Delete it while it runs, then reads as not started with focus on the heading', async () => {
       const user = userEvent.setup()
       const remove = heldInterviewReply()
       let reads = 0
@@ -1248,7 +1248,7 @@ describe('InterviewPanel', () => {
       await act(() => remove.finish(204))
 
       expect(await screen.findByText(INTRODUCTION)).toBeVisible()
-      expect(startButton()).toHaveFocus()
+      expect(heading()).toHaveFocus()
       expect(status()).toHaveTextContent('')
       expect(within(panel()).queryByRole('list', { name: 'Conversation' })).toBeNull()
       expect(within(panel()).queryByText(/model calls used/)).toBeNull()
@@ -1747,7 +1747,7 @@ describe('InterviewPanel', () => {
       await user.click(screen.getByRole('button', { name: 'Delete it' }))
 
       expect(await screen.findByText(INTRODUCTION)).toBeVisible()
-      expect(startButton()).toHaveFocus()
+      expect(heading()).toHaveFocus()
       expect(alertLine()).toHaveTextContent('')
     })
 

@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchProfile, type ProfileBody } from '../api/profile.ts'
 import { failed, type NoAnswer, whyNot } from '../api/request.ts'
 import { CompaniesPart } from './CompaniesPart.tsx'
@@ -7,6 +7,8 @@ import { DealBreakersPart } from './DealBreakersPart.tsx'
 import { GapsPart } from './GapsPart.tsx'
 import { NearbyTitlesPart } from './NearbyTitlesPart.tsx'
 import { OwnRulesPart } from './OwnRulesPart.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { PayPart } from './PayPart.tsx'
 import { PlacesPart } from './PlacesPart.tsx'
 import { RATING_STARTS } from './ratingStarts.ts'
@@ -54,7 +56,6 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   const reads: ProfileReads = useMemo(() => ({ version, newestSent }), [version, newestSent])
   // Whether the newest read failed with a save of the interviewer's unshown.
   const [missed, setMissed] = useState(false)
-  const headingId = useId()
   // The read in flight, first or later; a newer one aborts it.
   const reading = useRef<AbortController | null>(null)
   const seenSaves = useRef(saves)
@@ -117,8 +118,8 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   useEffect(() => whenVisible(readAgain), [readAgain])
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>Your profile</h2>
+    <section aria-labelledby={PAGE_PARTS.profile.id}>
+      <PartHeading part={PAGE_PARTS.profile} />
       {/* Stays on the page, changing its words, which a screen reader announces. */}
       <p role="status">
         {loading.kind === 'loading'

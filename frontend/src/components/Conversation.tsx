@@ -27,17 +27,17 @@ export function Conversation({ entries, sent, questionId }: Props) {
     (entry) => entry.kind === 'interviewer' || entry.kind === 'notice',
   )
   return (
-    <ol aria-label="Conversation" className="conversation">
+    <ol aria-label="Conversation">
       {entries.map((entry, index) =>
         entry.kind === 'saved' ? (
           // The entries never change once read, only grow, so each one's
           // place names it.
-          <li key={index} className="saved">
+          <li key={index}>
             Saved to your profile: {SECTION_HEADINGS[entry.section]}
           </li>
         ) : (
           <li key={index}>
-            <p className="speaker">{SPEAKERS[entry.kind]}</p>
+            <p>{SPEAKERS[entry.kind]}</p>
             <p className="said" id={index === question ? questionId : undefined}>
               {entry.text}
             </p>
@@ -46,7 +46,7 @@ export function Conversation({ entries, sent, questionId }: Props) {
       )}
       {sent !== null && (
         <li>
-          <p className="speaker">You (sent)</p>
+          <p>You (sent)</p>
           <p className="said">{sent}</p>
         </li>
       )}

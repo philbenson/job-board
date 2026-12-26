@@ -1,5 +1,5 @@
 import type { WrittenResume } from '../api/tailoredResumes.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 
 /** What the check of a tailored resume looked for, and what it cannot see. */
 export const WHAT_WAS_CHECKED =
@@ -10,7 +10,7 @@ export const WHAT_WAS_CHECKED =
  * it was made from and when; and that this is another text by now, if it is.
  */
 export function writtenFromResume({ resume_read_at, changed, edited }: WrittenResume): string {
-  const from = `the text of your resume as it was on ${dateText(resume_read_at)}`
+  const from = `the text of your resume as it was on ${dayOfMoment(resume_read_at)}`
   if (edited !== null) {
     const theirs = `This is your own text. Nothing checks it against your resume. You began from what a model wrote from ${from}.`
     return changed

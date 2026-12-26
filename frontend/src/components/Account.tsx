@@ -22,9 +22,12 @@ import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
 import { LinksPanel } from './LinksPanel.tsx'
 import { MarksPanel } from './MarksPanel.tsx'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
+import { BackToTop, PageLinks } from './PageLinks.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 import { QuestionPanel } from './QuestionPanel.tsx'
 import { ResumePanel } from './ResumePanel.tsx'
+import { titleIn } from './titleIn.ts'
 import { UsagePanel } from './UsagePanel.tsx'
 import { useTyping } from './useResumes.ts'
 
@@ -90,7 +93,7 @@ function SignedIn() {
           }}
         />
       ) : (
-        <PanelBoundary heading="Delete my data">
+        <PanelBoundary part={PAGE_PARTS.deletion}>
           <DeleteMyDataPanel
             provider={provider}
             onBegin={() => {
@@ -110,11 +113,12 @@ function SignedIn() {
 }
 
 /**
- * What the backend made of the sign-in, then the person's model key, what it was
- * used for, their resume, the interview beside their profile, the weights their
- * leads are ranked by, the leads, the box to ask about them, the jobs they
- * applied to and passed on, the jobs they added by link, and what their filters
- * dropped.
+ * What the backend made of the sign-in and a link to each part, then the parts:
+ * the person's model key, what it was used for, their resume, the interview
+ * beside their profile, the weights their leads are ranked by, the leads, the box
+ * to ask about them, the jobs they applied to and passed on, the jobs they added
+ * by link, and what their filters dropped. From the leads down each part can be
+ * long, and ends with a link back to the first links.
  *
  * A panel that changes what another shows reports it here. The page counts those
  * reports, and the other panel reads itself again for each new count, so what it
@@ -164,7 +168,8 @@ function Panels({
   const askRefused = useCallback(() => {
     setKeyFailures((count) => count + 1)
   }, [])
-  // Saves of the weights, for the leads to show in their new order.
+  // Saves of the weights, and those that may have been made, for the leads to show
+  // in their new order.
   const [weightSaves, setWeightSaves] = useState(0)
   const weightsSaved = useCallback(() => {
     setWeightSaves((count) => count + 1)
@@ -186,12 +191,21 @@ function Panels({
   // The job to ask about, which a lead or a job applied to sets. It stays until the
   // person takes it off or its question is answered.
   const [about, setAbout] = useState<Lead | null>(null)
+  // Its title where it was asked about, for the way back to that job.
+  const askedFrom = useRef<HTMLElement | null>(null)
   const askAbout = useCallback((lead: Lead) => {
+    askedFrom.current = titleIn(document.activeElement?.closest('li'))
     // The job is above the box by the time a screen reader reads the box.
     flushSync(() => {
       setAbout(lead)
     })
     questionBox.current?.focus()
+  }, [])
+  const backToJob = useCallback(() => {
+    const title = askedFrom.current
+    // A job can have left its list since: taken back, or marked as another kind.
+    const place = title?.isConnected ? title : document.getElementById(PAGE_PARTS.leads.id)
+    place?.focus()
   }, [])
   const forget = useCallback((lead: Lead) => {
     setAbout((now) => (now === lead ? null : now))
@@ -205,18 +219,19 @@ function Panels({
       <PanelBoundary>
         <AccountPanel ref={statusLine} />
       </PanelBoundary>
-      <PanelBoundary heading="Model key">
+      <PageLinks />
+      <PanelBoundary part={PAGE_PARTS.key}>
         <ModelKeyPanel failures={keyFailures} onChange={changed} onProvider={onProvider} />
       </PanelBoundary>
-      <PanelBoundary heading="What your key was used for">
+      <PanelBoundary part={PAGE_PARTS.usage}>
         <UsagePanel changes={runs} />
       </PanelBoundary>
-      <PanelBoundary heading="Resume">
+      <PanelBoundary part={PAGE_PARTS.resume}>
         <ResumePanel onChange={changed} />
       </PanelBoundary>
       {/* Side by side on a wide window, the conversation first; see index.css. */}
       <div className="interview-area">
-        <PanelBoundary heading="Interview">
+        <PanelBoundary part={PAGE_PARTS.interview}>
           <InterviewPanel
             changes={changes}
             provider={provider}
@@ -225,14 +240,14 @@ function Panels({
             onRefused={askRefused}
           />
         </PanelBoundary>
-        <PanelBoundary heading="Your profile">
+        <PanelBoundary part={PAGE_PARTS.profile}>
           <ProfilePanel saves={saves} />
         </PanelBoundary>
       </div>
-      <PanelBoundary heading="How your leads are ranked">
+      <PanelBoundary part={PAGE_PARTS.weights}>
         <LeadWeightsPanel onSaved={weightsSaved} />
       </PanelBoundary>
-      <PanelBoundary heading="Your leads">
+      <PanelBoundary part={PAGE_PARTS.leads}>
         <LeadsPanel
           changes={weightSaves + marksUndone}
           provider={provider}
@@ -243,17 +258,20 @@ function Panels({
           typing={typing}
         />
       </PanelBoundary>
-      <PanelBoundary heading="Ask about your leads">
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.question}>
         <QuestionPanel
           box={questionBox}
           about={about}
           provider={provider}
+          onBack={backToJob}
           onForget={forget}
           onEnded={runEnded}
           onRefused={askRefused}
         />
       </PanelBoundary>
-      <PanelBoundary heading="Jobs you applied to">
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.applied}>
         <MarksPanel
           kind="applied"
           changes={marksMade}
@@ -266,7 +284,8 @@ function Panels({
           typing={typing}
         />
       </PanelBoundary>
-      <PanelBoundary heading="Jobs you passed on">
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.passed}>
         <MarksPanel
           kind="passed"
           changes={marksMade}
@@ -274,12 +293,15 @@ function Panels({
           onOtherKind={marked}
         />
       </PanelBoundary>
-      <PanelBoundary heading="Add a job by its link">
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.links}>
         <LinksPanel changes={marksMade + marksUndone} />
       </PanelBoundary>
-      <PanelBoundary heading="Filtered out">
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.filteredOut}>
         <FilteredOutPanel />
       </PanelBoundary>
+      <BackToTop />
     </>
   )
 }

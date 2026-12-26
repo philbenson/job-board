@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { type UpdateChange, updatesAfter } from '../api/applicationUpdates.ts'
 import type { FailureCode } from '../api/interview.ts'
@@ -9,30 +9,38 @@ import { failed, type GetToken, whyNot } from '../api/request.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import { AskAboutButton } from './AskAboutButton.tsx'
 import { Confirm } from './Confirm.tsx'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 import { Facts } from './Facts.tsx'
 import { focusHere } from './focusHere.ts'
 import { LeadName, LeadRating } from './LeadParts.tsx'
 import { LeadWritings } from './LeadWritings.tsx'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { spokenPosting } from './spokenPosting.ts'
+import { titleIn } from './titleIn.ts'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 import { updateCount, updateText } from './updateText.ts'
 import { isSameMark, useLeadChanges } from './useLeadChanges.ts'
 import { type AllWritings, useLeadWritings } from './useLeadWritings.ts'
-import { type Page, type PageRefs, usePages } from './usePages.ts'
+import {
+  countText,
+  type Page,
+  type PageRefs,
+  type Reading,
+  shownMore,
+  usePages,
+} from './usePages.ts'
 import type { Typing } from './useResumes.ts'
 import { joined } from './useWritings.ts'
 
-type Words = { heading: string; jobs: string; none: string }
+type Words = { jobs: string; none: string }
 
 const WORDS: Record<MarkKind, Words> = {
   applied: {
-    heading: 'Jobs you applied to',
     jobs: 'the jobs you applied to',
     none: 'None yet. A lead you say you applied to moves here.',
   },
   passed: {
-    heading: 'Jobs you passed on',
     jobs: 'the jobs you passed on',
     none: 'None yet. A lead you pass on moves here.',
   },
@@ -99,8 +107,8 @@ function leadId({ lead }: Mark): number {
  * say, so a screen reader hears each change of their words. Buttons are held
  * with aria-disabled rather than disabled, which would drop keyboard focus to
  * the page, and their handlers do nothing meanwhile. An undone job leaves the
- * list with its button: focus goes to the next job's, or, when it was the last,
- * to the one before it, or to the heading once none is left.
+ * list with its button: focus goes to the title of the next job, or, when it was
+ * the last, of the one before it, or to the heading once none is left.
  */
 export function MarksPanel({
   kind,
@@ -145,8 +153,14 @@ export function MarksPanel({
   const [notUndone, setNotUndone] = useState<{ mark: Mark; text: string } | null>(null)
   // The application whose undo is asked about, and how many updates would go.
   const [asking, setAsking] = useState<{ mark: Mark; updates: number } | null>(null)
-  // A job can leave the list and come back marked anew, of which neither is true.
-  const listShown = useCallback(({ items }: Page<Mark>): void => {
+  const [status, setStatus] = useState('')
+  // How many are shown since the last press of Show more, until another list takes
+  // its place or something else is said.
+  const [loaded, setLoaded] = useState('')
+  const listShown = useCallback((list: Page<Mark>, asked: Reading, onMore: boolean): void => {
+    const { items } = list
+    setLoaded(asked === 'more' ? shownMore(list, onMore) : '')
+    // A job can leave the list and come back marked anew, of which neither is true.
     const forgetGone = <Kept extends { mark: Mark }>(kept: Kept | null): Kept | null =>
       kept !== null && items.some((mark) => isSameMark(mark, kept.mark)) ? kept : null
     setNotUndone(forgetGone)
@@ -169,14 +183,13 @@ export function MarksPanel({
     typing,
     onWritingRefused,
   )
-  const [status, setStatus] = useState('')
-  const headingId = useId()
 
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
       return
     }
     setNotUndone(null)
+    setLoaded('')
     writings.forget()
     const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
     if (told === 0) {
@@ -234,9 +247,7 @@ export function MarksPanel({
     setStatus(mark.listed ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      // Its own button, the Undo: those of its updates come before it, and may
-      // be out of sight.
-      const next = beside?.querySelector<HTMLElement>(':scope > button') ?? heading.current
+      const next = titleIn(beside) ?? heading.current
       next?.focus()
     }
     drop(mark.posting_id)
@@ -250,6 +261,7 @@ export function MarksPanel({
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
     setNotUndone(null)
+    setLoaded('')
     writings.forget()
     const outcome = await changing.update(id, wanted)
     if (outcome === null) {
@@ -289,15 +301,15 @@ export function MarksPanel({
   if (failure?.of === 'list') {
     const act = shown === null ? 'load' : 'refresh'
     problem = whyNot(failure.why, `Could not ${act} ${words.jobs}.`)
+  } else if (failure?.of === 'more') {
+    problem = whyNot(failure.why, 'Could not load more. Try again.')
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        {words.heading}
-      </h2>
+    <section aria-labelledby={PAGE_PARTS[kind].id}>
+      <PartHeading part={PAGE_PARTS[kind]} ref={heading} />
       <p role="status">
-        {reading === null ? joined(status, writings.said) : `Loading ${words.jobs}…`}
+        {reading === null ? joined(status || loaded, writings.said) : `Loading ${words.jobs}…`}
       </p>
       <p role="alert">{joined(problem, writings.problem)}</p>
       {(failure?.of === 'list' || reading === 'retry') && (
@@ -310,7 +322,7 @@ export function MarksPanel({
           <p>{words.none}</p>
         ) : (
           <>
-            <ul aria-label={`${words.heading}, newest first`}>
+            <ul aria-label={`${PAGE_PARTS[kind].heading}, newest first`}>
               {shown.items.map((mark) => (
                 <MarkItem
                   key={mark.posting_id}
@@ -334,17 +346,22 @@ export function MarksPanel({
               ))}
             </ul>
             <p ref={countLine} tabIndex={-1}>
-              Showing {shown.items.length} of {shown.total}.
+              {countText(shown)}.
             </p>
-            {failure?.of === 'more' && (
-              <p role="alert">{whyNot(failure.why, 'Could not load more. Try again.')}</p>
-            )}
+            {/* Said on the alert line too, which is far above for whoever sees the page. */}
+            {failure?.of === 'more' && <p>{problem}</p>}
             {shown.items.length < shown.total && (
               <button
                 ref={moreButton}
                 type="button"
                 aria-disabled={reading !== null}
-                onClick={more}
+                onClick={() => {
+                  if (reading === null) {
+                    setStatus('')
+                    setLoaded('')
+                  }
+                  more()
+                }}
               >
                 Show more <span className="visually-hidden">of {words.jobs}</span>
               </button>
@@ -389,7 +406,7 @@ function MarkItem({
       <LeadName lead={lead} />
       <Facts
         facts={[
-          `Marked ${dateText(mark.marked_at)}`,
+          `Marked ${dayOfMoment(mark.marked_at)}`,
           latest !== undefined && updateText(latest),
           !mark.listed && 'No longer listed on its board',
         ]}
@@ -443,8 +460,6 @@ function MarkItem({
           }}
         />
       )}
-      {/* In a paragraph of its own: the first button right in the item is the
-          one focus goes to after an undo, and that is the Undo. */}
       {onAsk !== undefined && (
         <p>
           <AskAboutButton

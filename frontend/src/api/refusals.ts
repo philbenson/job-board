@@ -4,6 +4,13 @@ import type { Refused } from './request.ts'
 /** A rule that a body broke, with where in the request it did; `at` may be of any type. */
 export type Problem = { says: string; at: unknown }
 
+/**
+ * A refusal for a form to show beside its box. `unfit` is set when what was typed
+ * there is why, and not how things stand, as a limit reached or a lead that has
+ * gone: only then does the form mark the box as wrong.
+ */
+export type RefusedForm = Refused & { unfit?: true }
+
 /** The first rule that a 422 names, or null when it is not a list of them. */
 export function firstProblem(body: unknown): Problem | null {
   const detail = fieldsOf<{ detail: unknown }>(body)?.detail
@@ -31,4 +38,9 @@ export function refusalIn(status: number, body: unknown): Refused | null {
   }
   const problem = status === 422 ? firstProblem(body) : null
   return problem && { refused: `${problem.says}.` }
+}
+
+/** The same refusal, `unfit` when the status is the one that says so of what was sent. */
+export function forForm(status: number, refusal: Refused | null): RefusedForm | null {
+  return refusal !== null && status === 422 ? { ...refusal, unfit: true } : refusal
 }

@@ -45,7 +45,7 @@ export function LeadResume({
   const box = useRef<HTMLTextAreaElement>(null)
   const changeButton = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
-  const writeButton = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const id = lead.posting_id
   const name = `the ${resumes.kind.noun} ${WORDS.of} ${spokenPosting(lead)}`
   const one = resumes.held.get(id)
@@ -69,11 +69,14 @@ export function LeadResume({
     box.current?.focus()
   }
 
-  /** Puts focus where the box or the question was opened from, now that it has gone. */
+  /**
+   * Puts focus where the box or the question was opened from, now that it has
+   * gone, or on the heading when there is no resume left to change.
+   */
   function moveOn(change: () => void): void {
     flushSync(change)
     if (focusHere(area.current)) {
-      const next = changeButton.current ?? writeButton.current
+      const next = changeButton.current ?? heading.current
       next?.focus()
     }
   }
@@ -202,7 +205,7 @@ export function LeadResume({
         asText={resumeAsText}
         losesTheirs={({ edited }) => edited !== null}
         change={change}
-        onward={writeButton}
+        onward={heading}
       />
     </div>
   )

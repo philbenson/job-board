@@ -15,6 +15,7 @@ vi.mock('@clerk/react', () => ({
 const ADDRESS = 'https://job-boards.greenhouse.io/ottermere/jobs/1001?gh_src=campaign'
 const NUMBERED = 'Job 1001 on the Greenhouse board ottermere'
 const REFUSAL = 'That is not the address of one job.'
+const TOO_MANY = 'You have added as many jobs as you can for now.'
 const ADD_FAILED = 'Could not add the job. Try again.'
 const REMOVE_FAILED = 'Could not remove the job. Try again.'
 const ADD_UNSURE =
@@ -113,7 +114,10 @@ describe('LinksPanel', () => {
     [linkWith(), 'Waiting for its board to be read.'],
     [openLink(), 'Open. Not scored yet.'],
     [openLink({ scoring: 'scored', score: 2, reason: 'Asks for welding.' }), 'Open, and scored.'],
-    [openLink({ scoring: 'unreadable' }), 'Open, but the score that came back could not be read.'],
+    [
+      openLink({ scoring: 'unreadable' }),
+      'Open, but the score that came back could not be read. It is not scored again.',
+    ],
     [{ ...openLink(), state: 'closed' as const }, 'Closed. Its board no longer lists it.'],
     [linkWith({ state: 'not_listed' }), 'Not found. Its board was read and does not list this job.'],
     [linkWith({ state: 'not_reached' }), 'Its board could not be read yet. It is tried again each day. Check the address if this lasts.'],
@@ -248,9 +252,12 @@ describe('LinksPanel', () => {
   })
 
   it.each([
-    ['a refusal, in its own words', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL],
-    ['no answer', broken, ADD_UNSURE],
-  ])('says %s beside the input and keeps what was typed', async (_name, reply, sentence) => {
+    ['a refusal of it, in its own words,', () => linksAnswer(422, { detail: REFUSAL, reason: 'not-a-job-address' }), REFUSAL, true],
+    ['that there are too many links', () => linksAnswer(409, { detail: TOO_MANY, reason: 'too-many-links' }), TOO_MANY, false],
+    ['that too many were added today', () => linksAnswer(429, { detail: TOO_MANY, reason: 'too-many-today' }), TOO_MANY, false],
+    ['no answer', broken, ADD_UNSURE, false],
+    ['a sign-in that has ended', () => linksAnswer(401, { detail: 'sign-in required' }), SIGN_IN_AGAIN, false],
+  ])('says %s beside the input, keeps what was typed, and calls the address wrong only when that is why', async (_name, reply, sentence, wrong) => {
     const user = userEvent.setup()
     service({ get: [listed()], post: [reply] })
     render(<LinksPanel />)
@@ -260,9 +267,27 @@ describe('LinksPanel', () => {
     expect(await screen.findByText(sentence)).toBeVisible()
     expect(addressInput()).toHaveValue(ADDRESS)
     expect(addressInput()).toHaveFocus()
-    expect(addressInput()).toBeInvalid()
+    expect(addressInput()).toHaveAttribute('aria-invalid', String(wrong))
     expect(addressInput()).toHaveAccessibleDescription(sentence)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('keeps saying that a job was added while the Enter that added it is held down', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({
+      get: [listed(), listed(linkWith())],
+      post: [() => linksAnswer(201, linkWith())],
+    })
+    render(<LinksPanel />)
+    await user.type(addressInput(), ADDRESS)
+
+    // The answer comes while it is held, since the page has time between two repeats.
+    await user.keyboard('{Enter>30/}')
+
+    expect(addressInput()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Job added')
+    expect(addressInput()).toHaveAttribute('aria-invalid', 'false')
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(1)
   })
 
   it('sends nothing when nothing was pasted', async () => {
@@ -273,7 +298,41 @@ describe('LinksPanel', () => {
     await user.click(button('Add'))
 
     expect(addressInput()).toHaveAccessibleDescription('Paste the job’s address first.')
+    expect(addressInput()).toBeInvalid()
     expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
+  // So many characters that the service would refuse the request unread, with no
+  // sentence of its own to show.
+  it('says that an address is too long, and sends none of it', async () => {
+    const user = userEvent.setup()
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+
+    await user.click(addressInput())
+    await user.paste(ADDRESS.padEnd(70_000, 'x'))
+    await user.click(button('Add'))
+
+    expect(addressInput()).toHaveAccessibleDescription(
+      "That address is too long. Paste only the job's own address, up to 2048 characters.",
+    )
+    expect(addressInput()).toBeInvalid()
+    expect(addressInput()).toHaveFocus()
+    expect(callsWith(fetchMock, 'POST')).toHaveLength(0)
+  })
+
+  it('sends an address of the most characters the service takes', async () => {
+    const user = userEvent.setup()
+    const longest = ADDRESS.padEnd(2048, 'x')
+    const fetchMock = service({ get: [listed()] })
+    render(<LinksPanel />)
+
+    await user.click(addressInput())
+    await user.paste(longest)
+    await user.click(button('Add'))
+
+    const [sent] = callsWith(fetchMock, 'POST')
+    expect(sent?.[1]?.body).toBe(JSON.stringify({ address: longest }))
   })
 
   it('holds its buttons while an add runs, and sends it once', async () => {

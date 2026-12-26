@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { writtenBriefWith } from '../test/briefAnswers.ts'
 import { briefAsText, briefParts, droppedText } from './briefText.ts'
-import { dateText } from './dateText.ts'
+import { dayOfMoment } from './day.ts'
 
 const READ_AT = '2026-12-24T15:00:00.123456Z'
 const JOB = 'Harbour Engineer, Ottermere Example, Remote'
@@ -19,7 +19,7 @@ describe('a brief as text', () => {
       [
         JOB,
         '',
-        `Written by a model from the posting, your profile and your resume as they read on ${dateText(READ_AT)}. Nothing was looked up, and it may be wrong.`,
+        `Written by a model from the posting, your profile and your resume as they read on ${dayOfMoment(READ_AT)}. Nothing was looked up, and it may be wrong.`,
         '',
         'What the job is',
         '- You would keep the harbour cranes running.',

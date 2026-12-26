@@ -99,13 +99,16 @@ describe('addLink', () => {
   })
 
   it.each([
-    [422, 'not-a-job-address'],
-    [409, 'too-many-links'],
-    [429, 'too-many-today'],
-  ] as const)("gives the sentence of the service's %i", async (status, reason) => {
+    [422, 'not-a-job-address', { unfit: true }],
+    [409, 'too-many-links', {}],
+    [429, 'too-many-today', {}],
+  ] as const)("gives the sentence of the service's %i, and whether the address is why", async (status, reason, why) => {
     reply(() => linksAnswer(status, { detail: 'A sentence.', reason }))
 
-    expect(await addLink(signedIn, ADDRESS, signal())).toEqual({ refused: 'A sentence.' })
+    expect(await addLink(signedIn, ADDRESS, signal())).toEqual({
+      refused: 'A sentence.',
+      ...why,
+    })
   })
 
   it.each<[string, () => Promise<Response>]>([

@@ -570,6 +570,41 @@ describe('ModelKeyPanel', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  it('leaves the form closed while the Enter that saved the key is held down', async () => {
+    const fetchMock = service({
+      get: () => answer(404, NONE),
+      put: () => answer(200, NEWLY_SAVED),
+    })
+    const user = userEvent.setup()
+    render(<ModelKeyPanel />)
+    await screen.findByText(NONE_SAVED)
+    await user.type(keyInput(), KEY)
+
+    // The answer comes while it is held, since the page has time between two repeats.
+    await user.keyboard('{Enter>30/}')
+
+    expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument()
+    expect(button('Replace key')).toHaveFocus()
+    expect(callsWith(fetchMock, 'PUT')).toHaveLength(1)
+  })
+
+  it.each(['Replace key', 'Remove key'])(
+    'asks for no key while the Enter that pressed %s is held down',
+    async (name) => {
+      service({ get: () => answer(200, SAVED), delete: noContent })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      button(name).focus()
+
+      await user.keyboard('{Enter>30/}')
+
+      expect(keyInput()).toHaveFocus()
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    },
+  )
+
   it('sends nothing for a second Save, or Remove, while a check runs', async () => {
     const fetchMock = service({ get: () => answer(200, SAVED), put: later().reply })
     const user = userEvent.setup()
@@ -957,6 +992,29 @@ describe('ModelKeyPanel', () => {
       expect(screen.queryByText(SAVED_LINE)).toBeNull()
       expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
       expect(button('Remove key')).toHaveFocus()
+    })
+
+    it('removes no key saved since while the Enter that pressed Remove is held down', async () => {
+      const keyRoute = service({
+        get: inTurn(
+          () => answer(200, SAVED),
+          () => answer(200, NEWLY_SAVED),
+        ),
+        delete: inTurn(
+          () => answer(409, { detail: ANOTHER_SAVED } satisfies RemovalRefusedBody),
+          noContent,
+        ),
+      })
+      const user = userEvent.setup()
+      render(<ModelKeyPanel />)
+      await screen.findByText(SAVED_LINE)
+      button('Remove key').focus()
+
+      await user.keyboard('{Enter>30/}')
+
+      expect(callsWith(keyRoute, 'DELETE')).toHaveLength(1)
+      expect(screen.getByText(NEWLY_SAVED_LINE)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(ANOTHER_SAVED)
     })
 
     it('keeps the sentence until the key has been read, whenever that is', async () => {

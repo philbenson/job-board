@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { ignoreHeldEnter } from './heldEnter.ts'
 import type { Choice } from './profileChoices.ts'
 import { composed } from './profileText.ts'
 import { useUnadded } from './unadded.ts'
@@ -161,7 +162,7 @@ export function PairsEditor<Item>({
           })}
         </ul>
       )}
-      <form onSubmit={add}>
+      <form onSubmit={add} onKeyDown={ignoreHeldEnter}>
         <label htmlFor={firstId}>{firstLabel}</label>{' '}
         <input
           id={firstId}

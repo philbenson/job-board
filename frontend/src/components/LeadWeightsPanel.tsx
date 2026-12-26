@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchLeadWeights,
   type LeadWeightsBody,
@@ -11,6 +11,8 @@ import {
 import { MAX_WEIGHT } from '../api/maxWeight.ts'
 import { failed, whyNot } from '../api/request.ts'
 import { isLost, lookedUp } from './lostSave.ts'
+import { PAGE_PARTS } from './pageParts.ts'
+import { PartHeading } from './PartHeading.tsx'
 import { WholeNumberField } from './ProfileFields.tsx'
 import { wholeNumberFrom } from './profileText.ts'
 import { SaidLine } from './SaidLine.tsx'
@@ -24,6 +26,7 @@ const SAVING = 'Saving…'
 const SAVED = 'Weights saved'
 const NOT_SAVED = 'Could not save your weights; your changes are still here'
 const DEFAULTS_FILLED_IN = 'The defaults are filled in. Save to use them.'
+const DEFAULTS_IN_USE = 'These are the defaults, and your leads are ranked by them already.'
 
 const PARTS: readonly { part: Part; label: string; counts: string }[] = [
   { part: 'fit', label: 'Fit', counts: 'How well the posting fits your profile.' },
@@ -66,7 +69,8 @@ type Busy = 'loading' | 'retrying' | 'saving' | null
  * A failed or refused save keeps what was typed, and one that had no answer is
  * looked up before anything is said of it. "Use the defaults" only fills
  * the inputs in: the leads keep their order until Save. `onSaved` is called
- * after each save, for the page to have the leads read again.
+ * after each save, and after one that may have been made or may still be, for the
+ * page to have the leads read again.
  *
  * The status and alert lines stay on the page, and the controls are held with
  * aria-disabled and stay focused, as in the leads panel. Retry leaves the page
@@ -79,12 +83,14 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   // The weights as last read or saved, to tell an unsaved edit by.
   const [stored, setStored] = useState<Weights | null>(null)
   const [defaults, setDefaults] = useState<Weights | null>(null)
+  // Whether a save that had no answer may have put others in use than those stored,
+  // until the weights are read again.
+  const [mayHaveSaved, setMayHaveSaved] = useState(false)
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
   const [problem, setProblem] = useSaid()
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
-  const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   // Aborted when the panel goes, so a save's answer reaches nothing that has gone.
@@ -101,6 +107,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const show = useCallback(({ weights, defaults }: LeadWeightsBody): void => {
     setTyped(typedFrom(weights))
     setStored(weights)
+    setMayHaveSaved(false)
     setDefaults(defaults)
     setStatus('')
     setProblem('')
@@ -203,6 +210,8 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     if (isLost(outcome)) {
       setStatus('')
       setProblem(outcome.lost)
+      setMayHaveSaved(true)
+      onSaved?.()
       return
     }
     if (failed(outcome)) {
@@ -215,11 +224,12 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     onSaved?.()
   }
 
+  const defaultsInUse =
+    !mayHaveSaved && stored !== null && defaults !== null && sameWeights(stored, defaults)
+
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        How your leads are ranked
-      </h2>
+    <section aria-labelledby={PAGE_PARTS.weights.id}>
+      <PartHeading part={PAGE_PARTS.weights} ref={heading} />
       {typed !== null && defaults !== null && (
         <form
           onSubmit={(event) => {
@@ -251,7 +261,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
             aria-disabled={held}
             onClick={() => {
               if (!held) {
-                edit(typedFrom(defaults), DEFAULTS_FILLED_IN)
+                edit(typedFrom(defaults), defaultsInUse ? DEFAULTS_IN_USE : DEFAULTS_FILLED_IN)
               }
             }}
           >
