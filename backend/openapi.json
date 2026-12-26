@@ -5986,6 +5986,10 @@
               }
             ],
             "title": "Checked At"
+          },
+          "corrected": {
+            "type": "boolean",
+            "title": "Corrected"
           }
         },
         "type": "object",
@@ -5993,10 +5997,11 @@
           "uploaded_at",
           "state",
           "text",
-          "checked_at"
+          "checked_at",
+          "corrected"
         ],
         "title": "ResumeText",
-        "description": "What reading the resume's text gave, and the person's check of it.\n\n``state`` is null for a resume uploaded before its text was read."
+        "description": "What reading the resume's text gave, and the person's check of it.\n\n``state`` is null for a resume uploaded before its text was read.\n``corrected`` says that the text holds words the person changed or typed,\nwhich removing or replacing the resume would lose."
       },
       "Said": {
         "properties": {

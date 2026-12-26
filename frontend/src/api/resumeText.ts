@@ -1,3 +1,4 @@
+import { type Check, isDate, isText, isYesOrNo, orNull, passes } from './checks.ts'
 import { firstProblem } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
@@ -27,6 +28,8 @@ export type ResumeText = {
   state: ReadState
   text: string | null
   checkedAt: Date | null
+  /** Whether the text kept holds words the person changed or typed. */
+  corrected: boolean
 }
 
 /** The person has no resume, so there is no text to read or save. */
@@ -107,32 +110,24 @@ export function saveResumeText(
   })
 }
 
+const CHECKS: Record<keyof ResumeTextBody, Check> = {
+  uploaded_at: isDate,
+  state: (value) => STATES.includes(value as ReadState),
+  text: orNull(isText),
+  checked_at: orNull(isDate),
+  corrected: isYesOrNo,
+}
+
 function resumeTextFrom(body: unknown): ResumeText | null {
-  if (typeof body !== 'object' || body === null) {
+  if (!passes(body, CHECKS)) {
     return null
   }
-  // Every field may be missing or of any type until checked; naming the field
-  // through the body's type ties it to the backend's name for it.
-  const {
-    uploaded_at: uploadedAt,
-    state,
-    text,
-    checked_at: checked,
-  } = body as Partial<Record<keyof ResumeTextBody, unknown>>
-  if (
-    typeof uploadedAt !== 'string' ||
-    Number.isNaN(new Date(uploadedAt).getTime()) ||
-    !STATES.includes(state as ReadState) ||
-    (text !== null && typeof text !== 'string')
-  ) {
-    return null
+  const read = body as ResumeTextBody
+  return {
+    uploadedAt: read.uploaded_at,
+    state: read.state,
+    text: read.text,
+    checkedAt: read.checked_at === null ? null : new Date(read.checked_at),
+    corrected: read.corrected,
   }
-  let checkedAt: Date | null = null
-  if (checked !== null) {
-    checkedAt = typeof checked === 'string' ? new Date(checked) : new Date(Number.NaN)
-    if (Number.isNaN(checkedAt.getTime())) {
-      return null
-    }
-  }
-  return { uploadedAt, state: state as ReadState, text, checkedAt }
 }

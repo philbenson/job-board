@@ -500,3 +500,34 @@ def test_going_back_names_a_file_for_each_resume_that_has_none(
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM people"))
     engine.dispose()
+
+
+def test_a_text_checked_before_corrections_were_kept_counts_as_corrected(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, "head")
+    command.downgrade(config, "c8d15f7a30b9")
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM people"))
+        checked, unchecked = connection.execute(
+            text("INSERT INTO people (clerk_user_id) VALUES ('user_a'), ('user_b') RETURNING id")
+        ).scalars()
+        connection.execute(
+            text(
+                "INSERT INTO resumes (person_id, size_bytes, text_state, text, text_checked_at) "
+                "VALUES (:checked, 9, 'found', 'As saved', now()), "
+                "(:unchecked, 9, 'found', 'As read', NULL)"
+            ),
+            {"checked": checked, "unchecked": unchecked},
+        )
+
+    command.upgrade(config, "head")
+
+    corrected = query(database_url, "SELECT text FROM resumes WHERE text_corrected")
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM people"))
+    engine.dispose()
+    assert corrected == ["As saved"]

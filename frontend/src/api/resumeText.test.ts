@@ -19,6 +19,7 @@ const FOUND = {
   state: 'found',
   text: TEXT,
   checked_at: null,
+  corrected: false,
 } satisfies ResumeTextBody
 const CHECKED = { ...FOUND, checked_at: CHECKED_AT } satisfies ResumeTextBody
 const NO_RESUME = { detail: 'No resume uploaded' } satisfies UploadRefusalBody
@@ -75,6 +76,7 @@ describe('fetchResumeText', () => {
         state: 'found',
         text: TEXT,
         checkedAt: new Date(CHECKED_AT),
+        corrected: false,
       },
     })
     const [url, init] = fetchMock.mock.calls[0] ?? []
@@ -91,7 +93,7 @@ describe('fetchResumeText', () => {
 
       const read = await fetchResumeText(signedIn)
 
-      expect(read).toMatchObject({ resumeText: { state, checkedAt: null } })
+      expect(read).toMatchObject({ resumeText: { state, checkedAt: null, corrected: false } })
     },
   )
 
@@ -114,6 +116,7 @@ describe('fetchResumeText', () => {
     ['a state it does not know', JSON.stringify({ ...FOUND, state: 'scanned' })],
     ['no state at all', JSON.stringify({ ...FOUND, state: undefined })],
     ['text that is not text', JSON.stringify({ ...FOUND, text: 7 })],
+    ['no word of whether it was corrected', JSON.stringify({ ...FOUND, corrected: undefined })],
     ['a check time that is not a time', JSON.stringify({ ...FOUND, checked_at: 'yesterday' })],
     ['a body that does not parse', '{'],
   ])('has no answer for a 200 with %s', async (_case, body) => {
@@ -135,6 +138,7 @@ describe('saveResumeText', () => {
         state: 'found',
         text: TEXT,
         checkedAt: new Date(CHECKED_AT),
+        corrected: false,
       },
     })
     const [url, init] = fetchMock.mock.calls[0] ?? []

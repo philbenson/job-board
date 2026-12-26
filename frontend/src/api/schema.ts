@@ -1876,6 +1876,8 @@ export interface components {
          * @description What reading the resume's text gave, and the person's check of it.
          *
          *     ``state`` is null for a resume uploaded before its text was read.
+         *     ``corrected`` says that the text holds words the person changed or typed,
+         *     which removing or replacing the resume would lose.
          */
         ResumeText: {
             /**
@@ -1888,6 +1890,8 @@ export interface components {
             text: string | null;
             /** Checked At */
             checked_at: string | null;
+            /** Corrected */
+            corrected: boolean;
         };
         /**
          * Said

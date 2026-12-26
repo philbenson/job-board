@@ -20,7 +20,7 @@ const NOT_SAVED = 'Could not save your resume’s text'
 const UNSURE =
   'Could not tell whether your resume’s text was saved. Save it again: it is safe to press twice.'
 const REPLACED =
-  'Your resume was replaced since this text was read. Reload the page to check the new text; that loses anything not yet saved on the page.'
+  'Your resume was replaced since this text was read. Copy what you want to keep, then reload the page to check the new text.'
 
 /** What the status line says once an unchecked text is read, by how reading the file went. */
 const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
@@ -38,6 +38,10 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * correct or type in, and save. Reads it once on mount; the resume panel
  * keys it on the upload time, so a new file mounts a new one. `onChange`
  * hears of each text saved, which can change what the interview is missing.
+ * `onOwnWords` hears whether the text, saved or not, may hold words of the
+ * person's own, which the panel asks about before the resume goes: false only
+ * once the text is known to be as it was read. `held` is set while the panel
+ * replaces or removes the resume, and with it this text.
  *
  * Invariant: the save names the upload by the exact time string the read
  * gave, so a check is never kept for a file it was not read from. One
@@ -49,9 +53,17 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * save that had no answer may have been made, so the text is read before
  * anything is said of it.
  */
-export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
+export function ResumeTextCheck({
+  held: resumeHeld = false,
+  onOwnWords,
+  onChange,
+}: {
+  held?: boolean
+  onOwnWords?: (own: boolean) => void
+  onChange?: () => void
+}) {
   const { getToken } = useAuth()
-  const [held, setHeld] = useState<ResumeText | null>(null)
+  const [kept, setKept] = useState<ResumeText | null>(null)
   const [text, setText] = useState('')
   const [said, setSaid] = useState('')
   const [alerted, setAlerted] = useState('')
@@ -62,7 +74,14 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   const countId = useId()
   const length = [...text].length
   const overCap = length > MAX_RESUME_TEXT_LENGTH
-  useAskBeforeLeaving(held !== null && text !== (held.text ?? ''))
+  const unsaved = kept !== null && text !== (kept.text ?? '')
+  const ownWords = kept === null || kept.corrected || unsaved
+  const held = saving || resumeHeld
+  useAskBeforeLeaving(unsaved)
+
+  useEffect(() => {
+    onOwnWords?.(ownWords)
+  }, [onOwnWords, ownWords])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -76,7 +95,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
         setAlerted(read === 'no resume' ? NOT_LOADED : whyNot(read, NOT_LOADED))
         return
       }
-      setHeld(read.resumeText)
+      setKept(read.resumeText)
       setText(read.resumeText.text ?? '')
       // A checked text is the person's own, so what reading the file gave
       // says nothing about it; the line saying when they checked it stays.
@@ -98,7 +117,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
   )
 
   async function save(): Promise<void> {
-    if (held === null || saving || overCap) {
+    if (kept === null || held || overCap) {
       return
     }
     const controller = new AbortController()
@@ -106,7 +125,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     setSaving(true)
     setSaid(SAVING)
     setAlerted('')
-    const uploadedAt = held.uploadedAt
+    const uploadedAt = kept.uploadedAt
     const sent = await saveResumeText(getToken, text, uploadedAt, controller.signal)
     const saved =
       sent === 'unknown'
@@ -126,7 +145,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
       return
     }
     // What the backend kept, which it cleaned.
-    setHeld(saved.resumeText)
+    setKept(saved.resumeText)
     setText(saved.resumeText.text ?? '')
     setSaid(SAVED)
     onChange?.()
@@ -136,8 +155,8 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
     <section aria-labelledby={headingId}>
       <h3 id={headingId}>Resume text</h3>
       <p role="status">{said}</p>
-      {held?.checkedAt != null && <p>{`You checked this text on ${timeOf(held.checkedAt)}.`}</p>}
-      {held !== null && (
+      {kept?.checkedAt != null && <p>{`You checked this text on ${timeOf(kept.checkedAt)}.`}</p>}
+      {kept !== null && (
         <>
           <label htmlFor={boxId}>Your resume’s text</label>
           <textarea
@@ -146,12 +165,12 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
             rows={20}
             aria-describedby={countId}
             // Held while a save is out, so the saved text the answer brings
-            // never overwrites words typed since; readOnly keeps focus where
-            // it is.
-            readOnly={saving}
-            aria-disabled={saving}
+            // never overwrites words typed since, and while the resume goes, so
+            // none go with it; readOnly keeps focus where it is.
+            readOnly={held}
+            aria-disabled={held}
             onChange={(event) => {
-              if (saving) {
+              if (held) {
                 return
               }
               setText(event.target.value)
@@ -167,7 +186,7 @@ export function ResumeTextCheck({ onChange }: { onChange?: () => void }) {
           </p>
           <button
             type="button"
-            aria-disabled={saving || overCap}
+            aria-disabled={held || overCap}
             onClick={() => {
               void save()
             }}

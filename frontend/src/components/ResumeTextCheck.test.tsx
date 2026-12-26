@@ -31,7 +31,7 @@ const NO_STATE_LINE =
 const SAVING = 'Saving your resume’s text…'
 const SAVED = 'Saved.'
 const REPLACED_LINE =
-  'Your resume was replaced since this text was read. Reload the page to check the new text; that loses anything not yet saved on the page.'
+  'Your resume was replaced since this text was read. Copy what you want to keep, then reload the page to check the new text.'
 const NOT_LOADED = 'Could not load your resume’s text'
 const NOT_SAVED = 'Could not save your resume’s text'
 const UNSURE =
@@ -53,7 +53,14 @@ function shownTime(iso: string): string {
 }
 
 function read(overrides: Partial<ResumeTextBody> = {}): ResumeTextBody {
-  return { uploaded_at: UPLOADED_AT, state: 'found', text: TEXT, checked_at: null, ...overrides }
+  return {
+    uploaded_at: UPLOADED_AT,
+    state: 'found',
+    text: TEXT,
+    checked_at: null,
+    corrected: false,
+    ...overrides,
+  }
 }
 
 // A body the contract allows, typed so it changes when the backend's does.

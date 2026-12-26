@@ -32,12 +32,15 @@ class ResumeText(BaseModel):
     """What reading the resume's text gave, and the person's check of it.
 
     ``state`` is null for a resume uploaded before its text was read.
+    ``corrected`` says that the text holds words the person changed or typed,
+    which removing or replacing the resume would lose.
     """
 
     uploaded_at: datetime
     state: ReadState | None
     text: str | None
     checked_at: datetime | None
+    corrected: bool
 
 
 class CheckedText(BaseModel):
@@ -70,7 +73,11 @@ def text_of(row: ResumeRow) -> ResumeText:
     # The table's check holds the state to the four a reading gives, or none.
     state = cast("ReadState | None", row.text_state)
     return ResumeText(
-        uploaded_at=row.uploaded_at, state=state, text=row.text, checked_at=row.text_checked_at
+        uploaded_at=row.uploaded_at,
+        state=state,
+        text=row.text,
+        checked_at=row.text_checked_at,
+        corrected=row.text_corrected,
     )
 
 
@@ -116,7 +123,11 @@ async def save_resume_text(
     row = await session.scalar(
         update(ResumeRow)
         .where(ResumeRow.person_id == person.id, ResumeRow.uploaded_at == body.uploaded_at)
-        .values(text=body.text, text_checked_at=func.now())
+        .values(
+            text=body.text,
+            text_checked_at=func.now(),
+            text_corrected=ResumeRow.text_corrected | ResumeRow.text.is_distinct_from(body.text),
+        )
         .returning(ResumeRow)
     )
     if row is None:

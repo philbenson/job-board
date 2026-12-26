@@ -29,7 +29,7 @@ How well each company's model judges a posting has not been compared.
 
 ## The resume
 
-A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume. Removing it leaves the copies that the interview and the tailored resumes keep, and what the briefs quote, and the page says that too. [Personal data](personal-data.md#copies-of-the-resumes-text) says what takes each away.
+A person uploads one PDF, which replaces any before it. The service reads its text and does not keep the file, and the page says so beside the button. They can see the file's size and when it was uploaded, and remove the resume. The page asks before a removal or a new file takes words that they corrected or typed in the text, saved or not, and otherwise does it at one press. Removing the resume leaves the copies that the interview and the tailored resumes keep, and what the briefs quote, and the page says that too. [Personal data](personal-data.md#copies-of-the-resumes-text) says what takes each away.
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 

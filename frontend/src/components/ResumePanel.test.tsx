@@ -49,6 +49,12 @@ const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const TOO_SLOW =
   'Your resume was not uploaded: it took too long to arrive. A smaller file may work.'
 
+const REMOVE_QUESTION =
+  'Remove your resume? Its text goes with it, with anything you corrected or typed there.'
+const REPLACE_QUESTION =
+  'Replace your resume? The new file’s text takes the place of this one, and anything you ' +
+  'corrected or typed there is lost.'
+
 const EARLIER = '2026-11-01T09:30:00Z'
 const LATER = '2026-11-07T20:29:59.747970Z'
 
@@ -121,15 +127,16 @@ function answerOnlyAbort(init?: RequestInit): Promise<Response> {
 
 type Reply = (init?: RequestInit) => Promise<Response>
 
-// The resume route answers a read with `read`, an upload, a removal and a read
-// of the resume's text as the test says; until a test says, they never answer.
+// The resume route answers a read with `read`, an upload and a removal as the
+// test says; until a test says, they never answer. The text of the resume, until
+// a test says, is there as the service read it.
 function service(
   read: Reply,
   answers: { upload?: Reply; remove?: Reply; text?: Reply } = {},
 ) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/resume/text') {
-      return (answers.text ?? answerOnlyAbort)(init)
+      return (answers.text ?? (() => textRead(TEXT_READ, EARLIER)))(init)
     }
     if (url !== '/api/resume') {
       return Promise.reject(new TypeError(`unexpected request to ${url}`))
@@ -170,8 +177,19 @@ function status(): HTMLElement {
   return lines[0] as HTMLElement
 }
 
-function textRead(text: string, uploadedAt: string): Promise<Response> {
-  const body: ResumeTextBody = { uploaded_at: uploadedAt, state: 'found', text, checked_at: null }
+function textRead(
+  text: string,
+  uploadedAt: string,
+  more: Partial<ResumeTextBody> = {},
+): Promise<Response> {
+  const body: ResumeTextBody = {
+    uploaded_at: uploadedAt,
+    state: 'found',
+    text,
+    checked_at: null,
+    corrected: false,
+    ...more,
+  }
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
 }
 
@@ -446,7 +464,7 @@ describe('ResumePanel', () => {
     expect(screen.getByRole('button', { name: 'Replace resume' })).toHaveAttribute('aria-disabled', 'false')
   })
 
-  it('removes the resume without asking, holding the buttons while it goes', async () => {
+  it('removes a resume whose text is as it was read without asking, holding the buttons while it goes', async () => {
     let answerRemoval: (response: Response) => void = () => {}
     const fetchMock = service(() => answer(200, held(2064, EARLIER)), {
       remove: () =>
@@ -685,13 +703,120 @@ describe('ResumePanel', () => {
 
     await user.upload(chooser(), pdf(4096))
     await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+    await user.click(await screen.findByRole('button', { name: 'Replace it: your resume' }))
 
     expect(await screen.findByDisplayValue(NEW_TEXT_READ)).toBe(
       screen.getByLabelText('Your resume’s text'),
     )
+    expect(screen.queryByText(REPLACE_QUESTION)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Replace resume' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resume' })).toHaveFocus()
     expect(screen.queryByDisplayValue('typed for the old file')).not.toBeInTheDocument()
     const textReads = fetchMock.mock.calls.filter(([url]) => url === '/api/resume/text')
     expect(textReads).toHaveLength(2)
+  })
+
+  // What the person may have put into the text, and how the panel hears of it.
+  const OWN_WORDS: [string, () => Promise<Response>, string | null][] = [
+    ['corrected and saved', () => textRead(TEXT_READ, EARLIER, { corrected: true }), null],
+    ['typed and not saved', () => textRead(TEXT_READ, EARLIER), 'typed for the old file'],
+    ['perhaps corrected, the text having not loaded', lostAnswer, null],
+  ]
+
+  it.each(OWN_WORDS)('asks before a removal that would lose words %s', async (_how, text, typed) => {
+    const fetchMock = service(() => answer(200, held(2064, EARLIER)), {
+      text,
+      remove: () => Promise.resolve(new Response(null, { status: 204 })),
+    })
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    await loaded()
+    if (typed !== null) {
+      fireEvent.change(await screen.findByLabelText('Your resume’s text'), {
+        target: { value: typed },
+      })
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+
+    expect(screen.getByText(REMOVE_QUESTION)).toBeInTheDocument()
+    expect(sent(fetchMock, 'DELETE')).toHaveLength(0)
+    const keep = screen.getByRole('button', { name: 'Keep it: your resume' })
+    expect(keep).toHaveFocus()
+    await user.click(keep)
+    expect(screen.queryByText(REMOVE_QUESTION)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resume' })).toHaveFocus()
+    expect(sent(fetchMock, 'DELETE')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+    await user.click(screen.getByRole('button', { name: 'Remove it: your resume' }))
+
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument()
+    expect(screen.queryByText(REMOVE_QUESTION)).not.toBeInTheDocument()
+    expect(sent(fetchMock, 'DELETE')).toHaveLength(1)
+    expect(chooser()).toHaveFocus()
+  })
+
+  it.each(OWN_WORDS)('asks before a new file that would lose words %s', async (_how, text, typed) => {
+    const fetchMock = service(() => answer(200, held(2064, EARLIER)), {
+      text,
+      upload: () => answer(503, BUSY),
+    })
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    await loaded()
+    if (typed !== null) {
+      fireEvent.change(await screen.findByLabelText('Your resume’s text'), {
+        target: { value: typed },
+      })
+    }
+
+    // A file that would be refused is refused with no question.
+    await user.upload(chooser(), new File(['GIF89a'], 'resume.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+    expect(await screen.findByText(NOT_A_PDF)).toBeInTheDocument()
+    expect(screen.queryByText(REPLACE_QUESTION)).not.toBeInTheDocument()
+
+    await user.upload(chooser(), pdf(2064))
+    await user.click(screen.getByRole('button', { name: 'Replace resume' }))
+
+    expect(await screen.findByText(REPLACE_QUESTION)).toBeInTheDocument()
+    expect(status()).toHaveTextContent(/^$/)
+    expect(sent(fetchMock, 'PUT')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Replace it: your resume' }))
+
+    // The question stays after a file that was not taken, to be sent again.
+    expect(await screen.findByText(READING_BUSY)).toBeInTheDocument()
+    expect(sent(fetchMock, 'PUT')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Replace it: your resume' })).toHaveFocus()
+  })
+
+  it('holds the text while the resume is being removed, so nothing typed goes with it', async () => {
+    let answerRemoval: (response: Response) => void = () => {}
+    const fetchMock = service(() => answer(200, held(2064, EARLIER)), {
+      remove: () =>
+        new Promise<Response>((resolve) => {
+          answerRemoval = resolve
+        }),
+    })
+    const user = userEvent.setup()
+    render(<ResumePanel />)
+    const box = await screen.findByLabelText<HTMLTextAreaElement>('Your resume’s text')
+
+    await user.click(screen.getByRole('button', { name: 'Remove resume' }))
+    await user.type(box, 'typed too late')
+    await user.click(screen.getByRole('button', { name: 'Save text' }))
+
+    expect(box).toHaveValue(TEXT_READ)
+    expect(box).toHaveAttribute('readonly')
+    expect(sent(fetchMock, 'PUT')).toHaveLength(0)
+    await act(async () => {
+      answerRemoval(new Response('{"detail": "down"}', { status: 500 }))
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(NOT_REMOVED_YET)).toBeInTheDocument()
+    await user.type(box, '!')
+    expect(box).toHaveValue(`${TEXT_READ}!`)
   })
 
   it('tells the page after an upload, a replacement and a removal, and not when one fails', async () => {
@@ -741,17 +866,11 @@ describe('ResumePanel', () => {
 
   it("tells the page when its text check saves the resume's text", async () => {
     const onChange = vi.fn()
-    const unchecked: ResumeTextBody = { uploaded_at: LATER, state: 'found', text: TEXT_READ, checked_at: null }
     service(() => answer(200, held(2064, LATER)), {
       text: (init) =>
-        Promise.resolve(
-          new Response(
-            JSON.stringify(
-              init?.method === 'PUT' ? { ...unchecked, checked_at: '2026-11-07T21:00:00Z' } : unchecked,
-            ),
-            { status: 200 },
-          ),
-        ),
+        textRead(TEXT_READ, LATER, {
+          checked_at: init?.method === 'PUT' ? '2026-11-07T21:00:00Z' : null,
+        }),
     })
     const user = userEvent.setup()
     render(<ResumePanel onChange={onChange} />)

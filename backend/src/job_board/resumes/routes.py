@@ -112,6 +112,7 @@ async def upload_resume(
         text_state=reading.state,
         text=reading.text,
         text_checked_at=None,
+        text_corrected=False,
     )
     # Of two uploads at once by one person the later one stays, whole.
     row = await session.scalar(
@@ -123,6 +124,7 @@ async def upload_resume(
                 "text_state": upsert.excluded.text_state,
                 "text": upsert.excluded.text,
                 "text_checked_at": upsert.excluded.text_checked_at,
+                "text_corrected": upsert.excluded.text_corrected,
             },
         ).returning(ResumeRow)
     )

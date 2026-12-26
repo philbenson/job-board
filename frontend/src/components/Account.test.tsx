@@ -230,7 +230,7 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
         case '/api/resume':
           return json(200, { resume: { size_bytes: 52_000, uploaded_at: UPLOADED_AT } })
         case '/api/resume/text':
-          return json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: null })
+          return json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: null, corrected: false })
         case '/api/profile':
           return json(200, profileWith(['Designer']))
         case '/api/lead-weights':
@@ -459,9 +459,9 @@ describe('Account', () => {
     const fetchMock = stubPage('checked-resume-text', {
       'GET /api/resume': () => json(200, { resume: { size_bytes: 52_000, uploaded_at: UPLOADED_AT } }),
       'GET /api/resume/text': () =>
-        json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: null }),
+        json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: null, corrected: false }),
       'PUT /api/resume/text': () =>
-        json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: '2026-11-07T21:00:00Z' }),
+        json(200, { uploaded_at: UPLOADED_AT, state: 'found', text, checked_at: '2026-11-07T21:00:00Z', corrected: false }),
     })
     render(<Account />)
     const interview = screen.getByRole('region', { name: 'Interview' })

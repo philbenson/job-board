@@ -8,10 +8,12 @@ import {
   type Resume,
 } from '../api/resume.ts'
 import { failed, type GetToken, type NoAnswer, type Refused, whyNot } from '../api/request.ts'
+import { Confirm } from './Confirm.tsx'
 import { focusHere } from './focusHere.ts'
 import { PAGE_PARTS } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
+import { showKeepingFocus } from './showKeepingFocus.ts'
 import { timeOf } from './timeOf.ts'
 
 // The backend's cap, MAX_RESUME_BYTES in resumes/upload.py, which refuses past it.
@@ -36,6 +38,15 @@ const UPLOAD_UNSURE =
 const REMOVAL_UNSURE =
   'Could not tell whether your resume was removed. Reload the page to see.'
 
+/** A change that takes the resume's text, and what is asked before it takes words of the person's own. */
+type Change = 'remove' | 'replace'
+const QUESTIONS: Record<Change, string> = {
+  remove: 'Remove your resume? Its text goes with it, with anything you corrected or typed there.',
+  replace:
+    'Replace your resume? The new file’s text takes the place of this one, and anything you corrected or typed there is lost.',
+}
+const YES: Record<Change, string> = { remove: 'Remove it', replace: 'Replace it' }
+
 type Loading =
   | { kind: 'loading' }
   | { kind: 'loaded'; resume: Resume | null }
@@ -44,6 +55,7 @@ type Loading =
 /** What the status line says, and whether a request is out. */
 type Shown =
   | { kind: 'idle' }
+  | { kind: 'checking' }
   | { kind: 'uploading' }
   | { kind: 'removing' }
   | { kind: 'said'; message: string }
@@ -55,6 +67,9 @@ type Shown =
  * person chooses. Below a resume held, the text read from it, for the person to check.
  * `onChange` hears of each upload, removal and saved text, which can change
  * what the interview is missing.
+ *
+ * Removing or replacing it asks first only where its text may hold words the
+ * person corrected or typed, which the file could not give back.
  *
  * Invariant: at most one of the panel's own requests is out at a time, and
  * what is shown after one answers is what the backend recorded. A change that
@@ -69,9 +84,15 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
+  // Whether the text may hold the person's own words, as its check tells, and the
+  // change that waits for them to say so.
+  const [ownWords, setOwnWords] = useState(true)
+  const [asking, setAsking] = useState<Change | null>(null)
   const section = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
-  const held = shown.kind === 'uploading' || shown.kind === 'removing'
+  const held =
+    shown.kind === 'checking' || shown.kind === 'uploading' || shown.kind === 'removing'
   const chooserId = useId()
   const keptId = useId()
   const copiesId = useId()
@@ -101,7 +122,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     [],
   )
 
-  function begin(kind: 'uploading' | 'removing'): AbortSignal {
+  function begin(kind: 'checking' | 'removing'): AbortSignal {
     const controller = new AbortController()
     requestController.current = controller
     setShown({ kind })
@@ -126,7 +147,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     const file = chosen
-    const signal = begin('uploading')
+    const signal = begin('checking')
     let startsRight: boolean
     try {
       startsRight = await startsAsAPdf(file)
@@ -140,6 +161,12 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say('That file is not a PDF')
       return
     }
+    if (resume !== null && ownWords && asking !== 'replace') {
+      setShown({ kind: 'idle' })
+      setAsking('replace')
+      return
+    }
+    setShown({ kind: 'uploading' })
     const began = performance.now()
     const sent = await uploadResume(getToken, file, signal)
     // The answer that a file came too slowly may not reach a browser that is
@@ -164,7 +191,11 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say(whyNot(uploaded, 'Could not upload your resume'))
       return
     }
-    setLoading({ kind: 'loaded', resume: uploaded.resume })
+    // The question leaves the page, with the button that holds focus.
+    showKeepingFocus(heading.current, () => {
+      setLoading({ kind: 'loaded', resume: uploaded.resume })
+      setAsking(null)
+    })
     // A file chosen while this one went up is kept, to be sent next.
     setChosen((current) => (current === file ? null : current))
     if (chooser.current?.files?.[0] === file) {
@@ -178,6 +209,11 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     if (held) {
       return
     }
+    if (ownWords && asking !== 'remove') {
+      setShown({ kind: 'idle' })
+      setAsking('remove')
+      return
+    }
     const signal = begin('removing')
     const sent = await removeResume(getToken, signal)
     const removal = sent === 'unknown' ? await removedAfterAll(getToken, signal) : sent
@@ -189,6 +225,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       return
     }
     setLoading({ kind: 'loaded', resume: null })
+    setAsking(null)
     say('Resume removed')
     onChange?.()
     // The Remove button goes with the resume, and would take focus with it.
@@ -199,7 +236,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
 
   return (
     <section ref={section} aria-labelledby={PAGE_PARTS.resume.id}>
-      <PartHeading part={PAGE_PARTS.resume} />
+      <PartHeading part={PAGE_PARTS.resume} ref={heading} />
       {loading.kind === 'loading' && <p role="status">Loading your resume…</p>}
       {loading.kind === 'failed' && <p role="alert">{whyNot(loading.why, NOT_LOADED)}</p>}
       {loading.kind === 'loaded' && (
@@ -225,44 +262,72 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               setChosen(event.target.files?.[0] ?? null)
               if (!held) {
                 setShown({ kind: 'idle' })
+                setAsking(null)
               }
             }}
           />{' '}
-          <button
-            type="button"
-            aria-disabled={held}
-            onClick={() => {
-              void upload(loading.resume)
-            }}
-          >
-            {loading.resume === null ? 'Upload' : 'Replace'}{' '}
-            <span className="visually-hidden">resume</span>
-          </button>
-          {loading.resume !== null && (
+          {asking === null ? (
             <>
-              {' '}
               <button
                 type="button"
-                aria-describedby={copiesId}
                 aria-disabled={held}
                 onClick={() => {
-                  void remove()
+                  void upload(loading.resume)
                 }}
               >
-                Remove <span className="visually-hidden">resume</span>
-              </button>
-              <p id={copiesId}>
-                Removing or replacing it leaves any copy in your interview, briefs and tailored
-                resumes until you delete those, and what your profile took from it.
-              </p>
+                {loading.resume === null ? 'Upload' : 'Replace'}{' '}
+                <span className="visually-hidden">resume</span>
+              </button>{' '}
+              {loading.resume !== null && (
+                <button
+                  type="button"
+                  aria-describedby={copiesId}
+                  aria-disabled={held}
+                  onClick={() => {
+                    void remove()
+                  }}
+                >
+                  Remove <span className="visually-hidden">resume</span>
+                </button>
+              )}
             </>
+          ) : (
+            <Confirm
+              key={asking}
+              question={QUESTIONS[asking]}
+              yes={YES[asking]}
+              about="your resume"
+              held={held}
+              // The status line below says how the change went.
+              problem=""
+              onYes={() => {
+                void (asking === 'remove' ? remove() : upload(loading.resume))
+              }}
+              onKeep={() => {
+                showKeepingFocus(heading.current, () => {
+                  setAsking(null)
+                  setShown({ kind: 'idle' })
+                })
+              }}
+            />
+          )}
+          {loading.resume !== null && (
+            <p id={copiesId}>
+              Removing or replacing it leaves any copy in your interview, briefs and tailored
+              resumes until you delete those, and what your profile took from it.
+            </p>
           )}
           {/* The status line stays on the page while the panel shows, and
               changes its words, which is what a screen reader announces. */}
           <p role="status">{statusLine(shown)}</p>
           {/* Keyed on the upload, so a new file is read and checked afresh. */}
           {loading.resume !== null && (
-            <ResumeTextCheck key={loading.resume.uploadedAt.getTime()} onChange={onChange} />
+            <ResumeTextCheck
+              key={loading.resume.uploadedAt.getTime()}
+              held={held}
+              onOwnWords={setOwnWords}
+              onChange={onChange}
+            />
           )}
         </>
       )}
@@ -312,6 +377,7 @@ async function removedAfterAll(
 function statusLine(shown: Shown): string {
   switch (shown.kind) {
     case 'idle':
+    case 'checking':
       return ''
     case 'uploading':
       return 'Uploading and reading your resume…'
