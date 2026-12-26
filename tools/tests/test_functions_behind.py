@@ -63,8 +63,7 @@ class FakeGitHub:
         fields = dict(fields or {})
         if (method, path) == ("GET", "actions/workflows/deploy-aws.yml/runs"):
             assert "branch=main" in query and "status=success" in query, query
-            # The newest first, as GitHub lists them, and a page of its own for each, so
-            # reading only the first page is noticed.
+            # The newest first, as GitHub lists them, and a page of its own for each.
             pages = [{"workflow_runs": [run]} for run in reversed(self.runs)]
             return pages or [{"workflow_runs": []}]
         if (method, path) == ("GET", "issues"):

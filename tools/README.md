@@ -31,8 +31,8 @@ A file with a NUL byte in its first 8 KB is skipped as binary; its path is still
 
 It leaves out two things on purpose:
 
-- an address with a hyphen straight after its ending, and a number that touches a letter or another digit. Hashes, versions and unfinished addresses look the same. A digit after an address and an underscore beside a number hide nothing, so `resume_` and a number in a file's name is found;
-- the copy of a tag inside a merge. When an annotated tag is merged, git keeps the tag's text, with its tagger's name and address, in the merge commit's `mergetag` header, and no mode reads that header.
+- an address with a hyphen straight after its ending, and a number that touches a letter or another digit. Hashes, versions and unfinished addresses look the same. A digit after an address and an underscore beside a number hide nothing, so a number after `resume_` in a file's name is found;
+- the copy of a tag inside a merge. When a signed tag is merged, git keeps the tag's text, with its tagger's name and address, in the merge commit's `mergetag` header, and no mode reads that header.
 
 Its output can end up in a public CI log, so a finding never repeats what it found. Each finding prints a location, a rule and a redacted form: an email as `j***@g***`, a phone number as its last two digits, the private name not at all. A path holding a finding is printed with that part masked. The last line counts the files, commits, ref names, findings and binary files skipped.
 
