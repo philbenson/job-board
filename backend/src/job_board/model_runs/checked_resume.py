@@ -1,4 +1,4 @@
-"""The resume that what a person asks a model for is written from."""
+"""The text of a resume that its person has checked, for a model to write from."""
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +10,6 @@ class NoCheckedResume(Exception):
 
 
 async def checked_resume(session: AsyncSession, person_id: int) -> str:
-    """The text the person checked; raises when there is none."""
     resume = (await readiness(session, person_id)).resume_text
     if resume is None:
         raise NoCheckedResume

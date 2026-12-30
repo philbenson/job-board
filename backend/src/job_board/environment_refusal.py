@@ -1,27 +1,19 @@
-"""The settings under which the web service, the scoring command, the scheduled
-functions and the evaluation do not run.
+"""The environment variables under which nothing here that asks a model starts: the web
+service, the scoring command, the scheduled functions and the evaluation all refuse to.
 
 The rule: a setting is refused if, whatever the code passes, it could send a
 person's text or key elsewhere, add a credential or a header to a request, or
-write a request to a log or a file. The others that a client reads are shown to
-change nothing, in the tests of its provider.
+write a request to a log or a file. The tests of each provider show that the
+others its client reads change nothing.
 
-It leaves out the settings that programs of every kind read, ``HTTPS_PROXY``,
-``ALL_PROXY``, ``SSL_CERT_FILE`` and the like. They say how the whole machine reaches
-the internet, which is for whoever runs it to choose, and on some networks nothing
-goes out without them. So the providers' clients follow them, and a proxy named
-there can read what is sent, keys included, if the machine also trusts its
-certificates.
+Left out are the settings that programs of every kind read, such as ``HTTPS_PROXY``
+and ``SSL_CERT_FILE``. They are for whoever runs the machine to choose, and on some
+networks nothing goes out without them. So a proxy named there can read what is
+sent, keys included, if the machine also trusts its certificates.
 
-LangSmith's are here: a trace would hold each resume, profile, answer and posting
-the model reads and every reply it gives, and its gateway stands between a client
-and the provider. Each provider's module names those its own client reads, and all
-of them are refused, whichever providers the keys saved are of. Each is refused by
-name, never by its value, which may be a credential.
-
-LangSmith turns tracing on from any of ``TRACING_VARIABLES``, read as
-``TRACING_V2`` first and ``TRACING`` second under either prefix; it takes only
-the exact text ``true``, and the refusal takes more, so no spelling slips past.
+A setting is logged by its name, never by its value, which may be a credential.
+Each provider's module names its own, and all of them are refused, whichever
+providers the keys saved are of.
 """
 
 import logging
@@ -35,10 +27,12 @@ TRACING_VARIABLES = (
     "LANGSMITH_TRACING",
     "LANGCHAIN_TRACING",
 )
+# LangSmith itself takes only the exact text ``true``.
 _TRUE = frozenset({"true", "1", "yes"})
-# Read by LangChain for every provider: any value but these four sends each request that
-# names no address of its own, with its key, to LangSmith's gateway or to an address the
-# value holds. Every model here names its address, and one that forgot to would not show it.
+# LangChain reads it for every provider: any value but the four below sends each request
+# that names no address of its own, with its key, to LangSmith's gateway or to an address
+# the value holds. Every model here names its address, and one that forgot to would not
+# show it.
 GATEWAY_VARIABLE = "LANGSMITH_GATEWAY"
 _NO_GATEWAY = frozenset({"", "false", "0", "no"})
 
@@ -46,17 +40,12 @@ log = logging.getLogger(__name__)
 
 
 class RefusedEnvironment(RuntimeError):
-    """Raised instead of starting under these settings, named in ``names``, by the web
-    service and the scheduled functions.
-    """
-
     def __init__(self, names: list[str]) -> None:
         super().__init__(f"refusing to start under {', '.join(names)}; see the log for why")
         self.names = names
 
 
 def tracing_turned_on() -> str | None:
-    """The first variable that turns tracing on, or None when none does."""
     for name in TRACING_VARIABLES:
         if os.environ.get(name, "").strip().lower() in _TRUE:
             return name
@@ -64,7 +53,7 @@ def tracing_turned_on() -> str | None:
 
 
 def refused_settings() -> list[str]:
-    """Log each setting refused here, by name, and give their names; empty when none is."""
+    """The names of those that are set, each logged with why it is refused."""
     refused = []
     variable = tracing_turned_on()
     if variable is not None:

@@ -1,16 +1,14 @@
 """One answer for every request the service cannot read, and it never quotes the request.
 
-When a body or a parameter fails validation, FastAPI's own 422 repeats what was
-sent: for a missing field, or a body that is not an object, that is the whole
-body, and a body can carry a secret such as a person's model key. This answer
-keeps only each problem's type, location and message, and of the location of a
-field nobody knows, only where it stood: its name is whatever the sender wrote.
-A message that would quote a value is said without it.
+FastAPI's own 422 repeats what was sent: for a missing field, or a body that is not an
+object, that is the whole body, and a body can carry a secret such as a person's model
+key. Of the location of a field nobody knows, this answer keeps only where it stood: its
+name is whatever the sender wrote.
 
-The answer is written in ASCII alone, with every other character escaped. JSON
-can spell half of a surrogate pair, and no UTF-8 text can hold one. The
-validation library refuses one before it reaches a location or a message, but
-if one ever did, writing it unescaped would turn a refusal into a server error.
+The answer is written in ASCII alone, with every other character escaped. JSON can spell
+half of a surrogate pair, and no UTF-8 text can hold one. The validation library refuses
+one first. If one ever got through, writing it unescaped would turn a refusal into a
+server error.
 """
 
 import json
@@ -22,8 +20,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 KEPT = ("type", "loc", "msg")  # "input" and "ctx" can quote what was sent
-# The kinds whose message, as the validation library writes it, quotes what was
-# sent, or a character of it. The names in braces are the rule's own values.
+# The kinds whose message, as pydantic writes it, quotes what was sent. The names in braces
+# are the rule's own values.
 WITHOUT_THE_INPUT = {
     "union_tag_invalid": "Input should have one of the expected tags: {expected_tags}",
     "uuid_parsing": "Input should be a valid UUID",

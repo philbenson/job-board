@@ -1,10 +1,9 @@
 """The words of a title in one spelling each, and which name a level or a kind of engagement.
 
-Both sides of a comparison go through ``spelled``: what a person typed, and
-what a posting says. A person's list of words to rule out goes through
-``one_spelling`` instead, which never makes one word another. A plural is read
-as one of them, by a rule, so what comes out may be no English word: "services"
-and "service" are both "service", and "series" is "sery" on both sides.
+Both sides of a comparison go through ``spelled``: what a person typed, and what a
+posting says. A person's list of words to rule out goes through ``one_spelling`` instead,
+which never makes one word another. A plural loses its ending by a rule, so what comes out
+may be no English word: "series" is "sery" on both sides.
 
 What this gets wrong: "SDR" is always the sales role, so a firmware engineer for
 software-defined radio is sent to someone who sells.
@@ -12,7 +11,7 @@ software-defined radio is sent to someone who sells.
 
 from job_board.titles.reading import role_part, words
 
-# Spellings of one thing. Those of several words are read before the single words.
+# Those of several words are read before the single words.
 _PAIRS = {
     ("back", "end"): "backend",
     ("front", "end"): "frontend",
@@ -50,8 +49,8 @@ _SPELLINGS = {
     "internship": "intern",
     "post-implementation": "implementation",
 }
-# The spellings that are one word for the same word. The three left out are near
-# enough to look for a job by, and not to drop one by: "go" is often no language.
+# The spellings that are one word for the same word. The three named here are near enough
+# to look for a job by, and not to drop one by: "go" is often no language.
 _SAME_WORD = {
     short: whole
     for short, whole in _SPELLINGS.items()
@@ -66,16 +65,15 @@ _NOT_A_PLURAL = frozenset(
     }
 )
 
-# To someone who rules out words "contract" is temporary work, and "Contracts
-# Manager" is not. In the search the two are one, as employers write either.
+# To someone who rules out words "contract" is temporary work, and "Contracts Manager" is
+# not. In the search the two are one.
 _NOT_A_PLURAL_TO_RULE_OUT = "contracts"
 
-# An internship goes by its field as often as by who works in it: "Software
-# Engineering Intern", "Software Engineer Intern". Elsewhere the two differ, or
-# a software engineer would be sent every "Software Engineering Manager".
+# An internship goes by its field as often as by who works in it: "Software Engineering
+# Intern". Elsewhere the two differ, or a software engineer would be sent every "Software
+# Engineering Manager".
 _WHO_WORKS_IN = {"engineering": "engineer", "development": "developer"}
 
-# Words that only ever say how senior a role is.
 LEVELS = frozenset(
     {
         *("senior", "junior", "mid", "mid-level", "midlevel", "entry-level", "intermediate"),
@@ -86,8 +84,7 @@ LEVELS = frozenset(
 # Words that say it only in front of a role or after it: "Associate Account
 # Manager" has a level, "Operations Associate" and "Chief of Staff" have none.
 LEVELS_AT_AN_END = frozenset({"staff", "principal", "lead", "associate", "distinguished"})
-# The kinds of engagement that a title may name on their own before its role, as
-# ``one_spelling`` leaves them. It leaves "part time" two words, hence the halves.
+# As ``one_spelling`` leaves them: "part time" stays two words, hence the halves.
 ENGAGEMENTS = frozenset(
     {
         *("contract", "contractor", "temporary", "temp", "interim", "seasonal"),
@@ -125,14 +122,15 @@ def spelled(title: str) -> tuple[str, ...]:
 
 
 def one_spelling(text: str) -> tuple[str, ...]:
-    """The text's words, each in one spelling and in the number of one, and none made another.
+    """The text's words, each in one spelling and in the singular, and none made another word.
 
-    "Sr." is "senior" and "Engineers" "engineer". "SDR" stays as it is: whoever
-    rules out "sales" has not said that they rule out what it stands for.
+    "SDR" stays as it is: whoever rules out "sales" has not said that they rule out what it
+    stands for.
     """
     found: list[str] = []
     for each in words(text):
         word = each if each == _NOT_A_PLURAL_TO_RULE_OUT else _singular(each)
+        # No pair, and a pair whose one spelling is itself two words, leave both as they are.
         joined = _PAIRS.get((found[-1], word), " ") if found else " "
         if " " in joined:
             found.append(_SAME_WORD.get(word, word))

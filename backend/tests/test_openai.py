@@ -248,7 +248,7 @@ async def test_a_tool_is_never_made_strict_and_may_be_shown_and_not_called() -> 
     with canned_server(said("Go on.")) as server:
         async with interview_model(OPENAI, new_key(), base_url=server.url) as chat:
             await OPENAI.with_tools(chat, TOOLS).ainvoke("Go on.")
-            await OPENAI.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
+            await OPENAI.with_tools_only_shown(chat, TOOLS).ainvoke("Go on.")
 
     shown, not_to_call = (sent.body for sent in server.received)
     for body in (shown, not_to_call):

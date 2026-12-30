@@ -1,28 +1,22 @@
 """Whether a posting's title is one a person searches for.
 
-A title matches when every word of a searched one is in it as a whole word, in
-any order and anywhere, so "Coordinator, Operations" is an operations
-coordinator. Level words are ignored, spellings of one word are one word, and a
-searched title that belongs to a family searches for the whole family. A
-searched title of one word ("Engineer") is broad, and matches only in the part
-of a title that names the role or as the word a later part ends with, as in
-"Remote - Engineer", never in a team's name. With a level beside it
-("Staff Engineer") it is software work, the family it names: to search for, and
-to find. A searched internship is one everywhere: it searches for its family's
-titles only where they say "intern" too, unless the title is of someone who
-runs internships.
+A title matches when every word of a searched one is in it as a whole word, in any order,
+so "Coordinator, Operations" is an operations coordinator. Level words are ignored, and a
+searched title that belongs to a family searches for the whole family. These are read
+more narrowly:
 
-``titles/typed_titles.py`` says what is left out of an entry a person typed, and which
-titles stand in it.
+- One word ("Engineer") is broad, and matches only in the part of a title that names the
+  role or as the word a later part ends with, as in "Remote - Engineer", never in a team's
+  name.
+- With a level beside it ("Staff Engineer") that word is software work, the family it
+  names.
+- A searched internship finds its family's titles only where they say "intern" too, unless
+  it is the title of someone who runs internships.
 
-The preference, where the two pull apart: a posting wrongly kept costs one
-rating, one wrongly left out is a lead never seen, so in doubt it is kept. So
-"Product Manager, Implementation" is kept for an implementation manager, and a
-person who searches for a narrow title of a family ("Python Back-End Engineer")
-is sent all of it.
-
-What this misses: a title that names the work in none of a family's words
-("Happiness Hero"), unless the person lists such a title too.
+A posting wrongly kept costs one rating, and one wrongly left out is a lead never seen, so
+in doubt it is kept: a person who searches for a narrow title of a family ("Python Back-End
+Engineer") is sent all of it. A title that names the work in none of a family's words
+("Happiness Hero") is missed, unless the person lists it.
 """
 
 from collections.abc import Iterable
@@ -53,8 +47,6 @@ def _has_a_level(title: str) -> bool:
 
 @dataclass(frozen=True)
 class _FamilyWords:
-    """A family's titles, as the words to look for."""
-
     titles: frozenset[frozenset[str]]
     with_a_level: frozenset[frozenset[str]]
 
@@ -76,8 +68,6 @@ _FAMILIES = tuple(
 
 @dataclass(frozen=True)
 class TitleSearch:
-    """Every title a person searches for, as the words a posting's title must hold."""
-
     searched: frozenset[frozenset[str]]
     # Found only where they are all a title's role says beside its level.
     whole_roles: frozenset[frozenset[str]] = frozenset()
@@ -87,8 +77,7 @@ class TitleSearch:
     def finds(self, title: str) -> bool:
         """Whether a posting's title is one of them.
 
-        True, too, when there is no telling: no searched title holds a word, or
-        this one does not.
+        True, too, when no searched title holds a word, or this one does not.
         """
         anywhere = frozenset(spelled(title))
         if not self.searched or not anywhere:
@@ -106,7 +95,6 @@ class TitleSearch:
 
 
 def title_search(typed: Iterable[str]) -> TitleSearch:
-    """The search for the titles a person typed: each one, and the families they belong to."""
     searched: set[frozenset[str]] = set()
     whole_roles: set[frozenset[str]] = set()
     entries = [read_typed(each) for each in typed]
@@ -118,15 +106,15 @@ def title_search(typed: Iterable[str]) -> TitleSearch:
         families = [family for family in _FAMILIES if family.holds(title, work)]
         # Whoever runs internships is no intern: "Internship Program Coordinator".
         if "intern" in named and training_in(title, words(title)):
-            # Every software job there is would come with the family alone.
+            # The family alone would find every software job there is.
             searched.update(member | {"intern"} for family in families for member in family.titles)
             searched.add(named)
             continue
         for family in families:
             searched.update(family.titles)
             whole_roles.update(family.with_a_level)
-        # "Staff Engineer" is in its family by that one word, which alone would
-        # search for every engineer there is.
+        # "Staff Engineer" is in its family by that one word, which alone would search for
+        # every engineer there is.
         if named not in whole_roles or not _has_a_level(title):
             searched.add(named)
     alone = frozenset[str]().union(*(entry.alone for entry in entries))

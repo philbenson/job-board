@@ -1,7 +1,6 @@
 """``/profile``: the signed-in person's profile, read whole and saved a section at a time.
 
-Invariant: a person reads and changes only their own profile. Every route names
-the signed-in person.
+Every route names the signed-in person, so that nobody reads or changes another's profile.
 """
 
 from typing import Annotated
@@ -30,11 +29,10 @@ Database = Annotated[AsyncSession, Depends(get_session)]
 
 router = APIRouter()
 
-# Without a valid sign-in, a request whose body is well-formed JSON, of any
-# shape, gets the one 401, before its body is checked against the model. A
-# body that is not JSON at all is refused first, with the app's 422, because
-# FastAPI decodes the body before any dependency runs; that answer names the
-# decoding error and where it is, and says nothing of the person or the token.
+# Without a valid sign-in, a request whose body is well-formed JSON gets the one 401, before
+# its body is checked against the model. A body that is not JSON at all is refused first,
+# with the app's 422, because FastAPI decodes the body before any dependency runs; that
+# answer says nothing of the person or the token.
 
 
 @router.get("/profile", responses=SIGN_IN_REQUIRED)

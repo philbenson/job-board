@@ -361,7 +361,7 @@ async def test_a_request_can_show_the_tools_and_be_answered_in_words(canned: Can
     with canned_server(canned.said("Enough said.")) as server:
         async with interview_model(canned.provider, new_key(), base_url=server.url) as chat:
             shown = canned.provider.with_tools(chat, TOOLS)
-            not_to_call = canned.provider.with_tools_not_to_call(chat, TOOLS)
+            not_to_call = canned.provider.with_tools_only_shown(chat, TOOLS)
             for model in (shown, not_to_call):
                 assert (await model.ainvoke([HumanMessage("Go on.")])).text == "Enough said."
 

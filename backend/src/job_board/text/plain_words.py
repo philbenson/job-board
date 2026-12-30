@@ -1,11 +1,11 @@
-"""Text as its words alone, whatever the page they were laid out on, and whether it holds some.
+"""A text as its words alone, however it was laid out, and whether it holds some given words.
 
-What a model wrote is compared with a person's own text here, so what only the laying out
-of a page changes is no difference: case, accents, line breaks, bullets, the punctuation
-between words, and which dash or quotation mark it has.
+What a model wrote is compared with a person's own text here, so these are no difference:
+case, accents, line breaks, bullets, the punctuation between words, and which dash or
+quotation mark it has.
 
-Words are compared whole: ``Java`` is not in ``JavaScript``. Scripts that put no space
-between words are the exception, since nothing there says where a word ends.
+Words are compared whole, except in the scripts that put no space between them: nothing there
+says where one ends.
 """
 
 import re
@@ -13,8 +13,6 @@ import unicodedata
 
 _ACCENTS_AND_INVISIBLE = {"Mn", "Cf"}
 _PICTURES = {"So", "Co"}  # bullets, among them those that only a font of symbols can draw
-# Marks written in the place of one another, each read as the plainest of them, and the
-# marks that keep what stands beside them apart, read as a space.
 _READ_AS = str.maketrans(
     {
         **dict.fromkeys(
@@ -54,9 +52,10 @@ _SIGNED = re.compile(r"[A-Za-z0-9+#][+#]")
 
 
 def plain(text: str, *, keep_case: bool = False) -> str:
-    """The text without case, accents, bullets, what is invisible, or its kinds of dash and quote.
+    """The text without accents, bullets, what is invisible, its kinds of dash and quote, or, unless
+    ``keep_case``, its case.
 
-    The marks of a script without spaces are no accents: without them it would be other words.
+    The marks of a script without spaces stay: without them it would be other words.
     """
     text = text.replace("\u00ad\n", "-\n")  # an invisible hyphen shows where a line breaks at it
     text = unicodedata.normalize("NFKD", text.translate(_READ_AS))
@@ -73,16 +72,14 @@ def plain(text: str, *, keep_case: bool = False) -> str:
 
 
 def unbroken(text: str) -> tuple[str, ...]:
-    """Plain text as it reads, and with the words its lines broke at a hyphen joined again.
-
-    The hyphen may be the word's own, as in "full-stack", or only the line's, so there is a
-    reading for each.
+    """Three readings of plain text: as it stands, with each word that a line broke put together
+    again, and with the hyphen at each break kept as the word's own, as in "full-stack".
     """
     return text, _BROKEN_WORD.sub("", text), _BROKEN_AT_A_HYPHEN.sub("-", text)
 
 
 def with_breaks_marked(text: str) -> str:
-    """Plain text on one line, for ``holds_over_breaks``: marked where a line broke at a hyphen."""
+    """Plain text on one line, for ``holds_over_breaks``."""
     return on_one_line(_BROKEN_AT_A_HYPHEN.sub(_BREAK, text))
 
 
@@ -146,7 +143,6 @@ def holds(text: str, words: str) -> bool:
 
 
 def _stands_alone(padded: str, start: int, end: int) -> bool:
-    """Whether no word goes on past either end of what stands there."""
     begun_before = _goes_on(padded[start], padded[start - 1], padded[start - 2])
     goes_on_after = _SIGNED.match(padded, end - 1) or _goes_on(
         padded[end - 1], padded[end], padded[end + 1], unspaced=WITHOUT_SPACES_AFTER
@@ -169,7 +165,6 @@ def _goes_on(
 
 
 def in_a_word(character: str) -> bool:
-    """Whether it is a letter, a mark upon one, or a digit."""
     return unicodedata.category(character)[0] in "LMN"
 
 

@@ -1,20 +1,19 @@
 """The words of a posting's HTML that a browser would show the person who opens it.
 
-A posting can hide words from the person who checks it and leave them for a model to read,
-such as an order to rate it highly. Some ways of hiding are looked for, and no others:
+A posting can hide words from people and leave them for a model to read, such as an order
+to rate it highly. These ways of hiding are looked for, and no others:
 
 - an element that a browser never draws, such as a ``template`` or a closed ``dialog``;
 - the ``hidden`` attribute;
 - an element's own ``display: none``, its ``visibility``, and a ``font-size`` of nothing.
 
-Words hidden in any other way are read as if they were seen: by a style sheet, by another
-style, such as a place off the page or the color of what is behind them, or by an element
-inside MOST_OPEN others. So is what this module does not understand, since a word read too
-many costs less than a posting read in part.
+Words hidden in any other way, such as by a style sheet, by a place off the page or
+inside MOST_OPEN open elements, are read as if they were seen. So is what this module does
+not understand, since a word read too many costs less than a posting read in part.
 
-Elements open and close here as in a browser, which closes some by itself, so that the words
-after a hidden element are not lost with it, though its end tag or those in it are left out.
-Wrongly nested tags are read only nearly as a browser would.
+Elements open and close here as in a browser, which closes some by itself, so that a
+missing end tag does not lose the words after a hidden element with it. Wrongly nested
+tags are read only nearly as a browser would.
 """
 
 import re
@@ -29,7 +28,7 @@ _NEVER_SHOWN = frozenset(
     }
 )  # fmt: skip
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
-# Elements that start a new block, so the words either side stay apart.
+# The words on either side of one of these stay apart.
 _BLOCKS = _HEADINGS | {
     "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt",
     "figcaption", "figure", "footer", "header", "hr", "li", "main", "nav", "ol", "p",
@@ -57,15 +56,20 @@ _PART_STANDS_IN = {
 # Words right in one of these are drawn before the table.
 _HOLDS_NO_WORDS = _IN_THE_TABLE | _ROW_GROUPS | {"colgroup", "tr"}
 _LISTS = frozenset({"ol", "ul"})
-# An element open in one of these is closed by nothing outside of it.
+
+# A tag closes elements by looking outward from the innermost open one (``_close``), and stops
+# at the first element of a set that goes with the tag. These are those sets.
+
+# What nearly every tag stops at.
 _APART = _CELLS | {"applet", "caption", "marquee", "object", "table", "template"}
-# Elements that the end tag of an element of no block, such as a ``span``, does not reach past.
+# What the end tag of an element that is no block stops at, such as that of a ``span``.
 _FIRM = (_BLOCKS - {"br", "hr"}) | _APART | _ROW_GROUPS | {
     "button", "center", "colgroup", "details", "dialog", "dir", "fieldset", "form", "hgroup",
     "iframe", "listing", "menu", "noembed", "noframes", "noscript", "script", "search",
     "select", "style", "summary", "textarea", "title", "xmp",
 }  # fmt: skip
-# Elements of no block whose end tag does reach past one, and out of it.
+# Elements that are no block either, and whose end tag stops at ``_APART`` alone: the one of
+# "<b><p>words</b>" closes the paragraph too.
 _REACHING = frozenset(
     {
         "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong",
@@ -77,13 +81,13 @@ _SEALED = frozenset(
     {"iframe", "noembed", "noframes", "noscript", "script", "style", "template", "title"}
 )
 
-# What closes an open paragraph by starting, and the elements that it closes none outside of.
+# What closes an open paragraph by starting, and what it stops at.
 _ENDS_A_PARAGRAPH = (_BLOCKS - _CELLS - {"br", "tr"}) | {
     "center", "details", "dialog", "dir", "fieldset", "form", "hgroup", "listing", "menu",
     "search", "summary", "xmp",
 }  # fmt: skip
 _AROUND_A_PARAGRAPH = _APART | {"button"}
-# The open elements that one of these closes by starting, and the ones it closes none outside of.
+# What one of these closes by starting, and what it stops at.
 _NEXT_TO: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "a": (frozenset({"a"}), _APART),
     "button": (frozenset({"button"}), _APART),
@@ -103,12 +107,13 @@ _LEAVES_A_DRAWING = _HEADINGS | {
     "small", "span", "strike", "strong", "sub", "sup", "table", "tt", "u", "ul", "var",
 }  # fmt: skip
 _HTML_IN_A_DRAWING = frozenset({"desc", "foreignobject", "title"})
-MOST_OPEN = 100  # past any real description, and a bound on the work one can ask for
+MOST_OPEN = 100  # past any real description, and a bound on the work of reading one
 
-# A stranger wrote the style, so each of these reads one of any length about once.
-# Comments, quoted text and what is in brackets, where a semicolon ends nothing. Each runs to
-# the end where it is never closed, a last backslash included. A quote whose text could fail to
-# end would have the rest read again from every quote after it: the square of the length.
+# A stranger wrote the style, so each of these patterns reads one of any length about once.
+# This one finds comments, quoted text and what is in brackets, where a semicolon ends
+# nothing. Each runs to the end where it is never closed, a last backslash included: could a
+# quote fail to end, the rest would be read again from every quote after it, the square of
+# the length.
 _SET_ASIDE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|\([^)]*(?:\)|\Z)""",
     re.DOTALL,
@@ -122,14 +127,12 @@ _A_SIZE = "a size"  # any that is neither nothing nor a multiple of the one arou
 
 
 class _Open(NamedTuple):
-    """An element that is open, and the ways in which its words are hidden, if any."""
-
     tag: str
     hidden: frozenset[str]
 
 
 def _own_style(style: str) -> dict[str, str]:
-    """Each property the style sets, in small letters, with the value that holds."""
+    """Each property the style sets, with the value that holds."""
     values: dict[str, str] = {}
     important = set()
     for part in _SET_ASIDE.sub(" ", style).casefold().split(";"):
@@ -142,6 +145,8 @@ def _own_style(style: str) -> dict[str, str]:
             continue
         if mark == "important":
             important.add(name)
+        # A browser drops a value with any other mark. Here it stays whole, so no rule knows it,
+        # and it shows the words.
         values[name] = value if mark in ("", "important") else said
     return values
 
@@ -152,7 +157,7 @@ def _ways_hidden(
     """How the words of an element are hidden, by itself or by those ``around`` it.
 
     An element can show its own words inside one that is invisible or whose letters have no
-    size, and never inside one that is off the page. A value that is not known here shows them.
+    size, and never inside one that is off the page. An unknown value shows them.
     """
     style = _own_style(attributes.get("style") or "")
     hidden = set(around)
@@ -182,7 +187,7 @@ class _Words(HTMLParser):
         self._open: list[_Open] = []
 
     def _hidden(self) -> frozenset[str]:
-        """How words are hidden that come next."""
+        """How the words that come next are hidden."""
         for element in reversed(self._open):
             if element.tag not in _HOLDS_NO_WORDS:
                 return element.hidden
@@ -254,7 +259,6 @@ def _limit(tag: str) -> frozenset[str]:
 
 
 def shown_words(html: str) -> str:
-    """The words a reader sees, with a space between those of two blocks."""
     words = _Words()
     words.feed(html)
     words.close()

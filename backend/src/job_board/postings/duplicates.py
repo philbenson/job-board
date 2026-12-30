@@ -1,95 +1,34 @@
 """Which postings reach a person, and one job listed on several boards.
 
-Every posting stays as its board gives it; nothing is merged or deleted. Two
-postings are the same job when their company, title and place match once
-capitals, spaces and punctuation are set aside (``Posting.job_key``), they are
-on different boards, and they were open at the same time. Such a posting is
-the other's twin. Two that match on one board are two openings, and stay two.
+Nothing is merged or deleted. Two postings are the same job, and each is the
+other's twin, when their company, title and place match once capitals, spaces and
+punctuation are set aside (``Posting.job_key``), they are on different boards, and
+they were open at the same time. Two that match on one board are two openings.
 
-Invariant: a posting counts for a person if the fetcher's settings name its
-board, or if the person holds a live link to a posting of that board
-(``_counts_for``). So a board that only links brought in reaches the people who
-linked it, and changes nothing of anyone else: neither what is rated on their
-key, nor how much, nor which copy of a job they see. The rule is asked where open
-postings are listed: to be rated, as leads, and among those that the checks
-dropped. What reads one posting by its id does not ask it. It goes by what the
-person already has on the posting, a rating or a link, so a job that they marked,
-starred, or had something written about stays theirs to read.
+These rules hold:
 
-Invariant: a person pays for one rating of a job that could be read, however
-many boards list it, while the board it was rated on counts for them or is one
-they linked once. The choice of what to rate begins and ends here:
+- A posting counts for a person if the fetcher's settings name its board, or if
+  they hold a live link to a posting of that board (``_counts_for``). So a board
+  that only links brought in changes nothing for anyone who did not link it:
+  neither what is rated on their key nor which copy of a job they see. The rule is
+  asked wherever open postings are listed. What reads one posting by its id goes
+  by what the person has on it instead, so a job that they marked, starred or had
+  something written about stays theirs to read.
+- A person pays for one rating of a job, however many boards list it
+  (``still_to_be_rated``, then ``one_board_each``).
+- A job is one lead (``leads_of``), and is listed once among those that the checks
+  dropped (``shown_among``).
+- A mark covers every posting with the job's key, and a star and a writing reach as
+  far (``marks_of_job``).
 
-- ``still_to_be_rated`` gives the open postings that count for this person and
-  that they have no answer for, and no twin of which, open or closed since,
-  has a rating for them. An answer that could not be read stops only the
-  posting it was about. The rating of a twin on a board that does not count
-  for them spares nothing: a stranger's copy must not keep the real job from
-  being rated. It does if they linked that board once, though the link is gone:
-  they paid for it. It does not if the settings have lost the board since and
-  only other people link it, as ``settings_boards`` does not tell what it once
-  held. The same job on another board is then rated again, and paid for again.
-- ``one_board_each`` picks, of those left for one job, the ones on the first
-  board, from rows already read. Boards are in a fixed order, by source and
-  then by name, with Jobicy's after every other: it lists other employers'
-  jobs, so the employer's own posting goes first. A stale posting is set aside
-  before that: one last seen more than ``SLACK`` before the newest open posting
-  of its job, on a board nobody reads any more. It would hold back a live copy.
+A job is rated and shown twice when its boards write its company, title or place
+in different words. It is too when it moves along three boards and is never open on
+the first and the last at one time: the posting between them reads the first one's
+rating, and has none of its own for the last to read.
 
-What the person's search and checks keep out is left out between the two: a
-posting dropped after a board is chosen would hold back its twins for good.
-What they asked for by name is taken out between the two as well, before the
-search, with its twins (``asked_for_first``): it is rated itself, on the board
-they named.
-
-Invariant: each job is one lead. Its posting is the open one that has the
-rating, or on the first board when several have; its two openings on that
-board are two leads. Once the rated posting closes, or goes stale while a
-twin does not, an open twin takes its place and reads the same rating, so the
-person keeps the lead and pays nothing more. The rating was then made from the
-other posting's words, which can differ from those of the one shown. The posting
-that has the rating may be on a board that does not count for them: the lead is
-still the open posting of a board that does.
-
-Invariant: a job a person's checks drop on several boards is counted once
-wherever the dropped are listed (``shown_among``).
-
-Invariant: a job a person marked, applied for or passed on, is neither in their
-leads nor chosen for rating until they take the mark back; a batch that had
-already chosen it when they marked it still rates it. The mark reaches every
-posting with the company, title and place the marked one has today, on any
-board and whenever it opened: wider than a twin, so the same job listed again
-months later does not come back as new. The other side of that is a second
-opening, the same in all three, which leaves with the first. The person can
-always take the mark back.
-
-A mark has a limit. When one board alone rewords a job after it was marked, the
-marked posting or a copy of it, the two no longer match, and the copy is a lead,
-or left to be rated, again.
-
-Invariant: a star reaches as far as a mark does, so a starred job is starred
-whichever board's posting of it is shown, and unstarring it takes away the
-star on every board (``stars_of_job``). So does what a model wrote for them on a
-job (``writings_of_job``): it is read, replaced and thrown away on any of its boards.
-Both have the limit of a mark: a copy that no longer matches is without them.
-
-What this misses, so a job is rated and shown twice: a company under two
-names, which is common, since Lever and Ashby give no company name and the
-board's stands in for it ("otmr" on one and "Ottermere Analytics" on another);
-a title worded another way, from the start or by one board's later edit; a
-place written another way, or several places in another order; and a job that
-moves along three boards, never open on the first and the last at one time: the
-posting between reads the first one's rating, and has none of its own for the
-last to read. Jobicy's places are countries and regions, so its "Germany" and an
-employer's "Berlin, Germany" do not meet, and many jobs it shares with an
-employer's board appear twice.
-
-What it can wrongly merge: two openings of one company with the same title and
-place, each on its own board; two openings on a later board, while a twin on an
-earlier one holds their rating; two titles that differ only in punctuation or a
-space ("Engineer 1/2" and "Engineer 12", "Engineer I/II" and "Engineer III");
-and two companies whose names match. The person sees one of the two, and the
-other once that one closes.
+Two openings on different boards are wrongly taken for one job when all three match,
+even when their titles differ in a space or punctuation that means something
+("Engineer 1/2" and "Engineer 12"). The person sees one, and the other once it closes.
 """
 
 from collections.abc import Iterable
@@ -124,15 +63,14 @@ from job_board.models import (
 )
 from job_board.postings.unrated_requests import waits_a_day
 
-# What two boards say within this of each other counts as said at one time: a
-# run of the fetcher can be late, or miss a board, without the job changing.
+# Two boards' dates this close count as one time: a run of the fetcher can be late, or
+# miss a board, without the job changing.
 SLACK = timedelta(days=2)
 
-# The one source whose postings are not their employer's own. For a second, make it
-# a set, and change both ``_place`` and ``_place_of``. Nothing ties it to
-# the fetcher's list of sources (fetcher/internal/sources/sources.go) or to the
-# one the pages credit (frontend/src/components/job/SourceCredit.tsx); CLAUDE.md
-# names every place a new source is written.
+# The one source that lists other employers' jobs, so the employer's own posting goes
+# before it. For a second, make it a set, and change both ``_place`` and ``_place_of``.
+# Nothing ties it to the fetcher's list of sources, or to the one the pages credit
+# (SourceCredit.tsx); CLAUDE.md names every place a new source is written.
 _LISTS_OTHERS_JOBS = "jobicy"
 
 type _Column[T] = ColumnElement[T] | InstrumentedAttribute[T]
@@ -158,12 +96,11 @@ def _counts_for(
 ) -> ColumnElement[bool]:
     """Whether a posting's board is one the settings name, or one the person has a live link to.
 
-    A link to any posting of the board is enough. ``or_did`` counts a link that
-    they took back as well.
+    ``or_did`` counts a link that they took back as well.
 
     Two lookups joined by "or", never one over the union of the two: PostgreSQL
-    turns that into a join, and before it has counted a new table it can expect
-    so few rows of it that it then goes through every pair of a job's postings.
+    turns that into a join, and with no count yet of a new table it can expect so
+    few rows that it goes through every pair of a job's postings.
     """
     linked = select(PastedLink.source, PastedLink.board).where(PastedLink.person_id == person_id)
     if not or_did:
@@ -174,16 +111,15 @@ def _counts_for(
 
 
 def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[Any], ...]:
-    """A board's place in the fixed order.
+    """A board's place in the fixed order, the same that ``_place_of`` gives a row in Python.
 
-    By the characters alone, as ``_place_of`` gives it in Python: the
-    database's language could pass over a dash or a capital.
+    So it goes by the characters alone: the database's language could pass over a
+    dash or a capital.
     """
     return (source == _LISTS_OTHERS_JOBS, source.collate("C"), board.collate("C"))
 
 
 def _place_of(row: Listing) -> tuple[bool, str, str]:
-    """``_place``, for a row already read. The two must give one order."""
     return (row.source == _LISTS_OTHERS_JOBS, row.source, row.board)
 
 
@@ -195,10 +131,7 @@ def _fresh(last_seen_at: _Column[datetime], job_key: _Column[str]) -> ColumnElem
 def _on_the_board_shown(
     rows: ReadOnlyColumnCollection[str, Any], *, first: tuple[ColumnElement[Any], ...] = ()
 ) -> ColumnElement[bool]:
-    """Whether a row is on the board its job is shown from, of the boards among the rows.
-
-    A fresh posting goes before a stale one, then by ``first``, then by the fixed order.
-    """
+    """Whether a row is on the board its job is shown from, of the boards among the rows."""
 
     def shown(value: ColumnElement[str]) -> ColumnElement[str]:
         return func.first_value(value).over(
@@ -214,12 +147,12 @@ def _open_when_first_seen(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     return or_(other.closed_at.is_(None), other.closed_at >= one.first_seen_at - SLACK)
 
 
-def _twin_of_an_open_one(one: _Listed, other: _Listed) -> ColumnElement[bool]:
+def _twin_of_open(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     """Whether ``other`` is the twin of ``one``, which is open and has the same ``job_key``.
 
-    That is all ``twins`` asks of an open posting: one still open was open when
-    any other was first seen. The key is left to the caller, whose statement
-    asks for it on its own so that the index on it can answer.
+    ``twins`` also asks whether ``one`` was open when ``other`` was first seen, which holds of
+    any that still is. The caller asks for the key on its own, since inside an "or" the index
+    on it could not answer.
     """
     return and_(
         or_(other.source != one.source, other.board != one.board),
@@ -231,7 +164,7 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
     """Whether two postings, open or closed, are one job on two boards."""
     return and_(
         other.job_key == one.job_key,
-        _twin_of_an_open_one(one, other),
+        _twin_of_open(one, other),
         _open_when_first_seen(other, one),
     )
 
@@ -239,15 +172,13 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
 def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     """The id of the score this person has for a posting, open or closed, or null.
 
-    Its own, or else the twin's on the first board, which is the one
-    ``leads_of`` has an open posting read. Never another person's.
+    It is the posting's own, or else the twin's that ``leads_of`` would read.
     """
     rated = aliased(Posting)
     own = rated.id == posting.id
     return (
         select(Score.id)
         .join(rated, rated.id == Score.posting_id)
-        # The key on its own, as in ``leads_of``, so that its index can answer.
         .where(rated.job_key == posting.job_key, or_(own, twins(posting, rated)))
         .where(Score.person_id == person_id, Score.outcome == "scored")
         .order_by(own.desc(), *_place(rated.source, rated.board), rated.id)
@@ -264,12 +195,17 @@ async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -
 
 
 def job_key_of(posting_id: int) -> ScalarSelect[str]:
-    """The key of a posting's job, for a statement that starts from the posting's number."""
     return select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
 
 
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
-    """The ids of the marks this person has on a job, by its key, correlated to its query."""
+    """The ids of the marks this person has on a job.
+
+    They go by the key alone, which is wider than a twin. So the same job listed again
+    months later does not come back as new, and a second opening that reads the same
+    leaves with the first. A posting reworded since the mark no longer matches, and a
+    batch that had already chosen the job still rates it.
+    """
     marked = aliased(Posting)
     return (
         select(LeadMark.id)
@@ -281,14 +217,13 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 def mark_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
     """The order that puts first, of the marks on a posting's job, the one to answer with.
 
-    That is the one on this posting, which is the one its undo takes back, or
-    else the first made. ``job_board.marks.saving`` says how a job gets two.
+    That is this posting's own, which its undo takes back, or else the first made.
     """
     return ((LeadMark.posting_id == posting_id).desc(), LeadMark.id.asc())
 
 
 def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
-    """The postings of a job, by its key, that this person starred, correlated to its query."""
+    """The ids of the postings of a job that this person starred."""
     starred = aliased(Posting)
     return (
         select(LeadStar.posting_id)
@@ -298,7 +233,6 @@ def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 
 
 def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
-    """The ids of all this person asked to be written on a job, by its key, correlated likewise."""
     written = aliased(Posting)
     return (
         select(LeadWriting.id)
@@ -308,19 +242,23 @@ def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 
 
 def still_to_be_rated(person_id: int) -> Subquery:
-    """The open postings that count for this person and that they have no answer for.
+    """The open postings that are left to rate for this person.
 
-    Nor is there a twin's rating or a mark. A row for each, with ``posting_id``,
-    ``job_key``, ``source``, ``board`` and ``fresh``, which is judged against
-    every open posting of the job that counts for them, rated or not. Several
-    can be twins of one another: ``one_board_each`` picks. One that a batch asked
-    about in the last day, for a refusal of it or no answer, waits and has none. Its
-    twins do not wait, so the job may be asked about by its copy on another board.
+    Each counts for them, and has neither an answer for them nor a mark. No twin of
+    it, open or closed since, has a rating for them, so long as the twin's board
+    counts for them or is one they linked once. So a job rated on a board that the
+    settings have lost is paid for again on another, once somebody else has linked the
+    lost one: its row in ``settings_boards`` goes then, and nothing says that it was there.
+    An answer that could not be read, or one that a batch waits a day to ask for again,
+    holds back that posting alone and not its twins.
+
+    ``fresh`` is judged against every open posting of the job that counts for them,
+    rated or not. Several rows can be twins of one another: ``one_board_each`` picks.
     """
     rated = aliased(Posting)
-    # When each board closed the last of its postings of the job that this person
-    # has a rating for, or null while one is open. One row for each job and board
-    # keeps the search below short however many openings one board repeats.
+    # When each board closed the last posting of the job that this person has a rating
+    # for, or null while one is open. One row for each job and board keeps the search
+    # below short however many openings one board repeats.
     rating = (
         select(
             rated.job_key,
@@ -335,11 +273,11 @@ def still_to_be_rated(person_id: int) -> Subquery:
         .where(Score.person_id == person_id, Score.outcome == "scored")
         .where(_counts_for(person_id, rated, or_did=True))
         .group_by(rated.job_key, rated.source, rated.board)
-        # Worked out on its own. Dispatch asks only whether any posting is left,
-        # and to give a first row soon PostgreSQL 18 would look up a rating for
-        # every posting ever stored, one at a time, though it has to have all of
-        # these ratings before it can give that row. It has no name, since one
-        # statement can ask this of two people.
+        # Worked out on its own. Dispatch asks only whether any posting is left, and to
+        # give a first row soon PostgreSQL 18 would look up a rating for every posting
+        # ever stored, one at a time, though it has to have all of these ratings before
+        # it can give that row. It has no name, since one statement can ask this of two
+        # people.
         .cte()
         .prefix_with("MATERIALIZED")
     )
@@ -359,7 +297,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
     answered = exists().where(Score.person_id == person_id, Score.posting_id == open_one.posting_id)
     twin_rated = exists().where(
         rating.c.job_key == open_one.job_key,
-        _twin_of_an_open_one(open_one, rating.c),
+        _twin_of_open(open_one, rating.c),
     )
     return (
         select(
@@ -376,9 +314,11 @@ def still_to_be_rated(person_id: int) -> Subquery:
 
 
 def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
-    """Of the postings left for each job, those to rate it by.
+    """Of the postings left for each job, those on its first board, in the order given.
 
-    In the order given. Drop what must not be rated before this, never after.
+    Drop what must not be rated before this, never after: a posting dropped once its
+    board is chosen would hold back its twins for good. One that is not fresh would hold back
+    a live copy too, since its board is one that nobody reads any more.
     """
     fresh = [row for row in left if row.fresh]
     first: dict[str, tuple[bool, str, str]] = {}
@@ -391,11 +331,11 @@ def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
 def asked_for_first[Row: Listing](
     asked: Iterable[Row], others: Iterable[Row]
 ) -> tuple[list[Row], list[Row]]:
-    """Of the postings left that a person asked for, those to rate; and the others but their twins.
+    """The postings a person asked for that are to be rated, then the others but for their twins.
 
-    One board for each job, as ``one_board_each`` picks it, save that a stale
-    posting is rated when they asked for no fresh one: they named it. A second
-    opening on the board picked stays among the others. In the orders given.
+    One board for each job, as ``one_board_each`` picks it, save that a stale posting is
+    rated when they asked for no fresh one: they named it. A second opening on the board
+    picked stays among the others.
     """
     asked = list(asked)
     first: dict[str, tuple[bool, tuple[bool, str, str]]] = {}
@@ -414,14 +354,16 @@ def asked_for_first[Row: Listing](
 def leads_of(person_id: int) -> Subquery:
     """The person's leads: the id of each open posting to show, and of the score it reads.
 
-    Every score in it is this person's and was read, every posting counts for
-    them, and no job in it is one they marked.
+    A job is one lead, though its two openings on one board are two. The posting shown
+    is the open one that has the rating, or the one on the first board when several do.
+    Once that posting closes, or goes stale while a twin does not, an open twin takes its
+    place and reads the same rating, which was made from the other's words. The posting
+    shown counts for the person; the one that has the rating may be on a board that does not.
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
-    twin = _twin_of_an_open_one(Posting, rated)
-    # Each open posting with every rating it can read. The first is the one it
-    # does: its own, or else the twin's on the first board.
+    twin = _twin_of_open(Posting, rated)
+    # Each open posting with every rating it can read, the one it does read first.
     readable = (
         select(
             Posting.id.label("posting_id"),
@@ -438,8 +380,6 @@ def leads_of(person_id: int) -> Subquery:
             )
             .label("choice"),
         )
-        # The key is asked for on its own so that the index on it can answer:
-        # inside the "or" it could not.
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
@@ -447,7 +387,6 @@ def leads_of(person_id: int) -> Subquery:
         .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )
-    # One row for each posting that could be shown.
     one = readable.c
     candidates = (
         select(readable, _fresh(one.last_seen_at, one.job_key).label("fresh"))
@@ -466,9 +405,9 @@ def leads_of(person_id: int) -> Subquery:
 def shown_among(postings: Select[int], person_id: int) -> Subquery:
     """Of these open postings, given by id, the ``posting_id`` of each to show the person.
 
-    For a list of postings nobody rated: each job is in it once, from the board
-    ``leads_of`` would show it from, and two openings on that board are two. One
-    that counts for them no more, on a list kept from an earlier day, is left out.
+    For postings nobody rated: each job is shown from the board that ``leads_of`` would
+    show it from. One that counts for the person no more, on a list kept from an earlier
+    day, is left out.
     """
     given = (
         select(

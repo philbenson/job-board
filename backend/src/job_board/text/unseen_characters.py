@@ -1,12 +1,10 @@
 """The characters that are drawn as nothing where they usually stand.
 
 They are every character Unicode asks a program to ignore when it cannot show it
-(its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800,
-which is drawn as an empty cell. Some do show at times: a soft hyphen at the end of a
-line, and a joiner or a variation selector in the shape of the emoji or the letter
-beside it. So a text of the person's own keeps them. The set is for a comparison, where a
-person would not know that the two texts differ, and for refusing a text that a person sends
-with nothing to see in it.
+(its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800.
+Some do show at times: a soft hyphen at the end of a line, and a joiner or a variation
+selector in the shape of the emoji or the letter beside it. So a text of the person's own
+keeps them.
 
 In the words of anyone else they could spell something that no person sees. ``as_seen`` is
 for a stranger's text that a model reads, and ``without_hidden`` for a model's text that a
@@ -40,7 +38,7 @@ _AS_SEEN = {
 
 _IN_SET = "".join(f"{chr(first)}-{chr(last)}" for first, last in _RANGES)
 _SHOWN = rf"[^\x00-\x7f{_IN_SET}]"  # outside ASCII, whose letters are never joined
-# Where the signs stand that are drawn as text or as a picture, by the character after them.
+# The ranges of the signs that are drawn as text or as a picture, as the character after says.
 # U+2060 to U+206F and U+2800 are left out: nothing is seen of those to take a form.
 _OF_TWO_FORMS = (
     "[\u00a9\u00ae\u203c-\u205f\u2070-\u27ff\u2801-\u303d\u3297\u3299\U0001f000-\U0001faff]"
@@ -49,6 +47,7 @@ _ENGLAND, _SCOTLAND, _WALES = (
     "".join(chr(0xE0000 + ord(letter)) for letter in region)
     for region in ("gbeng", "gbsct", "gbwls")
 )
+# ``gives_a_side`` is a mark that sets which side the sign beside it is drawn on.
 _HIDDEN_OR_NOT = re.compile(
     rf"""
     (?P<gives_a_form>
@@ -68,12 +67,13 @@ _HIDDEN_OR_NOT = re.compile(
 def without_hidden(text: str) -> str:
     """The text without any character that shows nothing and gives nothing beside it its form.
 
-    What stays is at most one such character after each that is shown, and the letters of a
-    flag, so no word can be spelled in them within a line of ordinary ones. A Chinese character
-    loses the mark that picks one of its drawings, and shows in its usual one: there are 240
-    of those marks, so one after each character could spell a sentence. A mark that sets which
-    side the sign beside it is drawn on, as in "C++" within a line of Hebrew, stays only in a
-    text with a letter that is written from right to left.
+    What stays after each that is shown is one such character, or two where a sign has its form
+    and then a joiner, and the letters of a flag. So no word can be spelled in them within a
+    line of ordinary ones. A Chinese character loses the mark that picks one of its drawings,
+    and shows in its usual one: there are 240 of those marks, so one after each character could
+    spell a sentence. A mark that sets which side the sign beside it is drawn on, as in "C++"
+    within a line of Hebrew, stays only in a text with a letter that is written from right to
+    left.
     """
     has_two_sides = any(
         letter.isalpha() and unicodedata.bidirectional(letter) in ("R", "AL") for letter in text
@@ -88,5 +88,9 @@ def without_hidden(text: str) -> str:
 
 
 def as_seen(text: str) -> str:
-    """The text without the characters a person does not see, and a space for those drawn as one."""
+    """The text without what a person does not see, and with a space for each that is drawn as one.
+
+    The four of ``_NEEDED`` stay wherever they stand, so words could still be spelled in those.
+    ``without_hidden`` keeps them only where they give something its form.
+    """
     return text.translate(_AS_SEEN)

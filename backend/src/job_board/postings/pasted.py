@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import PastedLink, Posting
 
-# One home for what makes a posting the one a link names.
 NAMED_BY_LINK = and_(
     Posting.source == PastedLink.source,
     Posting.board == PastedLink.board,

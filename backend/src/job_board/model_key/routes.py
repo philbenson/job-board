@@ -8,18 +8,18 @@ Invariant: no database transaction or connection is held while the provider
 is asked, so a slow check never ties up the pool. The session's work up to the
 check is committed first.
 
-Nothing is written unless the check accepts the key; a refused key leaves an
-earlier one in place.
-
 Invariant: a person has one key at a time, whichever provider it is of, and
-Remove leaves them none. So Remove is refused while a key of theirs is being
-checked, which would be written after it. A page can go on showing a key that
+Remove leaves them none. So Remove is refused while this process is checking a key
+of theirs, which would be written after it. A page can go on showing a key that
 another page has replaced, so Remove can name the key it is for, by when that key
-was checked, and leaves any other in place. A saved key takes the earlier one's
-place in one statement, so there is no moment with neither, and of two saved at
-the same instant the later one stays. All of it holds for a key of a provider this
-build does not name, which another build may have saved: left there, that build
-would go on spending on a key its owner had replaced or removed.
+was checked, and leaves any other in place. Nothing is written unless the provider
+accepts the key: a refused one leaves an earlier one in place. An accepted one takes
+its place in one statement, so there is no moment with neither, and of two saved at
+the same instant the later stays.
+
+That invariant holds for a key of a provider this build does not name, which another
+build may have saved: left there, that build would go on spending on a key its owner had
+replaced or removed.
 """
 
 from datetime import datetime, timedelta
@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
-from job_board.model_key.saved_key import of_a_provider_known_here
+from job_board.model_key.saved_key import of_known_provider
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.providers.named import provider_named
@@ -67,8 +67,7 @@ ANOTHER_SAVED_SINCE = (
 )
 
 LONGEST_KEY = 512
-# Well above four, so that showing a saved key's last four characters never shows
-# most of it, whatever a provider accepts.
+# Well above the four that are shown of a saved key.
 SHORTEST_KEY = 20
 # An HTTP header carries only printable ASCII, and the key travels in one.
 KEY_CHARACTERS = frozenset(chr(code) for code in range(0x21, 0x7F))
@@ -85,14 +84,11 @@ class SavedModelKey(BaseModel):
     provider: ProviderCode
     last_four: str
     checked_at: datetime
-    # False when the key was sealed under a service key this service no longer
-    # holds, so it cannot be opened and the person must enter it again.
+    # False when the key was sealed under a service key this service no longer holds: the
+    # person must enter it again.
     usable: bool
-    # Set when a request on the key found that it cannot be used; saving a key clears it.
     failure: KeyFailure | None
     failed_at: datetime | None
-    # Why a batch of scoring last stopped on a key that still works. The next one asks
-    # again, and its first reply clears this, as saving a key does.
     scoring_stopped: ScoringStop | None
     scoring_stopped_at: datetime | None
 
@@ -124,7 +120,6 @@ def _refusals(provider: Provider) -> dict[RefusalReason, tuple[int, str]]:
             "it? If not, choose the company that did, and save the key again.",
         ),
         "not-permitted": (422, not_permitted),
-        # Answered alike for a key that may not see the model and for a model that is gone.
         "model-not-found": (
             422,
             f"{provider.name} did not find {provider.model}, the model this app runs, for that "
@@ -171,13 +166,13 @@ def well_formed(key: str) -> bool:
 def saved(row: ModelKey, settings: Settings) -> SavedModelKey:
     service_key = settings.model_key_encryption_key.get_secret_value()
     return SavedModelKey(
-        provider=cast(ProviderCode, row.provider),  # as the table and the lookup both hold it
+        provider=cast(ProviderCode, row.provider),
         last_four=row.last_four,
         checked_at=row.checked_at,
         usable=sealed_with(row.sealed_key, service_key=service_key),
-        failure=cast(KeyFailure | None, row.failure),  # the table's check holds it to these
+        failure=cast(KeyFailure | None, row.failure),
         failed_at=row.failed_at,
-        scoring_stopped=cast(ScoringStop | None, row.scoring_stopped),  # held to these too
+        scoring_stopped=cast(ScoringStop | None, row.scoring_stopped),
         scoring_stopped_at=row.scoring_stopped_at,
     )
 
@@ -195,7 +190,7 @@ async def read_model_key(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SavedModelKey:
     row = await session.scalar(
-        select(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
+        select(ModelKey).where(ModelKey.person_id == person.id, of_known_provider())
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no model key saved")
@@ -247,15 +242,14 @@ async def save_model_key(
         row = await _written(key, to_save.provider, person.id, session, settings)
         return saved(row, settings)
     finally:
-        # Not before the key is written: a key sent later could be written first, and this
-        # one, though older, would then take its place.
+        # Not before the key is written: this one, though older, could then take the place of
+        # a key sent later.
         limits.done(person.clerk_user_id)
 
 
 async def _written(
     key: str, code: ProviderCode, person_id: int, session: AsyncSession, settings: Settings
 ) -> ModelKey:
-    """Keep this key, sealed, as the person's one key, in place of any other."""
     sealed = seal(
         key,
         person_id,
@@ -285,7 +279,7 @@ async def _written(
             },
         ).returning(ModelKey)
     )
-    row = upserted.one()  # an upsert always returns its row
+    row = upserted.one()
     await session.commit()
     return row
 
@@ -319,7 +313,8 @@ async def remove_model_key(
     theirs = ModelKey.person_id == person.id
     removal = delete(ModelKey).where(theirs)
     if checked_at is not None:
-        # Compared by the database, which keeps the time whole and in no zone.
+        # Compared by the database, as moments: the zone that one is written in makes no
+        # difference.
         removal = removal.where(ModelKey.checked_at == checked_at)
     removed = await session.scalar(removal.returning(ModelKey.id))
     if (

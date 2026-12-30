@@ -1,5 +1,3 @@
-"""``GET /me``: who the backend says the signed-in person is."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
