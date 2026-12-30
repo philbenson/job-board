@@ -1,7 +1,7 @@
 import { type Ref, useId, useState } from 'react'
 import { lengthOf } from '../wording/profileText.ts'
 import { asStored } from './storedText.ts'
-import { nothingTaken } from './whyNothingHappens.ts'
+import { whyNothingHappens } from './whyNothingHappens.ts'
 
 type Props = {
   label: string
@@ -55,7 +55,7 @@ export function WritingBox({
   const boxId = useId()
   const countId = useId()
   const length = lengthOf(stored(text))
-  const problem = nothingTaken(does, length, cap)
+  const problem = whyNothingHappens(does, length, cap)
   const [pressed, setPressed] = useState(false)
   return (
     <div>

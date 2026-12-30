@@ -1,4 +1,4 @@
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import {
   CopyTheKey,
   EXAMPLE_LIMIT_USD,
@@ -20,20 +20,20 @@ const STUDIO = 'https://aistudio.google.com'
 /** From no account with Google to a key saved here. */
 export function GoogleSteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
-  const keysPage = <Outside to={keys_page.address}>{keys_page.name}</Outside>
-  const billing = <Outside to={`${STUDIO}/billing`}>Billing page</Outside>
+  const keysPage = <OutsideLink to={keys_page.address}>{keys_page.name}</OutsideLink>
+  const billing = <OutsideLink to={`${STUDIO}/billing`}>Billing page</OutsideLink>
   return (
     <>
       <WhatAKeyIs model="Google’s Gemini" />
       <p>
         The model this app uses needs billing to be on, and with it Google says it does not use what
         is sent to improve its products. Google’s{' '}
-        <Outside to={`${STUDIO}/docs/terms`}>terms</Outside> also ask that you be 18 or older.
+        <OutsideLink to={`${STUDIO}/docs/terms`}>terms</OutsideLink> also ask that you be 18 or older.
       </p>
       <ol className="steps">
         <li>
           <strong>Open Google AI Studio.</strong> Go to{' '}
-          <Outside to={`${STUDIO}/`}>Google AI Studio</Outside>, sign in with a Google account, and
+          <OutsideLink to={`${STUDIO}/`}>Google AI Studio</OutsideLink>, sign in with a Google account, and
           accept the terms. Google then makes a first project for you. If you already use Google
           Cloud it makes none: on the Projects page, choose Import projects, and pick one of yours.
         </li>
@@ -49,7 +49,7 @@ export function GoogleSteps({ offered, provider }: StepsProps) {
         </li>
         <li>
           <strong>Set a low monthly cap.</strong> Do this before the app uses your key. On the{' '}
-          <Outside to={limits_page.address}>{limits_page.name}</Outside>, under Monthly spend cap,
+          <OutsideLink to={limits_page.address}>{limits_page.name}</OutsideLink>, under Monthly spend cap,
           choose Edit spend cap. Start with an amount you would not mind losing, such as $
           {EXAMPLE_LIMIT_USD}: the costs below say how soon that can be gone. Google calls the cap
           experimental, and it can be about ten minutes behind, so the bill can go past it.

@@ -1,4 +1,4 @@
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import {
   CopyTheKey,
   EXAMPLE_LIMIT_USD,
@@ -28,13 +28,13 @@ export function AnthropicSteps({ offered, provider }: StepsProps) {
         A paid Claude subscription does not pay for a key by itself, since Anthropic bills keys
         separately. The Max, Ultra and Team plans do include some monthly credit for keys, which
         you have to claim: see{' '}
-        <Outside to={PLAN_CREDITS}>how to claim a plan’s credit</Outside>. The Free, Pro and
+        <OutsideLink to={PLAN_CREDITS}>how to claim a plan’s credit</OutsideLink>. The Free, Pro and
         Enterprise plans include none.
       </p>
       <ol className="steps">
         <li>
           <strong>Make an account with Anthropic.</strong> Open the{' '}
-          <Outside to={`${CONSOLE}/`}>Claude Console</Outside>, sign up with your email address,
+          <OutsideLink to={`${CONSOLE}/`}>Claude Console</OutsideLink>, sign up with your email address,
           and follow the link sent to it. A form then asks for the name and kind of your
           organization, your country, and what you will use the account for. If it is only for you,
           look for the answers that fit one person.
@@ -42,7 +42,7 @@ export function AnthropicSteps({ offered, provider }: StepsProps) {
         <li>
           <strong>Buy a little credit.</strong> If you claimed a plan’s credit, you can skip this
           until it runs out. On the{' '}
-          <Outside to={`${CONSOLE}/spending/billing`}>Billing page</Outside>, choose Buy credits.
+          <OutsideLink to={`${CONSOLE}/spending/billing`}>Billing page</OutsideLink>, choose Buy credits.
           The least you can buy is $5. It cannot be refunded, and what is left of it expires after a
           year. When it runs out, requests stop until you add more. If automatic reload is on,
           Anthropic buys more for you when the credit you bought runs low, even while a plan’s
@@ -50,7 +50,7 @@ export function AnthropicSteps({ offered, provider }: StepsProps) {
         </li>
         <li>
           <strong>Set a low monthly limit.</strong> Do this before the app uses your key. On the{' '}
-          <Outside to={limits_page.address}>{limits_page.name}</Outside>, find Monthly spend limit,
+          <OutsideLink to={limits_page.address}>{limits_page.name}</OutsideLink>, find Monthly spend limit,
           the one for your whole organization, and choose Set limit or Adjust limit. Start with an
           amount you would not mind losing, such as ${EXAMPLE_LIMIT_USD}: the costs below say how
           soon that can be gone. The limit stops requests, rather than only warning you: once a
@@ -59,7 +59,7 @@ export function AnthropicSteps({ offered, provider }: StepsProps) {
         </li>
         <li>
           <strong>Make the key.</strong> On the{' '}
-          <Outside to={keys_page.address}>{keys_page.name}</Outside>, choose Create key. If you are
+          <OutsideLink to={keys_page.address}>{keys_page.name}</OutsideLink>, choose Create key. If you are
           first offered other ways to connect, choose Somewhere else. Then fill in:
           <ul>
             <li>a name you will know it by, such as “Job board”;</li>

@@ -11,7 +11,7 @@ import {
 import { failed, whyNot } from '../../api/request.ts'
 import { isLost, lookedUp } from '../forms/unsureSave.ts'
 import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { type Said, useSaid } from '../forms/useStatusLine.ts'
+import { type Said, useStatusLine } from '../forms/useStatusLine.ts'
 import { noticeAnd } from './noticeText.ts'
 import { refusalSentence, type Named } from './profileRefusals.ts'
 
@@ -109,7 +109,7 @@ export function useProfilePart<Route extends SectionRoute>(
 ): ProfilePart<Route> {
   const { getToken } = useAuth()
   const [answered, setAnswered] = useState(stored !== null)
-  const [notice, say] = useSaid()
+  const [notice, say] = useStatusLine()
   const [save, setSave] = useState<SaveShown>({ kind: 'idle' })
   // Whether the section was changed elsewhere under unsaved edits, so that a
   // save of them would replace what the person has not seen.

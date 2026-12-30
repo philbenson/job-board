@@ -14,7 +14,7 @@ type Props = {
  * it. An error in the handler of a press or in the answer to a request does not
  * come here, and takes nothing away. React writes what it caught to the console.
  */
-export class Boundary extends Component<Props, { stopped: boolean }> {
+export class ErrorBoundary extends Component<Props, { stopped: boolean }> {
   override state = { stopped: false }
 
   static getDerivedStateFromError(): { stopped: boolean } {
@@ -32,7 +32,7 @@ export class Boundary extends Component<Props, { stopped: boolean }> {
  * a link to it still leads there. A panel that has no heading gives no part.
  */
 export function PanelBoundary({ part, children }: { part?: Part; children: ReactNode }) {
-  return <Boundary fallback={<Stopped part={part} />}>{children}</Boundary>
+  return <ErrorBoundary fallback={<Stopped part={part} />}>{children}</ErrorBoundary>
 }
 
 function Stopped({ part }: { part: Part | undefined }) {

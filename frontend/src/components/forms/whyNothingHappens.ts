@@ -4,7 +4,7 @@
  * the service takes. The button stays in place either way, so without this a
  * press on it would be dropped without a word.
  */
-export function nothingTaken(does: 'save' | 'send', length: number, most: number): string {
+export function whyNothingHappens(does: 'save' | 'send', length: number, most: number): string {
   const nothing = `Nothing was ${does === 'save' ? 'saved' : 'sent'}: `
   if (length === 0) {
     return `${nothing}the box is empty.`

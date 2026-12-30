@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { signedIn } from '../../test/signedIn.ts'
-import { type ReadPage, usePages } from './useListPages.ts'
+import { type ReadPage, useListPages } from './useListPages.ts'
 
 vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: signedIn }),
@@ -36,7 +36,7 @@ async function open(changes: (list: number[], request: number) => number[], page
         : { items: list.slice(offset, offset + 2), total: list.length },
     )
   }
-  const { result } = renderHook(() => usePages(readPage, keyOf, 0, REFS, null))
+  const { result } = renderHook(() => useListPages(readPage, keyOf, 0, REFS, null))
   await waitFor(() => {
     expect(result.current.isRead).toBe(false)
   })

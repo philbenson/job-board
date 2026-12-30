@@ -14,7 +14,7 @@ import { focusHere } from '../panel/focusHere.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { showKeepingFocus } from '../panel/showKeepingFocus.ts'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 
 // How every PDF file starts, which the backend checks too.
@@ -281,7 +281,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
           <p>
             {loading.resume === null
               ? 'No resume yet'
-              : `${sizeOf(loading.resume.sizeBytes)}, uploaded ${timeOf(loading.resume.uploadedAt)}`}
+              : `${sizeOf(loading.resume.sizeBytes)}, uploaded ${timeText(loading.resume.uploadedAt)}`}
           </p>
           <p id={keptId}>The service keeps the text of your resume, not the file.</p>
           <label htmlFor={chooserId}>Choose a PDF</label>{' '}

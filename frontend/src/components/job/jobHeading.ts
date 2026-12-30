@@ -4,6 +4,6 @@
  * job from elsewhere. It is a heading and not a button, since Enter pressed again,
  * or held down, presses whatever has focus by then.
  */
-export function titleIn(item: Element | null | undefined): HTMLElement | null {
+export function jobHeading(item: Element | null | undefined): HTMLElement | null {
   return item?.querySelector<HTMLElement>('h3, h4') ?? null
 }

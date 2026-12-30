@@ -19,7 +19,7 @@ import {
 } from '../../test/providerAnswers.ts'
 import { never, type Reply } from '../../test/requests.ts'
 import { Account } from '../account/Account.tsx'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 
 // Clerk replaced by a stand-in, as in App.test.tsx, so no test reaches Clerk.
@@ -331,7 +331,7 @@ describe('ModelKeyPanel', () => {
 
       const line = await screen.findByText(/^Scoring last stopped on/)
       expect(line).toHaveTextContent(
-        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: this key’s account has reached a spending limit, one you set or the one of its usage tier. Scoring goes on by itself once the limit lifts, or once you raise yours on Anthropic’s ${ANTHROPIC.limits_page.name}.`,
+        `Scoring last stopped on ${timeText(new Date(STOPPED_AT))}: this key’s account has reached a spending limit, one you set or the one of its usage tier. Scoring goes on by itself once the limit lifts, or once you raise yours on Anthropic’s ${ANTHROPIC.limits_page.name}.`,
       )
       expect(within(line).getByRole('link', { name: ANTHROPIC.limits_page.name })).toHaveAttribute(
         'href',
@@ -344,7 +344,7 @@ describe('ModelKeyPanel', () => {
       showing({ provider: 'google', scoring_stopped: 'rate-limited' })
 
       expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
-        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google was limiting requests on this key. Scoring tries again by itself. If this goes on, check that the key’s project has billing set up, in step 2 of How to get a key, below: Google may refuse one that has none in the same way.`,
+        `Scoring last stopped on ${timeText(new Date(STOPPED_AT))}: Google was limiting requests on this key. Scoring tries again by itself. If this goes on, check that the key’s project has billing set up, in step 2 of How to get a key, below: Google may refuse one that has none in the same way.`,
       )
     })
 
@@ -352,7 +352,7 @@ describe('ModelKeyPanel', () => {
       showing({ provider: 'google', scoring_stopped: 'billing-or-country' })
 
       expect(await screen.findByText(/^Scoring last stopped on/)).toHaveTextContent(
-        `Scoring last stopped on ${timeOf(new Date(STOPPED_AT))}: Google refused the request. Either the key’s project has no billing set up, which step 2 of How to get a key, below, puts right, or Google does not serve the country this service asks from. If billing is set up, tell whoever runs this service. Scoring tries again by itself.`,
+        `Scoring last stopped on ${timeText(new Date(STOPPED_AT))}: Google refused the request. Either the key’s project has no billing set up, which step 2 of How to get a key, below, puts right, or Google does not serve the country this service asks from. If billing is set up, tell whoever runs this service. Scoring tries again by itself.`,
       )
     })
 

@@ -7,7 +7,7 @@ import type { Said } from './useStatusLine.ts'
  * given some, even the ones it already shows: a person who presses Add again
  * after a refusal would otherwise hear nothing, as if the button were dead.
  */
-export function SaidLine({
+export function StatusLine({
   words,
   times,
   role = 'status',

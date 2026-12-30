@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 import type { Left } from '../writings/useWritings.ts'
 import { whenVisible } from './whenVisible.ts'
 
@@ -9,7 +9,7 @@ import { whenVisible } from './whenVisible.ts'
  * take another then. `many` is what more than one are called, and `ask` how one
  * is asked for: a question is asked, a brief asked for.
  */
-export function LeftLine({
+export function LeftToday({
   left: { left, a_day, next_at },
   many,
   ask,
@@ -42,5 +42,5 @@ export function LeftLine({
   }
   return next <= now
     ? `You can ${ask} the next one now.`
-    : `You have ${asked} ${a_day} ${many} in the last 24 hours, the most you can. You can ${ask} the next from ${timeOf(new Date(next))}.`
+    : `You have ${asked} ${a_day} ${many} in the last 24 hours, the most you can. You can ${ask} the next from ${timeText(new Date(next))}.`
 }

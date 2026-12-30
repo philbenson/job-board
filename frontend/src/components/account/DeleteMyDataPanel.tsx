@@ -5,7 +5,7 @@ import type { ModelProvider } from '../../api/modelProviders.ts'
 import { deleteMyData } from '../../api/myData.ts'
 import type { NoAnswer } from '../../api/request.ts'
 import { Confirm } from '../panel/Confirm.tsx'
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 
@@ -149,7 +149,7 @@ export function DeleteMyDataPanel({
           <li>
             The key itself, at {provider.name}. It goes on working until you turn it off on{' '}
             {provider.name}’s{' '}
-            <Outside to={provider.turn_off_page.address}>{provider.turn_off_page.name}</Outside>.
+            <OutsideLink to={provider.turn_off_page.address}>{provider.turn_off_page.name}</OutsideLink>.
             What was already sent to {provider.name}, or to the provider of a key you used before
             this one, cannot be called back.
           </li>

@@ -1,5 +1,5 @@
 /** A time in the browser's own locale and time zone, to the minute. */
-export function timeOf(when: Date): string {
+export function timeText(when: Date): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',

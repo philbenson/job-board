@@ -1,4 +1,4 @@
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import {
   CopyTheKey,
   EXAMPLE_LIMIT_USD,
@@ -22,7 +22,7 @@ const PLAN_CREDITS = 'https://developers.openai.com/api/docs/guides/chatgpt-api-
 export function OpenAISteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
   const billing = (
-    <Outside to={`${PLATFORM}/settings/organization/billing/overview`}>Billing page</Outside>
+    <OutsideLink to={`${PLATFORM}/settings/organization/billing/overview`}>Billing page</OutsideLink>
   )
   return (
     <>
@@ -31,12 +31,12 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
         A ChatGPT subscription does not pay for a key by itself, since OpenAI bills keys
         separately. Only the Pro and Business plans include some monthly credit for keys, once the
         subscription is seven days old, and you have to claim it: see{' '}
-        <Outside to={PLAN_CREDITS}>how to claim a plan’s credit</Outside>.
+        <OutsideLink to={PLAN_CREDITS}>how to claim a plan’s credit</OutsideLink>.
       </p>
       <ol className="steps">
         <li>
           <strong>Make an account with OpenAI.</strong> Open the{' '}
-          <Outside to={`${PLATFORM}/`}>OpenAI Platform</Outside> and sign up. Before your first key
+          <OutsideLink to={`${PLATFORM}/`}>OpenAI Platform</OutsideLink> and sign up. Before your first key
           OpenAI checks a mobile phone number of yours, so have the phone by you.
         </li>
         <li>
@@ -49,7 +49,7 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
         </li>
         <li>
           <strong>Set a low monthly limit, and have it enforced.</strong> Do this before the app
-          uses your key. On the <Outside to={limits_page.address}>{limits_page.name}</Outside>, under
+          uses your key. On the <OutsideLink to={limits_page.address}>{limits_page.name}</OutsideLink>, under
           Spend, choose Edit spend limit. As the Monthly spend limit, start with an amount you would
           not mind losing, such as ${EXAMPLE_LIMIT_USD}: the costs below say how soon that can be
           gone. Turn on Enforce a hard limit too, and then choose Save: that is what makes OpenAI
@@ -59,7 +59,7 @@ export function OpenAISteps({ offered, provider }: StepsProps) {
         </li>
         <li>
           <strong>Make the key.</strong> On the{' '}
-          <Outside to={keys_page.address}>{keys_page.name}</Outside>, choose Create new secret key.
+          <OutsideLink to={keys_page.address}>{keys_page.name}</OutsideLink>, choose Create new secret key.
           Give it a name you will know it by, such as “Job board”, and leave its Permissions at All:
           a key marked Read only cannot ask a model.
         </li>

@@ -1,7 +1,7 @@
 import type { SavedModelKeyBody } from '../../api/modelKey.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
-import { Outside } from '../panel/OutsideLink.tsx'
-import { timeOf } from '../wording/timeText.ts'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { timeText } from '../wording/timeText.ts'
 
 /**
  * Why scoring last stopped on a key that still works, and what its owner can do
@@ -23,14 +23,14 @@ export function ScoringStopped({
   if (stop === null || at === null || failure !== null || !usable) {
     return null
   }
-  const when = `Scoring last stopped on ${timeOf(new Date(at))}:`
+  const when = `Scoring last stopped on ${timeText(new Date(at))}:`
   switch (stop) {
     case 'spend-limit':
       return (
         <p>
           {when} this key’s account has reached a spending limit, one you set or the one of its
           usage tier. Scoring goes on by itself once the limit lifts, or once you raise yours on{' '}
-          {owner.name}’s <Outside to={owner.limits_page.address}>{owner.limits_page.name}</Outside>.
+          {owner.name}’s <OutsideLink to={owner.limits_page.address}>{owner.limits_page.name}</OutsideLink>.
         </p>
       )
     case 'rate-limited':

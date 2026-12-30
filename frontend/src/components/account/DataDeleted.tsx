@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { focusHere } from '../panel/focusHere.ts'
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 
 /**
  * Stands where the signed-in page was once the person's data is deleted, with
@@ -40,7 +40,7 @@ export function DataDeleted({
       ) : (
         <p>
           Turn your {provider.name} key off on {provider.name}’s{' '}
-          <Outside to={provider.turn_off_page.address}>{provider.turn_off_page.name}</Outside> too:
+          <OutsideLink to={provider.turn_off_page.address}>{provider.turn_off_page.name}</OutsideLink> too:
           it goes on working until you do.
         </p>
       )}

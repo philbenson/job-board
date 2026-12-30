@@ -18,7 +18,7 @@ import { WritingBox } from '../forms/WritingBox.tsx'
 import { LeadLink } from '../job/LeadParts.tsx'
 import { SourceCredit } from '../job/SourceCredit.tsx'
 import { spokenPosting } from '../job/spokenPosting.ts'
-import { LeftLine } from '../panel/LeftToday.tsx'
+import { LeftToday } from '../panel/LeftToday.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { LOST_TOUCH, usePoll } from '../panel/usePoll.ts'
@@ -332,7 +332,7 @@ export function QuestionPanel({
       )}
       {questions !== null && (
         <p>
-          <LeftLine left={questions} many="questions" ask="ask" />
+          <LeftToday left={questions} many="questions" ask="ask" />
         </p>
       )}
       {last !== null && <LastAsked last={last} />}

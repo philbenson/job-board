@@ -84,7 +84,7 @@ export type PageRefs = {
  * of the one before, and told what the person was waiting on and whether "Show
  * more" held focus.
  */
-export function usePages<Item, Query>(
+export function useListPages<Item, Query>(
   readPage: ReadPage<Item, Query>,
   keyOf: (item: Item) => number,
   changes: number,
@@ -282,7 +282,7 @@ export function usePages<Item, Query>(
 /**
  * `start`, or nothing, with the next `pages` pages after it, or with as many as
  * there are, and with those after them up to the last that holds an item of
- * `kept`, looked for as far as `usePages` says. An item a page repeats is held
+ * `kept`, looked for as far as `useListPages` says. An item a page repeats is held
  * once. `moved` is whether a page showed that the list had changed since the one
  * before it, `missed` whether an item of `kept` was on none, and `pages` how many the
  * list was made of.

@@ -11,9 +11,9 @@ import {
 import { MAX_RESUME_PAGES, MAX_RESUME_TEXT_LENGTH } from '../../api/serviceLimits.ts'
 import { resumeAsStored } from '../forms/storedText.ts'
 import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { nothingTaken } from '../forms/whyNothingHappens.ts'
+import { whyNothingHappens } from '../forms/whyNothingHappens.ts'
 import { lengthOf } from '../wording/profileText.ts'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 
 const LOADING = 'Loading your resume’s text…'
 const SAVING = 'Saving your resume’s text…'
@@ -145,7 +145,7 @@ export function ResumeTextCheck({
     if (kept === null || held) {
       return
     }
-    const problem = nothingTaken('save', length, MAX_RESUME_TEXT_LENGTH)
+    const problem = whyNothingHappens('save', length, MAX_RESUME_TEXT_LENGTH)
     setNotTaken(problem)
     if (problem !== '') {
       return
@@ -207,7 +207,7 @@ export function ResumeTextCheck({
         Resume text
       </h3>
       <p role="status">{statusLine}</p>
-      {kept?.checkedAt != null && <p>{`You checked this text on ${timeOf(kept.checkedAt)}.`}</p>}
+      {kept?.checkedAt != null && <p>{`You checked this text on ${timeText(kept.checkedAt)}.`}</p>}
       {kept !== null && (
         <>
           <label htmlFor={boxId}>Your resume’s text</label>

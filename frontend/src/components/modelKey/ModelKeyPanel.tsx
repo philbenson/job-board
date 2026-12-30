@@ -24,7 +24,7 @@ import {
 import { ignoreHeldEnter } from '../forms/ignoreHeldEnter.ts'
 import { inAMinute } from '../panel/askInView.ts'
 import { focusHere } from '../panel/focusHere.ts'
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
@@ -478,7 +478,7 @@ export function ModelKeyPanel({
             <p ref={replacesNote} id={replacesId}>
               The key you save here replaces the one saved now. If you stop using that one, turn it
               off on {owner.name}’s{' '}
-              <Outside to={owner.turn_off_page.address}>{owner.turn_off_page.name}</Outside>: it
+              <OutsideLink to={owner.turn_off_page.address}>{owner.turn_off_page.name}</OutsideLink>: it
               goes on working until you do.
             </p>
           )}

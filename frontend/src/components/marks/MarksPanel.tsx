@@ -8,7 +8,7 @@ import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import type { OnUnsent } from '../forms/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
-import { titleIn } from '../job/jobHeading.ts'
+import { jobHeading } from '../job/jobHeading.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
@@ -24,7 +24,7 @@ import {
   type PageRefs,
   type Reading,
   shownMore,
-  usePages,
+  useListPages,
 } from '../panel/useListPages.ts'
 import { dayOfMoment } from '../wording/dayText.ts'
 import { LeadWritings } from '../writings/LeadWritings.tsx'
@@ -167,7 +167,7 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } = usePages(
+  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } = useListPages(
     readPage,
     postingId,
     changes,
@@ -249,7 +249,7 @@ export function MarksPanel({
     setStatus(mark.still_open ? UNDONE : UNDONE_UNLISTED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      const next = titleIn(beside) ?? heading.current
+      const next = jobHeading(beside) ?? heading.current
       next?.focus()
     }
     drop(mark.posting_id)

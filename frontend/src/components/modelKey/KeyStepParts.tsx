@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ModelProvider, ModelProvidersBody } from '../../api/modelProviders.ts'
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import { dayText } from '../wording/dayText.ts'
 import { costText, longestDayText } from './costText.ts'
 
@@ -81,7 +81,7 @@ export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: Rea
         </li>
       </ul>
       <p>
-        See {provider.name}’s <Outside to={prices_page.address}>{prices_page.name}</Outside>. The
+        See {provider.name}’s <OutsideLink to={prices_page.address}>{prices_page.name}</OutsideLink>. The
         model this app uses is {provider.model}.
       </p>
     </>
@@ -126,7 +126,7 @@ export function NoLongerUsed({ provider }: { provider: ModelProvider }) {
   return (
     <li>
       If you no longer use a key, turn it off on {provider.name}’s{' '}
-      <Outside to={provider.turn_off_page.address}>{provider.turn_off_page.name}</Outside>:
+      <OutsideLink to={provider.turn_off_page.address}>{provider.turn_off_page.name}</OutsideLink>:
       removing or replacing it here does not, and until then it can still spend your money.
     </li>
   )

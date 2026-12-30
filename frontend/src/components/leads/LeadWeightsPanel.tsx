@@ -11,10 +11,10 @@ import {
 import { failed, whyNot } from '../../api/request.ts'
 import { MAX_WEIGHT } from '../../api/serviceLimits.ts'
 import { WholeNumberField } from '../forms/ProfileFields.tsx'
-import { SaidLine } from '../forms/StatusLine.tsx'
+import { StatusLine } from '../forms/StatusLine.tsx'
 import { isLost, lookedUp } from '../forms/unsureSave.ts'
 import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { useSaid } from '../forms/useStatusLine.ts'
+import { useStatusLine } from '../forms/useStatusLine.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
@@ -88,7 +88,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const [mayHaveSaved, setMayHaveSaved] = useState(false)
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
-  const [problem, setProblem] = useSaid()
+  const [problem, setProblem] = useStatusLine()
   // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -270,7 +270,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
         </form>
       )}
       <p role="status">{status}</p>
-      <SaidLine role="alert" {...problem} />
+      <StatusLine role="alert" {...problem} />
       {typed === null && busy !== 'loading' && (
         <button ref={retryButton} type="button" aria-disabled={held} onClick={retry}>
           Retry <span className="visually-hidden">weights</span>

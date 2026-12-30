@@ -22,11 +22,11 @@ import {
   type PageRefs,
   type Reading,
   shownMore,
-  usePages,
+  useListPages,
 } from '../panel/useListPages.ts'
 import { grouped } from '../wording/profileText.ts'
 import { LeadWritings } from '../writings/LeadWritings.tsx'
-import { TypedAdrift } from '../writings/UnsavedResumeText.tsx'
+import { UnsavedResumeText } from '../writings/UnsavedResumeText.tsx'
 import { useLeadWritings } from '../writings/useLeadWritings.ts'
 import type { Typing } from '../writings/useResumes.ts'
 import { joined } from '../writings/useWritings.ts'
@@ -111,7 +111,7 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
  * The signed-in person's leads, best first or in the order they ask for, as the
  * backend ordered them, with a form to find some among them. They are read a
  * page at a time, on mount, and again each time the page comes back into view,
- * so a tab left open picks up the postings scored meanwhile. `usePages` says
+ * so a tab left open picks up the postings scored meanwhile. `useListPages` says
  * which answers are shown. A refresh that fails keeps the list there is, says
  * so, and offers Retry; after a search that fails, the form is what tries again.
  * Everything from a posting is shown as text.
@@ -218,7 +218,7 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
-  const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = usePages(
+  const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = useListPages(
     readPage,
     postingId,
     changes,
@@ -440,7 +440,7 @@ export function LeadsPanel({
       <p role="status">{joined(said, ...(reading === null ? [writings.said, ...keptAbove] : []))}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
       {adrift.map(([id, typed]) => (
-        <TypedAdrift
+        <UnsavedResumeText
           key={id}
           typed={typed}
           onward={heading}

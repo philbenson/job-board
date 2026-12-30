@@ -22,7 +22,7 @@ export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
 /**
  * What a lead's job is: its title, linked to its posting, its company and its
  * place. The title is a heading of `level`, under the one over its list, and
- * can be given focus, by `titleIn`.
+ * can be given focus, by `jobHeading`.
  */
 export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 'h3' | 'h4' }) {
   return (

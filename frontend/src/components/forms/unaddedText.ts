@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useState } from 'react'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
-import { type Said, useSaid } from './useStatusLine.ts'
+import { type Said, useStatusLine } from './useStatusLine.ts'
 
 /** What the editors beside one Save tell the part they stand in. */
 type Unadded = {
@@ -54,7 +54,7 @@ export function useUnaddedRefusal(): {
   refusal: Said
   refuses: (act: 'save' | 'check') => boolean
 } {
-  const [refusal, say] = useSaid()
+  const [refusal, say] = useStatusLine()
   const [unadded] = useState<Unadded>(() => ({
     boxes: new Map(),
     changed: () => {

@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { SectionRoute } from '../../api/profile.ts'
-import { SaidLine } from '../forms/StatusLine.tsx'
+import { StatusLine } from '../forms/StatusLine.tsx'
 import { UnaddedContext, useUnaddedRefusal } from '../forms/unaddedText.ts'
 import type { ProfilePart as Part } from './useProfilePart.ts'
 
@@ -40,7 +40,7 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
       <h3 id={headingId}>{heading}</h3>
       {!part.answered && <p>Not answered yet.</p>}
       <UnaddedContext value={unadded}>{children}</UnaddedContext>
-      <SaidLine {...part.notice} />
+      <StatusLine {...part.notice} />
       {/* Named for its part, after the word it shows, so a list of the
           page's buttons tells the nine apart and a spoken "Save" still
           matches. */}
@@ -48,7 +48,7 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
         Save{' '}
         <span className="visually-hidden">{heading.toLowerCase()}</span>
       </button>
-      <SaidLine words={refusal.words || part.saveLine} times={refusal.times} />
+      <StatusLine words={refusal.words || part.saveLine} times={refusal.times} />
     </section>
   )
 }

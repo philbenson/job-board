@@ -10,7 +10,7 @@ import type { Typed } from './useResumes.ts'
  * first, and then calls `onLetGo`. It goes with that, or once a list shows the job
  * again. If focus is on it as it goes, focus moves to `onward`.
  */
-export function TypedAdrift({
+export function UnsavedResumeText({
   typed: { job, text },
   onward,
   onLetGo,

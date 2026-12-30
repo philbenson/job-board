@@ -13,7 +13,7 @@ import { isKeyFailure } from '../../api/modelKey.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { FilteredOutPanel } from '../filters/FilteredOutPanel.tsx'
 import { InterviewPanel } from '../interview/InterviewPanel.tsx'
-import { titleIn } from '../job/jobHeading.ts'
+import { jobHeading } from '../job/jobHeading.ts'
 import { LeadsPanel } from '../leads/LeadsPanel.tsx'
 import { LeadWeightsPanel } from '../leads/LeadWeightsPanel.tsx'
 import { LinksPanel } from '../links/LinksPanel.tsx'
@@ -197,7 +197,7 @@ function Panels({
   // Its title where it was asked about, for the way back to that job.
   const askedFrom = useRef<HTMLElement | null>(null)
   const askAbout = useCallback((lead: Lead) => {
-    askedFrom.current = titleIn(document.activeElement?.closest('li'))
+    askedFrom.current = jobHeading(document.activeElement?.closest('li'))
     // The job is above the box by the time a screen reader reads the box.
     flushSync(() => {
       setAbout(lead)

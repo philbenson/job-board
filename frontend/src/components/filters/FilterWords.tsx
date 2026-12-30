@@ -9,12 +9,12 @@ import {
 import type { RefusedAt } from '../../api/profile.ts'
 import { failed, type NoAnswer, whyNot } from '../../api/request.ts'
 import { MAX_FILTER_WORDS } from '../../api/serviceLimits.ts'
-import { SaidLine } from '../forms/StatusLine.tsx'
+import { StatusLine } from '../forms/StatusLine.tsx'
 import { TextListEditor } from '../forms/TextListEditor.tsx'
 import { UnaddedContext, useUnaddedRefusal } from '../forms/unaddedText.ts'
 import { isLost, lookedUp } from '../forms/unsureSave.ts'
 import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { useSaid } from '../forms/useStatusLine.ts'
+import { useStatusLine } from '../forms/useStatusLine.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
 import { noticeAnd } from '../profile/noticeText.ts'
 import { MAX_TITLE_LENGTH } from '../profile/profileLimits.ts'
@@ -66,7 +66,7 @@ export function FilterWords() {
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
   // The editor's line, and the line under Check and Save.
-  const [notice, setNotice] = useSaid()
+  const [notice, setNotice] = useStatusLine()
   const [said, setSaid] = useState('')
   const [out, setOut] = useState<'check' | 'save' | null>(null)
   const [preview, setPreview] = useState<FilterPreview | null>(null)
@@ -316,7 +316,7 @@ export function FilterWords() {
               emptyText="No words yet, so no title is ruled out by one."
             />
           </UnaddedContext>
-          <SaidLine
+          <StatusLine
             words={overtaken ? noticeAnd(KEPT_YOURS, notice.words) : notice.words}
             times={notice.times}
           />
@@ -327,7 +327,7 @@ export function FilterWords() {
           <button type="button" aria-disabled={held} onClick={() => void save()}>
             Save <span className="visually-hidden">words</span>
           </button>
-          <SaidLine
+          <StatusLine
             words={
               out === 'check' ? 'Checking…' : out === 'save' ? 'Saving…' : refusal.words || said
             }

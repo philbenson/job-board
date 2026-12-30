@@ -8,7 +8,7 @@ import {
   type UsageBody,
   type UsageLine,
 } from '../../api/usage.ts'
-import { Outside } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../panel/OutsideLink.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
@@ -170,7 +170,7 @@ function UsagePages({ of: providers }: { of: PricedBy[] }) {
   return ALL.formatToParts(pages.keys()).map(({ type, value }, place) => (
     <Fragment key={place}>
       {type === 'element' ? (
-        <Outside to={pages.get(value) ?? ''}>{value}’s Usage page</Outside>
+        <OutsideLink to={pages.get(value) ?? ''}>{value}’s Usage page</OutsideLink>
       ) : (
         value
       )}

@@ -6,7 +6,7 @@ import { MAX_REASON_LENGTH } from '../../api/serviceLimits.ts'
 import { ignoreHeldEnter } from '../forms/ignoreHeldEnter.ts'
 import { type OnUnsent, useUnsent } from '../forms/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
-import { titleIn } from '../job/jobHeading.ts'
+import { jobHeading } from '../job/jobHeading.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { focusHere } from '../panel/focusHere.ts'
 
@@ -110,7 +110,7 @@ export function LeadActions({
 
   const undo = async (made: Mark): Promise<void> => {
     if ((await onUndo(made)) && focusHere(area.current)) {
-      titleIn(area.current?.closest('li'))?.focus()
+      jobHeading(area.current?.closest('li'))?.focus()
     }
   }
 

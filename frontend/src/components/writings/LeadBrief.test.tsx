@@ -16,7 +16,7 @@ import { ANTHROPIC, GOOGLE, OPENAI } from '../../test/providerAnswers.ts'
 import { never } from '../../test/requests.ts'
 import type { Stands } from '../../test/writingService.ts'
 import { dayOfMoment } from '../wording/dayText.ts'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 import { briefAsText } from './briefText.ts'
 import { LeadBrief } from './LeadBrief.tsx'
 import { useBriefs } from './useBriefs.ts'
@@ -368,7 +368,7 @@ describe('a brief about a job, below its lead', () => {
     await open()
 
     expect(job('Harbour Engineer')).toHaveTextContent(
-      `You have asked for 10 briefs in the last 24 hours, the most you can. You can ask for the next from ${timeOf(new Date(next_at))}.`,
+      `You have asked for 10 briefs in the last 24 hours, the most you can. You can ask for the next from ${timeText(new Date(next_at))}.`,
     )
 
     await later(60_000)

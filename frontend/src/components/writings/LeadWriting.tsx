@@ -5,7 +5,7 @@ import type { WritingStanding } from '../../api/writings.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { Confirm } from '../panel/Confirm.tsx'
 import { focusHere } from '../panel/focusHere.ts'
-import { LeftLine } from '../panel/LeftToday.tsx'
+import { LeftToday } from '../panel/LeftToday.tsx'
 import { isSentOnYourKey } from '../wording/providerWords.ts'
 import { copyText } from './copyText.ts'
 import {
@@ -328,7 +328,7 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
                   day. {isSentOnYourKey(writings.provider)} {words.sends}
                 </span>
               )}{' '}
-              <LeftLine left={writings.left} many={`${noun}s`} ask="ask for" />
+              <LeftToday left={writings.left} many={`${noun}s`} ask="ask for" />
             </p>
           )}
         </>

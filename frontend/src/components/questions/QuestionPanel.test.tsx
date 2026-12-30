@@ -15,7 +15,7 @@ import {
 } from '../../test/questionAnswers.ts'
 import { never } from '../../test/requests.ts'
 import { failureSentence } from '../wording/interviewFailures.ts'
-import { timeOf } from '../wording/timeText.ts'
+import { timeText } from '../wording/timeText.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
@@ -429,7 +429,7 @@ describe('the panel to ask about the leads', () => {
 
     expect(
       screen.getByText(
-        `You have asked 20 questions in the last 24 hours, the most you can. You can ask the next from ${timeOf(new Date(next_at))}.`,
+        `You have asked 20 questions in the last 24 hours, the most you can. You can ask the next from ${timeText(new Date(next_at))}.`,
       ),
     ).toBeVisible()
 

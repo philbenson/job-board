@@ -6,9 +6,9 @@ export type Said = { words: string; times: number }
 /**
  * The words of a live line that may be given the same ones twice running, and
  * what gives it them, or with an empty string clears it. `times` is what
- * `SaidLine` draws the words anew by.
+ * `StatusLine` draws the words anew by.
  */
-export function useSaid(): [Said, (words: string) => void] {
+export function useStatusLine(): [Said, (words: string) => void] {
   const [said, setSaid] = useState<Said>({ words: '', times: 0 })
   const say = useCallback((words: string) => {
     setSaid((before) => {
