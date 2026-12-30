@@ -59,6 +59,7 @@ SHARED: Order = {
         "models",
         "person_row",
         "providers",
+        "resumes",
         "settings",
         "table_codes",
         "text",

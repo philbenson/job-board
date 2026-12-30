@@ -32,6 +32,19 @@ def saved_key(provider: str, sealed: bytes, saved_at: datetime) -> SavedKey:
     return SavedKey(provider_named(provider), sealed, saved_at)
 
 
+async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
+    """The person's key, or None when they have none or its provider refused it."""
+    keys = await session.execute(
+        select(ModelKey.provider, ModelKey.sealed_key, ModelKey.checked_at).where(
+            ModelKey.person_id == person_id,
+            of_a_provider_known_here(),
+            ModelKey.failure.is_(None),
+        )
+    )
+    key = keys.first()
+    return None if key is None else saved_key(*key)
+
+
 async def still_saved(session: AsyncSession, person_id: int, key: SavedKey) -> bool:
     """Whether the key a run holds is still the person's, with no failure recorded.
 
