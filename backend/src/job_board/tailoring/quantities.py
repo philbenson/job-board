@@ -182,7 +182,8 @@ _BOUNDS = {
     "top": "top",
     "average": "(?:an )?average of|averag(?:e|es|ed|ing)",
     "every": "every|each",
-    "last": "last|past|next",
+    "last": "last|past",
+    "next": "next",
 }
 
 _DATE = re.compile(r"\d{4}m\d\d(?:d\d\d)?")  # how a month of a year, or a day of one, is kept

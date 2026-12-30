@@ -207,6 +207,10 @@
 194 Masters in History, expected 2027
 195 MS in Botany, Harbour State College, Jackson, MS, expected 2027
 196 Tutored in Physics, and cut chart drawing to 40 ms
+197 Plans to launch 3 shops in the next 2 years
+198 Launched 4 shops in the last 2 years
+199 Will present at the next conference
+200 Will launch a shop in Tidewater next year
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -443,6 +447,14 @@
 110 | number | Six backend engineers
 110 | number | Six engineers
 110 | stands | Four engineers, and five years in payments
+197 | number | Launched 3 shops in the last 2 years
+197 | number | Launched 3 shops in the past two years
+197 | number | Launched 3 shops in 2 years
+197 | stands | Plans to launch 3 shops over the next 2 years
+197 | stands | Within the next two years, plans to launch 3 shops
+198 | number | Plans to launch 4 shops in the next 2 years
+198 | stands | Launched 4 shops over the last two years
+198 | stands | Launched 4 shops in the past 2 years
 
 == Dates
 7 | stands | Mill Cove, 03/2019 to 06/2023
@@ -826,6 +838,8 @@
 117 | limit | Bachelor's degree in biology
 194 | limit | Masters in History
 196 | limit | MS in Physics
+199 | limit | Presented at the last conference
+200 | limit | Launched a shop in Tidewater last year
 6 | limit | Team leader, Quillfeather Logistics
 118 | limit | Chief executive, Larkspur Press
 119 | limit | Teacher
