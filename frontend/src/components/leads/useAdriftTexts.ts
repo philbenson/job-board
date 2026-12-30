@@ -3,8 +3,7 @@ import type { Typing } from '../writings/useResumes.ts'
 
 /**
  * What was typed over a tailored resume whose job no list shows, to stand above the
- * leads. `isRead` is whether the leads are being read: a job that has just left a list
- * may be on its way to another, so its text waits until none is.
+ * leads. `isRead` is whether the leads are being read.
  */
 export function useAdriftTexts(
   resumes: Typing,
@@ -17,9 +16,9 @@ export function useAdriftTexts(
   /** For when the person asks for anything: what came there before is said no more. */
   forget: () => void
 } {
-  // The jobs off every list for which something typed is shown above the leads, and
-  // those of them that came there since the person last asked for anything, which
-  // the status line names: whoever hears the page would not know of it.
+  // The jobs whose text is shown above the leads, and those of them that came there
+  // since the person last asked for anything, which the status line names: whoever
+  // hears the page would not know of it.
   const [knownAdrift, setKnownAdrift] = useState<number[]>([])
   const [newlyAdrift, setNewlyAdrift] = useState<number[]>([])
 

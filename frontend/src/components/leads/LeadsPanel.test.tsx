@@ -17,8 +17,6 @@ import {
 import { never } from '../../test/requests.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -96,7 +94,6 @@ const STAFF_ENGINEER = {
   changed_since_rated: false,
 } satisfies ListedLead
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -110,7 +107,7 @@ function leads(...shown: ListedLead[]): Promise<Response> {
   return answer(200, { leads: shown, total: shown.length })
 }
 
-// A reply the test sends when it chooses, after reading the page meanwhile.
+// A reply the test sends when it chooses.
 function laterAnswer(): {
   reply: Promise<Response>
   send: (response: Promise<Response>) => void

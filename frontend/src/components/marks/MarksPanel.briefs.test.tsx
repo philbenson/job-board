@@ -16,8 +16,6 @@ import {
 } from '../../test/markAnswers.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))

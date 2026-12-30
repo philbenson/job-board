@@ -6,8 +6,6 @@ import { leadWith, markWith, NEWER, updateWith } from '../../test/markAnswers.ts
 import { comeBack, marksService as service, settle } from '../../test/marksService.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))

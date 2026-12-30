@@ -23,27 +23,24 @@ const UNDOING: Record<MarkKind, string> = { applied: 'applying to', passed: 'pas
 export type MarkShown = 'as-asked' | 'otherwise' | 'unmarked'
 
 /**
- * What a person can do about a lead: say they applied, pass on it with or
- * without a reason, or take either back; or star it, so that it comes first,
- * until they press the star again. While it is not marked they can also ask
- * about it, which only `onAsk` hears of: one they applied to has the button in
- * the list of those. A lead marked or starred stays where it is, so nothing on
- * a long list moves under the person.
+ * What a person can do about a lead: say they applied, pass on it with or without a
+ * reason, or take either back; star it, so that it comes first; and, while it is not
+ * marked, ask about it: one they applied to has that button in the list of those. A
+ * lead marked or starred stays where it is, so nothing on a long list moves under the
+ * person.
  *
  * `problem` is why the last change was not made, as far as is known. It marks the
- * reason typed as wrong only when that is `unfit`: a mark with no answer, or one
- * refused for a lead that has gone, says nothing of it.
+ * reason typed as wrong only when that is `unfit`.
  *
- * `onMark` resolves to how the lead is now marked, and `onUndo` to whether it no
- * longer is, once the page shows it. A reason typed is let go only once a pass
- * was saved with it. The button that asked for either has then left the page, so
- * focus goes to the line that says how the lead is marked, or to the lead's
- * title once it no longer is, unless the person has moved on. Neither is a
- * button, so that Enter pressed again takes nothing back. The star's button
- * stays, pressed or not, and focus with it.
+ * `onMark` resolves to how the lead is now marked, and `onUndo` to whether it no longer
+ * is, once the page shows it. A reason typed is let go only once a pass was saved with
+ * it. The button that asked for either has then left the page, so focus goes to the
+ * line that says how the lead is marked, or to the lead's title once it no longer is,
+ * unless the person has moved on. Neither is a button, so that Enter pressed again
+ * takes nothing back. The star's button stays, and focus with it.
  * `onUnsent` hears of a reason typed and not sent yet.
- * While any change runs the buttons are held with aria-disabled, which keeps
- * focus where it is, and the panel that sends the changes does nothing.
+ * While any change runs the buttons are held with aria-disabled, which keeps focus
+ * where it is.
  */
 export function LeadActions({
   lead,

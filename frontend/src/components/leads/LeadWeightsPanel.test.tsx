@@ -7,8 +7,6 @@ import { asksBeforeLeaving } from '../../test/leaving.ts'
 import { never, type Reply } from '../../test/requests.ts'
 import { LeadWeightsPanel } from './LeadWeightsPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -31,7 +29,6 @@ const BY_LIST =
 const DEFAULTS: Weights = { fit: 35, newness: 25, pay: 15, place: 15 }
 const OWN: Weights = { fit: 50, newness: 0, pay: 30, place: 20 }
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: LeadWeightsBody | WeightsRefusalBody | { detail: string },

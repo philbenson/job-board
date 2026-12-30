@@ -81,42 +81,38 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
 }
 
 /**
- * The signed-in person's leads, best first or in the order they ask for, as the
- * backend ordered them, with a form to find some among them. They are read a
- * page at a time, on mount, and again each time the page comes back into view,
- * so a tab left open picks up the postings scored meanwhile. `useListPages` says
- * which answers are shown. A refresh that fails keeps the list there is, says
- * so, and offers Retry; after a search that fails, the form is what tries again.
- * Everything from a posting is shown as text.
+ * The signed-in person's leads, as the backend ordered them, with a form to find some
+ * among them. They are read a page at a time, on mount, and again each time the page
+ * comes back into view, so a tab left open picks up the postings scored meanwhile.
+ * `useListPages` says which answers are shown. A refresh that fails keeps the list
+ * there is, says so, and offers Retry; after a search that fails, the form is what
+ * tries again. Everything from a posting is shown as text.
  *
- * A lead the person marks stays in its place, with how it is marked and an
- * Undo, until the next list, which does not hold it. Invariant: no list asked
- * for before a change is shown after it, so a change starts a read that is
- * under way again. A star given or taken away is a change like any other.
+ * A lead the person marks stays in its place, with how it is marked and an Undo, until
+ * the next list, which does not hold it. No list asked for before a change is ever
+ * shown after it, so a change starts a read that is under way again. A star given or
+ * taken away is a change like any other.
  *
- * A change whose answer was lost is looked up first, by `useLeadChanges`, and
- * then shown as any other if it was made. If it was not, or that cannot be told,
- * the list on show is not read on from, since the change may still be made. A
- * mark found so that is not as asked, or not the one undone, is shown as the
- * lead's, with a sentence that says it.
+ * A change whose answer was lost is looked up first, by `useLeadChanges`, and then
+ * shown as any other if it was made. If it was not, or that cannot be told, the list on
+ * show is not read on from, since the change may still be made. A mark found so that is
+ * not as asked, or not the one undone, is shown as the lead's, with a sentence that
+ * says it.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
- * and otherwise in the panel's alert line, by the job's name: another list can
- * load before the change is answered, or after. It is said until the person
- * searches or makes another change, or a list shows the lead as they wanted it.
- * Invariant: a sentence that says to press again stands beside a button that
- * would do what was asked, never one that would undo it, nor where there is none.
- * What came of a brief or a tailored resume is said the same way, beside its
- * lead or by the job's name, by `useWritings`: its lead may have left, or it been
+ * and otherwise in the panel's alert line, by the job's name: another list can load
+ * before the change is answered, or after. It is said until the person searches or
+ * makes another change, or a list shows the lead as they wanted it. A sentence that
+ * says to press again always stands beside a button that would do what was asked, never
+ * one that would undo it, nor where there is none. What came of anything written about
+ * a lead is said the same way, by `useWritings`: its lead may have left, or it been
  * closed.
  *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. Retry stays on
- * the page while the read it asked for runs, held with aria-disabled rather
- * than disabled, which would drop keyboard focus to the page, and its handler
- * does nothing meanwhile. When a list loads, Retry leaves the page, and so
- * does each lead the list does not hold: if one of them held focus, focus goes
- * to the heading rather than to the page; otherwise it stays where it is.
+ * The status and alert lines stay on the page, so a screen reader hears each change of
+ * their words. Retry stays too while the read it asked for runs, held with
+ * aria-disabled, since disabled would drop keyboard focus to the page. When a list
+ * loads, Retry leaves the page, and so does each lead the list does not hold: if one of
+ * them held focus, focus goes to the heading.
  */
 export function LeadsPanel({
   changes = 0,
@@ -132,18 +128,20 @@ export function LeadsPanel({
    * order, and a mark undone elsewhere on the page brings one back.
    */
   changes?: number
-  /** Whose key is saved, for a brief or a tailored resume to name as asked. */
+  /** Whose key is saved, or null where none is known. */
   provider?: ModelProvider | null
   /**
    * Called after each mark or undo, and after one that the service refused or
    * that may have been made. Not for a star, which nothing else on the page shows.
    */
   onMarked?: () => void
-  /** Hears which lead the person wants to ask about. */
   onAsk?: (lead: ListedLead) => void
-  /** Called when a brief or a tailored resume asked for here ends, with why it failed, or null. */
+  /**
+   * Called when something asked for here to be written ends, with why it failed, or
+   * null.
+   */
   onWritingEnded?: (failure: FailureCode | null) => void
-  /** Called when the service would not begin one of those. */
+  /** Called when the service would not begin one. */
   onWritingRefused?: () => void
   /**
    * What the person types over a tailored resume, held above so that the list of
@@ -218,7 +216,6 @@ export function LeadsPanel({
     search(query)
   }
 
-  // Retry and Show more do nothing while a read runs.
   function askAgain(ask: () => void): void {
     if (reading === null) {
       forgetSaid()
