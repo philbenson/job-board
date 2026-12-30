@@ -67,6 +67,10 @@ async function mount(leads: ListedLead[], end = written) {
     comeBack: () => {
       kept = leads
     },
+    /** Its posting closes, so the next list does not hold it. */
+    close: (closed: ListedLead) => {
+      kept = kept.filter((lead) => lead !== closed)
+    },
     readAgain: async () => {
       changes += 1
       rerender(<LeadsPanel changes={changes} onWritingEnded={onWritingEnded} />)
@@ -128,17 +132,22 @@ describe('the tailored resumes in the list of leads', () => {
 
   describe('when a job leaves the list with words typed over its resume', () => {
     const KEPT = `What you typed over the tailored resume for ${OF_TIDE} is not saved. Its job is not among the leads and applications this page shows now, so it is kept here.`
+    const said = (job: string) => `What you typed for ${job} is kept, above the leads.`
+
+    async function typeOver(job: string) {
+      await press(`Tailor my resume for ${job}`)
+      await press(/^Change the text/)
+      fireEvent.change(screen.getByRole('textbox', { name: /tailored/ }), {
+        target: { value: 'Typed by hand' },
+      })
+    }
 
     async function leave(leads = [TIDE]) {
       const panel = await mount(leads)
       const { readAgain } = panel
       await press(`Show the tailored resume for ${OF_TIDE}`)
       await press(/^Close the tailored resume/)
-      await press(`Tailor my resume for ${OF_TIDE}`)
-      await press(/^Change the text/)
-      fireEvent.change(screen.getByRole('textbox', { name: /tailored/ }), {
-        target: { value: 'Typed by hand' },
-      })
+      await typeOver(OF_TIDE)
       expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
       await press(`I applied to ${OF_TIDE}`)
       await readAgain()
@@ -175,7 +184,7 @@ describe('the tailored resumes in the list of leads', () => {
 
     it('says in its status line, by the name of the job, that they are kept, until something else is done', async () => {
       const { readAgain } = await leave([TIDE, HARBOUR])
-      const SAID = `What you typed for ${OF_TIDE} is kept, above the leads.`
+      const SAID = said(OF_TIDE)
 
       expect(statusLine().textContent).toBe(`Saved. ${SAID}`)
       await readAgain()
@@ -183,6 +192,34 @@ describe('the tailored resumes in the list of leads', () => {
       await press(`I applied to ${OF_HARBOUR}`)
       expect(statusLine()).toHaveTextContent('Saved')
       expect(statusLine()).not.toHaveTextContent(SAID)
+      expect(screen.getByText(KEPT)).toBeVisible()
+    })
+
+    it('says no more that they are kept once a search is made', async () => {
+      await leave([TIDE, HARBOUR])
+
+      await press('Find leads')
+
+      expect(statusLine().textContent).toBe('1 lead found')
+      expect(screen.getByText(KEPT)).toBeVisible()
+    })
+
+    it('says it of each job that left since anything was done', async () => {
+      const { close, readAgain } = await leave([TIDE, HARBOUR])
+      await typeOver(OF_HARBOUR)
+      close(HARBOUR)
+      await readAgain()
+
+      expect(statusLine().textContent).toBe(`Saved. ${said(OF_TIDE)} ${said(OF_HARBOUR)}`)
+    })
+
+    it('says it of a job that left after another change, and not again of the one before', async () => {
+      const { readAgain } = await leave([TIDE, HARBOUR])
+      await typeOver(OF_HARBOUR)
+      await press(`I applied to ${OF_HARBOUR}`)
+      await readAgain()
+
+      expect(statusLine().textContent).toBe(`Saved. ${said(OF_HARBOUR)}`)
       expect(screen.getByText(KEPT)).toBeVisible()
     })
 
