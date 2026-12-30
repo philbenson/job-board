@@ -214,7 +214,7 @@ def _open_when_first_seen(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     return or_(other.closed_at.is_(None), other.closed_at >= one.first_seen_at - SLACK)
 
 
-def _twin_of_an_open_one(one: _Listed, other: _Listed) -> ColumnElement[bool]:
+def _twin_of_open(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     """Whether ``other`` is the twin of ``one``, which is open and has the same ``job_key``.
 
     That is all ``twins`` asks of an open posting: one still open was open when
@@ -231,7 +231,7 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
     """Whether two postings, open or closed, are one job on two boards."""
     return and_(
         other.job_key == one.job_key,
-        _twin_of_an_open_one(one, other),
+        _twin_of_open(one, other),
         _open_when_first_seen(other, one),
     )
 
@@ -359,7 +359,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
     answered = exists().where(Score.person_id == person_id, Score.posting_id == open_one.posting_id)
     twin_rated = exists().where(
         rating.c.job_key == open_one.job_key,
-        _twin_of_an_open_one(open_one, rating.c),
+        _twin_of_open(open_one, rating.c),
     )
     return (
         select(
@@ -419,7 +419,7 @@ def leads_of(person_id: int) -> Subquery:
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
-    twin = _twin_of_an_open_one(Posting, rated)
+    twin = _twin_of_open(Posting, rated)
     # Each open posting with every rating it can read. The first is the one it
     # does: its own, or else the twin's on the first board.
     readable = (
