@@ -30,12 +30,19 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.leads.listing import Lead, ListedLead, is_starred, lead_now, leads_found
+from job_board.leads.listing import (
+    QUICK_APPLY,
+    Lead,
+    ListedLead,
+    is_starred,
+    lead_now,
+    leads_found,
+)
 from job_board.leads.rank import TOP_PAY
 from job_board.leads.search_request import LeadFilters, LeadSearch
 from job_board.marks.reading import Mark, marks_of
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
-from job_board.models import LARGEST_BIGINT, PostingForm
+from job_board.models import LARGEST_BIGINT
 from job_board.postings.reading import is_open, read_apart, text_to_rate, whole_postings
 from job_board.profiles.profile import profile_of
 from job_board.questions.answer import NamedLead, named_lead
@@ -182,7 +189,7 @@ async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -
     if asked.starred is not None:
         also.append(is_starred(person_id).is_(asked.starred))
     if asked.quick_apply is not None:
-        also.append(PostingForm.quick_apply.is_(asked.quick_apply))
+        also.append(QUICK_APPLY.is_(asked.quick_apply))
     whole: dict[str, Any] = {}
     paid = also
     if asked.pay_at_least is not None:

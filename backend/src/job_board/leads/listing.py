@@ -161,6 +161,11 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     )
 
 
+# Whether a posting is quick to apply to, over ``postings`` joined to the forms
+# read for them. Null when the form is unknown.
+QUICK_APPLY = PostingForm.quick_apply
+
+
 def is_starred(person_id: int) -> ColumnElement[bool]:
     """Whether the person starred a posting's job, over ``postings``."""
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
@@ -209,7 +214,7 @@ def leads_statement(
         _described(rank)
         .add_columns(
             starred.label("starred"),
-            PostingForm.quick_apply.label("quick_apply"),
+            QUICK_APPLY.label("quick_apply"),
             has_brief(person_id).label("has_brief"),
             has_resume(person_id).label("has_resume"),
             _changed_since_rated().label("changed_since_rated"),

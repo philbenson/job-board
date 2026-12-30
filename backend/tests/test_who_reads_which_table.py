@@ -78,13 +78,6 @@ READERS: Readers = {
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 
-# What breaks the rule today: a module, and the tables it uses so. A line excuses that module alone,
-# and no other file of its part. A use leaves the list when the owner is asked instead, or when
-# READERS gives the reason for it. When the list is empty it goes, with what reads it.
-STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "questions.tools": ["PostingForm"],
-}
-
 
 def _is_only_a_type(table: str, tree: ast.Module) -> bool:
     """Whether the module names the table only to say what something is."""
@@ -169,21 +162,8 @@ def test_the_lists_are_true() -> None:
 
 def test_no_use_breaks_the_rule() -> None:
     found = breaches(modules(), OWNERS, READERS)
-    known = {(here, table) for here, tables in STILL_TO_GO.items() for table in tables}
-    new = sorted(found[key] for key in found.keys() - known)
     page = "The rule: Which part may use which table, in docs/architecture.md."
-    assert not new, "\n".join([*new, page])
-
-
-def test_what_is_still_to_go_is_still_there() -> None:
-    found = breaches(modules(), OWNERS, READERS)
-    gone = [
-        f"{here} no longer breaks the rule with {table}. Delete it from its line of STILL_TO_GO."
-        for here, tables in STILL_TO_GO.items()
-        for table in tables
-        if (here, table) not in found
-    ]
-    assert not gone, "\n".join(gone)
+    assert not found, "\n".join([*sorted(found.values()), page])
 
 
 # A made-up package that keeps the rule, and what breaks it in the place of one of its files.
