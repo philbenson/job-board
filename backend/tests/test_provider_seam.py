@@ -8,12 +8,9 @@ provider it was not written for.
 import ast
 import subprocess
 import sys
-from collections.abc import Iterator
-from pathlib import Path
 
-import job_board
+from module_imports import SOURCE, imports_of, names_of
 
-SOURCE = Path(job_board.__file__).parent
 SEAM = "providers/"
 CLIENTS = frozenset(
     {
@@ -51,41 +48,20 @@ for name in sys.argv[2:]:
 """
 
 
-def _imports(tree: ast.AST) -> Iterator[str]:
-    """The full name of all that is imported, wherever in the module it stands."""
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            yield from (alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            yield from (f"{node.module}.{alias.name}" for alias in node.names)
-
-
 def _packages(tree: ast.AST) -> set[str]:
-    return {name.split(".")[0] for name in _imports(tree)}
+    return {name.split(".")[0] for name in imports_of(tree)}
 
 
 def _of_the_seam(tree: ast.AST) -> set[str]:
     """The modules of ``job_board.providers`` that are reached, or the package where it is whole."""
-    names = (name.split(".")[:3] for name in _imports(tree))
+    names = (name.split(".")[:3] for name in imports_of(tree))
     return {".".join(name) for name in names if name[:2] == ["job_board", "providers"]}
-
-
-def _names(tree: ast.AST) -> Iterator[str]:
-    """Every name imported from a module, and every name and attribute read."""
-    for node in ast.walk(tree):
-        match node:
-            case ast.ImportFrom():
-                yield from (alias.name for alias in node.names)
-            case ast.Name():
-                yield node.id
-            case ast.Attribute():
-                yield node.attr
 
 
 def reaches_past_the_seam(source: str) -> list[str]:
     tree = ast.parse(source)
     packages = _packages(tree)
-    by_name = BY_NAME & (packages | set(_names(tree)))
+    by_name = BY_NAME & (packages | set(names_of(tree)))
     return sorted(CLIENTS & packages | by_name | _of_the_seam(tree) - OPEN)
 
 
