@@ -21,7 +21,7 @@ This page is for someone about to read the code. It says what each part of the j
                                                (backend/)
 ```
 
-The fetcher, the service and scoring do not call each other: they meet only in the database. The web app asks the service alone, but for sign-in.
+While they run, the fetcher, the service and scoring do not call each other: they meet only in the database. The web app asks the service alone, but for sign-in.
 
 ## The parts
 
@@ -79,35 +79,39 @@ Run by hand, `python -m job_board.scoring` goes through everyone with postings l
 
 ## Inside the backend
 
-In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. Two rules say how these parts may use each other, so that you can read one, and change it, knowing only the few that it rests on.
+In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other, so that you can read one knowing only the few that it rests on.
 
-Not all of the code keeps them yet. A test holds each rule, and lists under `STILL_TO_GO` what breaks it today. Anything new that breaks it fails the test. So does a line of the list that is no longer true, so the list only gets shorter.
+Not all of the code keeps them yet. A test holds each rule, and lists under `STILL_TO_GO` the files that break it today. Anything new that breaks it fails the test, and so does a line of the list that is no longer true. An import that you find in the code may be on that list, so it is no proof that a new one like it is allowed.
 
 ### Which part may import which
 
-- **Shared code comes first.** It is what several features need, and it knows none of them. Its parts stand in an order, and each imports only parts that stand before it.
-- **Features stand beside each other**, such as `briefs`, `interview` and `scoring`. A feature may import any shared code. It imports another feature only for a reason that the test gives, and never in a circle. Anything else that two features need is shared code.
-- **The web is in front.** A web file answers requests, so it imports FastAPI. It belongs to a feature or to shared code, and imports what that may. It also imports the web files that every route shares, such as `people.py`, which themselves import only the ground, the first group below. Only a web file imports a web file, so that what a part does can be used without a request, as the scheduled functions use `scoring`. Only `app.py` imports a file that makes a router.
-- **The starts are on top**: `app.py`, the commands, the scheduled functions, the evaluation and a few modules that are run by name. Routers aside, they may import anything, and only a start imports one.
+The code is of four kinds:
 
-Shared code has four groups. These are their parts, from the first to the last:
+- **Features** stand beside each other, such as `briefs`, `interview` and `scoring`. A feature may import any shared code that is not a web file. It imports another feature only for a reason that the test gives, and never in a circle. Anything else that two features need is shared code.
+- **Shared code** is what several features need, and it imports none of them. Its parts stand in an order, and each imports only parts that stand before it. The order has four groups:
+  1. the ground: settings, the database and its tables, and rules for text
+  2. the model providers and each person's key
+  3. what the service is about, such as which postings are one job
+  4. what asking a model takes, such as counting what was used
+- **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
+  - A web file is one that imports FastAPI, or one of the few that every route relies on, such as `people.py`.
+  - Those few import only the ground and each other. Any other belongs to a feature or to shared code, and imports what that may, and the few as well.
+  - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
+- **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
-| Group | Parts |
-| --- | --- |
-| the ground: settings, the database and its tables, and rules for text | `table_codes`, `writing_kinds`, `unseen_characters`, `plain_words`, `prompt_data`, `model_words`, `profile_rules`, `published_lengths`, `company_names`, `settings`, `logging_setup`, `process_memory`, `database`, `models` |
-| the model providers and the key | `providers`, `environment_refusal`, `model_key`, `model_errors` |
-| what the service is about | `titles`, `duplicates`, `profile_sections`, `profiles`, `resumes`, `searches` |
-| asking a model | `tool_calls`, `run_failures`, `on_request`, `model_runs`, `usage`, `writings`, `writing_state`, `listed_writings` |
+Three parts of the shared code are web files as well today. So only a web file or a start may import `database` and `model_runs`, and only `app.py` may import `profiles`.
 
-`backend/tests/test_who_imports_whom.py` holds this rule. It names every part in one of its lists, and for each shared part the ones it imports, so that a new import between two of them is added there on purpose.
+`backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
 ### Which part may use which table
 
-Each table has one owner: the part that writes it, and that answers what others ask about it. Another part asks the owner, by calling a function of its, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One statement is never made into one for each lead to keep this rule.
+Each table has one owner, which answers what others ask about it. That is the part that writes it or, for the four tables that the fetcher writes, a part that answers for it in the backend.
 
-A route names `Person` as the type of who is signed in, and that is no use of the table.
+Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-`backend/tests/test_who_reads_which_table.py` holds this rule and names each table's owner. It goes by the names a module takes from `models.py`, so it does not tell reading from writing. Nor does it see the fetcher, which is in Go and writes `Posting`, `PostingForm`, `SettingsBoard` and `FetchRun`: the owner of those answers for them in the backend.
+Naming `Person` only as the type of the signed-in person does not count as using the table.
+
+`backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 
 ## Where to read next
 
