@@ -6,7 +6,7 @@ have no rating of theirs, and of those judges the ones inside their search, as a
 scoring run does.
 
 A dropped posting is recorded as the last scoring run found it (see
-``job_board.scoring.selection``), so a list just saved shows there after the
+``job_board.title_filters.dropped``), so a list just saved shows there after the
 next run. The preview judges the open titles when asked, one preview at a time
 (see ``preview_turns``), and records nothing.
 
