@@ -184,6 +184,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
+| `job_search` | which titles and places a posting must have to be rated for a person |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
@@ -192,10 +193,10 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
 | `scoring` | chooses postings and has them rated from 1 to 5 |
-| `searches` | which titles and places a posting must have to be rated for a person |
 | `tailoring` | cuts and orders a person's resume for one job, and adds no fact |
 | `text` | plain text, whatever it is about: its characters, its words, a number beside its noun, the most that a text or a list of them may hold, and how it is put before a model |
 | `title_filters` | drops postings by title, in plain code, before a model is paid |
+| `titles` | reads job titles: the words, the role, the level and the languages in one, and the several titles that a person may type as one |
 | `usage` | counts what each person's key was used for, and estimates what it will cost |
 | `web` | what the routes of several features share: who is signed in, the settings and a request's session of the database, the answers that several give alike, and every refusal that the web app tells apart by its sentence |
 | `writings` | what is kept of anything a model writes about a job, such as a brief |

@@ -176,7 +176,7 @@ Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in
 
 ## Adding a title family or a place
 
-Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language or a framework added to `title_filters/languages.py` joins the software titles too. If it belongs to another trade, or is an everyday word as well, as "spring" is, name it in `_OTHER_WORDS` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+Title families, the titles that count as near one another, are in `job_search/title_families.py`. Places are in `job_search/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language or a framework added to `titles/languages.py` joins the software titles too. If it belongs to another trade, or is an everyday word as well, as "spring" is, name it in `_OTHER_WORDS` in `job_search/title_families.py`. The search and the order of the leads both read places and companies through `job_search/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
 
 ## Adding a purpose of usage
 
@@ -190,7 +190,7 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 ## Adding a kind of drop
 
-The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 231 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. How a title is read is in `titles/`. Measure a change to that, to a word list or to a language with `tests/invented_titles.txt`: 231 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
 1. `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one;
 2. `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.

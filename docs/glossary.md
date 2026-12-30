@@ -22,6 +22,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. A search reaches a posting whose title and place it accepts |
 | Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. What a person asks of the list of leads is a search too, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |
+| Level | how senior a title says the job is, with training, such as an internship, the lowest. Looking for a title finds it at the other levels too, but a title that names an internship finds only internships |
 | Filter, or title filter | what leaves a posting out for what its title says. It judges only the postings inside a person's search. The code calls it a check |
 | Drop | what a filter does to a posting. Each drop is kept with the word that caused it |
 | Scoring | the program that rates postings, which a schedule starts. A job that was scored is one that was rated |
