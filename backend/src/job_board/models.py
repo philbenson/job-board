@@ -601,7 +601,7 @@ class FilterWordsRow(Base):
     """The words a person has ruled out of a job title, in the order they listed them.
 
     One list per person, replaced whole; no row means no words. Its rules are
-    ``job_board.title_filters.own_words``'s.
+    ``job_board.title_filters.ruled_out_words``'s.
     """
 
     __tablename__ = "filter_words"

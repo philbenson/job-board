@@ -29,7 +29,7 @@ from job_board.postings.left_to_rate import left_to_rate
 from job_board.postings.reading import ChosenPosting, whole_postings
 from job_board.profiles import Profile
 from job_board.title_filters.dropped import record_drops
-from job_board.title_filters.own_words import stored_words
+from job_board.title_filters.ruled_out_words import stored_words
 from job_board.title_filters.search_and_checks import judged
 
 

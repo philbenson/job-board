@@ -30,7 +30,7 @@ from job_board.postings.reading import ChosenPosting
 from job_board.providers import anthropic
 from job_board.scoring import command as scoring_command
 from job_board.scoring.batch import score_person
-from job_board.title_filters.own_words import save_words
+from job_board.title_filters.ruled_out_words import save_words
 
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
 NEWEST = datetime(2026, 9, 1, tzinfo=UTC)

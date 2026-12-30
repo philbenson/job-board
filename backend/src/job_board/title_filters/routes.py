@@ -21,7 +21,6 @@ from job_board.models import Person
 from job_board.postings.left_to_rate import left_to_rate
 from job_board.profiles import read_profile
 from job_board.title_filters.checks import Drop, Seeker
-from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview import (
     MAX_DROPPED,
     FilteredPosting,
@@ -31,6 +30,7 @@ from job_board.title_filters.preview import (
     newest_of,
 )
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
+from job_board.title_filters.ruled_out_words import FilterWords, save_words, stored_words
 from job_board.title_filters.search_and_checks import within_search
 from job_board.web.recognized_refusals import CHECKING_BUSY, TitleCheckBusy
 from job_board.web.request_state import get_session
