@@ -15,7 +15,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.marks import updates
 from job_board.marks.updates import (
     MAX_UPDATES,
@@ -33,6 +32,7 @@ from job_board.web.recognized_refusals import (
     MarkNotThere,
     MarkOrUpdateNotThere,
 )
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 TOO_MANY = (

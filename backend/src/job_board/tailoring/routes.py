@@ -19,7 +19,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.model_runs.checked_resume import NoCheckedResume
 from job_board.model_runs.one_run import ChatModelFactory, RunServices
 from job_board.model_runs.refusals import NOT_A_LEAD, Refusals, refused_as
@@ -40,6 +39,7 @@ from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.runs import write_resume
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.text_refused import TextRefused
 from job_board.web.writes_after_deletion import DATA_DELETED

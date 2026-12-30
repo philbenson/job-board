@@ -18,7 +18,6 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
@@ -32,6 +31,7 @@ from job_board.table_codes import MarkKind
 from job_board.text.length_limits import text_up_to
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 MAX_MARKS = 100  # a page, as of the leads

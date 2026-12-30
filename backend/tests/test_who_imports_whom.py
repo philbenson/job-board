@@ -44,13 +44,13 @@ SHARED: Order = {
     # The model providers and the key.
     "providers": ["table_codes"],
     "environment_refusal": ["providers"],
-    "model_key": ["database", "models", "providers", "settings", "table_codes"],
+    "model_key": ["models", "providers", "settings", "table_codes"],
     # What the service is about.
     "titles": ["text"],
     "duplicates": ["models"],
     "profile_sections": ["text"],
-    "profiles": ["database", "models", "profile_sections"],
-    "resumes": ["database", "models", "table_codes", "text"],
+    "profiles": ["models", "profile_sections"],
+    "resumes": ["models", "table_codes", "text"],
     "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
     "model_runs": [
@@ -63,7 +63,7 @@ SHARED: Order = {
         "table_codes",
         "text",
     ],
-    "usage": ["database", "models", "person_row", "providers", "table_codes"],
+    "usage": ["models", "person_row", "providers", "table_codes"],
     "writings": ["duplicates", "models", "model_runs", "person_row", "table_codes"],
 }
 FEATURES: Parts = [
@@ -142,7 +142,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "evaluation.ratings.labeled_set": ["profiles"],
     "interview.graph": ["profiles"],
     "interview.routes": ["profiles"],
-    "interview.saver": ["database"],
     "interview.tools": ["profiles"],
     "lead_rank": ["lead_weights"],
     "leads": ["lead_weights", "profiles"],
@@ -329,8 +328,8 @@ def test_what_is_still_to_go_is_still_there() -> None:
 
 # A made-up package that keeps the rule, and what one more import in one file of it breaks.
 MADE_UP_LISTS: Lists = (
-    {"words": [], "sessions": []},
-    {"words": [], "sessions": [], "key": ["words"], "jobs": ["words"], "runs": ["jobs", "words"]},
+    {"words": []},
+    {"words": [], "key": ["words"], "jobs": ["words"], "runs": ["jobs", "words"]},
     ["briefs", "links", "marks"],
     {("marks", "briefs"): "a marked job says whether it has a brief"},
     ["people"],
@@ -347,9 +346,8 @@ KEEPS_THE_RULE = {
     "marks.command": "from job_board.marks.saving import save",
     "marks.routes": "from fastapi import APIRouter\nfrom job_board.marks import answers, saving",
     "marks.saving": "from job_board.briefs import has_brief",
-    "people": "from fastapi import Request\nfrom job_board.sessions import session",
+    "people": "from fastapi import Request\nfrom job_board.words import plain",
     "runs": "from job_board import jobs, words",
-    "sessions": "from fastapi import Request",
     "words": "",
 }
 
@@ -370,7 +368,6 @@ def test_a_package_that_keeps_the_rule() -> None:
         ("runs", "key", "Shared code imports only what its line"),  # before it, but not named
         ("jobs", "briefs", "Shared code imports only shared code"),
         ("key.routes", "briefs", "Shared code imports only shared code"),  # its routes too
-        ("sessions", "people", "Shared code imports only shared code"),  # the ground's too
         ("links", "briefs", "A feature imports another only"),
         ("briefs", "marks.saving", "A feature imports another only"),  # a tie goes one way
         ("people", "jobs", "The web files that every route shares import only"),

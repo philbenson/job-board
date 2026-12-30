@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.interview.answer_text import checked_writing
 from job_board.model_runs.one_run import ChatModelFactory, RunServices
 from job_board.model_runs.refusals import Refusals, refused_as
@@ -26,6 +25,7 @@ from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.runs import answer_question
 from job_board.text.length_limits import LONGEST_TAKEN, Published
 from job_board.web.recognized_refusals import LeadNotThere
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.text_refused import TextRefused
 from job_board.web.writes_after_deletion import DATA_DELETED

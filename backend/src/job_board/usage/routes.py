@@ -18,12 +18,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Row, Select, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.models import ModelUsage, Person
 from job_board.providers.named import PROVIDERS
 from job_board.table_codes import Purpose
 from job_board.usage.counting import TODAY
 from job_board.usage.prices import cost_in_cents
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 DAYS = 30  # about as long as the month a key's spending limit is set for

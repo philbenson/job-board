@@ -27,7 +27,6 @@ from sqlalchemy import Text, func, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.models import Person, ProfileRow
 from job_board.profile_sections import (
     STORED,
@@ -42,6 +41,7 @@ from job_board.profile_sections import (
     TargetTitles,
     TitleRange,
 )
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 __all__ = [

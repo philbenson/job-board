@@ -17,10 +17,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.models import Person, ResumeRow
 from job_board.resumes.text_of_a_resume import TextOfAResume
 from job_board.table_codes import ReadState
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.text_refused import TextRefused
 

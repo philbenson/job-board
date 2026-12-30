@@ -99,7 +99,7 @@ The code is of four kinds:
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
-Two parts of the shared code, `database` and `profiles`, are web files themselves today. So only a web file or a start may import `database`, and only `app.py` may import `profiles`.
+One part of the shared code, `profiles`, is a web file itself today, with routes of its own. So only `app.py` may import it.
 
 `backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 

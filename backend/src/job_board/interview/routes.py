@@ -28,7 +28,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.interview.answer_text import MAX_ANSWER_LENGTH, checked_answer
 from job_board.interview.answers import (
     Found,
@@ -49,7 +48,8 @@ from job_board.profiles import profile_of
 from job_board.providers.named import ANY_NAME
 from job_board.settings import Settings
 from job_board.text.length_limits import LONGEST_TAKEN, Published
-from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person, get_settings
+from job_board.web.request_state import get_session, get_settings
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.text_refused import TextRefused
 from job_board.web.writes_after_deletion import DATA_DELETED
 
