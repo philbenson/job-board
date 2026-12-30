@@ -38,7 +38,7 @@ from job_board.providers.named import PROVIDERS
 
 
 def earlier_messages() -> list[BaseMessage]:
-    """Kept by the version before: a save before any answer, a call nobody answered, a broken tag."""
+    """Kept by the version before: a save before any answer, a call with no answer, a broken tag."""
     saving = calling(("save_gaps", GAPS))
     saving.invalid_tool_calls = [invalid_tool_call(name="save_pay", args='{"floor', id="cut")]
     [call] = saving.tool_calls
