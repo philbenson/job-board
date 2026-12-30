@@ -15,8 +15,7 @@ it made has been paid for, so a database that fails as it is kept is tried again
 (``KEPT_AGAIN_AFTER``).
 
 Invariant: no log line or stored failure quotes what was asked, what the model was sent
-or a reply. A failure is logged by its code, or by its type's name when it is
-unexpected, since an error's text may quote the request.
+or a reply. An error's text may quote the request, so it is never logged.
 """
 
 import asyncio
@@ -43,16 +42,16 @@ logger = logging.getLogger(__name__)
 # The seconds before each further try at keeping what a run made, for a database that is
 # being restarted or whose every connection is taken.
 KEPT_AGAIN_AFTER = (2, 5)
-# How long all the tries may take together. The driver needs up to ten seconds more to let
-# go of a statement whose database has fallen silent, so the last try is over within 50,
+# How long all the tries may take together. The last can go on for ten seconds more, while
+# the driver lets go of a statement whose database has fallen silent. That is 50 in all,
 # inside the minute a run has past its time to write its end (``STALE_AFTER`` of each
 # kind). Later than that, the person may already have asked, and paid, again. The 20
 # seconds a shutdown waits for a run are enough only where the database refuses at once:
 # with a slower one, the shutdown ends the run and what it made is lost.
 KEPT_WITHIN_SECONDS = 40
 
-# Opens the chat model for one run on the person's key. Only the tests give one: None
-# in its place asks for the real model of the provider the key is of.
+# Only the tests give one: None in its place asks for the real model of the provider the
+# key is of.
 type ChatModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
@@ -70,8 +69,6 @@ class RunServices:
 
 @dataclass(frozen=True)
 class Taken:
-    """One thing asked for and written down, for its run to make."""
-
     id: int
     person_id: int
     key: SavedKey
@@ -86,10 +83,8 @@ def model_for(
     taken: Taken,
     real: Callable[[Provider, str], AbstractAsyncContextManager[BaseChatModel]],
 ) -> AbstractAsyncContextManager[BaseChatModel]:
-    """Opens the model on the person's own key, and closes it when what it is for is made.
-
-    The key is unsealed here and kept nowhere but in the model. ``real`` is the kind's
-    own, on ``Provider.opened``.
+    """The key is unsealed here and kept nowhere but in the model. ``real`` opens the model
+    as this kind of run asks it, by ``Provider.opened``.
     """
     provider = taken.key.provider
     key = open_sealed(
@@ -99,7 +94,6 @@ def model_for(
 
 
 async def check_still_asked(services: RunServices, kind: Kind, taken: Taken) -> None:
-    """Raises why the next request is not to be sent, where there is a reason."""
     if not await is_unfinished(services.sessionmaker, kind, taken.id):
         raise NoLongerAsked
     async with services.sessionmaker() as session:
@@ -138,8 +132,7 @@ async def _run[Made](
             limit,
             marking_a_failed_key(services.sessionmaker, taken.person_id, taken.key),
         ):
-            # In a thread, since the event loop has everybody else's requests to answer
-            # meanwhile, and before the limit, which is for what the making takes.
+            # In a thread and before the limit, as ``check_key`` does.
             await asyncio.to_thread(taken.key.provider.load_client)
             ends = asyncio.get_running_loop().time() + seconds
             limit.reschedule(ends)
@@ -154,20 +147,18 @@ async def _run[Made](
             if limit.expired()
             else run_failure(taken.key.provider, error)
         )
-    # Said only of a row that was still there to fail: a deletion can show as nothing
-    # to read, or as the model failing on its own account meanwhile.
+    # Warned of only where the row was still there to fail. A run whose person's data was
+    # deleted meanwhile can end here too, with nothing to read or with a model that failed.
     if await end(services.sessionmaker, kind, taken.id, failure=code):
         logger.warning("person %d: %s's run failed: %s", taken.person_id, kind.named, reason)
 
 
 async def _cut_off(services: RunServices, kind: Kind, taken: Taken) -> None:
-    """Writes that shutdown ended the run, unless something else had."""
     if await end(services.sessionmaker, kind, taken.id, failure="interrupted"):
         logger.warning("person %d: %s's run was cut off by shutdown", taken.person_id, kind.named)
 
 
 def _not_written(kind: Kind, taken: Taken, error: Exception) -> None:
-    """Says that the row was left unfinished, which reads as interrupted in time."""
     logger.warning(
         "person %d: could not write how %s ended: %s",
         taken.person_id,
@@ -185,7 +176,7 @@ async def carry_out[Made](
     make: Callable[[float], Awaitable[Made]],
     keep: Callable[[Made], Awaitable[object]],
 ) -> None:
-    """Makes what was asked for and writes how it ended. It raises only when cancelled.
+    """Raises only when cancelled.
 
     ``make`` is told when it must be over by, on the loop's clock, and has
     ``seconds`` until then. ``keep`` ends the row with what it made, only while the row is

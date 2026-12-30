@@ -1,14 +1,10 @@
 """The rules of every short text a person types, and of a list of them: in the
 profile, a search or a note.
 
-A text is trimmed of whitespace and invisible format characters at both ends,
-then composed to NFC, with at most thirty marks in a row on one letter, and
-every rule measures that form: an accented letter counts as one character
-however it was typed, and the text is stored as the person sees it. A list
-drops repeats that differ only in case or in how their letters are composed,
-keeping the first spelling, and its cap counts what is left. Each refusal's
-message is the rule alone, naming the kind of thing it is about, so the person
-reads it as given and the answer quotes nothing sent.
+A text is trimmed, then composed to NFC, and every rule measures that form: an accented
+letter counts as one character however it was typed. A list drops its repeats, keeping the
+first spelling, and its cap counts what is left. A refusal quotes nothing of what was
+sent, and the person reads its message as given.
 """
 
 import io
@@ -20,28 +16,24 @@ from pydantic_core import PydanticCustomError
 
 from job_board.text.unseen_characters import UNSEEN
 
-# A list may carry this many times its cap, counted before any item is checked,
-# so a huge list is refused at once. Repeats are dropped after this count, so it
-# sits well above the cap.
+# A list may carry this many times its cap, counted before any item is checked, so a huge
+# list is refused at once. Repeats are dropped later, so it is well above the cap.
 SENT_TIMES_CAP = 10
 
-# The embeddings and overrides (U+202A to U+202E) and the isolates (U+2066 to
-# U+2069), which reverse or reorder how the rest of a line shows.
+# The embeddings, overrides and isolates, which reverse or reorder how the rest of a line shows.
 DIRECTION_CONTROLS = frozenset(map(chr, [*range(0x202A, 0x202F), *range(0x2066, 0x206A)]))
 
-# The flags of England, Scotland and Wales are a black flag, then the region's code in tag
-# characters and one that ends it. Tags are format characters, and the only ones that
-# change what stands before them.
+# The flags of England, Scotland and Wales are a black flag, the region's code in tag
+# characters, and a tag that ends it. Tags are format characters, which are otherwise trimmed.
 _BLACK_FLAG = "\U0001f3f4"
 _REGION_IN_TAGS = re.compile("[\U000e0020-\U000e007e]+\U000e007f")
 
-# The most combining marks in a row that the Stream-Safe Text Format allows, in Annex 15 of
-# the Unicode Standard. That is far more than any language writes on one letter.
+# The most that the Stream-Safe Text Format allows, in Annex 15 of the Unicode Standard: far
+# more than any language writes on one letter.
 MOST_MARKS_IN_A_ROW = 30
 
 
 def sent_limit(cap: int) -> int:
-    """The most items a request may send for a list capped at ``cap``."""
     return SENT_TIMES_CAP * cap
 
 
@@ -49,7 +41,7 @@ def may_be_stored_alone(character: str) -> bool:
     """Whether a stored text of this character alone is still read.
 
     Looser than ``shows_something``, since texts were taken by this rule at first: a
-    character that joins that one alone must not make a stored profile unreadable.
+    character that ``shows_something`` alone refuses must not make a stored profile unreadable.
     """
     # Format characters (Cf: zero-width spaces, joiners) and combining marks
     # (Mn) show nothing on their own.
@@ -58,8 +50,8 @@ def may_be_stored_alone(character: str) -> bool:
 
 def shows_something(character: str) -> bool:
     """Whether a text that a person sends may be of this character alone."""
-    # Nor do the marks that enclose a letter (Me) show without one, or the characters
-    # of ``UNSEEN``, some of which Unicode calls a letter or a symbol.
+    # The marks that enclose a letter (Me) show nothing without one. Some characters of
+    # ``UNSEEN`` are letters or symbols by their category.
     return (
         may_be_stored_alone(character)
         and character not in UNSEEN
@@ -68,11 +60,8 @@ def shows_something(character: str) -> bool:
 
 
 def _trims_away(character: str) -> bool:
-    # Whitespace and the invisible format characters (Cf: zero-width spaces,
-    # joiners, byte order marks) at an end show nothing and join nothing.
-    # Direction controls stay, to be refused: dropping one would change how
-    # the rest of the text shows. Marks (Mn) stay too: a variation selector,
-    # U+FE0F, ends many emoji.
+    # Direction controls stay, to be refused: dropping one would change how the rest of the
+    # text shows. Marks (Mn) stay too: a variation selector, U+FE0F, ends many emoji.
     return character.isspace() or (
         unicodedata.category(character) == "Cf" and character not in DIRECTION_CONTROLS
     )
@@ -113,18 +102,17 @@ def composed(text: str) -> str:
 
 
 def _kind(words: str) -> str:
-    # "trade-off" names its refusals "trade_off_…", stable for a client to match on.
     return words.replace(" ", "_").replace("-", "_")
 
 
 def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callable[[str], str]:
-    """The check for one kind of text: ``noun`` names it with its article, "a skill".
+    """``noun`` names the kind of text with its article, "a skill".
 
     A ``stored`` text is held to the looser rules that texts were taken by at first: of what
     shows something, and of any number of marks in a row.
     """
     shows = may_be_stored_alone if stored else shows_something
-    kind = _kind(noun.split(" ", 1)[1])  # without its article
+    kind = _kind(noun.split(" ", 1)[1])
     named = noun[0].upper() + noun[1:]
 
     def check(text: str) -> str:
@@ -132,9 +120,7 @@ def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callabl
         # A stored text keeps every mark: without the last ones it could be left with nothing
         # that shows, and be refused.
         shown = unicodedata.normalize("NFC", shown) if stored else composed(shown)
-        # Half of a surrogate pair is no character at all: JSON can spell one,
-        # but no text encoding holds it, and the database would refuse the
-        # document.
+        # Half of a surrogate pair: JSON can spell one, but the database would refuse it.
         if any(unicodedata.category(character) == "Cs" for character in shown):
             raise PydanticCustomError(f"{kind}_invalid_text", f"{named} must be valid text")
         if not any(shows(character) for character in shown):
@@ -143,14 +129,12 @@ def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callabl
             raise PydanticCustomError(
                 f"{kind}_too_long", f"{named} can be at most {max_length} characters"
             )
-        # Category Cc is the C0 and C1 controls and DEL: tabs, newlines, nulls
-        # and the like, which break how a line of text shows.
+        # Tabs, line breaks, nulls and the like, which break how a line of text shows.
         if any(unicodedata.category(character) == "Cc" for character in shown):
             raise PydanticCustomError(
                 f"{kind}_control_character", f"{named} cannot contain control characters"
             )
-        # Other format characters stay: a zero-width joiner inside a text binds
-        # an emoji sequence.
+        # Other format characters stay: a zero-width joiner binds an emoji sequence.
         if not DIRECTION_CONTROLS.isdisjoint(shown):
             raise PydanticCustomError(
                 f"{kind}_direction_control", f"{named} cannot contain text direction controls"
@@ -162,16 +146,13 @@ def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callabl
 
 def fold(text: str) -> str:
     """The key two texts share when they differ only in case or composition."""
-    # Folding case can decompose a composed letter again, so the key is
-    # composed after folding.
+    # Composed last, since folding case can decompose a composed letter.
     return unicodedata.normalize("NFC", text.casefold())
 
 
 def distinct_and_capped[Item](
     plural: str, cap: int, key: Callable[[Item], Hashable]
 ) -> Callable[[list[Item]], list[Item]]:
-    """The check for one kind of list: repeats by ``key`` dropped, then at most ``cap`` left."""
-
     def check(items: list[Item]) -> list[Item]:
         seen: set[Hashable] = set()
         distinct: list[Item] = []

@@ -54,9 +54,7 @@ from job_board.table_codes import (
 # The largest ``bigint``, the type of every row's id and of PostgreSQL's ``OFFSET``.
 LARGEST_BIGINT = 2**63 - 1
 
-# Constraint names are derived, not left to the database, so a migration can
-# name the constraint it drops and every database gets the same names. A
-# constraint over several columns is named after all of them.
+# Derived, not left to the database, so a migration can name the constraint it drops.
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_N_label)s",
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
@@ -71,8 +69,6 @@ class Base(DeclarativeBase):
 
 
 class Person(Base):
-    """Someone who has signed in, once: Clerk's user id is unique."""
-
     __tablename__ = "people"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -83,12 +79,11 @@ class Person(Base):
 class ModelKey(Base):
     """A person's own key for a model provider, sealed so only the service can open it.
 
-    A person has one, whichever provider it is of. Only the last four characters
-    are kept in the clear, to show which key is saved. ``failure`` says why
-    the last request on the key found that it cannot be used, if it did: nothing is asked on
-    it until a key is saved again, which clears it. ``scoring_stopped`` says why a batch
-    of scoring last stopped on the key though it still works, for its owner to read. The next
-    batch asks all the same, and the first reply clears it, as saving a key does.
+    ``failure`` says why the last request on the key found that it cannot be used:
+    nothing is asked on it until a key is saved again, which clears it.
+    ``scoring_stopped`` says why a batch of scoring last stopped on the key though it
+    still works, for its owner to read. The next batch asks all the same, and the first
+    reply clears it, as saving a key does.
     """
 
     __tablename__ = "model_keys"
@@ -116,31 +111,28 @@ class ModelKey(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-# What two spellings of one job may differ by, as PostgreSQL regular expressions
-# over lower case text. Between words: spaces, no-break and zero-width ones
-# included, and punctuation, general punctuation's dashes, quotes and bullets
-# included. Left standing are the signs that tell two titles apart, such as
-# C++ and C#. Written out, not as [:punct:] or "not a letter", because those
-# depend on the database's locale, and under a plain one "not a letter" would
-# empty every title in another alphabet and make them all one job.
+# What stands between words, set aside when two spellings of one job are compared: spaces,
+# no-break and zero-width ones included, and punctuation. Left standing are the signs that
+# tell two titles apart, such as C++ and C#.
+#
+# Written out, not as [:punct:] or "not a letter", because those depend on the database's
+# locale: under a plain one "not a letter" would empty every title in another alphabet and
+# make them all one job.
 _BETWEEN_WORDS = (
     r"""[\s!"'()*,\-./:;?\[\\\]^_`{|}~\u00a0\u00ab\u00b7\u00bb\u200b\u2010-\u2027\u2060\ufeff]+"""
 )
 
 
 def _run_together(sql: str) -> str:
-    """SQL for the words of ``sql``, in lower case with nothing between them."""
     pattern = _BETWEEN_WORDS.replace("'", "''")
     return f"regexp_replace({sql}, '{pattern}', '', 'g')"
 
 
 def _company(company_name: Any, board: Any) -> ColumnElement[str]:
-    """A posting's company: the name its source gives, or else the name of its board."""
     return func.coalesce(company_name, board, type_=Text)
 
 
-# Company, title and place, each run together. No part can hold the bar that
-# joins them, so words never pass from one part to the next unseen.
+# No part can hold the bar that joins them, so words never pass from one part to the next.
 _JOB_KEY = " || '|' || ".join(
     (
         _run_together(
@@ -154,31 +146,27 @@ _JOB_KEY = " || '|' || ".join(
 
 
 class Posting(Base):
-    """One job post on one board of one source, as the posting fetcher last read it.
+    """One job post on one board of one source, as the fetcher last read it.
 
-    The fetcher writes this table: a posting is closed when a later fetch of
-    its board no longer lists it, and reopened if it comes back. Jobicy lists
-    only its newest jobs, so a posting of its closes when Jobicy says the job
-    is closed, when it expires, or when Jobicy does not know it, last said it
-    was open three days ago or more, and did not know it in an earlier finished
-    run since. ``last_seen_at`` is when the source last listed it or said it was
+    The fetcher alone writes this table, and closes and reopens a posting: its package
+    ``store`` says when. ``last_seen_at`` is when the source last listed it or said it was
     open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.postings.duplicates``. PostgreSQL works it out on every write, so it
-    cannot differ from the columns it is made of, whoever wrote them.
+    cannot differ from the columns it is made of.
     """
 
     __tablename__ = "postings"
     __table_args__ = (
         UniqueConstraint("source", "board", "external_id"),
         CheckConstraint(is_one_of("workplace", get_args(Workplace)), name="workplace"),
-        # Finds the postings of one job. A hash index, because its entries are
-        # of one size, while an ordinary one refuses a key past about 2,700
-        # bytes, and the board's whole fetch with it.
-        # Reading a person's leads compares the postings of one job with each
-        # other. Measured at 10,000 open and all rated: 0.2 seconds with 25 to
-        # a job, and 20 with 2,000 to a job over two boards.
+        # A hash index, because its entries are of one size, while an ordinary one refuses
+        # a key past about 2,700 bytes, and the board's whole fetch with it.
+        #
+        # Reading a person's leads compares the postings of one job with each other.
+        # Measured at 10,000 open and all rated: 0.2 seconds with 25 to a job, and 20 with
+        # 2,000 to a job over two boards.
         Index(None, "job_key", postgresql_using="hash"),
     )
 
@@ -192,7 +180,6 @@ class Posting(Base):
     url: Mapped[str] = mapped_column(Text)
     content_html: Mapped[str | None] = mapped_column(Text)  # the source's HTML, untrusted
     first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Null when the source does not say when a posting last changed.
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -204,15 +191,12 @@ class Posting(Base):
     source_level: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # if it says
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
-    # Not stored: worked out where it is read. ``company_name`` is null when
-    # this is only the board's name.
+    # Not stored. ``company_name`` is null when this is only the board's name.
     company: Mapped[str] = column_property(_company(company_name, board))
 
 
-# Open postings, newest published first: undated ones after every dated one,
-# then first sight and the id, so the order is total. Named by hand, because
-# the naming convention's name for three columns runs past PostgreSQL's 63
-# characters.
+# The id makes the order total. Named by hand, because the naming convention's name for
+# three columns runs past PostgreSQL's 63 characters.
 Index(
     "ix_postings_open_newest_published",
     Posting.first_published_at.desc().nulls_last(),
@@ -225,15 +209,14 @@ Index(
 class PostingForm(Base):
     """How much writing a posting's application form asks for, as the fetcher last read it.
 
-    The fetcher writes this table, for postings of a source that publishes its
-    forms. A posting with no row was never asked about. Both counts are null when
-    the form is unknown: the source showed none, or one that cannot be read. What
-    counts as a written answer is said once, in the fetcher's package ``form``.
-    The questions themselves are never kept.
+    A posting with no row was never asked about: the fetcher asks only a source that
+    publishes its forms. Both counts are null when the form is unknown: the source showed
+    none, or one that cannot be read. What counts as a written answer is said once, in the
+    fetcher's package ``form``. The questions are never kept.
 
-    ``asked_at`` is when the source was last asked, whatever came of it.
-    ``read_for`` is the posting's ``source_updated_at`` the form was last read
-    for, so a form is read again only once its posting has changed.
+    ``asked_at`` is when the source was last asked, whatever came of it. ``read_for`` is
+    the posting's ``source_updated_at`` the form was last read for: a form is read again
+    only once its posting has changed.
     """
 
     __tablename__ = "posting_forms"
@@ -253,22 +236,21 @@ class PostingForm(Base):
     read_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     written_answers: Mapped[int | None] = mapped_column(SmallInteger)
     long_answers: Mapped[int | None] = mapped_column(SmallInteger)  # of the written ones
-    # Not stored: worked out where it is read, and null when the form is unknown.
-    # One short answer, such as how the person heard of the job, can be typed on
-    # the spot. A second, or one that asks for a paragraph or a file, has to be thought out.
+    # Not stored, and null when the form is unknown. One short answer, such as how the
+    # person heard of the job, can be typed on the spot. A second, or one that asks for a
+    # paragraph or a file, has to be thought out.
     quick_apply: Mapped[bool | None] = column_property(
         and_(written_answers <= 1, long_answers == 0)
     )
 
 
 class FetchRun(Base):
-    """One attempt to fetch one board, successful or not.
+    """One attempt to fetch one board.
 
-    ``empty`` is a fetch that worked and found no posting at all, which is
-    either a company hiring nobody or a board that has moved away. A source
-    that limits how often it is asked has its attempt written as it starts, as
-    failed with ``interrupted``, and finished when it ends, so a run that is
-    killed still counts as having asked.
+    ``empty`` is a fetch that worked and found no posting: a company hiring nobody, or a
+    board that has moved away. A source that limits how often it is asked has its attempt
+    written as it starts, as failed with ``interrupted``, so a run that is killed still
+    counts as having asked.
     """
 
     __tablename__ = "fetch_runs"
@@ -288,18 +270,17 @@ class FetchRun(Base):
     failure: Mapped[str | None] = mapped_column(Text)  # a short code, never raw error text
 
 
-# The attempts at one board since a moment, which each pasted link's state asks for.
+# For the state of each pasted link, which asks for the attempts at its board.
 Index("ix_fetch_runs_source_board_started_at", FetchRun.source, FetchRun.board, FetchRun.started_at)
 
 
 class PastedLink(Base):
     """A job a person added by its address: the source, board and posting it names, no more.
 
-    Invariant: at most one live row per person and posting. Removing a link
-    marks the row and keeps it: the fetcher closes the postings of a board that
-    only removed links name, and the cap on links pasted in a day counts them.
-    Rows go with the person, and what the fetcher needs of them is then kept,
-    without the person, as ``LeftBoard``.
+    Invariant: at most one live row per person and posting. Removing a link only marks
+    its row: the fetcher closes the postings of a board that only removed links name, and
+    the cap on links pasted in a day counts them. When the person goes, ``LeftBoard``
+    keeps what the fetcher needs.
     """
 
     __tablename__ = "pasted_links"
@@ -329,19 +310,18 @@ Index(
 
 
 class LeftBoard(Base):
-    """A board that links of someone who deleted their data named, and the day the last went.
+    """A board that was named by links of a person who has deleted their data, and the day the
+    last of those went. It names no person and no job.
 
-    The fetcher reads a row as one more removed link to the board, so a board
-    only that person named is still closed once they have gone, and one that a
-    live link names stays open. It names no person and no job, so it says a
-    board was linked and never by whom.
+    The fetcher reads a row as one more removed link to the board, so the postings of a
+    board that only that person named are still closed once they have gone.
 
     ``left_at`` is the midnight, in UTC, that ends the day the last of those
     links went, never the moment: that would be one person's alone, and tie the
     boards they had linked together.
 
-    A row is never deleted. If the settings name the board later, the readings
-    from then on tell the fetcher so, as they do for a removed link.
+    A row is never deleted. If the settings name the board later, the fetcher sees that by
+    its own readings of the board since then (``fetch_runs``), as it does for a removed link.
     """
 
     __tablename__ = "left_boards"
@@ -354,10 +334,8 @@ class LeftBoard(Base):
 class SettingsBoard(Base):
     """A board the fetcher's settings name, so its jobs can reach everybody.
 
-    The jobs of any other board reach only the people with a live link to one of
-    them (``job_board.postings.duplicates``). The fetcher alone writes this table. At each
-    run it adds every board of its settings, and takes out each board that a
-    live link names and the settings do not. A board the settings have lost,
+    The jobs of any other board reach only the people with a live link to one of them.
+    The fetcher alone writes this table, at each run. A board that the settings have lost,
     which may be a mistake, keeps its row until someone links it.
     """
 
@@ -368,10 +346,8 @@ class SettingsBoard(Base):
 
 
 class ProfileRow(Base):
-    """A person's profile, one document per person, written a section at a time.
-
-    The document's shape is ``job_board.profiles.profile.Profile``; the database holds
-    it whole so a new section needs no migration.
+    """A person's profile: ``job_board.profiles.profile.Profile``, held whole so that a new
+    section needs no migration.
     """
 
     __tablename__ = "profiles"
@@ -387,21 +363,17 @@ class ProfileRow(Base):
 class ResumeRow(Base):
     """The text of a person's resume, and what is known of the file it was read from.
 
-    One per person: a new upload replaces this row in place. The file itself is
-    not kept. It is read once, as it is uploaded, and leaves its size and the
-    time of the upload here.
-
-    Beside them stand what the reading gave, the text when there is some, when
-    the person checked and saved it, and whether they have changed or typed any
-    of it. Each upload reads its own file and clears the check. A row from before
-    the text was read has no state, text or check.
+    The file is not kept. It is read once, as it is uploaded. A new upload replaces this
+    row in place and clears the check of the text. ``text_corrected`` says that the person
+    changed or typed some of it. A row from before the text was read has no state, text or
+    check.
     """
 
     __tablename__ = "resumes"
     __table_args__ = (
         CheckConstraint("size_bytes BETWEEN 1 AND 5242880", name="size_bytes"),  # at most 5 MiB
         CheckConstraint(is_one_of("text_state", get_args(ReadState.__value__)), name="text_state"),
-        # The cap on a resume's text, in characters, as the text rules count them.
+        # ``MAX_RESUME_TEXT_LENGTH`` of ``resumes/text_rules.py``: the two change together.
         CheckConstraint("char_length(text) BETWEEN 1 AND 15000", name="text_length"),
         CheckConstraint(
             "text_state NOT IN ('found', 'cut') OR text IS NOT NULL", name="text_when_found"
@@ -412,9 +384,8 @@ class ResumeRow(Base):
     person_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("people.id", ondelete="CASCADE"), primary_key=True
     )
-    # Where an earlier version kept the file. Nothing reads or writes it, and a
-    # select leaves it out, so that a later release can drop the column while
-    # this one still runs. Loading it by accident raises.
+    # Where an earlier version kept the file. Nothing reads or writes it, and a select
+    # leaves it out, so that a later release can drop the column while this one still runs.
     object_key: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)
     size_bytes: Mapped[int] = mapped_column(Integer)
     uploaded_at: Mapped[datetime] = mapped_column(
@@ -429,13 +400,12 @@ class ResumeRow(Base):
 class Score(Base):
     """One person's rating of one posting, or a note that the model's reply could not be read.
 
-    Invariant: at most one row per person and posting; the per-person lock is
-    what keeps a run from paying twice for one rating. An unreadable reply
-    holds the place too, and is not retried.
+    It is the person's lock (``job_board.scoring.batch``), and not the unique constraint, that
+    keeps a run from paying twice for one rating. An unreadable reply has a row too, and is
+    not retried.
 
-    Every rating has a score and a reason. The details after them may each be
-    null: a rating made before they were asked for has none, and one whose
-    detail could not be used keeps the rest.
+    The details after the reason may each be null: a rating made before they were asked
+    for has none, and one whose detail could not be used keeps the rest.
 
     The fetcher reads ``posting_id`` and ``outcome`` too, to ask first for the
     forms of postings somebody has a rating for (``internal/store/forms.go``).
@@ -489,21 +459,17 @@ class Score(Base):
     posted_pay_high: Mapped[int | None] = mapped_column(Integer)
     workplace: Mapped[str | None] = mapped_column(Text)
     office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week, as the posting says
-    model: Mapped[str] = mapped_column(Text)  # the model id that gave the rating
+    model: Mapped[str] = mapped_column(Text)
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class LeadMark(Base):
     """What a person did about one lead: applied for the job, or passed on it.
 
-    Invariant: at most one row for a person and posting, and a job they marked
-    is neither a lead of theirs nor rated for them again, on any board, until
-    the row goes (``job_board.postings.duplicates`` says which postings are that job).
-
-    ``lead`` is the lead as it stood when they marked it, so the record
-    stands whatever the posting or the rating says since. Deleting a posting someone marked
-    is an error: nothing does, and code that did would have to decide what becomes of their
-    record.
+    ``job_board.postings.duplicates`` says which postings a mark covers. ``lead`` is the
+    lead as it stood when they marked it, whatever the posting or the rating says since.
+    Deleting a posting someone marked is an error: code that did would have to decide what
+    becomes of their record.
     """
 
     __tablename__ = "lead_marks"
@@ -523,11 +489,8 @@ class LeadMark(Base):
 
 
 class ApplicationUpdate(Base):
-    """One thing that happened after a person applied, on the day it happened.
-
-    Invariant: an update belongs to a mark of kind ``applied`` and goes with
-    it. A pass never has one: ``job_board.marks.updates`` writes them, and
-    finds an application first. The stages are that module's own.
+    """Invariant: an update belongs to a mark of kind ``applied``. The table does not check
+    it: ``job_board.marks.updates``, which writes them, finds an application first.
     """
 
     __tablename__ = "application_updates"
@@ -551,13 +514,9 @@ class ApplicationUpdate(Base):
 class LeadStar(Base):
     """A lead a person starred, to stand above their others until they unstar it.
 
-    Invariant: at most one row for a person and posting. A star covers its
-    posting's job on every board, as a mark does (``job_board.postings.duplicates``),
-    so one job can have several rows, and unstarring it removes them all.
-
-    A mark leaves the star as it is: the job is in no list while it is marked,
-    and back among the starred once the mark is taken back. As with a mark,
-    deleting a starred posting is an error.
+    A star covers its posting's job on every board, as a mark does, so one job can have
+    several rows, and unstarring it removes them all. A mark leaves the star as it is, for
+    when the mark is taken back. As with a mark, deleting a starred posting is an error.
     """
 
     __tablename__ = "lead_stars"
@@ -572,8 +531,7 @@ class LeadStar(Base):
 class LeadWeightsRow(Base):
     """How much each part of a lead's rank counts for one person, once they have changed it.
 
-    A person with no row has the defaults, which ``job_board.leads.weights``
-    holds, so a change to those reaches everyone who never chose their own.
+    A person with no row has the defaults of ``job_board.leads.weights``.
     """
 
     __tablename__ = "lead_weights"
@@ -598,11 +556,7 @@ class LeadWeightsRow(Base):
 
 
 class FilterWordsRow(Base):
-    """The words a person has ruled out of a job title, in the order they listed them.
-
-    One list per person, replaced whole; no row means no words. Its rules are
-    ``job_board.title_filters.ruled_out_words``'s.
-    """
+    """The words a person has ruled out of a job title, in the order they listed them."""
 
     __tablename__ = "filter_words"
 
@@ -617,12 +571,12 @@ class UnratedRequest(Base):
     """A request for a person's rating of a posting that brought none but may be billed, and why.
 
     ``posting_waits`` says that the fault may be the posting's own, so that it is
-    not asked about again for a day. One whose text could not be made for a request
+    not asked about again for a day. A posting whose text could not be made for a request
     waits by such a row too. The reasons are the words of the batch's log.
 
     A request whose rating or unreadable reply is in ``scores`` has no row here, since
     both are counted, unless the connection was lost as the rating was written. One
-    refused before the model started on it has neither.
+    refused before the model started on it has no row in either table.
 
     Invariant: ``job_board.postings.unrated_requests`` alone writes here, and deletes
     what is more than a day old.
@@ -647,8 +601,7 @@ class DroppedPosting(Base):
     Invariant: after each selection the person's rows are exactly the postings
     still to be rated, inside their search, that the checks drop, so one the checks let back
     has no row and can be rated. A posting they pasted the link of has none, and neither
-    have its twins. A job on several boards can have a row for each. The kinds are
-    ``job_board.title_filters.checks``' own.
+    have its twins. A job on several boards can have a row for each.
     """
 
     __tablename__ = "dropped_postings"
@@ -670,13 +623,12 @@ class DroppedPosting(Base):
 class ModelUsage(Base):
     """What the requests on a person's own model key came to in one day, by purpose and model.
 
-    Counts alone: nothing here says which posting was rated or what was said.
-    The model is the one the code asked for, not the name a reply gives itself.
+    Counts alone: nothing here says which posting was rated or what was said. The model is
+    the one the code asked for, not the name a reply gives itself.
 
-    Invariant: each token of a request is in one of the three counts of what
-    was read, and each of its reply in ``output_tokens``, so the four add up
-    to everything the requests came to and each has a price of its own.
-    ``job_board.usage.counting`` alone writes here, and adds to what is there.
+    Invariant: each token of a request is in one of the three counts of what was read, and
+    each of its reply in ``output_tokens``, since each of the four has a price of its own.
+    ``job_board.usage.counting`` alone writes here.
     """
 
     __tablename__ = "model_usage"
@@ -706,13 +658,12 @@ class ModelUsage(Base):
 class LeadQuestion(Base):
     """One question a person asked about their own leads, and how it ended.
 
-    Invariant: the words of a question and its answer are kept only while it is
-    the person's last one. Asking the next empties both, and deletes the rows
-    more than a day old, so what is left of an earlier question is when it was
-    asked, which the day's limit counts, and how it ended.
+    Invariant: the words of a question and its answer are kept only while it is the
+    person's last one. Asking the next empties both, and deletes the rows more than a day
+    old: until then the day's limit counts them.
 
-    An unfinished row is a run still going, or one that is over and never said so, as when
-    its process died: its age says which (see ``job_board.model_runs.asking``).
+    An unfinished row is a run still going, or one that is over and never said so: its age
+    says which (``job_board.model_runs.asking``).
     """
 
     __tablename__ = "lead_questions"
@@ -730,16 +681,14 @@ class LeadQuestion(Base):
     person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     question: Mapped[str | None] = mapped_column(Text)
-    # The parts of the answer in order, each words or a lead as it stood when the
-    # question was answered, so it reads the same once the posting has closed.
+    # The parts of the answer in order, each words or a lead as it stood when the question
+    # was answered.
     answer: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
-    # The job the question was asked about, if one. A posting's row is not deleted
-    # when it closes; were one ever deleted, the question would outlive it.
     about_posting_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
+    failure: Mapped[str | None] = mapped_column(Text)
 
 
 class LeadWriting(Base):
@@ -747,13 +696,12 @@ class LeadWriting(Base):
 
     Invariant: at most one document of a kind for a person and job, the last one
     written, on whichever board it was asked for. Finishing the next empties it, and
-    one that fails leaves it. Every other row still says its kind, the posting it was
-    about, when it was asked for, which the day's limit counts, and how it ended. It
-    goes as the next of its kind is asked for, once it is a day old.
+    one that fails leaves it. Every other row holds none and is kept for the day's limit,
+    which counts it. One a day old goes when another of its kind is asked for.
 
-    An unfinished row is a run still going, or one that is over and never said so, as when
-    its process died: its age says which (see ``job_board.model_runs.asking``). As with a
-    mark, deleting a posting someone has a document about is an error.
+    An unfinished row is a run still going, or one that is over and never said so: its age
+    says which (``job_board.model_runs.asking``). As with a mark, deleting a posting
+    someone has a document about is an error.
     """
 
     __tablename__ = "lead_writings"
@@ -771,21 +719,19 @@ class LeadWriting(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
     posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"))
-    kind: Mapped[str] = mapped_column(Text)  # one of ``WRITING_KINDS``
+    kind: Mapped[str] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
-    # What was written, in the shape its kind has, once it is finished.
+    failure: Mapped[str | None] = mapped_column(Text)
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class InterviewRow(Base):
     """A person's onboarding interview: its thread in the saver's tables, and the run holding it.
 
-    Invariant: at most one per person, and one run at a time. A run holds the
-    interview by its claim, ``run_id`` and ``running_since``, both set or both
-    null, renewed around each model call; a claim gone stale may be taken over.
-    Deleting the row, or the person, deletes every step the saver kept of it.
+    Invariant: one run at a time. A run holds the interview by its claim, ``run_id`` and
+    ``running_since``, renewed around each model call; a claim gone stale may be taken
+    over. Deleting the row deletes every step the saver kept of it.
     """
 
     __tablename__ = "interviews"
@@ -801,18 +747,17 @@ class InterviewRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     run_id: Mapped[str | None] = mapped_column(Text)
     running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
+    failure: Mapped[str | None] = mapped_column(Text)
 
 
 # The checkpoint saver's tables, as its own setup would leave them after its
 # migration 9: the same columns, keys and thread_id indexes, under the saver's
 # names. The migrations make them and the service never runs that setup;
 # tests/test_checkpoint_tables.py fails when a saver upgrade changes them.
-# Each step belongs to an interview, and goes with it.
 
 
 class CheckpointMigration(Base):
-    """Which of the saver's migrations the database holds, so its setup would add none."""
+    """The saver's own migrations that these tables already hold, so its setup would add none."""
 
     __tablename__ = "checkpoint_migrations"
     __table_args__ = (PrimaryKeyConstraint("v", name="checkpoint_migrations_pkey"),)

@@ -60,7 +60,7 @@ async def _reply(
     """
     await check_still_asked(services, QUESTIONS, asked)
     provider = asked.key.provider
-    with_tools = provider.with_tools_not_to_call if last else provider.with_tools
+    with_tools = provider.with_tools_only_shown if last else provider.with_tools
     so_far = provider.history(messages, asked.key.mark)
     request = [*so_far, answer_now()] if last else so_far
     async with counted(services.sessionmaker, asked.person_id, "questions", provider):

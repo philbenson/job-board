@@ -1,8 +1,8 @@
 """What every provider's failed requests share: silences, unreadable answers and refusals.
 
-A reason is written to a table, a log and an answer, and an error's message may
-quote the request. So a reason is made here of a status and of codes that look
-like codes, and never of a message.
+Invariant: a reason is made of fixed words, a status, codes that look like codes and the
+names of errors' classes, never of an error's message, which may quote the request. It is
+written to a table, a log and an answer.
 """
 
 import logging
@@ -13,7 +13,6 @@ from json import JSONDecodeError
 
 import httpx2
 
-# Named only when it looks like one.
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
 
 log = logging.getLogger(__name__)
@@ -22,24 +21,23 @@ log = logging.getLogger(__name__)
 class UnreadableReply(Exception):
     """A request answered as a success, with what its client could not read.
 
-    Holds the class of the client's own error alone, whose message may quote the
-    reply. That reply may have been paid for, and the fault may be this service's
-    own: a client's package that does not know a new kind of reply trips on each
-    one. So it has a reason of its own, by which the operator hears of a repeat.
+    Holds the name of the class of the client's own error alone: its message may quote the reply.
+    The fault may be this service's own, as when a client's package does not know a new
+    kind of reply. So it has a reason of its own, by which the operator hears of a repeat.
     """
 
     reason = "unreadable-reply"
 
 
 class NotJson(UnreadableReply):
-    """Half a reply, or a gateway's page: no reply of the provider's, however it is read.
+    """Half a reply, or a gateway's page.
 
-    A page that says it is HTML is not among them for Anthropic and OpenAI. Their
-    clients hand it over as text, which their packages trip on with the same kinds
-    of error as on a reply they do not know, so it is an ``UnreadableReply``.
+    A page that says it is HTML is a plain ``UnreadableReply`` for Anthropic and OpenAI:
+    their clients hand it over as text, which their packages trip on as on a reply they do
+    not know.
     """
 
-    reason = "server-error"  # as that same page sent as a 502 is
+    reason = "server-error"  # the reason of the same page when it is sent as a 502
 
 
 @contextmanager
@@ -65,10 +63,8 @@ def naming_an_unreadable_reply(
 
 
 def never_connected(error: BaseException) -> bool:
-    """Whether the request ran out of time before it had a connection to go out on.
-
-    The clients report that and a slow reply as one kind of error, and LangChain
-    wraps it in its own: only the error at the bottom tells the two apart.
+    """The clients report that and a slow reply as one kind of error, and LangChain wraps
+    it in its own: only the error at the bottom tells the two apart.
     """
     cause: BaseException | None = error
     while cause is not None and not isinstance(cause, httpx2.ConnectTimeout):
@@ -80,8 +76,7 @@ def blocked(status: int) -> str:
     """The reason for a 401, a 402 or a 403 that is not the provider's own answer.
 
     Whatever stands in front of a provider's API judges the address of the server that
-    asked. So this says nothing of the key, nor, as ``refused`` may, of the one request:
-    it would meet every request of everybody's.
+    asked, so this would meet every request of everybody's.
     """
     return f"blocked-{status}"
 

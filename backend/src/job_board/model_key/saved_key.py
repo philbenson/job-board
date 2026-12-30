@@ -20,9 +20,8 @@ from job_board.providers.provider import Provider
 @dataclass(frozen=True)
 class SavedKey:
     provider: Provider = field(repr=False)
-    # Sealed, so it says nothing without the service key; kept out of the repr regardless.
     sealed: bytes = field(repr=False)
-    saved_at: datetime  # when its provider accepted it, as the row says
+    saved_at: datetime  # when its provider accepted it
 
     @property
     def mark(self) -> str:
@@ -35,11 +34,11 @@ def saved_key(provider: str, sealed: bytes, saved_at: datetime) -> SavedKey:
 
 
 async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
-    """The person's key, or None when they have none or its provider refused it."""
+    """None when they have no key of a provider known here, or a failure of it is recorded."""
     keys = await session.execute(
         select(ModelKey.provider, ModelKey.sealed_key, ModelKey.checked_at).where(
             ModelKey.person_id == person_id,
-            of_a_provider_known_here(),
+            of_known_provider(),
             ModelKey.failure.is_(None),
         )
     )
@@ -48,11 +47,11 @@ async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
 
 
 async def sealed_keys_of(session: AsyncSession, people: list[int]) -> Sequence[bytes]:
-    """The keys that these people saved, of a provider known here, still sealed, refused or not."""
+    """Those of a provider known here, refused or not."""
     sealed_keys = await session.scalars(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == any_(literal(people, ARRAY(BigInteger))),
-            of_a_provider_known_here(),
+            of_known_provider(),
         )
     )
     return sealed_keys.all()
@@ -68,7 +67,6 @@ async def still_saved(session: AsyncSession, person_id: int, key: SavedKey) -> b
 
 
 def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool], ...]:
-    """The person's row while it holds this key with no failure, for whatever asks or marks it."""
     return (
         ModelKey.person_id == person_id,
         ModelKey.provider == key.provider.code,
@@ -77,7 +75,7 @@ def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool],
     )
 
 
-def of_a_provider_known_here() -> ColumnElement[bool]:
+def of_known_provider() -> ColumnElement[bool]:
     """For every query that picks a person's key to use or to show.
 
     A deploy's migration may let in the keys of one more provider while the build

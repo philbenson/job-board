@@ -1,9 +1,6 @@
 """Reading a failed request to a model, and recording what it says of the person's key.
 
-Shared by everything that asks a model on a person's own key, and by the
-evaluation. A reason names the failure's kind and never quotes the error's
-message, which may quote the request. What each error of a provider's says is
-read by its own module, in ``job_board.providers``.
+Invariant: a reason names the failure's kind and never quotes the error's message.
 """
 
 from sqlalchemy import func, update
@@ -16,15 +13,17 @@ from job_board.table_codes import KeyFailure
 
 
 def failed_requests(provider: Provider) -> tuple[type[Exception], ...]:
-    """What a request timed by its caller can fail with, for an ``except`` before the reason."""
+    """What a request can fail with: the provider's errors, and ``TimeoutError``, which a limit of
+    the caller's own raises.
+    """
     return (*provider.errors(), TimeoutError)
 
 
 def failure_reason(provider: Provider, error: Exception) -> tuple[str, KeyFailure | None]:
     """The reason a failed request stops the work, and what it says of the key.
 
-    A ``TimeoutError`` is the caller's own limit on the whole request, which a
-    reply that keeps arriving passes without the client giving up.
+    A ``TimeoutError`` is the caller's own limit on the whole request, since the client
+    does not give up on a reply that keeps arriving.
     """
     if isinstance(error, TimeoutError):
         return "timed-out", None
@@ -37,7 +36,7 @@ async def mark_key_failure(
     key: SavedKey,
     failure: KeyFailure,
 ) -> None:
-    """Record the key's failure, unless the person has saved another key meanwhile."""
+    """Does nothing when the person has saved another key meanwhile."""
     async with sessionmaker() as session, session.begin():
         await session.execute(
             update(ModelKey)

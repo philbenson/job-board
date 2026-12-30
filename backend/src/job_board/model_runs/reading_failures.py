@@ -1,9 +1,7 @@
 """What ended a run that asks a model on a person's key, read the same way for every such run.
 
 Invariant: nothing here gives an error's own words, which may quote the request
-and with it the person's data. A failure is one of the codes the tables and the
-pages know, and the reason the log gives names no more than the kind of refusal
-or the type of an error nobody expected.
+and with it the person's data.
 """
 
 from collections.abc import AsyncIterator
@@ -26,15 +24,12 @@ from job_board.table_codes import RUN_FAILURES, RunFailure
 
 
 def _stored(reason: str) -> RunFailure:
-    """The stored code for a reason ``failure_reason`` gives, without its details.
+    """The stored code for a reason ``failure_reason`` gives.
 
-    A spending limit, one the person set or the monthly one of their usage tier,
-    is ``no-credit`` too, and the page's sentence for it names all three: each way
-    their account will pay for no more just now. Only the key differs, left
-    unmarked because a limit lifts by itself.
-
-    A reply that could not be read is ``server-error``: the page has nothing else to
-    say of it, and what the operator needs is in the log.
+    A spending limit, one the person set or the monthly one of their usage tier, is
+    ``no-credit`` too, and the page's sentence for it names all three. Only the key differs:
+    it is left unmarked, since a limit lifts by itself. A reply that could not be read is
+    ``server-error``: the page has nothing else to say of it.
     """
     if reason == "spend-limit":
         return "no-credit"

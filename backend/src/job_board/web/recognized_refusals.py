@@ -1,10 +1,8 @@
 """The refusals that the web app tells from others of their status, by the sentence.
 
-It shows something else for each: a mark that was already gone counts as taken back,
-say, where another 404 is a failure. So each sentence is a type of its own here, and
-the API's description gives it word for word. The web app's copy has the type made from
-that description, so a sentence reworded here fails the web app's type check until its
-copy follows.
+A mark that was already gone counts as taken back, say, where another 404 is a failure.
+Each sentence is a type of its own here, so the API's description gives it word for word,
+and a sentence reworded here fails the web app's type check until its copy follows.
 
 A route that raises one of the sentences declares the body that goes with it.
 """

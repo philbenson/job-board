@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from sqlalchemy import Row, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
+from job_board.model_key.saved_key import SavedKey, of_known_provider, saved_key
 from job_board.models import ModelKey, Person, ProfileRow
 from job_board.profiles.profile import Profile, stored_profile
 
@@ -63,7 +63,7 @@ def _with_a_working_key() -> Select[*_Columns]:
             ModelKey,
             and_(
                 ModelKey.person_id == Person.id,
-                of_a_provider_known_here(),
+                of_known_provider(),
                 ModelKey.failure.is_(None),
             ),
         )
