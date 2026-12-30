@@ -1114,7 +1114,7 @@
     "/marks": {
       "get": {
         "summary": "Read Marks",
-        "description": "The signed-in person's marks of one kind, newest first, from the ``offset``-th on.",
+        "description": "The signed-in person's marks of one kind, latest first, from the ``offset``-th on.",
         "operationId": "read_marks_marks_get",
         "security": [
           {
@@ -3507,6 +3507,19 @@
             "type": "string",
             "const": "applied",
             "title": "Kind"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On",
+            "description": "The day they applied, when that was before they marked it."
           }
         },
         "additionalProperties": false,
@@ -5196,6 +5209,19 @@
             "format": "date-time",
             "title": "Marked At"
           },
+          "happened_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On",
+            "description": "The day they applied or passed, if they gave one: a day, with no time and no time zone. The mark is listed by it, and otherwise by ``marked_at``."
+          },
           "still_open": {
             "type": "boolean",
             "title": "Still Open",
@@ -5229,6 +5255,7 @@
           "kind",
           "reason",
           "marked_at",
+          "happened_on",
           "still_open",
           "has_brief",
           "has_resume",
@@ -5316,7 +5343,7 @@
           "total"
         ],
         "title": "Marks",
-        "description": "A page of one kind of the person's marks, newest first, and how many there are in all."
+        "description": "A page of one kind of the person's marks, latest first, and how many there are in all."
       },
       "Me": {
         "properties": {
@@ -5483,6 +5510,19 @@
               }
             ],
             "title": "Reason"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On",
+            "description": "The day they passed on it, when that was before they marked it."
           }
         },
         "additionalProperties": false,

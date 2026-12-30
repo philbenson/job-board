@@ -1,7 +1,7 @@
 import json
 import threading
 from collections.abc import AsyncIterator, Iterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -347,6 +347,28 @@ async def test_marks_come_latest_first_with_updates_reasons_and_whether_still_op
     assert set(run.given) == {first, second, passed}
     rest = await given(run, "find_marked", kind="applied", offset=1)
     assert (rest["total"], [one["id"] for one in rest["jobs"]]) == (2, [first])
+
+
+async def test_a_mark_with_a_day_of_its_own_comes_in_its_place_and_says_that_day(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    dated, clicked = planted.posting(title="Dated"), planted.posting(title="Clicked")
+    now = datetime.now(UTC)
+    earlier = (now - timedelta(days=9)).date().isoformat()
+    async with client_for(planted.database_url) as client:
+        for posting, day in ((clicked, {}), (dated, {"happened_on": earlier})):
+            planted.score(reader, posting)
+            body = {"kind": "applied", **day}
+            response = await client.put(f"/marks/{posting}", json=body, headers=reader.headers)
+            assert response.status_code == 200
+
+    jobs = (await given(RunReading(sessions, reader.id), "find_marked", kind="applied"))["jobs"]
+
+    today = {moment.date().isoformat() for moment in (now, datetime.now(UTC))}
+    assert [job["id"] for job in jobs] == [clicked, dated]
+    assert jobs[0]["marked"] in today
+    assert jobs[1]["marked"] == earlier
 
 
 async def test_the_profile_is_read_as_its_route_answers_it(

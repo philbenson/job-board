@@ -3,6 +3,7 @@
 import asyncio
 import json
 import uuid
+from datetime import date
 from typing import Any
 
 import pytest
@@ -118,6 +119,7 @@ async def test_the_first_request_holds_the_latest_passes_that_say_why_newest_fir
     passed_on.add(ready, "Harbour Engineer", "Too much travel.", hours_ago=2)
     passed_on.add(ready, "\U000e0041" + "E" * 300, "All nights.", hours_ago=1)
     passed_on.add(ready, "Said Nothing", None)
+    passed_on.add(ready, "Told of Late", "Too far.", happened_on=date(2026, 9, 1))
     passed_on.add(someone_else, "Another's", "Not mine to read.")
     service.script(AIMessage(FIRST_QUESTION))
     await start(service, ready)

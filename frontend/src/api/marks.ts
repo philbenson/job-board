@@ -1,5 +1,5 @@
 import { isUpdate } from './applicationUpdates.ts'
-import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
+import { type Check, fieldsOf, isDate, isDay, isText, isYesOrNo, orNull } from './checks.ts'
 import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
 import { isLead, LIST_LIMIT_MS } from './leads.ts'
 import { forForm, refusalIn, type RefusedForm } from './refusals.ts'
@@ -9,7 +9,7 @@ import type { paths } from './schema.ts'
 type MarksRoute = paths['/marks']['get']
 type MarkRoute = paths['/marks/{posting_id}']['put']
 
-/** A page of one kind of the person's marks, newest first. */
+/** A page of one kind of the person's marks, latest first. */
 export type MarksBody = MarksRoute['responses'][200]['content']['application/json']
 
 /** One job the person applied for or passed on, with its lead as it stood then. */
@@ -51,6 +51,7 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   kind: isKind,
   reason: orNull(isText),
   marked_at: isDate,
+  happened_on: orNull(isDay),
   still_open: isYesOrNo,
   has_brief: isYesOrNo,
   has_resume: isYesOrNo,

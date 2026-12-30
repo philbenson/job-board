@@ -302,7 +302,7 @@ export interface paths {
         };
         /**
          * Read Marks
-         * @description The signed-in person's marks of one kind, newest first, from the ``offset``-th on.
+         * @description The signed-in person's marks of one kind, latest first, from the ``offset``-th on.
          */
         get: operations["read_marks_marks_get"];
         put?: never;
@@ -868,6 +868,11 @@ export interface components {
              * @enum {string}
              */
             kind: "applied";
+            /**
+             * Happened On
+             * @description The day they applied, when that was before they marked it.
+             */
+            happened_on?: string | null;
         };
         /**
          * AsShown
@@ -1536,6 +1541,11 @@ export interface components {
              */
             marked_at: string;
             /**
+             * Happened On
+             * @description The day they applied or passed, if they gave one: a day, with no time and no time zone. The mark is listed by it, and otherwise by ``marked_at``.
+             */
+            happened_on: string | null;
+            /**
              * Still Open
              * @description Whether the posting is still open on its board today.
              */
@@ -1582,7 +1592,7 @@ export interface components {
         };
         /**
          * Marks
-         * @description A page of one kind of the person's marks, newest first, and how many there are in all.
+         * @description A page of one kind of the person's marks, latest first, and how many there are in all.
          */
         Marks: {
             /** Marks */
@@ -1674,6 +1684,11 @@ export interface components {
             kind: "passed";
             /** Reason */
             reason?: string | null;
+            /**
+             * Happened On
+             * @description The day they passed on it, when that was before they marked it.
+             */
+            happened_on?: string | null;
         };
         /**
          * Pay

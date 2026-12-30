@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -79,6 +79,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         "kind": body["kind"],
         "reason": body.get("reason"),
         "marked_at": made.json()["marked_at"],
+        "happened_on": None,
         "still_open": True,
         "has_brief": False,
         "has_resume": False,
@@ -269,6 +270,23 @@ async def test_marking_again_answers_the_mark_there_is_and_takes_the_last_reason
     assert bare.json() == again.json()  # a pass that gives no reason takes none away
 
 
+@pytest.mark.parametrize("kind", ["applied", "passed"])
+async def test_marking_again_takes_the_last_day_given(planted: Planted, kind: str) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        first = (await mark(client, reader, posting, {"kind": kind})).json()
+        dated = await mark(client, reader, posting, {"kind": kind, "happened_on": "2026-09-03"})
+        again = await mark(client, reader, posting, {"kind": kind, "happened_on": "2026-09-01"})
+        bare = await mark(client, reader, posting, {"kind": kind})
+
+    assert dated.json() == {**first, "happened_on": "2026-09-03"}
+    assert again.json() == {**first, "happened_on": "2026-09-01"}
+    assert bare.json() == again.json()  # a mark that gives no day takes none away
+
+
 async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Planted) -> None:
     reader = planted.person()
     one = planted.posting()
@@ -397,6 +415,93 @@ async def test_marks_are_listed_newest_first_a_page_at_a_time(
     assert (postings_of(first), first["total"]) == ([postings[2], postings[1]], 3)
     assert (postings_of(second), second["total"]) == ([postings[0]], 3)
     assert (postings_of(past), past["total"]) == ([], 3)
+
+
+@pytest.mark.parametrize("kind", ["applied", "passed"])
+async def test_a_mark_is_listed_by_the_day_it_happened_where_they_gave_one(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    monkeypatch.setattr("job_board.marks.routes.MAX_MARKS", 2)
+    reader = planted.person()
+    now = datetime.now(UTC)
+    days = [None, *((now - timedelta(days=ago)).date().isoformat() for ago in (9, 2, 9))]
+    postings = [planted.posting(title=f"Engineer {number}") for number in range(4)]
+    for posting in postings:
+        planted.score(reader, posting)
+
+    async with client_for(planted.database_url) as client:
+        made = []
+        for posting, day in zip(postings, days, strict=True):
+            body = {"kind": kind} if day is None else {"kind": kind, "happened_on": day}
+            answer = await mark(client, reader, posting, body)
+            assert answer.status_code == 200
+            made.append(answer.json())
+        pages = [await marks(client, reader, kind, offset=offset) for offset in (0, 2)]
+        # An undo still names the mark by the moment of the click.
+        undone = await undo(client, reader, postings[1], made[1]["marked_at"])
+
+    assert [one["happened_on"] for one in made] == days
+    assert all(datetime.fromisoformat(one["marked_at"]) > LATER for one in made)
+    clicked, nine_days, two_days, nine_days_again = made
+    assert pages == [
+        {"marks": [clicked, two_days], "total": 4},
+        {"marks": [nine_days_again, nine_days], "total": 4},
+    ]
+    assert undone.status_code == 204
+
+
+async def test_a_job_marked_where_a_day_had_begun_comes_before_one_of_the_day_before(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    clicked, dated = planted.posting(title="Clicked"), planted.posting(title="Dated")
+    planted.score(reader, clicked)
+    planted.score(reader, dated)
+
+    async with client_for(planted.database_url) as client:
+        await mark(client, reader, clicked, APPLIED)
+        await mark(client, reader, dated, {**APPLIED, "happened_on": "2026-11-07"})
+        # In Auckland the click is of November 8, and in UTC still of the 7th.
+        with planted.engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE lead_marks SET marked_at = CASE WHEN posting_id = :clicked "
+                    "THEN timestamptz '2026-11-07 12:00Z' ELSE '2026-11-07 13:00Z' END "
+                    "WHERE person_id = :person"
+                ),
+                {"clicked": clicked, "person": reader.id},
+            )
+        listed = await marks(client, reader, "applied")
+
+    assert postings_of(listed) == [clicked, dated]
+
+
+@pytest.mark.parametrize("kind", ["applied", "passed"])
+async def test_a_day_a_mark_cannot_have_is_refused_in_words_a_person_can_act_on(
+    planted: Planted, kind: str
+) -> None:
+    reader = planted.person()
+    posting = planted.posting()
+    planted.score(reader, posting)
+    now = datetime.now(UTC)
+    # Two days on is tomorrow or later wherever the person is.
+    to_come = (now + timedelta(days=2)).date().isoformat()
+
+    async with client_for(planted.database_url) as client:
+        said = {}
+        for day in ("0026-09-08", to_come):
+            refused = await mark(client, reader, posting, {"kind": kind, "happened_on": day})
+            assert refused.status_code == 422
+            said[day] = [problem["msg"] for problem in refused.json()["detail"]]
+        assert await leads(client, reader) == [posting]
+        today = {"kind": kind, "happened_on": now.date().isoformat()}
+        made = await mark(client, reader, posting, today)
+
+    assert said == {
+        "0026-09-08": ["The day cannot be before January 1, 2000: type the year in full"],
+        to_come: ["The day cannot be after today: give the day it happened"],
+    }
+    assert made.status_code == 200
 
 
 @pytest.mark.parametrize(

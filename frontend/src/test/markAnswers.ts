@@ -64,6 +64,7 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
     kind: 'applied',
     reason: null,
     marked_at: '2026-11-07T12:00:00Z',
+    happened_on: null,
     still_open: true,
     has_brief: false,
     has_resume: false,

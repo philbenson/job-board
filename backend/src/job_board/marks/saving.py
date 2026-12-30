@@ -9,7 +9,7 @@ after it was marked so that it reads like another marked one. Each is then
 listed and taken back on its own, and the job returns once both are gone.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,14 +58,20 @@ async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) ->
 
 
 async def mark_lead(
-    session: AsyncSession, person_id: int, posting_id: int, kind: MarkKind, reason: str | None
+    session: AsyncSession,
+    person_id: int,
+    posting_id: int,
+    kind: MarkKind,
+    reason: str | None,
+    happened_on: date | None,
 ) -> LeadMark | None:
     """The person's mark on this posting's job, made now unless there is one. Commits.
 
     None when the posting is not theirs to act on. A closed one can be marked:
-    it may have closed while they were applying. A pass asked for again
-    takes the new reason, if one is given, and everything else of it stays:
-    undoing the pass is how a reason is taken away.
+    it may have closed while they were applying. A mark asked for again
+    takes the new reason and the new day it happened, each if it is given,
+    and everything else of it stays: undoing the mark is how either is taken
+    away.
     """
     await take_turn(session, person_id)
     there = await mark_on_job(session, person_id, posting_id)
@@ -73,6 +79,7 @@ async def mark_lead(
         if there.kind != kind:
             raise MarkedOtherwise(_kind(there))
         there.reason = reason or there.reason
+        there.happened_on = happened_on or there.happened_on
         await session.commit()
         return there
     lead = await lead_now(session, person_id, posting_id)
@@ -83,6 +90,7 @@ async def mark_lead(
         posting_id=posting_id,
         kind=kind,
         reason=reason,
+        happened_on=happened_on,
         lead=lead.model_dump(mode="json"),
     )
     session.add(mark)

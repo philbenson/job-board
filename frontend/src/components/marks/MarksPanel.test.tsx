@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../../api/marks.ts'
 import { leadWith, markWith, NEWER, NO_RATING, updateWith } from '../../test/markAnswers.ts'
 import { comeBack, marksService as service, settle } from '../../test/marksService.ts'
+import { dayText } from '../wording/dayText.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
 const clerk = vi.hoisted(() => ({
@@ -91,6 +92,19 @@ describe('MarksPanel', () => {
     expect(list).toHaveTextContent('Your reason: Too junior.')
     expect(within(list).getByText('Overall 74 out of 100')).toBeInTheDocument()
     expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['applied', 'Applied', 'Jobs you applied to, newest first'],
+    ['passed', 'Passed on', 'Jobs you passed on, newest first'],
+  ] as const)('shows the day a job was %s, where the person gave one, in place of the day of the mark', async (kind, said, name) => {
+    service([markWith({ kind, marked_at: '2026-11-07T12:00:00Z', happened_on: '2026-11-02' })])
+
+    render(<MarksPanel kind={kind} />)
+
+    const list = await screen.findByRole('list', { name })
+    expect(within(list).getByText(`${said} ${dayText('2026-11-02')}`)).toBeInTheDocument()
+    expect(list).not.toHaveTextContent('Marked')
   })
 
   it('never says how a job was rated that had no rating when it was marked', async () => {

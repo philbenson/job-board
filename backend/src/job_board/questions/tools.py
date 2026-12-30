@@ -236,7 +236,7 @@ def _marked_job(mark: Mark) -> dict[str, Any]:
     return {
         **_said_of(mark.lead),
         "still_open": mark.still_open,
-        "marked": _day(mark.marked_at),
+        "marked": mark.happened_on.isoformat() if mark.happened_on else _day(mark.marked_at),
         "reason_for_passing": mark.reason,
         "updates": [
             {"on": update.happened_on.isoformat(), "stage": update.stage, "note": update.note}

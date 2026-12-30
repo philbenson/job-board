@@ -499,7 +499,9 @@ class LeadMark(Base):
     kind: Mapped[str] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)  # why they passed, if they said
     lead: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The moment of the click, whatever day they give: an undo names the mark by it.
     marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    happened_on: Mapped[date | None] = mapped_column(Date)  # the day it happened, if they gave one
 
 
 class ApplicationUpdate(Base):

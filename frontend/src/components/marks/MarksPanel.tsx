@@ -26,7 +26,7 @@ import {
   shownMore,
   useListPages,
 } from '../panel/useListPages.ts'
-import { dayOfMoment } from '../wording/dayText.ts'
+import { dayOfMoment, dayText } from '../wording/dayText.ts'
 import { LeadWritings } from '../writings/LeadWritings.tsx'
 import { type AllWritings, useLeadWritings } from '../writings/useLeadWritings.ts'
 import type { Typing } from '../writings/useResumes.ts'
@@ -34,16 +34,19 @@ import { joined } from '../writings/useWritings.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 
-type Words = { jobs: string; none: string }
+// `did` comes before the day the person gave.
+type Words = { jobs: string; none: string; did: string }
 
 const WORDS: Record<MarkKind, Words> = {
   applied: {
     jobs: 'the jobs you applied to',
     none: 'None yet. A lead you say you applied to moves here.',
+    did: 'Applied',
   },
   passed: {
     jobs: 'the jobs you passed on',
     none: 'None yet. A lead you pass on moves here.',
+    did: 'Passed on',
   },
 }
 
@@ -374,6 +377,13 @@ export function MarksPanel({
   )
 }
 
+/** The day the person gave for it, else the day they marked it. */
+function whenMarked({ kind, happened_on, marked_at }: Mark): string {
+  return happened_on === null
+    ? `Marked ${dayOfMoment(marked_at)}`
+    : `${WORDS[kind].did} ${dayText(happened_on)}`
+}
+
 /**
  * A marked job. `losing` is null until its undo is asked about, in place of the
  * Undo button, and then how many updates would go.
@@ -410,7 +420,7 @@ function MarkItem({
       <LeadName lead={lead} />
       <Facts
         facts={[
-          `Marked ${dayOfMoment(mark.marked_at)}`,
+          whenMarked(mark),
           latest !== undefined && updateText(latest),
           !mark.still_open && 'No longer listed on its board',
         ]}
