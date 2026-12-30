@@ -66,7 +66,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
-- Two tests hold which part of the backend may import which, and which may use which table. [Where a new module goes](docs/changing-the-code.md#where-a-new-module-goes) says what to do when one fails: never add to `STILL_TO_GO`.
+- Two tests hold which part of the backend may import which, and which may use which table. [Where a new module goes](docs/changing-the-code.md#where-a-new-module-goes) says what to do when one fails. Add to `STILL_TO_GO` only where a step of that page says so.
 - Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
 - Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`. Front end tests mock `@clerk/react` and `fetch`.
