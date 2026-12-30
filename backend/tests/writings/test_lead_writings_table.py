@@ -19,7 +19,7 @@ def posting(connection: Connection) -> int:
 
 
 def ask(connection: Connection, person: int, posting: int, **values: str) -> int:
-    """One asked for; ``values`` are written as SQL, over an unfinished row's."""
+    """``values`` are written as SQL, over an unfinished row's."""
     row = {"kind": "'brief'", **values}
     made: int = connection.execute(
         text(

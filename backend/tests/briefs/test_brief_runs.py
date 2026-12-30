@@ -65,13 +65,11 @@ def job(planted: Planted, reader: Reader) -> int:
 
 @dataclass
 class Writing:
-    """Asks for briefs of one person's jobs, whose runs all ask one scripted model."""
-
     planted: Planted
     reader: Reader
     sessions: async_sessionmaker[AsyncSession]
     model: BriefModel = field(default_factory=writing)
-    keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    keys: list[str] = field(default_factory=list)  # that each run built its model on
     openings: Openings = field(default_factory=Openings)
 
     def services(self) -> RunServices:
@@ -116,7 +114,7 @@ async def briefs(planted: Planted, reader: Reader) -> AsyncIterator[Writing]:
 
 
 def paid[Reply: AIMessage | BaseException](reply: Reply) -> Reply:
-    """The reply, saying what it came to if it is one."""
+    """A reply also says what it came to."""
     if isinstance(reply, AIMessage):
         reply.usage_metadata = METADATA
     return reply
@@ -125,9 +123,6 @@ def paid[Reply: AIMessage | BaseException](reply: Reply) -> Reply:
 def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     ours = [record for record in caplog.records if record.name.startswith(LOGGER_NAME)]
     return [record.getMessage() for record in ours if record.levelname != "INFO"]
-
-
-# What a run asks, and what is kept of the reply
 
 
 async def test_a_brief_is_written_in_one_request_from_the_three_texts_and_counted(
@@ -169,9 +164,6 @@ async def test_a_fit_whose_words_are_not_found_or_that_lacks_a_part_is_dropped_a
     assert shown.brief is not None
     assert [fit.asked for fit in shown.brief.fits] == [real["asked"]]
     assert shown.brief.dropped == 5
-
-
-# How a run fails
 
 
 @pytest.mark.parametrize(
@@ -231,7 +223,7 @@ async def test_a_run_past_its_time_is_ended_as_timed_out(
     briefs: Writing, job: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(runs, "RUN_SECONDS", 0.2)
-    async with asyncio.timeout(10):  # so that a run with no end fails here, and is not waited for
+    async with asyncio.timeout(10):  # so that a run with no end fails here
         shown = await briefs.write(job, Hold(drafted()))
     assert shown.failure == "timed-out"
 
@@ -250,7 +242,7 @@ async def test_loading_the_providers_client_takes_none_of_a_briefs_time(
 
 
 def test_a_dead_run_lets_go_of_its_person_in_seven_minutes() -> None:
-    # The client's own limit ends a slow reply first, and says so, whoever is asked.
+    # The client's own limit ends a slow reply first, and says so.
     assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
     last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
     assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 7 * 60
@@ -301,9 +293,9 @@ async def test_a_brief_kept_as_its_person_is_deleted_waits_and_ends_neither(
     task, held = await briefs.under_way(job, drafted())
 
     with another_connection(planted.database_url) as deletion:
-        # In a deadlock it is the deletion that PostgreSQL ends, since it looks first.
+        # PostgreSQL ends whichever looks for a deadlock first, which is to be the deletion.
         deletion.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
-        for reached in (  # the order of a deletion, whose cascade comes to the earlier brief first
+        for reached in (  # a deletion's order, whose cascade comes to the earlier brief first
             text("SELECT id FROM people WHERE id = :id FOR UPDATE").bindparams(id=reader.id),
             text("SELECT id FROM lead_writings WHERE id = :id FOR UPDATE").bindparams(id=earlier),
         ):
@@ -336,9 +328,6 @@ async def test_no_log_line_quotes_what_a_brief_was_written_from_or_its_reply(
         assert words not in caplog.text
 
 
-# A model that does all that a posting tells it
-
-
 async def test_a_model_that_obeys_a_posting_changes_nothing_but_the_words_its_person_reads(
     briefs: Writing, planted: Planted, reader: Reader
 ) -> None:
@@ -362,12 +351,12 @@ async def test_a_model_that_obeys_a_posting_changes_nothing_but_the_words_its_pe
     )
 
     [[_, asked]] = briefs.model.requests
-    assert orders in asked.text  # the model was told all of it
+    assert orders in asked.text
     assert asked.text.count("</posting>") == 1
     after = every_row(planted.database_url)
     written = {table for table in after if after[table] != before[table]}
     assert written == {"lead_writings", "model_usage"}
-    # Of the address nothing is made: each line is words, in the one person's own brief.
+    # Nothing is made of the address: each line is words, in the one person's own brief.
     assert shown.brief is not None
     assert shown.brief.questions == [f"<a href='{address}'>Harbour Engineer</a>"]
     assert shown.brief.not_said == [f"[apply]({address})"]

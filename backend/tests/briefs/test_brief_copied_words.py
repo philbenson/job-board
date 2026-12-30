@@ -68,7 +68,7 @@ def test_words_that_are_there_are_found_however_they_are_written(words: str) -> 
     "words",
     [
         "Led a team of nine",
-        "Led a team at Quillfeather",  # words left out of the middle
+        "Led a team at Quillfeather",
         "Java",  # only within JavaScript
         "C",
         "C+",
@@ -202,7 +202,7 @@ def test_half_a_word_is_not_found_because_another_word_was_broken() -> None:
         ("ພັດທະນາ", "ຂ້ອຍພັດທະນາລະບົບ"),
         ("អភិវឌ្ឍ", "ខ្ញុំអភិវឌ្ឍប្រព័ន្ធ"),
         ("ကွန်ပျူတာ", "ကျမကွန်ပျူတာသုံးသည်"),
-        # A particle is written onto the end of a word in Korean.
+        # In Korean a particle is written onto the end of a word.
         ("백엔드 개발", "주로 백엔드 개발을 담당"),
         ("Go", "주로 Go를 사용"),
         ("Go", "主にGoを使用"),
@@ -285,7 +285,7 @@ def test_of_the_profile_a_fit_may_rest_on_the_skills_alone() -> None:
 
     for words in ("Go", "Go, 6 years", "Terraform, under a year"):
         assert copied_from(words, "", skills) == "profile", words
-    # Each is in the profile the model reads: a heading, what they look for, lack or refuse.
+    # The model reads each of these in the profile: a heading, what they look for, lack or refuse.
     for words in (
         "Skills they bring",
         "Staff Engineer",

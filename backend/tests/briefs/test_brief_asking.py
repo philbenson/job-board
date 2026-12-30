@@ -113,7 +113,6 @@ async def threw_away(sessions: Sessions, reader: Reader, posting: int, brief: in
 
 
 async def write(sessions: Sessions, reader: Reader, posting: int, says: str) -> int:
-    """Asks for a brief whose job reads ``says``, and ends it with that."""
     asked = await take(sessions, reader, posting)
     fields = {**DRAFT, "fits": [], "job": [says], "dropped": 0}
     assert await end_brief(sessions, asked, Brief.model_validate(fields))
@@ -270,7 +269,7 @@ async def test_one_that_fails_leaves_the_last_standing_and_says_so(
     assert shown.brief is not None
     assert (shown.brief.job, shown.running, shown.failure) == (["The first."], False, "cut-off")
 
-    # One that is finished only after something else had ended it changes nothing.
+    # One that is finished after something else had ended it changes nothing.
     late = Brief.model_validate({**DRAFT, "fits": [], "job": ["Too late."], "dropped": 0})
     assert not await end_brief(sessions, second, late)
     assert brief_rows(planted, reader) == [
@@ -325,7 +324,7 @@ async def test_the_days_limit_counts_what_failed_and_what_was_thrown_away(
     planted: Planted, sessions: Sessions, reader: Reader
 ) -> None:
     job = lead(planted, reader)
-    asked_for(planted, reader, job, seconds_ago=A_DAY + 60)  # counted no more
+    asked_for(planted, reader, job, seconds_ago=A_DAY + 60)  # no longer counted
     asked_for(planted, reader, job, seconds_ago=A_DAY - 3600)
     for number in range(BRIEFS_A_DAY - 2):
         asked_for(planted, reader, job, seconds_ago=600 - number, failure="declined")
@@ -375,14 +374,14 @@ async def test_only_the_brief_named_is_thrown_away_and_never_a_later_one(
     stands = brief_rows(planted, reader)
 
     assert not await threw_away(sessions, reader, job, first)
-    # A number of no brief of the job is only compared with the one that stands: below it, it
-    # is answered as an earlier one, above it, as one that has gone.
+    # A number that no brief of the job has is only compared with the one that stands: a lower one
+    # is answered as an earlier brief's, a higher one as that of a brief that has gone.
     assert not await threw_away(sessions, reader, job, of_another)
     assert await threw_away(sessions, reader, another, second)
     assert await threw_away(sessions, reader, job, second + 1)
     assert brief_rows(planted, reader) == stands
 
-    for _ in range(2):  # the second finds nothing left to do, and says the same
+    for _ in range(2):  # the second finds nothing left to do, and answers the same
         assert await threw_away(sessions, reader, job, second)
     assert brief_rows(planted, reader) == [
         (first, job, None, True, None),
@@ -558,7 +557,7 @@ async def test_a_brief_says_when_the_posting_has_changed_since(
 ) -> None:
     job = lead(planted, reader, title="Staff Engineer", says="<p>We ask for Go.</p>")
     await write(sessions, reader, job, "The first.")
-    # Read again by the fetcher, laid out anew, and every word a model is sent is as it was.
+    # Read again by the fetcher and laid out anew, with every word a model is sent as it was.
     planted.change(
         job,
         last_seen_at=datetime.now(UTC),
