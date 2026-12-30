@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 
 from job_board.briefs.limits import BRIEFS_A_DAY
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import Provider
 from job_board.questions.limits import QUESTIONS_A_DAY
@@ -18,6 +17,7 @@ from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.table_codes import ProviderCode
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.usage.estimates import Estimates, estimates
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 Cents = Annotated[int, Field(ge=0, description="US cents, an estimate.")]
 

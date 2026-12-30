@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import LeadWeightsRow, Person
-from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 MAX_WEIGHT = 100
 Weight = Annotated[int, Field(ge=0, le=MAX_WEIGHT)]

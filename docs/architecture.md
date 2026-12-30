@@ -32,7 +32,7 @@ While they run, the fetcher, the service and scoring do not call each other: the
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
 | Fetcher, in Go | `fetcher/` | the job boards, which boards people's links name, and which postings somebody has a rating for, whose application forms it reads first | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt |
 | Scoring, in Python | `backend/src/job_board/scoring/` | postings, the boards the fetcher's settings name, and of each person the profile, title filters, links, marks, earlier ratings and sealed model key | scores, and which postings a person's title filters dropped |
-| Clerk | none here: `tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
+| Clerk | none here: `web/session_tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
 | Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how much it came to |
 
 When the job board is deployed, the service hands out the built web app too, from one address. `infra/` describes the fetcher and scoring as functions on AWS.
@@ -94,7 +94,7 @@ The code is of four kinds:
   3. what the service is about, such as which postings are one job
   4. what asking a model takes, such as counting what was used
 - **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
-  - A web file is one that imports FastAPI, or one of the few that every route relies on, such as `people.py`.
+  - A web file is one that imports FastAPI, or one of the few that every route relies on, such as `web/signed_in_person.py`.
   - Those few import only the ground and each other. Any other belongs to a feature or to shared code, and imports what that may, and the few as well.
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.

@@ -22,7 +22,7 @@ from job_board.questions.routes import (
     REFUSALS,
     question_model_factory,
 )
-from job_board.told_apart import NO_SUCH_LEAD
+from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 QUESTION = "Which of my leads are remote?"
 NOTHING_ASKED = {"last": None, "left": QUESTIONS_A_DAY, "a_day": QUESTIONS_A_DAY, "next_at": None}

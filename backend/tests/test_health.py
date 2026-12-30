@@ -11,9 +11,9 @@ from settings_for_tests import make_settings
 from silent_database import database_that_can_fall_silent
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from job_board import health
 from job_board.app import create_app
 from job_board.logging_setup import LOGGER_NAME
+from job_board.web import health
 
 OK = {"status": "ok", "database": "ok"}
 UNAVAILABLE = {"status": "unavailable", "database": "unreachable"}

@@ -22,7 +22,7 @@ from psycopg.errors import ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
 from job_board.models import Base, Person
-from job_board.people import Refused
+from job_board.web.signed_in_person import Refused
 
 NOT_SAVED = "Your data was deleted while this was on its way, so nothing was saved."
 DATA_DELETED = "The person's data was deleted while this was on its way"  # for the description

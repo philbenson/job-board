@@ -9,7 +9,7 @@ from settings_for_tests import make_settings
 from starlette.types import Message, Receive, Scope, Send
 
 from job_board.app import create_app
-from job_board.body_limit import LARGEST_BODY_BYTES, BodyLimit
+from job_board.web.body_limit import LARGEST_BODY_BYTES, BodyLimit
 
 TOO_LARGE = {"detail": "The request body is too large."}
 

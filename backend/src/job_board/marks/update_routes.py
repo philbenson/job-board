@@ -27,13 +27,13 @@ from job_board.marks.updates import (
     UpdateToWrite,
 )
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.told_apart import (
+from job_board.web.recognized_refusals import (
     NO_SUCH_MARK,
     NO_SUCH_UPDATE,
     MarkNotThere,
     MarkOrUpdateNotThere,
 )
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 TOO_MANY = (
     f"This application has {MAX_UPDATES} updates, the most it can hold. Remove one to add another."

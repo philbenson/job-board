@@ -6,8 +6,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from job_board.on_request.runs import ChatModelFactory, RunServices
-from job_board.people import get_settings
 from job_board.settings import Settings
+from job_board.web.signed_in_person import get_settings
 
 
 def services_with(

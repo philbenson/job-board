@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from job_board.waits import in_words
+from job_board.web.wait_in_words import in_words
 
 
 @pytest.mark.parametrize(

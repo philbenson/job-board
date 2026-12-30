@@ -39,7 +39,7 @@ OWNERS: Owners = {
     "ApplicationUpdate": "marks",
     "LeadMark": "marks",
     "ModelKey": "model_key",
-    "Person": "people",
+    "Person": "web",
     "ProfileRow": "profiles",
     "LeadQuestion": "questions",
     "ResumeRow": "resumes",
@@ -80,7 +80,6 @@ READERS: Readers = {
 STILL_TO_GO: Mapping[str, Collection[str]] = {
     "briefs.asking": ["LeadWriting"],
     "functions.scoring": ["ModelKey"],
-    "late_writes": ["Person"],
     "leads": ["ProfileRow"],
     "links.saving": ["Person"],
     "listed_writings": ["LeadWriting"],

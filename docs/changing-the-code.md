@@ -107,7 +107,7 @@ A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the pers
 1. **The table** references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one.
 2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
 3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion/removal.py`. Nothing there is today, and nothing notices when it is missing.
-4. **A new route that writes** can find the person gone, and answers 409. `late_writes.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
+4. **A new route that writes** can find the person gone, and answers 409. `web/writes_after_deletion.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
 5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew. Give it a heading and an address in `frontend/src/components/pageParts.ts`, which the links at the top of the page are made from. Put it inside a `PanelBoundary` with that part, so that an error in it leaves the other panels on the page, and add it to `frontend/src/components/Account.boundaries.test.tsx`. Nothing notices a panel with no boundary.
 6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
 
@@ -204,6 +204,6 @@ Nothing notices a copy written anywhere else, or inside a sentence.
 
 The web app shows most refusals as the service words them. A few it tells from the others of their status by the sentence: a mark that was already gone counts as taken back, where another 404 is a failure.
 
-1. **The sentence** goes in `told_apart.py`, once as a type and once as the constant the route raises, with a body that has it. The backend's type check compares the two.
+1. **The sentence** goes in `web/recognized_refusals.py`, once as a type and once as the constant the route raises, with a body that has it. The backend's type check compares the two.
 2. **Each route that raises it** declares that body in its `responses`, and not `Refused`. Nothing notices a route that declares one and raises another.
 3. **The web app's copy** has the type of that body's `detail`, as `NO_SUCH_LEAD` in `frontend/src/api/leadRefused.ts` has. Its type check then fails when either side is reworded alone.

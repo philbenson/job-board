@@ -6,7 +6,8 @@ down in the same transaction, without the person, for the fetcher.
 
 Invariant: once ``delete_everything_of`` has returned, no row of the person's is
 left, and none can be written after: a write that comes late waits for this to
-end and is refused by its foreign key (see ``late_writes.py``).
+end and is refused by its foreign key (see
+``job_board.web.writes_after_deletion``).
 
 Invariant: each deletion whose commit was answered leaves one line in the log,
 with the person's number and nothing else of them. If the connection breaks

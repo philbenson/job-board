@@ -20,7 +20,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
-from job_board.late_writes import DATA_DELETED
 from job_board.links.addresses import LONGEST_ADDRESS, AddressRefused, read_address
 from job_board.links.saving import (
     MOST_IN_A_DAY,
@@ -31,9 +30,10 @@ from job_board.links.saving import (
 )
 from job_board.links.standing import Link, link_from, links_statement
 from job_board.models import PastedLink, Person
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.told_apart import NO_SUCH_LINK, LinkNotThere
-from job_board.waits import in_words
+from job_board.web.recognized_refusals import NO_SUCH_LINK, LinkNotThere
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.web.wait_in_words import in_words
+from job_board.web.writes_after_deletion import DATA_DELETED
 
 RefusalReason = Literal[
     "too-long",

@@ -39,7 +39,7 @@ from job_board.briefs.routes import (
 )
 from job_board.model_runs import ModelRuns
 from job_board.on_request.failures import INTERVIEW_FAILURES
-from job_board.told_apart import NO_SUCH_LEAD
+from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
     "brief": None,

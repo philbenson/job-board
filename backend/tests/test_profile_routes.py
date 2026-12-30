@@ -9,7 +9,7 @@ from settings_for_tests import make_settings
 from table_rows import run
 
 from job_board.app import create_app
-from job_board.unreadable_documents import Unreadable
+from job_board.web.unreadable_stored_data import Unreadable
 
 
 @pytest.fixture

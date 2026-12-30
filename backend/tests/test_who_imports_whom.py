@@ -110,16 +110,7 @@ TIES: Ties = {
 }
 # The web files that every route shares.
 WEB: Parts = [
-    "body_limit",
-    "health",
-    "late_writes",
-    "me",
-    "people",
-    "tokens",
-    "told_apart",
-    "unreadable_documents",
-    "validation_answers",
-    "waits",
+    "web",
 ]
 # What starts something: a part, or one module of a feature.
 STARTS: Parts = [
@@ -207,7 +198,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "text.written_by_models": ["resumes.text_rules"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
-    "usage.counting": ["late_writes"],
+    "usage.counting": ["web.writes_after_deletion"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",

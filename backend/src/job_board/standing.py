@@ -41,8 +41,8 @@ from job_board.marks.reading import Mark, as_marks_has_it
 from job_board.marks.routes import PostingId
 from job_board.marks.saving import mark_on_job, take_turn
 from job_board.models import Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.told_apart import NO_SUCH_LEAD, LeadNotThere
+from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 LONGEST_WAIT_SECONDS = 4.0
 STILL_CHANGING = "Another change of yours is still being made; try again in a moment."

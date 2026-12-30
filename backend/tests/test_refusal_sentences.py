@@ -3,7 +3,7 @@
 Read here are the modules that raise an ``HTTPException``, answer with a ``JSONResponse`` or
 refuse through ``refused_as``: the texts each names at its top level, and those it writes into
 an ``HTTPException`` itself. A text put together inside a function is not seen. Nor are two
-kinds that have no full stop on purpose: a sentence of ``told_apart.py``, which the web app
+kinds that have no full stop on purpose: a sentence of ``recognized_refusals.py``, which the web app
 compares and never shows, and a rule that the body of a request broke, since the web app may
 name after it what broke the rule.
 """
@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 import job_board
-from job_board.late_writes import DATA_DELETED
 from job_board.on_request.refusals import Refusals
+from job_board.web.writes_after_deletion import DATA_DELETED
 
 SOURCE = Path(job_board.__file__).parent
 WAYS_TO_REFUSE = ("HTTPException", "JSONResponse", "refused_as")
@@ -26,7 +26,7 @@ REFUSING = sorted(
     path
     for path in SOURCE.rglob("*.py")
     if any(name in path.read_text() for name in WAYS_TO_REFUSE)
-    and path.name != "validation_answers.py"  # the rules a body broke
+    and path.name != "invalid_requests.py"  # the rules a body broke
 )
 WAIT_NAMED_AFTER_IT = " the next in"
 

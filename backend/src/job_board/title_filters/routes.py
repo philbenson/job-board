@@ -28,14 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.profiles import read_profile
 from job_board.scoring.selection import drops_among, left_to_rate, within_search
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, PostingHead, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
-from job_board.told_apart import CHECKING_BUSY, TitleCheckBusy
+from job_board.web.recognized_refusals import CHECKING_BUSY, TitleCheckBusy
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 MAX_PREVIEWED = 50  # of each kind of change: enough to see what a word does
 MAX_DROPPED = 100  # as many as a page of leads

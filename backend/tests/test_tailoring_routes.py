@@ -34,7 +34,7 @@ from job_board.tailoring.routes import (
     REFUSALS,
     tailoring_model_factory,
 )
-from job_board.told_apart import NO_SUCH_LEAD
+from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
     "resume": None,

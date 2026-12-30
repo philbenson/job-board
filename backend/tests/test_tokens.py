@@ -6,7 +6,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from session_tokens import ABSENT, USER_ID, claims, forged, signed
 from settings_for_tests import make_settings
 
-from job_board.tokens import TOKEN_LEEWAY_SECONDS, TokenRefused, verify_session_token
+from job_board.web.session_tokens import TOKEN_LEEWAY_SECONDS, TokenRefused, verify_session_token
 
 SETTINGS = make_settings()
 ANOTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
