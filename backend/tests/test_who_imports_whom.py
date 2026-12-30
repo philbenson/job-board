@@ -157,7 +157,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],
     "questions.prompt": ["scoring.posting_text"],
-    "questions.routes": ["interview.answer_text"],
     "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
@@ -167,7 +166,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "searches.title_matching": ["title_filters.levels"],
     "tailoring.asking": ["scoring.batch", "scoring.selection"],
     "tailoring.prompt": ["scoring.posting_text"],
-    "text.written_by_models": ["resumes.text_rules"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
     "usage.estimates": [

@@ -2,7 +2,7 @@
 
 import unicodedata
 
-from job_board.resumes.text_rules import is_refused_control, unified_line_breaks
+from job_board.text.long_text import is_refused_control, unified_line_breaks
 from job_board.text.unseen_characters import without_hidden
 
 
