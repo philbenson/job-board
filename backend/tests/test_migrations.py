@@ -6,6 +6,7 @@ from repository_paths import BACKEND
 from schema_catalog import Catalog, catalog, differences
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
+from table_rows import new_saved_person, run
 
 ALEMBIC_INI = BACKEND / "alembic.ini"
 HEAD_TABLES = [
@@ -43,6 +44,7 @@ FETCHER_CONSTRAINTS = [
     "ck_fetch_runs_outcome",
     "ck_posting_forms_counted_together",
     "ck_posting_forms_long_among_written",
+    "ck_postings_owned_when_own",
     "ck_postings_workplace",
     "pk_fetch_runs",
     "pk_posting_forms",
@@ -58,6 +60,13 @@ OPEN_POSTINGS_INDEX = (
 # A hash index, because its entries are of one size, while an ordinary one refuses a key past about
 # 2,700 bytes.
 JOB_KEY_INDEX = "CREATE INDEX ix_postings_job_key ON public.postings USING hash (job_key)"
+# Of the rows with an owner alone, which are few beside the rest.
+OWNER_INDEX = (
+    "CREATE INDEX ix_postings_person_id ON public.postings USING btree (person_id) "
+    "WHERE (person_id IS NOT NULL)"
+)
+POSTINGS_MAY_HAVE_AN_OWNER = "c4b71e0d92f6"
+EVERY_POSTING_WAS_CHECKED = "e83d5a16c7b4"
 
 
 def query(database_url: str, sql: str) -> list[str]:
@@ -118,7 +127,7 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     command.upgrade(config, "head")
     assert recorded_revisions(database_url) == [head]
     assert public_tables(database_url) == HEAD_TABLES
-    assert postings_indexes(database_url) == [JOB_KEY_INDEX, OPEN_POSTINGS_INDEX]
+    assert postings_indexes(database_url) == [JOB_KEY_INDEX, OPEN_POSTINGS_INDEX, OWNER_INDEX]
     assert fetcher_constraints(database_url) == FETCHER_CONSTRAINTS
 
 
@@ -508,3 +517,87 @@ def test_a_text_checked_before_corrections_were_kept_counts_as_corrected(
 
     corrected = query(database_url, "SELECT text FROM resumes WHERE text_corrected")
     assert corrected == ["As saved"]
+
+
+def test_the_postings_kept_are_checked_while_others_read_them(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check reads every row, so it must not hold a lock that shuts readers out."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, POSTINGS_MAY_HAVE_AN_OWNER)
+    not_checked = "SELECT conname FROM pg_constraint WHERE NOT convalidated ORDER BY 1"
+    assert query(database_url, not_checked) == [
+        "ck_postings_owned_when_own",
+        "fk_postings_person_id_people",
+    ]
+    engine = create_engine(database_url)
+    with engine.connect() as reader:
+        # Ends the read below, so that a migration that waits with no limit fails
+        # this test and does not hang it.
+        reader.execute(text("SET idle_in_transaction_session_timeout = '15s'"))
+        reader.execute(text("SELECT count(*) FROM postings"))
+
+        command.upgrade(config, EVERY_POSTING_WAS_CHECKED)
+        assert reader.scalar(text("SELECT count(*) FROM postings")) == 0
+    engine.dispose()
+
+    assert query(database_url, not_checked) == []
+
+
+def test_a_check_of_the_postings_that_gave_up_can_be_run_again(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It gives up in the middle, outside of any transaction, so a part of it stays done."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, POSTINGS_MAY_HAVE_AN_OWNER)
+    engine = create_engine(database_url)
+    with engine.connect() as writer:
+        writer.execute(text("SET idle_in_transaction_session_timeout = '15s'"))
+        writer.execute(text("DELETE FROM postings"))
+
+        with pytest.raises(OperationalError, match="SQLSTATE 55P03"):  # no lock in time
+            command.upgrade(config, EVERY_POSTING_WAS_CHECKED)
+        assert recorded_revisions(database_url) == [POSTINGS_MAY_HAVE_AN_OWNER]
+    engine.dispose()
+
+    command.upgrade(config, EVERY_POSTING_WAS_CHECKED)
+
+    assert recorded_revisions(database_url) == [EVERY_POSTING_WAS_CHECKED]
+    assert OWNER_INDEX in postings_indexes(database_url)
+    unusable = "SELECT indexrelid::regclass::text FROM pg_index WHERE NOT indisvalid"
+    assert query(database_url, unusable) == []
+
+
+def test_going_back_drops_the_postings_with_an_owner_and_what_stands_on_them(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = Config(ALEMBIC_INI)
+    command.upgrade(config, POSTINGS_MAY_HAVE_AN_OWNER)
+    person = new_saved_person(database_url)
+    for source, owner in (("own", person), ("lever", None)):
+        run(
+            database_url,
+            "WITH posting AS (INSERT INTO postings (person_id, source, board, external_id, title, "
+            "url, first_seen_at, last_seen_at) VALUES (:owner, :source, '', '1', :source, '', "
+            "now(), now()) RETURNING id), "
+            "star AS (INSERT INTO lead_stars (person_id, posting_id) "
+            "SELECT :person, id FROM posting), "
+            "writing AS (INSERT INTO lead_writings (person_id, posting_id, kind) "
+            "SELECT :person, id, 'brief' FROM posting), "
+            "mark AS (INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+            "SELECT :person, id, 'applied', '{}' FROM posting RETURNING id) "
+            "INSERT INTO application_updates (mark_id, happened_on, stage) "
+            "SELECT id, '2026-12-01', 'heard-back' FROM mark",
+            source=source,
+            owner=owner,
+            person=person,
+        )
+
+    command.downgrade(config, "a4e7c20b95d3")
+
+    assert query(database_url, "SELECT source FROM postings") == ["lever"]
+    for table in ("lead_stars", "lead_writings", "lead_marks", "application_updates"):
+        assert query(database_url, f"SELECT count(*)::text FROM {table}") == ["1"], table

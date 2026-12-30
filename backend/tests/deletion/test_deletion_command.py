@@ -61,8 +61,9 @@ def test_deletes_that_person_alone_and_scoring_picks_them_no_more(
         "'Harbour Engineer', 'https://boards.example.com/1', now(), now(), now()) RETURNING id",
     )
     leaving, staying = Someone(database_url), Someone(database_url)
+    planted = {}
     for person, tag in ((leaving, "leaves"), (staying, "stays")):
-        plant(database_url, person, posting.id, tag)
+        planted[person] = plant(database_url, person, posting.id, tag)
         run(
             database_url,
             "UPDATE profiles SET document = CAST(:document AS jsonb) WHERE person_id = :person",
@@ -79,13 +80,14 @@ def test_deletes_that_person_alone_and_scoring_picks_them_no_more(
     assert caplog.messages == [f"person {number}: data deleted"]
     assert everyone_scored(database_url) == [staying.person_id()]
     after = every_row(database_url)
-    assert {table: len(after[table]) for table in PLANTS} == dict.fromkeys(PLANTS, 1)
+    gone = {table: len(before[table] - after[table]) for table in PLANTS}
+    assert gone == {table: len(rows) for table, rows in planted[leaving].items()}
     assert all(after[table] < before[table] for table in PLANTS)
     kept = [row for rows in after.values() for row in rows]
     assert not any("leaves" in row or leaving.clerk_user_id in row for row in kept)
     (left,) = after["left_boards"]
     assert "quillfeather" in left
-    assert after["postings"] == before["postings"]
+    assert after["postings"] == before["postings"] - planted[leaving]["postings"]
 
 
 @pytest.mark.parametrize("nobody", ["7", "9" * 18, "user_2pNobody"])
