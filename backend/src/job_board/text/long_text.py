@@ -1,15 +1,16 @@
 """The rules of a text over several lines, such as an answer to the interviewer, or a question.
 
-Either is the profile's kind of text over several lines: it is trimmed,
-composed to NFC with at most thirty marks in a row, must show something and
-has a cap, as a profile value does. ``\\r\\n`` and a lone ``\\r`` become
-``\\n``; line breaks and tabs stay; every other control character, every text
-direction control and every half of a surrogate pair is refused. Each refusal
-names its rule alone and quotes nothing of the text.
+The text is trimmed, composed to NFC with at most thirty marks in a row, must
+show something and has a cap, as a profile value does. ``\\r\\n`` and a lone
+``\\r`` become ``\\n``; line breaks and tabs stay; every other control character,
+every text direction control and every half of a surrogate pair is refused. Each
+refusal names its rule alone and quotes nothing of the text.
 
 A resume's text keeps the same rules for its line breaks and controls, and more
-of its own. The process that reads a resume's file therefore loads this module,
-so it imports nothing of the web framework, the database or the settings.
+of its own, in a check of its own: ``checked_resume_text`` in
+``job_board/resumes/text_rules.py``. So a rule for any text over several lines
+goes in both. The process that reads a resume's file loads this module, which
+therefore imports nothing of the web framework, the database or the settings.
 """
 
 import unicodedata

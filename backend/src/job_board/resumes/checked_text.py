@@ -1,4 +1,4 @@
-"""The checked resume: the only copy of a resume's text that a model is given."""
+"""A resume's text as a model may be given it: only once the person checked it."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
