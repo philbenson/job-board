@@ -4,7 +4,7 @@ Invariant: a person stars only what was rated for them, as with a mark, and
 changes only their own stars. A posting that is not there, one never rated for
 them and another person's lead all answer the same 404.
 
-A star covers its posting's job on every board (``job_board.duplicates``), so
+A star covers its posting's job on every board (``job_board.postings.duplicates``), so
 taking it away removes every star they have on that job, whichever board's
 posting is named. Where the starred leads stand is said by ``order`` in
 ``job_board.lead_search``.
@@ -21,8 +21,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import rating_read, stars_of_job
 from job_board.models import LeadStar, Person, Posting
+from job_board.postings.duplicates import rating_read, stars_of_job
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
 from job_board.web.request_state import get_session

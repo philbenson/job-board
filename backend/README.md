@@ -175,7 +175,7 @@ The second needs its generator [installed](../frontend/README.md#commands), and 
 
 ## The packages
 
-Under `src/job_board/`, the larger parts are packages and the smaller ones are modules, such as `settings.py`, `models.py` for the tables, and `duplicates.py` for which boards count for a person and for a job listed on several of them. Some parts are features and some are code that features share: [Inside the backend](../docs/architecture.md#inside-the-backend) says which may use which.
+Under `src/job_board/`, the larger parts are packages and the smaller ones are modules, such as `settings.py` and `models.py`, which holds the tables. Some parts are features and some are code that features share: [Inside the backend](../docs/architecture.md#inside-the-backend) says which may use which.
 
 | Package | What it is for |
 | --- | --- |
@@ -189,6 +189,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
+| `postings` | which postings count for a person, and which are one job listed on several boards |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |

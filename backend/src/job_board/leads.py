@@ -7,7 +7,7 @@ Invariant: a person sees only leads scored for them. Every row comes through
 a score whose ``person_id`` is the signed-in person's.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
-once. ``job_board.duplicates`` says which of its postings is shown.
+once. ``job_board.postings.duplicates`` says which of its postings is shown.
 
 Invariant: the order is total, and the same for every row at one moment. The
 leads the person starred come first in every order (``job_board.stars``), and
@@ -45,12 +45,12 @@ from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
-from job_board.duplicates import leads_of, rating_read, stars_of_job
 from job_board.job_search.places import FoundPlaces, found_for
 from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.lead_search import LeadSearch, companies_named, conditions, order
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
+from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
 from job_board.profile_sections import Places
 from job_board.profiles import Profile, stored_profile
 from job_board.search_turns import SearchTurns

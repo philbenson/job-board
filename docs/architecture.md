@@ -53,7 +53,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
 5. The service reads the scores as leads. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.
 
-`backend/src/job_board/duplicates.py` holds the rules for which boards count for a person and for one job on several boards, and `scoring/selection.py` the choice of what to rate.
+`backend/src/job_board/postings/duplicates.py` holds the rules for which boards count for a person and for one job on several boards, and `scoring/selection.py` the choice of what to rate.
 
 ## The path of a person's words
 
@@ -107,7 +107,7 @@ One part of the shared code, `profiles`, is a web file itself today, with routes
 
 Each table has one owner, which answers what others ask about it. That is the part that writes it or, for the four tables that the fetcher writes, a part that answers for it in the backend.
 
-Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
+Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `postings`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
 Like the four that the fetcher writes, the table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 

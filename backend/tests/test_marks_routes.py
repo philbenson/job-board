@@ -276,7 +276,7 @@ async def test_a_job_already_marked_on_another_board_is_marked_once(planted: Pla
     assert postings_of(listed) == [one]
 
 
-# A known limit, written in job_board.duplicates: a job is matched by the words its
+# A known limit, written in job_board.postings.duplicates: a job is matched by the words its
 # postings have today, so an edit on one board parts the two.
 @pytest.mark.parametrize("edited", ["the marked posting", "its copy"])
 async def test_a_marked_job_is_a_lead_again_once_one_board_alone_rewords_it(

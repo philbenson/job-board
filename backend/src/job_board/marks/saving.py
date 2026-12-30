@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import mark_to_answer_with, marks_of_job
 from job_board.leads import lead_now
 from job_board.models import ApplicationUpdate, LeadMark, Posting
 from job_board.person_row import take_turn
+from job_board.postings.duplicates import mark_to_answer_with, marks_of_job
 from job_board.table_codes import MarkKind
 
 

@@ -23,9 +23,9 @@ from pydantic import ValidationError
 from sqlalchemy import Row, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import still_to_be_rated
 from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import ModelKey, Person, Posting, ProfileRow
+from job_board.postings.duplicates import still_to_be_rated
 from job_board.profiles import Profile, stored_profile
 
 SETTLED_AFTER = timedelta(minutes=30)
@@ -133,7 +133,7 @@ async def unscored_postings(
 ) -> Sequence[Row[int, str, str, str | None, str | None, str, str, str, bool]]:
     """Every open posting left to rate for this person, newest first, without its description.
 
-    Each comes with the four values ``job_board.duplicates.one_board_each``
+    Each comes with the four values ``job_board.postings.duplicates.one_board_each``
     reads: of a job listed on several boards, every posting left is here.
 
     Newest by when the source first published them; postings without that date

@@ -47,17 +47,17 @@ SHARED: Order = {
     "model_key": ["models", "providers", "settings", "table_codes"],
     # What the service is about.
     "titles": ["text"],
-    "duplicates": ["models"],
+    "postings": ["models"],
     "profile_sections": ["text"],
     "profiles": ["models", "profile_sections"],
     "resumes": ["models", "table_codes", "text"],
     "job_search": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
     "model_runs": [
-        "duplicates",
         "model_key",
         "models",
         "person_row",
+        "postings",
         "providers",
         "resumes",
         "settings",
@@ -65,7 +65,7 @@ SHARED: Order = {
         "text",
     ],
     "usage": ["models", "person_row", "providers", "table_codes"],
-    "writings": ["duplicates", "models", "model_runs", "person_row", "table_codes"],
+    "writings": ["models", "model_runs", "person_row", "postings", "table_codes"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -133,7 +133,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     ],
     "briefs.copied_words": ["profiles", "scoring.profile_text"],
     "briefs.prompt": ["scoring.posting_text"],
-    "duplicates": ["scoring.unrated_requests"],
     "evaluation.interview": ["profiles"],
     "evaluation.people.back_end_engineer": ["profiles"],
     "evaluation.people.client_services": ["profiles"],
@@ -156,6 +155,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.limits",
         "usage.estimates",
     ],
+    "postings.duplicates": ["scoring.unrated_requests"],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],
     "questions.prompt": ["scoring.posting_text"],

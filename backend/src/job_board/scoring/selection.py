@@ -20,7 +20,7 @@ posting however many boards list its job. A posting they let back has no row and
 can be picked; one already scored is never dropped. An open posting with neither
 a score nor a row is outside the search, or waiting for a later batch, or its
 job is marked by the person or rated by a twin on another board, or it is an old
-copy on a board nobody reads any more (``job_board.duplicates`` has the last
+copy on a board nobody reads any more (``job_board.postings.duplicates`` has the last
 three).
 
 Invariant: a job is picked once, by the first board whose posting is inside the
@@ -46,10 +46,10 @@ from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import asked_for_first, one_board_each
 from job_board.job_search.search import Outside, search_for
 from job_board.links.postings import pasted_postings
 from job_board.models import DroppedPosting, Posting
+from job_board.postings.duplicates import asked_for_first, one_board_each
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
 from job_board.title_filters.checks import (

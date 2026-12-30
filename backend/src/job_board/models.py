@@ -165,7 +165,7 @@ class Posting(Base):
     open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
-    ``job_board.duplicates``. PostgreSQL works it out on every write, so it
+    ``job_board.postings.duplicates``. PostgreSQL works it out on every write, so it
     cannot differ from the columns it is made of, whoever wrote them.
     """
 
@@ -355,7 +355,7 @@ class SettingsBoard(Base):
     """A board the fetcher's settings name, so its jobs can reach everybody.
 
     The jobs of any other board reach only the people with a live link to one of
-    them (``job_board.duplicates``). The fetcher alone writes this table. At each
+    them (``job_board.postings.duplicates``). The fetcher alone writes this table. At each
     run it adds every board of its settings, and takes out each board that a
     live link names and the settings do not. A board the settings have lost,
     which may be a mistake, keeps its row until someone links it.
@@ -498,7 +498,7 @@ class LeadMark(Base):
 
     Invariant: at most one row for a person and posting, and a job they marked
     is neither a lead of theirs nor rated for them again, on any board, until
-    the row goes (``job_board.duplicates`` says which postings are that job).
+    the row goes (``job_board.postings.duplicates`` says which postings are that job).
 
     ``lead`` is the lead as it stood when they marked it, so the record
     stands whatever the posting or the rating says since. Deleting a posting someone marked
@@ -552,7 +552,7 @@ class LeadStar(Base):
     """A lead a person starred, to stand above their others until they unstar it.
 
     Invariant: at most one row for a person and posting. A star covers its
-    posting's job on every board, as a mark does (``job_board.duplicates``),
+    posting's job on every board, as a mark does (``job_board.postings.duplicates``),
     so one job can have several rows, and unstarring it removes them all.
 
     A mark leaves the star as it is: the job is in no list while it is marked,

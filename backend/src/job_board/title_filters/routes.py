@@ -11,7 +11,7 @@ next run. The preview judges the open titles when asked, one preview at a time
 (see ``preview_turns``), and records nothing.
 
 Invariant: a job dropped on several boards is one posting in every list here
-and in its total, the one ``job_board.duplicates`` picks. A job one board's
+and in its total, the one ``job_board.postings.duplicates`` picks. A job one board's
 title drops and another's does not is rated by the other, and stays listed as
 dropped until the run after that rating.
 """
@@ -25,8 +25,8 @@ from sqlalchemy import BigInteger, Select, and_, any_, func, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import shown_among
 from job_board.models import DroppedPosting, Person, Posting
+from job_board.postings.duplicates import shown_among
 from job_board.profiles import read_profile
 from job_board.scoring.selection import drops_among, left_to_rate, within_search
 from job_board.table_codes import DropKind

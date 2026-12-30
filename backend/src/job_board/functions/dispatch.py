@@ -37,11 +37,11 @@ from sqlalchemy import URL, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import make_sessionmaker
-from job_board.duplicates import still_to_be_rated
 from job_board.functions.database import one_runs_engine
 from job_board.functions.function_settings import database_address
 from job_board.functions.parameters import AWS_LIMITS
 from job_board.functions.start import RunFailed, failing_by_kind, setting, start
+from job_board.postings.duplicates import still_to_be_rated
 from job_board.scoring.people import SETTLED_AFTER, people_on_schedule
 from job_board.text.number_with_noun import with_noun
 
