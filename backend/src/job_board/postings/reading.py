@@ -1,4 +1,4 @@
-"""Postings read by number, and the text a model is sent of one: to rate it, or to write from it."""
+"""Postings read by number, and the text a model is sent of one."""
 
 import asyncio
 from collections.abc import Callable, Sequence
@@ -31,7 +31,6 @@ class ChosenPosting:
 
 
 async def whole_postings(session: AsyncSession, ids: Sequence[int]) -> dict[int, ChosenPosting]:
-    """These postings, by id."""
     rows = await session.execute(
         select(
             Posting.id,
@@ -67,16 +66,15 @@ def text_to_write_from(posting: ChosenPosting) -> str:
 
 
 async def read_apart(text: Callable[[ChosenPosting], str], posting: ChosenPosting) -> str:
-    """One of the two texts above, made in a thread of its own.
+    """One of the two texts above, for wherever a person waits for it.
 
-    For wherever a person waits for it. The HTML of a very long posting can take seconds to
-    read, and everyone else would wait for that too.
+    The HTML of a very long posting can take seconds to read, and outside a thread
+    everyone else would wait for that too.
     """
     return await asyncio.to_thread(text, posting)
 
 
 def _text(posting: ChosenPosting, longest_description: int) -> str:
-    """The posting's text, from every column that says something of it."""
     return posting_text(
         title=posting.title,
         company=posting.company,

@@ -1,49 +1,41 @@
-"""How a posting's fields are put in one text for a model: the labels, the lengths, what is cut.
+"""The text that a model reads of a posting.
 
-A posting's description arrives as HTML. The model gets only the words a reader
-sees (see ``visible_text.py``), with whitespace collapsed to single spaces.
-Characters that are drawn as nothing go from every field, since they can spell
-words that a model reads and a person does not see. Every field is cut, the
-description at its own length and the rest at a shorter one, so one long posting
-costs no more than any other.
+It holds only the words a reader sees (see ``visible_text.py``). Characters that are
+drawn as nothing go from every field, since they can spell words that a model reads
+and a person does not see. Every field is cut, so that one long posting costs no more
+than any other.
 
-There are two lengths for a description. A rating is made for every lead and a
-question reads several, so for them the text never passes
-MAX_POSTING_TEXT_CHARACTERS. A brief and a tailored resume are each asked for by
-hand, about one job, so they read up to MAX_POSTING_TO_WRITE_FROM.
+A description is cut at one of two lengths. A rating is made for every lead and a
+question reads several postings, so their text never passes
+MAX_POSTING_TEXT_CHARACTERS. What is written about one job, when a person asks for it,
+reads up to MAX_POSTING_TO_WRITE_FROM.
 
-A description that is too long loses its middle, and a mark says where. Its
-start says what the work is, and its last paragraphs are often where a posting
-states the pay and the days in the office. UNREAD_PART tells a model what the mark
-stands for, and is in the instructions of each one that reads a posting: without it a
-model says that the posting leaves out what was only left out for it.
+A description that is too long loses its middle, since its last paragraphs often state
+the pay and the days in the office. UNREAD_PART tells a model what the mark in its place
+stands for, and belongs in the instructions of each one that reads a posting: without it
+a model says that the posting leaves out what was only left out for it.
 
-The workplace, the pay and the source's level tag are lines of their own only
-when the source gives them, which most postings do not. "Not given" would say
-that none is known, and the description often says all three. The level's label
-says whose tag it is and that it may be wrong, because a source that lists
-other employers' jobs tags many as senior that are not.
-
-Some sources name no company, and the posting goes by its board's name. The
-line says so, because that name is often the company's run together, and at
-times not the company's at all.
+The workplace, the pay and the source's level tag have a line only when the source gives
+them: "not given" would say that none is known, and the description often says all
+three. The tag may be wrong, because a source that lists other employers' jobs tags many
+as senior that are not. When a source names no company, the line says that the name is
+the board's, which is at times not the company's at all.
 """
 
 from job_board.postings.visible_text import shown_words
 from job_board.text.unseen_characters import as_seen
 
-# What is kept of a long description: its substance, at a bounded cost.
 KEPT_FROM_THE_START = 4500
 KEPT_FROM_THE_END = 1500
 LEFT_OUT = "[part of the description is left out here]"
 MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(LEFT_OUT) + 2 + KEPT_FROM_THE_END
-# Four times what a rating reads. One longer than this is cut to the same two parts.
+# One longer than this is cut to the same two parts as for a rating.
 MAX_DESCRIPTION_TO_WRITE_FROM = 24_000
 UNREAD_PART = (
     f'Where a posting says "{LEFT_OUT}", it goes on in a part that you were not given. '
     "Call nothing missing or not said that may stand in that part."
 )
-MAX_FIELD_CHARACTERS = 300  # every other field; far past any real one
+MAX_FIELD_CHARACTERS = 300  # of every other field
 NOT_GIVEN = "not given"
 _LABELS = (
     "Title: ",
@@ -55,8 +47,7 @@ _LABELS = (
     "Description: ",
 )
 _THE_BOARDS_NAME = " (the name of its job board)"
-# The labels, six fields, the words on the company, the description and the
-# line breaks between them.
+# The last six are the line breaks.
 MAX_POSTING_TEXT_CHARACTERS = (
     sum(map(len, _LABELS))
     + 6 * MAX_FIELD_CHARACTERS
@@ -100,7 +91,6 @@ def posting_text(
     company_is_the_board: bool = False,
     longest_description: int = MAX_DESCRIPTION_CHARACTERS,
 ) -> str:
-    """The posting's fields and description, one to a line, each cut."""
     named = _field(company)
     if named and company_is_the_board:
         named += _THE_BOARDS_NAME
@@ -119,10 +109,10 @@ def posting_text(
 
 
 def cut_to_rate(text: str) -> str:
-    """The text that a rating reads of a posting, from the longer one that a brief reads.
+    """The text that a rating reads of a posting, from the longer one.
 
-    So the HTML is read once for both, which is the slow part. The description is the last
-    line, and no field holds a line break.
+    Whoever needs both reads the HTML once, which is the slow part. The description is the
+    last line, and no field holds a line break.
     """
     label = f"\n{_LABELS[-1]}"
     fields, _, description = text.partition(label)
