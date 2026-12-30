@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import Person
 from job_board.postings.left_to_rate import left_to_rate
-from job_board.profiles import read_profile
+from job_board.profiles.profile import profile_of
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.preview import (
     MAX_DROPPED,
@@ -84,7 +84,7 @@ async def preview_filter_words(
     Only postings inside the person's search count: the rest are never scored.
     Those they pasted do not: no list keeps them out.
     """
-    profile = await read_profile(person, session)
+    profile = await profile_of(session, person.id)
     now = Seeker(profile, await stored_words(session, person.id))
     _, heads = await left_to_rate(session, person.id)
     # Searching every title and judging it twice takes half a second or more at

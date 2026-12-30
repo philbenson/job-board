@@ -12,7 +12,7 @@ from settings_for_tests import make_settings
 from table_rows import run
 
 from job_board.app import create_app
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 
 
 @dataclass(frozen=True)

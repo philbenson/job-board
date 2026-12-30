@@ -14,7 +14,7 @@ from langchain_core.runnables import RunnableBinding, RunnableParallel, Runnable
 from pydantic import ValidationError
 from with_anthropic import anthropic_model
 
-from job_board.profile_sections import MAX_PAY_USD, Pay
+from job_board.profiles.sections import MAX_PAY_USD, Pay
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.scoring.model import (

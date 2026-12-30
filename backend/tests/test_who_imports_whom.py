@@ -48,10 +48,9 @@ SHARED: Order = {
     # What the service is about.
     "titles": ["text"],
     "postings": ["models", "text", "titles"],
-    "profile_sections": ["text"],
-    "profiles": ["models", "profile_sections"],
+    "profiles": ["models", "text"],
     "resumes": ["models", "table_codes", "text"],
-    "job_search": ["company_names", "profile_sections", "profiles", "text", "titles"],
+    "job_search": ["company_names", "profiles", "text", "titles"],
     # Asking a model.
     "model_runs": [
         "model_key",
@@ -124,21 +123,8 @@ STARTS: Parts = [
 # alone, and no other file of its part. When the list is empty it goes, and
 # test_what_is_still_to_go_is_still_there with it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "briefs.asking": ["profiles", "scoring.profile_text"],
-    "briefs.copied_words": ["profiles", "scoring.profile_text"],
-    "evaluation.interview": ["profiles"],
-    "evaluation.people.back_end_engineer": ["profiles"],
-    "evaluation.people.client_services": ["profiles"],
-    "evaluation.people.operations_coordinator": ["profiles"],
-    "evaluation.person": ["profiles"],
-    "evaluation.profile_fields": ["profiles"],
-    "evaluation.ratings.labeled_set": ["profiles"],
-    "interview.graph": ["profiles"],
-    "interview.routes": ["profiles"],
-    "interview.tools": ["profiles"],
-    "job_search.search": ["profiles"],
     "lead_rank": ["lead_weights"],
-    "leads": ["lead_weights", "profiles"],
+    "leads": ["lead_weights"],
     "marks.reading": ["leads"],
     "marks.saving": ["leads"],
     "model_key.providers_route": [
@@ -150,13 +136,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     ],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],
-    "questions.tools": ["leads", "profiles"],
-    "scoring.people": ["profiles"],
-    "scoring.profile_text": ["profiles"],
-    "scoring.selection": ["profiles"],
-    "title_filters.checks": ["profiles"],
-    "title_filters.routes": ["profiles"],
-    "title_filters.search_and_checks": ["profiles"],
+    "questions.tools": ["leads"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",

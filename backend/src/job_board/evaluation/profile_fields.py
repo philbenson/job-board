@@ -10,7 +10,7 @@ from collections.abc import Hashable
 
 from job_board.evaluation.marking import Expected, Found, KeyWords
 from job_board.evaluation.person import MadeUpPerson
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 from job_board.text.short_text import fold
 
 # Sentences in a person's own words, which the interviewer may put differently.

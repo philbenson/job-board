@@ -11,7 +11,8 @@ start a line that reads as another fact or a heading.
 
 from collections.abc import Callable, Sequence
 
-from job_board.profile_sections import (
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import (
     DAYS_ON_SITE,
     Companies,
     DealBreakers,
@@ -23,7 +24,6 @@ from job_board.profile_sections import (
     Skills,
     TitleRange,
 )
-from job_board.profiles import Profile
 from job_board.text.number_with_noun import with_noun
 
 

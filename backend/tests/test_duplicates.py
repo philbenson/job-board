@@ -30,7 +30,7 @@ from job_board.postings.duplicates import (
     still_to_be_rated,
     twins,
 )
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, tzinfo=UTC)

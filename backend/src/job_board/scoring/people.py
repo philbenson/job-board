@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
 from job_board.models import ModelKey, Person, ProfileRow
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles.profile import Profile, stored_profile
 
 SETTLED_AFTER = timedelta(minutes=30)
 

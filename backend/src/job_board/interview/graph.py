@@ -69,7 +69,7 @@ from job_board.model_runs.run_errors import (
     ReplyTimedOut,
 )
 from job_board.model_runs.tool_calls import refused, unread_calls
-from job_board.profiles import profile_of, stored_profile
+from job_board.profiles.profile import profile_of, stored_profile
 from job_board.providers.history import noted
 from job_board.providers.provider import Provider
 from job_board.usage.counting import counted

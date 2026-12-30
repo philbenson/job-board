@@ -3,7 +3,8 @@
 import pytest
 
 from job_board.briefs.copied_words import OwnWords, Source, skill_lines
-from job_board.profile_sections import (
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import (
     Companies,
     DealBreakers,
     Gaps,
@@ -15,7 +16,6 @@ from job_board.profile_sections import (
     Skills,
     TitleRange,
 )
-from job_board.profiles import Profile
 
 RESUME = (
     "Mara Quill, mara@example.com\n"

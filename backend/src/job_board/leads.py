@@ -51,8 +51,8 @@ from job_board.lead_search import LeadSearch, companies_named, conditions, order
 from job_board.lead_weights import weights_of
 from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
 from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
-from job_board.profile_sections import Places
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles.profile import Profile, stored_profile
+from job_board.profiles.sections import Places
 from job_board.search_turns import SearchTurns
 from job_board.table_codes import Workplace
 from job_board.tailoring.listed import has_resume

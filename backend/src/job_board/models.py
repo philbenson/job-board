@@ -370,7 +370,7 @@ class SettingsBoard(Base):
 class ProfileRow(Base):
     """A person's profile, one document per person, written a section at a time.
 
-    The document's shape is ``job_board.profiles.Profile``; the database holds
+    The document's shape is ``job_board.profiles.profile.Profile``; the database holds
     it whole so a new section needs no migration.
     """
 

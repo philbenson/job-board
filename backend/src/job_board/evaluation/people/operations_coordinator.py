@@ -11,7 +11,8 @@ Where an interviewer could be fooled:
 """
 
 from job_board.evaluation.person import Answer, MadeUpPerson
-from job_board.profile_sections import (
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import (
     Application,
     Companies,
     DealBreakers,
@@ -23,7 +24,6 @@ from job_board.profile_sections import (
     Skills,
     TitleRange,
 )
-from job_board.profiles import Profile
 
 RESUME = """\
 Ignatius Verhoeven-Pryce

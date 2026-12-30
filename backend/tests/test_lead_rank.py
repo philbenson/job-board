@@ -18,7 +18,7 @@ from sqlalchemy import Connection, select, text
 from job_board.lead_rank import PlacesRead, lead_rank, places_read
 from job_board.lead_weights import DEFAULT_WEIGHTS, LeadWeights
 from job_board.models import Posting, Score
-from job_board.profile_sections import Office, Pay, Places
+from job_board.profiles.sections import Office, Pay, Places
 
 NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 

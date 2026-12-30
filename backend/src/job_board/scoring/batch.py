@@ -81,7 +81,8 @@ from job_board.models import Score
 from job_board.person_row import person_is_gone
 from job_board.postings.reading import ChosenPosting, text_to_rate
 from job_board.postings.unrated_requests import forget_older, keep_unrated
-from job_board.profile_sections import Pay
+from job_board.profiles.profile_text import profile_text
+from job_board.profiles.sections import Pay
 from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
 from job_board.scoring.graph import rate
@@ -93,7 +94,6 @@ from job_board.scoring.model import (
     reply_seconds,
 )
 from job_board.scoring.people import Candidate, candidate, eligible_people
-from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import select_batch
 from job_board.usage.counting import counted
 

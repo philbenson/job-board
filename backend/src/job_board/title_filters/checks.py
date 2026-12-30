@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 
 from job_board.postings.head import PostingHead
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 from job_board.table_codes import DropKind
 from job_board.title_filters.wanted_titles import wanted_titles
 from job_board.titles.languages import (
