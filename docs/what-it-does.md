@@ -142,9 +142,9 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links). The list shows each with its score, its fit, its total out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links). The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
 
-**The order.** The total adds four parts, and the person sets how much each counts, from 0 to 100:
+**The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
 
 | Part | How it is judged | Weight at first |
 | --- | --- | --- |

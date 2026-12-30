@@ -1,6 +1,6 @@
 # How the parts fit together
 
-This page is for someone about to read the code. [The glossary](glossary.md) has the words that mean something of their own here, such as lead, board and writing. The page says what each part of the job board is, what it hands to the next one, and what starts it. Then it says how the parts of the backend's own code [may use each other](#inside-the-backend).
+This page is for someone about to read the code. It says what each part of the job board is, what it hands to the next one, and what starts it. Then it says how the parts of the backend's own code [may use each other](#inside-the-backend). [The glossary](glossary.md) has the words that mean something of their own here, such as lead, board and writing.
 
 ```
                     Clerk, which keeps the accounts
@@ -97,7 +97,7 @@ The code is of four kinds:
   - A web file is one that imports FastAPI, or any file of `web`, which holds what the routes of several features share, such as who is signed in.
   - The files of `web` import only the ground and each other. Any other web file belongs to a feature or to shared code, and imports what that may, and `web` as well.
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
-- **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
+- **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports another start.
 
 `profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. How one lead stands needs its mark, so `marks` answers that, though the address begins with `/leads/`.
 

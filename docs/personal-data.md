@@ -17,7 +17,7 @@ Everything in this table is in the database. What the service holds elsewhere, s
 | Requests for a score that brought none and may have been billed | which posting, why and when | until the first run of scoring for them once it is a day old |
 | Marks, updates and stars | the lead as it stood, their reason for passing, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
-| Links | the job board, the employer's board and the job; never the address they pasted | until they delete their data, a removed link too |
+| Links | the site the job is on, the employer's board there and the job; never the address they pasted | until they delete their data, a removed link too |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
 | Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one of its kind, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |

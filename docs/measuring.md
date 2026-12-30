@@ -86,7 +86,7 @@ This opens no database and sends nothing to LangSmith. The invented set makes 25
 - the pay and the workplace it read in the posting: how many are right, wrong or missing, and how many it made up where your file says `"none"`;
 - the postings furthest from their label, with the rating's own reason.
 
-The pay and the workplace are marked only where the file says what the posting states, and only where the job board does not give them in a field of its own.
+The pay and the workplace are marked only where the file says what the posting states, and only where the source does not give them in a field of its own.
 
 A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
 
@@ -107,7 +107,7 @@ Copy [`invented.json`](../backend/src/job_board/evaluation/ratings/invented.json
 | `filter_words` | the words you rule out of a title, as `{"words": ["…"]}`; may be left out |
 | `postings` | the postings, each with the names below |
 
-Each posting holds what the job board gave, and what you think of it:
+Each posting holds what the source gave, and what you think of it:
 
 | Name | What it is |
 | --- | --- |
@@ -116,7 +116,7 @@ Each posting holds what the job board gave, and what you think of it:
 | `location` | the place, as the posting gives it; may be `null`, never left out |
 | `content_html` | the text of the posting; may be `null`, never left out |
 | `label` | your own rating, from 1 to 5 |
-| `workplace`, `pay_summary`, `source_level` | what the job board gave in fields of its own; may be left out |
+| `workplace`, `pay_summary`, `source_level` | what the source gave in fields of its own; may be left out |
 | `stated_workplace` | the workplace you read in the posting, to hold the rating to: `"remote"`, `"hybrid"`, `"on-site"`, or `"none"` when neither the title, the place nor the text says; left out, it is not marked |
 | `stated_pay` | the yearly base pay you read there, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when none of the three says, or only in another currency; left out, it is not marked |
 | `pasted` | `true` for a job you would add by its link, which is rated whatever its title and place |
