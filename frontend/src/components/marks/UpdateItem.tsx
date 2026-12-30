@@ -6,7 +6,7 @@ import type { OnUnsent } from '../controls/useUnsent.ts'
 import { updateText } from '../job/updateText.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 
-/** What the person is doing with an update, which the list holds. */
+/** What the person is doing with an update: the list holds it, through `onDoing`. */
 export type Doing = 'correct' | 'remove' | null
 
 /**

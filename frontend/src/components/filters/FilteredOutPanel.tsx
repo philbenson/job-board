@@ -3,10 +3,7 @@ import { PartHeading } from '../panel/PartHeading.tsx'
 import { DroppedPostings } from './DroppedPostings.tsx'
 import { FilterWords } from './FilterWords.tsx'
 
-/**
- * What the title checks keep from being rated for the signed-in person: the words they
- * rule out of a title, and the postings dropped. Each part reads and fails on its own.
- */
+/** Each part reads and fails on its own. */
 export function FilteredOutPanel() {
   return (
     <section aria-labelledby={PAGE_PARTS.filteredOut.id}>

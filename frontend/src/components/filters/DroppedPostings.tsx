@@ -24,8 +24,9 @@ const NOT_REFRESHED = 'Could not refresh the postings filtered out.'
 
 /**
  * The open postings the last scoring run dropped for the signed-in person, each with
- * why. It reads, refreshes, fails and offers Retry as LeadsPanel does, for the reasons
- * given there.
+ * why. Only the newest answer is shown, a list already shown stays until a new one
+ * replaces it, and a refresh keeps quiet. The lines and Retry are held on the page as
+ * in `LeadsPanel`, for the reasons given there.
  */
 export function DroppedPostings() {
   const { getToken } = useAuth()
@@ -33,7 +34,6 @@ export function DroppedPostings() {
   const [failure, setFailure] = useState<NoAnswer | null>(null)
   // What the person is waiting on; a refresh is not it.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)

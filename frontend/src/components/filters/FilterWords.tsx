@@ -41,9 +41,9 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
  * save is out, the part is held while it is, and any edit takes the last answer off the
  * page. After a save the list shown is the one stored, unless an earlier save that had
  * no answer lands after it, and the next reading then shows that one. A save that had
- * no answer may have been made, so the words are read before anything is said of it. A
- * later reading that brings the list it sent is known for that save, not taken for a
- * change made elsewhere.
+ * no answer may have been made, so the words are read before anything is said of it.
+ * When a later reading brings the very list that was sent, that save was made, and no
+ * other page changed the list.
  *
  * A save replaces the whole list, so the words are read again each time the page comes
  * back into view: one left open while another page saved would otherwise save its old
@@ -58,10 +58,8 @@ const NO_CHANGE = 'This list would change nothing among the open postings not ye
 export function FilterWords() {
   const { getToken } = useAuth()
   const [loading, setLoading] = useState<'loading' | 'retrying' | 'loaded' | NoAnswer>('loading')
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
-  // The editor's line, and the line under Check and Save.
   const [notice, setNotice] = useStatusLine()
   const [said, setSaid] = useState('')
   const [out, setOut] = useState<'check' | 'save' | null>(null)
@@ -82,12 +80,14 @@ export function FilterWords() {
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
+  // A held control has `aria-disabled`, since `disabled` would drop keyboard focus.
+  // That stops no press, so its handler must do nothing too.
   const held = out !== null
   useAskBeforeLeaving(stored !== null && !sameWords(words, stored))
 
   // A list read from the service is taken while rendering, once no check or save is
-  // out, so it is judged against the list as it then stands. One already known to be
-  // stored changes nothing.
+  // out, so it is judged against the list as it then stands. When it is the one already
+  // known to be stored, nothing changes.
   if (found !== null && !held) {
     setFound(null)
     if (lost !== null && sameWords(found, lost)) {
@@ -99,7 +99,7 @@ export function FilterWords() {
         setNotice('')
         setSaid(SAVED)
       } else if (preview !== null) {
-        // The check compared with the list stored before.
+        // The last check compared with the list that was stored before this one.
         setSaid('')
       }
       setPreview(null)
@@ -172,8 +172,8 @@ export function FilterWords() {
   )
 
   /**
-   * Whether text typed and not added stops it; if so, says why in place of the last
-   * answer.
+   * Whether text typed and not added stops a check or a save; if so, says why in place
+   * of the last answer.
    */
   function refused(act: 'check' | 'save'): boolean {
     if (!refuses(act)) {
@@ -261,8 +261,7 @@ export function FilterWords() {
       <h3 id={headingId} ref={heading} tabIndex={-1}>
         Words that rule a title out
       </h3>
-      {/* Each line stays on the page and changes its words, for a screen reader to
-          announce. */}
+      {/* Each line stays on the page, for the reason `StatusLine` gives. */}
       <p role="status">
         {loading === 'loading' || loading === 'retrying' ? 'Loading your words…' : ''}
       </p>
@@ -316,7 +315,8 @@ export function FilterWords() {
             words={overtaken ? noticeAnd(KEPT_YOURS, notice.words) : notice.words}
             times={notice.times}
           />
-          {/* Named for the list, after the word each shows. */}
+          {/* The hidden word tells this Save, in a list of the buttons, from those of
+              the profile. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
             Check <span className="visually-hidden">words</span>
           </button>{' '}
