@@ -23,7 +23,7 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.people import SETTLED_AFTER
 
-NOBODY = 0  # no person's number
+NOBODY = 0
 
 
 @pytest.fixture

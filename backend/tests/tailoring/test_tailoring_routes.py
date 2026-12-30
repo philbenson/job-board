@@ -107,6 +107,7 @@ async def resume_service(database_url: str, reader: Reader) -> AsyncIterator[Ser
         return openings.of(model)
 
     app.dependency_overrides[tailoring_model_factory] = lambda: built_on
+    # A test that fails in the middle of a run would otherwise wait the whole grace for it.
     app.state.model_runs = ModelRuns(grace_seconds=0.1)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
@@ -305,7 +306,7 @@ async def test_an_older_tab_changes_nothing_that_it_does_not_show(
 async def test_one_thrown_away_is_gone_for_good_and_still_counts_for_the_day(
     service: Service, planted: Planted, job: int
 ) -> None:
-    twin = planted.posting(source="lever")
+    twin = planted.posting(source="lever")  # the same job on another board
     edited = (await service.save(job, await service.written(job), "Mine")).json()["resume"]
 
     for _ in range(2):  # the second finds nothing left to do, and answers the same
@@ -347,7 +348,8 @@ async def test_one_thrown_away_as_its_person_is_deleted_waits_and_ends_neither(
     written = await service.written(job)
 
     with another_connection(planted.database_url) as deleting:
-        # PostgreSQL ends whichever looks for a deadlock first, which is to be the deletion.
+        # In a deadlock PostgreSQL would end the deletion, which looks for one first, and the test
+        # would fail.
         deleting.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
         for reached in (  # a deletion's order, whose cascade comes to the earlier row first
             "SELECT id FROM people WHERE id = :id FOR UPDATE",

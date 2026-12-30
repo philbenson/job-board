@@ -48,6 +48,7 @@ def per_run_database(server: URL) -> Iterator[str]:
             url = stack.enter_context(run_database(server, NAME_PREFIX))
         except NoDatabase as error:
             refusal = str(error)
+        # Outside the except block, so that no message of the driver's is shown with it.
         if refusal is not None:
             pytest.fail(
                 f"{refusal} for the tests. If it is the local "

@@ -293,7 +293,8 @@ async def test_a_brief_kept_as_its_person_is_deleted_waits_and_ends_neither(
     task, held = await briefs.under_way(job, drafted())
 
     with another_connection(planted.database_url) as deletion:
-        # PostgreSQL ends whichever looks for a deadlock first, which is to be the deletion.
+        # In a deadlock PostgreSQL would end the deletion, which looks for one first, and the test
+        # would fail.
         deletion.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
         for reached in (  # a deletion's order, whose cascade comes to the earlier brief first
             text("SELECT id FROM people WHERE id = :id FOR UPDATE").bindparams(id=reader.id),

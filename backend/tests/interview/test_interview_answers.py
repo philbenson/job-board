@@ -108,7 +108,7 @@ async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
         return await reading(session, person_id)
 
     async def held_run(*arguments: Any) -> None:
-        # Until a run saves a step, each of the two has seen the last one there is.
+        # Were the first run over before the second is told, the second would be refused as changed.
         await both_are_told.wait()
         await runs.run_interview(*arguments)
 

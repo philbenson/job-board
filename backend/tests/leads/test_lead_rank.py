@@ -253,8 +253,8 @@ def test_a_company_to_move_for_is_known_by_the_table_the_search_is_held_to(
     [
         ("remote", None, "100"),
         ("remote", "on-site", "100"),
-        ("on-site", "remote", "55"),  # less five days
-        ("hybrid", "on-site", "65"),  # less three
+        ("on-site", "remote", "55"),  # 0.8 less five days
+        ("hybrid", "on-site", "65"),  # 0.8 less three
         ("hybrid", None, "65"),
         ("on-site", None, "55"),
         (None, "remote", "100"),

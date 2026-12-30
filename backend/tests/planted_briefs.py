@@ -124,8 +124,8 @@ def asked_for(
 
 
 def brief_rows(planted: Planted, reader: Reader) -> list[tuple[Any, ...]]:
-    """Each brief kept for a person, oldest first: its id, posting, first line, whether it ended,
-    and failure.
+    """Each writing kept for a person, of any kind, oldest first: its id, posting, a brief's first
+    line, whether it ended, and failure.
     """
     rows = run(
         planted.database_url,

@@ -310,6 +310,7 @@ async def held_save(
     service: Service, database_url: str, person: dict[str, str], body: dict[str, Any]
 ) -> AsyncIterator[asyncio.Task[httpx.Response]]:
     """A save whose key is accepted, waiting for another of the same person's to be written."""
+    # This also adds the person's row, which the insert below reads.
     assert (await service.client.get("/model-key", headers=person)).status_code == 404
     token = person["Authorization"].removeprefix("Bearer ")
     user = jwt.decode(token, options={"verify_signature": False})["sub"]

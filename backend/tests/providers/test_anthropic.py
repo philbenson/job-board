@@ -1,4 +1,7 @@
-"""What Anthropic's API alone does, asked and answered through its real client."""
+"""What Anthropic's API alone does, asked and answered through its real client.
+
+What every provider has to do the same is in ``test_every_provider.py``.
+"""
 
 import secrets
 

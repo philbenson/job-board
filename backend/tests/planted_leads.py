@@ -35,7 +35,11 @@ class Reader:
 
 
 class Planted:
-    """What one test adds, all removed after it."""
+    """The people, postings and scores one test adds, all removed after it.
+
+    The rows it adds to ``settings_boards`` stay, so a test that plants a posting with
+    ``named=False`` gives it a board that no other test uses.
+    """
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
@@ -141,7 +145,6 @@ class Planted:
         )
 
     def leads(self, reader: Reader, count: int) -> None:
-        """This many leads of the person's, each a job of its own."""
         with self.engine.begin() as connection:
             planted = connection.execute(
                 text(

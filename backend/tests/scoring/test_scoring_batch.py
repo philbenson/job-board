@@ -529,7 +529,6 @@ async def test_passes_over_one_posting_with_no_answer_once_the_next_is_answered(
     result = await run(engine, person, Fake(error_of(), GOOD))
 
     assert result == BatchResult(person, rated=2, unreadable=0, end="finished")
-    # The one passed over has no answer in its place, and waits a day.
     assert await scores_of(engine, person) == [
         (postings[1], "scored", 4),
         (postings[2], "scored", 4),
@@ -609,7 +608,8 @@ async def test_stops_at_a_second_posting_with_no_answer_in_one_batch(engine: Asy
 async def test_an_unreadable_reply_is_the_reason_of_the_stop_it_leads_to(
     engine: AsyncEngine, then: Exception
 ) -> None:
-    # The next dispatch puts right neither, and only this reason is heard of.
+    # A stop for either is left to the next dispatch, which could read the reply no better. An
+    # unreadable reply fails the run, so somebody hears of it.
     person = await add_person(engine)
     await add_postings(engine, 3)
     unreadable = UnreadableReply("TypeError")

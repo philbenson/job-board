@@ -37,7 +37,8 @@ HEAD_TABLES = [
     "settings_boards",
     "unrated_requests",
 ]
-# In name order, each by the models' naming convention.
+# The key, unique and check constraints of the fetcher's tables, in name order. Each name is made by
+# the models' naming convention.
 FETCHER_CONSTRAINTS = [
     "ck_fetch_runs_outcome",
     "ck_posting_forms_counted_together",

@@ -50,6 +50,7 @@ def lambda_surroundings(aws_address: str, nowhere: Path) -> Iterator[Surrounding
     """A new execution environment: no parameter read yet, AWS's own variables set, and two
     of the command's settings holding values that lead nowhere.
     """
+    # Each handler sets the levels of these as it starts, which would last into later tests.
     loggers = [logging.getLogger(), logging.getLogger(LOGGER_NAME)]
     levels = [logger.level for logger in loggers]
     with pytest.MonkeyPatch.context() as patch:

@@ -58,6 +58,7 @@ async def question_service(database_url: str, reader: Reader) -> AsyncIterator[S
         return nullcontext(model)
 
     app.dependency_overrides[question_model_factory] = lambda: built_on
+    # One test stops the service in the middle of a run, and would wait the whole grace for it.
     app.state.model_runs = ModelRuns(grace_seconds=0.1)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)

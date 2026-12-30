@@ -584,7 +584,8 @@ async def test_a_job_rated_by_a_link_taken_back_since_is_not_paid_for_again(
 async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     engine: AsyncEngine,
 ) -> None:
-    # PostgreSQL takes at most 65,535 parameters in one statement.
+    # Each drop is four values, so these are 68,000 in all. PostgreSQL takes at most 65,535
+    # parameters in one statement.
     many = 17_000
     person = await add_person(engine, "sales")
     await run(

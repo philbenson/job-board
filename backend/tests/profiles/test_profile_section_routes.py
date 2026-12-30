@@ -106,7 +106,6 @@ SECTIONS = {
 
 
 def test_every_section_but_the_target_titles_is_in_these_tests() -> None:
-    # The target titles have their own route tests.
     assert {section.key for section in SECTIONS.values()} == (
         set(Profile.model_fields) - {"target_titles"}
     )
@@ -232,8 +231,8 @@ async def test_a_stored_text_that_shows_nothing_reads_and_its_section_saves_once
 async def test_a_stored_text_keeps_a_long_run_of_marks_until_its_section_is_saved_again(
     someone: Someone, migrated_database_url: str
 ) -> None:
-    # The checks once took any number of marks in a row. Of the second text a save keeps
-    # thirty marks that show nothing alone, and drops the one that does.
+    # As stored when the checks took any number of marks in a row. Only the first text is saved
+    # again. A save would cut the second to thirty marks that show nothing alone, and refuse it.
     marked = "G\u00f3" + "\u0301" * 60
     alone = "\u0316" * 30 + "\u302e"
     before = {"own_rules": {"rules": [marked, alone]}}

@@ -134,6 +134,7 @@ def test_the_longest_profile_is_one_with_every_section_at_its_limits() -> None:
 @EACH_PROVIDER
 def test_a_hundred_ratings_keep_the_opening_through_each_run_of_25(provider: Provider) -> None:
     bill = Bill(provider)
+    # A rating is asked for with no tools, so nothing is added for them.
     opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), 1_600)
     for posting in range(100):
         bill.opening(opening, sent_before=posting % 25 != 0)

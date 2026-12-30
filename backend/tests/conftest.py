@@ -22,6 +22,7 @@ EACH_PROGRAM = TESTS / "each_program"
 
 # Here, so that it holds before any test's module is read.
 refuse_every_other_computer(but=server_url().host)
+# A Python program that a test starts is held to the same: it runs ``sitecustomize.py`` there.
 os.environ["PYTHONPATH"] = os.pathsep.join(
     filter(None, (str(EACH_PROGRAM), os.environ.get("PYTHONPATH")))
 )
