@@ -219,7 +219,9 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 ) -> None:
     bill = Bill(provider)
     for _ in range(100):
-        opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), LONGEST_PROFILE_CHARACTERS)
+        opening = bill.tokens(
+            RATING_INSTRUCTIONS, Rating.model_json_schema(), LONGEST_PROFILE_CHARACTERS
+        )
         bill.opening(opening, sent_before=False)
         bill.reads(bill.tokens(MAX_POSTING_TEXT_CHARACTERS))
         bill.writes(5_120)
