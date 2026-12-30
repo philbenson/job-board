@@ -4,14 +4,18 @@ To anybody else its number is one that does not exist, though they rated, starre
 something written about a job with the same words. Its owner can do all of it with no rating.
 
 The requests come from the app's own description, so one that is added later is tried here with
-nobody naming it. It fails until this file knows what each number in it is the number of, and what
-to send for each field that it cannot do without. Each failure says which is owed.
+nobody naming it. It fails until this file knows what each number in it is the number of, what to
+send for each field that it cannot do without, and how to send a posting's number wherever it takes
+one. Each failure says which is owed.
+
+What the description does not show is not tried: a route left out of it, a posting named by words,
+or one that is reached from the number of something else.
 """
 
 import json
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 import pytest
@@ -59,6 +63,15 @@ FILLED: Mapping[str, Callable[[Kept], Any]] = {
     "update_id": lambda kept: kept.update,
 }
 
+
+class Answer(NamedTuple):
+    """All that an answer says, so that two are the same only if nothing tells them apart."""
+
+    status: int
+    body: str
+    headers: Mapping[str, str]
+
+
 type Schema = Mapping[str, Any]
 
 DESCRIPTION: Schema = create_app(make_settings()).openapi()
@@ -84,6 +97,14 @@ def _numbers_in(name: str, schema: Schema) -> Iterator[str]:
             yield from _numbers_in(field, inside)
 
 
+def _fields_of(sent: Any) -> Iterator[str]:
+    """The name of each field, however deep, of what a request sends."""
+    if isinstance(sent, dict):
+        for field, inside in sent.items():
+            yield field
+            yield from _fields_of(inside)
+
+
 class Unfilled(Exception):
     """A field that a request cannot do without, and that nothing here says how to fill."""
 
@@ -102,7 +123,6 @@ class Request:
         return {
             one["name"]: (one["in"], one.get("required", False), one["schema"])
             for one in self.described.get("parameters", [])
-            if one["in"] != "header"
         }
 
     @property
@@ -115,25 +135,21 @@ class Request:
         schema: Schema = content[kind]["schema"]
         return schema
 
-    def numbers(self) -> set[str]:
-        of_parameters = (
-            number
-            for name, (_, _, schema) in self.parameters.items()
-            for number in _numbers_in(name, schema)
-        )
-        return {*of_parameters, *_numbers_in("body", self.body or {})}
+    def numbers(self) -> Iterator[str]:
+        """The name of each number that it takes, once for each place it takes one in."""
+        for name, (_, _, schema) in self.parameters.items():
+            yield from _numbers_in(name, schema)
+        yield from _numbers_in("body", self.body or {})
 
     async def sent(
         self, client: httpx.AsyncClient, reader: Reader, posting: int, kept: Kept
-    ) -> tuple[int, str]:
-        """The status and the body of the answer to the person, about the posting of the number."""
-        path: dict[str, Any] = {}
-        query: dict[str, Any] = {}
+    ) -> Answer:
+        """The answer to the person, about the posting of the number."""
+        by_place: dict[str, dict[str, Any]] = {"path": {}, "query": {}, "header": {}}
         try:
             for name, (place, required, schema) in self.parameters.items():
-                if required or name in FILLED:
-                    into = path if place == "path" else query
-                    into[name] = self._value(name, schema, posting, kept)
+                if required or name in {*FILLED, *NAMES_A_POSTING}:
+                    by_place[place][name] = self._value(name, schema, posting, kept)
             body = None if self.body is None else self._value("body", self.body, posting, kept)
         except Unfilled as unfilled:
             pytest.fail(
@@ -141,18 +157,25 @@ class Request:
                 "fills. Say in FILLED what to send there, so that the request is tried on a "
                 "posting that belongs to somebody else."
             )
+        takes = [name for name in self.numbers() if name in NAMES_A_POSTING]
+        sends = [name for name in _fields_of({**by_place, "body": body}) if name in NAMES_A_POSTING]
+        assert len(sends) == len(takes), (
+            f"{self} takes a posting's number, and this file sends {len(sends)} of {len(takes)}. "
+            "Have Request._value fill the field, or pick the shape of the body, that it leaves "
+            "out, so that the request is tried on a posting that belongs to somebody else."
+        )
         answer = await client.request(
             self.method,
-            self.path.format(**path),
-            params=query,
+            self.path.format(**by_place["path"]),
+            params=by_place["query"],
             json=body,
-            headers=reader.headers,
+            headers=reader.headers | by_place["header"],
         )
         assert answer.status_code != 422, (
             f"{self} refuses what this file sends, so nothing was tried: {answer.text}. Correct "
             "what FILLED says of the fields named there."
         )
-        return answer.status_code, answer.text
+        return Answer(answer.status_code, answer.text, dict(answer.headers))
 
     def _value(self, name: str, schema: Schema, posting: int, kept: Kept) -> Any:
         if name in NAMES_A_POSTING:
@@ -179,7 +202,7 @@ REQUESTS = [
     for path, methods in DESCRIPTION["paths"].items()
     for method, described in methods.items()
 ]
-OF_A_POSTING = [one for one in REQUESTS if one.numbers() & NAMES_A_POSTING]
+OF_A_POSTING = [one for one in REQUESTS if not NAMES_A_POSTING.isdisjoint(one.numbers())]
 # What starts a run that asks a model is the only thing answered before it is done.
 ASKS_A_MODEL = [one for one in OF_A_POSTING if "202" in one.described["responses"]]
 each_request = pytest.mark.parametrize("request_", OF_A_POSTING, ids=str)
@@ -325,11 +348,11 @@ async def test_its_owner_can_ask_for_all_that_a_rated_job_allows(
     owner = person_ready(planted)
     owned = planted.posting(owner=owner)
     of_no_lead = await request_.sent(client, owner, NO_SUCH_NUMBER, Kept())
-    status, body = await request_.sent(client, owner, owned, Kept())
-    if of_no_lead == (404, json.dumps({"detail": NO_SUCH_LEAD}, separators=(",", ":"))):
-        assert status in range(200, 300), body
+    answer = await request_.sent(client, owner, owned, Kept())
+    if of_no_lead.status == 404 and json.loads(of_no_lead.body) == {"detail": NO_SUCH_LEAD}:
+        assert answer.status in range(200, 300), answer.body
     else:  # it is about something kept on the job, and nothing is kept yet
-        assert (status, body) == of_no_lead
+        assert answer == of_no_lead
 
 
 @each_request
@@ -339,8 +362,8 @@ async def test_its_owner_can_change_and_take_back_what_they_keep_on_it(
     owner = person_ready(planted)
     owned = planted.posting(owner=owner)
     kept = keeps_everything(planted, owner, owned)
-    status, body = await request_.sent(client, owner, owned, kept)
-    assert status in range(200, 300), body
+    answer = await request_.sent(client, owner, owned, kept)
+    assert answer.status in range(200, 300), answer.body
 
 
 @each_that_asks_a_model
@@ -350,8 +373,8 @@ async def test_a_model_is_asked_nothing_about_a_job_whose_text_its_owner_has_not
     owner = person_ready(planted)
     without = planted.posting(owner=owner, content=None)
     before = every_row(planted.database_url)
-    status, body = await request_.sent(client, owner, without, Kept())
-    assert (status, json.loads(body)) == (409, {"detail": NO_TEXT_YET})
+    answer = await request_.sent(client, owner, without, Kept())
+    assert (answer.status, json.loads(answer.body)) == (409, {"detail": NO_TEXT_YET})
     assert every_row(planted.database_url) == before
 
 
@@ -362,5 +385,65 @@ async def test_a_boards_posting_with_no_text_is_asked_about_all_the_same(
     reader = person_ready(planted)
     posting = planted.posting(content=None)
     planted.score(reader, posting)
-    status, body = await request_.sent(client, reader, posting, Kept())
-    assert status == 202, body
+    answer = await request_.sent(client, reader, posting, Kept())
+    assert answer.status == 202, answer.body
+
+
+# Made-up requests, to see what the tests above would make of each.
+A_NUMBER = {"type": "integer"}
+WITH_A_NUMBER = {"properties": {"about": A_NUMBER}}
+
+
+def _taking(body: Schema) -> Request:
+    content = {"application/json": {"schema": body}}
+    return Request("POST", "/made-up", {"requestBody": {"content": content}})
+
+
+async def _sent_to(answer: httpx.Response, request_: Request) -> tuple[Answer, str]:
+    """What the made-up request gives for that answer, and all that was sent in it."""
+    asked: list[httpx.Request] = []
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return answer
+
+    transport = httpx.MockTransport(answers)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        given = await request_.sent(client, Reader(0, {}), 1234, Kept())
+    (request,) = asked
+    return given, f"{request.url} {request.content.decode()}"
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        Request(
+            "GET",
+            "/made-up",
+            {"parameters": [{"name": "posting_id", "in": "query", "schema": A_NUMBER}]},
+        ),
+        _taking(WITH_A_NUMBER),
+    ],
+    ids=str,
+)
+async def test_a_number_that_a_request_can_do_without_is_sent(request_: Request) -> None:
+    _, sent = await _sent_to(httpx.Response(200), request_)
+    assert "1234" in sent
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"properties": {"job": WITH_A_NUMBER}}, {"anyOf": [{"properties": {}}, WITH_A_NUMBER]}],
+    ids=["inside a field that it can do without", "in the second of two shapes"],
+)
+async def test_a_request_that_was_not_sent_the_number_it_takes_fails(body: Schema) -> None:
+    with pytest.raises(AssertionError, match=r"POST /made-up .* sends 0 of 1\."):
+        await _sent_to(httpx.Response(200), _taking(body))
+
+
+async def test_answers_that_only_a_header_tells_apart_are_not_the_same() -> None:
+    found, none = [
+        (await _sent_to(httpx.Response(404, headers={"X-Found": count}), _taking(WITH_A_NUMBER)))[0]
+        for count in ("1", "0")
+    ]
+    assert found != none
