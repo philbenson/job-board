@@ -63,7 +63,10 @@ All come from the environment, and are checked before anything else happens. `DA
 | `ASHBY_BOARDS` | Ashby boards: the last part of the address `jobs.ashbyhq.com/<token>` |
 | `JOBICY_GEO` | the places to ask Jobicy for, by Jobicy's own names for them, such as `usa,canada`; [this answer of its API](https://jobicy.com/api/jobs?get=locations) lists them all |
 
-Each list is board tokens, or names of places, separated by commas, none of them twice. Each is lower-case letters, digits, `_` and `-`, begins with a letter or a digit, and has at most 100 characters. A board whose address needs a capital, a space or another character cannot be named here yet.
+A list is board tokens, or names of places, separated by commas, none of them twice. Each begins with a letter or a digit and has at most 100 characters.
+
+- **A board's token** is letters, digits, `.`, `_` and `-`. Greenhouse and Ashby find a board by its token in any letter case, so the fetcher writes it in lower case, and two spellings are one board. Lever finds a board only by its token exactly as the address has it, so copy the capitals. A board whose address has a space, which Ashby allows, or another character cannot be named here yet.
+- **A place's name** is lower-case letters, digits, `_` and `-`.
 
 Lever keeps some companies on a European host, with addresses under `jobs.eu.lever.co`. The fetcher does not ask that host, so such a board fails with the code `status` and 404.
 

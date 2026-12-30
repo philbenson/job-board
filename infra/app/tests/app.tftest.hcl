@@ -475,8 +475,11 @@ run "the_code_reads_the_names_that_are_set" {
   }
 
   assert {
-    condition     = strcontains(file("${path.module}/../../fetcher/internal/settings/settings.go"), "`^${local.listed_name}$`")
-    error_message = "The pattern of a name in variables.tf differs from the fetcher's, so a list can be deployed that the fetcher refuses, and it then reads nothing."
+    condition = [
+      for name, pattern in { boardName = local.board_name, placeName = local.place_name } : name
+      if !strcontains(file("${path.module}/../../fetcher/internal/settings/settings.go"), "${name} = regexp.MustCompile(`^${pattern}$`)")
+    ] == []
+    error_message = "The pattern of a board's name or of a place's in variables.tf differs from the fetcher's, so a list can be deployed that the fetcher refuses, and it then reads nothing."
   }
 }
 
@@ -533,15 +536,29 @@ run "a_list_with_a_space_is_refused" {
   expect_failures = [var.greenhouse_boards]
 }
 
-# The fetcher takes a name in lower case alone, and one it refuses stops all four
-# sources from being read.
+run "a_board_may_have_a_dot_and_a_capital_in_its_name" {
+  command = plan
+
+  variables {
+    greenhouse_boards = "Acme.example,acme-two"
+    lever_boards      = "Acme.example,acme-two"
+    ashby_boards      = "Acme.example,acme-two"
+  }
+
+  assert {
+    condition     = toset(values(local.lists)) == toset(["Acme.example,acme-two"])
+    error_message = "The fetcher must get each name as it was typed, since Lever tells its letter cases apart."
+  }
+}
+
+# One name the fetcher refuses stops all four sources from being read.
 run "a_board_the_fetcher_would_refuse_is_refused" {
   command = plan
 
   variables {
-    greenhouse_boards = "Acme"
-    lever_boards      = "Acme"
-    ashby_boards      = "Acme"
+    greenhouse_boards = "acme,.."
+    lever_boards      = ".acme"
+    ashby_boards      = "acme/jobs"
   }
 
   expect_failures = [var.greenhouse_boards, var.lever_boards, var.ashby_boards]
@@ -553,6 +570,16 @@ run "a_place_the_fetcher_would_refuse_is_refused" {
 
   variables {
     jobicy_geo = "USA"
+  }
+
+  expect_failures = [var.jobicy_geo]
+}
+
+run "a_place_with_a_dot_is_refused" {
+  command = plan
+
+  variables {
+    jobicy_geo = "u.s.a"
   }
 
   expect_failures = [var.jobicy_geo]

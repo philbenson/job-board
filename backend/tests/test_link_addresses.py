@@ -1,6 +1,10 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from job_board.links.addresses import (
+    BOARD,
     LONGEST_ADDRESS,
     AddressRefused,
     PostingAddress,
@@ -14,6 +18,7 @@ ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 # An invented name and password, as an address carries them before its host. Kept
 # apart from the host because the two together read as an email address.
 SIGNED_IN = "someone:secret@"
+REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def refusal(pasted: str) -> RefusalReason:
@@ -56,6 +61,32 @@ def refusal(pasted: str) -> RefusalReason:
             f"https://jobs.lever.co/larkspur/{LEVER_ID}?lever-source=a/b",
             "lever",
             "larkspur",
+            LEVER_ID,
+        ),
+        # A board's name may hold a dot after its first character.
+        (
+            "https://boards.greenhouse.io/ottermere.example/jobs/1001",
+            "greenhouse",
+            "ottermere.example",
+            "1001",
+        ),
+        (
+            f"https://jobs.lever.co/larkspur.example/{LEVER_ID}",
+            "lever",
+            "larkspur.example",
+            LEVER_ID,
+        ),
+        (
+            f"https://jobs.ashbyhq.com/quillon.example/{ASHBY_ID}",
+            "ashby",
+            "quillon.example",
+            ASHBY_ID,
+        ),
+        # Lever answers a name in its own letter case alone.
+        (
+            f"https://jobs.lever.co/Larkspur.Example/{LEVER_ID}",
+            "lever",
+            "Larkspur.Example",
             LEVER_ID,
         ),
         # Greenhouse and Ashby answer one board under any letter case.
@@ -115,6 +146,10 @@ def test_reads_the_source_board_and_posting_from_a_job_s_address(
         # A board's name or a posting's id its source would not write.
         f"https://boards.greenhouse.io/{'a' * 101}/jobs/1001",
         "https://boards.greenhouse.io/-ottermere/jobs/1001",
+        "https://boards.greenhouse.io/.ottermere/jobs/1001",
+        "https://boards.greenhouse.io/../jobs/1001",
+        f"https://jobs.lever.co/../{LEVER_ID}",
+        f"https://jobs.ashbyhq.com/./{ASHBY_ID}",
         "https://boards.greenhouse.io/ottermere/jobs/0",
         "https://boards.greenhouse.io/ottermere/jobs/-1",
         f"https://boards.greenhouse.io/ottermere/jobs/{'1' * 20}",
@@ -136,6 +171,13 @@ def test_a_european_lever_address_is_refused_by_name_since_the_fetcher_never_ask
     assert refusal(f"https://jobs.eu.lever.co/larkspur/{LEVER_ID}") == "european-lever"
     assert refusal("https://jobs.eu.lever.co/") == "european-lever"
     assert refusal("https://jobs.eu.lever.co.example.com/larkspur") == "not-a-job-address"
+
+
+def test_a_link_may_name_the_boards_that_the_fetcher_s_settings_may() -> None:
+    settings = REPOSITORY / "fetcher" / "internal" / "settings" / "settings.go"
+    [name] = re.findall(r"boardName += regexp\.MustCompile\(`\^(.+)\$`\)", settings.read_text())
+
+    assert f"(?P<board>{name})" == BOARD
 
 
 def test_says_why_an_employer_s_own_page_with_a_greenhouse_number_is_not_enough() -> None:

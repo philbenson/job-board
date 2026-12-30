@@ -30,10 +30,15 @@ variable "fetcher_package" {
 
 # The fetcher decides what the name of a board or a place may hold, and one name it
 # refuses stops every source from being read. So each list is held to the fetcher's
-# own rule before it is deployed. Only a name given twice is left for it to refuse.
+# own rule before it is deployed. Only a name given twice is left for it to refuse,
+# in two letter cases too where the source takes either.
 locals {
-  listed_name = "[a-z0-9][a-z0-9_-]{0,99}" # namePattern in fetcher/internal/settings/settings.go: a test compares them
-  name_list   = "^(${local.listed_name}(,${local.listed_name})*)?$"
+  # boardName and placeName in fetcher/internal/settings/settings.go: a test compares them
+  board_name = "[A-Za-z0-9][A-Za-z0-9._-]{0,99}"
+  place_name = "[a-z0-9][a-z0-9_-]{0,99}"
+
+  board_list = "^(${local.board_name}(,${local.board_name})*)?$"
+  place_list = "^(${local.place_name}(,${local.place_name})*)?$"
 }
 
 variable "greenhouse_boards" {
@@ -42,19 +47,19 @@ variable "greenhouse_boards" {
   description = "The Greenhouse boards to read, separated by commas. Empty reads none."
 
   validation {
-    condition     = can(regex(local.name_list, var.greenhouse_boards))
-    error_message = "Separate the boards by single commas, with no spaces. Each is at most 100 lower-case letters, digits, hyphens and underscores."
+    condition     = can(regex(local.board_list, var.greenhouse_boards))
+    error_message = "Separate the boards by single commas, with no spaces. Each begins with a letter or a digit, and is at most 100 letters, digits, dots, hyphens and underscores."
   }
 }
 
 variable "lever_boards" {
   type        = string
   default     = ""
-  description = "The Lever boards to read, separated by commas. Empty reads none."
+  description = "The Lever boards to read, separated by commas, each with the capitals its address has. Empty reads none."
 
   validation {
-    condition     = can(regex(local.name_list, var.lever_boards))
-    error_message = "Separate the boards by single commas, with no spaces. Each is at most 100 lower-case letters, digits, hyphens and underscores."
+    condition     = can(regex(local.board_list, var.lever_boards))
+    error_message = "Separate the boards by single commas, with no spaces. Each begins with a letter or a digit, and is at most 100 letters, digits, dots, hyphens and underscores."
   }
 }
 
@@ -64,8 +69,8 @@ variable "ashby_boards" {
   description = "The Ashby boards to read, separated by commas. Empty reads none."
 
   validation {
-    condition     = can(regex(local.name_list, var.ashby_boards))
-    error_message = "Separate the boards by single commas, with no spaces. Each is at most 100 lower-case letters, digits, hyphens and underscores."
+    condition     = can(regex(local.board_list, var.ashby_boards))
+    error_message = "Separate the boards by single commas, with no spaces. Each begins with a letter or a digit, and is at most 100 letters, digits, dots, hyphens and underscores."
   }
 }
 
@@ -75,8 +80,8 @@ variable "jobicy_geo" {
   description = "The places to ask Jobicy for, by its own names for them in lower case, separated by commas, as in usa,canada. Empty leaves Jobicy unread."
 
   validation {
-    condition     = can(regex(local.name_list, var.jobicy_geo))
-    error_message = "Separate the places by single commas, with no spaces. Each is at most 100 lower-case letters, digits, hyphens and underscores, as in usa,canada."
+    condition     = can(regex(local.place_list, var.jobicy_geo))
+    error_message = "Separate the places by single commas, with no spaces. Each begins with a letter or a digit, and is at most 100 lower-case letters, digits, hyphens and underscores, as in usa,canada."
   }
 }
 
