@@ -300,3 +300,14 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Tailored resumes | one at a time, 10 a day |
 
 The other sections of the profile have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give.
+
+### What takes longer as it grows
+
+Nothing limits how many leads a person can have, or how many people the service rates postings for. More of either makes a wait longer, and each wait is cut off somewhere:
+
+| What grows | How long it takes | When it takes too long |
+| --- | --- | --- |
+| One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting. | After 15 seconds the page says that the leads could not be loaded. |
+| People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people. The deployed service does this every quarter of an hour. | It is stopped after 5 minutes. By the time that 100 took, about 550 people fit. With more, nobody is queued, so nobody gets new ratings. |
+
+These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. People who look at their leads at the same moment share the processor, and that was not measured. Both waits also grow with the postings stored, and a closed posting is never deleted.

@@ -84,8 +84,9 @@ resource "aws_lambda_function" "dispatch" {
     command = ["job_board.functions.dispatch.handler"]
   }
 
-  # One query for each person, then a message for each: about a second and a half each on
-  # the smallest database once 100,000 postings are stored.
+  # One query for each person, one after another, and nobody is queued until the last has
+  # its answer. docs/what-it-does.md, under "What takes longer as it grows", says how many
+  # people fit.
   timeout = 300
 
   # Python takes about 120 MB once this function's libraries are loaded, which

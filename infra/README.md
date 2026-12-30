@@ -84,6 +84,8 @@ The budget only warns. What holds back a function that runs away is the limits b
 
 **Dispatch** queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour, for a short scoring run that never calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
 
+It asks the database about one person after another, and queues them only once it has asked about everybody. A run that is stopped after its 5 minutes has therefore queued nobody. [What takes longer as it grows](../docs/what-it-does.md#what-takes-longer-as-it-grows) says how many people fit in that time.
+
 ## Setting it up
 
 You need the web service running, as [deploying it](../docs/deploying.md) sets it up. You also need an AWS account, [Terraform](https://developer.hashicorp.com/terraform/install) 1.17.3 or a later 1.17, and the [AWS command line](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2.32.0 or newer, for its `aws login`. Step 2 asks one question of [GitHub's command line](https://cli.github.com/), `gh`, signed in, and step 4 runs a check with [uv](https://docs.astral.sh/uv/). The database must already be on its newest migration and reachable from the internet over an encrypted connection.
