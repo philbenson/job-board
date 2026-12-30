@@ -3,9 +3,11 @@
 import re
 
 import pytest
+from pydantic import BaseModel
 
 from job_board.evaluation.marking import Found, KeyWords, mark
 from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.back_end_engineer import BACK_END_ENGINEER
 from job_board.evaluation.person import Answer, MadeUpPerson
 from job_board.evaluation.profile_fields import FREE_TEXT, expected_fields, found_fields
 from job_board.interview.answer_text import checked_answer
@@ -28,7 +30,7 @@ def texts_in(value: object) -> list[str]:
         return [text for part in value.values() for text in texts_in(part)]
     if isinstance(value, list):
         return [text for item in value for text in texts_in(item)]
-    if isinstance(value, bool):  # said in words of the person's own
+    if value is None or isinstance(value, bool):  # left out, or said in the person's words
         return []
     return [f"{value:,}" if isinstance(value, int) else str(value)]
 
@@ -116,6 +118,15 @@ def test_the_expected_profile_marks_as_wholly_right(person: MadeUpPerson) -> Non
     assert marks.named("right") == list(expected)
 
 
+def test_the_engineer_answers_every_section() -> None:
+    given = {field.partition(".")[0] for field in found_fields(BACK_END_ENGINEER.expected)}
+    missed = [section for section in Profile.model_fields if section not in given]
+    assert not missed, (
+        f"evaluation/people/back_end_engineer.py says nothing of {', '.join(missed)}: add an "
+        "answer that gives it to ANSWERS, and what should be saved from that answer to EXPECTED"
+    )
+
+
 def test_the_traps_are_set() -> None:
     """One of each kind the interviewer could fall for, somewhere among the three."""
     engineer, coordinator, client_services = PEOPLE
@@ -147,6 +158,28 @@ def test_fields_are_folded_as_the_profile_folds_them_and_an_empty_section_still_
     }
     assert found_fields(profile) == fields
     assert found_fields(Profile()) == {}
+
+
+class Talk(BaseModel):
+    title: str
+    year: int | None = None
+
+
+class Talks(BaseModel):
+    given: list[Talk]
+
+
+class ProfileWithTalks(Profile):
+    """With a section whose entries may leave a part out."""
+
+    talks: Talks
+
+
+def test_an_entry_may_leave_a_part_out() -> None:
+    profile = ProfileWithTalks(talks=Talks(given=[Talk(title="Tide TABLES")]))
+    assert found_fields(profile) == {
+        "talks.given": frozenset({(("title", "tide tables"), ("year", None))})
+    }
 
 
 def test_free_text_is_expected_by_key_words_and_the_rest_by_value() -> None:

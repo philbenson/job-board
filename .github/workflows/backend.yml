@@ -27,6 +27,8 @@ on:
       - "fetcher/internal/settings/settings.go"
       # Another reads the settings that this page writes.
       - "docs/getting-started.md"
+      # Another counts the sections of the profile that this page describes.
+      - "docs/what-it-does.md"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 

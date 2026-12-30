@@ -42,8 +42,8 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
       <UnaddedContext value={unadded}>{children}</UnaddedContext>
       <StatusLine {...part.notice} />
       {/* Named for its part, after the word it shows, so a list of the
-          page's buttons tells the nine apart and a spoken "Save" still
-          matches. */}
+          page's buttons tells one Save from another and a spoken "Save"
+          still matches. */}
       <button type="button" aria-disabled={part.held} onClick={save}>
         Save{' '}
         <span className="visually-hidden">{heading.toLowerCase()}</span>

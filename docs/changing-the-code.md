@@ -134,21 +134,22 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 3. **The interviewer's tool that saves it**, in `SectionName` and `SECTION_TOOLS` in `interview/tools.py`.
 4. **Its lines** in `profiles/profile_text.py`. A rating reads that text alone.
 5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `provider_choice/cost_estimates.py`.
-6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/wording/sectionHeadings.ts`, and its part in `frontend/src/components/profile/ProfilePanel.tsx`.
-7. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
+6. **An answer that gives it**, and what should be saved from that answer, for the made-up engineer in `evaluation/people/back_end_engineer.py`, who answers every section. Until somebody gives it, no measured interview shows whether it is saved right.
+7. **The number of sections**, in `INSTRUCTIONS` in `interview/prompt.py` and in [what the job board does](what-it-does.md#the-profile), whose table gets a row for it.
+8. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
+9. **The web app**, once the types are written: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/wording/sectionHeadings.ts`, and its part in `frontend/src/components/profile/ProfilePanel.tsx`.
 
 A test or the type check fails while any of those is missing. Nothing notices these:
 
 | Where | What |
 | --- | --- |
-| `INSTRUCTIONS` in `interview/prompt.py` | the number of sections, and the list of what each holds |
-| `INTERVIEW_MODEL_CALLS` in `interview/graph.py` | the number of requests an interview may make, which rests on the number of sections |
+| `INSTRUCTIONS` in `interview/prompt.py` | what the section holds, in the list that follows the number |
+| `INTERVIEW_MODEL_CALLS` in `interview/graph.py` | whether the requests an interview may make are still enough with one more section |
 | `scoring/prompt.py` | what a rating should make of the section |
 | the description of `read_profile` in `questions/tools.py` | the list of what the profile holds |
 | `skill_lines` in `briefs/copied_words.py`, with `briefs/prompt.py` | whether a brief's fits may rest on it. It stays out until both name it |
 | `FREE_TEXT` in `evaluation/profile_fields.py` | its fields that hold a sentence of the person's own. Any other field is marked by its exact words |
-| `evaluation/people/` | an answer that gives the section, for an interview to be measured on it |
-| [what the job board does](what-it-does.md) and [the web app's page](../frontend/README.md) | the number of sections, and what each holds |
+| `tests/test_profile_sections.py`, and `profile.test.ts` and `ProfileParts.test.tsx` in the web app | the new section's own cases: its limits, what is folded in it, its save and its form |
 
 A stored profile is read through today's rules, and one value they refuse makes the whole of it unreadable. So a tighter limit needs the stored profiles migrated first. A higher limit, or a new choice in a list, ships in two steps, a version that reads it and then one that lets it be saved. If it ships in one, do not go back to a version before it.
 
