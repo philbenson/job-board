@@ -7,6 +7,6 @@ each other. What knows more, such as how a run is refused, belongs in the shared
 as ``job_board/model_runs/refusals.py`` does.
 
 What only one feature's routes need belongs with that feature, but for the sentences that the web
-app recognizes. Those are all in ``recognized_refusals.py``, so that they are found together. The
-code behind the routes may take nothing from here, so what it needs too belongs elsewhere.
+app recognizes, all in ``recognized_refusals.py``. The code behind the routes may take nothing from
+here.
 """

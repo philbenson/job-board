@@ -1,12 +1,10 @@
 """The characters that are drawn as nothing where they usually stand.
 
 They are every character Unicode asks a program to ignore when it cannot show it
-(its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800,
-which is drawn as an empty cell. Some do show at times: a soft hyphen at the end of a
-line, and a joiner or a variation selector in the shape of the emoji or the letter
-beside it. So a text of the person's own keeps them. The set is for a comparison, where a
-person would not know that the two texts differ, and for refusing a text that a person sends
-with nothing to see in it.
+(its property Default_Ignorable_Code_Point), and the blank braille pattern, U+2800.
+Some do show at times: a soft hyphen at the end of a line, and a joiner or a variation
+selector in the shape of the emoji or the letter beside it. So a text of the person's own
+keeps them.
 
 In the words of anyone else they could spell something that no person sees. ``as_seen`` is
 for a stranger's text that a model reads, and ``without_hidden`` for a model's text that a
@@ -88,5 +86,5 @@ def without_hidden(text: str) -> str:
 
 
 def as_seen(text: str) -> str:
-    """The text without the characters a person does not see, and a space for those drawn as one."""
+    """Has a space for each character that is drawn as one."""
     return text.translate(_AS_SEEN)

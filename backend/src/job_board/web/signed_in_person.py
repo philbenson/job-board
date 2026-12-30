@@ -5,10 +5,7 @@ person whose valid session token came with the request, or answers 401. Every
 refusal answers alike, so a caller learns nothing about why; the reason goes
 to the log as a short code and never with the token or its claims.
 
-Invariant: one row per person, even when their first two requests arrive at
-once. Clerk's user id is unique in the table, and the insert yields to a row
-another request has just written. A deletion asked for from another tab can
-take the row again before it is read back, and it is then added once more.
+Invariant: one row per person, even when their first two requests arrive at once.
 """
 
 import logging
@@ -33,18 +30,15 @@ class Refused(BaseModel):
     detail: str
 
 
-# The 401 every route that needs a signed-in person declares in the API description.
 SIGN_IN_REQUIRED: dict[int | str, dict[str, Any]] = {
     401: {"model": Refused, "description": "No valid session token"}
 }
 
-# Declares the bearer token in the API description. It never refuses itself
-# (auto_error=False), so every refusal goes through the one path below.
+# Never refuses by itself, so that every refusal goes through ``signed_in_user_id``.
 BEARER = HTTPBearer(auto_error=False, description="A Clerk session token.")
 
 
-# Twice, since a deletion can take the row before it is read back. Nobody asks for
-# two in that moment.
+# Twice, since a deletion asked for from another tab can take the row before it is read back.
 ADDED_AT_MOST = 2
 
 
@@ -75,10 +69,8 @@ async def current_person(
 ) -> Person:
     """The person the token names, added on their first request.
 
-    The token is checked before the session opens, so a refused request never
-    touches the database. A known person costs one read; the insert runs only
-    when the read finds nobody, which also keeps the id sequence from
-    advancing on every request.
+    The insert runs only when the read finds nobody, or the id sequence would advance on
+    every request.
     """
     by_user_id = select(Person).where(Person.clerk_user_id == clerk_user_id)
     for _ in range(ADDED_AT_MOST):
@@ -90,6 +82,5 @@ async def current_person(
             .values(clerk_user_id=clerk_user_id)
             .on_conflict_do_nothing(index_elements=[Person.clerk_user_id])
         )
-        # The row is ours or a concurrent first request's; either way it is committed.
         await session.commit()
     return (await session.scalars(by_user_id)).one()
