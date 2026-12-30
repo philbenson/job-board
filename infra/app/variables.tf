@@ -41,9 +41,15 @@ locals {
   place_list = "^(${local.place_name}(,${local.place_name})*)?$"
 }
 
+# The three lists of boards name the companies that the owner follows, and anybody can
+# read the deploy workflow's log. Two things hide them there, and neither is enough alone.
+# GitHub hides a secret only where the whole of it appears. Terraform hides what is
+# sensitive, but prints an error of AWS as it comes, and that can quote a function's
+# settings.
 variable "greenhouse_boards" {
   type        = string
   default     = ""
+  sensitive   = true
   description = "The Greenhouse boards to read, separated by commas. Empty reads none."
 
   validation {
@@ -55,6 +61,7 @@ variable "greenhouse_boards" {
 variable "lever_boards" {
   type        = string
   default     = ""
+  sensitive   = true
   description = "The Lever boards to read, separated by commas, each with the capitals its address has. Empty reads none."
 
   validation {
@@ -66,6 +73,7 @@ variable "lever_boards" {
 variable "ashby_boards" {
   type        = string
   default     = ""
+  sensitive   = true
   description = "The Ashby boards to read, separated by commas. Empty reads none."
 
   validation {

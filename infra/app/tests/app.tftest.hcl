@@ -409,7 +409,7 @@ run "only_the_fetcher_follows_the_time_zone_that_is_set" {
 }
 
 # A list that is left out on the way is no failure anywhere: the fetcher reads the
-# other sources and ends well. So each step from the repository's variable to the
+# other sources and ends well. So each step from the repository's settings to the
 # fetcher's own code is compared.
 run "every_list_reaches_the_fetcher" {
   command = plan
@@ -440,10 +440,52 @@ run "every_list_reaches_the_fetcher" {
 
   assert {
     condition = [
-      for name in keys(local.every_list) : name
-      if !strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_${lower(name)}: $${{ vars.${name} }}\n")
+      for name, list in local.every_list : name
+      if !contains([
+        for step in yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.steps :
+        try(step.env["TF_VAR_${lower(name)}"], "") if try(step.name, "") == "Plan"
+      ], "$${{ ${issensitive(list) ? "secrets" : "vars"}.${name} }}")
     ] == []
-    error_message = "The deploy workflow must pass each list on from the repository variable of the same name."
+    error_message = "The deploy workflow must hand each list to the plan, from the repository's secret or variable of the same name: a secret when the list's variable here is sensitive."
+  }
+}
+
+# Anybody can read the workflow's log. variables.tf says what hides the lists of companies
+# there, and why it takes two things.
+run "the_names_of_companies_stay_out_of_the_workflow_log" {
+  command = plan
+
+  assert {
+    condition = { for name, list in local.every_list : name => issensitive(list) } == {
+      GREENHOUSE_BOARDS = true
+      LEVER_BOARDS      = true
+      ASHBY_BOARDS      = true
+      JOBICY_GEO        = false
+    }
+    error_message = "Each list of companies must be sensitive, and the list of places, which names none, need not be."
+  }
+
+  # The whole of them: with a mark on each list alone, a list deployed before it was marked,
+  # and then no longer set, would be shown.
+  assert {
+    condition     = issensitive(aws_lambda_function.fetcher.environment[0].variables)
+    error_message = "The plan must hide the fetcher's settings, since they hold the lists."
+  }
+
+  # GitHub prints what a step is given when the step starts. So every expression that names
+  # a list, wherever in the workflow it stands, or that hands over everything at once, is
+  # one of these four.
+  assert {
+    condition = [
+      for expression in regexall("(?s)\\$\\{\\{.*?\\}\\}", file("${path.module}/../../.github/workflows/deploy-aws.yml")) : expression
+      if length(regexall("(?i)_boards|\\b(?:secrets|vars)(?:[^.]|\\.\\*)", expression)) > 0
+      ] == [
+      "$${{ secrets.GREENHOUSE_BOARDS != '' || secrets.LEVER_BOARDS != '' || secrets.ASHBY_BOARDS != '' || vars.JOBICY_GEO != '' }}",
+      "$${{ secrets.GREENHOUSE_BOARDS }}",
+      "$${{ secrets.LEVER_BOARDS }}",
+      "$${{ secrets.ASHBY_BOARDS }}",
+    ]
+    error_message = "The deploy workflow may name the lists of companies in four places alone: where it checks that one is set, and once for each where it hands them to the plan."
   }
 }
 
@@ -499,9 +541,10 @@ run "jobicy_alone_is_enough_for_the_fetcher_to_read" {
     error_message = "The fetcher must get the places Jobicy is asked for, and no empty list."
   }
 
-  # The workflow refuses a deployment that names no source before Terraform does.
+  # The workflow refuses a deployment that names no source before Terraform does. The step
+  # that looks is handed true or false, and no list.
   assert {
-    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n          ALL_LISTS: $${{ vars.GREENHOUSE_BOARDS }}$${{ vars.LEVER_BOARDS }}$${{ vars.ASHBY_BOARDS }}$${{ vars.JOBICY_GEO }}\n")
+    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n          A_LIST_IS_SET: $${{ secrets.GREENHOUSE_BOARDS != '' || secrets.LEVER_BOARDS != '' || secrets.ASHBY_BOARDS != '' || vars.JOBICY_GEO != '' }}\n")
     error_message = "The deploy workflow must count each of the four lists as a source."
   }
 }
