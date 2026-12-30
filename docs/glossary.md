@@ -44,7 +44,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall", and *What the job board does* calls it the total |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
-| Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a change of theirs got no answer, to learn whether the change was made |
+| Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a mark, an undo or a star got no answer, to learn whether it was made, and when another mark had a mark or an undo refused. A pasted link has a standing too, such as open or closed, which `links/standing.py` works out |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
 
 ## What a model does when a person asks

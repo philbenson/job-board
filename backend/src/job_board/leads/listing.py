@@ -7,8 +7,8 @@ Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
 
 Invariant: the order is total, and the same for every row at one moment. The
-leads the person starred come first in every order (``job_board.leads.stars``),
-and the order goes on among them as among the rest.
+leads the person starred come first in every order (see ``stars.py``), and the
+order goes on among them as among the rest.
 Unless another is asked for, highest rank first, by the person's own weights
 (see ``rank.py``), then the best score, then the order scoring itself uses for
 the newest postings: newest published, undated ones after every dated one, then

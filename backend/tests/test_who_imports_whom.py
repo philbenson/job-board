@@ -82,7 +82,7 @@ FEATURES: Parts = [
 TIES: Ties = {
     ("interview", "marks"): "the interviewer is told why the person passed on jobs",
     ("leads", "briefs"): "the list says which leads have a brief",
-    ("leads", "scoring"): "the lowest score, to turn a score into a rank",
+    ("leads", "scoring"): "the lowest score, since a job rated so comes last",
     ("leads", "tailoring"): "the list says which leads have a tailored resume",
     ("marks", "briefs"): "the list of marked jobs says which have a brief",
     ("marks", "leads"): "a marked job is shown as a lead is",

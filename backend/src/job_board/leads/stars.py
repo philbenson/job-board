@@ -7,7 +7,7 @@ them and another person's lead all answer the same 404.
 A star covers its posting's job on every board (``job_board.postings.duplicates``), so
 taking it away removes every star they have on that job, whichever board's
 posting is named. Where the starred leads stand is said by ``order`` in
-``job_board.leads.search_request``.
+``search_request.py``.
 
 Invariant: two requests at once end as one after the other would. Each change
 is one statement, and changes nothing when there is nothing left to change, so

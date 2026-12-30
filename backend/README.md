@@ -185,7 +185,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
 | `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
-| `leads` | lists the jobs rated for a person, as they search and order them; works out each one's rank from the weights they chose; keeps those weights, and which jobs they starred |
+| `leads` | lists a person's leads, as they search and order them; works out each one's rank, with the weights they chose or the defaults; keeps the weights they chose, and which jobs they starred |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, the dated updates on an application, and how one lead stands now, marked or starred |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
