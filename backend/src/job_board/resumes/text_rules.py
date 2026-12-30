@@ -1,4 +1,5 @@
-"""The rules a resume's text keeps, whether read from the file or saved by the person.
+"""The rules a resume's text keeps, whether read from the file or saved by the person, and the
+limits on the file itself.
 
 Reading and saving share one cleaning, so a text read from a file always
 passes a save unchanged, and the person can save back what they were shown.

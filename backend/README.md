@@ -197,5 +197,5 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `text` | plain text, whatever it is about: its characters, its words, a number beside its noun, the most that a text or a list of them may hold, and how it is put before a model |
 | `title_filters` | drops postings by title, in plain code, before a model is paid |
 | `usage` | counts what each person's key was used for, and estimates what it will cost |
-| `web` | what the routes of several features share: who is signed in, a request's session of the database, the answers that several give alike, and every refusal that the web app tells apart by its sentence |
+| `web` | what the routes of several features share: who is signed in, the settings and a request's session of the database, the answers that several give alike, and every refusal that the web app tells apart by its sentence |
 | `writings` | what is kept of anything a model writes about a job, such as a brief |

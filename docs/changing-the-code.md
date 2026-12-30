@@ -33,13 +33,15 @@ Each package holds to a few rules, and some have no test behind them.
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
-- **What the routes of several features share** goes in `web`, and what works on plain text, whatever it is about, goes in `text`. The `__init__.py` of each says what belongs there.
+- **What the routes of several features share** goes in `web`, if it needs only [the ground](architecture.md#which-part-may-import-which). What knows more, such as how a run is refused, goes in a file of its own in the shared part it is about, as `model_runs/refusals.py` does.
+- **What works on plain text**, whatever it is about, goes in `text`. Its `__init__.py`, and that of `web`, say what belongs there.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
   - `FEATURES` for a feature
   - `SHARED` for shared code, after every part that it imports
   - `STARTS` for what is run by itself
 - **A new table** gets an owner in `OWNERS` in `tests/test_who_reads_which_table.py`, which fails until it has one.
+- **A list of codes that a table's check is made from** goes in `table_codes.py`, since the tables import it, and each change to it needs a migration.
 
 When one of the two tests fails, its message names the file, what it uses, and what to do. Move the code before you think of adding to a list. When the message says that a line is out of date, delete it in the same commit.
 
@@ -66,7 +68,9 @@ A person's provider is read from their key's own row, never from a constant. The
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest -n 0 tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `RunFailure` in `table_codes.py`, with a migration, since three tables' checks are made from it, and in the pages' sentences, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
+6. **A failure no other provider has**, if there is one: in `RunFailure` in `table_codes.py`, with a migration, since three tables' checks are made from it, and in the pages' sentences, which the type check asks for. Two more lists there are about the key, and the table of keys has a check made from each, which the migration then changes too. Nothing notices a failure that belongs in one of them and was left out:
+   - `KeyFailure`, if the key itself no longer works. The provider's module returns it beside the reason, and nothing more is asked on that key.
+   - `ScoringStop`, if the key still works, but the failure stops the scoring and the key's owner can put it right. The reason goes in the docstring of `model_key/scoring_stop.py`.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
 

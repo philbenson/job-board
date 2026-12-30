@@ -249,7 +249,8 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
             elif mine in web:
                 why = (
                     "The web files that every route shares import only the ground and each "
-                    "other: move what both need to the ground"
+                    "other: move what needs it to the shared part it is about, or what both need "
+                    "to the ground"
                 )
             else:
                 why = (
@@ -267,7 +268,7 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
     listed = Counter([*shared, *features, *web, *starts])
     faults = [
         f"{part} is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
-        "routes of several features share it."
+        "routes of several features share it and it needs only the ground."
         for part in parts - {*listed}
     ]
     faults += [f"{part} is in two lists. Keep one." for part in listed if listed[part] > 1]
@@ -369,7 +370,12 @@ def test_a_package_that_keeps_the_rule() -> None:
         ("key.routes", "briefs", "Shared code imports only shared code"),  # its routes too
         ("links", "briefs", "A feature imports another only"),
         ("briefs", "marks.saving", "A feature imports another only"),  # a tie goes one way
-        ("people", "jobs", "The web files that every route shares import only"),
+        (
+            "people",
+            "jobs",
+            "The web files that every route shares import only the ground and each other: "
+            "move what needs it to the shared part it is about, or what both need to the ground.",
+        ),
         ("jobs", "people", "Only a web file imports"),
         ("marks.saving", "marks.answers", "Only a web file imports"),  # within one part too
         ("marks.routes", "key.routes", "Only app.py imports"),
@@ -408,6 +414,6 @@ def test_lists_that_are_not_true() -> None:
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
         "links is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
-        "routes of several features share it.",
+        "routes of several features share it and it needs only the ground.",
         "people is in two lists. Keep one.",
     ]
