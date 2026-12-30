@@ -20,9 +20,9 @@ What this misses: two words before a slash are a title of their own, so
 import re
 from dataclasses import dataclass, field
 
-from job_board.searches.role_names import ROLES, role_words
-from job_board.searches.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
-from job_board.titles import role_part, words
+from job_board.titles.reading import role_part, words
+from job_board.titles.role_names import ROLES, role_words
+from job_board.titles.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
 
 # One never closed runs to the end.
 REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
@@ -68,8 +68,8 @@ def _with_the_role_of(word: str, following: str) -> str:
     return f"{word} {said[-1]}"
 
 
-def _says_what_it_is_of(title: str) -> bool:
-    """Whether a title says it apart from its role: "Director of Sales", "Director, Sales"."""
+def _names_its_field(title: str) -> bool:
+    """Whether a title has its field apart from its role: "Director of Sales", "Director, Sales"."""
     role = role_part(title)
     return _WHAT_IT_IS_OF.search(role) is not None or _is_one_word(role)
 
@@ -89,7 +89,7 @@ def _between_slashes(part: str) -> tuple[list[str], set[str]]:
         said = [word for word in spelled(each) if word not in LEVELS]
         if said and _is_one_word(each) and following is not None:
             title = _with_the_role_of(each.strip(), following)
-            if not (said[-1] in _RANKS and _says_what_it_is_of(following)):
+            if not (said[-1] in _RANKS and _names_its_field(following)):
                 alone |= {said[-1]} if len(said) == 1 else set()  # "HR" is two, and no role
                 if said[-1] in (ROLES if len(said) > 1 else ROLES - _BEFORE_ANOTHER):
                     titles.append(each)

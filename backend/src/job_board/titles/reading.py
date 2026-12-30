@@ -12,7 +12,7 @@ characters of a title. What is kept, shown and sent to a model is the whole of i
 What this reading gets wrong: "front-end", "front end" and "frontend" are three
 different readings, a typing slip such as "Jr.Engineer" is one word, and a
 title that puts the place first ("Remote - Engineer") has the place for its
-role part, which ``role_of`` in ``searches/role_names.py`` looks past. A title
+role part, which ``role_of`` in ``role_names.py`` looks past. A title
 longer than ``LONGEST_TITLE`` may end in half a word.
 """
 

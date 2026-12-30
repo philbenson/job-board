@@ -12,8 +12,8 @@ import re
 from collections.abc import Iterator
 from itertools import dropwhile, takewhile
 
-from job_board.searches.role_names import role_of
-from job_board.titles import contains, parts, role_part, shown, words
+from job_board.titles.reading import contains, parts, role_part, shown, words
+from job_board.titles.role_names import role_of
 
 type Phrase = tuple[str, ...]
 

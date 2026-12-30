@@ -10,7 +10,7 @@ A title is read narrowly for what it asks and widely for what the person knows,
 since a job lost unseen is the worse mistake of the two.
 """
 
-from job_board.titles import contains
+from job_board.titles.reading import contains
 
 # Each language as a person is told of it, with its spellings as whole words.
 # Node.js and .NET are not languages, but a title naming one asks for its language.
@@ -101,7 +101,7 @@ def known_from(skill_words: tuple[str, ...]) -> set[str]:
     return {counts_as(name) for name in named}
 
 
-def known_by_what_it_is_written_in(skill_words: tuple[str, ...]) -> set[str]:
+def known_from_frameworks(skill_words: tuple[str, ...]) -> set[str]:
     """The languages of what a skill names, such as Python's for Django, as ``known_from`` has them.
 
     Apart from ``known_from``, for a skill that names no language does not say

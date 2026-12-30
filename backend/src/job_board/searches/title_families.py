@@ -13,7 +13,7 @@ Such a title is found all the same where it holds every word of a listed one, as
 
 from dataclasses import dataclass
 
-from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
+from job_board.titles.languages import FRAMEWORKS, SPELLINGS
 
 # Languages of other trades, consulting on SAP and control engineering, and a
 # framework that is a season: "Mechanical Engineer, Spring 2027".

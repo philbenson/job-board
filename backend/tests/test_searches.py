@@ -10,9 +10,9 @@ from job_board.profiles import Profile, stored_profile
 from job_board.scoring.selection import judged
 from job_board.searches.search import Outside, search_for
 from job_board.searches.title_families import FAMILIES
-from job_board.searches.typed_titles import read_typed
 from job_board.title_filters.checks import PostingHead
-from job_board.title_filters.languages import FRAMEWORKS, SPELLINGS
+from job_board.titles.languages import FRAMEWORKS, SPELLINGS
+from job_board.titles.typed_titles import read_typed
 
 
 def titles_only(*titles: str, nearby: tuple[str, ...] = ()) -> Profile:

@@ -3,7 +3,7 @@
 import pytest
 
 from job_board.text.unseen_characters import UNSEEN
-from job_board.titles import contains, parts, role_part, words
+from job_board.titles.reading import contains, parts, role_part, words
 
 
 @pytest.mark.parametrize(
