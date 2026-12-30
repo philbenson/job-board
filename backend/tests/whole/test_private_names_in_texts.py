@@ -2,8 +2,8 @@
 
 Whoever changes a private name does not look for it in a test, so a test that needs one says why.
 Ruff asks that of a line that reads one (``SLF001``), and does not see one that is a text, as in
-``monkeypatch.setattr(runs, "_run", …)``. Those are listed here. One that is put together from
-pieces is seen by neither.
+``monkeypatch.setattr(runs, "_run", …)``. Those are listed here. One put together from pieces is
+seen by neither.
 """
 
 import ast

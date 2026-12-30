@@ -1,9 +1,8 @@
 """What the service keeps of a text, held to the web app's copy of the same rules.
 
-The web app counts a text, and finds one it sent among what is kept, by its own copy
-in ``frontend/src/components/controls/storedText.ts``. Its ``storedText.test.ts`` beside
-it reads the file that is read here, so once a rule changes and the file with it, the
-other side's test fails until it follows.
+That copy is ``frontend/src/components/controls/storedText.ts``, by which the web app counts a text
+and finds one it sent among what is kept. The ``storedText.test.ts`` beside it reads the same file
+as this one, so once a rule and the file change, the other side's test fails until it follows.
 """
 
 import json

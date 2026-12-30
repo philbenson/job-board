@@ -1,13 +1,12 @@
-"""Which part of the backend may import which: the rule, and the reasons for it, are under
-"Which part may import which" in ``docs/architecture.md``.
+"""Which part of the backend may import which: the rule and its reasons are under "Which part may
+import which" in ``docs/architecture.md``.
 
 A part is a package or a module directly under ``job_board``. A web file is one that imports
 FastAPI or Starlette, wherever it stands, and each module of the parts in ``WEB``.
 
-Each import is judged by itself. A chain through a third part is not followed, since each
-import that makes it is judged too. That importing a module also runs its package's
-``__init__.py`` is not counted, and a router made with Starlette's ``Router`` counts as any other
-web file.
+A chain through a third part is not followed, since each import that makes it is judged by itself.
+That importing a module also runs its package's ``__init__.py`` is not counted, and a router made
+with Starlette's ``Router`` counts as any other web file.
 """
 
 import ast

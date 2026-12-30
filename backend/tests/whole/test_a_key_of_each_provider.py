@@ -1,8 +1,7 @@
 """A person's key of each provider, saved and used through the code the service runs.
 
-Nothing stands in for a model here but the provider's own address, which is a
-local server's, so what is held is that a key's row alone decides who is asked.
-The address of each provider the key is not of is a port that answers nobody.
+Only the provider's own address is replaced, by a local server's, so these tests hold that a key's
+row alone decides who is asked. Every other provider's address is a port that answers nobody.
 """
 
 import json

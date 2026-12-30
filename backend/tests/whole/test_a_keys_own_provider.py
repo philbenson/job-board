@@ -1,9 +1,8 @@
 """A key is opened, used, counted and marked as its own row's provider says.
 
-A person's key is of a provider made up for these tests, whose model is a
-scripted one, so a place that knows one provider by its name is found whichever
-it is. The table's check lets in no such key: it is taken away here, in this
-module's own database.
+The key is of a provider made up for these tests, whose model is a scripted one, so a place that
+knows one provider by its name is found whichever it is. The table's check, which lets in no such
+key, is taken away in this module's own database.
 """
 
 import base64
@@ -302,7 +301,7 @@ async def test_a_question_is_answered_by_the_keys_own_provider(
     last = await questioned(someone)
 
     assert (last["answer"], other.keys) == ([{"text": "None of them is."}], [KEY])
-    # As for an interview: the event loop answers everybody else meanwhile.
+    # As for an interview.
     assert len(other.loaded_in) == 1
     assert other.loaded_in[0] is not threading.current_thread()
     assert counted_for(someone.database_url, someone.person_id()) == {
