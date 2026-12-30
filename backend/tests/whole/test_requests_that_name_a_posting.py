@@ -294,6 +294,17 @@ async def test_to_anybody_else_its_number_is_one_that_does_not_exist(
     assert every_row(planted.database_url) == before
 
 
+@each_request
+async def test_nobody_else_learns_from_a_boards_posting_that_somebody_added_its_job(
+    client: httpx.AsyncClient, planted: Planted, request_: Request
+) -> None:
+    owner, stranger = person_ready(planted), person_ready(planted)
+    listed = planted.posting()
+    planted.posting(owner=owner)
+    expected = await request_.sent(client, stranger, NO_SUCH_NUMBER, Kept())
+    assert await request_.sent(client, stranger, listed, Kept()) == expected
+
+
 async def test_nothing_that_anybody_else_sends_keeps_its_owner_from_deleting_their_data(
     client: httpx.AsyncClient, planted: Planted, same_words: SameWords
 ) -> None:

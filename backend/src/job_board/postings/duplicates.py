@@ -15,9 +15,10 @@ These rules hold:
   What reads one posting by its id goes by what the person has on it instead, so a
   job that they marked, starred or had something written about stays theirs to read.
 - A posting that a person added (``Posting.person_id``) gives way to a board's of the
-  same job (``_giving_way``). To everybody else its id is one that does not exist. What
-  a request or a model names by its id is looked up through ``theirs_to_act_on`` or
-  ``job_key_of``, which both ask whose it is.
+  same job (``_lists_the_job_of``), and then the board's is theirs to act on. To
+  everybody else its id is one that does not exist. What a request or a model names by
+  its id is looked up through ``theirs_to_act_on`` or ``job_key_of``, which both ask
+  whose it is.
 - A person pays for one rating of a job, however many boards list it
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
@@ -114,15 +115,31 @@ def _counts_for(
     return or_(board.in_(named), board.in_(linked), posting.person_id == person_id)
 
 
+def _lists_the_job_of(
+    listed: type[Posting], added: type[Posting], person_id: int
+) -> ColumnElement[bool]:
+    """Whether ``listed`` is a board's posting of the job that the person ``added``.
+
+    It counts for them, and was open at some time since the day the other was found, in UTC:
+    one that closed before that day was another opening.
+    """
+    the_day = func.date_trunc("day", added.first_seen_at, "UTC")
+    return and_(
+        listed.job_key == added.job_key,
+        listed.person_id.is_(None),
+        _counts_for(person_id, listed),
+        or_(listed.closed_at.is_(None), listed.closed_at >= the_day),
+    )
+
+
 def _giving_way(person_id: int) -> Select[int]:
     """The ids of the postings that the person added and a board lists the job of.
 
-    The board's posting counts for the person, and was open at some time since the day the other
-    was found, in UTC: one that closed before that day was another opening.
-
-    Leave these out before the copies of a job are compared (``_fresh``). Nobody sees an added
-    posting again after the day it was found, so it cannot be told from one on a board that is
-    no longer read, and it would make a board's look like that when it was added later.
+    Leave these out before the copies of a job are compared (``_fresh``). Nothing fetches an
+    added posting again, so the time it was last seen stays at the day it was added. ``_fresh``
+    would then take it for a copy on a board that is no longer read. Added after the board's
+    copy, it would be the newer of the two, and ``_fresh`` would take the board's for that
+    instead.
 
     They are asked for once, never by a lookup for each posting. PostgreSQL counts the cost of
     such a lookup for every open posting, though only an added one needs it, and picks its plan
@@ -130,17 +147,9 @@ def _giving_way(person_id: int) -> Select[int]:
     and not a tenth of one.
     """
     added, listed = aliased(Posting), aliased(Posting)
-    the_day = func.date_trunc("day", added.first_seen_at, "UTC")
     return select(added.id).where(
         added.person_id == person_id,
-        exists()
-        .where(
-            listed.job_key == added.job_key,
-            listed.person_id.is_(None),
-            _counts_for(person_id, listed),
-            or_(listed.closed_at.is_(None), listed.closed_at >= the_day),
-        )
-        .correlate(added),
+        exists().where(_lists_the_job_of(listed, added, person_id)).correlate(added),
     )
 
 
@@ -214,13 +223,19 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     It is the posting's own, or else the twin's that ``leads_of`` would read. Of another
     person's own posting it can be a twin's too, and nothing here asks whose it is: that
     is for ``theirs_to_act_on``.
+
+    The rating of a posting that they added is read by a board's posting of that job alone. They
+    chose its words, and could otherwise act on any posting that has the same ones, such as one
+    on a board that only somebody else linked.
     """
     rated = aliased(Posting)
     own = rated.id == posting.id
+    readable = or_(rated.person_id.is_(None), _lists_the_job_of(posting, rated, person_id))
     return (
         select(Score.id)
         .join(rated, rated.id == Score.posting_id)
-        .where(rated.job_key == posting.job_key, or_(own, twins(posting, rated)))
+        .where(rated.job_key == posting.job_key)
+        .where(or_(own, and_(twins(posting, rated), readable)))
         .where(Score.person_id == person_id, Score.outcome == "scored")
         .order_by(own.desc(), *_place(rated.source, rated.board), rated.id)
         .limit(1)
@@ -236,18 +251,19 @@ def _anybodys_or_theirs(person_id: int) -> ColumnElement[bool]:
 def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     """Whether a posting, open or closed, is one the person can do something about.
 
-    It is an expression over ``postings``. The posting is anybody's or their own, and
-    its job is rated for them or is one that they added: a board's posting with the
-    words of their own is that job too.
+    It is an expression over ``postings``. The posting is anybody's or their own, and is one
+    that they added, one of a job that they added, or one whose job is rated for them.
     """
     added = aliased(Posting)
+    of_one_added = exists().where(
+        added.person_id == person_id, _lists_the_job_of(Posting, added, person_id)
+    )
     return and_(
         _anybodys_or_theirs(person_id),
         or_(
+            Posting.person_id == person_id,
+            of_one_added.correlate(Posting),
             rating_read(Posting, person_id).is_not(None),
-            exists()
-            .where(added.person_id == person_id, added.job_key == Posting.job_key)
-            .correlate(Posting),
         ),
     )
 

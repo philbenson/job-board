@@ -20,7 +20,13 @@ from job_board.leads.rank import lead_rank
 from job_board.leads.search_request import LeadSearch
 from job_board.leads.weights import DEFAULT_WEIGHTS
 from job_board.models import DroppedPosting, Posting
-from job_board.postings.duplicates import rating_read, shown_among, still_to_be_rated, twins
+from job_board.postings.duplicates import (
+    is_theirs_to_act_on,
+    rating_read,
+    shown_among,
+    still_to_be_rated,
+    twins,
+)
 from job_board.profiles.profile import Profile
 from job_board.scoring.selection import select_batch
 
@@ -213,6 +219,10 @@ class Jobs:
         read = select(rating_read(Posting, person)).where(Posting.id == posting)
         async with self.engine.connect() as connection:
             return await connection.scalar(read) is not None
+
+    async def theirs_to_act_on(self, person: int, postings: list[int]) -> list[int]:
+        async with make_sessionmaker(self.engine)() as session:
+            return [one for one in postings if await is_theirs_to_act_on(session, person, one)]
 
     async def leads(self, person: int) -> list[tuple[int, int]]:
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)

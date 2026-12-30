@@ -12,6 +12,9 @@ from marked_leads import KEPT_LEAD, mark, marks, undo
 from planted_leads import LATER, START, Planted, Reader, client_for
 from sqlalchemy import make_url, text
 
+from job_board.leads import listing
+from job_board.leads.rank import places_read
+
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 APPLIED = {"kind": "applied"}
 PASSED = {"kind": "passed"}
@@ -206,6 +209,30 @@ async def test_a_job_the_person_added_is_kept_with_its_mark_though_it_has_no_rat
     assert kept == made.json()
     said = {name: kept["lead"][name] for name in ("title", "score", "reason", "scored_at")}
     assert said == {"title": "Staff Engineer", "score": None, "reason": None, "scored_at": None}
+
+
+async def test_the_place_and_the_company_of_a_job_that_is_not_theirs_are_not_even_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: list[tuple[set[str], set[str]]] = []
+
+    def watched(answer: Any, places: set[str], companies: set[str]) -> Any:
+        read.append((places, companies))
+        return places_read(answer, places, companies)
+
+    monkeypatch.setattr(listing, "places_read", watched)
+    offices = [{"city": "New York", "days_a_week": 3}]
+    places = {"remote_ok": True, "offices": offices, "states": []}
+    places |= {"will_relocate": False, "relocate_for": []}
+    reader, other = planted.person({"places": places}), planted.person()
+    theirs = planted.posting(owner=other, location="New York, NY")
+    own = planted.posting(owner=reader, location="Boston, MA")
+
+    async with client_for(planted.database_url) as client:
+        assert (await mark(client, reader, theirs, APPLIED)).status_code == 404
+        assert (await mark(client, reader, own, APPLIED)).status_code == 200
+
+    assert read == [(set(), set()), ({"Boston, MA"}, {"Example Co"})]
 
 
 async def test_nobody_sees_or_takes_back_anothers_mark_or_loses_a_lead_to_it(

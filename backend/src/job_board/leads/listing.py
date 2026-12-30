@@ -303,7 +303,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     """The posting may be open or closed, and have no rating. None when it is not theirs to
     act on.
     """
-    this_one = Posting.id == posting_id
+    this_one = and_(Posting.id == posting_id, theirs_to_act_on(person_id))
     rank = await _rank_for(
         session,
         person_id,
@@ -314,7 +314,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
         await session.execute(
             _described(rank)
             .outerjoin(Score, Score.id == rating_read(Posting, person_id))
-            .where(this_one, theirs_to_act_on(person_id))
+            .where(this_one)
         )
     ).one_or_none()
     return None if row is None else Lead.model_validate(row, from_attributes=True)

@@ -121,6 +121,28 @@ async def test_it_gives_way_to_a_board_that_only_links_name_once_the_person_link
     assert await jobs.to_rate(person) == []
 
 
+@pytest.mark.parametrize("rated", [False, True], ids=["never rated", "rated"])
+async def test_a_boards_posting_is_theirs_to_act_on_when_it_is_the_job_they_added(
+    jobs: Jobs, rated: bool
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    added = await jobs.added(person, found=FOUND)
+    if rated:
+        await jobs.rate(person, added, 4)
+    listed, closed, closed_before = [await jobs.posting(FIRST) for _ in range(3)]
+    await jobs.close(closed, at=THE_DAY)
+    await jobs.close(closed_before, at=THE_DAY - A_MOMENT)
+    linked_by_another = await jobs.posting(SECOND, named=False)
+    await jobs.link(other, linked_by_another)
+    postings = [added, listed, closed, closed_before, linked_by_another]
+
+    assert await jobs.theirs_to_act_on(person, postings) == [added, listed, closed]
+    assert await jobs.theirs_to_act_on(other, postings) == []
+
+    await jobs.close(added, at=FOUND + timedelta(days=1))
+    assert await jobs.theirs_to_act_on(person, postings) == [added, listed, closed]
+
+
 @pytest.mark.parametrize(
     ("title", "is_dropped"),
     [("Chef", False), ("Data Engineer Intern", True)],
