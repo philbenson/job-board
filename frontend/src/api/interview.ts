@@ -87,7 +87,8 @@ const FAILURES: Record<FailureCode, true> = {
 }
 
 // The interviewer saves the profile's own sections. One it could save that the
-// profile does not have fails the type check.
+// profile does not have fails the type check. The other way round, a test of
+// the backend holds the two lists equal.
 const SECTIONS: Record<SavedSection, unknown> = PROFILE_SECTIONS
 
 /** Every failure code the backend sends, for a check that each has its sentence. */
