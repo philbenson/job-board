@@ -1,5 +1,3 @@
-"""What a batch writes to the log, and that the key is never in it."""
-
 import logging
 from collections.abc import Iterator
 from contextlib import nullcontext

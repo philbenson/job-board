@@ -1,5 +1,3 @@
-"""The daily limit: what counts toward it, and what a batch does once it is reached."""
-
 import logging
 import re
 from datetime import timedelta
@@ -39,7 +37,7 @@ from job_board.scoring.daily_limit import DAILY_LIMIT
 
 
 def test_the_model_key_page_names_the_hours_the_daily_limit_counts_over() -> None:
-    """The limit itself the page is told, by ``GET /model-providers``."""
+    """The page is told the limit itself, by ``GET /model-providers``."""
     components = REPOSITORY / "frontend" / "src" / "components"
     words = components / "modelKey" / "modelKeyWords.ts"
     said = re.findall(r"rates up to .+ new postings for you in any (\d+) hours", words.read_text())
@@ -151,7 +149,7 @@ async def test_a_rating_no_table_takes_reports_the_fault_of_the_rating(
     async def refuse_the_row_too(*_: object, **__: object) -> None:
         raise ConnectionError("no database")
 
-    # A private name, since nothing a caller passes can make this one insert fail.
+    # As above, by its private name.
     monkeypatch.setattr(batch, "_record", refuse)
     monkeypatch.setattr(batch, "keep_unrated", refuse_the_row_too)
     person = await add_person(engine)

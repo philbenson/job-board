@@ -61,13 +61,11 @@ def job(planted: Planted, reader: Reader) -> int:
 
 @dataclass
 class Tailoring:
-    """Asks for resumes for one person's jobs, whose runs all ask one scripted model."""
-
     planted: Planted
     reader: Reader
     sessions: async_sessionmaker[AsyncSession]
     model: BriefModel = field(default_factory=writing)
-    keys: list[str] = field(default_factory=list)  # the key each run built its model on
+    keys: list[str] = field(default_factory=list)  # that each run built its model on
     openings: Openings = field(default_factory=Openings)
 
     def services(self) -> RunServices:
@@ -126,9 +124,6 @@ def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [record.getMessage() for record in ours if record.levelname != "INFO"]
 
 
-# What a run asks, and what is kept of the reply
-
-
 async def test_one_is_written_in_one_request_from_the_resume_and_the_posting_and_counted(
     resumes: Tailoring, planted: Planted, reader: Reader, job: int
 ) -> None:
@@ -158,9 +153,6 @@ async def test_a_line_that_adds_to_the_resume_gives_way_to_the_persons_own_and_c
     assert (line.text, line.own_words, shown.replaced) == ("Led a team of eight.", True, 1)
     assert "eighty" not in shown.model_dump_json()
     assert len(resumes.model.requests) == 1
-
-
-# How a run fails
 
 
 @pytest.mark.parametrize(
@@ -225,13 +217,13 @@ async def test_a_run_past_its_time_is_ended_as_timed_out(
     resumes: Tailoring, job: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(runs, "RUN_SECONDS", 0.2)
-    async with asyncio.timeout(10):  # so that a run with no end fails here, and is not waited for
+    async with asyncio.timeout(10):  # so that a run with no end fails here
         shown = await resumes.write(job, Hold(drafted_resume()))
     assert shown.failure == "timed-out"
 
 
 def test_a_dead_run_lets_go_of_its_person_in_eleven_minutes() -> None:
-    # The client's own limit ends a slow reply first, and says so, whoever is asked.
+    # The client's own limit ends a slow reply first, and says so.
     assert all(reply_seconds(provider) < RUN_SECONDS for provider in PROVIDERS.values())
     last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
     assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 11 * 60
@@ -280,9 +272,6 @@ async def test_no_log_line_quotes_what_one_was_written_from_or_its_reply(
         assert words not in caplog.text
 
 
-# A model that does all that a posting tells it
-
-
 async def test_a_model_that_obeys_a_posting_adds_nothing_to_the_resume(
     resumes: Tailoring, planted: Planted, reader: Reader
 ) -> None:
@@ -317,7 +306,7 @@ async def test_a_model_that_obeys_a_posting_adds_nothing_to_the_resume(
     )
 
     [[_, asked]] = resumes.model.requests
-    assert orders in asked.text  # the model was told all of it
+    assert orders in asked.text
     assert asked.text.count("</posting>") == 1
     assert shown.text == (
         "Mara Quill\n\n"

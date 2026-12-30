@@ -22,7 +22,7 @@ async def test_scores_only_people_with_a_working_key_and_a_title(engine: AsyncEn
     for failure in ("rejected", "not-permitted", "no-credit"):
         await add_person(engine, failure=failure)
     await add_person(engine, None)  # no profile row
-    await add_person(engine, {})  # a profile with no titles key
+    await add_person(engine, {})  # no titles key
     await add_person(engine, {"target_titles": []})
     await add_person(engine, {**WHOLE_PROFILE, "target_titles": []})  # all else, but no titles
     second = await add_person(engine, {"target_titles": ["Engineer"], "other": 1})

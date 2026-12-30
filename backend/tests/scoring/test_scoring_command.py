@@ -1,5 +1,3 @@
-"""The scoring command: what it refuses, what it needs, and what it exits with."""
-
 import asyncio
 import base64
 import logging
@@ -99,9 +97,6 @@ async def one_person_one_posting(module_database_url: str) -> AsyncIterator[int]
     yield person
 
 
-# Tracing
-
-
 @pytest.mark.parametrize("variable", TRACING_VARIABLES)
 @pytest.mark.parametrize("value", ["true", "True", "TRUE", "1", "yes", "YES", " true "])
 def test_refuses_to_start_when_tracing_is_on(
@@ -195,9 +190,6 @@ def test_the_command_refuses_tracing_as_a_process(tmp_path: Path) -> None:
     assert "LANGSMITH_TRACING" in finished.stderr
 
 
-# Settings
-
-
 def test_needs_only_the_database_url_and_the_encryption_key(
     scoring_environment: pytest.MonkeyPatch,
 ) -> None:
@@ -218,16 +210,13 @@ def test_refuses_a_bad_encryption_key_without_repeating_it(
     scoring_environment: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     scoring_environment.setenv("MODEL_KEY_ENCRYPTION_KEY", "not-a-key-but-a-secret-anyway")
-    # Starting the command would set the service's loggers to info, dropping their debug lines.
+    # As above: starting the command would drop the debug lines.
     scoring_environment.setattr("job_board.scoring.command.configure_logging", lambda: None)
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     assert main(model_factory=never_built) == EXIT_REFUSED
     assert "MODEL_KEY_ENCRYPTION_KEY" in caplog.text
     assert "not-a-key-but-a-secret-anyway" not in caplog.text
-
-
-# Exit codes
 
 
 async def _main_off_the_loop(factory: ModelFactory) -> int:

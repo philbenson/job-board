@@ -1,5 +1,3 @@
-"""``/leads/{posting_id}/resume``: have one written, read, change and throw away, and refusals."""
-
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -83,7 +81,6 @@ class Service:
         )
 
     async def written(self, posting: int, **fields: Any) -> Any:
-        """The resume as it reads once its run has ended."""
         self.model.script.append(drafted_resume(**fields))
         assert (await self.ask(posting)).status_code == 202
         await self.settled()
@@ -212,7 +209,7 @@ async def test_only_ones_own_leads_have_one_to_ask_for_read_change_or_throw_away
             assert refusal(answer) == (404, NO_SUCH_LEAD)
         assert refusal(await service.save(job, kept, "Mine")) == (409, NOT_SAVED)
         thrown = await service.throw_away(job, **named(kept))
-        assert thrown.status_code == 204  # as with none of one's own
+        assert thrown.status_code == 204  # as when they have none of their own
     [row] = kept_resumes(planted, owner)
     assert row[:3] == (kept["id"], "Led a team of eight.", None)
 
@@ -311,7 +308,7 @@ async def test_one_thrown_away_is_gone_for_good_and_still_counts_for_the_day(
     twin = planted.posting(source="lever")
     edited = (await service.save(job, await service.written(job), "Mine")).json()["resume"]
 
-    for _ in range(2):  # the second finds nothing left to do, and says the same
+    for _ in range(2):  # the second finds nothing left to do, and answers the same
         assert (await service.throw_away(twin, **named(edited))).status_code == 204
         none = {**NONE_WRITTEN, "last_asked": edited["id"], "left": RESUMES_A_DAY - 1}
         assert await service.found(job) == none
@@ -350,9 +347,9 @@ async def test_one_thrown_away_as_its_person_is_deleted_waits_and_ends_neither(
     written = await service.written(job)
 
     with another_connection(planted.database_url) as deleting:
-        # In a deadlock it is the deletion that PostgreSQL ends, since it looks first.
+        # PostgreSQL ends whichever looks for a deadlock first, which is to be the deletion.
         deleting.execute(text("SET LOCAL deadlock_timeout = '100ms'"))
-        for reached in (  # the order of a deletion, whose cascade comes to the earlier row first
+        for reached in (  # a deletion's order, whose cascade comes to the earlier row first
             "SELECT id FROM people WHERE id = :id FOR UPDATE",
             "SELECT id FROM lead_writings WHERE person_id = :id ORDER BY id LIMIT 1 FOR UPDATE",
         ):

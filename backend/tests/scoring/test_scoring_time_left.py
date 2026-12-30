@@ -20,7 +20,7 @@ ENOUGH = time_for_one_rating(ANTHROPIC)
 
 
 class Remaining:
-    """What ``time_left`` answers, one value per question, the last one again."""
+    """What ``time_left`` answers, one value per question, the last one again and again."""
 
     def __init__(self, *seconds: float) -> None:
         self.seconds = list(seconds)

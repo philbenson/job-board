@@ -53,8 +53,6 @@ from job_board.scoring.batch import BATCH_SIZE, BatchResult
 from job_board.scoring.model import Rating, RatingModel
 from job_board.scoring.people import eligible_people
 
-# Which postings
-
 
 async def test_rates_the_newest_open_unscored_postings_up_to_the_batch_size(
     engine: AsyncEngine,
@@ -68,7 +66,7 @@ async def test_rates_the_newest_open_unscored_postings_up_to_the_batch_size(
     tied_seen_later = await add_posting(engine, published=START, seen=later)
     tied_both = [await add_posting(engine, published=START, seen=START) for _ in range(2)]
     expected += [tied_seen_later, *reversed(tied_both)]
-    # Never published dates come after every dated one, newest first seen first.
+    # Those with no date of publishing come after, newest first seen first.
     undated_older = await add_posting(engine, published=None, seen=START)
     undated_newer = await add_posting(engine, published=None, seen=later)
     expected += [undated_newer, undated_older]
@@ -108,7 +106,7 @@ async def test_a_posting_dropped_by_its_title_costs_no_model_call(engine: AsyncE
 
     only_dropped = await run(engine, person, fake)
     assert (only_dropped.rated, only_dropped.end) == (0, "finished")
-    assert fake.keys == []  # nothing left to rate, so no model is built
+    assert fake.keys == []
 
     kept = await add_posting(engine)
     assert (await run(engine, person, fake)).rated == 1
@@ -140,9 +138,6 @@ async def test_another_persons_scores_do_not_count_as_this_persons(engine: Async
     await add_posting(engine)
     await run(engine, first, Fake(GOOD))
     assert (await run(engine, second, Fake(GOOD))).rated == 1
-
-
-# Each outcome, through a fake model
 
 
 async def test_keeps_a_rating_and_an_unreadable_reply(engine: AsyncEngine) -> None:
