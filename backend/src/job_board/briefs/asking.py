@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.briefs.brief import Brief
 from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
-from job_board.briefs.listed import BRIEF
 from job_board.model_runs.asking import turn_to_ask
 from job_board.model_runs.checked_resume import checked_resume
 from job_board.model_runs.one_run import Taken
@@ -26,7 +25,7 @@ from job_board.profiles.profile_text import profile_text
 from job_board.writings.state import WritingOfJob, state_of_job
 from job_board.writings.store import Document, Writing, finish, write_down
 
-BRIEFS = Writing("a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
+BRIEFS = Writing("a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code="brief")
 
 
 @dataclass(frozen=True)

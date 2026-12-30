@@ -63,6 +63,7 @@ from job_board.questions.asking import take_question
 from job_board.questions.model import question_model
 from job_board.scoring.batch import score_person
 from job_board.scoring.model import rating_model
+from job_board.table_codes import PURPOSES
 from job_board.tailoring.asking import take_resume
 from job_board.tailoring.model import tailoring_model
 from job_board.tailoring.runs import write_resume
@@ -102,10 +103,14 @@ def received(server: CannedServer) -> list[dict[str, Any]]:
     return [shown(f"POST {each.path}", each.headers, each.body) for each in server.received]
 
 
+def file_of(provider: str) -> Path:
+    return Path(__file__).with_name(f"what_{provider}_is_sent.json")
+
+
 def held_to_the_file(
     use: str, sent: Iterable[dict[str, Any]], *, provider: str = "anthropic"
 ) -> None:
-    file = Path(__file__).with_name(f"what_{provider}_is_sent.json")
+    file = file_of(provider)
     held = json.loads(file.read_text()) if file.exists() else {}
     if os.environ.get("WRITE_WHAT_IS_SENT") == "1":
         held[use] = list(sent)
@@ -113,6 +118,20 @@ def held_to_the_file(
         return
     # As text, which holds the order of a body's fields where two dictionaries would not.
     assert json.dumps(list(sent), indent=2) == json.dumps(held[use], indent=2)
+
+
+@each_provider
+def test_a_request_is_held_for_each_use_of_a_key(canned: Canned) -> None:
+    file = file_of(canned.provider.code)
+    names = " ".join(json.loads(file.read_text()))
+    # What is counted as "resumes" is held here as "tailored resume".
+    words = [purpose.removesuffix("s").replace("_", " ") for purpose in PURPOSES]
+    missing = [word for word in words if word not in names]
+    assert not missing, (
+        f"{file.name} holds no request named for {', '.join(missing)}. Write a test here that has "
+        "the service ask for one, and hold it under a name with that word in it. Then write the "
+        "files again, as this module's first lines say, and read what they gained"
+    )
 
 
 @pytest.fixture

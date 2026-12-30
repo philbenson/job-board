@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 class InterviewServices:
     """What an interview's runs reach the world through.
 
-    The runs of a question, a brief and a resume have ``model_runs.one_run.RunServices``.
+    The run of a question, or of a writing about a job, has ``model_runs.one_run.RunServices``.
     """
 
     graph: InterviewGraph = field(repr=False)

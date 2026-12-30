@@ -84,9 +84,7 @@ TIES: Ties = {
     ("leads", "briefs"): "the list says which leads have a brief",
     ("leads", "scoring"): "the lowest score, since a job rated so comes last",
     ("leads", "tailoring"): "the list says which leads have a tailored resume",
-    ("marks", "briefs"): "the list of marked jobs says which have a brief",
-    ("marks", "leads"): "a marked job is shown as a lead is",
-    ("marks", "tailoring"): "the list of marked jobs says which have a tailored resume",
+    ("marks", "leads"): "a marked job is shown as a lead is, with what is written about it",
     # What a use costs is added up from the instructions, the form and the limits that its
     # feature sends.
     ("provider_choice", "briefs"): "it says about what a brief costs, and how many a day may have",
