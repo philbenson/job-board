@@ -1,8 +1,7 @@
 import type { InterviewBody, MissingItem } from '../../api/interview.ts'
 
-// What the interview's panel says of reading it, and of a start, an answer, a retry
-// and a delete. Why a turn failed is said by `failureSentence`, in
-// `wording/modelFailures.ts`.
+// Sentences of the interview's panel, but for those it writes where it shows them. Why
+// a turn failed is said by `failureSentence`, in `wording/modelFailures.ts`.
 
 export const LOADING = 'Loading your interview…'
 export const NOT_LOADED = 'Could not load your interview.'
@@ -33,9 +32,9 @@ export const MISSING_LINES: Record<MissingItem, string> = {
   'checked-resume-text': 'Check your resume’s text above first',
 }
 
-/** What the status line says while a request the person made is out. */
 export type Busy = 'starting' | 'answering' | 'retrying' | 'deleting'
 
+/** What the status line says while a request the person made is out. */
 export const BUSY_LINES: Record<Busy, string> = {
   starting: 'Starting the interview…',
   answering: 'Sending your answer…',

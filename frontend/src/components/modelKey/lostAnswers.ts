@@ -1,6 +1,6 @@
 import { readModelKey, type SavedModelKeyBody } from '../../api/modelKey.ts'
 import { failed, type GetToken, type Refused, whyNot } from '../../api/request.ts'
-import { NOT_SAVED_YET, REMOVE_FAILED, REMOVE_UNSURE, SAVE_UNSURE } from './keyWords.ts'
+import { NOT_SAVED_YET, REMOVE_FAILED, REMOVE_UNSURE, SAVE_UNSURE } from './modelKeyWords.ts'
 
 /** What a save that had no answer came to, by the key there is now. */
 export async function savedAfterAll(

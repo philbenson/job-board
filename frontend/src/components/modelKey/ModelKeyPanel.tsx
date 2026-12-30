@@ -37,7 +37,7 @@ import {
   savedLine,
   stoppedSentence,
   UNSURE,
-} from './keyWords.ts'
+} from './modelKeyWords.ts'
 import { removedAfterAll, savedAfterAll } from './lostAnswers.ts'
 import { ProviderChoice } from './ProviderChoice.tsx'
 import { ScoringStopped } from './ScoringStopped.tsx'

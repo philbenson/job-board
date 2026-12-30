@@ -60,7 +60,7 @@ export function LeadList({
         The posted pay is what the model read in the posting, so check it there.
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
-          src/components/modelKey/keyWords.ts, from what the service sends. */}
+          src/components/modelKey/modelKeyWords.ts, from what the service sends. */}
       <p>
         Newer postings are rated first; older ones follow on later runs while
         there is room.

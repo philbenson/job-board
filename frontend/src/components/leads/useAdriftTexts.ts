@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { Typing } from '../writings/useResumes.ts'
 
 /**
- * What was typed over a tailored resume whose job no list shows, for the leads
- * panel to show above its leads, and to name in its status line. Give it what
- * `useResumes` holds, and whether the leads are being read.
+ * What was typed over a tailored resume whose job no list shows, to stand above the
+ * leads. `isRead` is whether the leads are being read: a job that has just left a list
+ * may be on its way to another, so its text waits until none is.
  */
 export function useAdriftTexts(
   resumes: Typing,
