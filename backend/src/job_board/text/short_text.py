@@ -1,5 +1,5 @@
-"""The rules of every piece of text and every list in the profile, which other
-short text a person types, such as a search or a note, keeps as well.
+"""The rules of every short text a person types, and of a list of them: in the
+profile, a search or a note.
 
 A text is trimmed of whitespace and invisible format characters at both ends,
 then composed to NFC, with at most thirty marks in a row on one letter, and

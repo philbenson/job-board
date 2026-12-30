@@ -1,7 +1,7 @@
 """Why a run that asks a model stopped short, as one list the tables and the answers share.
 
-Named for the interview, and used by every run of ``job_board.model_runs`` as
-well.
+``InterviewFailure`` is named for the interview, and every run of
+``job_board.model_runs`` uses it.
 """
 
 from typing import Literal, get_args
