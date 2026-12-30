@@ -184,7 +184,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
-| `job_search` | which titles and places a posting must have to be rated for a person |
+| `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |

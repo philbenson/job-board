@@ -2,7 +2,8 @@
 
 Two groups in order: training, such as an internship, and above it junior,
 which a new graduate's job is too, being a lasting one. Higher levels are not
-here, since none is ever dropped.
+here, since none is ever dropped: their words, which a search looks past, are in
+``LEVELS`` and ``LEVELS_AT_AN_END`` in ``titles/title_spelling.py``.
 
 Both lists leave out words that as often name something else: "co-op" a shop,
 "graduate" and "student" a university's own staff.

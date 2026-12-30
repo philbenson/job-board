@@ -138,7 +138,7 @@ def by_level(seeker: Seeker) -> Check:
     by such a title or by saying a role one level down is fine, loses training
     alone. Junior waits for an answer on how far they will look: until there is
     one, nothing says it is below them, and a job lost unseen is the worse
-    mistake. ``levels`` says where a level's word is no level.
+    mistake. ``titles/levels.py`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
     wanted = [words(title) for title in seeker.typed_titles]
