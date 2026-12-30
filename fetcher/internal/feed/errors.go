@@ -14,7 +14,7 @@ var (
 	ErrStatus = errors.New("the board answered with an unexpected status")
 	// ErrTooLarge: the body was longer than the cap allows.
 	ErrTooLarge = errors.New("the board's answer is larger than the cap")
-	// ErrDecode: the body is not the source's feed.
+	// ErrDecode: the body is not in the shape the source documents.
 	ErrDecode = errors.New("the answer is not the job board feed")
 	// ErrTooManyPages: the feed still had another page at the cap on them.
 	ErrTooManyPages = errors.New("the feed has more pages than the cap")
