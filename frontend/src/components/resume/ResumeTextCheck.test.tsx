@@ -8,8 +8,6 @@ import { asksBeforeLeaving } from '../../test/leaving.ts'
 import { answerOnlyAbort, type Reply } from '../../test/requests.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -69,7 +67,6 @@ function read(overrides: Partial<ResumeTextBody> = {}): ResumeTextBody {
   }
 }
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: ResumeTextBody | UploadRefusalBody | TextRefusalBody,

@@ -1,6 +1,6 @@
-// A day the service gives is a date with no time and no zone. Read as a moment
-// it is midnight in London, which is the day before anywhere west of there, so
-// it is read and written in one zone, and which one no longer matters.
+// A day the service gives has no time and no zone. Read as a moment it is midnight in
+// London, which is the day before anywhere west of there, so it is read and written in
+// one zone, and which one no longer matters.
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 
 /** A day such as `2026-12-18`, as the person's own locale writes it. */
@@ -10,7 +10,7 @@ export function dayText(day: string): string {
 
 const DAY_OF_MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-/** The day of a moment the service gave, where the person is and as their own locale writes it. */
+/** The day of a moment, where the person is and as their own locale writes it. */
 export function dayOfMoment(moment: string): string {
   return DAY_OF_MOMENT.format(new Date(moment))
 }

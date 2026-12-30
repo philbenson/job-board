@@ -41,28 +41,28 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
 }
 
 /**
- * The text read from the signed-in person's resume, for them to check,
- * correct or type in, and save. Reads it once on mount, and again with Retry
- * where it could not load, which hands focus to the heading; the resume panel
- * keys it on the upload time, so a new file mounts a new one. `onChange`
- * hears of each text saved, which can change what the interview is missing.
- * `onOwnWords` hears whether the text, saved or not, may hold words of the
- * person's own, which the panel asks about before the resume goes: false only
- * once the text is known to be as it was read. `onNoResume` hears of a Retry
- * after an answer that there is no resume, for the panel to read that again: the
- * text alone could be asked for without end. `held` is set while the panel
- * replaces or removes the resume, and with it this text.
+ * The text read from the signed-in person's resume, for them to check, correct or type
+ * in, and save. It is read on mount, and again with Retry where it could not load,
+ * which hands focus to the heading; the resume panel keys it on the upload time, so a
+ * new file mounts a new one.
  *
- * Invariant: the save names the upload by the exact time string the read
- * gave, so a check is never kept for a file it was not read from. One
- * `role="status"` line and one `role="alert"` line stay mounted from the
- * first render, and only their words change, which is what a screen reader
- * announces. What reading the file gave is said until the text is checked or
- * a save fails, since it tells the person what an empty box is for. Save is held with
- * aria-disabled and a guarded handler, as the resume panel's buttons are, so
- * focus stays on it; while a save is out the box is held too, so what it shows
- * after the answer is what was saved. A save that had no answer may have been
- * made, so the text is read before anything is said of it.
+ * `onChange` hears of each text saved, which can change what the interview is missing.
+ * `onOwnWords` hears whether the text, saved or not, may hold words of the person's
+ * own, which the panel asks about before the resume goes: false only once the text is
+ * known to be as it was read. `onNoResume` hears of a Retry after an answer that there
+ * is no resume, for the panel to read that again: the text alone could be asked for
+ * without end. `held` is set while the panel replaces or removes the resume, and with
+ * it this text.
+ *
+ * The save names the upload by the exact time string the read gave, so a check is never
+ * kept for a file it was not read from. While a save is out the box is held too, so
+ * what it shows after the answer is what was saved. A save that had no answer may have
+ * been made, so the text is read before anything is said of it. What reading the file
+ * gave is said until the text is checked or a save fails, since it tells the person
+ * what an empty box is for.
+ *
+ * The status and alert lines stay on the page, so a screen reader hears each change of
+ * their words. Save is held with aria-disabled, so focus stays on it.
  */
 export function ResumeTextCheck({
   held: resumeHeld = false,
@@ -110,8 +110,7 @@ export function ResumeTextCheck({
   useEffect(() => {
     const controller = new AbortController()
     void fetchResumeText(getToken, controller.signal).then((read) => {
-      // An aborted read belongs to an effect that has been cleaned up; see
-      // ServiceStatus for why its answer must not be shown.
+      // An aborted read is not shown, for the reason ServiceStatus gives.
       if (read === 'aborted') {
         return
       }

@@ -31,12 +31,11 @@ function trimsAway(character: string): boolean {
 }
 
 /**
- * The text as the backend stores it: trimmed of whitespace and invisible
- * format characters at both ends, but with a flag spelled in tags whole, then
- * composed (NFC), so a letter and its accent count as one character. Empty for
- * one drawn as nothing, which the backend refuses as blank. The backend also
- * leaves out the marks past the thirtieth in a row on one letter, which no
- * language writes. This keeps them.
+ * The text as the backend stores it: trimmed of whitespace and invisible format
+ * characters at both ends, but with a flag spelled in tags whole, then composed (NFC),
+ * so a letter and its accent count as one character. Empty for one drawn as nothing,
+ * which the backend refuses as blank. The backend also leaves out the marks past the
+ * thirtieth in a row on one letter, which no language writes. This keeps them.
  */
 export function composed(text: string): string {
   if (!SHOWS_SOMETHING.test(text)) {
@@ -77,11 +76,10 @@ export function repeatKey(text: string): string {
 const WHOLE_NUMBER = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/
 
 /**
- * The whole number typed; null when it is blank, not a whole number, or outside
- * the range. A comma is dropped only where it groups thousands: in many places
- * "3,5" is three and a half, which must not be stored as 35. The backend refuses
- * a number outside the range too, but in its library's words; checking here lets
- * the page say the range.
+ * The whole number typed, or null for none in the range. A comma is dropped only where
+ * it groups thousands: in many places "3,5" is three and a half, which must not be
+ * stored as 35. The backend refuses a number outside the range too, but in its
+ * library's words, so it is checked here for the page to say the range.
  */
 export function wholeNumberFrom(typed: string, least: number, most: number): number | null {
   const trimmed = typed.trim()
@@ -92,7 +90,7 @@ export function wholeNumberFrom(typed: string, least: number, most: number): num
   return number >= least && number <= most ? number : null
 }
 
-/** A stored amount as a person reads it, its thousands grouped: "120,000". */
+/** Its thousands grouped: "120,000". */
 export function grouped(amount: number): string {
   return amount.toLocaleString('en-US')
 }

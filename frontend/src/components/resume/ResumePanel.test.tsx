@@ -10,8 +10,6 @@ import type { ResumeTextBody } from '../../api/resumeText.ts'
 import { answerOnlyAbort, type Reply } from '../../test/requests.ts'
 import { ResumePanel } from './ResumePanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -76,7 +74,6 @@ function held(sizeBytes: number, uploadedAt: string): ResumeBody {
   return { resume: { size_bytes: sizeBytes, uploaded_at: uploadedAt } }
 }
 
-// What an upload answers, typed by the upload's own answer.
 function recorded(sizeBytes: number, uploadedAt: string): UploadedBody {
   return { resume: { size_bytes: sizeBytes, uploaded_at: uploadedAt } }
 }
@@ -89,7 +86,6 @@ const DATA_DELETED = {
   detail: 'Your data was deleted while this was on its way, so nothing was saved.',
 } satisfies UploadRefusalBody
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: ResumeBody | UploadedBody | UploadRefusalBody,
@@ -107,7 +103,6 @@ function signInEnded(): Promise<Response> {
   return Promise.resolve(new Response('<html>', { status: 401 }))
 }
 
-// A connection that dropped before the answer came.
 function lostAnswer(): Promise<Response> {
   return Promise.reject(new TypeError('Failed to fetch'))
 }

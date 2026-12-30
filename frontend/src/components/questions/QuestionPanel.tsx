@@ -37,36 +37,32 @@ const LOOK_BELOW =
   'Could not tell whether your question was asked. Your last question is below: look at it before you ask again.'
 
 /**
- * A box to ask a question about the leads in, and the last question with its
- * answer. `about` is the job the page was asked to ask about, shown above the
- * box until the person takes it off or its question is answered. `onForget` hears
- * of either, by the lead, since another can take its place meanwhile. Until then a
- * button beside it asks the page, by `onBack`, to go back to that job in its list.
- * The page holds `box`, to put focus there when it sets a job.
+ * A box to ask a question about the leads in, and the last question with its answer.
+ * `about` is the job the page was asked to ask about, shown above the box until the
+ * person takes it off or its question is answered. `onForget` hears of either, by the
+ * lead, since another can take its place meanwhile. Until then a button beside it asks
+ * the page, by `onBack`, to go back to that job in its list. The page holds `box`, to
+ * put focus there when it sets a job. `provider` is whose key is saved.
  *
- * `provider` is whose key is saved, which it names as the one sent the question
- * and paid for the answer.
+ * The words stay in the box, and the job above it, until the question asked here is
+ * answered, so that one that failed is asked again by pressing Ask.
  *
- * The words stay in the box, and the job above it, until the question asked here
- * is answered, so that one that failed is asked again by pressing Ask.
+ * It reads the last question on mount, and again as `usePoll` does while one is being
+ * answered. `onEnded` hears once of each that ended while it was on the page, however
+ * it ended, with the failure or null, and `onRefused` of each the service would not
+ * take.
  *
- * It reads the last question on mount, and again as `usePoll` does while one is
- * being answered; `onEnded` hears once of each that ended while it was on the
- * page, however it ended, with the failure it ended in, or null, and `onRefused`
- * of each the service would not take. A question refused reads it again, since
- * another tab can have asked one. So does one whose reply was lost, before
- * anything is said of it: asked twice, it is paid for twice. Whether that one was
- * asked is told by the last question before it, and by its words, since another tab
- * may have asked one meanwhile. Where the one before was never read, or the words
- * are others, the person is shown what is last now, and left to tell.
+ * A question refused reads the last one again, since another tab can have asked one. So
+ * does one whose reply was lost, before anything is said of it: asked twice, it is paid
+ * for twice. Whether that one was asked is told by the last question before it, and by
+ * its words, since another tab may have asked one meanwhile. Where the one before was
+ * never read, or the words are others, the person is shown what is last now, and left
+ * to tell.
  *
- * Where the last question could not be read, Retry reads it, held while it does,
- * and hands focus to the heading as it goes.
- *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. The box and its
- * button stay too, held while a question is out or being answered, so focus on
- * either stays where it is.
+ * Retry, for a last question that could not be read, hands focus to the heading as it
+ * goes. The status and alert lines stay on the page, so a screen reader hears each
+ * change of their words. The box and its button are held while a question is out or
+ * being answered, so focus on either stays where it is.
  */
 export function QuestionPanel({
   box,
@@ -107,7 +103,7 @@ export function QuestionPanel({
   const aboutId = useId()
   // The newest question asked here, by when it was asked, and the job it was about.
   const asked = useRef<{ at: string; about: Lead | null } | null>(null)
-  // Aborted when the panel goes, so no answer lands on a panel that has gone.
+  // Aborted when the panel goes.
   const lifetime = useRef<AbortController | null>(null)
   // A read outside the poll; a newer one, or a question, aborts it.
   const readOnce = useRef<AbortController | null>(null)
@@ -124,9 +120,8 @@ export function QuestionPanel({
   }
 
   /**
-   * Says that the last question was answered, or came to nothing. Its words and
-   * its job go once it is answered, if it was asked here: one that another tab
-   * asked leaves in the box what was refused meanwhile.
+   * The words and the job of the last question go once it is answered, if it was asked
+   * here: one that another tab asked leaves in the box what was refused meanwhile.
    */
   function sayEnded({ last: ended }: QuestionsBody): void {
     const isAnswered = ended?.answer != null
@@ -167,9 +162,9 @@ export function QuestionPanel({
     }
   }
 
-  // The latest readAgain, so the panel's lifetime below depends on nothing: were
-  // it to end and begin again while a question was out, the question would be
-  // aborted, and the box stay held.
+  // The latest readAgain, so that the effect below depends on nothing: were it to end
+  // and begin again while a question was out, the question would be aborted, and the
+  // box stay held.
   const firstRead = useRef(readAgain)
   useEffect(() => {
     firstRead.current = readAgain
@@ -340,7 +335,6 @@ export function QuestionPanel({
   )
 }
 
-/** The last question, the job it was about, and its answer once there is one. */
 function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }) {
   return (
     <>
@@ -370,7 +364,6 @@ function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }
   )
 }
 
-/** A lead in the middle of a sentence, linked as in the list of leads. */
 function LeadInWords({ lead }: { lead: NamedLead }) {
   return (
     <>
