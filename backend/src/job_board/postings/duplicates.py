@@ -136,10 +136,10 @@ def _lists_the_job_of(
 def _giving_way(person_id: int, *, for_rating: bool = False) -> Select[int]:
     """The ids of the postings that the person added and a board lists the job of.
 
-    With ``for_rating``, those to be rated in place of the board's posting are not among them:
-    each such posting still open has an answer that could not be read, or waits a day to be asked
-    about again, and it reads the rating of the added one. With none still open the added one
-    gives way all the same, since nothing would show its rating.
+    With ``for_rating``, one whose job no board's posting can be rated for is not among them, and
+    is rated instead: of each board's posting still open the answer could not be read, or it waits
+    a day to be asked about again. It then reads the rating of the added one. When no board's is
+    still open the added one gives way all the same, since nothing would show its rating.
 
     Leave these out before the copies of a job are compared (``_fresh``). Nothing fetches an
     added posting again, so the time it was last seen stays at the day it was added. ``_fresh``
