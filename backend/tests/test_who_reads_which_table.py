@@ -99,9 +99,12 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
 
 def _is_only_a_type(table: str, tree: ast.Module) -> bool:
     """Whether the module names the table only to say what something is."""
+    called = {table}  # and any other name that the module gives it
     types: set[ast.AST] = set()
     for node in ast.walk(tree):
         match node:
+            case ast.alias(name=name, asname=str(other)) if name == table:
+                called.add(other)
             case ast.arg(annotation=said) | ast.AnnAssign(annotation=said) if said:
                 types |= {*ast.walk(said)}
             case ast.FunctionDef(returns=said) | ast.AsyncFunctionDef(returns=said) if said:
@@ -109,7 +112,7 @@ def _is_only_a_type(table: str, tree: ast.Module) -> bool:
             case ast.Subscript(value=ast.Name("Annotated")):
                 types |= {*ast.walk(node)}
     return not any(
-        table in (getattr(node, "id", None), getattr(node, "attr", None))
+        called & {getattr(node, "id", None), getattr(node, "attr", None)}
         for node in ast.walk(tree)
         if node not in types
     )
@@ -225,6 +228,7 @@ def test_a_package_that_keeps_the_rule() -> None:
         ("listing", "from job_board.models import Person\nselect(Person)", "Person"),
         ("web", "from job_board.models import Person\nmade: Person = Person()", "Person"),
         ("web", "import job_board.models\nselect(job_board.models.Person)", "Person"),
+        ("web", "from job_board.models import Person as Someone\nselect(Someone)", "Person"),
     ],
 )
 def test_one_use_that_breaks_the_rule(here: str, text: str, table: str) -> None:
