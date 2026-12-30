@@ -159,7 +159,7 @@ If a person can paste a link to it, there is more:
 
 | Where | What | If you forget |
 | --- | --- | --- |
-| `Source` in `links/addresses.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
+| `Source` in `table_codes.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
 | a migration in `backend/migrations/versions/` | its name in the check on `pasted_links`, which is made from `Source` | `tests/test_schema_catalog.py` fails. Once it is there, a test of the fetcher fails until the fetcher has that source |
 | `frontend/src/api/links.ts` and `LinksPanel.tsx` | its name, in two lists | the type check fails |
 | `LinksPanel.tsx`, `links/routes.py`, [what the job board does](what-it-does.md) and the [front page](../README.md) | the sentences that name such sources | nothing notices |

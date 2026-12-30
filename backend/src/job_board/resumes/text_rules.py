@@ -16,18 +16,18 @@ The cleaning runs in an order that makes a second pass change nothing:
    ends, the profile's trim.
 
 This module is imported by the reading's own process, so besides the standard
-library it imports the profile's rules and the error they raise, from
-``pydantic_core``, and nothing of the web framework, the database or the
-settings.
+library it imports the profile's rules, the error they raise, from
+``pydantic_core``, and the codes of ``job_board.table_codes``, and nothing of
+the web framework, the database or the settings.
 """
 
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Literal
 
 from pydantic_core import PydanticCustomError
 
+from job_board.table_codes import ReadState
 from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
@@ -35,8 +35,6 @@ MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table chec
 # thousands costs the reading, since each page costs it some processor time.
 MAX_RESUME_PAGES = 50
 FEWEST_LETTERS = 50  # fewer than a short paragraph: page numbers and stray marks, not a resume
-
-type ReadState = Literal["found", "cut", "none_found", "failed"]
 
 # Tried from the first blank of a run alone. Tried from each, a long run inside a line
 # would take the square of its length, and stop the whole service while it is read.

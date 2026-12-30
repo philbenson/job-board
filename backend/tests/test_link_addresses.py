@@ -5,9 +5,9 @@ from job_board.links.addresses import (
     AddressRefused,
     PostingAddress,
     RefusalReason,
-    Source,
     read_address,
 )
+from job_board.table_codes import Source
 
 LEVER_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"

@@ -4,8 +4,8 @@ Each check is made from its list, so the two never differ. A new code still need
 migration, and ``tests/test_schema_catalog.py`` fails until there is one. The fetcher
 writes the workplaces too, and its own test holds its copy to the table's check.
 
-A list stands here when the module that is about it loads the tables or a model's
-client, which the tables cannot load in turn. The others stand with their subject.
+They stand here, and not with their subjects, because the tables import them, and most
+modules about those subjects import the tables.
 """
 
 from collections.abc import Iterable
@@ -57,6 +57,12 @@ InterviewFailure = Literal[
     "unexpected",
 ]
 INTERVIEW_FAILURES: tuple[InterviewFailure, ...] = get_args(InterviewFailure)
+
+# What reading a resume's file came to.
+type ReadState = Literal["found", "cut", "none_found", "failed"]
+
+# The sources whose jobs a person may add by a link.
+Source = Literal["greenhouse", "lever", "ashby"]
 
 # Where the work is done. A plain alias, not a type statement, which would put a
 # reference in the schema that the scoring model is given.

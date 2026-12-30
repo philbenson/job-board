@@ -50,7 +50,7 @@ SHARED: Order = {
     "duplicates": ["models"],
     "profile_sections": ["text"],
     "profiles": ["database", "models", "profile_sections"],
-    "resumes": ["database", "models", "text"],
+    "resumes": ["database", "models", "table_codes", "text"],
     "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
     "model_runs": [
@@ -156,10 +156,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "scoring.daily_limit",
         "tailoring.limits",
         "usage.estimates",
-    ],
-    "models": [
-        "links.addresses",
-        "resumes.text_rules",
     ],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],

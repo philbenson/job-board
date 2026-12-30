@@ -34,7 +34,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-Source = Literal["greenhouse", "lever", "ashby"]
+from job_board.table_codes import Source
+
 RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-job-address"]
 
 # Longer than any job's address with the tracking a campaign adds to it.

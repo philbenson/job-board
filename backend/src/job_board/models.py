@@ -35,8 +35,6 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 from job_board import company_names
-from job_board.links.addresses import Source
-from job_board.resumes.text_rules import ReadState
 from job_board.table_codes import (
     INTERVIEW_FAILURES,
     PURPOSES,
@@ -45,7 +43,9 @@ from job_board.table_codes import (
     KeyFailure,
     MarkKind,
     ProviderCode,
+    ReadState,
     ScoringStop,
+    Source,
     Stage,
     Workplace,
     is_one_of,
