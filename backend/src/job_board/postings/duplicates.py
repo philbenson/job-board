@@ -7,16 +7,17 @@ they were open at the same time. Two that match on one board are two openings.
 
 These rules hold:
 
-- A posting counts for a person if the fetcher's settings name its board, or if
-  they hold a live link to a posting of that board (``_counts_for``). So a board
-  that only links brought in changes nothing for anyone who did not link it:
-  neither what is rated on their key nor which copy of a job they see. The rule is
-  asked wherever open postings are listed. What reads one posting by its id goes
-  by what the person has on it instead, so a job that they marked, starred or had
-  something written about stays theirs to read.
-- A posting can belong to one person (``Posting.person_id``), and to everybody else its
-  id is one that does not exist. What a request or a model names by its id is looked up
-  through ``theirs_to_act_on`` or ``job_key_of``, which both ask whose it is.
+- A posting counts for a person if the fetcher's settings name its board, if
+  they hold a live link to a posting of that board, or if they added it
+  (``_counts_for``). So a board that only links brought in, or a job that one person
+  added, changes nothing for anyone else: neither what is rated on their key nor
+  which copy of a job they see. The rule is asked wherever open postings are listed.
+  What reads one posting by its id goes by what the person has on it instead, so a
+  job that they marked, starred or had something written about stays theirs to read.
+- A posting that a person added (``Posting.person_id``) gives way to a board's of the
+  same job (``_giving_way``). To everybody else its id is one that does not exist. What
+  a request or a model names by its id is looked up through ``theirs_to_act_on`` or
+  ``job_key_of``, which both ask whose it is.
 - A person pays for one rating of a job, however many boards list it
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
@@ -97,7 +98,7 @@ class Listing(Protocol):
 def _counts_for(
     person_id: int, posting: type[Posting], *, or_did: bool = False
 ) -> ColumnElement[bool]:
-    """Whether a posting's board is one the settings name, or one the person has a live link to.
+    """Whether the settings name a posting's board, or the person links to it or added the posting.
 
     ``or_did`` counts a link that they took back as well.
 
@@ -110,7 +111,42 @@ def _counts_for(
         linked = linked.where(PastedLink.removed_at.is_(None))
     named = select(SettingsBoard.source, SettingsBoard.board)
     board = tuple_(posting.source, posting.board)
-    return or_(board.in_(named), board.in_(linked))
+    return or_(board.in_(named), board.in_(linked), posting.person_id == person_id)
+
+
+def _giving_way(person_id: int) -> Select[int]:
+    """The ids of the postings that the person added and a board lists the job of.
+
+    The board's posting counts for the person, and was open at some time since the day the other
+    was found, in UTC: one that closed before that day was another opening.
+
+    Leave these out before the copies of a job are compared (``_fresh``). Nobody sees an added
+    posting again after the day it was found, so it cannot be told from one on a board that is
+    no longer read, and it would make a board's look like that when it was added later.
+
+    They are asked for once, never by a lookup for each posting. PostgreSQL counts the cost of
+    such a lookup for every open posting, though only an added one needs it, and picks its plan
+    by that. With no count yet of a new table, a list of 9,000 leads then took four seconds,
+    and not a tenth of one.
+    """
+    added, listed = aliased(Posting), aliased(Posting)
+    the_day = func.date_trunc("day", added.first_seen_at, "UTC")
+    return select(added.id).where(
+        added.person_id == person_id,
+        exists()
+        .where(
+            listed.job_key == added.job_key,
+            listed.person_id.is_(None),
+            _counts_for(person_id, listed),
+            or_(listed.closed_at.is_(None), listed.closed_at >= the_day),
+        )
+        .correlate(added),
+    )
+
+
+# A posting that a person added and has not given the text of. A board's posting with no text is
+# another case: the board has none to give, and the rest of it is rated and asked about.
+_WAITS_FOR_ITS_TEXT = and_(Posting.person_id.is_not(None), Posting.content_html.is_(None))
 
 
 def _place(source: _Column[str], board: _Column[str]) -> tuple[ColumnElement[Any], ...]:
@@ -222,14 +258,8 @@ async def is_theirs_to_act_on(session: AsyncSession, person_id: int, posting_id:
 
 
 async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
-    """Whether a person added the posting and has not given its text yet.
-
-    A board's posting with no text is another case: the board has none to give, and what is
-    asked about it is answered from the rest.
-    """
-    waits = select(Posting.id).where(
-        Posting.id == posting_id, Posting.person_id.is_not(None), Posting.content_html.is_(None)
-    )
+    """Whether a person added the posting and has not given its text yet."""
+    waits = select(Posting.id).where(Posting.id == posting_id, _WAITS_FOR_ITS_TEXT)
     return await session.scalar(waits) is not None
 
 
@@ -291,7 +321,8 @@ def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 def still_to_be_rated(person_id: int) -> Subquery:
     """The open postings that are left to rate for this person.
 
-    Each counts for them, and has neither an answer for them nor a mark. No twin of
+    Each counts for them, and has neither an answer for them nor a mark. One that they
+    added has a text to rate, and no board's posting that it gives way to. No twin of
     it, open or closed since, has a rating for them, so long as the twin's board
     counts for them or is one they linked once. So a job rated on a board that the
     settings have lost is paid for again on another, once somebody else has linked the
@@ -338,6 +369,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
         .where(Posting.closed_at.is_(None), _counts_for(person_id, Posting))
+        .where(Posting.id.not_in(_giving_way(person_id)), ~_WAITS_FOR_ITS_TEXT)
         .subquery()
     )
     open_one = listed.c
@@ -406,6 +438,8 @@ def leads_of(person_id: int) -> Subquery:
     Once that posting closes, or goes stale while a twin does not, an open twin takes its
     place and reads the same rating, which was made from the other's words. The posting
     shown counts for the person; the one that has the rating may be on a board that does not.
+    One that they added is shown while there is no board's to give way to, which then reads
+    its rating.
     """
     rated = aliased(Posting)
     own = rated.id == Posting.id
@@ -430,7 +464,7 @@ def leads_of(person_id: int) -> Subquery:
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
-        .where(_counts_for(person_id, Posting))
+        .where(_counts_for(person_id, Posting), Posting.id.not_in(_giving_way(person_id)))
         .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )

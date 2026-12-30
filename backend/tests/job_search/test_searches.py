@@ -370,7 +370,7 @@ def test_nothing_a_person_can_save_stops_their_search_or_their_checks() -> None:
             PostingHead(number, title, text(), text(), None)
             for number, title in enumerate((*profile.target_titles, text()))
         ]
-        judged(profile, (text(), text()), pasted=[], others=heads)
+        judged(profile, (text(), text()), asked_for=[], others=heads)
 
 
 def test_a_level_before_a_slash_shares_it_too() -> None:

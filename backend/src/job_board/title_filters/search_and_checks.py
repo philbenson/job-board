@@ -6,9 +6,9 @@ which import from there what a posting is.
 A posting outside their search, by its title or its place, is counted and not
 recorded: that is most of every board.
 
-Invariant: a posting the person pasted the link of is put to neither the search
-nor the checks, so nothing about its title or place keeps it out, and it is in
-no count of what is outside.
+Invariant: a posting the person asked for, by its link or by adding its job with a
+text, is put to neither the search nor the checks, so nothing about its title or place
+keeps it out, and it is in no count of what is outside.
 
 What it costs: every open title still to be rated is read on each run, so that the
 record is whole and a change to the rules shows on the next one. For 10,000 open
@@ -36,7 +36,7 @@ CHECKS: tuple[Callable[[Seeker], Check], ...] = (by_own_words, by_level, by_lang
 class Judged[Head: PostingHead]:
     """The postings to rate, before a board is picked for each job, and what keeps the rest out."""
 
-    pasted: list[Head]
+    asked_for: list[Head]
     kept: list[Head]
     outside: Counter[Outside]
     drops: dict[int, Drop]
@@ -70,9 +70,13 @@ def within_search[Head: PostingHead](
 
 
 def judged[Head: PostingHead](
-    profile: Profile, own_words: tuple[str, ...], *, pasted: Iterable[Head], others: Iterable[Head]
+    profile: Profile,
+    own_words: tuple[str, ...],
+    *,
+    asked_for: Iterable[Head],
+    others: Iterable[Head],
 ) -> Judged[Head]:
     inside, outside = within_search(profile, others)
     drops = drops_among(Seeker(profile, own_words), inside)
     kept = [head for head in inside if head.id not in drops]
-    return Judged(list(pasted), kept, outside, drops)
+    return Judged(list(asked_for), kept, outside, drops)

@@ -1,14 +1,14 @@
-"""Which postings a batch rates: the person's pasted ones, then the newest that fit.
+"""Which postings a batch rates: those the person asked for, then the newest that fit.
 
 One fits when it is inside their search and their checks keep it.
 
 Invariant: called under the person's scoring lock, in one transaction, as
 ``record_drops`` needs.
 
-Invariant: a posting the person pasted the link of must still be left to rate,
-and it takes a place in the batch like any other. Its twins on other boards are
-out of the batch, and are neither recorded as dropped nor counted as outside the
-search.
+Invariant: a posting the person asked for, by its link or by adding its job with a
+text, must still be left to rate, and it takes a place in the batch like any other.
+Its twins on other boards are out of the batch, and are neither recorded as dropped
+nor counted as outside the search.
 
 Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """
@@ -41,12 +41,12 @@ async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
 ) -> Selection:
     """The first ``limit`` postings to rate, with every drop recorded."""
-    pasted, others = await left_to_rate(session, person_id)
+    asked_for, others = await left_to_rate(session, person_id)
     own_words = await stored_words(session, person_id)
-    found = judged(profile, own_words, pasted=pasted, others=others)
+    found = judged(profile, own_words, asked_for=asked_for, others=others)
     await record_drops(session, person_id, found.drops)
     # One board is picked for each job only now: picked before the search or the
     # checks, a posting they leave out would hold back its twin for good.
-    chosen = [*found.pasted, *one_board_each(found.kept)][:limit]
+    chosen = [*found.asked_for, *one_board_each(found.kept)][:limit]
     whole = await whole_postings(session, [head.id for head in chosen])
     return Selection([whole[head.id] for head in chosen], found.outside)

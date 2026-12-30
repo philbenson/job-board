@@ -1,7 +1,8 @@
-"""The open postings left to rate for a person, those they pasted the link of set apart."""
+"""The open postings left to rate for a person, those they asked for set apart."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import filterfalse
 
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,17 +32,35 @@ class OpenPosting(PostingHead):
 async def left_to_rate(
     session: AsyncSession, person_id: int
 ) -> tuple[list[OpenPosting], list[OpenPosting]]:
-    """The postings the person pasted that are to be rated, then those to be judged.
+    """The postings the person asked for that are to be rated, then those to be judged.
 
-    Each list is newest first. A twin of a pasted posting is in neither, and reads its
+    They asked for one by pasting its link, or by adding its job with a text. Once a board
+    lists a job that they added, it is the board's posting that they asked for: the other
+    gives way to it, and is not left to rate.
+
+    Each list is newest first. A twin of a posting asked for is in neither, and reads its
     rating afterwards. Of any other job on several boards every posting left is here.
     """
     left = [OpenPosting(*row) for row in await _unscored_postings(session, person_id)]
-    named = await pasted_postings(session, person_id)
-    return asked_for_first(
-        (head for head in left if head.id in named),
-        (head for head in left if head.id not in named),
+    pasted = await pasted_postings(session, person_id)
+    added = await _jobs_added_with_a_text(session, person_id)
+
+    def asked_for(posting: OpenPosting) -> bool:
+        return posting.id in pasted or posting.job_key in added
+
+    return asked_for_first(filter(asked_for, left), filterfalse(asked_for, left))
+
+
+async def _jobs_added_with_a_text(session: AsyncSession, person_id: int) -> frozenset[str]:
+    """The keys of the open jobs that the person added and gave the text of."""
+    keys = await session.scalars(
+        select(Posting.job_key).where(
+            Posting.person_id == person_id,
+            Posting.closed_at.is_(None),
+            Posting.content_html.is_not(None),
+        )
     )
+    return frozenset(keys)
 
 
 async def _unscored_postings(

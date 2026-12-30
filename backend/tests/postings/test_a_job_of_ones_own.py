@@ -1,0 +1,148 @@
+"""A job that one person added: rated and listed for them alone, until a board lists it."""
+
+from datetime import datetime, timedelta
+
+import pytest
+from planted_jobs import A_MOMENT, FIRST, SECOND, START, Batch, Jobs
+from planted_jobs import jobs as jobs
+from sqlalchemy.ext.asyncio import create_async_engine
+
+THE_DAY = START + timedelta(days=30)
+FOUND = THE_DAY + timedelta(hours=12)
+
+
+@pytest.mark.parametrize("rated", [True, False], ids=["rated", "never rated"])
+async def test_a_marked_job_stays_away_once_a_board_lists_it_and_once_it_is_reworded(
+    jobs: Jobs, rated: bool
+) -> None:
+    person = await jobs.person()
+    added = await jobs.added(person)
+    assert await jobs.to_rate(person) == [added]
+    if rated:
+        await jobs.rate(person, added, 4)
+        assert await jobs.leads(person) == [(added, 4)]
+    await jobs.mark(person, added, "applied")
+
+    listed = await jobs.posting(FIRST, seen=START + timedelta(days=3))
+    assert (await jobs.leads(person), await jobs.to_rate(person)) == ([], [])
+
+    # Nothing but their words ties the two.
+    await jobs.reword(listed, "Data Engineer, Platform")
+    assert await jobs.to_rate(person) == [listed]
+    await jobs.reword(added, "Data Engineer, Platform")
+    assert (await jobs.leads(person), await jobs.to_rate(person)) == ([], [])
+
+
+async def test_a_job_is_rated_and_listed_for_who_added_it_and_changes_nothing_for_another(
+    jobs: Jobs,
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    added = await jobs.added(person, found=FOUND)
+    assert (await jobs.to_rate(person), await jobs.to_rate(other)) == ([added], [])
+    theirs = await jobs.added(other, title="Writer")
+    assert (await jobs.to_rate(person), await jobs.to_rate(other)) == ([added], [theirs])
+    await jobs.rate(person, added, 4)
+    assert (await jobs.leads(person), await jobs.leads(other)) == ([(added, 4)], [])
+
+    # Last seen long before the job was added, so it would be stale beside that one.
+    listed = await jobs.posting(FIRST)
+    left = {row.posting_id: row.fresh for row in await jobs.still_to_rate(other)}
+    assert left == {theirs: True, listed: True}
+    await jobs.rate(other, listed, 5)
+    assert await jobs.leads(other) == [(listed, 5)]
+
+
+@pytest.mark.parametrize(
+    ("closed", "gives_way"),
+    [(None, True), (THE_DAY, True), (THE_DAY - A_MOMENT, False)],
+    ids=["open", "closed as the day it was found began", "closed a moment before that day"],
+)
+async def test_it_gives_way_to_a_posting_that_a_board_had_open_on_the_day_it_was_found(
+    jobs: Jobs, closed: datetime | None, gives_way: bool
+) -> None:
+    person = await jobs.person()
+    # Last seen long before the other was found: if the two were compared, it would be stale.
+    listed = await jobs.posting(FIRST)
+    added = await jobs.added(person, found=FOUND)
+    if closed is not None:
+        await jobs.close(listed, at=closed)
+    left = [added] if not gives_way else [listed] if closed is None else []
+
+    assert [(row.posting_id, row.fresh) for row in await jobs.still_to_rate(person)] == [
+        (posting, True) for posting in left
+    ]
+    assert await jobs.to_rate(person) == left
+
+    await jobs.rate(person, added, 4)
+    assert await jobs.to_rate(person) == []
+    assert await jobs.leads(person) == [(posting, 4) for posting in left]
+
+
+async def test_the_day_it_was_found_is_a_day_in_utc(jobs: Jobs, module_database_url: str) -> None:
+    person = await jobs.person()
+    await jobs.added(person, found=FOUND)
+    await jobs.close(await jobs.posting(FIRST), at=THE_DAY)
+
+    # There the next day has begun when it is noon in UTC.
+    abroad = create_async_engine(
+        module_database_url, connect_args={"options": "-c timezone=Pacific/Auckland"}
+    )
+    left = await Jobs(abroad).still_to_rate(person)
+    await abroad.dispose()
+    assert left == []
+
+
+async def test_it_reads_the_rating_of_a_posting_that_closed_just_before_it_was_found(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    listed = await jobs.posting(FIRST)
+    await jobs.rate(person, listed, 5)
+    await jobs.close(listed, at=THE_DAY - A_MOMENT)
+    added = await jobs.added(person, found=FOUND)
+
+    assert await jobs.to_rate(person) == []
+    assert await jobs.leads(person) == [(added, 5)]
+
+
+async def test_it_gives_way_to_a_board_that_only_links_name_once_the_person_links_it(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    listed = await jobs.posting(FIRST, named=False)
+    added = await jobs.added(person)
+    assert await jobs.to_rate(person) == [added]
+    await jobs.rate(person, added, 4)
+    assert await jobs.leads(person) == [(added, 4)]
+
+    await jobs.link(person, listed)
+
+    assert await jobs.leads(person) == [(listed, 4)]
+    assert await jobs.to_rate(person) == []
+
+
+@pytest.mark.parametrize(
+    ("title", "is_dropped"),
+    [("Chef", False), ("Data Engineer Intern", True)],
+    ids=["outside the search", "dropped by a check"],
+)
+async def test_a_job_with_its_text_is_rated_whatever_the_search_and_the_checks_say(
+    jobs: Jobs, title: str, is_dropped: bool
+) -> None:
+    person, no_text, closed, other = [await jobs.person() for _ in range(4)]
+    added = await jobs.added(person, title=title)
+    await jobs.added(no_text, title=title, with_text=False)
+    await jobs.close(await jobs.added(closed, title=title))
+    nothing = Batch([], 0, [])
+
+    assert await jobs.batch(person) == Batch([added], 0, [])
+    assert await jobs.batch(no_text) == nothing
+    assert await jobs.still_to_rate(no_text) == []
+
+    # The board's posting takes the place of the one added, and its copy is in no count either.
+    listed = [await jobs.posting(on, title=title) for on in (FIRST, SECOND)]
+    judged = Batch([], 0, listed) if is_dropped else Batch([], len(listed), [])
+
+    assert await jobs.batch(person) == Batch([listed[0]], 0, [])
+    for one in (no_text, closed, other):
+        assert await jobs.batch(one) == judged
