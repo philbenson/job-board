@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from job_board.prompt_data import tag_breaker
+from job_board.text.prompt_blocks import tag_breaker
 
 as_data = tag_breaker("job", "found")
 

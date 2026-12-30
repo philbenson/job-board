@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.models import Person
 from job_board.settings import Settings
-from job_board.tokens import TokenRefused, verify_session_token
+from job_board.web.session_tokens import TokenRefused, verify_session_token
 
 logger = logging.getLogger(__name__)
 

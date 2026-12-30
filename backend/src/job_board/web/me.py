@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, current_person
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 router = APIRouter()
 

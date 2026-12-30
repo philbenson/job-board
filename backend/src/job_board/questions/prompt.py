@@ -3,7 +3,7 @@
 Invariant: nothing the person or an employer wrote can close or open a block.
 The question, the job it is about and all that a tool gives have every
 ``<question>``, ``<job>`` and ``<found>`` tag broken first (see
-``job_board.prompt_data``).
+``job_board.text.prompt_blocks``).
 
 Invariant: the instructions and the tools are the same byte for byte in every
 request, so the provider can keep them; the messages are appended and never rebuilt.
@@ -16,9 +16,9 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import Provider
 from job_board.scoring.posting_text import UNREAD_PART
+from job_board.text.prompt_blocks import tag_breaker
 
 as_data = tag_breaker("question", "job", "found")
 

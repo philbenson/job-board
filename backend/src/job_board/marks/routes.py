@@ -28,10 +28,10 @@ from job_board.marks.saving import (
     take_back,
 )
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, current_person
-from job_board.published_lengths import text_up_to
 from job_board.table_codes import MarkKind
-from job_board.told_apart import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
+from job_board.text.length_limits import text_up_to
+from job_board.web.recognized_refusals import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 MAX_MARKS = 100  # a page, as of the leads
 LARGEST_ID = 2**63 - 1

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.saving import take_turn
 from job_board.tailoring.asking import RESUMES, AsShown
-from job_board.writings import held, rewrite, standing, throw_away
+from job_board.writings.store import held, progress_of, rewrite, throw_away
 
 
 class NotAsShown(Exception):
@@ -32,7 +32,7 @@ async def save_edit(
     document = await held(session, RESUMES, person_id, posting_id)
     if document is None or shown != AsShown.of(document):
         raise NotAsShown
-    if (await standing(session, RESUMES, person_id, posting_id)).running:
+    if (await progress_of(session, RESUMES, person_id, posting_id)).running:
         raise NextUnderWay
     changed = {**document.content, "edited": text, "edits": shown.edits + 1}
     await rewrite(session, document, changed)

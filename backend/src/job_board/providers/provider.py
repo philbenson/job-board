@@ -84,7 +84,7 @@ def only_broken_calls(reply: AIMessage) -> bool:
 
     There is then no call to answer, so what it holds is no more than a reply cut
     off. A broken call beside a whole one is answered instead, with
-    ``unread_calls`` of ``job_board.tool_calls``, so the model can make it again.
+    ``unread_calls`` of ``job_board.model_runs.tool_calls``, so the model can make it again.
     """
     return bool(reply.invalid_tool_calls) and not reply.tool_calls
 

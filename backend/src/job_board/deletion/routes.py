@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.deletion.removal import StillBeingSaved, delete_everything_of
 from job_board.models import Person
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 STILL_BEING_SAVED = (
     "Your data is not deleted yet: something of yours was still being saved. "

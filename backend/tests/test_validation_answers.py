@@ -12,7 +12,7 @@ from pydantic_core._pydantic_core import list_all_errors
 from settings_for_tests import make_settings
 
 from job_board.app import create_app
-from job_board.validation_answers import WITHOUT_THE_INPUT, answer_refused_requests
+from job_board.web.invalid_requests import WITHOUT_THE_INPUT, answer_refused_requests
 
 SECRET = "sk-ant-api03-secret-value-that-must-not-come-back"
 

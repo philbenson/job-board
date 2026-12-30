@@ -30,8 +30,8 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
-from job_board.on_request.failures import EmptyReply
-from job_board.on_request.replies import line_in
+from job_board.model_runs.replies import line_in
+from job_board.model_runs.run_errors import EmptyReply
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
 from job_board.tailoring.added_facts import Source, added_fact
 from job_board.tailoring.draft import MOST_SOURCES

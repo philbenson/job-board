@@ -21,8 +21,8 @@ from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
-from job_board.model_runs import ModelRuns
-from job_board.on_request.failures import INTERVIEW_FAILURES
+from job_board.model_runs.run_errors import INTERVIEW_FAILURES
+from job_board.model_runs.tasks import ModelRuns
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.routes import (
@@ -34,7 +34,7 @@ from job_board.tailoring.routes import (
     REFUSALS,
     tailoring_model_factory,
 )
-from job_board.told_apart import NO_SUCH_LEAD
+from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
     "resume": None,

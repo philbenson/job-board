@@ -23,9 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.duplicates import rating_read
 from job_board.marks.saving import take_turn
 from job_board.model_key.saved_key import SavedKey
+from job_board.model_runs.readiness import working_key
+from job_board.model_runs.unfinished import AskedFor, run_has_died
 from job_board.models import Posting
-from job_board.on_request.readiness import working_key
-from job_board.on_request.unfinished import AskedFor, left_by_a_dead_run
 
 A_DAY = timedelta(hours=24)
 
@@ -65,7 +65,7 @@ class Kind:
 
     def died(self) -> ColumnElement[bool]:
         """Whether a row was left unfinished by a run that is over, as one whose process died."""
-        return left_by_a_dead_run(self.table, self.stale_after)
+        return run_has_died(self.table, self.stale_after)
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import LeadMark
-from job_board.unseen_characters import as_seen
+from job_board.text.unseen_characters import as_seen
 
 PASSES_READ = 20  # the latest; what they skip now matters more than what they once did
 LONGEST_NAME = 200  # of a title or a company, which a board may send at any length

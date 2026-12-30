@@ -39,7 +39,7 @@ OWNERS: Owners = {
     "ApplicationUpdate": "marks",
     "LeadMark": "marks",
     "ModelKey": "model_key",
-    "Person": "people",
+    "Person": "web",
     "ProfileRow": "profiles",
     "LeadQuestion": "questions",
     "ResumeRow": "resumes",
@@ -64,38 +64,33 @@ READERS: Readers = {
     "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
-    "listed_writings": (["Posting"], "a list of jobs says of each whether something is written"),
     "marks": (["Posting"], "a marked job is shown as it stands today"),
-    "on_request": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
+    "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "scoring": (
         ["ModelKey", "Person", "ProfileRow"],
         "who is scored is read with their key and profile, and whether they are still there",
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
+    # ``state`` and ``store`` use ``Posting`` for one job at a time, which ``duplicates`` is to
+    # answer.
+    "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 
 # What breaks the rule today: a module, and the tables it uses so. A line excuses that module alone,
 # and no other file of its part. A use leaves the list when the owner is asked instead, or when
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "briefs.asking": ["LeadWriting"],
     "functions.scoring": ["ModelKey"],
-    "late_writes": ["Person"],
     "leads": ["ProfileRow"],
     "links.saving": ["Person"],
-    "listed_writings": ["LeadWriting"],
     "marks.saving": ["Person"],
-    "model_errors": ["ModelKey"],
-    "on_request.readiness": ["ModelKey", "ResumeRow"],
-    "on_request.taking": ["Posting"],
+    "model_runs.asking": ["Posting"],
+    "model_runs.readiness": ["ModelKey", "ResumeRow"],
     "questions.tools": ["Posting", "PostingForm"],
     "scoring.people": ["Posting"],
     "scoring.selection": ["DroppedPosting", "Posting"],
     "standing": ["Posting"],
     "stars": ["Posting"],
-    "tailoring.asking": ["LeadWriting"],
-    "writing_state": ["Posting"],
-    "writings": ["Posting"],
 }
 
 

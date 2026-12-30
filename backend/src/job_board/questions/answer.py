@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel
 
 from job_board.leads import Lead
-from job_board.model_words import keepable
+from job_board.text.written_by_models import keepable
 
 _ID = r"[0-9]+"
 # Ids one after another, as a model writes several in one marker.

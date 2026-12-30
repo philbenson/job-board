@@ -1,7 +1,7 @@
 """Why a run that asks a model stopped short, as one list the tables and the answers share.
 
-Named for the interview, and used by every run of ``job_board.on_request`` as
-well.
+``InterviewFailure`` is named for the interview, and every run of
+``job_board.model_runs`` uses it.
 """
 
 from typing import Literal, get_args
@@ -17,7 +17,7 @@ InterviewFailure = Literal[
     # and could be that the key's account has no billing.
     "country-refused",
     "billing-or-country",
-    "no-credit",  # or at a spending limit, their own or their tier's: see ``run_failures``
+    "no-credit",  # or at a spending limit, their own or their tier's: see ``reading_failures``
     "rate-limited",
     "server-error",
     "refused",

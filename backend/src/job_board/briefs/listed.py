@@ -3,8 +3,8 @@
 from sqlalchemy import ColumnElement
 
 from job_board.briefs.limits import STALE_AFTER
-from job_board.listed_writings import has_writing
 from job_board.writing_kinds import WritingKind
+from job_board.writings.listed import has_writing
 
 BRIEF: WritingKind = "brief"
 

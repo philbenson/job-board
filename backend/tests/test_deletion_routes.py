@@ -18,8 +18,8 @@ from waiting_sessions import another_connection, until_waiting
 
 from job_board.deletion import removal
 from job_board.deletion.removal import TRIES
-from job_board.late_writes import NOT_SAVED
 from job_board.logging_setup import LOGGER_NAME
+from job_board.web.writes_after_deletion import NOT_SAVED
 
 NOT_DELETED = {
     "detail": "Your data is not deleted yet: something of yours was still being saved. "

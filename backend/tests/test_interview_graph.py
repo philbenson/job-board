@@ -75,13 +75,13 @@ from job_board.interview.saver import STATE_TYPES, SaverPool, interview_saver, s
 from job_board.interview.tools import FINISH, SECTION_TOOLS, TOOLS, SectionName
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey
-from job_board.on_request.failures import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
+from job_board.model_runs.run_errors import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
+from job_board.model_runs.tool_calls import NO_SUCH_TOOL
 from job_board.profiles import Profile, save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 from job_board.providers.history import written_by
 from job_board.providers.provider import Provider
-from job_board.tool_calls import NO_SUCH_TOOL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"

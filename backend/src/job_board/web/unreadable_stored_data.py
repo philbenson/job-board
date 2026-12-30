@@ -31,5 +31,5 @@ async def raise_without_its_words(request: Request, refusal: Exception) -> NoRet
     raise Unreadable(f"{refusal.title}: {refused}").with_traceback(refusal.__traceback__) from None
 
 
-def log_unreadable_documents_without_their_words(app: FastAPI) -> None:
+def keep_stored_text_unlogged(app: FastAPI) -> None:
     app.add_exception_handler(ValidationError, raise_without_its_words)

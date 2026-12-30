@@ -1,6 +1,6 @@
 """Taking a person's question, ending it, and reading it back.
 
-``job_board.on_request.taking`` holds a question to one at a time and to its day's
+``job_board.model_runs.asking`` holds a question to one at a time and to its day's
 limit, and says when one that nobody ended has no run left.
 
 Invariant: the words of a question, its answer and the job it was about are kept
@@ -17,10 +17,10 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.leads import lead_now
+from job_board.model_runs.asking import A_DAY, Kind, end, left_today, turn_to_ask
+from job_board.model_runs.one_run import Taken
+from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import LeadQuestion
-from job_board.on_request.failures import InterviewFailure
-from job_board.on_request.runs import Taken
-from job_board.on_request.taking import A_DAY, Kind, end, left_today, turn_to_ask
 from job_board.questions.answer import AnswerPart, NamedLead, named_lead
 from job_board.questions.limits import QUESTIONS_A_DAY, STALE_AFTER
 

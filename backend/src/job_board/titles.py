@@ -19,8 +19,8 @@ longer than ``LONGEST_TITLE`` may end in half a word.
 import re
 import unicodedata
 
-from job_board.profile_rules import fold
-from job_board.unseen_characters import UNSEEN
+from job_board.text.short_text import fold
+from job_board.text.unseen_characters import UNSEEN
 
 # A board may send a title of any length, and some readings compare each of its
 # words with every other. No job's title is as long as this.

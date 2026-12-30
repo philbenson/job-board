@@ -17,8 +17,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser, NoChoice
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import ChatLimits, Effort, Provider
+from job_board.text.prompt_blocks import tag_breaker
 
 EFFORT: Effort = "low"  # matching a question to one of about a dozen topics is a small judgement
 # Thinking counts toward the limit: room for short thinking at that effort and one word.

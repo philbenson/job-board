@@ -15,8 +15,8 @@ from starlette.routing import Route
 from starlette.types import Message, Receive, Scope, Send
 
 from job_board.app import create_app
-from job_board.body_limit import LARGEST_BODY_BYTES
 from job_board.pages import SafeAnswers, Site, create_site
+from job_board.web.body_limit import LARGEST_BODY_BYTES
 
 INDEX = "<!doctype html><title>Job board</title><div id='root'></div>"
 SCRIPT = "/assets/index-Ab12Cd34.js"

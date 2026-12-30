@@ -35,10 +35,10 @@ from job_board.interview.graph import (
 )
 from job_board.interview.prompt import is_notice
 from job_board.interview.saver import interview_saver, saver_pool
-from job_board.model_errors import failure_reason
 from job_board.model_key.failure import KeyFailure
+from job_board.model_key.key_failures import failure_reason
+from job_board.model_runs.run_errors import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
 from job_board.models import InterviewRow, Person
-from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff, ReplyTimedOut
 from job_board.profiles import Profile, profile_of
 from job_board.resumes.text_rules import checked_resume_text
 

@@ -60,7 +60,7 @@ from job_board.interview.prompt import (
 from job_board.interview.tools import FINISH, TOOLS, finished, save, saved_section
 from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey, still_saved
-from job_board.on_request.failures import (
+from job_board.model_runs.run_errors import (
     EmptyReply,
     KeyGone,
     LostClaim,
@@ -68,10 +68,10 @@ from job_board.on_request.failures import (
     ReplyCutOff,
     ReplyTimedOut,
 )
+from job_board.model_runs.tool_calls import refused, unread_calls
 from job_board.profiles import profile_of, stored_profile
 from job_board.providers.history import noted
 from job_board.providers.provider import Provider
-from job_board.tool_calls import refused, unread_calls
 from job_board.usage.counting import counted
 
 # Model calls in one interview: nine sections, a question, a save and a

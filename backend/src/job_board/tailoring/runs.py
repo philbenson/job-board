@@ -6,14 +6,14 @@ what this one resume keeps, in what order, and in what words, as far as the chec
 those stand, and nothing beside.
 
 How a run ends, and what is looked for again before its request, is said once for every
-kind of run, in ``job_board.on_request.runs``.
+kind of run, in ``job_board.model_runs.one_run``.
 """
 
 import asyncio
 from functools import partial
 
-from job_board.on_request.replies import sent_in
-from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
+from job_board.model_runs.one_run import RunServices, carry_out, check_still_asked, model_for
+from job_board.model_runs.replies import sent_in
 from job_board.tailoring.asking import RESUMES, AskedResume, end_resume
 from job_board.tailoring.draft import Draft
 from job_board.tailoring.limits import RUN_SECONDS

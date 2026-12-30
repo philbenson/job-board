@@ -16,19 +16,18 @@ from job_board.briefs.brief import Brief
 from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.briefs.listed import BRIEF
-from job_board.models import LeadWriting
-from job_board.on_request.checked_resume import checked_resume
-from job_board.on_request.runs import Taken
-from job_board.on_request.taking import turn_to_ask
+from job_board.model_runs.asking import turn_to_ask
+from job_board.model_runs.checked_resume import checked_resume
+from job_board.model_runs.one_run import Taken
 from job_board.profiles import profile_of
 from job_board.scoring.batch import read_apart, text_to_write_from
 from job_board.scoring.posting_text import cut_to_rate
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import whole_postings
-from job_board.writing_state import WritingOfJob, state_of_job
-from job_board.writings import Document, Writing, finish, write_down
+from job_board.writings.state import WritingOfJob, state_of_job
+from job_board.writings.store import Document, Writing, finish, write_down
 
-BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
+BRIEFS = Writing("a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
 
 
 @dataclass(frozen=True)

@@ -18,7 +18,7 @@ from planted_resumes import AS_TEXT, DRAFT
 from with_anthropic import anthropic_resume_tailor
 
 from job_board.database import make_engine, make_sessionmaker
-from job_board.on_request.runs import RunServices
+from job_board.model_runs.one_run import RunServices
 from job_board.providers.anthropic import ANTHROPIC, ANTHROPIC_API
 from job_board.tailoring.asking import ResumeOfJob, resume_of, take_resume
 from job_board.tailoring.model import reply_seconds, tailoring_model

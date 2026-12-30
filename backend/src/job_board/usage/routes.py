@@ -20,11 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import ModelUsage, Person
-from job_board.people import SIGN_IN_REQUIRED, current_person
 from job_board.providers.named import PROVIDERS
 from job_board.usage.counting import TODAY
 from job_board.usage.prices import cost_in_cents
 from job_board.usage.purposes import Purpose
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 DAYS = 30  # about as long as the month a key's spending limit is set for
 

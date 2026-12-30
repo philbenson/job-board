@@ -14,23 +14,20 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.models import LeadWriting
-from job_board.on_request.checked_resume import checked_resume
-from job_board.on_request.readiness import readiness
-from job_board.on_request.runs import Taken
-from job_board.on_request.taking import turn_to_ask
+from job_board.model_runs.asking import turn_to_ask
+from job_board.model_runs.checked_resume import checked_resume
+from job_board.model_runs.one_run import Taken
+from job_board.model_runs.readiness import readiness
 from job_board.scoring.batch import read_apart, text_to_write_from
 from job_board.scoring.selection import whole_postings
 from job_board.tailoring.limits import RESUMES_A_DAY, STALE_AFTER
 from job_board.tailoring.listed import RESUME
 from job_board.tailoring.own_lines import own_lines
 from job_board.tailoring.tailored import Tailored, as_text
-from job_board.writing_state import WritingOfJob, state_of_job
-from job_board.writings import Document, Writing, finish, held, write_down
+from job_board.writings.state import WritingOfJob, state_of_job
+from job_board.writings.store import Document, Writing, finish, held, write_down
 
-RESUMES = Writing(
-    LeadWriting, "a tailored resume", a_day=RESUMES_A_DAY, stale_after=STALE_AFTER, code=RESUME
-)
+RESUMES = Writing("a tailored resume", a_day=RESUMES_A_DAY, stale_after=STALE_AFTER, code=RESUME)
 
 
 @dataclass(frozen=True)

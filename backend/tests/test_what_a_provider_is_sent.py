@@ -53,7 +53,7 @@ from job_board.interview.model import interview_model
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.check import check_key
 from job_board.model_key.sealing import seal
-from job_board.on_request.runs import RunServices
+from job_board.model_runs.one_run import RunServices
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.google import GOOGLE
 from job_board.providers.openai import OPENAI

@@ -19,9 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import Person, ResumeRow
-from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
-from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH, ReadState, checked_resume_text
+from job_board.text.length_limits import LONGEST_TAKEN, Published
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 NO_RESUME = "No resume uploaded."
 REPLACED = "Your resume was replaced since this text was read."

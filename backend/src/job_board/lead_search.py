@@ -30,10 +30,10 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.lead_rank import TOP_PAY, WORKPLACE
 from job_board.models import Posting, Score
-from job_board.published_lengths import text_up_to
 from job_board.searches.place_names import folded
 from job_board.searches.places import FoundPlaces
 from job_board.table_codes import Workplace
+from job_board.text.length_limits import text_up_to
 
 LARGEST_OFFSET = 2**63 - 1  # PostgreSQL's own
 MAX_PLACE_LENGTH = 100

@@ -28,8 +28,9 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.on_request import runs as on_request_runs
-from job_board.on_request.runs import KEPT_WITHIN_SECONDS, RunServices
+from job_board.model_runs import one_run
+from job_board.model_runs.one_run import KEPT_WITHIN_SECONDS, RunServices
+from job_board.model_runs.tool_calls import NO_SUCH_TOOL
 from job_board.providers.anthropic import ANTHROPIC, MODEL
 from job_board.providers.named import PROVIDERS
 from job_board.questions import runs
@@ -44,7 +45,6 @@ from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, STALE_AFTER, ca
 from job_board.questions.prompt import ANSWER_NOW
 from job_board.questions.runs import NOT_WHOLE, answer_question
 from job_board.questions.tools import NO_SUCH_LEAD
-from job_board.tool_calls import NO_SUCH_TOOL
 
 QUESTION = "Which of these pay over $70,000?"
 NO_TOOL = {"type": "none"}
@@ -316,7 +316,7 @@ async def test_a_failed_run_says_why_and_leaves_no_answer(
 async def test_an_answer_outlives_a_connection_dropped_as_it_is_kept_twice_and_no_more(
     asking: Asking, monkeypatch: pytest.MonkeyPatch, drops: int, failure: str | None
 ) -> None:
-    monkeypatch.setattr(on_request_runs, "KEPT_AGAIN_AFTER", (0, 0))
+    monkeypatch.setattr(one_run, "KEPT_AGAIN_AFTER", (0, 0))
     asking.model.script.append(AIMessage("Two of them."))
     asked = await asking.take()
     left = [None] * drops
@@ -340,7 +340,7 @@ async def test_an_answer_outlives_a_connection_dropped_as_it_is_kept_twice_and_n
 async def test_an_answer_outlives_a_pool_with_no_connection_to_spare(
     asking: Asking, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(on_request_runs, "KEPT_AGAIN_AFTER", (0, 0))
+    monkeypatch.setattr(one_run, "KEPT_AGAIN_AFTER", (0, 0))
     pool_of_one = create_async_engine(
         asking.planted.database_url, pool_size=1, max_overflow=0, pool_timeout=0.1
     )
@@ -382,7 +382,7 @@ async def test_a_last_write_that_hangs_is_given_up_and_fails_only_what_was_not_k
     was_kept: bool,
     failure: str | None,
 ) -> None:
-    monkeypatch.setattr(on_request_runs, "KEPT_WITHIN_SECONDS", 1)
+    monkeypatch.setattr(one_run, "KEPT_WITHIN_SECONDS", 1)
 
     async def hang(*asked: Any, **answer: Any) -> None:
         if was_kept:

@@ -31,12 +31,7 @@ GROUND: Order = {
     "__init__": [],
     "table_codes": [],
     "writing_kinds": [],
-    "unseen_characters": [],
-    "plain_words": [],
-    "prompt_data": [],
-    "model_words": ["unseen_characters"],
-    "profile_rules": ["unseen_characters"],
-    "published_lengths": ["profile_rules"],
+    "text": [],
     "company_names": [],
     "settings": [],
     "logging_setup": [],
@@ -50,31 +45,17 @@ SHARED: Order = {
     "providers": ["table_codes"],
     "environment_refusal": ["providers"],
     "model_key": ["database", "models", "providers", "settings", "table_codes"],
-    "model_errors": ["model_key", "models", "providers"],
     # What the service is about.
-    "titles": ["profile_rules", "unseen_characters"],
+    "titles": ["text"],
     "duplicates": ["models"],
-    "profile_sections": ["profile_rules", "published_lengths"],
+    "profile_sections": ["text"],
     "profiles": ["database", "models", "profile_sections"],
-    "resumes": ["database", "models", "profile_rules", "published_lengths"],
-    "searches": ["company_names", "profile_sections", "profiles", "titles", "unseen_characters"],
+    "resumes": ["database", "models", "text"],
+    "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
-    "tool_calls": ["published_lengths"],
-    "run_failures": ["model_errors", "model_key", "providers"],
-    "on_request": [
-        "duplicates",
-        "model_key",
-        "model_words",
-        "models",
-        "providers",
-        "run_failures",
-        "settings",
-    ],
-    "model_runs": [],
+    "model_runs": ["duplicates", "model_key", "models", "providers", "settings", "text"],
     "usage": ["database", "models", "providers"],
-    "writings": ["duplicates", "models", "on_request", "writing_kinds"],
-    "writing_state": ["duplicates", "models", "on_request", "writings"],
-    "listed_writings": ["duplicates", "models", "on_request", "writing_kinds"],
+    "writings": ["duplicates", "models", "model_runs", "writing_kinds"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -113,19 +94,8 @@ TIES: Ties = {
     ("scoring", "title_filters"): "a batch leaves out what the person's filters drop",
     ("standing", "marks"): "how a lead stands is told by its mark",
 }
-# The web files that every route shares.
-WEB: Parts = [
-    "body_limit",
-    "health",
-    "late_writes",
-    "me",
-    "people",
-    "tokens",
-    "told_apart",
-    "unreadable_documents",
-    "validation_answers",
-    "waits",
-]
+# The web files that routes of several features share.
+WEB: Parts = ["web"]
 # What starts something: a part, or one module of a feature.
 STARTS: Parts = [
     "app",
@@ -178,15 +148,14 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.limits",
         "usage.estimates",
     ],
-    "model_words": ["resumes.text_rules"],
+    "model_runs.asking": ["marks.saving"],
     "models": [
         "links.addresses",
         "model_key.failure",
-        "on_request.failures",
+        "model_runs.run_errors",
         "resumes.text_rules",
         "usage.purposes",
     ],
-    "on_request.taking": ["marks.saving"],
     "providers.anthropic": ["model_key.failure"],
     "providers.google": ["model_key.failure"],
     "providers.openai": ["model_key.failure"],
@@ -197,7 +166,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "questions.routes": ["interview.answer_text", "resumes.text_routes"],
     "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
     "resumes.text_reading": ["resumes.upload"],
-    "run_failures": ["on_request.failures"],
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
     "scoring.selection": ["links.postings", "profiles"],
@@ -210,9 +178,10 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "tailoring.editing": ["marks.saving"],
     "tailoring.prompt": ["scoring.posting_text"],
     "tailoring.routes": ["marks.routes", "resumes.text_routes"],
+    "text.written_by_models": ["resumes.text_rules"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
-    "usage.counting": ["late_writes"],
+    "usage.counting": ["web.writes_after_deletion"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",
@@ -233,7 +202,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.model",
         "tailoring.prompt",
     ],
-    "writings": ["marks.saving"],
+    "writings.store": ["marks.saving"],
 }
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
@@ -311,7 +280,8 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
     parts = {part_of(name) for name in there_are}
     listed = Counter([*shared, *features, *web, *starts])
     faults = [
-        f"{part} is in no list. Put it in FEATURES, SHARED, WEB or STARTS."
+        f"{part} is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
+        "routes of several features share it."
         for part in parts - {*listed}
     ]
     faults += [f"{part} is in two lists. Keep one." for part in listed if listed[part] > 1]
@@ -453,6 +423,7 @@ def test_lists_that_are_not_true() -> None:
         "gone is listed and is not there. Delete it.",
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
-        "links is in no list. Put it in FEATURES, SHARED, WEB or STARTS.",
+        "links is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
+        "routes of several features share it.",
         "people is in two lists. Keep one.",
     ]

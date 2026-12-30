@@ -19,8 +19,8 @@ from test_model_key_check import FAILURES, Recorder
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
 from job_board.logging_setup import LOGGER_NAME
-from job_board.model_errors import failed_requests, failure_reason
 from job_board.model_key.check import CheckOutcome, check_key
+from job_board.model_key.key_failures import failed_requests, failure_reason
 from job_board.providers.openai import MODEL, OPENAI
 from job_board.providers.provider import TokenCounts
 from job_board.scoring.graph import rate

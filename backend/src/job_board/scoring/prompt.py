@@ -11,13 +11,12 @@ Invariant: neither the posting nor the person's text can close or open a
 block. The posting is copied from a job board, written by whoever posted it,
 and the profile holds the person's own words; any such tag inside either is
 broken first, in any case or spacing, and however hidden or written in fullwidth
-forms (see ``job_board.prompt_data``). Text holding no such tag is sent as it was,
+forms (see ``job_board.text.prompt_blocks``). Text holding no such tag is sent as it was,
 byte for byte.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import Provider
 from job_board.scoring.model import (
     MAX_FIT,
@@ -28,6 +27,7 @@ from job_board.scoring.model import (
     MIN_SCORE,
 )
 from job_board.scoring.posting_text import UNREAD_PART
+from job_board.text.prompt_blocks import tag_breaker
 
 INSTRUCTIONS = (
     "You rate how well one job posting fits one person's job search. "

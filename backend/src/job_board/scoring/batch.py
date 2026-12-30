@@ -73,7 +73,7 @@ from sqlalchemy import ColumnElement, column, exists, func, select, table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
-from job_board.model_errors import failed_requests, failure_reason, mark_key_failure
+from job_board.model_key.key_failures import failed_requests, failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with

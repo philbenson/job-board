@@ -7,10 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import rating_read
+from job_board.model_runs.asking import left_today
+from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import Posting
-from job_board.on_request.failures import InterviewFailure
-from job_board.on_request.taking import left_today
-from job_board.writings import Document, Writing, standing
+from job_board.writings.store import Document, Writing, progress_of
 
 
 class WritingOfJob(BaseModel):
@@ -35,7 +35,7 @@ async def state_of_job(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
 ) -> tuple[Document | None, WritingOfJob] | None:
     """The person's document about the posting's job and the rest, or None if it is no lead."""
-    found = await standing(session, kind, person_id, posting_id)
+    found = await progress_of(session, kind, person_id, posting_id)
     if found.last_asked is None:
         rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
         if await session.scalar(rated) is None:

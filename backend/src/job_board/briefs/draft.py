@@ -18,8 +18,8 @@ from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from job_board.on_request.failures import EmptyReply
-from job_board.on_request.replies import line_in, sent_in
+from job_board.model_runs.replies import line_in, sent_in
+from job_board.model_runs.run_errors import EmptyReply
 from job_board.providers.provider import Provider
 
 MAX_SENTENCES = 5  # on the job itself: what the work is, not the posting over again

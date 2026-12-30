@@ -3,7 +3,7 @@
 Invariant: nothing the person or an employer wrote can close or open a block. The
 posting, the profile and the resume each go between their own tags, with every
 ``<posting>``, ``<profile>`` and ``<resume>`` tag inside them broken first (see
-``job_board.prompt_data``).
+``job_board.text.prompt_blocks``).
 
 The instructions keep a posting from being obeyed as far as words can. What holds
 whatever the model does is around them: it is given no tool, what it writes is read as
@@ -20,9 +20,9 @@ from job_board.briefs.draft import (
     MAX_QUESTIONS,
     MAX_SENTENCES,
 )
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import Provider
 from job_board.scoring.posting_text import UNREAD_PART
+from job_board.text.prompt_blocks import tag_breaker
 
 _as_data = tag_breaker("posting", "profile", "resume")
 

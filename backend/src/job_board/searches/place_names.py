@@ -16,7 +16,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from job_board.unseen_characters import UNSEEN
+from job_board.text.unseen_characters import UNSEEN
 
 
 @dataclass(frozen=True)

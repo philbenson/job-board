@@ -20,8 +20,8 @@ from langchain_core.messages.tool import invalid_tool_call
 
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
-from job_board.model_errors import failed_requests, failure_reason
 from job_board.model_key.check import check_key
+from job_board.model_key.key_failures import failed_requests, failure_reason
 from job_board.providers.provider import ChatLimits
 from job_board.scoring.graph import rate
 from job_board.scoring.model import Rating, rating_model

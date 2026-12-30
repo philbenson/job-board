@@ -3,8 +3,8 @@
 import re
 import unicodedata
 
-from job_board.plain_words import holds, in_a_word
 from job_board.tailoring.word_lists import RANKS_WRITTEN_SHORT, SAID_ANYWHERE
+from job_board.text.plain_words import holds, in_a_word
 
 # "B.Sc." is "BSc" and "U.S." is "US". Never "Node.js", nor a sentence that ends in a letter.
 _LETTERS_WITH_STOPS = re.compile(r"\b(?:(?:[A-Z]|Ph|Ed|Sc)\.)+(?:[A-Z][a-z]{0,2}\b)?\.?(?=\W|$)")

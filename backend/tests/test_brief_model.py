@@ -20,7 +20,7 @@ from job_board.briefs.asking import BriefOfJob, brief_of, take_brief
 from job_board.briefs.model import brief_model, reply_seconds
 from job_board.briefs.runs import write_brief
 from job_board.database import make_engine, make_sessionmaker
-from job_board.on_request.runs import RunServices
+from job_board.model_runs.one_run import RunServices
 from job_board.providers.anthropic import ANTHROPIC, ANTHROPIC_API
 
 

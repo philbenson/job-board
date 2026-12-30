@@ -58,10 +58,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.late_writes import person_is_gone
 from job_board.models import ModelUsage
 from job_board.providers.provider import Provider, TokenCounts
 from job_board.usage.purposes import Purpose
+from job_board.web.writes_after_deletion import person_is_gone
 
 logger = logging.getLogger(__name__)
 

@@ -6,7 +6,7 @@ when the calls run out or when less time is left than two replies may take, so t
 was paid for ends in an answer.
 
 Invariant: before each request the question and the key are looked for again, and how a
-run ends is written to the question, once (see ``job_board.on_request.runs``).
+run ends is written to the question, once (see ``job_board.model_runs.one_run``).
 
 Invariant: no reply goes back to the model holding a tool call that got no result, which
 OpenAI refuses (see ``job_board.providers.history``).
@@ -21,8 +21,9 @@ from functools import partial
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 
-from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff
-from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
+from job_board.model_runs.one_run import RunServices, carry_out, check_still_asked, model_for
+from job_board.model_runs.run_errors import EmptyReply, ModelDeclined, ReplyCutOff
+from job_board.model_runs.tool_calls import unread_calls
 from job_board.providers.history import noted
 from job_board.questions.answer import AnswerPart, answer_parts
 from job_board.questions.asking import QUESTIONS, Asked, end_question
@@ -30,7 +31,6 @@ from job_board.questions.limits import MODEL_CALLS, RUN_SECONDS, call_seconds
 from job_board.questions.model import question_model
 from job_board.questions.prompt import answer_now, opening_message, system_message
 from job_board.questions.tools import TOOLS, RunReading
-from job_board.tool_calls import unread_calls
 from job_board.usage.counting import counted
 
 # What the model hears of a call it has to make again.

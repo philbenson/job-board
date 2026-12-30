@@ -9,7 +9,7 @@ each tool result are appended and never rebuilt.
 Invariant: nothing the person or an employer wrote can close or open a block.
 The resume, the profile, the jobs passed on and each answer have every
 ``<resume>``, ``<profile>`` and ``<passed>`` tag broken first (see
-``job_board.prompt_data``).
+``job_board.text.prompt_blocks``).
 """
 
 import json
@@ -19,8 +19,8 @@ from typing import Any
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
 from job_board.marks.passes import PassedOn
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import Provider
+from job_board.text.prompt_blocks import tag_breaker
 
 as_data = tag_breaker("resume", "profile", "passed")
 # Marks the service's own lines, which the screen shows as notices. It goes in a

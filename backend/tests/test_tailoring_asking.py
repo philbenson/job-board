@@ -18,8 +18,8 @@ from waiting_sessions import another_connection, until_waiting
 
 from job_board.briefs.asking import BRIEFS, take_brief
 from job_board.database import make_engine, make_sessionmaker
-from job_board.on_request.checked_resume import NoCheckedResume
-from job_board.on_request.taking import end
+from job_board.model_runs.asking import end
+from job_board.model_runs.checked_resume import NoCheckedResume
 from job_board.tailoring.asking import (
     RESUMES,
     AskedResume,
@@ -39,7 +39,7 @@ from job_board.tailoring.editing import (
 )
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.tailored import tailored
-from job_board.writings import finish
+from job_board.writings.store import finish
 
 type Sessions = async_sessionmaker[AsyncSession]
 

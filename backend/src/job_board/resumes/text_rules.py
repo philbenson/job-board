@@ -28,7 +28,7 @@ from typing import Literal
 
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import DIRECTION_CONTROLS, composed, shows_something, trimmed
+from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
 # A resume has a handful of pages; the cap bounds what a crafted file of

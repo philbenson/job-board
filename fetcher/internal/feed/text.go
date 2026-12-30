@@ -68,7 +68,7 @@ func oneLine(text string, most int) (string, bool) {
 // changesDirection reports whether a character is an embedding, an override or
 // an isolate, which reverse or reorder how the rest of a line shows. The backend
 // drops the same ones from what a model writes (DIRECTION_CONTROLS in
-// job_board/profile_rules.py).
+// job_board/text/short_text.py).
 func changesDirection(character rune) bool {
 	return (character >= '\u202a' && character <= '\u202e') || (character >= '\u2066' && character <= '\u2069')
 }

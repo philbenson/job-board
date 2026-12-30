@@ -13,7 +13,7 @@ Invariant: only a document the person has been shown is thrown away. So it is na
 number, which rises from one asked for to the next, and a later one is left as it is.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -22,9 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
 from job_board.marks.saving import take_turn
+from job_board.model_runs.asking import A_DAY, Kind, ended_in
+from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import LeadWriting, Posting
-from job_board.on_request.failures import InterviewFailure
-from job_board.on_request.taking import A_DAY, Kind, ended_in
 from job_board.writing_kinds import WritingKind
 
 
@@ -32,6 +32,7 @@ from job_board.writing_kinds import WritingKind
 class Writing(Kind):
     """One kind of ``lead_writings``, whose rows ``code`` names."""
 
+    table: type[LeadWriting] = field(default=LeadWriting, init=False)
     code: WritingKind
 
     def of(self, person_id: int) -> ColumnElement[bool]:
@@ -55,7 +56,7 @@ class Document:
 
 
 @dataclass(frozen=True)
-class WritingStanding:
+class WritingProgress:
     """What a person has of one kind about one job."""
 
     document: Document | None
@@ -141,9 +142,9 @@ async def rewrite(session: AsyncSession, document: Document, content: dict[str, 
     )
 
 
-async def standing(
+async def progress_of(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
-) -> WritingStanding:
+) -> WritingProgress:
     """What the person has of the kind about the posting's job."""
     about = kind.about(person_id, posting_id)
     # The last one first: read after the document, a run that ended in between would show
@@ -162,9 +163,9 @@ async def standing(
         )
     ).one_or_none()
     if last is None:
-        return WritingStanding(None, running=False, failure=None, last_asked=None)
+        return WritingProgress(None, running=False, failure=None, last_asked=None)
     written = (await session.execute(_last_written(about))).one_or_none()
-    return WritingStanding(
+    return WritingProgress(
         None if written is None else Document(*written),
         running=last.unfinished and not last.died,
         failure="interrupted" if last.died else last.failure,

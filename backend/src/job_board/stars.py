@@ -25,8 +25,8 @@ from job_board.database import get_session
 from job_board.duplicates import rating_read, stars_of_job
 from job_board.marks.routes import PostingId
 from job_board.models import LeadStar, Person, Posting
-from job_board.people import SIGN_IN_REQUIRED, current_person
-from job_board.told_apart import NO_SUCH_LEAD, LeadNotThere
+from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
+from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 router = APIRouter()
 

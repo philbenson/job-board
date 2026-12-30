@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, event, text
 from job_board.app import create_app
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.people import current_person
+from job_board.web.signed_in_person import current_person
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 ANOTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
