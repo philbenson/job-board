@@ -73,10 +73,7 @@ def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
 async def model_chooser(
     provider: Provider, key: str, *, base_url: str | None = None
 ) -> AsyncIterator[Chooser]:
-    """No retries, as everywhere a key is used.
-
-    ``base_url`` is for the tests, which point it at a local server.
-    """
+    """``base_url`` is for the tests, which point it at a local server."""
     limits = ChatLimits(
         max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=provider.longest_reply(MAX_TOKENS)
     )

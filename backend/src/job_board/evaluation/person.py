@@ -30,7 +30,7 @@ class MadeUpPerson:
     for each free-text field, the words that show each of its expected items.
     """
 
-    slug: str  # names the person in the data set and the report
+    slug: str
     resume: str = field(repr=False)
     answers: tuple[Answer, ...] = field(repr=False)
     expected: Profile = field(repr=False)

@@ -1,4 +1,4 @@
-"""The LangSmith client of one run: every trace goes whole to the address the settings name.
+"""The LangSmith client of one run: its traces go to the address the settings name, nowhere else.
 
 LangSmith's library reads variables of its own from the environment, which may be
 set for another project. An argument given here overrules some. A run refuses to start
@@ -56,8 +56,11 @@ def _without_folders(part: dict[str, Any]) -> dict[str, Any]:
 def langsmith_client(
     settings: LangSmithRunSettings, refused: Callable[[Exception], None]
 ) -> Client:
-    """To be closed after the run. ``refused`` gets each error of a trace not taken, from the
-    client's own threads and before a flush returns.
+    """To be closed after the run.
+
+    The client sends traces, and marks when it can, from threads of its own, where a failure is
+    never raised. ``refused`` gets each error instead, from those threads, once the client has
+    given up and before a flush returns.
     """
     return Client(
         api_url=settings.langsmith_endpoint,

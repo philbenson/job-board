@@ -60,10 +60,8 @@ def _left_out(labeled: LabeledSet) -> dict[int, str]:
 
 @dataclass(frozen=True)
 class Plan:
-    """What a run will do, known before the first call."""
-
     labeled: LabeledSet
-    times: int = 1  # how often each posting is rated
+    times: int = 1
 
     @cached_property
     def left_out(self) -> Mapping[int, str]:
@@ -80,7 +78,7 @@ class Plan:
 
 @dataclass(frozen=True)
 class Rated:
-    number: int  # the posting's place in the file, from 1
+    number: int
     run: int
     rating: Rating
 
@@ -96,8 +94,6 @@ class Tokens:
 
 @dataclass
 class Outcomes:
-    """What came of the calls made so far."""
-
     calls: int
     rated: list[Rated] = field(default_factory=list)
     no_rating: Counter[NoRating] = field(default_factory=Counter)
@@ -131,7 +127,7 @@ async def _rate_each(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None
     # Rendered once, as for a batch, so all but the first call can read it cached.
     profile = profile_text(plan.labeled.profile)
     failures = 0
-    # The whole file and then the whole file again, so a run is one batch's worth of answers.
+    # The whole file and then the whole file again, so that each run rates every posting once.
     for run in range(1, plan.times + 1):
         for number in plan.to_rate:
             text = text_to_rate(postings[number].as_chosen(number))

@@ -47,7 +47,7 @@ class Compared:
 
 @dataclass(frozen=True)
 class Share:
-    """A tie counts as half, so ``count`` may hold one."""
+    """``count`` out of ``of``. A tie counts as half, so ``count`` may end in a half."""
 
     count: float
     of: int
@@ -92,12 +92,10 @@ def mean_lean(ratings: Sequence[Compared]) -> float | None:
 
 
 def good_labels_found(ratings: Sequence[Compared]) -> Share:
-    """Of the good labels, how many were rated good."""
     return _share(each.score >= GOOD for each in ratings if each.label >= GOOD)
 
 
 def good_ratings_deserved(ratings: Sequence[Compared]) -> Share:
-    """Of the good ratings, how many were labeled good."""
     return _share(each.label >= GOOD for each in ratings if each.score >= GOOD)
 
 
@@ -133,13 +131,12 @@ class Moved:
     same_score: Share  # the postings given one score every time
     furthest_score: int
     with_two_fits: int  # the postings the two figures below come from
-    # Between the highest and the lowest fit of a posting; None when none has two.
+    # Between the highest and the lowest fit of a posting.
     mean_fit: float | None
     furthest_fit: int | None
 
 
 def moved(ratings: Sequence[Compared]) -> Moved | None:
-    """None when no posting was rated more than once."""
     postings: dict[int, list[Compared]] = defaultdict(list)
     for each in ratings:
         postings[each.number].append(each)

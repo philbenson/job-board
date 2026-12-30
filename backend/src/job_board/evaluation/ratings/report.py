@@ -51,8 +51,8 @@ def _printable(text: str) -> str:
 
 
 def _percent(share: Share) -> str:
-    # Cut, never rounded up, so only a share with nothing missing says 100%.
-    # Multiplied before it is divided: 58 of 200 is 29, and 58 / 200 * 100 falls just under.
+    # Cut and never rounded up, and multiplied before it is divided, for the reasons that
+    # ``_fields_right`` in ``evaluation/report.py`` gives.
     half = ".5" if share.count % 1 else ""
     return f"{int(share.count)}{half} of {share.of} ({int(share.count * 100) // share.of}%)"
 

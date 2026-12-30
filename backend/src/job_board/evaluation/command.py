@@ -10,11 +10,6 @@ whole process are refused here too, and so are those that would send a trace els
 (``langsmith_client``). ``--without-langsmith`` needs no LangSmith key, sends LangSmith
 nothing and traces nothing.
 
-A person is interviewed at most once a run, however often the data set holds
-them, and an interview that breaks leaves the next person's to go on. Once the
-key itself fails, nobody else is interviewed. The marks got so far are printed
-whatever ends the run, Ctrl-C included.
-
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
 trace and mark; 2 when it refused to start.
@@ -163,7 +158,8 @@ async def _interview_everyone(
 
         async def measure(slug: str) -> Measured:
             nonlocal failed, key_failed
-            # A data set can hold a person twice, but what a run may cost counts them once.
+            # Two first runs at the same time can leave the data set holding each person twice.
+            # A run pays for one interview of each.
             if slug in measured:
                 return measured[slug]
             if slug in begun:
@@ -226,8 +222,8 @@ def _run(
 ) -> int:
     cases: list[Case] = []
     failed = False
-    # Databases are made and dropped from the server's own. Where DATABASE_URL names
-    # that one too, it is connected to, but none of its tables is read.
+    # The run's database is made and dropped from the one named ``postgres``. Where DATABASE_URL
+    # names that one too, it is connected to, but none of its tables is read.
     server = make_url(settings.database_url.get_secret_value()).set(database="postgres")
     with run_database(server, DATABASE_PREFIX) as database_url:
         _make_tables(database_url)
@@ -281,9 +277,7 @@ def main(
     if settings is None:
         return EXIT_REFUSED
     client = None
-    # What LangSmith did not take, by kind. The client sends from threads of its own, where a
-    # failure is never raised: it calls back from that thread instead, once it has given up,
-    # and before a flush returns.
+    # What LangSmith did not take, by kind.
     refusals: list[str] = []
     if isinstance(settings, LangSmithRunSettings):
         client = langsmith_client(settings, lambda error: refusals.append(_kind(error)))

@@ -16,8 +16,6 @@ NAME = "name"  # the input that says which row an example is
 
 @dataclass(frozen=True)
 class Row:
-    """One case, in plain JSON."""
-
     name: str
     inputs: Mapping[str, Any]
     expected: Mapping[str, Any]

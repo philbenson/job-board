@@ -42,19 +42,18 @@ from job_board.table_codes import KeyFailure
 
 FINISHED = "finished"
 AT_THE_LIMIT = "hit the limit"
-FAILED = "failed: "  # followed by the reason, as the service would log it
+# Followed by the reason, as the service would log it, or by "no answer was picked".
+FAILED = "failed: "
 
 
 @dataclass(frozen=True)
 class Interviewed:
-    """The stored profile that an interview left, and how it went."""
-
     profile: Profile
     given: frozenset[str]  # the profile fields the person's answers gave
     filled_early: frozenset[str]  # those that held something before any answer gave them
     questions: int  # how often the person had to answer, the same question again included
     ended: str  # FINISHED, AT_THE_LIMIT, or FAILED and why
-    key_failure: KeyFailure | None = None  # set when the key itself failed, for everybody
+    key_failure: KeyFailure | None = None  # set when nobody else can be interviewed on the key
 
     @property
     def failed(self) -> bool:

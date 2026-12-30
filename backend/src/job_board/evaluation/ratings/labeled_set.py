@@ -2,8 +2,8 @@
 
 A posting holds what the postings table would, under the same names, whether the
 person pasted its link, and their label. The place and the description must be
-there even when they are null, so a name mistyped is a fault and never a posting
-rated without its description.
+there even when they are null. Of the columns a source can leave empty these two say
+the most, so either name mistyped is a fault and never a posting rated without it.
 
 The whole file is checked before anything is sent, and its faults are named
 together. A rule over several names is checked once each of them is right.
@@ -39,9 +39,11 @@ INVENTED = Path(__file__).with_name("invented.json")
 _PACKAGE = Path("backend/src/job_board")  # what a copy of the repository holds, wherever it is
 _RULE_PREFIX = "Value error, "  # what pydantic puts before a rule's own words
 
-# For a text that was read and does not say. A name left out only means that nobody noted it.
+# What ``stated_workplace`` or ``stated_pay`` holds when the posting was read and does not say.
+# Either name left out means only that nobody noted it.
 STATES_NONE: Final = "none"
-_A_RANGE = "a range"  # pydantic puts it in a fault's place, where no name of the file stands
+# pydantic puts this name among those that lead to a fault, and nothing in the file is called it.
+_A_RANGE = "a range"
 
 
 class CannotStart(Exception):
