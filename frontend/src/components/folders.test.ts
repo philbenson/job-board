@@ -4,16 +4,19 @@ import { expect, it } from 'vitest'
 // component goes" in frontend/README.md. Tests may import anything.
 
 type Files = Record<string, string>
+type Panels = Record<string, string[]>
 
 const files: Files = import.meta.glob<string>(
   ['../App.tsx', './**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}'],
   { query: '?raw', import: 'default', eager: true },
 )
 
-// The shared folders, in their order.
+// The shared folders, in their order: each may import those before it.
 const SHARED = ['wording', 'controls', 'panel', 'job']
-// The panels' folders, each with those of other panels that it imports, and why.
-const PANELS: Record<string, string[]> = {
+// The panels' folders, each with those of other panels that it imports, and why. They
+// stand above it, so that no two can rest on each other.
+const PANELS: Panels = {
+  writings: [],
   filters: [],
   interview: [],
   leads: ['writings'], // a brief and a tailored resume open under each lead
@@ -23,98 +26,177 @@ const PANELS: Record<string, string[]> = {
   profile: [],
   questions: [],
   resume: [],
-  writings: [],
 }
 
-/** The folders that one may import, or null for one that is not listed. */
-function mayImport(folder: string): string[] | null {
-  if (folder === 'App.tsx') {
-    return [...SHARED, 'account']
-  }
-  if (folder === 'account') {
-    return [...SHARED, ...Object.keys(PANELS)]
-  }
-  if (folder in PANELS) {
-    return [...SHARED, ...PANELS[folder]]
-  }
-  return SHARED.includes(folder) ? SHARED.slice(0, SHARED.indexOf(folder)) : null
+/** What a file of each listed folder, and `App.tsx`, may import. */
+const allowedBy = (panels: Panels): Record<string, string[] | undefined> => ({
+  ...Object.fromEntries(SHARED.map((folder, place) => [folder, SHARED.slice(0, place)])),
+  ...Object.fromEntries(
+    Object.entries(panels).map(([folder, ties]) => [folder, [...SHARED, ...ties]]),
+  ),
+  account: [...SHARED, ...Object.keys(panels)],
+  'App.tsx': [...SHARED, 'account'],
+})
+
+const folderOf = (path: string) => path.split('/')[1]
+
+const HERE = 'file:///src/components/'
+// A relative path in any quotes: one that a comment quotes counts as an import too.
+const A_PATH = /['"`](\.{1,2}\/[^'"`\n]+)['"`]/g
+// The part of a whole path that names a folder here, or `App.tsx`.
+const A_PLACE = /(?<=^\/src\/components\/)[^/]+|(?<=^\/src\/)App(?:\.tsx)?$/
+
+/** Each other folder that a file imports from, and `App.tsx`, by where its paths lead. */
+function importedBy(path: string, source: string): string[] {
+  return [...source.matchAll(A_PATH)]
+    .map(([, to]) => A_PLACE.exec(new URL(to, new URL(path, HERE)).pathname)?.[0])
+    .filter((place) => place !== undefined)
+    .filter((place) => place !== folderOf(path))
 }
 
-// A path into another folder, whichever way it is imported.
-const ANOTHER_FOLDER = /'(?:\.\.|\.\/components)\/(\w+)\//g
-
-function faultsOf(files: Files): string[] {
+function faultsOf(files: Files, panels: Panels): string[] {
+  const allowed = allowedBy(panels)
+  const imported = new Map<string, string[]>()
   const faults: string[] = []
-  const imported = new Set<string>()
   for (const [path, source] of Object.entries(files)) {
-    const folder = path.split('/')[1]
-    const allowed = mayImport(folder)
-    if (allowed === null) {
+    const folder = folderOf(path)
+    const mayImport = allowed[folder]
+    if (mayImport === undefined) {
       faults.push(
-        `${path} is in no folder listed here. Move it to one, or list its folder in SHARED or PANELS.`,
+        `${path} is in no folder listed here. List the folder of a new panel in PANELS, and move any other file to a folder that is listed.`,
       )
       continue
     }
-    for (const [, other] of source.matchAll(ANOTHER_FOLDER)) {
-      imported.add(`${folder} imports ${other}`)
-      if (!allowed.includes(other)) {
-        faults.push(
-          `${path} imports ${other}, which ${folder} may not. Move what both need to a shared folder that comes before them, or, between two panels, name the tie in PANELS.`,
-        )
-      }
+    const others = importedBy(path, source)
+    imported.set(folder, [...(imported.get(folder) ?? []), ...others])
+    const advice =
+      folder === 'App.tsx'
+        ? 'Import it in account, which puts the panels on the page.'
+        : 'Move what both need to a shared folder that comes before them, or, between two panels, name the tie in PANELS.'
+    for (const other of others.filter((one) => !mayImport.includes(one))) {
+      faults.push(`${path} imports ${other}, which ${folder} may not. ${advice}`)
     }
   }
-  for (const [folder, ties] of Object.entries(PANELS)) {
+  for (const folder of Object.keys(allowed).filter((one) => !imported.has(one))) {
+    faults.push(`${folder} is listed, and holds no code. Delete it from its list.`)
+  }
+  const above: string[] = []
+  for (const [folder, ties] of Object.entries(panels)) {
     for (const tie of ties) {
-      if (!imported.has(`${folder} imports ${tie}`)) {
+      if (!above.includes(tie)) {
+        faults.push(
+          `${folder} names ${tie}, which is not above it in PANELS. Put ${tie} first, unless it rests on ${folder} in its turn: then move what both need to a shared folder.`,
+        )
+      }
+      if (!imported.get(folder)?.includes(tie)) {
         faults.push(`${folder} no longer imports ${tie}. Delete the tie from PANELS.`)
       }
     }
+    above.push(folder)
   }
   return faults
 }
 
-it('finds no import that the rule refuses, and no tie that has gone', () => {
-  expect(faultsOf(files)).toEqual([])
+it('finds no import that the rule refuses, and nothing listed that has gone', () => {
+  expect(faultsOf(files, PANELS)).toEqual([])
 })
 
-const importing = (folder: string) => `import { x } from '../${folder}/x.ts'\n`
-// A made-up file for each panel, which imports what its ties say.
-const KEEPS_THE_RULE: Files = Object.fromEntries(
-  Object.entries(PANELS).map(([folder, ties]) => [
-    `./${folder}/Panel.tsx`,
-    ties.map(importing).join(''),
-  ]),
-)
+// The cases have lists of their own, so that a tie added above changes none of them.
+const MADE_UP: Panels = { writings: [], leads: ['writings'], links: [] }
+const importing = (path: string) => `import { x } from '${path}'\n`
+const KEEPS_THE_RULE: Files = {
+  ...Object.fromEntries(
+    [...SHARED, 'writings', 'links', 'account'].map((folder) => [`./${folder}/x.ts`, '']),
+  ),
+  './leads/x.ts': importing('../writings/x.ts'),
+  '../App.tsx': importing('./components/account/x.ts'),
+}
 
-it.each([
-  ['a folder that is not listed', './salary/x.ts', '', './salary/x.ts is in no folder'],
-  ['a file outside the folders', './Panel.tsx', '', './Panel.tsx is in no folder'],
+it.each<[string, { files?: Files; panels?: Panels; said: string }]>([
+  [
+    'a folder that is not listed',
+    {
+      files: { './salary/x.ts': '' },
+      said: './salary/x.ts is in no folder listed here. List the folder of a new panel in PANELS',
+    },
+  ],
+  [
+    'a file outside the folders',
+    { files: { './Panel.tsx': '' }, said: './Panel.tsx is in no folder listed here' },
+  ],
   [
     'a shared folder that imports a later one',
-    './controls/x.ts',
-    importing('panel'),
-    './controls/x.ts imports panel, which controls may not',
+    {
+      files: { './controls/x.ts': importing('../panel/x.ts') },
+      said: './controls/x.ts imports panel, which controls may not',
+    },
   ],
   [
     'a shared folder that imports a panel',
-    './job/x.ts',
-    importing('leads'),
-    './job/x.ts imports leads, which job may not',
+    {
+      files: { './job/x.ts': importing('../leads/x.ts') },
+      said: './job/x.ts imports leads, which job may not',
+    },
   ],
   [
     'a tie that is not listed',
-    './links/x.ts',
-    importing('marks'),
-    './links/x.ts imports marks, which links may not',
+    {
+      files: { './links/x.ts': importing('../leads/x.ts') },
+      said: './links/x.ts imports leads, which links may not. Move what both need',
+    },
+  ],
+  [
+    'an import in double quotes',
+    {
+      files: { './links/x.ts': 'import { x } from "../leads/x.ts"' },
+      said: './links/x.ts imports leads, which links may not',
+    },
+  ],
+  [
+    'an import from a folder within a folder',
+    {
+      files: { './links/list/x.ts': importing('../../leads/x.ts') },
+      said: './links/list/x.ts imports leads, which links may not',
+    },
+  ],
+  [
+    'an import of App.tsx',
+    {
+      files: { './account/x.ts': importing('../../App.tsx') },
+      said: './account/x.ts imports App.tsx, which account may not',
+    },
   ],
   [
     'a panel that App.tsx imports itself',
-    '../App.tsx',
-    "import { x } from './components/leads/x.ts'",
-    '../App.tsx imports leads, which App.tsx may not',
+    {
+      files: { '../App.tsx': importing('./components/leads/x.ts') },
+      said: '../App.tsx imports leads, which App.tsx may not. Import it in account',
+    },
   ],
-  ['a listed tie that has gone', './leads/Panel.tsx', '', 'leads no longer imports writings'],
-])('names %s', (_what, path, source, said) => {
-  expect(faultsOf({ ...KEEPS_THE_RULE, [path]: source })).toEqual([expect.stringContaining(said)])
+  [
+    'a listed tie that has gone',
+    { files: { './leads/x.ts': '' }, said: 'leads no longer imports writings' },
+  ],
+  [
+    'a listed folder that has gone',
+    { panels: { salary: [] }, said: 'salary is listed, and holds no code' },
+  ],
+  [
+    'two panels that rest on each other',
+    {
+      files: { './writings/x.ts': importing('../leads/x.ts') },
+      panels: { writings: ['leads'] },
+      said: 'writings names leads, which is not above it in PANELS',
+    },
+  ],
+])('names %s', (_what, { files, panels, said }) => {
+  expect(faultsOf({ ...KEEPS_THE_RULE, ...files }, { ...MADE_UP, ...panels })).toEqual([
+    expect.stringContaining(said),
+  ])
+})
+
+it('lets a file import its own folder, however deep it stands and however it says so', () => {
+  const deep = importing('../words/x.ts') + importing('../../links/x.ts')
+
+  expect(faultsOf({ ...KEEPS_THE_RULE, './links/list/x.ts': deep }, MADE_UP)).toEqual([])
 })
