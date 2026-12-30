@@ -367,8 +367,8 @@ async def test_an_answer_past_its_bound_is_not_read_on(caplog: pytest.LogCapture
 
 
 async def test_the_bound_holds_the_longest_answer_the_cap_allows() -> None:
-    # Four bytes is the most UTF-8 spends on a character, and JSON escapes a quote or a backslash
-    # into two.
+    # Four bytes is the most UTF-8 spends on a character, and JSON escapes a
+    # quote or a backslash into two.
     longest = "\U0001f600" * (MAX_RESUME_TEXT_LENGTH - 50) + "a" * 50
     spelled = json.dumps({"state": "found", "text": longest}, ensure_ascii=False)
     assert len(spelled.encode()) <= LONGEST_ANSWER_BYTES
@@ -509,8 +509,8 @@ async def test_the_wait_for_a_turn_is_not_counted_in_the_readings_wall_clock() -
     reader = HeldReader(wall_seconds=0.5, takes=0.3)
     reader.let_go.set()
 
-    # The second waits 0.3 s for its turn and reads for 0.3 s more: past the wall clock in all,
-    # within it for the reading alone.
+    # The second waits 0.3 s for its turn and reads for 0.3 s more: past the
+    # wall clock in all, within it for the reading alone.
     readings = [placed(reader, person) for person in ("first", "second")]
 
     assert await asyncio.gather(*readings) == [Reading("found", FILLER)] * 2
@@ -536,8 +536,8 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
 
 async def test_the_reading_sees_no_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESUME_TEXT_READING_TEST", "visible")
-    # Python sets LC_CTYPE itself when it starts with no locale at all, and macOS sets
-    # __CF_USER_TEXT_ENCODING in every process it starts.
+    # Python sets LC_CTYPE itself when it starts with no locale at all, and
+    # macOS sets __CF_USER_TEXT_ENCODING in every process it starts.
     program = (
         "import json, os, sys\n"
         "added = {'LC_CTYPE', '__CF_USER_TEXT_ENCODING'}\n"

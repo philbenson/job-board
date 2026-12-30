@@ -1,7 +1,7 @@
 """The models and the migrations at head build the same schema.
 
-``tests/schema_catalog.py`` says what of a schema is compared. Only the public one is read, so a
-model placed in another schema fails the test: its table goes unread.
+``tests/schema_catalog.py`` says what of a schema is compared. Only the public one is
+read, so a model placed in another schema fails the test: its table goes unread.
 """
 
 from per_run_database import per_run_database, server_url

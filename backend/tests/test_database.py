@@ -14,8 +14,8 @@ from job_board.interview.saver import saver_pool
 SOURCE = BACKEND / "src" / "job_board"
 MIGRATIONS = BACKEND / "migrations"
 WORD = "Zanzibar"  # what a person wrote; named, since a traceback quotes the lines of the test
-# As the driver says them back. Only Linux keeps the last, so what they do to a host that is gone is
-# not tested here.
+# As the driver says them back. Only Linux keeps the last, so what they do to a
+# host that is gone is not tested here.
 GIVES_UP = {
     "connect_timeout": "10",
     "keepalives_idle": "30",

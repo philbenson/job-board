@@ -8,8 +8,8 @@ from canned_server import Reply
 from job_board.providers.openai import MODEL
 
 CALL_ID = "call_canned"
-# Each reply has a name of its own, as OpenAI's do: a conversation that is kept takes two of one
-# name for one.
+# Each reply has a name of its own, as OpenAI's do: a conversation that is kept takes
+# two of one name for one.
 _NUMBERS = count(1)
 # What the model thought, for OpenAI alone to read: it is handed over to be sent back.
 SEALED = "sealed by OpenAI"

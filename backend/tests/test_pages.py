@@ -53,8 +53,8 @@ async def browsing(site: Starlette) -> AsyncIterator[httpx.AsyncClient]:
 async def test_the_api_under_its_prefix_reaches_the_database(
     pages: Path, database_url: str
 ) -> None:
-    # Starlette never runs a mounted application's own lifespan, and the engine this route reads is
-    # made in it: a site that forgot to would fail here.
+    # Starlette never runs a mounted application's own lifespan, and the engine
+    # this route reads is made in it: a site that forgot to would fail here.
     site = create_site(make_settings(database_url=database_url, pages_directory=str(pages)))
 
     async with browsing(site) as client:
@@ -94,9 +94,9 @@ async def test_the_body_cap_and_the_upload_it_lets_through_hold_under_the_prefix
 
 
 async def test_nothing_under_the_prefix_loads_a_script(pages: Path) -> None:
-    # A script on the page's own origin can read what the sign-in keeps there and call the API as
-    # whoever is signed in, and FastAPI's pages about the routes load theirs from another company's
-    # network.
+    # A script on the page's own origin can read what the sign-in keeps there and
+    # call the API as whoever is signed in, and FastAPI's pages about the routes
+    # load theirs from another company's network.
     site = create_site(make_settings(pages_directory=str(pages)))
 
     async with browsing(site) as client:

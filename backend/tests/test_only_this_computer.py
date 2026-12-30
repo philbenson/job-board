@@ -1,7 +1,7 @@
 """The guard that keeps every other test on this computer.
 
-The names end in ``.invalid``, which no server has, and the number is one kept for examples, so
-nothing is reached even where the guard fails.
+The names end in ``.invalid``, which no server has, and the number is one kept
+for examples, so nothing is reached even where the guard fails.
 """
 
 import asyncio

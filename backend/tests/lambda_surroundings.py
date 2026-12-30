@@ -47,8 +47,8 @@ class Surroundings:
 
 @contextmanager
 def lambda_surroundings(aws_address: str, nowhere: Path) -> Iterator[Surroundings]:
-    """A new execution environment: no parameter read yet, AWS's own variables set, and two of the
-    command's settings holding values that lead nowhere.
+    """A new execution environment: no parameter read yet, AWS's own variables set, and two
+    of the command's settings holding values that lead nowhere.
     """
     loggers = [logging.getLogger(), logging.getLogger(LOGGER_NAME)]
     levels = [logger.level for logger in loggers]

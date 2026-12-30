@@ -15,8 +15,8 @@ ALEMBIC_INI = BACKEND / "alembic.ini"
 SEVERAL_SOURCES = "132170732f5e"  # the revision that let in more than Greenhouse
 LEVEL_AND_EXPIRY = "cd2e14b3f8d6"  # the revision that added the two columns
 
-# One Greenhouse posting and one failed and one succeeded run, as the fetcher wrote them before that
-# revision.
+# One Greenhouse posting and one failed and one succeeded run, as the fetcher
+# wrote them before that revision.
 GREENHOUSE_ROWS = """
 INSERT INTO postings (source, board, external_id, title, url, source_updated_at, first_seen_at,
                       last_seen_at)
@@ -102,8 +102,8 @@ def test_the_move_back_is_refused_while_another_sources_rows_exist(
     engine = create_engine(database_url)
     command.upgrade(before_several_sources, SEVERAL_SOURCES)
     with engine.begin() as connection:
-        # An id of digits alone would pass the change of type and leave a row no reader of the old
-        # table expects.
+        # An id of digits alone would pass the change of type and leave a row no
+        # reader of the old table expects.
         add_posting(connection, source="lever", external_id="77")
     with pytest.raises(RuntimeError, match="postings from sources other than Greenhouse: 1"):
         command.downgrade(before_several_sources, "-1")
@@ -231,8 +231,8 @@ def test_two_jobs_keep_two_keys(
 
 
 def test_a_posting_of_any_length_has_a_key(migrated_database_url: str) -> None:
-    # Random, so PostgreSQL cannot compress it: an ordinary index on the key refuses an entry past
-    # about 2,700 bytes, and the board's fetch with it.
+    # Random, so PostgreSQL cannot compress it: an ordinary index on the key
+    # refuses an entry past about 2,700 bytes, and the board's fetch with it.
     engine = create_engine(migrated_database_url)
     with engine.connect() as connection:
         assert job_key(connection, title=secrets.token_hex(50_000))

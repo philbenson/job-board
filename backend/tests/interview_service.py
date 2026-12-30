@@ -1,7 +1,7 @@
 """The service with a scripted interviewer, and people who are ready for an interview.
 
-``Service.settled`` waits for the runs that the service started, which go on after their request was
-answered.
+``Service.settled`` waits for the runs that the service started, which go on after their
+request was answered.
 """
 
 import base64

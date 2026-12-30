@@ -100,10 +100,10 @@ async def test_the_model_gives_up_connecting_after_five_seconds_and_reading_in_i
 
 
 def test_langchain_still_sends_through_the_two_clients_the_interviewer_replaces() -> None:
-    # A chat model of Anthropic's sends through LangChain's own two clients, copied with a shorter
-    # limit on connecting (``ConnectsSoon`` in job_board/providers/anthropic_chat.py). An upgrade
-    # that renames them, or makes them another way, is named here rather than by an error inside
-    # each request.
+    # A chat model of Anthropic's sends through LangChain's own two clients, copied with a
+    # shorter limit on connecting (``ConnectsSoon`` in job_board/providers/anthropic_chat.py).
+    # An upgrade that renames them, or makes them another way, is named here rather than by an
+    # error inside each request.
     for name in ("_client", "_async_client"):
         assert isinstance(vars(ChatAnthropic).get(name), cached_property), name
 

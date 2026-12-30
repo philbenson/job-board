@@ -373,9 +373,10 @@ EXAMPLES = {
 class City:
     """A city as a person typed it, and the places of postings as boards write them.
 
-    ``near`` is in or around it: the search keeps the posting and the rank marks it near. ``untold``
-    may be, and the place does not say: the search keeps it for the scorer to judge and the rank
-    does not call it near. ``elsewhere`` is left out of the search, and is not near.
+    ``near`` is in or around it: the search keeps the posting and the rank marks
+    it near. ``untold`` may be, and the place does not say: the search keeps it
+    for the scorer to judge and the rank does not call it near. ``elsewhere`` is
+    left out of the search, and is not near.
     """
 
     typed: str

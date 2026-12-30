@@ -117,8 +117,8 @@ async def test_rates_the_persons_postings_and_nobody_elses_in_one_run_after_anot
 async def test_one_message_after_another_in_one_process_reaches_anthropic(
     engine: AsyncEngine,
 ) -> None:
-    # LangChain keeps its connections for the whole process, and each message's run has an event
-    # loop of its own: a connection left open would fail the next run.
+    # LangChain keeps its connections for the whole process, and each message's run
+    # has an event loop of its own: a connection left open would fail the next run.
     person = await add_person(engine)
     with canned_anthropic(rating(4, "Fits."), keeps_open=True) as server:
         for done in (1, 2, 3):

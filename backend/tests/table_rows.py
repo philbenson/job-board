@@ -1,5 +1,5 @@
-"""A person or a posting with nothing in it to notice, for a test of another table, and a way to run
-one statement on the database.
+"""A person or a posting with nothing in it to notice, for a test of another
+table, and a way to run one statement on the database.
 """
 
 import secrets

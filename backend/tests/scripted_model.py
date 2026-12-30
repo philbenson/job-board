@@ -22,7 +22,8 @@ _CALL_IDS = itertools.count(1)
 class Hold:
     """A script entry that holds its request until the test releases it, then answers ``reply``.
 
-    ``reached`` is set once the request arrives, so a test can act while the run waits on the model.
+    ``reached`` is set once the request arrives, so a test can act while the
+    run waits on the model.
     """
 
     def __init__(self, reply: AIMessage | BaseException) -> None:

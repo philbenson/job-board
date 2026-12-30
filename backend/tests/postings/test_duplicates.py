@@ -1,7 +1,8 @@
 """One job listed on several boards: rated once for a person, and shown once.
 
-Each test starts from empty tables in this module's own database, since both questions read every
-open posting. Every posting is the same job unless the test says otherwise.
+Each test starts from empty tables in this module's own database, since both
+questions read every open posting. Every posting is the same job unless the
+test says otherwise.
 """
 
 import secrets
@@ -33,8 +34,8 @@ from job_board.profiles.profile import Profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, tzinfo=UTC)
-# In the fixed order the module gives two boards: by source, then by board, with Jobicy, which lists
-# other employers' jobs, after every employer's own.
+# In the fixed order the module gives two boards: by source, then by board, with
+# Jobicy, which lists other employers' jobs, after every employer's own.
 FIRST = ("ashby", "ottermere")
 SECOND = ("greenhouse", "ottermere")
 THIRD = ("lever", "ottermere")
@@ -299,8 +300,8 @@ async def test_two_openings_on_one_board_stay_two_beside_a_twin_elsewhere(
     one = await jobs.posting(SECOND)
     await jobs.rate(person, one, 4)
     await jobs.posting(elsewhere)
-    # The twin elsewhere is covered by the first opening's rating, so a wait for it to be rated
-    # would never end.
+    # The twin elsewhere is covered by the first opening's rating, so a wait
+    # for it to be rated would never end.
     other = await jobs.posting(SECOND)
 
     assert await jobs.to_rate(person) == [other]
@@ -504,8 +505,8 @@ async def test_a_board_is_stale_only_past_two_days_behind_the_newest(jobs: Jobs)
 
 
 async def test_boards_go_by_their_characters_and_not_by_the_databases_language(jobs: Jobs) -> None:
-    # A language may put "quill" before "Quillfeather" and pass over a dash. Python, which makes the
-    # same choice, does neither.
+    # A language may put "quill" before "Quillfeather" and pass over a dash.
+    # Python, which makes the same choice, does neither.
     person = await jobs.person()
     await jobs.posting(("ashby", "quill"), company="Quill")
     capital = await jobs.posting(("ashby", "Quillfeather"), company="Quill")
@@ -543,8 +544,8 @@ async def test_a_marked_job_is_neither_shown_nor_rated_again_on_any_board(
     person, other = await jobs.person(), await jobs.person()
     marked = await jobs.posting(SECOND)
     await jobs.rate(person, marked)
-    # Another opening of the job on the same board, which is nobody's twin there and so would be
-    # rated and shown as a second lead.
+    # Another opening of the job on the same board, which is nobody's twin there
+    # and so would be rated and shown as a second lead.
     second_opening = await jobs.posting(SECOND)
     elsewhere = await jobs.posting(SECOND, location="Porto")
     assert await jobs.to_rate(person) == [elsewhere, second_opening]

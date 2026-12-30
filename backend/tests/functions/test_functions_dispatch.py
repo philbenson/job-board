@@ -339,8 +339,8 @@ async def test_a_run_asks_the_database_once_for_each_person_and_the_queue_once_f
 async def test_asking_what_a_person_has_left_reads_far_fewer_pages_than_there_are_postings(
     engine: AsyncEngine, dispatching: Surroundings, stored: int
 ) -> None:
-    # A person with a tenth of the postings rated, on a hundred boards. With few boards, or few
-    # ratings, PostgreSQL reads little however it is asked.
+    # A person with a tenth of the postings rated, on a hundred boards. With few
+    # boards, or few ratings, PostgreSQL reads little however it is asked.
     person = await add_person(engine)
     async with engine.begin() as connection:
         await connection.execute(

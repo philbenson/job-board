@@ -12,8 +12,8 @@ from sqlalchemy import URL, Connection, Engine, create_engine, event, make_url, 
 from job_board.evaluation.run_database import STALE_AFTER, run_database
 
 NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
-# A prefix of these tests' own, so that the start of another checkout's run on the same server
-# cannot drop what they plant.
+# A prefix of these tests' own, so that the start of another checkout's run on
+# the same server cannot drop what they plant.
 SWEPT = "job_board_sweep_test_"
 
 

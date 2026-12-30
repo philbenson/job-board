@@ -71,7 +71,8 @@ class HeldRoute:
 
 
 def held_after_the_read(monkeypatch: pytest.MonkeyPatch) -> HeldRoute:
-    # Readiness is read between the interview and the claim, by the answer and the retry alike.
+    # Readiness is read between the interview and the claim, by the answer and
+    # the retry alike.
     held, reading = HeldRoute(), readiness
     calls = itertools.count()
 

@@ -13,8 +13,8 @@ from planted_everywhere import columns_of, every_row, plant
 from resume_service import Someone, service_for
 from table_rows import run
 
-# What the service keeps that is nobody's, with every column of it. A table or a column that says
-# anything of one person, even by an id alone, never belongs here.
+# What the service keeps that is nobody's, with every column of it. A table or a
+# column that says anything of one person, even by an id alone, never belongs here.
 SHARED = {
     # Which migrations have run: the service's own, and the interview saver's.
     "alembic_version": {"version_num"},

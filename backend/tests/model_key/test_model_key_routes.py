@@ -733,8 +733,8 @@ def broken_bodies(key: str) -> list[Any]:
 
 
 def unreadable_bodies(key: str) -> list[tuple[bytes, str]]:
-    """Bodies that FastAPI cannot read as a JSON object, one broken off and one sent as plain text,
-    each carrying the key, with their content type.
+    """Bodies that FastAPI cannot read as a JSON object, one broken off and one sent as
+    plain text, each carrying the key, with their content type.
     """
     whole = f'{{"provider":"anthropic","key":"{key}"}}'.encode()
     return [(whole[:-1], "application/json"), (whole, "text/plain")]

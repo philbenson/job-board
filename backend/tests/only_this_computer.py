@@ -9,8 +9,8 @@ in C asks through Python's sockets. It does not see:
 
 - a connection the PostgreSQL driver makes to a number, by its own C library;
 - a look-up by ``socket.gethostbyaddr`` or ``socket.getnameinfo``;
-- any program but Python, and a Python started with ``-I``, as the reader of resumes is.
-  ``each_program/sitecustomize.py`` puts the others behind it.
+- any program but Python, and a Python started with ``-I``, as the reader of
+  resumes is. ``each_program/sitecustomize.py`` puts the others behind it.
 """
 
 import ipaddress

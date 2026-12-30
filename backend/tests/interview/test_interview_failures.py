@@ -316,8 +316,8 @@ async def test_an_answer_whose_run_could_record_nothing_is_not_asked_for_again(
     async def gone(*_: object) -> None:
         raise ConnectionError("the database went away")
 
-    # The answer is saved with the pause it ends, then neither the step nor the claim's release can
-    # be.
+    # The answer is saved with the pause it ends, then neither the step nor the claim's
+    # release can be.
     monkeypatch.setattr(graph, "profile_json", gone)
     monkeypatch.setattr(runs, "release_claim", gone)
     await answer(service, ready, ANSWER)

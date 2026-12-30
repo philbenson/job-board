@@ -26,8 +26,8 @@ def asking(question: str) -> AIMessage:
     return AIMessage(question)
 
 
-# The least an interview may be, since the service refuses an end before the first answer. It saves
-# nothing.
+# The least an interview may be, since the service refuses an end before the first answer.
+# It saves nothing.
 SHORTEST: list[Reply] = [asking("pay"), GOODBYE]
 
 

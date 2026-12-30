@@ -1,7 +1,7 @@
 """Puts a Python program that a test starts behind the tests' guard.
 
-Python runs a file of this name as it starts, from any folder of ``PYTHONPATH``, where
-``conftest.py`` puts this one.
+Python runs a file of this name as it starts, from any folder of ``PYTHONPATH``,
+where ``conftest.py`` puts this one.
 """
 
 import sys

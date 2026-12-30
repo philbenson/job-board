@@ -1,7 +1,7 @@
 """A way to the database that answers, and then falls silent, as a server that hangs does.
 
-Unlike a port that never answers, it leaves the engine a connection that worked a moment ago, which
-the driver takes far longer to give up.
+Unlike a port that never answers, it leaves the engine a connection that worked
+a moment ago, which the driver takes far longer to give up.
 """
 
 import asyncio

@@ -145,8 +145,8 @@ def test_the_models_match_the_migrations_at_head(
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
     command.upgrade(config, "head")
-    # Raises when autogenerate would write anything: a model changed without its migration, or a
-    # migration without its model.
+    # Raises when autogenerate would write anything: a model changed without
+    # its migration, or a migration without its model.
     command.check(config)
 
 
@@ -347,8 +347,8 @@ def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
     assert query(database_url, stored) == without_it
 
 
-# Boards by the days since the first run: their own first and last run, and the day a link to them
-# was pasted, removed, or deleted with its person's data.
+# Boards by the days since the first run: their own first and last run, and the day
+# a link to them was pasted, removed, or deleted with its person's data.
 SEEDED_FROM = """
 WITH had (board, first_run, last_run, pasted, removed, deleted) AS (VALUES
     ('never-linked', 1, 20, NULL, NULL, NULL),
@@ -434,8 +434,8 @@ def test_a_migration_that_cannot_have_its_table_gives_up_and_changes_nothing(
     command.upgrade(config, "d2f6b8c41a97")
     engine = create_engine(database_url)
     with engine.connect() as reader:
-        # Ends the read below, so that a migration that waits with no limit fails this test and does
-        # not hang it.
+        # Ends the read below, so that a migration that waits with no limit fails
+        # this test and does not hang it.
         reader.execute(text("SET idle_in_transaction_session_timeout = '15s'"))
         reader.execute(text("SELECT count(*) FROM model_keys"))
 

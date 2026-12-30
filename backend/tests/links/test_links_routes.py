@@ -576,8 +576,8 @@ async def test_is_closed_once_a_reading_since_no_longer_lists_it(planted: Plante
 async def test_waits_though_a_closed_posting_is_known_from_before_it_was_pasted(
     planted: Planted,
 ) -> None:
-    # A board read only for links is closed when its last link goes, so a posting closed before the
-    # paste may well be open on its board.
+    # A board read only for links is closed when its last link goes, so a
+    # posting closed before the paste may well be open on its board.
     reader = planted.person()
     planted.link(reader)
     planted.posting(closed=True)

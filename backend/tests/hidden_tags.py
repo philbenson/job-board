@@ -5,8 +5,8 @@ from collections.abc import Iterator
 
 import pytest
 
-# Characters drawn as nothing, or as a blank or a box, that a board's HTML entities or a saved
-# profile can carry.
+# Characters drawn as nothing, or as a blank or a box, that a board's HTML entities or a
+# saved profile can carry.
 HIDDEN = {
     "zero-width-space": "\u200b",
     "soft-hyphen": "\u00ad",

@@ -1,7 +1,7 @@
 """What the interviewer's model is sent.
 
-Nobody's words open or close a block of it, and each request begins with the one before, so that the
-provider reads that part from its cache.
+Nobody's words open or close a block of it, and each request begins with the one before, so
+that the provider reads that part from its cache.
 """
 
 import asyncio
