@@ -27,12 +27,7 @@ import pytest
 from canned_anthropic import canned_anthropic, message
 from canned_providers import EVERY, Canned
 from canned_server import CannedServer, Reply, canned_server
-from planted_briefs import DRAFT
-from planted_leads import Planted, Reader
-from profile_requests import Someone
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from table_rows import run
-from test_interview_routes import (
+from interview_service import (
     Service,
     answer,
     interview_service,
@@ -41,7 +36,12 @@ from test_interview_routes import (
     signed_up,
     start,
 )
-from test_scoring_batch import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
+from planted_batches import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
+from planted_briefs import DRAFT
+from planted_leads import Planted, Reader
+from profile_requests import Someone
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from table_rows import run
 from with_anthropic import anthropic_chooser
 
 from job_board.briefs.asking import take_brief

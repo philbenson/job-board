@@ -5,21 +5,17 @@ import logging
 import secrets
 import threading
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable
 from dataclasses import replace
 
-import anthropic
 import httpx2
 import pytest
-from with_anthropic import check_with_anthropic
+from recorded_checks import FAILURES, MODEL, Recorder, run_check
 
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key import check
 from job_board.model_key.check import CheckOutcome, check_key
 from job_board.providers.anthropic import ANTHROPIC
-from job_board.providers.anthropic import MODEL as CHECK_MODEL
-
-Handler = Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
 
 NO_WAIT = {"retry-after-ms": "1"}  # the client honours it, so a retried answer costs no wait
 
@@ -31,33 +27,6 @@ def fake_key() -> str:
 def error(status: int, kind: str) -> httpx2.Response:
     body = {"type": "error", "error": {"type": kind, "message": "refused in a test"}}
     return httpx2.Response(status, json=body, headers=NO_WAIT)
-
-
-MODEL = {
-    "type": "model",
-    "id": CHECK_MODEL,
-    "display_name": "Claude Opus 5.5",
-    "created_at": "2026-10-01T00:00:00Z",
-}
-
-
-class Recorder:
-    """Answers every request alike and keeps each one it was sent."""
-
-    def __init__(self, answer: Callable[[], httpx2.Response]) -> None:
-        self.answer = answer
-        self.requests: list[httpx2.Request] = []
-
-    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        return self.answer()
-
-
-async def run_check(key: str, handler: Handler) -> CheckOutcome:
-    transport = httpx2.MockTransport(handler)
-    return await check_with_anthropic(
-        key, http_client=anthropic.DefaultAsyncHttpxClient(transport=transport)
-    )
 
 
 async def test_accepts_a_key_that_can_read_the_model_and_sends_it_only_to_anthropic() -> None:
@@ -136,12 +105,6 @@ async def test_warns_the_operator_when_the_model_is_not_found(
     assert "404" in record.getMessage()
     assert "NotFoundError" in record.getMessage()
     assert "refused in a test" not in caplog.text  # the exception's message is never logged
-
-
-FAILURES: dict[str, Exception] = {
-    "a connection error": httpx2.ConnectError("connection refused"),
-    "a timeout": httpx2.ReadTimeout("timed out"),
-}
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())

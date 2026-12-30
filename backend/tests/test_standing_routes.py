@@ -9,9 +9,9 @@ from typing import Any
 
 import httpx
 import pytest
+from marked_leads import KEPT_LEAD, mark, marks, undo
 from planted_leads import Planted, Reader, client_for
 from sqlalchemy import text
-from test_marks_routes import KEPT_LEAD, mark, marks, undo
 
 from job_board.marks.standing import LONGEST_WAIT_SECONDS
 

@@ -14,7 +14,7 @@ from canned_openai import calling, error, failed, filtered, said
 from canned_server import Reply, canned_server
 from langchain_core.messages import HumanMessage
 from langchain_core.messages.ai import UsageMetadata
-from test_model_key_check import FAILURES, Recorder
+from recorded_checks import FAILURES, Recorder
 
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS

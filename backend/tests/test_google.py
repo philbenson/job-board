@@ -15,7 +15,7 @@ import pytest
 from canned_google import blocked, ended, error, response, said
 from canned_server import Received, Reply, canned_server
 from langchain_core.runnables import Runnable
-from test_model_key_check import FAILURES, Recorder
+from recorded_checks import FAILURES, Recorder
 
 from job_board.briefs.model import brief_model
 from job_board.interview.model import interview_model

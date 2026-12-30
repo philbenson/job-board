@@ -9,8 +9,8 @@ import httpx2
 import pytest
 from canned_anthropic import message
 from canned_server import canned_server
-from test_model_key_check import MODEL as ENTRY
-from test_model_key_check import Recorder, run_check
+from recorded_checks import MODEL as ENTRY
+from recorded_checks import Recorder, run_check
 from with_anthropic import anthropic_interviewer
 
 from job_board.providers import anthropic as provider_module

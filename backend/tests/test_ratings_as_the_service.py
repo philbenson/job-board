@@ -16,9 +16,9 @@ from typing import Any
 
 import pytest
 from canned_anthropic import CannedAnthropic, canned_anthropic, rating
+from planted_batches import SERVICE_KEY, add_person
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
-from test_scoring_batch import SERVICE_KEY, add_person
 
 from job_board.database import make_sessionmaker
 from job_board.evaluation import command as evaluation_command

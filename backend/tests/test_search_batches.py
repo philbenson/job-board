@@ -8,7 +8,7 @@ import base64
 import json
 import logging
 import secrets
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import Iterable
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,10 +16,11 @@ from typing import Any
 import pytest
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
+from planted_batches import engine as engine
 from search_examples import EXAMPLES, Example, Posting
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
@@ -29,15 +30,6 @@ from job_board.scoring.model import Rating, RatingModel
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 START = datetime(2026, 9, 1, tzinfo=UTC)
-
-
-@pytest.fixture
-async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(module_database_url)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
-    yield engine
-    await engine.dispose()
 
 
 async def add_person(engine: AsyncEngine, document: dict[str, Any]) -> int:

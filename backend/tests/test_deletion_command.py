@@ -8,10 +8,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from planted_everywhere import PLANTS, every_row, plant
 from resume_service import Someone
 from sqlalchemy.ext.asyncio import AsyncSession
 from table_rows import run
-from test_deletion_reach import PLANTS, every_row, plant
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.deletion import command

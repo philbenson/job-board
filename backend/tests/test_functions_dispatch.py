@@ -3,7 +3,7 @@
 import json
 import logging
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,10 +11,11 @@ from pathlib import Path
 
 import pytest
 from lambda_surroundings import Surroundings, off_the_loop
+from planted_batches import TITLES, add_answered, add_person, add_posting
+from planted_batches import engine as engine
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 from statements_sent import pages_read, statements_sent
-from test_scoring_batch import TITLES, add_answered, add_person, add_posting
 
 from job_board.functions import dispatch
 from job_board.functions.start import RunFailed
@@ -23,15 +24,6 @@ from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.people import SETTLED_AFTER
 
 NOBODY = 0  # the number of no person
-
-
-@pytest.fixture
-async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(module_database_url)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
-    yield engine
-    await engine.dispose()
 
 
 @pytest.fixture

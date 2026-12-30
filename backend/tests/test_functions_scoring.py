@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 import secrets
-from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
@@ -25,25 +24,22 @@ from lambda_surroundings import Surroundings, off_the_loop
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
-from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
-from test_scoring_batch import (
-    GOOD,
+from planted_batches import (
     SERVICE_KEY,
-    UNREADABLE,
-    Fake,
     a_day_later,
     add_answered,
     add_person,
     add_posting,
     add_postings,
-    connection_error,
     deletes,
     failure_of,
     scores_of,
-    status_error,
 )
+from planted_batches import engine as engine
+from scripted_ratings import GOOD, UNREADABLE, Fake, connection_error, status_error
+from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from with_anthropic import anthropic_model
 
 from job_board.functions import scoring
@@ -69,15 +65,6 @@ class LimitedTime:
 
     def get_remaining_time_in_millis(self) -> int:
         return int(1000 * (self.seconds.pop(0) if len(self.seconds) > 1 else self.seconds[0]))
-
-
-@pytest.fixture
-async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(module_database_url)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE people, postings RESTART IDENTITY CASCADE"))
-    yield engine
-    await engine.dispose()
 
 
 @pytest.fixture(autouse=True)

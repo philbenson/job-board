@@ -19,11 +19,7 @@ from canned_openai import error as openai_error
 from canned_openai import failed as openai_failed
 from canned_providers import ANTHROPICS, EVERY, GOOGLES, OPENAIS, Canned
 from canned_server import CannedServer, Reply, canned_server
-from planted_briefs import DRAFT, save_resume
-from planted_leads import Planted, Reader
-from sqlalchemy.ext.asyncio import AsyncEngine
-from table_rows import run
-from test_interview_routes import (
+from interview_service import (
     RESUME,
     answer,
     interview_service,
@@ -35,8 +31,12 @@ from test_interview_routes import (
     signed_up,
     start,
 )
-from test_scoring_batch import SERVICE_KEY, add_person, add_posting
-from test_scoring_batch import engine as engine  # emptied of everybody and every posting
+from planted_batches import SERVICE_KEY, add_person, add_posting
+from planted_batches import engine as engine
+from planted_briefs import DRAFT, save_resume
+from planted_leads import Planted, Reader
+from sqlalchemy.ext.asyncio import AsyncEngine
+from table_rows import run
 from usage_rows import counted_for
 
 from job_board.briefs.asking import take_brief

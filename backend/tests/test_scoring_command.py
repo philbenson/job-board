@@ -15,10 +15,11 @@ import httpx2
 import pytest
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
+from planted_batches import deletes
+from scripted_ratings import GOOD, Fake
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from test_scoring_batch import GOOD, Fake, deletes
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.logging_setup import LOGGER_NAME
