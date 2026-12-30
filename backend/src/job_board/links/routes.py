@@ -1,15 +1,13 @@
 """``/links``: the jobs the signed-in person added by pasting their addresses.
 
-Invariant: a pasted address is never asked for, stored, logged or answered
-back. It is read for the posting it names (see ``addresses``) and dropped; the
-fetcher reads that posting's board on its next daily run.
+Invariant: a pasted address is never asked for, stored, logged or answered back. It is
+read for the posting it names (see ``addresses``) and dropped.
 
-Invariant: a person reads, adds and removes only their own links. Another
-person's link, one already removed and one that never was all answer the same
-404, and adding a posting someone else has pasted answers as any new one does.
-The answer does tell one thing: a new link to a board outside the fetcher's
-settings that is "open" at once shows someone has pasted a link to that board
-before, though not who, nor which job.
+Invariant: a person reads, adds and removes only their own links. Another person's link,
+one already removed and one that never was all answer the same 404, and adding a posting
+someone else has pasted answers as any new one does. The answer does tell one thing: a new
+link to a board outside the fetcher's settings that is "open" at once shows someone has
+pasted a link to that board before, though not who, nor which job.
 """
 
 from typing import Annotated, Literal
@@ -117,9 +115,8 @@ async def read_links(
     return Links(links=[link_from(row) for row in rows])
 
 
-# The declared 422 replaces FastAPI's validation 422 in the API description. A
-# body FastAPI cannot read at all still gets its list-shaped 422, from the
-# app's one validation answer, which never quotes it.
+# The declared 422 replaces FastAPI's in the API description. A body FastAPI cannot read at
+# all still gets the app's own list-shaped 422, which never quotes it.
 @router.post(
     "/links",
     response_model=Link,  # a refusal is returned as its own response

@@ -1,12 +1,10 @@
 """Adding a link to a person's own, under the two caps, and removing one.
 
-Invariant: the caps hold however many requests arrive at once. Adding takes the
-person's own row first, so two adds of theirs run one after the other and the
-second counts what the first wrote; other people's adds never wait.
+Invariant: the caps hold however many requests arrive at once, since adding takes the
+person's own row first (``take_turn``).
 
-A board only links name is read whole, once a day, for as long as a live link
-names it, so the caps bound what one person can have read: MOST_LIVE_LINKS at a
-time, and MOST_IN_A_DAY over a day, however often they remove one and paste
+A board only links name is read whole, once a day, for as long as a live link names it, so
+the caps bound what one person can have read, however often they remove a link and paste
 another. They do not bound what is kept: a closed posting keeps its row and its
 description, and nothing deletes either.
 """
@@ -28,9 +26,8 @@ CapReason = Literal["too-many-links", "too-many-today"]
 
 
 class CapReached(Exception):
-    """The person is at a cap, so nothing was added.
-
-    ``wait`` is how long until they may add another, where that is a matter of time.
+    """The person is at a cap, so nothing was added. ``wait`` is how long until they may add
+    another, where that is a matter of time.
     """
 
     def __init__(self, reason: CapReason, wait: timedelta | None = None) -> None:
@@ -44,8 +41,7 @@ async def add_link(
 ) -> tuple[int, bool]:
     """The id of the person's live link to ``address``, and whether this call added it.
 
-    One already there is answered as it is, counts as nothing new, and is found
-    before the caps are asked, so it is never refused. Commits.
+    One already there is found before the caps are asked, so it is never refused. Commits.
     """
     await take_turn(session, person_id)
     there = await session.scalar(
