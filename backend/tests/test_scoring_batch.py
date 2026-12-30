@@ -966,12 +966,12 @@ async def test_holds_no_transaction_open_while_the_model_answers(
 
 
 async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: AsyncEngine) -> None:
-    """So a run that is killed between two requests loses no answer that it paid for."""
+    """So a run that is killed between two requests forgets none that it may have paid for."""
     person = await add_person(engine)
-    refused, rated, unreadable, _ = [
-        await add_posting(engine, seen=START - timedelta(n)) for n in range(4)
+    refused, rated, unreadable, unanswered, _ = [
+        await add_posting(engine, seen=START - timedelta(n)) for n in range(5)
     ]
-    replies = iter([status_error(400), GOOD, UNREADABLE, GOOD])
+    replies = iter([status_error(400), GOOD, UNREADABLE, status_error(500), GOOD])
     written: list[object] = []
 
     def factory(key: str) -> nullcontext[RatingModel]:
@@ -985,9 +985,15 @@ async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: Async
         return nullcontext(RunnableLambda(answer))
 
     await run(engine, person, factory)
-    waits = [(refused, "refused-400", True)]
+    refusal, silence = (refused, "refused-400", True), (unanswered, "server-error", True)
     good, bad = (rated, "scored", 4), (unreadable, "unreadable", None)
-    assert written == [([], []), (waits, []), (waits, [good]), (waits, [good, bad])]
+    assert written == [
+        ([], []),
+        ([refusal], []),
+        ([refusal], [good]),
+        ([refusal], [good, bad]),
+        ([refusal, silence], [good, bad]),
+    ]
 
 
 # Each outcome, through a fake model

@@ -8,7 +8,7 @@ Invariants:
   collide with one-key ones, and the fetcher's take another first key.
 - A batch whose lock's connection has closed, or answers from a session without
   the lock, has lost it, and another run may hold the person now: it stops
-  before asking for a rating or recording anything more.
+  before asking for a rating or recording one.
 - No transaction is open while the model answers. The lock's connection runs
   without one, the postings are read in one short transaction before the
   first request, and each result is written in its own afterwards.
