@@ -3,9 +3,6 @@
 Invariant: it gives back one of the topics it was offered, or none, and
 nothing else it says goes anywhere. The question is the interviewer's, shown
 between tags as data; the answers themselves are never shown.
-
-The key goes where scoring and the interviewer send it, and in the same way
-(see ``job_board.providers``).
 """
 
 import json
@@ -20,7 +17,7 @@ from job_board.evaluation.player import Chooser, NoChoice
 from job_board.providers.provider import ChatLimits, Effort, Provider
 from job_board.text.prompt_blocks import tag_breaker
 
-EFFORT: Effort = "low"  # matching a question to one of about a dozen topics is a small judgement
+EFFORT: Effort = "low"  # matching a question to a topic is a small judgement
 # Thinking counts toward the limit: room for short thinking at that effort and one word.
 MAX_TOKENS = 2048
 NONE_FITS = "none of these"
@@ -61,7 +58,6 @@ def _prompt(question: str, answers: Sequence[Answer]) -> list[SystemMessage | Hu
 
 
 def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
-    """The topic named in a reply that is whole JSON; anything else is no choice."""
     try:
         topic = json.loads(reply)["topic"]
     except ValueError, KeyError, TypeError:
@@ -77,7 +73,7 @@ def _topic(reply: str, answers: Sequence[Answer]) -> str | None:
 async def model_chooser(
     provider: Provider, key: str, *, base_url: str | None = None
 ) -> AsyncIterator[Chooser]:
-    """The provider's model picking each answer's topic. No retries, as everywhere a key is used.
+    """No retries, as everywhere a key is used.
 
     ``base_url`` is for the tests, which point it at a local server.
     """

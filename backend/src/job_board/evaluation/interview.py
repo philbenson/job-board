@@ -1,8 +1,6 @@
 """One made-up person interviewed by the real graph, its real tools and its own limits.
 
-Nothing here goes through HTTP, and nothing of the interviewer is replaced: a
-run makes a row for the person, holds the interview's claim as the web service
-would, and answers each question until the interviewer ends or stops. The
+Nothing here goes through HTTP, and nothing of the interviewer is replaced. The
 person, and with them the profile and every saved step, is deleted after.
 """
 
@@ -49,7 +47,7 @@ FAILED = "failed: "  # followed by the reason, as the service would log it
 
 @dataclass(frozen=True)
 class Interviewed:
-    """What one interview left: the stored profile, and how it went."""
+    """The stored profile that an interview left, and how it went."""
 
     profile: Profile
     given: frozenset[str]  # the profile fields the person's answers gave
@@ -65,8 +63,6 @@ class Interviewed:
 
 @dataclass(frozen=True)
 class Interviews:
-    """What every interview of a run shares: the graph and the run's own database."""
-
     graph: InterviewGraph
     sessionmaker: async_sessionmaker[AsyncSession]
 
@@ -151,7 +147,7 @@ class Interviews:
 
 @asynccontextmanager
 async def interviews(database_url: str) -> AsyncIterator[Interviews]:
-    """The real graph and its saver over the run's own database, its tables made already."""
+    """The run's own database must have its tables already."""
     engine = create_async_engine(database_url)
     try:
         async with saver_pool(database_url) as pool:
@@ -163,7 +159,6 @@ async def interviews(database_url: str) -> AsyncIterator[Interviews]:
 
 
 def marked(person: MadeUpPerson, interviewed: Interviewed) -> Case:
-    """The interview as a line of the report."""
     return Case(
         person.slug,
         mark(
@@ -177,7 +172,7 @@ def marked(person: MadeUpPerson, interviewed: Interviewed) -> Case:
 
 
 def as_row(person: MadeUpPerson) -> Row:
-    """The person as a row of the data set, for a reader of it; a run plays them from the files."""
+    """For a reader of the data set: a run plays the person from the files."""
     return Row(
         person.slug,
         {

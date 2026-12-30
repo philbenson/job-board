@@ -1,4 +1,4 @@
-"""What a run says: what it measured, each figure with its count, then the furthest postings.
+"""What a run says: each figure with its count, then the furthest postings.
 
 A workplace or a pay is marked only where the posting's own columns do not give
 it. Where they do, the model is shown the answer, and the service shows the
@@ -160,7 +160,7 @@ def _board_gives_pay(posting: LabeledPosting) -> bool:
 
 
 def _expected(posting: LabeledPosting) -> dict[str, Expected]:
-    """What the file says of the posting's text, with None for what the text does not state."""
+    """What the file says of the posting's text: None for what the text does not state."""
     expected: dict[str, Expected] = {}
     workplace, stated = posting.stated_workplace, posting.stated_pay
     if workplace is not None and posting.workplace is None:
@@ -171,7 +171,6 @@ def _expected(posting: LabeledPosting) -> dict[str, Expected]:
 
 
 def _marks(expected: dict[str, Expected], rating: Rating) -> Marks:
-    """What the rating read in the posting, against what the file says of it."""
     pay = (rating.posted_pay_low, rating.posted_pay_high)
     found = {"workplace": rating.workplace, "pay": None if pay == (None, None) else pay}
     return mark(expected, {name: found[name] for name in expected}, given=expected)
@@ -271,7 +270,6 @@ def _tokens(outcomes: Outcomes) -> str:
 
 
 def agreement(plan: Plan, outcomes: Outcomes) -> str:
-    """The whole report, of a run that finished or of one cut short."""
     ratings = _compared(plan, outcomes)
     about = [_printable(plan.labeled.about), ""] if plan.labeled.about else []
     return "\n".join(

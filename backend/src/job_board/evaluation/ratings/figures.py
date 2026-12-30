@@ -1,8 +1,8 @@
 """How far a set of ratings agrees with a person's own labels, in plain arithmetic.
 
 A posting rated several times counts once for each rating, since each is one
-answer the service might have given; a rating that never came is not here at
-all, so it is never counted as a disagreement.
+answer the service might have given. A rating that never came is not here, so it
+is never counted as a disagreement.
 """
 
 from collections import defaultdict
@@ -19,8 +19,6 @@ _LAST = -1.0  # below a fit of 0
 
 @dataclass(frozen=True)
 class Compared:
-    """One rating of one posting, beside the person's label for it."""
-
     number: int  # the posting's place in the file, from 1
     run: int
     label: int
@@ -33,13 +31,12 @@ class Compared:
 
     @property
     def order_mark(self) -> float:
-        """Where the rating stands among others: its fit, or else what its score stands for.
+        """Its fit, or else what its score stands for, with MIN_SCORE below every other
+        whatever its fit.
 
-        A rating of MIN_SCORE stands below every other, whatever its fit. The
-        leads list keeps both rules, but for a job the person starred, in the
-        SQL of ``job_board.leads.rank``, which shares that number with this copy
-        and nothing else; its order also counts newness, pay and place, which
-        are not here.
+        ``job_board.leads.rank`` orders the leads list by both rules, in SQL, which shares
+        MIN_SCORE with this copy and nothing else. The list also puts starred jobs first and
+        counts newness, pay and place, which are not here.
         """
         if self.score == MIN_SCORE:
             return _LAST
@@ -50,7 +47,7 @@ class Compared:
 
 @dataclass(frozen=True)
 class Share:
-    """``count`` out of ``of``. A tie counts as half, so the count may hold one."""
+    """A tie counts as half, so ``count`` may hold one."""
 
     count: float
     of: int
@@ -74,8 +71,8 @@ def best_fixed_answer(
 ) -> tuple[int, Share]:
     """The score that, given to every posting, would do best by ``share``, and how it does.
 
-    A model that read nothing could do as well, so this is what ``share`` is
-    judged against. Of two scores that do as well, the lower one is given.
+    A model that read nothing could do as well, so ``share`` is judged against this. Of two
+    scores that do as well, the lower one is given.
     """
     fixed = {
         score: share([replace(each, score=score) for each in ratings])
@@ -86,22 +83,21 @@ def best_fixed_answer(
 
 
 def mean_distance(ratings: Sequence[Compared]) -> float | None:
-    """How far a rating stands from its label, on average; None when there is none."""
     return sum(each.distance for each in ratings) / len(ratings) if ratings else None
 
 
 def mean_lean(ratings: Sequence[Compared]) -> float | None:
-    """The same with its sign: above zero the ratings run high, below it low."""
+    """Above zero the ratings run high, below it low."""
     return sum(each.score - each.label for each in ratings) / len(ratings) if ratings else None
 
 
 def good_labels_found(ratings: Sequence[Compared]) -> Share:
-    """Of the good labels, how many were rated good; the rest are leads missed."""
+    """Of the good labels, how many were rated good."""
     return _share(each.score >= GOOD for each in ratings if each.label >= GOOD)
 
 
 def good_ratings_deserved(ratings: Sequence[Compared]) -> Share:
-    """Of the good ratings, how many were labeled good; the rest waste the person's time."""
+    """Of the good ratings, how many were labeled good."""
     return _share(each.label >= GOOD for each in ratings if each.score >= GOOD)
 
 
@@ -127,7 +123,6 @@ def same_order(ratings: Sequence[Compared]) -> Share:
 
 
 def without_a_fit(ratings: Sequence[Compared]) -> int:
-    """How many ratings are ordered by their score, having no fit."""
     return sum(each.fit is None for each in ratings)
 
 

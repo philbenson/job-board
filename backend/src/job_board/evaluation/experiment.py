@@ -37,7 +37,6 @@ type Measure = Callable[[str], Awaitable[Measured]]
 
 
 def feedback(case: Case) -> dict[str, float | int | str]:
-    """What is recorded against the case: its marks, and each measure under its own name."""
     return {
         "fields_right": case.marks.share_right,
         "guesses": case.marks.count("guess"),
@@ -53,8 +52,8 @@ async def run_experiment(
 
     What LangSmith does not take of the traces and marks, the client reports to
     its ``tracing_error_callback`` from another thread, by the time this returns,
-    or raises here. A row whose ``measure`` raises is kept in LangSmith as an error, with no
-    marks, and the next row goes on; LangSmith's own log line says why.
+    or raises here. A row whose ``measure`` raises is kept in LangSmith as an error,
+    with no marks, and the next row goes on.
     """
     cases: dict[str, Case] = {}
 

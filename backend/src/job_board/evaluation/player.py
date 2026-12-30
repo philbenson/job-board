@@ -14,17 +14,12 @@ type Chooser = Callable[[str, Sequence[Answer]], Awaitable[str | None]]
 
 
 class NoChoice(Exception):
-    """Nobody picked an answer: the reply named no topic of the script, or was cut short.
-
-    It carries none of the reply.
-    """
+    """The reply named no topic of the script, or was cut short. It carries none of the reply."""
 
 
 class Player:
-    """One person through one interview, who remembers which topics came up.
-
-    ``given`` holds the profile fields their answers have given so far. A vague
-    first answer gives none.
+    """One person through one interview. ``given`` holds the profile fields their answers have
+    given so far; a vague first answer gives none.
     """
 
     def __init__(self, person: MadeUpPerson, choose: Chooser) -> None:
@@ -48,7 +43,6 @@ class Player:
         return answer.says
 
     async def answer(self, question: str) -> str:
-        """What the person says to ``question``; raises NoChoice when nobody picked."""
         topic = await self._choose(question, self._person.answers)
         if topic is not None and topic not in self._answers:
             raise NoChoice

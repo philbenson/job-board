@@ -3,7 +3,7 @@
 The interviewer chooses its own questions, so what a person says is kept by
 topic, never as a list in order. Each answer names the profile fields it
 gives, so a field saved before anyone gave it can be told from one that was
-asked for, whatever value it holds and whatever the person says later.
+asked for, whatever value it holds.
 """
 
 from collections.abc import Mapping
@@ -14,13 +14,10 @@ from job_board.profiles.profile import Profile
 
 @dataclass(frozen=True)
 class Answer:
-    """What the person says about one topic, however often they are asked."""
-
     topic: str  # its name, for whoever picks the answer to a question
     about: str  # what questions it answers
     says: str
-    # The profile fields ``says`` gives, as ``section.field``, or
-    # ``target_titles`` alone; none for small talk.
+    # The profile fields ``says`` gives, as ``section.field``, or ``target_titles`` alone.
     gives: tuple[str, ...] = ()
     # Said the first time instead, when the person is vague until asked again.
     # It gives no field, so a value saved on the strength of it is a guess.
@@ -29,9 +26,7 @@ class Answer:
 
 @dataclass(frozen=True)
 class MadeUpPerson:
-    """An invented person the interviewer is measured against.
-
-    ``expected`` leaves a section they decline null, and ``key_words`` holds,
+    """``expected`` leaves a section they decline null, and ``key_words`` holds,
     for each free-text field, the words that show each of its expected items.
     """
 

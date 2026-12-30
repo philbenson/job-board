@@ -2,11 +2,11 @@
 
 Which postings are rated, what the model is sent of each and how its answer is
 read are the service's own functions, given the row it would have read. Two
-things differ, both because a person labeled these postings to have each one
-rated: a job written twice in the file is rated twice, where the service picks
-one of its boards, and a run goes on past more failed requests than a batch
-does, until ``FAILURES_IN_A_ROW`` come together, the key itself fails, or a
-request fails in a way the run does not know.
+things differ, because a person labeled these postings to have each one rated.
+A job written twice in the file is rated twice, where the service picks one of
+its boards. And a run goes on past more failed requests than a batch does, until
+``FAILURES_IN_A_ROW`` come together, the key itself fails, or a request fails in a
+way the run does not know.
 
 Invariant: nothing here is traced, even when the code that calls it is. The
 postings and labels may be a real person's, and LangSmith is never sent them.
@@ -87,7 +87,7 @@ class Rated:
 
 @dataclass(frozen=True)
 class Tokens:
-    """What the answers say was used. ``read`` counts the cached ones too."""
+    """``read`` counts the cached ones too."""
 
     read: int
     cached: int
@@ -111,7 +111,7 @@ class Outcomes:
 
     @property
     def whole(self) -> bool:
-        """True when every call planned was made and answered, with a rating or without."""
+        """An answer with no rating in it counts as answered."""
         return not self.failed and not self.never_answered
 
 
@@ -160,10 +160,7 @@ async def _rate_each(plan: Plan, model: RatingModel, outcomes: Outcomes) -> None
 async def rate_labeled(
     plan: Plan, opening: AbstractAsyncContextManager[RatingModel], outcomes: Outcomes
 ) -> None:
-    """Makes the calls of ``plan``, one at a time, adding to ``outcomes`` as each is answered.
-
-    Whatever ends it, ``outcomes`` then holds what was paid for.
-    """
+    """Whatever ends the run, ``outcomes`` then holds what was paid for."""
     with tracing_context(enabled=False), get_usage_metadata_callback() as usage:
         try:
             async with opening as model:
