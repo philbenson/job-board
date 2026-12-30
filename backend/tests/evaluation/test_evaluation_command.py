@@ -50,7 +50,7 @@ from job_board.interview.tools import FINISH
 ANTHROPIC_KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
 LANGSMITH_KEY = f"lsv2_pt_{secrets.token_hex(16)}_{secrets.token_hex(5)}"
 ALONE = ["--without-langsmith"]
-# Named in DATABASE_URL and never made, so a run that opened it would fail.
+# Never made, so a run that opened it would fail.
 NO_SUCH_DATABASE = "job_board_evaluation_test_never_made"
 
 SERVER = server_url()  # read before a test changes DATABASE_URL
@@ -88,7 +88,7 @@ def environment(
 def run(
     *arguments: str, replies: Sequence[Reply], choose: Chooser = by_name
 ) -> tuple[int, ScriptedModel]:
-    """The command's exit code, every interview answered in turn from one script."""
+    """The command's exit code, and the model that answered every interview from one script."""
     model = scripted()
     model.script.extend(replies)
     openings = Openings()
@@ -117,7 +117,7 @@ def refused(*arguments: str) -> bool:
 
 
 def named_rows(capsys: pytest.CaptureFixture[str]) -> list[str]:
-    """Who has a row in the printed table, after what LangSmith's library prints of its own."""
+    """Who has a row in the printed table, which comes after what LangSmith's library prints."""
     _, _, table = capsys.readouterr().out.partition("fields right")
     return [line.split("  ")[0] for line in table.splitlines()[1:] if "(" in line]
 
@@ -126,8 +126,8 @@ def named_rows(capsys: pytest.CaptureFixture[str]) -> list[str]:
 def made(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The names of the databases the command makes in this test.
 
-    The server is shared with the other copies of this repository, so its list of
-    databases can grow by one that another copy's run has just made.
+    The server is shared with the other copies of this repository, so its own list of databases can
+    grow by one that another copy's run made.
     """
     names: list[str] = []
 
@@ -139,9 +139,6 @@ def made(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr("job_board.evaluation.command.run_database", noted)
     return names
-
-
-# Refusing to start
 
 
 @pytest.mark.parametrize("value", [None, "", "  "], ids=["unset", "empty", "blank"])
@@ -259,8 +256,7 @@ def test_it_refuses_when_no_database_can_be_made(
     langsmith: CannedLangSmith,
     closed_port: int,
 ) -> None:
-    # A client's own thread asks LangSmith for its limits as soon as there is a client,
-    # which may be before the refusal or after it.
+    # LangSmith's client has a thread that asks for the server's limits, maybe before the refusal.
     environment.setattr("langsmith.client._tracing_control_thread_func", lambda _client: None)
     password = secrets.token_hex(8)
     environment.setenv("DATABASE_URL", f"postgresql://me:{password}@127.0.0.1:{closed_port}/jobs")
@@ -292,9 +288,6 @@ def test_help_says_what_a_run_costs(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--help"])
     assert left.value.code == 0
     assert "at most 360 times" in " ".join(capsys.readouterr().out.split())
-
-
-# Without LangSmith
 
 
 def test_without_langsmith_it_prints_the_marks_and_sends_langsmith_nothing(
@@ -396,9 +389,6 @@ def test_the_marks_got_so_far_are_printed_when_the_owner_stops_the_run(
     gc.collect()  # a connection left open is an error here, not in whichever test comes next
     assert len(made) == 1
     assert existing(SERVER, made) == set()
-
-
-# In LangSmith
 
 
 def example_names(langsmith: CannedLangSmith) -> list[str]:

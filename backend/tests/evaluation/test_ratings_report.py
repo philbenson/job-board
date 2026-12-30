@@ -1,4 +1,4 @@
-"""The printed report, each figure in it worked out by hand from the ratings its test makes up."""
+"""The printed report, each figure worked out by hand from the ratings its test makes up."""
 
 import re
 from collections import Counter
@@ -36,7 +36,7 @@ def rated(number: int, score: int, fit: int | None = None, run: int = 1, **detai
 
 
 def lines(plan: Plan, outcomes: Outcomes) -> list[str]:
-    # Runs of spaces align the figures; what matters here is what each line says.
+    # Runs of spaces only align the figures.
     return [" ".join(line.split()) for line in agreement(plan, outcomes).splitlines()]
 
 
@@ -286,7 +286,7 @@ def test_several_runs_show_each_run_and_how_far_the_ratings_moved() -> None:
     assert "given one score every time: 1 of 2 (50%); the furthest moved by 2" in printed
     # 10 for the first posting, 30 for the second.
     assert "fit moved by 20.0 on average over 2 postings, by 30 at most" in printed
-    # The reason beside a label is the one given with the score furthest from it.
+    # The reason beside a label is that of the score furthest from it.
     place = printed.index("posting 2, labeled 2, rated 2, 4: Backend Engineer, Fennimore Ledgers")
     assert printed[place + 1] == "the rating says: It reads well."
 

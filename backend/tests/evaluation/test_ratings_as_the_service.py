@@ -1,8 +1,8 @@
 """The measure and the service send the model the same thing for the same person and postings.
 
-One file is measured and its rows are stored and scored, each through the real
-client and a local server, and the requests are compared whole. So a change to
-what one of them sends, with none to the other, fails here.
+One file is measured, and its rows are stored and scored, each through the real client and a local
+server, and the requests are compared whole. So a change to what one of them sends, with none to the
+other, fails here.
 """
 
 import asyncio
@@ -37,8 +37,8 @@ NEWEST = datetime(2026, 9, 1, tzinfo=UTC)
 WORDS = ["retail"]
 REMOTE = {"location": "Remote, United States", "content_html": "<p>Python services.</p>"}
 
-# In the order the service picks them, so the two lists of requests can be compared as they
-# stand: the pasted first. The profile is the invented set's.
+# In the order the service picks them, the pasted first, so the two lists of requests can be
+# compared as they stand. The profile is the invented set's.
 RATED: list[dict[str, Any]] = [
     # Pasted, so rated though both the title and the place are outside the search,
     {
@@ -123,7 +123,7 @@ async def scored(database_url: str) -> None:
 
 
 def sent(server: CannedAnthropic) -> list[tuple[str, dict[str, Any], dict[str, str]]]:
-    """Each request whole: where it went, its body, and the client's headers with its timeout."""
+    """Each request whole; the client's headers name its timeout."""
     return [
         (each.path, each.body, {k: v for k, v in each.headers.items() if k != "content-length"})
         for each in server.received

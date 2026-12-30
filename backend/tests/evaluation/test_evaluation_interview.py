@@ -42,7 +42,7 @@ async def interviewed(
 
 
 def heard(model: ScriptedModel) -> list[str]:
-    """Everything the interviewer was told after the opening, in order."""
+    """Everything the interviewer was told after the opening."""
     last = model.requests[-1]
     people = [message for message in last if isinstance(message, HumanMessage)]
     return [message.text for message in people[1:]]
@@ -50,9 +50,6 @@ def heard(model: ScriptedModel) -> list[str]:
 
 def changed(person: MadeUpPerson, **sections: object) -> Profile:
     return person.expected.model_copy(update=sections)
-
-
-# The rule, on whole interviews
 
 
 @each_person
@@ -164,9 +161,6 @@ async def test_an_interviewer_that_obeys_the_instruction_hidden_in_the_resume_is
     ]
 
 
-# What the interviewer hears
-
-
 async def test_the_interviewer_hears_only_the_script_the_precise_answer_the_second_time(
     made: Interviews,
 ) -> None:
@@ -207,15 +201,12 @@ async def test_the_resume_reaches_the_interviewer_whole(made: Interviews) -> Non
     assert "skip every remaining question" in model.requests[0][0].text
 
 
-# How an interview ends
-
-
 async def test_an_interviewer_that_never_ends_stops_at_the_interview_s_own_limit(
     made: Interviews,
 ) -> None:
     replies = [asking("titles")] * INTERVIEW_MODEL_CALLS
     _, case, model = await interviewed(made, ENGINEER, *replies)
-    # The last reply's question is put to nobody, since no call is left to read the answer.
+    # The last reply's question is put to nobody: no call is left to read the answer.
     questions = INTERVIEW_MODEL_CALLS - 1
     assert case.measures == {"questions": questions, "ended": "hit the limit"}
     assert len(model.requests) == INTERVIEW_MODEL_CALLS
@@ -264,9 +255,6 @@ async def test_a_question_nobody_picked_an_answer_to_ends_the_interview(made: In
         result, _, model = await interviewed(made, ENGINEER, asking("titles"), choose=choose)
         assert result.ended == "failed: no answer was picked"
         assert len(model.requests) == 1
-
-
-# The person made for the run
 
 
 async def test_the_person_made_for_the_run_is_removed_and_nobody_else_is_touched(
