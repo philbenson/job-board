@@ -25,9 +25,9 @@
   "include": ["src"],
   /* These read files with Node, whose types the pages must not have: tsconfig.node.json checks them. */
   "exclude": [
-    "src/components/numberLimits.test.ts",
-    "src/components/profileText.test.ts",
-    "src/components/storedText.test.ts",
+    "src/components/profile/numberLimits.test.ts",
+    "src/components/wording/profileText.test.ts",
+    "src/components/forms/storedText.test.ts",
     "src/licenses.test.ts"
   ]
 }

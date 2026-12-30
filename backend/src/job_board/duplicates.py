@@ -131,7 +131,7 @@ SLACK = timedelta(days=2)
 # The one source whose postings are not their employer's own. For a second, make it
 # a set, and change both ``_place`` and ``_place_of``. Nothing ties it to
 # the fetcher's list of sources (fetcher/internal/sources/sources.go) or to the
-# one the pages credit (frontend/src/components/SourceCredit.tsx); CLAUDE.md
+# one the pages credit (frontend/src/components/job/SourceCredit.tsx); CLAUDE.md
 # names every place a new source is written.
 _LISTS_OTHERS_JOBS = "jobicy"
 
