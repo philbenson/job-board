@@ -45,9 +45,11 @@ const UNSTARRED = 'Star removed'
 const NO_MARKS: ReadonlyMap<number, Mark> = new Map()
 const NO_STARS: ReadonlyMap<number, boolean> = new Map()
 
-/** How a change would have the list show its lead, which holds none that is marked. */
 type Wanted = 'starred' | 'unstarred' | 'marked' | 'unmarked'
 
+// Whether a lead found in the list shows the change made. The list holds no marked
+// lead, so one found in it is not marked. A lead that is not found proves nothing,
+// since it may be on a page not read: no list ever shows that a mark was made.
 const IS_SHOWN: Record<Wanted, (lead: ListedLead) => boolean> = {
   starred: (lead) => lead.starred,
   unstarred: (lead) => !lead.starred,
@@ -89,15 +91,15 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
  * tries again. Everything from a posting is shown as text.
  *
  * A lead the person marks stays in its place, with how it is marked and an Undo, until
- * the next list, which does not hold it. No list asked for before a change is ever
- * shown after it, so a change starts a read that is under way again. A star given or
- * taken away is a change like any other.
+ * the next list, which does not hold it. Once a change has been made, no list asked for
+ * before it is shown, so a read that is under way starts over. A star given or taken
+ * away is a change like any other.
  *
  * A change whose answer was lost is looked up first, by `useLeadChanges`, and then
- * shown as any other if it was made. If it was not, or that cannot be told, the list on
- * show is not read on from, since the change may still be made. A mark found so that is
- * not as asked, or not the one undone, is shown as the lead's, with a sentence that
- * says it.
+ * shown as any other if it was made. If it was not, or that cannot be told, the change
+ * may still be made, so Show more then reads the whole list again, and not the next
+ * page alone. When the lead turns out to have another mark than the one asked for, or
+ * than the one undone, that mark is shown, with a sentence that says it.
  *
  * A change that was not made is said beside its lead while the list on show holds it,
  * and otherwise in the panel's alert line, by the job's name: another list can load
@@ -108,11 +110,12 @@ function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query
  * a lead is said the same way, by `useWritings`: its lead may have left, or it been
  * closed.
  *
- * The status and alert lines stay on the page, so a screen reader hears each change of
- * their words. Retry stays too while the read it asked for runs, held with
- * aria-disabled, since disabled would drop keyboard focus to the page. When a list
- * loads, Retry leaves the page, and so does each lead the list does not hold: if one of
- * them held focus, focus goes to the heading.
+ * The status and alert lines stay on the page, for the reason `StatusLine` gives. Retry
+ * stays too, held, while the read it asked for runs. A held control has
+ * `aria-disabled`, since `disabled` would drop keyboard focus. That stops no press, so
+ * its handler must do nothing too. When a list loads, Retry leaves the page, and so
+ * does each lead the list does not hold: if one of them held focus, focus goes to the
+ * heading.
  */
 export function LeadsPanel({
   changes = 0,
@@ -155,17 +158,17 @@ export function LeadsPanel({
   const refs: PageRefs = { heading, countLine, moreButton }
   // The marks made since the list was read, by the posting shown.
   const [marks, setMarks] = useState(NO_MARKS)
-  // Whether each lead starred or unstarred since the list was read now has one.
+  // Whether a lead has a star now, for each that was given one or lost it since the
+  // list was read.
   const [stars, setStars] = useState(NO_STARS)
   const [status, setStatus] = useState('')
   // What the last search found, or how many are shown since the last press of
   // Show more, until another list takes its place or the person asks for anything
   // else: kept longer, it would be read out again as the answer to that.
   const [loaded, setLoaded] = useState('')
-  // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
-  // The last list that loaded, and the one before the change that runs, for it
-  // to tell whether one loaded meanwhile.
+  // The list that loaded last, and the one there was when the running change began.
+  // While they are the same, no list has loaded meanwhile.
   const latest = useRef<ListedLead[]>([])
   const beforeChange = useRef<ListedLead[]>([])
   const listShown = useCallback((list: Page<ListedLead>, asked: Reading, onMore: boolean): void => {
@@ -271,8 +274,8 @@ export function LeadsPanel({
     setProblem(loadedMeanwhile && wasMade(said, latest.current) ? null : said)
   }
 
-  // It may have been made though its answer was lost, or be made yet, and then
-  // the list is another, which its total need not tell.
+  // The change may have been made though its answer was lost, or may still be made. The
+  // service then has another list than the one shown, and its total need not tell.
   function notKnownMade(lead: ListedLead, wanted: Wanted, { notMade, gone }: NotMade): void {
     notChanged(lead, wanted, notMade, { gone })
     changed()
@@ -330,6 +333,7 @@ export function LeadsPanel({
       })
     } else if (undone !== null) {
       notChanged(lead, 'unmarked', undone.refused)
+      // The mark stands, so this list is as it was, and is not told of a change.
       if ('updates' in undone) {
         // This list does not show them: the marks below do, once read.
         onMarked()

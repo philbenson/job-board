@@ -48,9 +48,8 @@ const LOOK_BELOW =
  * answered, so that one that failed is asked again by pressing Ask.
  *
  * It reads the last question on mount, and again as `usePoll` does while one is being
- * answered. `onEnded` hears once of each that ended while it was on the page, however
- * it ended, with the failure or null, and `onRefused` of each the service would not
- * take.
+ * answered. `onEnded` hears of each that a poll, or the answer to asking it, finds
+ * ended, with the failure or null, and `onRefused` of each the service would not take.
  *
  * A question refused reads the last one again, since another tab can have asked one. So
  * does one whose reply was lost, before anything is said of it: asked twice, it is paid
@@ -60,9 +59,8 @@ const LOOK_BELOW =
  * to tell.
  *
  * Retry, for a last question that could not be read, hands focus to the heading as it
- * goes. The status and alert lines stay on the page, so a screen reader hears each
- * change of their words. The box and its button are held while a question is out or
- * being answered, so focus on either stays where it is.
+ * goes. The status and alert lines stay on the page, for the reason `StatusLine` gives.
+ * The box and its button are held while a question is out or being answered.
  */
 export function QuestionPanel({
   box,
@@ -83,7 +81,9 @@ export function QuestionPanel({
 }) {
   const { getToken } = useAuth()
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
-  // The first read, or why it failed, until a read answers or a question takes its place.
+  // How the first read stands, or the one that Retry asks for: out; over, once a read
+  // has answered or a question was asked in its place; or why it failed, which puts
+  // Retry on the page.
   const [first, setFirst] = useState<'out' | 'over' | NoAnswer>('out')
   // Whether the read that Retry asked for is out.
   const [retrying, setRetrying] = useState(false)
@@ -94,8 +94,9 @@ export function QuestionPanel({
   const [lostTouch, setLostTouch] = useState('')
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
-  // Whether a question whose reply was lost may have been asked, until a read
-  // shows the last: a press of Ask that comes to nothing says no more of it.
+  // Whether a question whose reply was lost may have been asked all the same. Only a
+  // read that shows the last question clears it. A later press of Ask that comes to
+  // nothing does not.
   const mayBeAsked = useRef(false)
   const [text, setText] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -103,7 +104,7 @@ export function QuestionPanel({
   const aboutId = useId()
   // The newest question asked here, by when it was asked, and the job it was about.
   const asked = useRef<{ at: string; about: Lead | null } | null>(null)
-  // Aborted when the panel goes.
+  // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
   // A read outside the poll; a newer one, or a question, aborts it.
   const readOnce = useRef<AbortController | null>(null)
@@ -132,7 +133,8 @@ export function QuestionPanel({
         onForget(asked.current.about)
       }
     }
-    // It may say that a question is still being answered.
+    // A press of Ask may have been refused because this question was still being
+    // answered, and the line then says so.
     setProblem('')
     onEnded(ended?.failure ?? null)
   }
@@ -221,6 +223,8 @@ export function QuestionPanel({
         readAgain()
         onRefused()
       } else {
+        // A failure here puts Retry on the page, which NOT_KNOWN tells the person to
+        // press.
         setFirst(questions === null || mayBeAsked.current ? now : 'over')
       }
       setProblem(whyNot(now, mayBeAsked.current ? NOT_KNOWN : NOT_ASKED))
@@ -241,7 +245,7 @@ export function QuestionPanel({
     }
     asked.current = { at: taken.asked_at, about }
     if (!taken.running) {
-      // Ended before its reply was given up on, so no poll watches it end.
+      // It had ended by the time the answer came, so no poll watches it end.
       sayEnded(now.questions)
     }
   }
@@ -261,8 +265,9 @@ export function QuestionPanel({
   if (alertLine === '' && first !== 'out' && first !== 'over') {
     alertLine = whyNot(first, NOT_LOADED)
   } else if (alertLine === '' && last?.answer === null && !running && !asking) {
-    // Not while the next is being sent, or it would be heard as that one's failure.
-    // The backend names why; without that, the fault is its own.
+    // Not while the next question is being sent, or this would be heard as the failure
+    // of that one. The backend says why a question failed. Where it does not, the fault
+    // is the backend's own.
     alertLine = failureSentence(last.failure ?? 'unexpected', provider)
   }
 

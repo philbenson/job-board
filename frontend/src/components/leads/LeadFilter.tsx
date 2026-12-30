@@ -25,7 +25,7 @@ const SORT_CHOICES: readonly Choice<LeadSort>[] = [
  * while it is being filled in. Neither Find nor Clear is held while leads are read,
  * since each takes the place of the search before it. `shown` is what the list on show
  * was asked with, to start from: the form leaves the page while there are no leads, and
- * the order chosen holds for those that come after.
+ * comes back with the order that the person chose.
  */
 export function LeadFilter({
   shown,

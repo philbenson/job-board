@@ -11,14 +11,14 @@ export function useAdriftTexts(
 ): {
   /** What is shown above the leads, by the posting of its job. */
   texts: Typing['adrift']
-  /** A sentence for each that came there since the last `forget`. */
+  /**
+   * A sentence for each that came there since the last `forget`, for the status line:
+   * whoever only hears the page would not know of it.
+   */
   said: string[]
   /** For when the person asks for anything: what came there before is said no more. */
   forget: () => void
 } {
-  // The jobs whose text is shown above the leads, and those of them that came there
-  // since the person last asked for anything, which the status line names: whoever
-  // hears the page would not know of it.
   const [knownAdrift, setKnownAdrift] = useState<number[]>([])
   const [newlyAdrift, setNewlyAdrift] = useState<number[]>([])
 

@@ -8,8 +8,8 @@ import { isWebAddress } from './webAddress.ts'
  *
  * Nothing ties the name here to the fetcher's list of sources
  * (fetcher/internal/sources/sources.go) or to the source whose jobs are other
- * employers' (backend/src/job_board/postings/duplicates.py); CLAUDE.md names every
- * place a new source is written.
+ * employers' (backend/src/job_board/postings/duplicates.py); "Adding a source of
+ * postings" in docs/changing-the-code.md names every place a new source is written.
  *
  * `inline` puts it in the middle of a sentence.
  */

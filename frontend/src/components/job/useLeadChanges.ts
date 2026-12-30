@@ -10,9 +10,9 @@ import { type Looked, useMarking } from './useMarking.ts'
 /**
  * The change was not made, as far as is known, with what to say of it: `notMade` beside
  * the lead, whose button can be pressed again, and `gone` once the list no longer holds
- * the lead. It may still be made after this, so a list on show can no longer be read on
- * from. With `newer` it was refused, for a mark of that kind made since, which could
- * not be read.
+ * the lead, when there is nothing to press. It may still be made after this, so the
+ * next read of a list on show has to start from its first page. With `newer` it was
+ * refused, for a mark of that kind made since, which could not be read.
  */
 export type NotMade = { notMade: string; gone: string; newer?: MarkKind }
 
@@ -34,7 +34,7 @@ const ANOTHER_MARK: Record<MarkKind, string> = {
   passed: 'This job has another mark now: you passed on it.',
 }
 
-// Where a job is if the mark on it stands, and is not if it does not.
+// Where to look for a job: the list holds it as long as the mark on it stands.
 const LOOK_AMONG: Record<MarkKind, string> = {
   applied: ' Look among the jobs you applied to.',
   passed: ' Look among the jobs you passed on.',
@@ -45,9 +45,11 @@ const LOOK_AMONG: Record<MarkKind, string> = {
  * star, one at a time, for every panel that offers them. Each resolves to what the
  * service answered or, when its answer was lost, to what that answer would have been,
  * by how the lead then stands; to `marked` when the job holds another mark than the one
- * asked for, or than the one undone; to `notMade` when it was not made or that cannot
- * be told; and to null when there is nothing to say. `update` changes an application's
- * updates, whose answer the panel looks up itself.
+ * asked for, or than the one undone, which is read when the service refuses the change
+ * for that; to `notMade` when it was not made or that cannot be told; and to null when
+ * there is nothing to say. `update` changes an application's updates. When its answer
+ * was lost it resolves to "unknown", and nothing looks up whether it was made: the
+ * panel has to say that.
  */
 export function useLeadChanges() {
   const { getToken, held, ask, askOrLook } = useMarking()

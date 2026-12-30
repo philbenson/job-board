@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 
-// What is known and no more: a date of the last change, which may be one that no
-// reader would notice. Only Greenhouse gives it, so of the rest nothing is said.
+// The board gives the date of the last change and not what changed, which may be too
+// little for a reader to notice, so this says no more. Only Greenhouse gives that date,
+// so nothing is said of a posting from elsewhere.
 const CHANGED_SINCE =
   'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 
-// The list's name, and what its order goes by after the starred leads.
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
     name: 'best first',
