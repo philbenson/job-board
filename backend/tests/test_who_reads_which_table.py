@@ -54,7 +54,7 @@ OWNERS: Owners = {
 # The parts that read tables they do not own, each with the reason. In most, one statement joins
 # them: a list that asked each owner would ask the database once more for each lead.
 READERS: Readers = {
-    "deletion": (["PastedLink"], "the boards a person linked are kept as the person goes"),
+    "deletion": (["PastedLink", "Person"], "the person goes, and the boards they linked are kept"),
     "duplicates": (
         ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
         "it says which postings a score, a mark, a star or a writing covers, and for whom",
@@ -64,9 +64,13 @@ READERS: Readers = {
     "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
+    "listed_writings": (["Posting"], "a list of jobs says of each whether something is written"),
     "marks": (["Posting"], "a marked job is shown as it stands today"),
     "on_request": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
-    "scoring": (["ModelKey", "ProfileRow"], "who is scored is read with their key and profile"),
+    "scoring": (
+        ["ModelKey", "Person", "ProfileRow"],
+        "who is scored is read with their key and profile, and whether they are still there",
+    ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
 }
 
@@ -75,20 +79,17 @@ READERS: Readers = {
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
     "briefs.asking": ["LeadWriting"],
-    "deletion.command": ["Person"],
-    "deletion.removal": ["Person"],
     "functions.scoring": ["ModelKey"],
     "late_writes": ["Person"],
     "leads": ["ProfileRow"],
     "links.saving": ["Person"],
-    "listed_writings": ["LeadWriting", "Posting"],
+    "listed_writings": ["LeadWriting"],
     "marks.saving": ["Person"],
     "model_errors": ["ModelKey"],
     "on_request.readiness": ["ModelKey", "ResumeRow"],
     "on_request.taking": ["Posting"],
     "questions.tools": ["Posting", "PostingForm"],
-    "scoring.batch": ["Person"],
-    "scoring.people": ["Person", "Posting"],
+    "scoring.people": ["Posting"],
     "scoring.selection": ["DroppedPosting", "Posting"],
     "standing": ["Posting"],
     "stars": ["Posting"],
