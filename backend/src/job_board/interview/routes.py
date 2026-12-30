@@ -83,7 +83,7 @@ class AnswerToSend(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def from_a_page_that_names_its_step(cls, body: Any) -> Any:
+    def require_step(cls, body: Any) -> Any:
         """Tells a page loaded from an older service, which names no step, what to do.
 
         That page shows this sentence and keeps the answer in its box.

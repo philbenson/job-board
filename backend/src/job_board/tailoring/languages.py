@@ -12,7 +12,7 @@ from job_board.tailoring.word_lists import (
     SAID_ANYWHERE,
     TITLE_WORDS,
     WORDS_OF_OTHER_LANGUAGES,
-    is_a_form_of_a_verb,
+    is_verb_form,
     may_open_a_line,
 )
 from job_board.tailoring.wording import words_of
@@ -37,19 +37,19 @@ def is_in_english(resume: Sequence[str]) -> bool:
     small_words = sum(word in ENGLISH_WORDS for word in in_small_letters)
     if small_words > LEAST_SMALL_WORDS * len(in_small_letters):
         return True
-    known = sum(_may_be_in_any_english_resume(word.casefold()) for word in words)
-    others = [word for word in in_small_letters if not _may_be_in_any_english_resume(word)]
+    known = sum(_is_known_english(word.casefold()) for word in words)
+    others = [word for word in in_small_letters if not _is_known_english(word)]
     return known > LEAST_KNOWN_WORDS * (known + len(others)) and all(map(str.isascii, others))
 
 
 def english_over_others(words: list[str]) -> int:
     """How many words more are English. The "Sur" of "Banco del Sur" is a name, and no word."""
     return sum(
-        (word.casefold() in ENGLISH_WORDS or is_a_form_of_a_verb(word.casefold()))
+        (word.casefold() in ENGLISH_WORDS or is_verb_form(word.casefold()))
         - (word in WORDS_OF_OTHER_LANGUAGES)
         for word in words
     )
 
 
-def _may_be_in_any_english_resume(word: str) -> bool:
+def _is_known_english(word: str) -> bool:
     return word in SAID_ANYWHERE or word in TITLE_WORDS or may_open_a_line(word)

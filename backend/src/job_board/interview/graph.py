@@ -152,7 +152,7 @@ async def _look_for_the_key(context: Context) -> None:
             raise KeyGone
 
 
-def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
+def _asked_beside_calls(messages: list[AnyMessage]) -> bool:
     """True when the last step ran tool calls whose reply also asked something."""
     if not isinstance(messages[-1], ToolMessage):
         return False
@@ -174,7 +174,7 @@ def _said_at_the_limit(messages: Sequence[AnyMessage]) -> InterviewState:
     }
 
 
-def _said_after_too_many_calls(messages: Sequence[AnyMessage]) -> InterviewState:
+def _said_at_answer_limit(messages: Sequence[AnyMessage]) -> InterviewState:
     """What the interview waits on once the model has had all its calls for one answer.
 
     That is the last reply's own question where it asked one and every call beside
@@ -230,7 +230,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if calls >= INTERVIEW_MODEL_CALLS:
         return _said_at_the_limit(state["messages"])
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
-        return _said_after_too_many_calls(state["messages"])
+        return _said_at_answer_limit(state["messages"])
     await _look_for_the_key(context)
     # Who wrote the replies so far may be another provider, or this one for another key.
     saved_key = "" if context.key is None else context.key.mark
@@ -252,7 +252,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if ending == "declined":
         raise ModelDeclined
     if not reply.tool_calls and not reply.text.strip():
-        if not _asked_with_the_tool_calls(state["messages"]):
+        if not _asked_beside_calls(state["messages"]):
             raise EmptyReply
         kept: list[AnyMessage] = []
     else:

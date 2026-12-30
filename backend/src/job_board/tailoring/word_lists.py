@@ -316,10 +316,10 @@ def may_open_a_line(word: str) -> bool:
 
 def may_open_a_part(word: str) -> bool:
     """The same, for a word that opens a part of a line."""
-    return word in _OTHER_OPENINGS or is_a_form_of_a_verb(word)
+    return word in _OTHER_OPENINGS or is_verb_form(word)
 
 
-def is_a_form_of_a_verb(word: str) -> bool:
+def is_verb_form(word: str) -> bool:
     """Whether it is an English verb as "planned", "planning" and "led" are.
 
     So it tells English from the languages that borrow a verb as it stands, as "test" or "plan".

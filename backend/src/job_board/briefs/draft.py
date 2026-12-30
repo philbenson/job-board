@@ -102,7 +102,7 @@ class Draft(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _the_lines_that_keep_the_rules(cls, reply: object) -> object:
+    def _keep_usable_lines(cls, reply: object) -> object:
         if not isinstance(reply, dict):
             return reply
         kept: dict[str, list[object]] = {}

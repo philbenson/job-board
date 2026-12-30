@@ -28,7 +28,7 @@ from job_board.tailoring.word_lists import (
     JOINS_TWO,
     NEGATION,
     NO_EXPERIENCE,
-    is_a_form_of_a_verb,
+    is_verb_form,
 )
 from job_board.tailoring.wording import shares, stems_of, stretches, words_of
 
@@ -119,9 +119,7 @@ def _only_support(line: str) -> re.Match[str] | None:
     if opening is None:
         return None
     rest = line[opening.end() :]
-    if _GOES_ON.search(rest) or any(
-        is_a_form_of_a_verb(word.casefold()) for word in words_of(rest)
-    ):
+    if _GOES_ON.search(rest) or any(is_verb_form(word.casefold()) for word in words_of(rest)):
         return None
     return opening
 
@@ -168,6 +166,6 @@ def _next_claim(stretch: str, start: int) -> int:
     """Where the sentence goes on to another thing done: "helped the team and wrote its guide"."""
     for found in _AND.finditer(stretch, start):
         verb = found[1].casefold()
-        if is_a_form_of_a_verb(verb) and not verb.endswith("ing"):
+        if is_verb_form(verb) and not verb.endswith("ing"):
             return found.start()
     return len(stretch)
