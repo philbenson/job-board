@@ -8,7 +8,7 @@ the working directory.
 
 It ends with a traceback, and 1, when the connection breaks. If that was as it committed,
 the person may be deleted with no line to say so. Running it again settles it: that nobody
-has the number or id then means they are.
+has the number or id then means that they were deleted.
 
 Invariant: it never repeats what was typed, which may be an email address by mistake, and
 it names a person by their number alone.

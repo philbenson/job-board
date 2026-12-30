@@ -10,16 +10,18 @@ its foreign key (see ``job_board.web.writes_after_deletion``).
 
 Invariant: each deletion whose commit was answered leaves one line in the log, with the
 person's number and nothing else of them. If the connection breaks before the answer, the
-person may be deleted with no line. A database put back from a backup holds them again,
-and the line says whom to delete once more where the database it replaces no longer can.
+person may be deleted with no line. A database put back from a backup holds them again.
+Comparing it with the one it replaces shows whom to delete once more, and the line does
+where that one can no longer tell.
 
-Work of theirs under way can hold rows this must delete while it waits for one this
-already has: the interview saver's pruning deletes from its tables in the reverse of the
-order the cascade does. PostgreSQL then ends one of the two with a deadlock. When that is
-this one nothing is lost, and it starts over.
+Work of theirs under way can end in a deadlock with this: the interview saver's pruning
+deletes from its tables in the reverse of the order the cascade does, so each may hold a
+row that the other waits for. PostgreSQL then ends one of the two. When that is this one
+nothing is lost, and it starts over.
 
-One thing outlives the rows, in the service's memory alone: the times of the person's key
-checks in the last hour (see ``model_key/check_limits.py``).
+Beside that line and the boards' names, one thing outlives the rows, in the service's memory
+alone: the times of the person's key checks in the last hour (see
+``model_key/check_limits.py``).
 """
 
 import logging
@@ -48,9 +50,9 @@ async def delete_everything_of(session: AsyncSession, person_id: int) -> bool:
         try:
             removed = await _remove_person(session, person_id)
         except OperationalError as error:
-            # The one refusal of its kind that can happen here: a serialization failure
-            # needs a stricter isolation level than the engine's, and no lock here is
-            # waited for with a limit.
+            # A deadlock is the one refusal here that another try may mend: a serialization
+            # failure needs a stricter isolation level than the engine's, and no lock here
+            # is waited for with a limit.
             if not isinstance(error.orig, DeadlockDetected):
                 raise
             await session.rollback()
@@ -62,7 +64,7 @@ async def delete_everything_of(session: AsyncSession, person_id: int) -> bool:
 
 
 async def _remove_person(session: AsyncSession, person_id: int) -> bool:
-    """False when there is no such person."""
+    # Locked first, so that no link is added between the reading of its boards and the delete.
     there = await session.scalar(select(Person.id).where(Person.id == person_id).with_for_update())
     if there is not None:
         await _keep_the_boards(session, person_id)
@@ -74,17 +76,20 @@ async def _remove_person(session: AsyncSession, person_id: int) -> bool:
 async def _keep_the_boards(session: AsyncSession, person_id: int) -> None:
     """Write down each board the person's links name, so that the fetcher can still close it.
 
-    Each stands for their links to it as if the live ones were removed now, and keeps when
-    the last of them went: a reading since then is what shows that the settings name the
-    board too. A board that someone else's live link names is written as well, since two
-    people who delete at once each see the other's. That link keeps it open for as long as
-    it lives.
+    The fetcher closes a board once its last link went, unless a reading that started more
+    than a day later shows that the settings name the board too (``leftByLinks`` in
+    ``fetcher/internal/store/links.go``). The day is for a run already under way as it went.
+
+    So each board stands for their links to it as if the live ones were removed now, and
+    keeps when the last of them went. A board that someone else's live link names is written
+    as well, since two people who delete at once each see the other's. That link keeps it
+    open for as long as it lives.
 
     Only the day is kept, as the midnight in UTC that ends it. The moment itself would be the
     same for all of a person's boards and for nobody else's, and so would tell which boards
-    were one person's. The day's start would be too early: a reading under way as they leave
-    late in the evening can start more than a day after it, which is how the fetcher knows a
-    board of the settings.
+    were one person's. The day's start would be too early: a run under way as they leave late
+    in the evening can read the board more than a day after it, and the board would then stay
+    open for good.
     """
     last_went = func.max(func.coalesce(PastedLink.removed_at, func.now()))
     named = (
