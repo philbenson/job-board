@@ -87,8 +87,10 @@ def test_naming_any_one_source_is_enough_to_deploy_and_to_start_the_fetcher() ->
     assert "JOBICY_GEO" in names
 
     workflow = (WORKFLOWS / "deploy-aws.yml").read_text()
-    [counted] = re.findall(r"^ +ALL_LISTS: (.+)$", workflow, re.M)
-    assert sorted(re.findall(r"\$\{\{ vars\.(\w+) \}\}", counted)) == sorted(names)
+    [counted] = re.findall(r"^ +A_LIST_IS_SET: \$\{\{ (.+) \}\}$", workflow, re.M)
+    a_list_is_set = r"(?:secrets|vars)\.(\w+) != ''"
+    compared = [re.fullmatch(a_list_is_set, one) for one in counted.split(" || ")]
+    assert sorted(match[1] for match in compared if match) == sorted(names)
 
     settings = REPOSITORY / "fetcher" / "internal" / "settings" / "settings.go"
     check = r"if strings\.TrimSpace\(\s*(getenv.+?)\) =="  # over several lines, if it is wrapped

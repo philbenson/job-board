@@ -71,7 +71,8 @@ run "no_configuration_reads_or_writes_a_secret" {
   command = plan
 
   # A parameter, AWS's other store of secrets, and a password made by Terraform
-  # itself.
+  # itself. The lists of boards are GitHub secrets that open nothing: secrets.tf says
+  # why they may pass through.
   assert {
     condition = length([
       for f in setunion(fileset("${path.module}/..", "*/*.tf"), fileset("${path.module}/..", "*.tf")) :
@@ -409,7 +410,7 @@ run "only_the_fetcher_follows_the_time_zone_that_is_set" {
 }
 
 # A list that is left out on the way is no failure anywhere: the fetcher reads the
-# other sources and ends well. So each step from the repository's variable to the
+# other sources and ends well. So each step from the repository's settings to the
 # fetcher's own code is compared.
 run "every_list_reaches_the_fetcher" {
   command = plan
@@ -440,10 +441,55 @@ run "every_list_reaches_the_fetcher" {
 
   assert {
     condition = [
-      for name in keys(local.every_list) : name
-      if !strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n      TF_VAR_${lower(name)}: $${{ vars.${name} }}\n")
+      for name, list in local.every_list : name
+      if !contains([
+        for step in yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.steps :
+        try(step.env["TF_VAR_${lower(name)}"], "") if try(step.name, "") == "Plan"
+      ], "$${{ ${issensitive(list) ? "secrets" : "vars"}.${name} }}")
     ] == []
-    error_message = "The deploy workflow must pass each list on from the repository variable of the same name."
+    error_message = "The deploy workflow must hand each list to the plan, from the repository's secret or variable of the same name: a secret when the list's variable here is sensitive."
+  }
+}
+
+# Anybody can read the workflow's log, and with it which companies the owner follows
+# unless something hides them. Two things do: GitHub blanks out a secret where the whole
+# of it appears, and Terraform hides a sensitive value.
+run "the_names_of_companies_stay_out_of_the_workflow_log" {
+  command = plan
+
+  assert {
+    condition = { for name, list in local.every_list : name => issensitive(list) } == {
+      GREENHOUSE_BOARDS = true
+      LEVER_BOARDS      = true
+      ASHBY_BOARDS      = true
+      JOBICY_GEO        = false
+    }
+    error_message = "Each list of companies must be sensitive, and the list of places, which names none, need not be."
+  }
+
+  # The whole of them: with a mark on each list alone, a list that is no longer set would
+  # be shown as it was before.
+  assert {
+    condition     = issensitive(aws_lambda_function.fetcher.environment[0].variables)
+    error_message = "The plan must hide the fetcher's settings, since they hold the lists."
+  }
+
+  assert {
+    condition     = length(regexall("vars\\.\\w+_BOARDS", file("${path.module}/../../.github/workflows/deploy-aws.yml"))) == 0
+    error_message = "The deploy workflow must take no list of companies from a repository variable, which the log shows."
+  }
+
+  # Each step's settings are printed when it starts, and an action from outside GitHub can
+  # read those of its own step and of the job.
+  assert {
+    condition = [
+      for step in concat(
+        [{ name = "the whole job", env = yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.env }],
+        yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.steps,
+      ) : try(step.name, step.uses)
+      if length(regexall("_BOARDS|secrets", jsonencode(step))) > 0
+    ] == ["Plan"]
+    error_message = "Only the step that plans may be handed the lists of companies."
   }
 }
 
@@ -499,9 +545,10 @@ run "jobicy_alone_is_enough_for_the_fetcher_to_read" {
     error_message = "The fetcher must get the places Jobicy is asked for, and no empty list."
   }
 
-  # The workflow refuses a deployment that names no source before Terraform does.
+  # The workflow refuses a deployment that names no source before Terraform does. The step
+  # that looks is handed true or false, and no list.
   assert {
-    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n          ALL_LISTS: $${{ vars.GREENHOUSE_BOARDS }}$${{ vars.LEVER_BOARDS }}$${{ vars.ASHBY_BOARDS }}$${{ vars.JOBICY_GEO }}\n")
+    condition     = strcontains(file("${path.module}/../../.github/workflows/deploy-aws.yml"), "\n          A_LIST_IS_SET: $${{ secrets.GREENHOUSE_BOARDS != '' || secrets.LEVER_BOARDS != '' || secrets.ASHBY_BOARDS != '' || vars.JOBICY_GEO != '' }}\n")
     error_message = "The deploy workflow must count each of the four lists as a source."
   }
 }

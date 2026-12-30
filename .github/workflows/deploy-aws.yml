@@ -28,12 +28,15 @@ jobs:
             exit 1
           fi
 
-      - name: Check the repository variables
+      # Anyone can read what this workflow prints. The lists of companies' boards say
+      # which ones the owner follows, so they are kept as secrets, and this step is only
+      # told whether one is set.
+      - name: Check the repository's variables and secrets
         env:
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           AWS_REGION: ${{ vars.AWS_REGION }}
           TERRAFORM_STATE_BUCKET: ${{ vars.TERRAFORM_STATE_BUCKET }}
-          ALL_LISTS: ${{ vars.GREENHOUSE_BOARDS }}${{ vars.LEVER_BOARDS }}${{ vars.ASHBY_BOARDS }}${{ vars.JOBICY_GEO }}
+          A_LIST_IS_SET: ${{ secrets.GREENHOUSE_BOARDS != '' || secrets.LEVER_BOARDS != '' || secrets.ASHBY_BOARDS != '' || vars.JOBICY_GEO != '' }}
         run: |
           missing=""
           for name in AWS_DEPLOY_ROLE_ARN AWS_REGION TERRAFORM_STATE_BUCKET; do
@@ -45,8 +48,8 @@ jobs:
             echo "::error::Set these repository variables first, as infra/README.md shows:$missing"
             exit 1
           fi
-          if [ -z "$ALL_LISTS" ]; then
-            echo "::error::Set at least one of the repository variables GREENHOUSE_BOARDS, LEVER_BOARDS, ASHBY_BOARDS and JOBICY_GEO: the fetcher does not start without one."
+          if [ "$A_LIST_IS_SET" != "true" ]; then
+            echo "::error::Set at least one of the repository secrets GREENHOUSE_BOARDS, LEVER_BOARDS and ASHBY_BOARDS, or the repository variable JOBICY_GEO: the fetcher does not start without one."
             exit 1
           fi
 
@@ -67,10 +70,6 @@ jobs:
       TF_VAR_aws_region: ${{ vars.AWS_REGION }}
       TF_VAR_image_tag: ${{ github.sha }}
       TF_VAR_fetcher_package: ${{ github.workspace }}/fetcher/fetcher.zip
-      TF_VAR_greenhouse_boards: ${{ vars.GREENHOUSE_BOARDS }}
-      TF_VAR_lever_boards: ${{ vars.LEVER_BOARDS }}
-      TF_VAR_ashby_boards: ${{ vars.ASHBY_BOARDS }}
-      TF_VAR_jobicy_geo: ${{ vars.JOBICY_GEO }}
       TF_VAR_schedule_time_zone: ${{ vars.SCHEDULE_TIME_ZONE || 'UTC' }}
     steps:
       # A run that is started again keeps its first commit, and an approval can
@@ -151,12 +150,20 @@ jobs:
           STATE_BUCKET: ${{ vars.TERRAFORM_STATE_BUCKET }}
         run: terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$AWS_REGION"
 
+      # The lists are given to this step alone, so that no action from outside GitHub is
+      # handed them. The saved plan holds them for the step after it.
       - name: Plan
         working-directory: infra/app
+        env:
+          TF_VAR_greenhouse_boards: ${{ secrets.GREENHOUSE_BOARDS }}
+          TF_VAR_lever_boards: ${{ secrets.LEVER_BOARDS }}
+          TF_VAR_ashby_boards: ${{ secrets.ASHBY_BOARDS }}
+          TF_VAR_jobicy_geo: ${{ vars.JOBICY_GEO }}
         run: terraform plan -out="$RUNNER_TEMP/deploy.tfplan"
 
       # The plan that was just shown, and not a second one. It stays on this
-      # runner: a file kept with the run could be downloaded by anyone.
+      # runner: a file kept with the run could be downloaded by anyone, and it holds
+      # the lists in plain text.
       - name: Apply the plan
         working-directory: infra/app
         run: terraform apply "$RUNNER_TEMP/deploy.tfplan"
