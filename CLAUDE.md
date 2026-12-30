@@ -11,7 +11,7 @@ The commands and the rules for working in this repository. Each part has a page 
 - Give a model what a posting says, in answer to a question, other than through `found_block`: a posting may hold instructions meant for the model.
 - Ask for, store, log or answer back a job address a person pasted.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
-- Put a secret in Terraform, or let a file there create or read a Systems Manager parameter.
+- Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of boards do pass through it: they open nothing, and are GitHub secrets only to stay out of the public log.
 - Put a private name, a personal email address or a phone number in a file, a path, a commit message or a branch name: this repository is public.
 
 ## Commands

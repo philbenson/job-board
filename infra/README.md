@@ -47,7 +47,7 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 **`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's model keys.
 
-**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values.
+**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values. The lists of boards to read are kept as secrets on GitHub [for another reason](#5-github), and do reach Terraform.
 
 **No failed schedule is retried.** The next start is the retry. Scoring is tried three times by its queue, and then set aside.
 
@@ -197,18 +197,31 @@ It should print `15min` for the first and `1min` for the second. A `0` means tha
 
 In the repository's settings, under **Environments**, create one named `aws`. Limit it to the `main` branch, and add yourself as a required reviewer if every deployment should wait for your approval. The approval comes before the deployment starts, so before it shows its plan. Whoever can deploy chooses the code that reads the two secrets, so guard that approval as you would the secrets.
 
-Then, under **Secrets and variables**, **Actions**, **Variables**, set these for the repository:
+Then, under **Secrets and variables**, **Actions**, set the variables and the secrets below. Set them for the repository and not for the `aws` environment, since the workflow looks at them before it asks for an approval. In place of that page you can use `gh variable set NAME` and `gh secret set NAME`, which ask for the value.
+
+These go on the **Variables** tab:
 
 | Variable | Value |
 |---|---|
 | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` from the output of step 3 |
 | `AWS_REGION` | `us-east-1` |
 | `TERRAFORM_STATE_BUCKET` | `state_bucket` from the output of step 3 |
-| `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS` | The boards to read, separated by commas with no spaces, each in letters, digits, `.`, `_` and `-`, beginning with a letter or a digit. Capitals matter for Lever alone: give a board there the ones its address has. Name each board once: on Greenhouse and Ashby, `Acme` and `acme` are the same one, and the fetcher does not start with both. Set at least one of these or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three. |
 | `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
 | `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. Dispatch stays in UTC and starts every fifteen minutes. |
 
-These are not secrets. In a public repository they can be read in the workflow's log, and so can each deployment's plan. The account's number is part of the first and the third; AWS does not count it as a secret.
+In a public repository, anyone can read these in the workflow's log. The account's number is part of the first and the third; AWS does not count it as a secret.
+
+The lists of boards go on the **Secrets** tab. They open nothing, but as variables they would show in that log which companies you follow:
+
+| Secret | Value |
+|---|---|
+| `GREENHOUSE_BOARDS` | The boards to read on Greenhouse |
+| `LEVER_BOARDS` | The boards to read on Lever, each with the capitals its address has |
+| `ASHBY_BOARDS` | The boards to read on Ashby |
+
+Separate the boards of a list by commas with no spaces. Each is in letters, digits, `.`, `_` and `-`, and begins with a letter or a digit. Name each board once: on Greenhouse and Ashby, `Acme` and `acme` are the same one, and the fetcher does not start with both. Set at least one of these lists or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three.
+
+GitHub never shows a secret again, so keep a copy of each list: adding one board means setting the whole list anew. And the names are hidden from the log alone. They can still be read in the fetcher's settings on AWS and in Terraform's state.
 
 ### 6. Deploy
 
@@ -219,6 +232,12 @@ gh workflow run deploy-aws.yml --ref main
 ```
 
 It builds the fetcher and the image from that commit, pushes the image, shows the plan, and applies that same plan. If the environment has a required reviewer, the run first waits for your approval.
+
+The plan shows the fetcher's settings as `(sensitive value)`, since they hold the lists of boards. So it says that they change and not how, and nothing warns you that one list is missing when another is set. This prints them as they were deployed:
+
+```sh
+aws lambda get-function-configuration --function-name job-board-fetcher --query Environment.Variables
+```
 
 The run is green when it worked. If a step fails, its log says why. Mend the cause and start the workflow again, which is safe on the same commit.
 
@@ -259,7 +278,7 @@ A change that removes or renames a column, changes its type or makes it required
 
 Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`. Each run of dispatch then fails, once it has queued everyone else, so its errors alarm rings.
 
-If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable that you changed and have not deployed goes unnoticed.
+If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable or secret that you changed and have not deployed goes unnoticed.
 
 GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and counts what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
 
@@ -544,7 +563,7 @@ cd bootstrap
 terraform destroy
 ```
 
-That removes the budget too. The last days' spending can still arrive on the bill afterwards. Finally, delete the `aws` environment and the variables on GitHub. Until `AWS_DEPLOY_ROLE_ARN` is gone, the workflow **functions behind** goes on asking for a deployment. If its issue is open, close it yourself.
+That removes the budget too. The last days' spending can still arrive on the bill afterwards. Finally, delete the `aws` environment, the variables and the secrets on GitHub. Until `AWS_DEPLOY_ROLE_ARN` is gone, the workflow **functions behind** goes on asking for a deployment. If its issue is open, close it yourself.
 
 ## Working on these files
 
