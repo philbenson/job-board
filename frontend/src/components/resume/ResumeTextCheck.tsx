@@ -9,9 +9,9 @@ import {
   type TextSave,
 } from '../../api/resumeText.ts'
 import { MAX_RESUME_PAGES, MAX_RESUME_TEXT_LENGTH } from '../../api/serviceLimits.ts'
-import { resumeAsStored } from '../forms/storedText.ts'
-import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { whyNothingHappens } from '../forms/whyNothingHappens.ts'
+import { resumeAsStored } from '../controls/storedText.ts'
+import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
+import { whyNothingHappens } from '../controls/whyNothingHappens.ts'
 import { lengthOf } from '../wording/profileText.ts'
 import { timeText } from '../wording/timeText.ts'
 

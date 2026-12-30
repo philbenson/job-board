@@ -1,8 +1,8 @@
 import { useAuth } from '@clerk/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { failed, type GetToken, type NoAnswer, type Outcome, type Refused } from '../../api/request.ts'
+import { showKeepingFocus } from '../controls/showKeepingFocus.ts'
 import { grouped } from '../wording/profileText.ts'
-import { showKeepingFocus } from './showKeepingFocus.ts'
 import { whenVisible } from './whenVisible.ts'
 
 /** Some of a list, from its start, and how many it holds in all. */

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { latestFirst, type Update, type UpdateChange } from '../../api/applicationUpdates.ts'
-import type { OnUnsent } from '../forms/useUnsent.ts'
+import { focusHere } from '../controls/focusHere.ts'
+import type { OnUnsent } from '../controls/useUnsent.ts'
 import { updateCount } from '../job/updateText.ts'
-import { focusHere } from '../panel/focusHere.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 import { type Doing, UpdateItem } from './UpdateItem.tsx'
 

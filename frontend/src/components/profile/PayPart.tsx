@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { StoredSection } from '../../api/profile.ts'
-import { WholeNumberField } from '../forms/ProfileFields.tsx'
+import { MAX_PAY_USD } from '../../api/profileLimits.ts'
+import { WholeNumberField } from '../controls/ProfileFields.tsx'
 import { grouped, wholeNumberFrom } from '../wording/profileText.ts'
-import { MAX_PAY_USD } from './profileLimits.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type Pay = StoredSection<'/profile/pay'>

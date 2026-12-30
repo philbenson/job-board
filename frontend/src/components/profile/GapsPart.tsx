@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { MAX_GAP_LENGTH, MAX_GAPS } from './profileLimits.ts'
+import { MAX_GAP_LENGTH, MAX_GAPS } from '../../api/profileLimits.ts'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type Gaps = StoredSection<'/profile/gaps'>

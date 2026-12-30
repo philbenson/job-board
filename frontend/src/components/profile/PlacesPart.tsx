@@ -1,20 +1,20 @@
 import { useId, useState } from 'react'
 import { holdsShown, STATE_NAMES, type StateCode, type StoredSection } from '../../api/profile.ts'
-import { ChoiceSet } from '../forms/ChoiceSet.tsx'
-import { PairsEditor } from '../forms/PairsEditor.tsx'
-import { DAY_CHOICES, STATE_CHOICES } from '../forms/profileChoices.ts'
-import { YesNoField } from '../forms/ProfileFields.tsx'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { lengthOf, repeatKey } from '../wording/profileText.ts'
 import {
   DAYS_ON_SITE,
   MAX_CITY_LENGTH,
   MAX_COMPANY_LENGTH,
   MAX_OFFICES,
   MAX_RELOCATE_FOR,
-} from './profileLimits.ts'
+} from '../../api/profileLimits.ts'
+import { ChoiceSet } from '../controls/ChoiceSet.tsx'
+import { PairsEditor } from '../controls/PairsEditor.tsx'
+import { DAY_CHOICES, STATE_CHOICES } from '../controls/profileChoices.ts'
+import { YesNoField } from '../controls/ProfileFields.tsx'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { lengthOf, repeatKey } from '../wording/profileText.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type Places = StoredSection<'/profile/places'>

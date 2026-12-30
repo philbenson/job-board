@@ -1,6 +1,6 @@
 import type { SavedModelKeyBody } from '../../api/modelKey.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
-import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { timeText } from '../wording/timeText.ts'
 
 /**

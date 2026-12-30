@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import type { SectionRoute } from '../../api/profile.ts'
-import { StatusLine } from '../forms/StatusLine.tsx'
-import { UnaddedContext, useUnaddedRefusal } from '../forms/unaddedText.ts'
+import { StatusLine } from '../controls/StatusLine.tsx'
+import { UnaddedContext, useUnaddedRefusal } from '../controls/unaddedText.ts'
 import type { ProfilePart as Part } from './useProfilePart.ts'
 
 type ProfilePartProps = {

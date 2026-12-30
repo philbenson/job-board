@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
-import { PairsEditor } from '../forms/PairsEditor.tsx'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { composed, lengthOf, repeatKey } from '../wording/profileText.ts'
 import {
   MAX_APPLIED,
   MAX_COMPANY_LENGTH,
   MAX_TITLE_LENGTH,
   MAX_WATCHED,
-} from './profileLimits.ts'
+} from '../../api/profileLimits.ts'
+import { PairsEditor } from '../controls/PairsEditor.tsx'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { composed, lengthOf, repeatKey } from '../wording/profileText.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type Companies = StoredSection<'/profile/companies'>

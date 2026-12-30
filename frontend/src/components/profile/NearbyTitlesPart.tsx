@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
-import { YesNoField } from '../forms/ProfileFields.tsx'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { MAX_NEARBY_TITLES, MAX_TITLE_LENGTH } from './profileLimits.ts'
+import { MAX_NEARBY_TITLES, MAX_TITLE_LENGTH } from '../../api/profileLimits.ts'
+import { YesNoField } from '../controls/ProfileFields.tsx'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { LOWER_LEVEL } from '../wording/lowerLevel.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type TitleRange = StoredSection<'/profile/title-range'>
-
-export const LOWER_LEVEL = 'A lower level than my target titles is fine'
 
 /** Titles close to the target titles, and whether one level down is fine. */
 export function NearbyTitlesPart({

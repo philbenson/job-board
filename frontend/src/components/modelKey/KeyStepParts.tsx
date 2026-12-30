@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ModelProvider, ModelProvidersBody } from '../../api/modelProviders.ts'
-import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { dayText } from '../wording/dayText.ts'
 import { costText, longestDayText } from './costText.ts'
 

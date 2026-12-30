@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ModelProvider } from '../../api/modelProviders.ts'
-import { focusHere } from '../panel/focusHere.ts'
-import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { focusHere } from '../controls/focusHere.ts'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 
 /**
  * Stands where the signed-in page was once the person's data is deleted, with

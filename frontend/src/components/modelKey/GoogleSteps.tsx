@@ -1,4 +1,4 @@
-import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 import {
   CopyTheKey,
   EXAMPLE_LIMIT_USD,

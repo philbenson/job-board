@@ -6,10 +6,10 @@ import {
   type UpdateToWrite,
 } from '../../api/applicationUpdates.ts'
 import { MAX_NOTE_LENGTH } from '../../api/serviceLimits.ts'
-import { ignoreHeldEnter } from '../forms/ignoreHeldEnter.ts'
-import type { Choice } from '../forms/profileChoices.ts'
-import { ChoiceField } from '../forms/ProfileFields.tsx'
-import { type OnUnsent, useUnsent } from '../forms/useUnsent.ts'
+import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
+import type { Choice } from '../controls/profileChoices.ts'
+import { ChoiceField } from '../controls/ProfileFields.tsx'
+import { type OnUnsent, useUnsent } from '../controls/useUnsent.ts'
 import { todayHere } from '../wording/dayText.ts'
 
 /** What a change came to: made, refused or failed with a sentence, or nothing to say. */

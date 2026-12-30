@@ -7,9 +7,9 @@ import {
   WORKPLACE_NAMES,
 } from '../../api/leads.ts'
 import { MAX_SEARCH_LENGTH } from '../../api/serviceLimits.ts'
-import { ChoiceSet } from '../forms/ChoiceSet.tsx'
-import type { Choice } from '../forms/profileChoices.ts'
-import { ChoiceField, YesNoField } from '../forms/ProfileFields.tsx'
+import { ChoiceSet } from '../controls/ChoiceSet.tsx'
+import type { Choice } from '../controls/profileChoices.ts'
+import { ChoiceField, YesNoField } from '../controls/ProfileFields.tsx'
 import { WITHIN_CHOICES } from './leadSearchText.ts'
 
 const WORKPLACE_CHOICES = Object.entries(WORKPLACE_NAMES) as [Workplace, string][]

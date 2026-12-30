@@ -21,10 +21,10 @@ import {
   type Refused,
   whyNot,
 } from '../../api/request.ts'
-import { ignoreHeldEnter } from '../forms/ignoreHeldEnter.ts'
+import { focusHere } from '../controls/focusHere.ts'
+import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { inAMinute } from '../panel/askInView.ts'
-import { focusHere } from '../panel/focusHere.ts'
-import { OutsideLink } from '../panel/OutsideLink.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'

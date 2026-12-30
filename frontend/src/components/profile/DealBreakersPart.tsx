@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { COMPANY_SIZE_NAMES, holdsShown, type CompanySize, type StoredSection } from '../../api/profile.ts'
-import { ChoiceSet } from '../forms/ChoiceSet.tsx'
-import { SIZE_CHOICES } from '../forms/profileChoices.ts'
-import { YesNoField } from '../forms/ProfileFields.tsx'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { MAX_INDUSTRIES, MAX_INDUSTRY_LENGTH } from './profileLimits.ts'
+import { MAX_INDUSTRIES, MAX_INDUSTRY_LENGTH } from '../../api/profileLimits.ts'
+import { ChoiceSet } from '../controls/ChoiceSet.tsx'
+import { SIZE_CHOICES } from '../controls/profileChoices.ts'
+import { YesNoField } from '../controls/ProfileFields.tsx'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type DealBreakers = StoredSection<'/profile/deal-breakers'>

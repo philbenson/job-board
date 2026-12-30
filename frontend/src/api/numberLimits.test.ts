@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import * as service from '../../api/serviceLimits.ts'
 import * as profile from './profileLimits.ts'
+import * as service from './serviceLimits.ts'
 
 // Read as the test runs, never imported: the container image type-checks this
 // folder without the backend's beside it.
-const path = `${import.meta.dirname}/../../../../backend/openapi.json`
+const path = `${import.meta.dirname}/../../../backend/openapi.json`
 const description: unknown = JSON.parse(readFileSync(path, 'utf8'))
 
 // How the description names each: `maximum` of a number, and the service's own two of

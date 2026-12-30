@@ -10,8 +10,8 @@ import {
   stubProfileService,
 } from '../../test/profileAnswers.ts'
 import type { Reply } from '../../test/requests.ts'
+import type { Named } from '../controls/refusalSentence.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
-import type { Named } from './profileRefusals.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.
@@ -758,7 +758,7 @@ describe('the profile parts, past the first visit', () => {
   })
 
   // One row per list: its cap and longest length, typed here so that a list which
-  // takes another one's goes red. numberLimits.test.ts holds the constants to the service.
+  // takes another one's goes red. src/api/numberLimits.test.ts holds the constants to the service.
   type ListCase = {
     list: string
     heading: string

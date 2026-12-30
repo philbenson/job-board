@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { holdsShown } from '../../api/profile.ts'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { MAX_TARGET_TITLES, MAX_TITLE_LENGTH } from './profileLimits.ts'
+import { MAX_TARGET_TITLES, MAX_TITLE_LENGTH } from '../../api/profileLimits.ts'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 /** The job titles the person is looking for, which scoring reads. */

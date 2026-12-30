@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
-import { TextListEditor } from '../forms/TextListEditor.tsx'
-import { MAX_RULE_LENGTH, MAX_RULES } from './profileLimits.ts'
+import { MAX_RULE_LENGTH, MAX_RULES } from '../../api/profileLimits.ts'
+import { TextListEditor } from '../controls/TextListEditor.tsx'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 /** Rules of the person's own, in their words, for each posting. */

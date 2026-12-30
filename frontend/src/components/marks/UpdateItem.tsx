@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import type { Update, UpdateChange } from '../../api/applicationUpdates.ts'
-import type { OnUnsent } from '../forms/useUnsent.ts'
+import { Confirm } from '../controls/Confirm.tsx'
+import { focusHere } from '../controls/focusHere.ts'
+import type { OnUnsent } from '../controls/useUnsent.ts'
 import { updateText } from '../job/updateText.ts'
-import { Confirm } from '../panel/Confirm.tsx'
-import { focusHere } from '../panel/focusHere.ts'
 import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 
 /** What the person is doing with an update: the list holds it, through `onDoing`. */

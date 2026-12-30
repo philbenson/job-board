@@ -3,12 +3,12 @@ import { flushSync } from 'react-dom'
 import type { Lead } from '../../api/leads.ts'
 import { type Mark, type MarkKind, type MarkToMake } from '../../api/marks.ts'
 import { MAX_REASON_LENGTH } from '../../api/serviceLimits.ts'
-import { ignoreHeldEnter } from '../forms/ignoreHeldEnter.ts'
-import { type OnUnsent, useUnsent } from '../forms/useUnsent.ts'
+import { focusHere } from '../controls/focusHere.ts'
+import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
+import { type OnUnsent, useUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
-import { focusHere } from '../panel/focusHere.ts'
 
 const MARKED: Record<MarkKind, string> = {
   applied: 'You applied to this job. It leaves this list when the list next loads.',

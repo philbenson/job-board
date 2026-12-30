@@ -1,5 +1,5 @@
 import type { Entry } from '../../api/interview.ts'
-import { SECTION_HEADINGS } from '../profile/sectionHeadings.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 
 const SPEAKERS: Record<Exclude<Entry['kind'], 'saved'>, string> = {
   interviewer: 'Interviewer',

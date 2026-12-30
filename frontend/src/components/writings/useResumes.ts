@@ -9,8 +9,8 @@ import {
   throwTailoredResumeAway,
   writeTailoredResume,
 } from '../../api/tailoredResumes.ts'
-import { resumeAsStored } from '../forms/storedText.ts'
-import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
+import { resumeAsStored } from '../controls/storedText.ts'
+import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
 import { type Kind, type Writings, useWritings } from './useWritings.ts'
 
 /**

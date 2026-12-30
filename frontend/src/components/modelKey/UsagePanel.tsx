@@ -8,7 +8,7 @@ import {
   type UsageBody,
   type UsageLine,
 } from '../../api/usage.ts'
-import { OutsideLink } from '../panel/OutsideLink.tsx'
+import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'

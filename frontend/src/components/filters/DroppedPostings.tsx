@@ -8,7 +8,7 @@ import {
 import { failed, type NoAnswer, whyNot } from '../../api/request.ts'
 import { MAX_DROPPED } from '../../api/serviceLimits.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
-import { LOWER_LEVEL } from '../profile/NearbyTitlesPart.tsx'
+import { LOWER_LEVEL } from '../wording/lowerLevel.ts'
 import { FilteredList } from './FilteredList.tsx'
 
 // What in the person's list or profile lets such a posting back. Keyed by the

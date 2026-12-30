@@ -9,11 +9,11 @@ import {
   type Resume,
 } from '../../api/resume.ts'
 import { MAX_RESUME_BYTES } from '../../api/serviceLimits.ts'
-import { Confirm } from '../panel/Confirm.tsx'
-import { focusHere } from '../panel/focusHere.ts'
+import { Confirm } from '../controls/Confirm.tsx'
+import { focusHere } from '../controls/focusHere.ts'
+import { showKeepingFocus } from '../controls/showKeepingFocus.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
-import { showKeepingFocus } from '../panel/showKeepingFocus.ts'
 import { timeText } from '../wording/timeText.ts'
 import { ResumeTextCheck } from './ResumeTextCheck.tsx'
 

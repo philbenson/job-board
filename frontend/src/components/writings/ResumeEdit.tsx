@@ -2,9 +2,9 @@ import { type RefObject, useId, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { MAX_RESUME_TEXT_LENGTH } from '../../api/serviceLimits.ts'
 import type { WrittenResume } from '../../api/tailoredResumes.ts'
-import { resumeAsStored } from '../forms/storedText.ts'
-import { WritingBox } from '../forms/WritingBox.tsx'
-import { Confirm } from '../panel/Confirm.tsx'
+import { Confirm } from '../controls/Confirm.tsx'
+import { resumeAsStored } from '../controls/storedText.ts'
+import { WritingBox } from '../controls/WritingBox.tsx'
 import { type Typed, wouldBeLost } from './useResumes.ts'
 
 /**

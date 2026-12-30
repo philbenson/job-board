@@ -9,11 +9,11 @@ import {
   type StoredSection,
 } from '../../api/profile.ts'
 import { failed, whyNot } from '../../api/request.ts'
-import { isLost, lookedUp } from '../forms/unsureSave.ts'
-import { useAskBeforeLeaving } from '../forms/useAskBeforeLeaving.ts'
-import { type Said, useStatusLine } from '../forms/useStatusLine.ts'
-import { noticeAnd } from './noticeText.ts'
-import { refusalSentence, type Named } from './profileRefusals.ts'
+import { refusalSentence, type Named } from '../controls/refusalSentence.ts'
+import { isLost, lookedUp } from '../controls/unsureSave.ts'
+import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
+import { type Said, useStatusLine } from '../controls/useStatusLine.ts'
+import { noticeAnd } from '../wording/noticeText.ts'
 
 /**
  * The notice line's words when a section being edited was saved or deleted

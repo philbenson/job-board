@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Confirm } from '../panel/Confirm.tsx'
+import { Confirm } from '../controls/Confirm.tsx'
 import { copyText } from './copyText.ts'
 import type { Typed } from './useResumes.ts'
 

@@ -14,8 +14,8 @@ import {
   stubProfileService,
 } from '../../test/profileAnswers.ts'
 import type { Reply } from '../../test/requests.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test
 // reaches Clerk's servers.

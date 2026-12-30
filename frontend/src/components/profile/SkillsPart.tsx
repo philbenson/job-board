@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
-import { PairsEditor } from '../forms/PairsEditor.tsx'
+import { MAX_SKILL_LENGTH, MAX_SKILLS, MAX_YEARS } from '../../api/profileLimits.ts'
+import { PairsEditor } from '../controls/PairsEditor.tsx'
 import { lengthOf, repeatKey, wholeNumberFrom } from '../wording/profileText.ts'
-import { MAX_SKILL_LENGTH, MAX_SKILLS, MAX_YEARS } from './profileLimits.ts'
+import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
-import { SECTION_HEADINGS } from './sectionHeadings.ts'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type Skill = StoredSection<'/profile/skills'>['skills'][number]
