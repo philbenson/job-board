@@ -1,19 +1,16 @@
-"""``POST /leads/search``: the open postings scored for the signed-in person, a page at a time.
-
-Asked by ``POST`` because what is looked for goes in the body: ``lead_search``
-says why, and what can be asked for.
+"""A person's leads: the open postings scored for them, a page at a time.
 
 Invariant: a person sees only leads scored for them. Every row comes through
-a score whose ``person_id`` is the signed-in person's.
+a score whose ``person_id`` is theirs.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
 
 Invariant: the order is total, and the same for every row at one moment. The
-leads the person starred come first in every order (``job_board.stars``), and
-the order goes on among them as among the rest.
+leads the person starred come first in every order (``job_board.leads.stars``),
+and the order goes on among them as among the rest.
 Unless another is asked for, highest rank first, by the person's own weights
-(see ``lead_rank``), then the best score, then the order scoring itself uses for
+(see ``rank.py``), then the best score, then the order scoring itself uses for
 the newest postings: newest published, undated ones after every dated one, then
 newest first seen, then the highest id. One clock is read per request, so every
 lead is as old as that moment makes it. The next page is read at a later moment,
@@ -25,11 +22,10 @@ is cut last.
 Which offices are near, and which companies the person would move for, are
 worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
-two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
+two reads is ranked as elsewhere that once. ``rank.py`` says what judging by
 a list of cities misses. What a place or a company looked for names is worked
 out the same way. Reading them is plain code over every lead of theirs, so it
-runs in a thread, and the service answers others meanwhile. A person's searches
-wait for each other, by ``search_turns``.
+runs in a thread, and the service answers others meanwhile.
 """
 
 import asyncio
@@ -37,27 +33,23 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
 from job_board.job_search.places import FoundPlaces, found_for
-from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
-from job_board.lead_search import LeadSearch, companies_named, conditions, order
-from job_board.lead_weights import weights_of
-from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
+from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
+from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
+from job_board.leads.weights import weights_of
+from job_board.models import Posting, PostingForm, ProfileRow, Score
 from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
 from job_board.profiles.profile import Profile, stored_profile
 from job_board.profiles.sections import Places
-from job_board.search_turns import SearchTurns
 from job_board.table_codes import Workplace
 from job_board.tailoring.listed import has_resume
-from job_board.web.request_state import get_session
-from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 log = logging.getLogger(__name__)
 
@@ -143,9 +135,6 @@ class Leads(BaseModel):
 
     leads: list[ListedLead]
     total: int
-
-
-router = APIRouter()
 
 
 def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
@@ -367,19 +356,3 @@ async def leads_found(
     return Leads(
         leads=[ListedLead.model_validate(row, from_attributes=True) for row in found], total=total
     )
-
-
-@router.post("/leads/search", responses=SIGN_IN_REQUIRED)
-async def search_leads(
-    search: LeadSearch,
-    request: Request,
-    person: Annotated[Person, Depends(current_person)],
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> Leads:
-    """The signed-in person's leads that the search asks for: open postings rated for them."""
-    # Gives back the connection that signing in used, so that a search waiting for
-    # its turn keeps none.
-    await session.commit()
-    turns: SearchTurns = request.app.state.search_turns
-    async with turns.of(person.id):
-        return await leads_found(session, person.id, search)

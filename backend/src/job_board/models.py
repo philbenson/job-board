@@ -572,7 +572,7 @@ class LeadStar(Base):
 class LeadWeightsRow(Base):
     """How much each part of a lead's rank counts for one person, once they have changed it.
 
-    A person with no row has the defaults, which ``job_board.lead_weights``
+    A person with no row has the defaults, which ``job_board.leads.weights``
     holds, so a change to those reaches everyone who never chose their own.
     """
 

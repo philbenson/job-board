@@ -16,7 +16,7 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.leads import lead_now
+from job_board.leads.listing import lead_now
 from job_board.model_runs.asking import A_DAY, Kind, end, left_today, turn_to_ask
 from job_board.model_runs.one_run import Taken
 from job_board.models import LeadQuestion

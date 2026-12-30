@@ -15,8 +15,8 @@ import pytest
 from search_examples import CITIES, COMPANIES
 from sqlalchemy import Connection, select, text
 
-from job_board.lead_rank import PlacesRead, lead_rank, places_read
-from job_board.lead_weights import DEFAULT_WEIGHTS, LeadWeights
+from job_board.leads.rank import PlacesRead, lead_rank, places_read
+from job_board.leads.weights import DEFAULT_WEIGHTS, LeadWeights
 from job_board.models import Posting, Score
 from job_board.profiles.sections import Office, Pay, Places
 

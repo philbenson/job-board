@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import aliased
 
 from job_board.database import make_sessionmaker
-from job_board.lead_rank import lead_rank
-from job_board.lead_search import LeadSearch
-from job_board.lead_weights import DEFAULT_WEIGHTS
-from job_board.leads import leads_statement
+from job_board.leads.listing import leads_statement
+from job_board.leads.rank import lead_rank
+from job_board.leads.search_request import LeadSearch
+from job_board.leads.weights import DEFAULT_WEIGHTS
 from job_board.models import Posting
 from job_board.postings.duplicates import (
     SLACK,

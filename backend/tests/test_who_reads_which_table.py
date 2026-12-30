@@ -30,7 +30,7 @@ OWNERS: Owners = {
     "CheckpointBlob": "interview",
     "CheckpointMigration": "interview",
     "CheckpointWrite": "interview",
-    "LeadWeightsRow": "lead_weights",
+    "LeadWeightsRow": "leads",
     "FetchRun": "links",
     "PastedLink": "links",
     "ApplicationUpdate": "marks",
@@ -45,7 +45,7 @@ OWNERS: Owners = {
     "LeadQuestion": "questions",
     "ResumeRow": "resumes",
     "Score": "scoring",
-    "LeadStar": "stars",
+    "LeadStar": "leads",
     "DroppedPosting": "title_filters",
     "FilterWordsRow": "title_filters",
     "ModelUsage": "usage",
@@ -56,8 +56,6 @@ OWNERS: Owners = {
 READERS: Readers = {
     "deletion": (["PastedLink", "Person"], "the person goes, and the boards they linked are kept"),
     "evaluation": (["InterviewRow", "Person"], "it makes up a person, in a database of its own"),
-    "lead_rank": (["Posting", "Score"], "a rank is made of the posting and its score"),
-    "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
     "marks": (
@@ -83,7 +81,7 @@ READERS: Readers = {
 # and no other file of its part. A use leaves the list when the owner is asked instead, or when
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "leads": ["ProfileRow"],
+    "leads.listing": ["ProfileRow"],
     "questions.tools": ["PostingForm"],
     "standing": ["Posting"],
 }

@@ -8,11 +8,11 @@ from typing import Any
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
 
-from job_board import leads as leads_module
-from job_board.lead_rank import lead_rank, places_read
-from job_board.lead_search import LeadSearch, Sort
-from job_board.lead_weights import DEFAULT_WEIGHTS
-from job_board.leads import leads_statement
+from job_board.leads import listing
+from job_board.leads.listing import leads_statement
+from job_board.leads.rank import lead_rank, places_read
+from job_board.leads.search_request import LeadSearch, Sort
+from job_board.leads.weights import DEFAULT_WEIGHTS
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 
@@ -265,14 +265,14 @@ async def test_others_are_answered_while_a_persons_leads_are_read(
     reading, answered = threading.Event(), threading.Event()
     in_time: list[bool] = []
 
-    read = getattr(leads_module, reads)
+    read = getattr(listing, reads)
 
     def slow(*values: Any) -> Any:
         reading.set()
         in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
         return read(*values)
 
-    monkeypatch.setattr(leads_module, reads, slow)
+    monkeypatch.setattr(listing, reads, slow)
     reader = planted.person(answered_places("New York"))
     async with client_for(planted.database_url) as client:
         leads = asyncio.create_task(
@@ -300,7 +300,7 @@ async def test_one_persons_many_searches_wait_for_each_other_and_hold_up_nobody_
         let_go.wait(timeout=10)
         return places_read(*values)
 
-    monkeypatch.setattr(leads_module, "places_read", held)
+    monkeypatch.setattr(listing, "places_read", held)
     reader = planted.person(answered_places("New York"))
     other = planted.person()
     async with client_for(planted.database_url) as client:
@@ -378,7 +378,7 @@ async def test_a_persons_weights_order_their_own_leads_and_nobody_elses(planted:
 async def test_lists_the_leads_of_someone_whose_profile_cannot_be_read(
     planted: Planted, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.WARNING, logger="job_board.leads")
+    caplog.set_level(logging.WARNING, logger="job_board.leads.listing")
     reader = planted.person({"pay": {"floor_usd": 98_765, "ask_usd": "plenty"}})
     posting = planted.posting()
     planted.score(reader, posting)
@@ -386,7 +386,9 @@ async def test_lists_the_leads_of_someone_whose_profile_cannot_be_read(
     body = await leads_for(planted, reader)
 
     assert [lead["posting_id"] for lead in body["leads"]] == [posting]
-    said = [record.getMessage() for record in caplog.records if record.name == "job_board.leads"]
+    said = [
+        record.getMessage() for record in caplog.records if record.name == "job_board.leads.listing"
+    ]
     assert said == [f"person {reader.id}: profile unreadable, leads ranked without it"]
     assert "98765" not in caplog.text and "plenty" not in caplog.text
 

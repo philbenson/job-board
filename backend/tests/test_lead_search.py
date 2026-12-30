@@ -10,7 +10,7 @@ from planted_leads import LATER, START, Planted, Reader, client_for
 from sqlalchemy import ColumnElement, literal, text
 from sqlalchemy.exc import DBAPIError
 
-from job_board.lead_search import conditions
+from job_board.leads.search_request import conditions
 
 
 @pytest.fixture
@@ -159,7 +159,7 @@ async def test_a_search_that_fails_says_nothing_of_what_was_looked_for(
     def failing(*values: Any) -> list[ColumnElement[bool]]:
         return [*conditions(*values), literal(1) / literal(0) == 1]
 
-    monkeypatch.setattr("job_board.leads.conditions", failing)
+    monkeypatch.setattr("job_board.leads.listing.conditions", failing)
     reader = planted.person()
     lead(planted, reader, company="Zanzibar", location="Denver, CO")
 

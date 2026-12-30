@@ -45,7 +45,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.sql.elements import CollectionAggregate
 
 from job_board.job_search.places import near_an_office, would_move_for
-from job_board.lead_weights import LeadWeights
+from job_board.leads.weights import LeadWeights
 from job_board.models import Posting, Score
 from job_board.profiles.sections import DAYS_ON_SITE, Pay, Places
 from job_board.scoring.model import MIN_SCORE

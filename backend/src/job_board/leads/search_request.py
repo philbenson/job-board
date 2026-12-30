@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.job_search.place_names import folded
 from job_board.job_search.places import FoundPlaces
-from job_board.lead_rank import TOP_PAY, WORKPLACE
+from job_board.leads.rank import TOP_PAY, WORKPLACE
 from job_board.models import LARGEST_BIGINT, Posting, Score
 from job_board.table_codes import Workplace
 from job_board.text.length_limits import text_up_to

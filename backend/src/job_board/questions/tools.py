@@ -30,9 +30,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.lead_rank import TOP_PAY
-from job_board.lead_search import LeadFilters, LeadSearch
-from job_board.leads import Lead, ListedLead, is_starred, lead_now, leads_found
+from job_board.leads.listing import Lead, ListedLead, is_starred, lead_now, leads_found
+from job_board.leads.rank import TOP_PAY
+from job_board.leads.search_request import LeadFilters, LeadSearch
 from job_board.marks.reading import Mark, marks_of
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 from job_board.models import LARGEST_BIGINT, PostingForm
