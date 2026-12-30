@@ -144,6 +144,28 @@ async def all_answered(server: uvicorn.Server, asked: int) -> bool:
 
 
 @pytest.fixture(autouse=True)
+async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The loop's clock never passes the next wait that is due.
+
+    While a busy computer holds this process up, a reader's shorter wait and the service's
+    limit both come to their end, and the loop then ends them in one go: the service would
+    drop a reader who has had no turn to read. Here the first wait ends first, and what
+    follows it is done before the clock goes on to the next.
+    """
+    loop = asyncio.get_running_loop()
+    seen = now = loop.time()
+
+    def time_of_the_loop() -> float:
+        nonlocal seen, now
+        passed, seen = time.monotonic() - seen, time.monotonic()
+        due: list[float] = [wait.when() for wait in loop._scheduled if not wait.cancelled()]  # type: ignore[attr-defined]
+        now = max(now, min([now + passed, *due]))
+        return now
+
+    monkeypatch.setattr(loop, "time", time_of_the_loop)
+
+
+@pytest.fixture(autouse=True)
 def short_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(unread_answers, "LONGEST_STILL_SECONDS", LIMIT)
 
