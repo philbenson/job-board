@@ -82,7 +82,8 @@ jobs:
         run: uv run mypy
 
       - name: Test
-        run: uv run pytest
+        # 0 lifts the settings' limit of three processes: one for each processor here.
+        run: uv run pytest --maxprocesses 0
 
   functions-image:
     runs-on: ubuntu-24.04-arm  # the functions run on arm64, so they are built there
