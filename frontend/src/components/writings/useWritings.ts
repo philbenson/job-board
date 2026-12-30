@@ -6,6 +6,7 @@ import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, isFinal, whyNot } from '../../api/request.ts'
 import type { Read, ThrownAway, WritingStanding } from '../../api/writings.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
+import type { Left } from '../panel/LeftToday.tsx'
 import { LOST_TOUCH, usePoll } from '../panel/usePoll.ts'
 import { failureSentence } from '../wording/interviewFailures.ts'
 
@@ -72,9 +73,6 @@ export type Held<Of> = {
   /** Whether the service refused to read it, so that opening it again shows none either. */
   refused: boolean
 }
-
-/** How many more the person may ask for, over all their jobs. */
-export type Left = Pick<WritingStanding, 'left' | 'a_day' | 'next_at'>
 
 /** A change to send, and what tells that it was made and says that it was not. */
 export type Change<Of> = {

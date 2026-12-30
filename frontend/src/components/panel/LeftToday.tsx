@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { WritingStanding } from '../../api/writings.ts'
 import { timeText } from '../wording/timeText.ts'
-import type { Left } from '../writings/useWritings.ts'
 import { whenVisible } from './whenVisible.ts'
+
+/** How many more the person may ask for, over all their jobs. */
+export type Left = Pick<WritingStanding, 'left' | 'a_day' | 'next_at'>
 
 /**
  * How many more a person may ask for today, or from when they can ask for the
