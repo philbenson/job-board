@@ -12,13 +12,13 @@ const files: Files = import.meta.glob<string>(
 
 // The shared folders, in their order.
 const SHARED = ['wording', 'forms', 'panel', 'job']
-// The panels' folders, each with those of other panels that it imports.
+// The panels' folders, each with those of other panels that it imports, and why.
 const PANELS: Record<string, string[]> = {
-  filters: ['profile'],
-  interview: ['profile'],
-  leads: ['writings'],
+  filters: ['profile'], // the words that rule a title out are refused as a section's are
+  interview: ['profile'], // the conversation names each section it fills
+  leads: ['writings'], // a brief and a tailored resume open under each lead
   links: [],
-  marks: ['writings'],
+  marks: ['writings'], // the same two open under each job applied to
   modelKey: [],
   profile: [],
   questions: [],
