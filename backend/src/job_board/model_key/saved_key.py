@@ -20,9 +20,8 @@ from job_board.providers.provider import Provider
 @dataclass(frozen=True)
 class SavedKey:
     provider: Provider = field(repr=False)
-    # Sealed, so it says nothing without the service key; kept out of the repr regardless.
     sealed: bytes = field(repr=False)
-    saved_at: datetime  # when its provider accepted it, as the row says
+    saved_at: datetime  # when its provider accepted it
 
     @property
     def mark(self) -> str:
@@ -48,7 +47,7 @@ async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
 
 
 async def sealed_keys_of(session: AsyncSession, people: list[int]) -> Sequence[bytes]:
-    """The keys that these people saved, of a provider known here, still sealed, refused or not."""
+    """Those of a provider known here, refused or not."""
     sealed_keys = await session.scalars(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == any_(literal(people, ARRAY(BigInteger))),
@@ -68,7 +67,7 @@ async def still_saved(session: AsyncSession, person_id: int, key: SavedKey) -> b
 
 
 def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool], ...]:
-    """The person's row while it holds this key with no failure, for whatever asks or marks it."""
+    """The person's row while it holds this key with no failure."""
     return (
         ModelKey.person_id == person_id,
         ModelKey.provider == key.provider.code,

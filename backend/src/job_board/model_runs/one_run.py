@@ -6,7 +6,7 @@ loaded. Writing how it ended comes after, outside that time.
 Invariant: before each request what was asked for and the key are looked for again
 (``check_still_asked``). A run whose own row was ended for it, or went with its
 person's data, sends nothing more, writes nothing, and has not failed. One whose key
-was removed, replaced or refused sends nothing more on it, and has failed.
+was removed, replaced or refused has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
 failure, or that shutdown cut it off. Only a process that dies, or a database that does
@@ -15,8 +15,7 @@ it made has been paid for, so a database that fails as it is kept is tried again
 (``KEPT_AGAIN_AFTER``).
 
 Invariant: no log line or stored failure quotes what was asked, what the model was sent
-or a reply. A failure is logged by its code, or by its type's name when it is
-unexpected, since an error's text may quote the request.
+or a reply. An error's text may quote the request, so it is never logged.
 """
 
 import asyncio
@@ -51,8 +50,8 @@ KEPT_AGAIN_AFTER = (2, 5)
 # with a slower one, the shutdown ends the run and what it made is lost.
 KEPT_WITHIN_SECONDS = 40
 
-# Opens the chat model for one run on the person's key. Only the tests give one: None
-# in its place asks for the real model of the provider the key is of.
+# Only the tests give one: None in its place asks for the real model of the provider the
+# key is of.
 type ChatModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatModel]]
 
 
@@ -70,8 +69,6 @@ class RunServices:
 
 @dataclass(frozen=True)
 class Taken:
-    """One thing asked for and written down, for its run to make."""
-
     id: int
     person_id: int
     key: SavedKey
@@ -86,9 +83,7 @@ def model_for(
     taken: Taken,
     real: Callable[[Provider, str], AbstractAsyncContextManager[BaseChatModel]],
 ) -> AbstractAsyncContextManager[BaseChatModel]:
-    """Opens the model on the person's own key, and closes it when what it is for is made.
-
-    The key is unsealed here and kept nowhere but in the model. ``real`` is the kind's
+    """The key is unsealed here and kept nowhere but in the model. ``real`` is the kind's
     own, on ``Provider.opened``.
     """
     provider = taken.key.provider
@@ -99,7 +94,6 @@ def model_for(
 
 
 async def check_still_asked(services: RunServices, kind: Kind, taken: Taken) -> None:
-    """Raises why the next request is not to be sent, where there is a reason."""
     if not await is_unfinished(services.sessionmaker, kind, taken.id):
         raise NoLongerAsked
     async with services.sessionmaker() as session:
@@ -161,13 +155,11 @@ async def _run[Made](
 
 
 async def _cut_off(services: RunServices, kind: Kind, taken: Taken) -> None:
-    """Writes that shutdown ended the run, unless something else had."""
     if await end(services.sessionmaker, kind, taken.id, failure="interrupted"):
         logger.warning("person %d: %s's run was cut off by shutdown", taken.person_id, kind.named)
 
 
 def _not_written(kind: Kind, taken: Taken, error: Exception) -> None:
-    """Says that the row was left unfinished, which reads as interrupted in time."""
     logger.warning(
         "person %d: could not write how %s ended: %s",
         taken.person_id,
@@ -185,7 +177,7 @@ async def carry_out[Made](
     make: Callable[[float], Awaitable[Made]],
     keep: Callable[[Made], Awaitable[object]],
 ) -> None:
-    """Makes what was asked for and writes how it ended. It raises only when cancelled.
+    """Raises only when cancelled.
 
     ``make`` is told when it must be over by, on the loop's clock, and has
     ``seconds`` until then. ``keep`` ends the row with what it made, only while the row is

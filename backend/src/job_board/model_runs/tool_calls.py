@@ -1,7 +1,6 @@
 """What every set of a model's tools needs: input schemas a model is sent, and refusals.
 
-Invariant: a refusal quotes nothing of the input it refuses but the names of its
-fields: each problem is said by its place in the input and its kind.
+Invariant: a refusal quotes nothing of the input it refuses but the names of its fields.
 """
 
 from typing import Any
@@ -15,11 +14,10 @@ NO_SUCH_TOOL = "No tool has that name; the tools are the ones listed."
 
 
 def input_schema(body: type[BaseModel]) -> dict[str, Any]:
-    """The model's schema with each ``$ref`` replaced by the definition it names, and no ``$defs``.
+    """The schema with each ``$ref`` replaced by the definition it names, and without what
+    ``job_board.text.length_limits`` adds for this service alone.
 
-    It is without the names of this service's own that ``job_board.text.length_limits`` adds,
-    which mean nothing to a provider. For models that never refer to themselves, so the
-    replacing ends.
+    A body that refers to itself would never end here.
     """
     schema = body.model_json_schema()
     definitions: dict[str, Any] = schema.get("$defs", {})
@@ -44,7 +42,7 @@ def input_schema(body: type[BaseModel]) -> dict[str, Any]:
 
 
 def call_id(call: ToolCall) -> str:
-    # The model's client names every call; LangChain's type allows a call without one.
+    # The model's client gives every call an id, though LangChain's type allows none.
     return call["id"] or ""
 
 
@@ -53,7 +51,7 @@ def refused(call: ToolCall, why: str) -> ToolMessage:
 
 
 def unread_calls(reply: AIMessage, why: str) -> list[ToolMessage]:
-    """A refusal, saying why, of each of the reply's calls whose input was not whole.
+    """A refusal of each of the reply's calls whose input was not whole.
 
     ``job_board.providers.history`` shows such a call as one with an empty input. It is
     never run as one, since a tool may take an empty input and do what nobody asked for.
@@ -66,7 +64,6 @@ def unread_calls(reply: AIMessage, why: str) -> list[ToolMessage]:
 
 
 def problems(refusal: ValidationError) -> str:
-    """Each problem by its place in the input and its kind, quoting no value of the input."""
     named = (
         f"{'.'.join(str(step) for step in problem['loc']) or 'the input'}: {problem['type']}"
         for problem in refusal.errors(include_url=False, include_input=False, include_context=False)

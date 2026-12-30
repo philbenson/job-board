@@ -8,9 +8,7 @@ or read as another provider's, fails to open rather than opening as theirs.
 A sealed key is one version byte, then a four-byte key id, then the nonce, then
 the ciphertext with its tag: AES-256-GCM, with a fresh random nonce for every
 seal. The key id names the service key that made the seal without revealing it,
-so a seal made under an earlier service key is told apart from a damaged one,
-and the person can be asked to enter their key again. The key id is bound into
-the associated data too.
+so a seal made under an earlier service key is told apart from a damaged one.
 """
 
 import hashlib
@@ -20,26 +18,23 @@ import os
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-VERSION = 1  # the first byte of every sealed key, so the format can change without guessing
-KEY_ID_BYTES = 4  # enough to tell service keys apart; it is not a secret
+VERSION = 1
+KEY_ID_BYTES = 4  # it is not a secret
 KEY_ID_LABEL = b"model-key-id"
 NONCE_BYTES = 12  # the nonce length AES-GCM is designed for
-TAG_BYTES = 16  # AES-GCM's full-length tag, which the library appends to the ciphertext
+TAG_BYTES = 16  # the library appends the tag to the ciphertext
 ASSOCIATED_DATA_PREFIX = b"model-key:v1:"
 
 
 class SealBroken(Exception):
-    """A sealed key that will not open for this person, provider and service key.
-
-    Raised for every cause alike, and carries none of the sealed bytes or the key.
-    """
+    """Raised for every cause alike, and carries none of the sealed bytes or the key."""
 
     def __init__(self) -> None:
         super().__init__("the sealed model key could not be opened")
 
 
 class SealedUnderAnotherKey(SealBroken):
-    """A sealed key whose key id names a service key other than this one."""
+    """The service key was changed since: the person can be asked to enter their key again."""
 
 
 def key_id(service_key: bytes) -> bytes:
@@ -51,7 +46,6 @@ def _associated_data(key_id: bytes, person_id: int, provider: str) -> bytes:
 
 
 def seal(plaintext: str, person_id: int, provider: str, *, service_key: bytes) -> bytes:
-    """The key sealed for this person and provider under the service's key."""
     named = key_id(service_key)
     nonce = os.urandom(NONCE_BYTES)
     ciphertext = AESGCM(service_key).encrypt(
@@ -61,7 +55,7 @@ def seal(plaintext: str, person_id: int, provider: str, *, service_key: bytes) -
 
 
 def sealed_with(sealed: bytes, *, service_key: bytes) -> bool:
-    """Whether the seal names this service key, read without opening it."""
+    """Read without opening the seal."""
     return (
         len(sealed) >= 1 + KEY_ID_BYTES
         and sealed[0] == VERSION
@@ -70,9 +64,8 @@ def sealed_with(sealed: bytes, *, service_key: bytes) -> bool:
 
 
 def open_sealed(sealed: bytes, person_id: int, provider: str, *, service_key: bytes) -> str:
-    """The key a seal holds, or SealBroken; it never returns text it cannot vouch for.
-
-    A well-formed seal that names another service key raises SealedUnderAnotherKey.
+    """A well-formed seal that names another service key raises SealedUnderAnotherKey, and
+    any other that will not open SealBroken.
     """
     if len(sealed) < 1 + KEY_ID_BYTES + NONCE_BYTES + TAG_BYTES or sealed[0] != VERSION:
         raise SealBroken

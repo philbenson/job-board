@@ -31,7 +31,6 @@ class Refusals:
 
 @contextmanager
 def refused_as(said: Refusals) -> Iterator[None]:
-    """Answers whoever may not ask for one more with the kind's own sentence."""
     try:
         yield
     except NoWorkingKey:

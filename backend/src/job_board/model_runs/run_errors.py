@@ -7,50 +7,39 @@ from job_board.table_codes import RunFailure
 
 
 class ReplyCutOff(Exception):
-    """The model's reply stopped before it was whole; nothing of it is kept.
-
-    It reached the token limit, or it called tools with nothing that can be read.
-    """
+    """The reply reached the token limit, or called tools with nothing that can be read."""
 
     code: RunFailure = "cut-off"
 
 
 class ModelDeclined(Exception):
-    """The model stopped its reply by declining to go on; nothing of it is kept.
-
-    Not ``refused``, which is the provider refusing the request itself.
-    """
+    """The model declined to go on. The code ``refused`` is the provider's, of the request."""
 
     code: RunFailure = "declined"
 
 
 class EmptyReply(Exception):
-    """The model's reply came to nothing that can be used: no text and no tool
-    call, a set form that cannot be read, or one with nothing in it to show.
-    Nothing of it is kept.
+    """The reply held nothing that can be used: no text and no tool call, a set form that
+    cannot be read, or one with nothing in it to show.
 
-    Not raised by the interview for such a reply after tool calls whose reply
-    asked a question: it waits on that question instead.
+    The interview does not raise it for an empty reply after tool calls whose reply asked a
+    question: it waits on that question instead.
     """
 
     code: RunFailure = "empty-reply"
 
 
 class ReplyTimedOut(Exception):
-    """The model's reply was not whole within the time one is given; nothing of it is kept."""
-
     code: RunFailure = "timed-out"
 
 
 class KeyGone(Exception):
-    """The key the run holds is no longer the person's working key, so it asks no more on it."""
+    """The key the run holds is no longer the person's working key."""
 
     code: RunFailure = "key-gone"
 
 
 class LostClaim(Exception):
-    """This run no longer holds the interview, so it must stop.
-
-    Another run took the claim over when it went stale, or the interview was
-    deleted. It records no failure: the interview is the other run's, or gone.
+    """Another run took the interview's claim over when it went stale, or the interview was
+    deleted: this run must stop.
     """

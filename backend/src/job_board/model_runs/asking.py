@@ -1,15 +1,13 @@
 """Taking one thing a person asks a model for, and ending it: the statements every kind shares.
 
 Invariant: one of a kind at a time per person, however many arrive at once and in
-however many processes. One is taken in one transaction that holds the person's own
-row, so two of theirs run one after the other, and the second finds the first
-unfinished.
+however many processes. One is taken in a transaction that holds the person's own
+row, so the second of two finds the first unfinished.
 
-Invariant: an unfinished one is ended by its run, once. Whatever ends it first
-stays, and a run that finds it ended, or gone with its person, has nothing left to
-do. One older than any run can be is one whose run is over and could not say so, as
-when its process died: it reads as interrupted, blocks nothing, and is written so
-as the next is taken.
+Invariant: an unfinished one is ended once. A run that finds it ended, or gone with its
+person, has nothing left to do. One older than any run can be is one whose run is over
+and could not say so, as when its process died: it reads as interrupted, blocks nothing,
+and is written so as the next is taken.
 """
 
 from collections.abc import Sequence
@@ -29,7 +27,7 @@ A_DAY = timedelta(hours=24)
 
 
 class NoWorkingKey(Exception):
-    """The person has no key, or its provider refused it, so nothing was written."""
+    """The person has no key, or its provider refused it."""
 
 
 class NoSuchLead(Exception):
@@ -41,8 +39,6 @@ class StillRunning(Exception):
 
 
 class NoneLeft(Exception):
-    """The person has asked for as many of the kind as a day allows."""
-
     def __init__(self, next_at: datetime) -> None:
         super().__init__(next_at)
         self.next_at = next_at
@@ -50,32 +46,25 @@ class NoneLeft(Exception):
 
 @dataclass(frozen=True, eq=False)
 class Kind:
-    """One kind of thing a person asks for: where its rows are, and its limits."""
-
     table: AskedFor
     named: str  # one of them, as the log names it
     a_day: int  # in any 24 hours, failed ones too, since they may have been paid for
     stale_after: timedelta  # older than any run of one can be
 
     def of(self, person_id: int) -> ColumnElement[bool]:
-        """Whether a row is one of the kind, and this person's."""
         return self.table.person_id == person_id
 
     def died(self) -> ColumnElement[bool]:
-        """Whether a row was left unfinished by a run that is over, as one whose process died."""
         return run_has_died(self.table, self.stale_after)
 
 
 @dataclass(frozen=True)
 class Left:
-    """How many more of a kind a person may ask for."""
-
     count: int
     next_at: datetime | None  # when the next may be asked for, while none is left
 
 
 async def left_today(session: AsyncSession, kind: Kind, person_id: int) -> Left:
-    """How many more the person may ask for now, by the database's clock."""
     asked_at = kind.table.asked_at
     times: Sequence[datetime] = (
         await session.scalars(
@@ -94,9 +83,8 @@ async def turn_to_ask(
 ) -> SavedKey:
     """The key to ask on, once the person may ask for one more; raises why they may not.
 
-    Holds the person's row until the transaction ends, so the one asked for is
-    written in the same transaction. A refusal is raised before anything is
-    committed, so it leaves nothing written.
+    Holds the person's row until the transaction ends, so the caller writes the one asked
+    for in the same transaction. A refusal comes before anything is committed.
     """
     await take_turn(session, person_id)
     key = await working_key(session, person_id)
@@ -132,7 +120,7 @@ async def is_unfinished(
 
 
 async def ended_in(session: AsyncSession, kind: Kind, asked_id: int, **kept: Any) -> bool:
-    """Ends it with what is kept of it; False when there was nothing to end."""
+    """False when there was nothing to end."""
     ended = await session.scalar(
         update(kind.table)
         .where(kind.table.id == asked_id, kind.table.finished_at.is_(None))

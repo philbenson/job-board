@@ -1,26 +1,19 @@
 """How often one person may have a model key checked with its provider.
 
-Each check is a request to the provider from the service's own address, and its
-answer says whether a key is live, so checks are limited per person: one at a
-time, and at most ten in any rolling hour. A check lasts until its key is refused
-or written, so two saves of one person's never write at once in one process, and
-Remove can tell that a key may still be written. Only checks that go to a provider
-are counted; a key refused as malformed never gets here.
+A check is a request to the provider from the service's own address, and its answer
+says whether a key is live. A check lasts until its key is refused or written, so two
+saves of one person's never write at once in one process, and Remove can tell that a key
+may still be written.
 
-The counts are kept in this process's memory. A service run as several
-processes keeps one count in each, so it lets each person check that many
-times as many keys. Nothing here touches the database, so nothing is held
-there while a check runs.
+The counts are in this process's memory, so a service run as several processes lets each
+person check that many times as many keys.
 
-A person is known here by the id Clerk gives their account, not by their row's:
-one who deletes their data and comes back has a new row, and the hour would
-start again. So that id outlives a deletion here, with the times of the checks
-made in the hour before it. Both are in this memory alone, and go at the first
-check anyone asks for once the last of theirs is an hour old, or with the
-process.
+A person is known here by the id Clerk gives their account: one who deletes their data
+and comes back has a new row, and the hour would start again. So that id outlives a
+deletion here, with the times of the checks made in the hour before it. Both go at the
+first check anyone asks for once the last of theirs is an hour old, or with the process.
 
-The service runs on one event loop, and nothing here awaits, so a check and
-its admission happen with no other request in between: no lock is needed.
+Nothing here awaits, so no other request comes in between and no lock is needed.
 """
 
 import time
@@ -39,14 +32,11 @@ class CheckLimits:
     def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._running: set[str] = set()
-        # The times of each person's checks in the last hour, oldest first.
+        # Oldest first.
         self._recent: dict[str, deque[float]] = {}
 
     def admit(self, clerk_user_id: str) -> LimitReason | None:
-        """Start a check for this person, or say why not.
-
-        ``done`` must follow a start, once the key is refused or written.
-        """
+        """``done`` must follow a start, once the key is refused or written."""
         self._forget_before(self._clock() - WINDOW_SECONDS)
         if clerk_user_id in self._running:
             return "check-running"
@@ -69,9 +59,7 @@ class CheckLimits:
         self._running.discard(clerk_user_id)
 
     def __len__(self) -> int:
-        """How many people are remembered: those with a check in the hour
-        before the last one anyone asked for.
-        """
+        """How many people are remembered."""
         return len(self._recent)
 
     def _forget_before(self, cutoff: float) -> None:
