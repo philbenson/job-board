@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from job_board.scoring.shown_words import shown_words
+from job_board.postings.visible_text import shown_words
 
 
 def readings(monkeypatch: pytest.MonkeyPatch) -> list[threading.Thread]:
@@ -14,5 +14,5 @@ def readings(monkeypatch: pytest.MonkeyPatch) -> list[threading.Thread]:
         threads.append(threading.current_thread())
         return shown_words(html)
 
-    monkeypatch.setattr("job_board.scoring.posting_text.shown_words", read)
+    monkeypatch.setattr("job_board.postings.posting_text.shown_words", read)
     return threads

@@ -60,7 +60,6 @@ Invariants:
   kept for.
 """
 
-import asyncio
 import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -80,6 +79,8 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.person_row import person_is_gone
+from job_board.postings.reading import ChosenPosting, text_to_rate
+from job_board.postings.unrated_requests import forget_older, keep_unrated
 from job_board.profile_sections import Pay
 from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
@@ -92,14 +93,8 @@ from job_board.scoring.model import (
     reply_seconds,
 )
 from job_board.scoring.people import Candidate, candidate, eligible_people
-from job_board.scoring.posting_text import (
-    MAX_DESCRIPTION_CHARACTERS,
-    MAX_DESCRIPTION_TO_WRITE_FROM,
-    posting_text,
-)
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import ChosenPosting, select_batch
-from job_board.scoring.unrated_requests import forget_older, keep_unrated
+from job_board.scoring.selection import select_batch
 from job_board.usage.counting import counted
 
 # Postings rated per person per run. It bounds one run; daily_limit bounds a day of them.
@@ -371,43 +366,6 @@ async def _unlock(lock: AsyncConnection, person_id: int) -> None:
             await lock.invalidate()
     except Exception as error:  # a lost connection took the lock with it
         log.warning("person %d: could not let go of the lock: %s", person_id, type(error).__name__)
-
-
-def text_to_rate(posting: ChosenPosting) -> str:
-    """What a model is sent of one posting to rate it, or to answer a question about it."""
-    return _text(posting, MAX_DESCRIPTION_CHARACTERS)
-
-
-def text_to_write_from(posting: ChosenPosting) -> str:
-    """What a model is sent of the one posting that it writes about, with more of a long one.
-
-    A kept brief says that its posting has changed once this gives another text of it.
-    """
-    return _text(posting, MAX_DESCRIPTION_TO_WRITE_FROM)
-
-
-async def read_apart(text: Callable[[ChosenPosting], str], posting: ChosenPosting) -> str:
-    """One of the two texts above, made in a thread of its own.
-
-    For wherever a person waits for it. The HTML of a very long posting can take seconds to
-    read, and everyone else would wait for that too.
-    """
-    return await asyncio.to_thread(text, posting)
-
-
-def _text(posting: ChosenPosting, longest_description: int) -> str:
-    """The posting's text, from every column that says something of it."""
-    return posting_text(
-        title=posting.title,
-        company=posting.company,
-        company_is_the_board=posting.company_is_the_board,
-        location=posting.location,
-        workplace=posting.workplace,
-        pay_summary=posting.pay_summary,
-        source_level=posting.source_level,
-        content_html=posting.content_html,
-        longest_description=longest_description,
-    )
 
 
 async def _rate_batch(

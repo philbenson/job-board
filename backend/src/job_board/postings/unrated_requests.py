@@ -7,21 +7,26 @@ They are kept for two reasons. Each counts toward the person's daily limit, sinc
 the provider may have billed it. And where the fault may be the posting's own, that
 posting waits a day: asked about again at once, it would be the first of every
 batch, and two such postings would keep all the others from ever being rated.
+Whether a posting is left to rate therefore depends on this record, which is why it
+stands here and not with the code that rates.
 
-So a request that was refused before the model started on it, for the key or for a
-limit, has no row: ``batch._cost_nothing`` says which those are. Every other has one,
-even when its rating came after the batch had lost the right to record it, or could
-not be written. Two things leave one uncounted: a process killed while it waited for
-the answer, and a database that takes neither the rating nor the row. A rating that
-was written just as the connection was lost may be counted twice.
+So a request has no row when it was refused before the model started on it, for the
+key or for a limit. One refused for its posting has a row, which makes the posting
+wait. So has every other, even when its rating came after the batch had lost the right
+to record it, or could not be written. Two things leave one uncounted: a process killed
+while it waited for the answer, and a database that takes neither the rating nor the
+row. A rating that was written just as the connection was lost may be counted twice.
 """
+
+from datetime import timedelta
 
 from sqlalchemy import ColumnElement, delete, exists, func, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from job_board.models import UnratedRequest
-from job_board.scoring.daily_limit import WINDOW
+
+WINDOW = timedelta(hours=24)  # rolling, so a limit reached late in a day outlasts midnight
 
 
 async def keep_unrated(

@@ -27,7 +27,7 @@ from typing import Any
 
 from langchain_core.messages import ToolCall, ToolMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import ColumnElement, select, text
+from sqlalchemy import ColumnElement, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.lead_rank import TOP_PAY
@@ -35,13 +35,12 @@ from job_board.lead_search import LeadFilters, LeadSearch
 from job_board.leads import Lead, ListedLead, is_starred, lead_now, leads_found
 from job_board.marks.reading import Mark, marks_of
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
-from job_board.models import LARGEST_BIGINT, Posting, PostingForm
+from job_board.models import LARGEST_BIGINT, PostingForm
+from job_board.postings.reading import is_open, read_apart, text_to_rate, whole_postings
 from job_board.profiles import profile_of
 from job_board.questions.answer import NamedLead, named_lead
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
-from job_board.scoring.batch import read_apart, text_to_rate
-from job_board.scoring.selection import whole_postings
 from job_board.table_codes import MarkKind
 from job_board.text.unseen_characters import as_seen
 
@@ -209,12 +208,9 @@ async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) ->
     if lead is None:
         return None
     posting = (await whole_postings(session, [posting_id]))[posting_id]
-    still_open = await session.scalar(
-        select(Posting.closed_at.is_(None)).where(Posting.id == posting_id)
-    )
     whole = {
         **_said_of(lead),
-        "still_open": still_open,
+        "still_open": await is_open(session, posting_id),
         "matches": lead.matches,
         "gaps": lead.gaps,
         "posting": await read_apart(text_to_rate, posting),

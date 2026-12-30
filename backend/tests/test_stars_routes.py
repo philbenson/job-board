@@ -219,7 +219,7 @@ async def test_one_jobs_stars_given_at_once_on_two_boards_all_succeed(planted: P
     assert starred(planted, reader) == set()
 
 
-# The same known limit as of a mark, in job_board.duplicates.
+# The same known limit as of a mark, in job_board.postings.duplicates.
 @pytest.mark.parametrize("edited", ["the starred posting", "its copy"])
 async def test_a_copy_loses_the_star_once_one_board_alone_rewords_the_job(
     planted: Planted, edited: str

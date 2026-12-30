@@ -4,7 +4,7 @@ Invariant: a person stars only what was rated for them, as with a mark, and
 changes only their own stars. A posting that is not there, one never rated for
 them and another person's lead all answer the same 404.
 
-A star covers its posting's job on every board (``job_board.duplicates``), so
+A star covers its posting's job on every board (``job_board.postings.duplicates``), so
 taking it away removes every star they have on that job, whichever board's
 posting is named. Where the starred leads stand is said by ``order`` in
 ``job_board.lead_search``.
@@ -17,12 +17,12 @@ neither takes the person's turn first, as a mark does.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import rating_read, stars_of_job
-from job_board.models import LeadStar, Person, Posting
+from job_board.models import LeadStar, Person
+from job_board.postings.duplicates import is_rated_for, job_key_of, stars_of_job
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
 from job_board.web.request_state import get_session
@@ -42,10 +42,7 @@ async def star(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     """Star one of the person's leads, open or closed, which then stands above their others."""
-    rated = await session.scalar(
-        select(rating_read(Posting, person.id)).where(Posting.id == posting_id)
-    )
-    if rated is None:
+    if not await is_rated_for(session, person.id, posting_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
     await session.execute(
         insert(LeadStar)
@@ -65,12 +62,9 @@ async def unstar(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     """Take the person's star off a posting's job, on every board; the same answer with none."""
-    job_key = select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
+    of_the_job = stars_of_job(person.id, job_key_of(posting_id)).correlate(None)
     await session.execute(
-        delete(LeadStar).where(
-            LeadStar.person_id == person.id,
-            LeadStar.posting_id.in_(stars_of_job(person.id, job_key).correlate(None)),
-        )
+        delete(LeadStar).where(LeadStar.person_id == person.id, LeadStar.posting_id.in_(of_the_job))
     )
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

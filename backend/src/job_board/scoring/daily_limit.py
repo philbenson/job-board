@@ -9,15 +9,13 @@ Invariant: read under the person's scoring lock, so two batches never both
 spend what is left.
 """
 
-from datetime import timedelta
-
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import Score, UnratedRequest
+from job_board.postings.unrated_requests import WINDOW
 
 DAILY_LIMIT = 100  # four full batches, however many times a day scoring runs
-WINDOW = timedelta(hours=24)  # rolling, so a limit reached late in a day outlasts midnight
 
 
 async def ratings_left(session: AsyncSession, person_id: int) -> int:

@@ -40,7 +40,7 @@ class PreviewTurns:
 
     waiting_previews: int = 2
     # A judging takes half a second at 10,000 postings, and under a second for a
-    # full profile (``scoring.selection`` says what that is). The page gives up
+    # full profile (``search_and_checks`` says what that is). The page gives up
     # on its answer after 15 seconds.
     turn_wait_seconds: float = 5
     _one_at_a_time: asyncio.Semaphore = field(

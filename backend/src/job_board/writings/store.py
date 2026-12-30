@@ -2,7 +2,7 @@
 
 Invariant: a person has one document of a kind about a job, the last one finished, and
 it is read, replaced and thrown away on whichever board's posting of the job is named
-(``job_board.duplicates``). Finishing the next empties the one before it, in the same
+(``job_board.postings.duplicates``). Finishing the next empties the one before it, in the same
 transaction, and one that fails leaves it standing. Two jobs that an edit makes one may
 have two until the next is finished: the later one is read.
 
@@ -20,10 +20,10 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.duplicates import writings_of_job
 from job_board.model_runs.asking import A_DAY, Kind, ended_in
-from job_board.models import LeadWriting, Posting
+from job_board.models import LeadWriting
 from job_board.person_row import take_turn
+from job_board.postings.duplicates import job_key_of, writings_of_job
 from job_board.table_codes import RunFailure, WritingKind
 
 
@@ -39,8 +39,7 @@ class Writing(Kind):
 
     def about(self, person_id: int, posting_id: int) -> ColumnElement[bool]:
         """Whether a row is one of the kind, this person's, on the posting's job on any board."""
-        job_key = select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
-        on_the_job = writings_of_job(person_id, job_key).correlate(None)
+        on_the_job = writings_of_job(person_id, job_key_of(posting_id)).correlate(None)
         return and_(self.of(person_id), LeadWriting.id.in_(on_the_job))
 
 

@@ -25,7 +25,7 @@ place is too long to read; and two listed cities of one name are both near unles
 the person typed the state.
 
 A lead may show an open posting while its rating was read from another copy of
-the same job, closed or gone stale since (see ``job_board.duplicates``). Then
+the same job, closed or gone stale since (see ``job_board.postings.duplicates``). Then
 the newness, the location, the company and the workplace the job board gives
 come from the open posting shown, and the fit, the posted pay, the office days
 and the workplace used when the board gives none come from the rating, so from

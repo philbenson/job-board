@@ -9,10 +9,10 @@ from hidden_tags import ESCAPED_IN_JSON, as_a_model_might_read, hidden_tags
 from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.draft import Draft
 from job_board.briefs.prompt import INSTRUCTIONS, prompt_messages
+from job_board.postings.posting_text import MAX_DESCRIPTION_TO_WRITE_FROM, posting_text
 from job_board.profile_sections import Skill, Skills
 from job_board.profiles import Profile
 from job_board.providers.anthropic import ANTHROPIC
-from job_board.scoring.posting_text import MAX_DESCRIPTION_TO_WRITE_FROM, posting_text
 from job_board.scoring.profile_text import profile_text
 
 BLOCKS = ("posting", "profile", "resume")

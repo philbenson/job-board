@@ -5,7 +5,7 @@ only what was rated for them. A posting that is not there, one never rated for
 them and another person's lead all answer the same 404.
 
 A marked job leaves the person's leads at once and is not rated for them again
-(``job_board.duplicates`` says which postings that covers). Its lead is kept as
+(``job_board.postings.duplicates`` says which postings that covers). Its lead is kept as
 they saw it, so the list reads the same after the posting closes, changes or is
 rated anew. A job they applied for comes with what has happened since, which
 ``job_board.marks.update_routes`` writes.

@@ -20,6 +20,7 @@ from job_board.briefs.model import MAX_TOKENS as LONGEST_BRIEF_REPLY
 from job_board.briefs.prompt import INSTRUCTIONS as BRIEF_INSTRUCTIONS
 from job_board.interview.prompt import INSTRUCTIONS as INTERVIEW_INSTRUCTIONS
 from job_board.interview.tools import TOOLS as INTERVIEW_TOOLS
+from job_board.postings.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.providers.provider import Provider
 from job_board.questions import limits, prompt, tools
 from job_board.questions.model import MAX_TOKENS as LONGEST_QUESTION_REPLY
@@ -28,7 +29,6 @@ from job_board.scoring.batch import BATCH_SIZE
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import MAX_TOKENS as LONGEST_RATING_REPLY
 from job_board.scoring.model import Rating
-from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.model import MAX_TOKENS as LONGEST_TAILORING_REPLY

@@ -25,9 +25,6 @@ type Readers = Mapping[str, tuple[Collection[str], str]]  # a part, what it read
 TABLES = {mapper.class_.__name__ for mapper in Base.registry.mappers}
 OWNERS: Owners = {
     "LeftBoard": "deletion",
-    "Posting": "duplicates",
-    "PostingForm": "duplicates",
-    "SettingsBoard": "duplicates",
     "InterviewRow": "interview",
     "Checkpoint": "interview",
     "CheckpointBlob": "interview",
@@ -40,11 +37,14 @@ OWNERS: Owners = {
     "LeadMark": "marks",
     "ModelKey": "model_key",
     "Person": "person_row",
+    "Posting": "postings",
+    "PostingForm": "postings",
+    "SettingsBoard": "postings",
+    "UnratedRequest": "postings",
     "ProfileRow": "profiles",
     "LeadQuestion": "questions",
     "ResumeRow": "resumes",
     "Score": "scoring",
-    "UnratedRequest": "scoring",
     "LeadStar": "stars",
     "DroppedPosting": "title_filters",
     "FilterWordsRow": "title_filters",
@@ -55,25 +55,27 @@ OWNERS: Owners = {
 # them: a list that asked each owner would ask the database once more for each lead.
 READERS: Readers = {
     "deletion": (["PastedLink", "Person"], "the person goes, and the boards they linked are kept"),
-    "duplicates": (
-        ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
-        "it says which postings a score, a mark, a star or a writing covers, and for whom",
-    ),
     "evaluation": (["InterviewRow", "Person"], "it makes up a person, in a database of its own"),
     "lead_rank": (["Posting", "Score"], "a rank is made of the posting and its score"),
     "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
-    "marks": (["Posting"], "a marked job is shown as it stands today"),
+    "marks": (
+        ["Posting"],
+        "a marked job is shown as it stands today, and a mark is found by its posting's job",
+    ),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
+    "postings": (
+        ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
+        "it says which postings a score, a mark, a star or a writing covers, and for whom",
+    ),
     "scoring": (
-        ["ModelKey", "Person", "ProfileRow"],
-        "who is scored is read with their key and profile",
+        ["ModelKey", "Person", "ProfileRow", "UnratedRequest"],
+        "who is scored is read with their key and profile, and a day's ratings are counted with "
+        "the requests that brought none",
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
     "web": (["Person"], "a person's row is found, or made, as they sign in"),
-    # ``state`` and ``store`` use ``Posting`` for one job at a time, which ``duplicates`` is to
-    # answer.
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 
@@ -82,12 +84,8 @@ READERS: Readers = {
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
     "leads": ["ProfileRow"],
-    "model_runs.asking": ["Posting"],
-    "questions.tools": ["Posting", "PostingForm"],
-    "scoring.people": ["Posting"],
-    "scoring.selection": ["DroppedPosting", "Posting"],
+    "questions.tools": ["PostingForm"],
     "standing": ["Posting"],
-    "stars": ["Posting"],
 }
 
 

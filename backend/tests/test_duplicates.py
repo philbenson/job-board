@@ -16,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import aliased
 
 from job_board.database import make_sessionmaker
-from job_board.duplicates import (
+from job_board.lead_rank import lead_rank
+from job_board.lead_search import LeadSearch
+from job_board.lead_weights import DEFAULT_WEIGHTS
+from job_board.leads import leads_statement
+from job_board.models import Posting
+from job_board.postings.duplicates import (
     SLACK,
     asked_for_first,
     one_board_each,
@@ -25,11 +30,6 @@ from job_board.duplicates import (
     still_to_be_rated,
     twins,
 )
-from job_board.lead_rank import lead_rank
-from job_board.lead_search import LeadSearch
-from job_board.lead_weights import DEFAULT_WEIGHTS
-from job_board.leads import leads_statement
-from job_board.models import Posting
 from job_board.profiles import Profile
 from job_board.scoring.selection import select_batch
 

@@ -1,5 +1,4 @@
-"""Who is scored, and the open postings left to rate for each;
-``job_board.scoring.selection`` picks a batch from those.
+"""Who is scored.
 
 A person is scored when they have a key of a provider known here, with no
 recorded failure, and at least one target title. No profile, a profile without
@@ -14,7 +13,6 @@ asks ``eligible_people`` whose keys open, which has nothing to do with it.
 """
 
 import logging
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -23,9 +21,8 @@ from pydantic import ValidationError
 from sqlalchemy import Row, Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.duplicates import still_to_be_rated
 from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
-from job_board.models import ModelKey, Person, Posting, ProfileRow
+from job_board.models import ModelKey, Person, ProfileRow
 from job_board.profiles import Profile, stored_profile
 
 SETTLED_AFTER = timedelta(minutes=30)
@@ -126,38 +123,3 @@ async def candidate(session: AsyncSession, person_id: int) -> Candidate | None:
     row = (await session.execute(kept)).first()
     read = None if row is None else _candidate(row)
     return read if isinstance(read, Candidate) else None
-
-
-async def unscored_postings(
-    session: AsyncSession, person_id: int
-) -> Sequence[Row[int, str, str, str | None, str | None, str, str, str, bool]]:
-    """Every open posting left to rate for this person, newest first, without its description.
-
-    Each comes with the four values ``job_board.duplicates.one_board_each``
-    reads: of a job listed on several boards, every posting left is here.
-
-    Newest by when the source first published them; postings without that date
-    come after every dated one. Ties fall to the newest first seen, then the
-    highest id, so the order is total and a batch never depends on chance.
-    """
-    left = still_to_be_rated(person_id)
-    rows = await session.execute(
-        select(
-            Posting.id,
-            Posting.title,
-            Posting.company,
-            Posting.location,
-            Posting.workplace,
-            left.c.job_key,
-            left.c.source,
-            left.c.board,
-            left.c.fresh,
-        )
-        .join(left, left.c.posting_id == Posting.id)
-        .order_by(
-            Posting.first_published_at.desc().nulls_last(),
-            Posting.first_seen_at.desc(),
-            Posting.id.desc(),
-        )
-    )
-    return rows.all()

@@ -16,7 +16,7 @@ its last link goes, whatever the board still lists.
 
 Invariant: a person sees only their own links, and only the score made for them:
 the posting's own, or else its copy's on another board, the one their leads
-would show (see ``job_board.duplicates``). Nothing here tells whether anyone else
+would show (see ``job_board.postings.duplicates``). Nothing here tells whether anyone else
 pasted the same posting.
 """
 
@@ -27,9 +27,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.duplicates import mark_to_answer_with, marks_of_job, rating_read
-from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
+from job_board.postings.duplicates import mark_to_answer_with, marks_of_job, rating_read
+from job_board.postings.pasted import NAMED_BY_LINK
 from job_board.table_codes import LinkSource, MarkKind
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "not_reached"]

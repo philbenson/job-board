@@ -24,7 +24,15 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
-**`duplicates.py`.** A query that picks postings to rate or show goes through this module. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link. A posting dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards. The postings a person pasted are taken out before the search and the checks (`left_to_rate` in `scoring/selection.py`), so they are in no count or record of what those leave out. The module also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+**`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link.
+
+`select_batch` in `scoring/selection.py` chooses what to rate in three steps, whose order must hold:
+
+1. **The postings left to rate**, with those the person pasted set apart (`left_to_rate.py`). The pasted ones skip the next step, so they are in no count or record of what it leaves out.
+2. **The search, then the checks** (`title_filters/search_and_checks.py`).
+3. **One board for each job** (`one_board_each` in `duplicates.py`). A posting is dropped before this step, never after it, or it would hold back its copies on other boards.
+
+`duplicates.py` also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py`, directly under `job_board/`, puts starred leads first in each order, so an undone mark brings the lead back starred.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `tests/test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
 
@@ -151,7 +159,7 @@ A stored profile is read through today's rules, and one value they refuse makes 
 | a package of its own in `fetcher/internal/`, as `lever/` is | its name, the public address it is asked at, and the reading of its answers, with its reader of application forms if it publishes them. A source whose forms are read must also give the time each posting last changed (`SourceUpdatedAt`) | there is nothing to read it with; without that time, a form that failed once is never asked for again, and nothing notices |
 | `fetcher/internal/sources/sources.go` | the source, and whether its feed lists every open job or only the newest (`Lists`) | it is never read |
 | `fetcher/internal/settings/settings.go` | its setting, its place in the check that at least one source is named, with the message, and whether the source finds a board in any letter case, which `links/addresses.py` says too | it is never read, or a fetcher that reads it alone does not start; with the wrong letter case, a board is not found, or is read twice, and nothing notices |
-| `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
+| `_LISTS_OTHERS_JOBS` in `postings/duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
 | `frontend/src/components/job/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
 | `infra/app/variables.tf`, `every_list` in `infra/app/functions.tf`, and a `TF_VAR_` line in `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it. Once it is in `every_list`, tests ask for the other places |
 | `ALL_LISTS` in `deploy-aws.yml` | that naming this source alone is enough to deploy | a test compares it, and the fetcher's own check, with `every_list` |
@@ -213,9 +221,9 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 Measure a change to a check, to a list of words or to how a title is read, which is in `titles/`, with `tests/invented_titles.txt`. It holds made-up titles, each with what the rules of five made-up people should say of it, and a test fails for each title judged otherwise.
 
-1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `scoring/selection.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
+1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `title_filters/search_and_checks.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
 2. **Its name** in `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one.
-3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/routes.py`. Nothing notices when they are out of date.
+3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/preview.py`. Nothing notices when they are out of date.
 4. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
 5. **The web app**: `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. With the new types, the type check asks for all three.
 6. **What a person can read of it** under [Title filters](what-it-does.md#title-filters): a row of the table, and a line in the list of what lets a posting back. Nothing notices when either is missing.

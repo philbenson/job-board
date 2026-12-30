@@ -20,7 +20,8 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.title_filters import routes
-from job_board.title_filters.own_words import MAX_FILTER_WORDS
+from job_board.title_filters.preview import compared
+from job_board.title_filters.ruled_out_words import MAX_FILTER_WORDS
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
 NOTHING = {"postings": [], "total": 0}
@@ -367,7 +368,7 @@ async def test_the_service_answers_others_while_a_preview_judges_titles(
 ) -> None:
     person = await service.person()
     judging, answered = threading.Event(), threading.Event()
-    real = routes.compared
+    real = compared
 
     def held(*given: Any) -> Any:
         judging.set()
@@ -391,7 +392,7 @@ async def test_a_fourth_preview_at_once_is_refused_as_busy_and_the_rest_are_answ
 ) -> None:
     people = [await service.person() for _ in range(4)]
     judging, let_go = threading.Event(), threading.Event()
-    real = routes.compared
+    real = compared
 
     def held(*given: Any) -> Any:
         judging.set()

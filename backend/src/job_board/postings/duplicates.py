@@ -18,30 +18,29 @@ starred, or had something written about stays theirs to read.
 
 Invariant: a person pays for one rating of a job that could be read, however
 many boards list it, while the board it was rated on counts for them or is one
-they linked once. The choice of what to rate has two steps:
+they linked once. The choice of what to rate begins and ends here:
 
-1. ``still_to_be_rated``: the open postings that count for this person and
-   that they have no answer for, and no twin of which, open or closed since,
-   has a rating for them. An answer that could not be read stops only the
-   posting it was about. The rating of a twin on a board that does not count
-   for them spares nothing: a stranger's copy must not keep the real job from
-   being rated. It does if they linked that board once, though the link is gone:
-   they paid for it. It does not if the settings have lost the board since and
-   only other people link it, as ``settings_boards`` does not tell what it once
-   held. The same job on another board is then rated again, and paid for again.
-2. Of those left for one job, the ones on the first board. Boards are in a
-   fixed order, by source and then by name, with Jobicy's after every other:
-   it lists other employers' jobs, so the employer's own posting goes first.
-   A stale posting is set aside before that: one last seen more than
-   ``SLACK`` before the newest open posting of its job, on a board nobody
-   reads any more. It would hold back a live copy.
+- ``still_to_be_rated`` gives the open postings that count for this person and
+  that they have no answer for, and no twin of which, open or closed since,
+  has a rating for them. An answer that could not be read stops only the
+  posting it was about. The rating of a twin on a board that does not count
+  for them spares nothing: a stranger's copy must not keep the real job from
+  being rated. It does if they linked that board once, though the link is gone:
+  they paid for it. It does not if the settings have lost the board since and
+  only other people link it, as ``settings_boards`` does not tell what it once
+  held. The same job on another board is then rated again, and paid for again.
+- ``one_board_each`` picks, of those left for one job, the ones on the first
+  board, from rows already read. Boards are in a fixed order, by source and
+  then by name, with Jobicy's after every other: it lists other employers'
+  jobs, so the employer's own posting goes first. A stale posting is set aside
+  before that: one last seen more than ``SLACK`` before the newest open posting
+  of its job, on a board nobody reads any more. It would hold back a live copy.
 
-   ``one_board_each`` makes this choice, on rows already read.
-
-What the person's checks drop is dropped between the two: a posting dropped
-after the second step would hold back its twins for good. What they asked for by
-name is taken out between the two as well, before the checks, with its twins
-(``asked_for_first``): it is rated itself, on the board they named.
+What the person's search and checks keep out is left out between the two: a
+posting dropped after a board is chosen would hold back its twins for good.
+What they asked for by name is taken out between the two as well, before the
+search, with its twins (``asked_for_first``): it is rated itself, on the board
+they named.
 
 Invariant: each job is one lead. Its posting is the open one that has the
 rating, or on the first board when several have; its two openings on that
@@ -110,6 +109,7 @@ from sqlalchemy import (
     select,
     tuple_,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
@@ -122,7 +122,7 @@ from job_board.models import (
     Score,
     SettingsBoard,
 )
-from job_board.scoring.unrated_requests import waits_a_day
+from job_board.postings.unrated_requests import waits_a_day
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.
@@ -257,6 +257,17 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     )
 
 
+async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -> bool:
+    """Whether this person has a rating of a posting, open or closed, or of a twin of it."""
+    rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
+    return await session.scalar(rated) is not None
+
+
+def job_key_of(posting_id: int) -> ScalarSelect[str]:
+    """The key of a posting's job, for a statement that starts from the posting's number."""
+    return select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
+
+
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The ids of the marks this person has on a job, by its key, correlated to its query."""
     marked = aliased(Posting)
@@ -359,7 +370,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
 
 
 def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
-    """The second step: of the postings left for each job, those to rate it by.
+    """Of the postings left for each job, those to rate it by.
 
     In the order given. Drop what must not be rated before this, never after.
     """
