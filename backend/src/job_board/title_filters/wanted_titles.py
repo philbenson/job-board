@@ -19,10 +19,10 @@ out the word that every such role has.
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from job_board.searches.role_names import parts_up_to_a_role, role_of
-from job_board.searches.title_spelling import LEVELS, SMALL_WORDS, spelled
-from job_board.searches.typed_titles import REMARK, read_typed
-from job_board.titles import contains, role_part
+from job_board.titles.reading import contains, role_part
+from job_board.titles.role_names import parts_through_role, role_of
+from job_board.titles.title_spelling import LEVELS, SMALL_WORDS, spelled
+from job_board.titles.typed_titles import REMARK, read_typed
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class WantedTitles:
         whole = {*spelled(title)}
         return any(
             self._names_in(spelled(part), whole)
-            for part in (role_part(title), *parts_up_to_a_role(title))
+            for part in (role_part(title), *parts_through_role(title))
         )
 
     def _names_in(self, part: tuple[str, ...], whole: set[str]) -> bool:

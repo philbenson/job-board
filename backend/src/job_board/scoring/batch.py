@@ -73,6 +73,7 @@ from sqlalchemy import ColumnElement, column, exists, func, select, table
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
+from job_board.job_search.search import Outside
 from job_board.model_key.key_failures import failed_requests, failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
@@ -99,7 +100,6 @@ from job_board.scoring.posting_text import (
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
 from job_board.scoring.unrated_requests import forget_older, keep_unrated
-from job_board.searches.search import Outside
 from job_board.usage.counting import counted
 
 # Postings rated per person per run. It bounds one run; daily_limit bounds a day of them.

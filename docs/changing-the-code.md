@@ -6,7 +6,7 @@ A path begins at `backend/src/job_board/`, or at `backend/` when it begins with 
 
 Before your first commit, turn on [the git hooks](../tools/README.md#the-git-hooks), once in each clone: `sh tools/install-hooks.sh`. They refuse a commit that holds a private name, a personal email address or a phone number, and a push of commits made under such an address. Without them, the check runs only on GitHub, when the commit is already public.
 
-You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a section of the profile](#adding-a-section-of-the-profile) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop) · [a limit the web app says too](#adding-a-limit-the-web-app-says-too) · [a refusal the web app tells apart](#adding-a-refusal-the-web-app-tells-apart)
+You are adding: [a model provider](#adding-a-model-provider) · [a kind of writing](#adding-a-kind-of-writing-about-a-job) · [a table or a column, a route that writes, or a panel](#adding-a-table-or-a-column-that-holds-something-of-a-person) · [a section of the profile](#adding-a-section-of-the-profile) · [a source of postings](#adding-a-source-of-postings) · [a form of address](#adding-a-form-of-address) · [a title family or a place](#adding-a-title-family-or-a-place) · [a language or a framework](#a-language-or-a-framework) · [a purpose of usage](#adding-a-purpose-of-usage) · [a kind of drop](#adding-a-kind-of-drop) · [a limit the web app says too](#adding-a-limit-the-web-app-says-too) · [a refusal the web app tells apart](#adding-a-refusal-the-web-app-tells-apart)
 
 ## Before you change a package
 
@@ -176,7 +176,28 @@ Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in
 
 ## Adding a title family or a place
 
-Title families, the titles that count as near one another, are in `searches/title_families.py`. Places are in `searches/place_names.py`. For either, add postings to `tests/search_examples.py` that the search should keep, and some it should leave out. A language or a framework added to `title_filters/languages.py` joins the software titles too. If it belongs to another trade, or is an everyday word as well, as "spring" is, name it in `_OTHER_WORDS` in `searches/title_families.py`. The search and the order of the leads both read places and companies through `searches/places.py`, and the tables `CITIES` and `COMPANIES` in that test file hold the two to one reading.
+A language or a framework that a title may name is added here too, since the search finds software work by it.
+
+### A family
+
+A family holds the titles that employers use for one kind of work, so that looking for one finds the others.
+
+1. **Its titles**, in `FAMILIES` in `job_search/title_families.py`, each in the fewest words that name it, since every longer title that holds them all belongs too. A test fails when one of them does not find the others.
+2. **Its postings**, for a new made-up person in `tests/search_examples.py` who wants one of the titles: some that the search should keep, and some that it should leave out, such as those of other work with a like name. For a title added to a family that has a person there, add them to that person's. Nothing notices when they are missing.
+3. **Its name** under [Searches](what-it-does.md#searches), where the page counts the kinds of work that find each other's titles and names each. Nothing notices when it is missing.
+
+### A place
+
+1. **Its name**, in `job_search/place_names.py`: an American city in its metropolitan area in `METROS`, a country or a city abroad in `COUNTRIES`, and another name of a city abroad in `OTHER_NAMES`. A test fails when a name is written so that it can never be read, as with an accent.
+2. **A row for a city** in `CITIES` in `tests/search_examples.py`, with places as postings write them: in or around it, elsewhere, and those that do not say. The search and the order of the leads are both tested against that table, so that they read a place alike. `COMPANIES`, below it, does the same for the names of companies, so a new place needs no row there. For a country, add a row to `KEPT` and one to `LEFT_OUT` in `tests/test_places.py` instead. Nothing notices a place with no row.
+
+### A language or a framework
+
+The search and [the title filters](what-it-does.md#title-filters) both read `titles/languages.py`, and each is told separately of a word that also means something else.
+
+1. **Its spellings**: a language's in `_WRITTEN`, and a framework's in `_WRITTEN_IN`, beside the language it is written in. The search then finds "Rust Engineer" and "React Developer" as software work.
+2. **For the search**, if the word belongs to another trade or is an everyday one, as "spring" is: `_OTHER_WORDS` in `job_search/title_families.py`, and the set of the same words in `tests/test_searches.py`, which fails until the two agree. The search then takes no title for software work because of that word.
+3. **For the filters**, if a language is an everyday word: the words beside which it is no language, in `_NOT_BEFORE` and `_NOT_AFTER`. Without them, a language named Crystal would drop "Software Engineer, Crystal City" for anybody whose skills name only other languages. Nothing notices, so add such titles to [the invented ones](#adding-a-kind-of-drop). A framework in a title drops nothing.
 
 ## Adding a purpose of usage
 
@@ -190,10 +211,14 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 ## Adding a kind of drop
 
-The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 231 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
+Measure a change to a check, to a list of words or to how a title is read, which is in `titles/`, with `tests/invented_titles.txt`. It holds made-up titles, each with what the rules of five made-up people should say of it, and a test fails for each title judged otherwise.
 
-1. `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one;
-2. `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
+1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `scoring/selection.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
+2. **Its name** in `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one.
+3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/routes.py`. Nothing notices when they are out of date.
+4. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
+5. **The web app**: `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. With the new types, the type check asks for all three.
+6. **What a person can read of it** under [Title filters](what-it-does.md#title-filters): a row of the table, and a line in the list of what lets a posting back. Nothing notices when either is missing.
 
 ## Adding a limit the web app says too
 

@@ -89,7 +89,7 @@ class NoticeTest(RepositoryTestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.github.deployed(self.change("backend/src/job_board/titles.py", 9 * DAY))
+        self.github.deployed(self.change("backend/src/job_board/models.py", 9 * DAY))
 
     def change(self, path: str, age: int) -> str:
         """Commit a new version of a file, so long before now, and give the commit."""
@@ -106,7 +106,7 @@ class NoticeTest(RepositoryTestCase):
         return self.git("rev-parse", "--short", commit)
 
     def test_an_old_change_opens_one_issue_and_a_second_look_leaves_it(self) -> None:
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         self.look()
         [issue] = self.github.open_issues()
         self.assertEqual(issue["title"], "The functions on AWS are behind main")
@@ -118,7 +118,7 @@ class NoticeTest(RepositoryTestCase):
 
     def test_the_whole_text_that_is_sent(self) -> None:
         deployed = self.head()
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         self.change("fetcher/go.mod", 2 * DAY)
         self.change("fetcher/internal/run/run.go", HOUR)
         self.look()
@@ -180,11 +180,11 @@ This issue closes by itself. The workflow **functions behind** compares the func
         self.assertEqual([issue["number"] for issue in self.github.open_issues()], [2])
 
     def test_the_issue_closes_after_a_deployment_though_more_was_merged_since(self) -> None:
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         self.look()
         deployed = self.head()
         self.github.deployed(deployed)
-        self.change("backend/src/job_board/titles.py", HOUR)
+        self.change("backend/src/job_board/models.py", HOUR)
         self.assertIn("Closed issue 1", self.look())
         self.assertEqual(self.github.open_issues(), [])
 
@@ -222,7 +222,7 @@ This issue closes by itself. The workflow **functions behind** compares the func
         self.assertEqual(self.github.issues, [])
 
     def test_a_change_of_the_last_day_waits(self) -> None:
-        self.change("backend/src/job_board/titles.py", HOUR)
+        self.change("backend/src/job_board/models.py", HOUR)
         self.assertIn("less than a day", self.look())
         self.assertEqual(self.github.issues, [])
 
@@ -238,7 +238,7 @@ This issue closes by itself. The workflow **functions behind** compares the func
 
     def test_a_branch_counts_from_its_merge(self) -> None:
         main = self.head()
-        branch = self.change("backend/src/job_board/titles.py", 5 * DAY)
+        branch = self.change("backend/src/job_board/models.py", 5 * DAY)
         for merged, issues in ((HOUR, 0), (2 * DAY, 1)):
             with self.subTest(merged=merged):
                 merge = self.git(
@@ -254,13 +254,13 @@ This issue closes by itself. The workflow **functions behind** compares the func
 
     def test_a_deployment_never_made_is_said_in_the_log_alone(self) -> None:
         self.github.runs.clear()
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         self.assertIn("No deployment", self.look())
         self.assertEqual(self.github.issues, [])
 
     def test_with_no_run_left_a_change_of_the_last_90_days_opens_the_issue(self) -> None:
         self.change("backend/uv.lock", 95 * DAY)
-        self.change("backend/src/job_board/titles.py", 30 * DAY)
+        self.change("backend/src/job_board/models.py", 30 * DAY)
         self.change("fetcher/go.mod", HOUR)
         self.github.runs.clear()
         self.assertIn("Opened issue 1", self.look())
@@ -295,7 +295,7 @@ To bring the functions up to date, """
     def test_with_no_run_left_a_branch_counts_from_its_merge(self) -> None:
         self.github.runs.clear()
         main = self.change("backend/uv.lock", 100 * DAY)
-        branch = self.change("backend/src/job_board/titles.py", 95 * DAY)
+        branch = self.change("backend/src/job_board/models.py", 95 * DAY)
         merge = self.git(
             *("commit-tree", f"{branch}^{{tree}}", "-p", main, "-p", branch, "-m", "merge"),
             environment={**self.environment, "GIT_COMMITTER_DATE": f"{NOW - 30 * DAY} +0000"},
@@ -316,7 +316,7 @@ To bring the functions up to date, """
 
     def test_a_deployed_commit_that_main_no_longer_holds_is_said_at_once(self) -> None:
         kept = self.head()
-        taken_off = self.change("backend/src/job_board/titles.py", 3 * HOUR)
+        taken_off = self.change("backend/src/job_board/models.py", 3 * HOUR)
         self.github.deployed(taken_off)
         self.git("update-ref", "HEAD", kept)
         for commit, change in ((taken_off, False), (taken_off, True), ("1" * 40, True)):
@@ -324,7 +324,7 @@ To bring the functions up to date, """
                 self.github.issues.clear()
                 self.github.deployed(commit)
                 if change:
-                    self.change("backend/src/job_board/titles.py", HOUR)
+                    self.change("backend/src/job_board/models.py", HOUR)
                 self.assertIn("Opened issue 1", self.look())
                 [issue] = self.github.open_issues()
                 self.assertTrue(
@@ -344,7 +344,7 @@ To bring the functions up to date, """
 
     def test_a_deployed_change_that_its_merge_left_out_is_said_at_once(self) -> None:
         main = self.head()
-        deployed = self.change("backend/src/job_board/titles.py", 3 * HOUR)
+        deployed = self.change("backend/src/job_board/models.py", 3 * HOUR)
         self.github.deployed(deployed)
         merge = self.git("commit-tree", f"{main}^{{tree}}", "-p", main, "-p", deployed, "-m", "x")
         self.git("update-ref", "HEAD", merge)
@@ -362,13 +362,13 @@ To bring the functions up to date, """
             return functions_behind.main(), output.getvalue(), errors.getvalue()
 
     def test_being_behind_is_no_failure(self) -> None:
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         status, output, _ = self.run_main()
         self.assertEqual(status, 0)
         self.assertIn("Opened issue 1", output)
 
     def test_a_run_by_hand_opens_nothing(self) -> None:
-        self.change("backend/src/job_board/titles.py", 2 * DAY)
+        self.change("backend/src/job_board/models.py", 2 * DAY)
         status, _, errors = self.run_main(in_a_workflow="")
         self.assertEqual((status, self.github.issues), (2, []))
         self.assertIn("Actions page", errors)

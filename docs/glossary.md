@@ -20,8 +20,10 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Word | What it means here |
 | --- | --- |
 | Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. A search reaches a posting whose title and place it accepts |
-| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. What a person asks of the list of leads is a search too, and changes no rating |
+| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `lead_search.py`, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |
+| Role | the part of a title that names the work, as "Senior Recruiter" does in "Senior Recruiter, Security". What stands beside it is a team, a subject or a place. In `infra/`, it is AWS's word for the permissions that a program takes on |
+| Level | how senior a title says the job is, with training, such as an internship, the lowest. Looking for a title finds it at the other levels too, but a title that names an internship finds only internships. The title filters may then drop a training or a junior title |
 | Filter, or title filter | what leaves a posting out for what its title says. It judges only the postings inside a person's search. The code calls it a check |
 | Drop | what a filter does to a posting. Each drop is kept with the word that caused it |
 | Scoring | the program that rates postings, which a schedule starts. A job that was scored is one that was rated |
@@ -37,9 +39,8 @@ This page is for a reader who meets a common word here that seems to mean someth
 | --- | --- |
 | Lead | an open posting that was rated for the person, on a board whose jobs still reach them, and that they have not marked |
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall", and *What the job board does* calls it the total |
-| Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads |
+| Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
-| Standing | whether a job is marked or starred now, asked when a change got no answer |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
 
 ## What a model does when a person asks
@@ -51,7 +52,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Run, of a model | the work on one thing that a person asked for, such as a turn, a question or a brief. It goes on after the request was answered |
 | Question | what a person asks about their leads, and the answer kept with it. The interviewer asks questions too, one in each turn |
 | Writing | anything a model writes about one job and the service keeps with it: a brief or a tailored resume |
-| Kind, of writing | a brief or a tailored resume. In `model_runs`, a question is a kind too |
+| Kind, of writing | a brief or a tailored resume. In `model_runs`, a question is a kind too. A drop has a kind too, such as a level |
 | Brief | a page about one job: what it is, where the person fits and where not, and what to ask |
 | Tailored resume | the person's own resume, cut and put in order for one job |
 | Checked resume | the resume's text as the person corrected it. Only this copy is given to a model |
