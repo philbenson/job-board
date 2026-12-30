@@ -1,8 +1,6 @@
-"""LangChain's OpenAI as this service asks it: apart from ``openai``, to be imported when used.
+"""LangChain's OpenAI as this service asks it, imported only where it is used.
 
-A class made from a client's own needs the client to be imported with it.
-``openai`` is imported wherever the service names its providers, so it imports
-this module only inside the functions that need it.
+It loads the client, which ``openai`` must not (see ``provider``).
 """
 
 from functools import partial
@@ -20,12 +18,11 @@ from job_board.providers.provider import ReplyFailed
 
 
 class NamesItsFailures(ChatOpenAI):
-    """LangChain's OpenAI, a reply that failed raised as ``ReplyFailed``, and one that
-    cannot be read as ``UnreadableReply``.
+    """Raises ``ReplyFailed`` for a reply that failed, and ``UnreadableReply`` for one that
+    cannot be read.
 
-    LangChain raises a ``ValueError`` with OpenAI's whole error for it, which no
-    caller could tell from a fault of its own, and whose message may quote the
-    request.
+    For the first, LangChain raises a ``ValueError`` with OpenAI's whole error, which no
+    caller could tell from a fault of its own, and whose message may quote the request.
     """
 
     async def _agenerate(

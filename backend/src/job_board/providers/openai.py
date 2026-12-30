@@ -2,15 +2,11 @@
 
 Invariant: the key goes only to OpenAI's API, as the request's only credential.
 The address is set here over anything the environment says, and no redirect from
-it is followed. The client reads an organization and a project from the
-environment, and would name them beside the key, so both are taken off. A chat
-model is given the key as ``api_key``, which LangChain keeps as a secret, and in
-a client built here, which prints as no more than its class.
+it is followed. A chat model is given the key as ``api_key``, which LangChain keeps as
+a secret, and in a client built here, which prints as no more than its class.
 
-Every request is one to the Responses API that asks OpenAI to store nothing.
-
-Its client and LangChain's for it are imported by the functions that need them,
-as ``provider`` asks.
+Every request of a chat model is one to the Responses API that asks OpenAI to store
+nothing.
 """
 
 from collections.abc import Mapping, Sequence
@@ -57,19 +53,15 @@ if TYPE_CHECKING:
 # Chosen on 2026-12-24, when OpenAI called it "our go-to model for everyday work":
 # https://developers.openai.com/api/docs/models/gpt-6.2-sol
 MODEL = "gpt-6.2-sol"
-# Named here so that no environment variable can send people's keys anywhere else.
 OPENAI_API = "https://api.openai.com/v1"
 PLATFORM_ADDRESS = "https://platform.openai.com"
 
-CHECK_TIMEOUT_SECONDS = 10.0  # one request; the metadata read answers in well under this
-CHECK_RETRIES = 1  # one more try for a rate limit, an overload or a dropped connection
+CHECK_TIMEOUT_SECONDS = 10.0
+CHECK_RETRIES = 1
 
-# Read on the day below, on ``PRICES_PAGE``, for the standard service. A key whose
-# project is set to priority processing pays more.
-# Not in them: the tenth more that OpenAI asks where a project keeps its data in
-# one region, and the higher prices of a request whose input passes 272,000
-# tokens, which none here comes near: the most this service puts in one is a
-# resume, a profile, an interview's messages and a posting, each held to a length.
+# For the standard service. A project set to priority processing pays more, and one that
+# keeps its data in one region a tenth more. So does a request whose input passes 272,000
+# tokens, which none here comes near, since each part of one is held to a length.
 PRICES_PAGE = Page("current prices", "https://developers.openai.com/api/docs/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
@@ -92,18 +84,16 @@ _SPEND_LIMIT = frozenset(
     }
 )
 _OF_THE_KEY: Mapping[int, OfTheKey] = {401: "rejected", 403: "not-permitted"}
-# A key limited to some permissions, without the one a request needs. OpenAI's documents
-# do not give these words. They were read on 2026-12-25 in posts on its forum, where the
-# error came as a 401 too, and where the code was null in some.
+# For a key without the permission a request needs. OpenAI's documents do not give these
+# words. They were read on 2026-12-25 in posts on its forum, where the error came as a 401
+# too, and where the code was null in some.
 _MISSING_SCOPE = "missing_scope"
 _MISSING_SCOPE_WORDS = "missing scopes"
-# Two refusals that share the status of a key without permission and say nothing of
-# the key: where this server stands, and what this one request asked for.
+# Two refusals with the status 403 that say nothing of the key: of where this server
+# stands, and of what this one request asked for.
 _COUNTRY_REFUSED = "unsupported_country_region_territory"
 _COUNTRY_REFUSED_WORDS = "country, region, or territory not supported"
 _REQUEST_REFUSED = "misalignment_policy_violation"
-# The status of a reply that ended as it should. Its others are of one that was cancelled,
-# that failed or that never finished, and may come with the half that was written.
 _WHOLE = "completed"
 # How a reply that came as a success can say that it failed for a while.
 _REPLY_FAILED = {"server_error": "server-error", "rate_limit_exceeded": "rate-limited"}
@@ -127,10 +117,8 @@ def _client(
     max_retries: int,
     http_client: httpx2.AsyncClient | None = None,
 ) -> openai.AsyncOpenAI:
-    """A client that sends the person's key and no other credential.
-
-    An organization and a project that are not given are read from the
-    environment, so their headers are taken off.
+    """The client reads an organization and a project from the environment and would name
+    them beside the key, so their headers are taken off.
     """
     import openai
 
@@ -140,18 +128,13 @@ def _client(
         base_url=base_url,
         timeout=timeout,
         max_retries=max_retries,
-        # The client accepts an Omit value here, which removes the header, though
-        # its signature names only strings.
+        # The client takes an Omit value here, though its signature names only strings.
         default_headers=cast(Mapping[str, str], headers),
         http_client=http_client or openai.DefaultAsyncHttpxClient(follow_redirects=False),
     )
 
 
 async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None:
-    """OpenAI answers it only for a key that is real and allowed that model.
-
-    It generates nothing, so it costs the key's owner nothing.
-    """
     async with _client(
         key, OPENAI_API, CHECK_TIMEOUT_SECONDS, CHECK_RETRIES, http_client
     ) as client:
@@ -166,7 +149,7 @@ def _country_refused(error: openai.APIStatusError) -> bool:
 
 
 def _said_of_the_key(error: openai.APIStatusError) -> OfTheKey | None:
-    """What OpenAI's own refusal of a key says; None for that of anything in front of its API.
+    """None for a refusal of anything in front of OpenAI's API.
 
     Its documents give no code for either refusal. Each error of its own is an object that
     has a ``code``, if only a null one, as its client declares it.
@@ -193,10 +176,8 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
 
 
 def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
-    """The chat model, on connections of its own, which ``close`` ends.
-
-    LangChain would share one set between every model of the process, and one
-    left open by an event loop that has ended would be handed to the next.
+    """On connections of its own. LangChain would share one set between every model of the
+    process, and one left open by an event loop that has ended would be handed to the next.
     """
     from job_board.providers.openai_chat import NamesItsFailures
 
@@ -215,8 +196,8 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
         # reading of a request, may change.
         use_responses_api=True,
         output_version="responses/v1",
-        # Nothing stored, so a later request cannot name what an earlier reply
-        # thought: it brings it along, sealed by OpenAI.
+        # Nothing is stored, so a later request brings along what an earlier reply
+        # thought, sealed by OpenAI.
         store=False,
         include=["reasoning.encrypted_content"],
         root_async_client=client,
@@ -234,16 +215,13 @@ async def _close(chat: BaseChatModel) -> None:
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
-    """Asked for as structured output, and read here.
+    """The package's own way raises for a reply that was cut off or declined, and the reply
+    is lost with what it cost.
 
-    The package's own way raises for a reply that was cut off or declined, and
-    the reply is lost with what it cost.
-
-    What is asked this way is asked once: the next request opens with the same
-    system message and goes on with something else. So only the mark on that
-    message counts. The one OpenAI would add at the end would have the whole
-    request billed as written to the cache, at more than the full price, and
-    nothing would ever read it back.
+    The mark that OpenAI would add at the end is turned off. It would have the whole
+    request billed as written to the cache, at more than the full price, and nothing would
+    read it back: what is asked this way is asked once, and the next request has only the
+    system message in common.
     """
     function = convert_to_openai_function(form, strict=True)
     schema = {
@@ -261,10 +239,8 @@ def _answering(
 def _with_tools(
     chat: BaseChatModel, tools: Sequence[Tool]
 ) -> Runnable[LanguageModelInput, AIMessage]:
-    """Not strict, said outright: left out, OpenAI makes a tool strict where its schema allows it.
-
-    A strict tool's every field is required, so what a tool takes as optional
-    would be something the model has to fill in.
+    """``strict`` is said outright: left out, OpenAI makes a tool strict where its schema
+    allows it, and the model then has to fill in what the tool takes as optional.
     """
     return chat.bind_tools(tools, strict=False)
 
@@ -281,11 +257,9 @@ def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessag
 
 
 def _cached_system(text: str) -> SystemMessage:
-    """Its end is marked, as the end of what later requests open with.
-
-    OpenAI marks the end of a request by itself, which serves a conversation. The
-    page, read on 2026-12-24, puts these marks in developer messages:
-    https://developers.openai.com/api/docs/guides/prompt-caching
+    """OpenAI marks only the end of a request by itself. Its page puts these marks in
+    developer messages: https://developers.openai.com/api/docs/guides/prompt-caching, read
+    on 2026-12-24.
     """
     block = {"type": "text", "text": text, "prompt_cache_breakpoint": {"mode": "explicit"}}
     return SystemMessage([block], additional_kwargs={"__openai_role__": "developer"})
@@ -302,9 +276,8 @@ def _ending(reply: AIMessage) -> Ending:
 
 
 def _token_counts(usage: UsageMetadata) -> TokenCounts:
-    """LangChain reports the input with the tokens read from the cache and written to it inside it.
+    """LangChain counts the tokens read from the cache and written to it in the input too.
 
-    Those two are given beside it as well, so both are taken away from it here.
     Their names open with the service that answered, where it was not the usual one.
     """
     details: dict[str, Any] = {**usage.get("input_token_details", {})}
@@ -340,8 +313,7 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
         said = _said_of_the_key(error)
         return said or blocked(status), said
     if status == 404:
-        # Most likely this app names a model OpenAI no longer serves, which is no
-        # fault of the key: the key is left as it is and the operator is told.
+        # Most likely this app names a model OpenAI no longer serves, so the key is not marked.
         return "model-not-found", None
     if status == 408:
         return "timed-out", None

@@ -1,8 +1,7 @@
 """Reading a reply that was asked for in a set form, for the providers whose package raises instead.
 
-``answering`` promises the reply as it came whatever became of it: one that was
-cut off or declined was paid for too, so it has to be counted, and who asked has
-to be told which of the two it was.
+A reply that was cut off or declined was paid for too, so it has to be counted, and who
+asked has to be told which of the two it was.
 """
 
 from collections.abc import Callable
@@ -24,7 +23,7 @@ from job_board.providers.provider import AnswerForm, Ending
 def reading(
     form: AnswerForm, ending: Callable[[AIMessage], Ending]
 ) -> RunnableLambda[AIMessage, dict[str, Any]]:
-    """Gives ``raw``, ``parsed`` and ``parsing_error``, and raises nothing the reply caused."""
+    """Raises nothing that the reply caused: ``parsing_error`` holds it."""
     parser: BaseCumulativeTransformOutputParser[Any] = (
         JsonOutputParser() if isinstance(form, dict) else PydanticOutputParser(pydantic_object=form)
     )

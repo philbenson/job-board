@@ -1,8 +1,6 @@
-"""LangChain's Claude as this service asks it: apart from ``anthropic``, to be imported when used.
+"""LangChain's Claude as this service asks it, imported only where it is used.
 
-A class made from a client's own needs the client to be imported with it.
-``anthropic`` is imported wherever the service names its providers, so it
-imports this module only inside the functions that need it.
+It loads the client, which ``anthropic`` must not (see ``provider``).
 """
 
 from functools import cached_property, partial
@@ -19,13 +17,12 @@ from job_board.providers.provider import CONNECT_SECONDS
 
 
 class ConnectsSoon(ChatAnthropic):
-    """LangChain's Claude, its requests connecting within ``CONNECT_SECONDS``.
+    """Connects within ``CONNECT_SECONDS``, and raises ``UnreadableReply`` for a reply that
+    cannot be read.
 
-    A reply that cannot be read is raised as ``UnreadableReply``.
-
-    LangChain takes the timeout as one number, which the client applies to
-    connecting as much as to reading. Each client here is LangChain's own,
-    copied with the two set apart, so it keeps LangChain's shared connections.
+    LangChain takes the timeout as one number, which the client applies to connecting as
+    much as to reading. Each client here is LangChain's own, copied with the two set
+    apart, so it keeps LangChain's shared connections.
     """
 
     @property

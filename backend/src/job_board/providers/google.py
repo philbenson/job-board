@@ -2,17 +2,15 @@
 
 Invariant: the key goes only to the Gemini API, in a header, as the request's
 only credential. The address is set here over anything the environment says, and
-no redirect from it is followed. ``vertexai=False`` is said wherever a client or a
-model is made, since the environment could turn either to Vertex AI, of Google's
-cloud: LangChain's package, turned that way, writes the key into the process's
-environment, where another person's request would find it. Told so, the package
-still does not tell the client it builds, which then asks at Vertex AI's paths,
-at the address set here, and is not answered: so the settings that turn it are
-refused. A chat model is given the key as ``api_key``, which LangChain keeps as a
-secret, and hands it to a client that prints as no more than its class.
+no redirect from it is followed. A chat model is given the key as ``api_key``, which
+LangChain keeps as a secret, and hands it to a client that prints as no more than its
+class.
 
-Its client and LangChain's for it are imported by the functions that need them,
-as ``provider`` asks.
+``vertexai=False`` is said wherever a client or a model is made, since the environment
+could turn either to Vertex AI, of Google's cloud. LangChain's package, turned that way,
+writes the key into the process's environment, where another person's request would find
+it. Told so, the package still does not tell the client it builds, which then asks at
+Vertex AI's paths and is not answered: so the settings that turn it are refused.
 """
 
 from collections.abc import Mapping, Sequence
@@ -58,40 +56,40 @@ if TYPE_CHECKING:
 # Chosen on 2026-12-24: https://aistudio.google.com/docs/models/gemini-4-neon
 # It answers no key without billing, and that is a reason for it: what is sent to
 # Google without billing may be read by people and used to improve its products,
-# and a resume is sent. Another model's name has to be read by LangChain's package
-# as one of Gemini 3 or later, from the digits after ``gemini-``: it leaves out of
-# any other's requests the signatures that the newer ones ask for.
+# and a resume is sent.
+#
+# LangChain's package has to read another model's name as one of Gemini 3 or later, from
+# the digits after ``gemini-``: it leaves out of any other's requests the signatures that
+# the newer ones ask for.
 MODEL = "gemini-4-neon"
-# Named here so that no environment variable can send people's keys anywhere else.
 GOOGLE_API = "https://generativelanguage.googleapis.com"
 API_VERSION = "v1beta"
 STUDIO_ADDRESS = "https://aistudio.google.com"
 
-CHECK_TIMEOUT_SECONDS = 10.0  # one request; the metadata read answers in well under this
+CHECK_TIMEOUT_SECONDS = 10.0
 # Never more: the client logs the whole of an error before it tries again, and
-# Google's may quote the key. So a check is not tried again, as others are.
+# Google's may quote the key.
 ONE_ATTEMPT = 1
 
-# Read on the day below, on ``PRICES_PAGE``, for paid use at the standard service. A
-# longer prompt costs no more for each token.
+# For paid use at the standard service. A longer prompt costs no more for each token.
 PRICES_PAGE = Page("current prices", f"{STUDIO_ADDRESS}/docs/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
     MODEL: Price(
         input=Decimal("3"),
         cache_read=Decimal("0.15"),
-        # Google charges 1.25 times the input for these from 2027-01-12, and its
-        # client reports no count of them. So they are counted as plain input. From
-        # that day a brief and a tailored resume, which have none written, still cost
-        # what is said here, and an interview, a question or a long rating a little more.
+        # Google charges 1.25 times the input for these from 2027-01-12, and its client
+        # reports no count of them, so they are counted as plain input. From that day an
+        # interview, a question or a long rating costs a little more than is said here. A
+        # brief and a tailored resume do not: none is written for them.
         cache_write=Decimal("0"),
         output=Decimal("15"),
     ),
 }
 
 # https://aistudio.google.com/api-reference/generate-content, read on 2026-12-24. Any
-# other reason that is not STOP is of a reply that is not whole, without the model
-# having declined: one at the token limit, or a tool called with what cannot be read.
+# other reason that is not STOP is of a reply cut off: at the token limit, or in a tool
+# call that cannot be read.
 _WHOLE = "STOP"
 _DECLINED = frozenset(
     {
@@ -104,8 +102,7 @@ _DECLINED = frozenset(
         "PUP_LIMITED_DISABLED",
     }
 )
-_NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400, for a key that is none
-# The word each other refusal of a key has with its status.
+_NOT_A_KEY = "API_KEY_INVALID"  # the reason given with a 400
 _OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
     (401, "UNAUTHENTICATED"): "rejected",
     (403, "PERMISSION_DENIED"): "not-permitted",
@@ -113,24 +110,20 @@ _OF_THE_KEY: Mapping[tuple[int, str | None], OfTheKey] = {
 # The words that may come with a 402, for prepaid credit that is used up. Google documents
 # the 402 and no word for it (https://aistudio.google.com/docs/api-errors, read on
 # 2026-12-25): the first is its word for any limit reached, the second the 402's own name.
-# With another word a 402 is taken for one of something in front of the API, and the key
-# keeps no mark.
+# With another word a 402 is taken for one of something in front of the API.
 _UNPAID = frozenset({"RESOURCE_EXHAUSTED", "PAYMENT_REQUIRED"})
 # The status of a 400 for a project that has no billing where the free tier is not
-# served, and of one for a country that Google does not serve at all, which is
-# judged by where this server stands. Only the message tells them apart, and Google
-# documents the first one's alone (https://aistudio.google.com/docs/api-errors,
-# read on 2026-12-25).
+# served, and of one for a country that Google does not serve at all. Only the message
+# tells them apart, and Google documents the first one's alone
+# (https://aistudio.google.com/docs/api-errors, read on 2026-12-25).
 _BILLING_OR_COUNTRY = "FAILED_PRECONDITION"
-# As people have reported the message, since Google documents none (read on 2026-12-25).
-# Were it to change, the check of a key would say that Google did not confirm the key, and
-# a run that it may be the billing or the country.
+# As people have reported the message, read on 2026-12-25. Were it to change, the check of
+# a key would say that Google did not confirm the key, and a run that it may be the billing
+# or the country.
 _COUNTRY_REFUSED_WORDS = "location is not supported"
 # Google answers 403 for a key that may not use the model, and for a sound key whose
 # project has an unpaid balance, or no billing set up where the free tier is not open to
-# it: that key works once its project's billing is put right. It documents no code that
-# tells all of these apart, so a person is told of each. The check of a key may not show
-# the last two, since what it reads is answered without a look at billing.
+# it. It documents no code that tells all of these apart, so a person is told of each.
 # https://aistudio.google.com/docs/api-errors and
 # https://aistudio.google.com/docs/troubleshooting#project-unavailable, read on 2026-12-25
 _KEY_OR_BILLING = (
@@ -153,11 +146,7 @@ def _errors() -> tuple[type[Exception], ...]:
 
 
 async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None:
-    """Google answers it only for a key that is real and allowed that model.
-
-    It generates nothing, so it costs the key's owner nothing. It says nothing of
-    billing, without which the model answers no request.
-    """
+    """It says nothing of billing, without which the model answers no request."""
     from google import genai
     from google.genai.types import HttpOptions, HttpRetryOptions
 
@@ -175,7 +164,7 @@ async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None
 
 
 def _answered(error: BaseException) -> errors.APIError | None:
-    """What Google's client made of the answer, under the error LangChain may have made of that."""
+    """What Google's client raised, under the error LangChain may have made of it."""
     from google.genai.errors import APIError
 
     cause: BaseException | None = error
@@ -185,7 +174,6 @@ def _answered(error: BaseException) -> errors.APIError | None:
 
 
 def _reasons(error: errors.APIError) -> list[str]:
-    """The codes an answer gives beside its status, in the details of its error."""
     body = error.details if isinstance(error.details, dict) else {}
     said = body.get("error")
     details = said.get("details") if isinstance(said, dict) else None
@@ -197,7 +185,7 @@ def _reasons(error: errors.APIError) -> list[str]:
 
 
 def _said_of_the_key(error: errors.APIError) -> OfTheKey | None:
-    """What Google's own refusal of a key says; None for that of anything in front of its API."""
+    """None for a refusal of anything in front of Google's API."""
     if error.code == 400 and _NOT_A_KEY in _reasons(error):
         return "rejected"
     return _OF_THE_KEY.get((error.code, error.status))
@@ -225,12 +213,11 @@ def _key_refusal(error: Exception) -> KeyRefusal | None:
 
 
 async def _connects_soon(request: httpx2.Request) -> None:
-    """The client has one limit for every part of a request, the longest reply's."""
+    """The client has one limit for every part of a request: the longest reply's."""
     request.extensions["timeout"]["connect"] = CONNECT_SECONDS
 
 
 def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatModel:
-    """The chat model, on connections of its own, which ``close`` ends."""
     from job_board.providers.google_chat import NamesAnUnreadableReply
 
     return NamesAnUnreadableReply(
@@ -239,12 +226,12 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
         vertexai=False,
         base_url=base_url or GOOGLE_API,
         api_version=API_VERSION,
-        # Said outright: the package gives one of its own to a model it does not know.
+        # Otherwise the package gives one of its own to a model it does not know.
         temperature=None,
         max_tokens=limits.max_tokens,
         thinking_level=limits.effort,
         include_thoughts=False,  # nobody reads them
-        # How many requests go out, and not how many more of them.
+        # Here this counts every request, and not how many more go out after the first.
         max_retries=ONE_ATTEMPT,
         keeps_what_it_reads=not limits.asked_once,
         timeout=limits.timeout_seconds,
@@ -262,19 +249,14 @@ async def _close(chat: BaseChatModel) -> None:
 def _answering(
     chat: BaseChatModel, form: AnswerForm
 ) -> Runnable[LanguageModelInput, dict[str, Any]]:
-    """Asked for as structured output, and read by ``reading`` in
-    ``job_board/providers/set_form.py``, as OpenAI's is.
-    """
     schema = convert_to_openai_function(form)["parameters"]
     asked = chat.bind(response_mime_type="application/json", response_json_schema=schema)
     return asked | reading(form, _ending)
 
 
 def _declared(tools: Sequence[Tool]) -> list[types.Tool]:
-    """Each with its schema as it is written.
-
-    The package's own way takes the limits off a number and a list and writes a
-    warning for each schema that allows no other field, at every request.
+    """The package's own way takes the limits off a number and a list, and writes a warning
+    for each schema that allows no other field, at every request.
     """
     from google.genai import types
 
@@ -302,25 +284,24 @@ def _with_tools_only_shown(
 
 
 def _history(messages: Sequence[BaseMessage], saved_key: str) -> list[BaseMessage]:
-    """Google does not say whether another key's signatures are taken (read on
-    2026-12-25), so none is sent.
+    """Google does not say whether it takes another key's signatures (read on 2026-12-25),
+    so none is sent.
 
-    A call without one is refused in the turn that is going on, and LangChain's
-    package puts in its place the words that Google gives for that.
+    It refuses a call without one in the turn that is going on, and LangChain's package
+    puts in its place the words that Google gives for that.
     """
     return prepared(messages, lambda reply: written_by(reply, "google_genai", saved_key))
 
 
 def _cached_system(text: str) -> SystemMessage:
-    """As it is: Google keeps the opening of a long prompt without being asked to."""
+    """Google keeps the opening of a long prompt without being asked to."""
     return SystemMessage(text)
 
 
 def _ending(reply: AIMessage) -> Ending:
-    """A prompt that Google blocked has no reply, and so no reason that it ended for.
-
-    LangChain gives an empty message for it, without the tokens Google reports. It
-    bills none for one: https://aistudio.google.com/docs/billing, read on 2026-12-24.
+    """For a prompt that Google blocked, LangChain gives an empty message without a reason
+    and without the tokens Google reports. Google bills none for one:
+    https://aistudio.google.com/docs/billing, read on 2026-12-24.
     """
     reason = reply.response_metadata.get("finish_reason")
     blocked = reason is None and reply.response_metadata.get("prompt_feedback") is not None
@@ -331,7 +312,7 @@ def _ending(reply: AIMessage) -> Ending:
 
 
 def _token_counts(usage: UsageMetadata) -> TokenCounts:
-    """LangChain reports the input with the tokens read from the cache inside it, and beside it."""
+    """LangChain counts the tokens read from the cache in the input too."""
     read = usage.get("input_token_details", {}).get("cache_read", 0)
     return TokenCounts(
         input=usage["input_tokens"] - read,
@@ -366,8 +347,7 @@ def _failure_reason(error: Exception) -> tuple[str, KeyFailure | None]:
             return "no-credit", "no-credit"
         return blocked(status), None
     if status == 404:
-        # Most likely this app names a model Google no longer serves, which is no
-        # fault of the key: the key is left as it is and the operator is told.
+        # Most likely this app names a model Google no longer serves, so the key is not marked.
         return "model-not-found", None
     if status in (408, 504):  # the second for the limit the client sends with a request
         return "timed-out", None
@@ -412,7 +392,7 @@ GOOGLE = Provider(
     # From https://aistudio.google.com/docs/tokens, read on 2026-12-25
     characters_a_token=Decimal("4"),
     tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
-    # It keeps one where it can and promises none:
+    # It keeps an opening where it can and promises none:
     # https://aistudio.google.com/docs/caching, read on 2026-12-25
     reads_an_opening_back=False,
     errors=_errors,
@@ -449,8 +429,8 @@ GOOGLE = Provider(
             "failures this service does not know from its own faults; unset it",
             refused_when_empty=False,
         ),
-        # LangChain's package does not tell the client it builds which service to ask, and
-        # the client then goes by these.
+        # LangChain's package does not tell the client it builds which service to ask, so
+        # the client goes by these.
         *(
             RefusedSetting(
                 name,

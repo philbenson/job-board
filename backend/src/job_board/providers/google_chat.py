@@ -1,8 +1,6 @@
-"""LangChain's Gemini as this service asks it: apart from ``google``, to be imported when used.
+"""LangChain's Gemini as this service asks it, imported only where it is used.
 
-A class made from a client's own needs the client to be imported with it.
-``google`` is imported wherever the service names its providers, so it imports
-this module only inside the functions that need it.
+It loads the client, which ``google`` must not (see ``provider``).
 """
 
 from functools import partial
@@ -23,15 +21,13 @@ ERRORS = (APIError, ChatGoogleGenerativeAIError, httpx2.RequestError)
 
 
 class SaysNothing(Exception):
-    """An answer that came as a success, with nothing in it that Google says in a reply."""
+    """An answer that came as a success and is no reply."""
 
 
 def _says_nothing(result: ChatResult) -> bool:
-    """Whether Google's package made an empty message of an answer that is no reply.
-
-    It does of any JSON it finds no reply in, as of an empty body. A reply reports
-    its tokens or says how it ended, even one with no words, and a prompt that
-    Google blocked says so.
+    """Google's package makes an empty message of any JSON it finds no reply in, and of an
+    empty body. A reply reports its tokens or says how it ended, even one with no words,
+    and a prompt that Google blocked says so.
     """
     (reply,) = result.generations
     message = reply.message
@@ -43,10 +39,8 @@ def _says_nothing(result: ChatResult) -> bool:
 
 
 class NamesAnUnreadableReply(ChatGoogleGenerativeAI):
-    """LangChain's Gemini, a reply that cannot be read raised as ``UnreadableReply``."""
-
-    # Whether Google may keep a prompt that is long enough, which it does without being
-    # asked and charges for: https://aistudio.google.com/docs/caching, read on 2026-12-25.
+    # Google keeps a prompt that is long enough without being asked, and charges for it:
+    # https://aistudio.google.com/docs/caching, read on 2026-12-25.
     keeps_what_it_reads: bool = True
 
     async def _agenerate(
