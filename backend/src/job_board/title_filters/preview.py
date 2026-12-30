@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.models import DroppedPosting, Posting
 from job_board.postings.duplicates import shown_among
 from job_board.postings.head import PostingHead
+from job_board.postings.left_to_rate import NEWEST_FIRST
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.search_and_checks import drops_among
@@ -60,14 +61,6 @@ def compared(
     )
 
 
-# The order scoring reads open postings in.
-_NEWEST_FIRST = (
-    Posting.first_published_at.desc().nulls_last(),
-    Posting.first_seen_at.desc(),
-    Posting.id.desc(),
-)
-
-
 def _each_job_once(postings: Select[int], person_id: int) -> Select[int, str, str, str, str, int]:
     """What to show the person of these open postings, each row carrying the count of all shown."""
     # One statement for the rows and the count, so the two always agree.
@@ -88,7 +81,7 @@ async def newest_of(
     """The newest MAX_PREVIEWED of the jobs ``drops`` names, and how many there are."""
     # One array, so no number of drops passes PostgreSQL's limit on parameters.
     named = select(Posting.id).where(Posting.id == any_(literal(list(drops), ARRAY(BigInteger))))
-    statement = _each_job_once(named, person_id).order_by(*_NEWEST_FIRST).limit(MAX_PREVIEWED)
+    statement = _each_job_once(named, person_id).order_by(*NEWEST_FIRST).limit(MAX_PREVIEWED)
     found = (await session.execute(statement)).all()
     return FilteredPostings(
         postings=[
@@ -119,7 +112,7 @@ def dropped_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         _each_job_once(still_open, person_id)
         .add_columns(DroppedPosting.kind, DroppedPosting.word)
         .join(DroppedPosting, and_(DroppedPosting.posting_id == Posting.id, mine))
-        # One run drops many at once, so those follow the order scoring reads.
-        .order_by(DroppedPosting.dropped_at.desc(), *_NEWEST_FIRST)
+        # One run drops many at once, so those follow the order postings are rated in.
+        .order_by(DroppedPosting.dropped_at.desc(), *NEWEST_FIRST)
         .limit(MAX_DROPPED)
     )

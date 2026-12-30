@@ -15,6 +15,15 @@ from job_board.postings.duplicates import asked_for_first, still_to_be_rated
 from job_board.postings.head import PostingHead
 from job_board.postings.pasted import pasted_postings
 
+# Newest by when the source first published them; postings without that date come after
+# every dated one. Ties fall to the newest first seen, then the highest id, so the order
+# is total and a batch never depends on chance.
+NEWEST_FIRST = (
+    Posting.first_published_at.desc().nulls_last(),
+    Posting.first_seen_at.desc(),
+    Posting.id.desc(),
+)
+
 
 @dataclass(frozen=True)
 class OpenPosting(PostingHead):
@@ -49,10 +58,6 @@ async def _unscored_postings(
 
     Each comes with the four values ``job_board.postings.duplicates.one_board_each``
     reads: of a job listed on several boards, every posting left is here.
-
-    Newest by when the source first published them; postings without that date
-    come after every dated one. Ties fall to the newest first seen, then the
-    highest id, so the order is total and a batch never depends on chance.
     """
     left = still_to_be_rated(person_id)
     rows = await session.execute(
@@ -68,10 +73,6 @@ async def _unscored_postings(
             left.c.fresh,
         )
         .join(left, left.c.posting_id == Posting.id)
-        .order_by(
-            Posting.first_published_at.desc().nulls_last(),
-            Posting.first_seen_at.desc(),
-            Posting.id.desc(),
-        )
+        .order_by(*NEWEST_FIRST)
     )
     return rows.all()
