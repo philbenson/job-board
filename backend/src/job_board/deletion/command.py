@@ -1,17 +1,17 @@
 """``python -m job_board.deletion --person <number or sign-in id>``: delete one person's data.
 
-For whoever runs the service, when the person cannot ask for it themselves.
-Exits 0 when the person was deleted; 1 when nobody was, since no one here has
-that number or id, something of theirs was still being saved, or the database
-did not answer; 2 when it refused to start. It needs only DATABASE_URL, read
-from the environment or a .env file in the working directory.
+For whoever runs the service, when the person cannot ask for it themselves. Exits 0 when
+the person was deleted; 1 when nobody was, since no one here has that number or id,
+something of theirs was still being saved, or the database did not answer; 2 when it
+refused to start. It needs only DATABASE_URL, read from the environment or a .env file in
+the working directory.
 
-It ends with a traceback, and 1, when the connection breaks. If that was as it
-committed, the person may be deleted with no line to say so. Running it again
-settles it: that nobody has the number or id then means they are.
+It ends with a traceback, and 1, when the connection breaks. If that was as it committed,
+the person may be deleted with no line to say so. Running it again settles it: that nobody
+has the number or id then means they are.
 
-Invariant: it never repeats what was typed, which may be an email address by
-mistake, and it names a person by their number alone.
+Invariant: it never repeats what was typed, which may be an email address by mistake, and
+it names a person by their number alone.
 """
 
 import argparse
@@ -52,7 +52,6 @@ class _Arguments(argparse.ArgumentParser):
 
 
 def _person(typed: str) -> int | str:
-    """A person's number, or their sign-in id."""
     if NUMBER.fullmatch(typed):
         return int(typed)
     if SIGN_IN_ID.fullmatch(typed):
@@ -84,7 +83,6 @@ async def _delete(database_url: str, person: int | str) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Delete the person the arguments name and give the exit code."""
     configure_logging()
     parser = _Arguments(
         prog="python -m job_board.deletion",
