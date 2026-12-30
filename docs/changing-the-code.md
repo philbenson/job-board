@@ -24,7 +24,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
-**`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link.
+**`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link. It does ask whose the posting is. One can belong to one person, and to anybody else its id is one that does not exist, so an id that a request or a model gave is looked up through `theirs_to_act_on` or `job_key_of`. `tests/whole/test_requests_that_name_a_posting.py` tries each request that the API describes, a new one too. Nothing notices a read anywhere else, such as in a new tool of the questions.
 
 `select_batch` in `scoring/selection.py` chooses what to rate in three steps, whose order must hold:
 

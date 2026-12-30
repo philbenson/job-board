@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.model_key.saved_key import SavedKey, working_key
 from job_board.model_runs.unfinished import AskedFor, run_has_died
 from job_board.person_row import take_turn
-from job_board.postings.duplicates import is_rated_for
+from job_board.postings.duplicates import awaits_its_text, is_theirs_to_act_on
 
 A_DAY = timedelta(hours=24)
 
@@ -31,7 +31,11 @@ class NoWorkingKey(Exception):
 
 
 class NoSuchLead(Exception):
-    """The posting asked about is not one rated for the person."""
+    """The posting asked about is not the person's to act on."""
+
+
+class NoTextYet(Exception):
+    """The person added the posting asked about, and has not given its text."""
 
 
 class StillRunning(Exception):
@@ -91,8 +95,11 @@ async def turn_to_ask(
     key = await working_key(session, person_id)
     if key is None:
         raise NoWorkingKey
-    if about is not None and not await is_rated_for(session, person_id, about):
-        raise NoSuchLead
+    if about is not None:
+        if not await is_theirs_to_act_on(session, person_id, about):
+            raise NoSuchLead
+        if await awaits_its_text(session, about):
+            raise NoTextYet
 
     theirs = kind.of(person_id)
     await session.execute(

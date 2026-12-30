@@ -81,7 +81,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
 - **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. A posting is dropped before `one_board_each`, never after, or it holds back its copies on other boards. The search and the checks do it, in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Pasted postings are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
-- **Which postings** a mark, a star or a writing covers is said once, in `postings/duplicates.py`.
+- **Which postings** a mark, a star or a writing covers is said once, in `postings/duplicates.py`. So is which posting a person can act on: one that another person added answers them as a number that does not exist.
 - **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write.
 - **A tailored resume adds nothing.** Never loosen the check of that to pass one honest line without looking for the made-up line that would pass with it.
 - **The ratings' evaluation** never reaches LangSmith: it turns tracing off around its calls.

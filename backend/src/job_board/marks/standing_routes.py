@@ -4,9 +4,9 @@ The page asks it when a mark, an undo or a star got no answer, since only this
 says whether the change was made.
 
 Invariant: a person is told of their own marks and stars alone. A posting that
-is not there, one never rated for them and another person's lead all answer the
-same 404. A mark and a star outlive the rating they were made on, so either is
-still answered once that is gone.
+is not there, one never rated for them, another person's lead and a job that another
+person added all answer the same 404. A mark and a star outlive the rating they were
+made on, so either is still answered once that is gone.
 
 Invariant: no mark or undo of theirs is under way when the answer is read. The
 read takes the person's turn, as those changes do, so one that took it first is
@@ -36,9 +36,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.reading import Mark, as_marks_has_it
 from job_board.marks.saving import mark_on_job
-from job_board.models import Person, Posting
+from job_board.models import Person
 from job_board.person_row import take_turn
-from job_board.postings.duplicates import rating_read, stars_of_job
+from job_board.postings.duplicates import is_theirs_to_act_on, job_key_of, stars_of_job
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
 from job_board.web.request_state import get_session
@@ -93,16 +93,13 @@ async def read_standing(
     if not await _took_turn(session, person.id):
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=STILL_CHANGING)
     mark = await mark_on_job(session, person.id, posting_id)
-    found = (
-        await session.execute(
-            select(
-                stars_of_job(person.id, Posting.job_key).correlate(Posting).exists(),
-                rating_read(Posting, person.id),
-            ).where(Posting.id == posting_id)
-        )
-    ).one_or_none()
-    starred, rated = (False, None) if found is None else found
-    if mark is None and not starred and rated is None:
+    stars = stars_of_job(person.id, job_key_of(person.id, posting_id)).correlate(None)
+    starred = bool(await session.scalar(select(stars.exists())))
+    if (
+        mark is None
+        and not starred
+        and not await is_theirs_to_act_on(session, person.id, posting_id)
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
     return Standing(
         mark=None if mark is None else await as_marks_has_it(session, mark), starred=starred

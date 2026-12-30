@@ -283,6 +283,18 @@ async def test_another_persons_lead_answers_as_one_that_is_not_there(
     assert run.given == {}
 
 
+async def test_a_job_that_another_person_added_answers_as_one_that_is_not_there(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader, other = planted.person(), planted.person()
+    planted.score(reader, planted.posting(title="Harbour Engineer"))
+    theirs = planted.posting(owner=other, title="Harbour Engineer")
+    run = RunReading(sessions, reader.id)
+
+    assert await asked(run, "read_lead", lead_id=theirs) == NO_SUCH_LEAD
+    assert run.given == {}
+
+
 async def test_marks_come_latest_first_with_updates_reasons_and_whether_still_open(
     planted: Planted, sessions: Sessions
 ) -> None:

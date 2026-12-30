@@ -14,6 +14,9 @@ These rules hold:
   asked wherever open postings are listed. What reads one posting by its id goes
   by what the person has on it instead, so a job that they marked, starred or had
   something written about stays theirs to read.
+- A posting can belong to one person (``Posting.person_id``), and to everybody else its
+  id is one that does not exist. What a request or a model names by its id is looked up
+  through ``theirs_to_act_on`` or ``job_key_of``, which both ask whose it is.
 - A person pays for one rating of a job, however many boards list it
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
@@ -172,7 +175,9 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
 def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     """The id of the score this person has for a posting, open or closed, or null.
 
-    It is the posting's own, or else the twin's that ``leads_of`` would read.
+    It is the posting's own, or else the twin's that ``leads_of`` would read. Of another
+    person's own posting it can be a twin's too, and nothing here asks whose it is: that
+    is for ``theirs_to_act_on``.
     """
     rated = aliased(Posting)
     own = rated.id == posting.id
@@ -188,6 +193,10 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     )
 
 
+def _anybodys_or_theirs(person_id: int) -> ColumnElement[bool]:
+    return or_(Posting.person_id.is_(None), Posting.person_id == person_id)
+
+
 def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     """Whether a posting, open or closed, is one the person can do something about.
 
@@ -197,7 +206,7 @@ def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     """
     added = aliased(Posting)
     return and_(
-        or_(Posting.person_id.is_(None), Posting.person_id == person_id),
+        _anybodys_or_theirs(person_id),
         or_(
             rating_read(Posting, person_id).is_not(None),
             exists()
@@ -207,14 +216,33 @@ def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     )
 
 
-async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -> bool:
-    """Whether this person has a rating of a posting, open or closed, or of a twin of it."""
-    rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
-    return await session.scalar(rated) is not None
+async def is_theirs_to_act_on(session: AsyncSession, person_id: int, posting_id: int) -> bool:
+    found = select(Posting.id).where(Posting.id == posting_id, theirs_to_act_on(person_id))
+    return await session.scalar(found) is not None
 
 
-def job_key_of(posting_id: int) -> ScalarSelect[str]:
-    return select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
+async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
+    """Whether a person added the posting and has not given its text yet.
+
+    A board's posting with no text is another case: the board has none to give, and what is
+    asked about it is answered from the rest.
+    """
+    waits = select(Posting.id).where(
+        Posting.id == posting_id, Posting.person_id.is_not(None), Posting.content_html.is_(None)
+    )
+    return await session.scalar(waits) is not None
+
+
+def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
+    """The key of a posting's job, or null for one that does not exist or is another person's.
+
+    With a null key there is no mark, star or writing of the job to find.
+    """
+    return (
+        select(Posting.job_key)
+        .where(Posting.id == posting_id, _anybodys_or_theirs(person_id))
+        .scalar_subquery()
+    )
 
 
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:

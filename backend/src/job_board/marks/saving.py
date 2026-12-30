@@ -15,9 +15,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listing import lead_now
-from job_board.models import ApplicationUpdate, LeadMark, Posting
+from job_board.models import ApplicationUpdate, LeadMark
 from job_board.person_row import take_turn
-from job_board.postings.duplicates import mark_to_answer_with, marks_of_job
+from job_board.postings.duplicates import job_key_of, mark_to_answer_with, marks_of_job
 from job_board.table_codes import MarkKind
 
 
@@ -47,10 +47,10 @@ class WouldLoseUpdates(Exception):
 
 async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) -> LeadMark | None:
     """The person's mark, whichever board's posting they made it on."""
+    on_the_job = marks_of_job(person_id, job_key_of(person_id, posting_id)).correlate(None)
     found: LeadMark | None = await session.scalar(
         select(LeadMark)
-        .join(Posting, Posting.id == posting_id)
-        .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
+        .where(LeadMark.id.in_(on_the_job))
         .order_by(*mark_to_answer_with(posting_id))
         .limit(1)
     )

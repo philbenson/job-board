@@ -69,7 +69,8 @@ async def _brief_of(session: AsyncSession, person_id: int, posting_id: int) -> B
         409: {
             "model": Refused,
             "description": f"{DATA_DELETED}, or a brief needs a working key and a resume whose "
-            "text the person checked, or their last brief is still being written",
+            "text the person checked, or the job is one that they added without its text, or "
+            "their last brief is still being written",
         },
         429: {"model": Refused, "description": "As many briefs as one person can have in a day"},
     },
