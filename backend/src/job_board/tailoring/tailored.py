@@ -12,8 +12,7 @@ not read that rest, since it would then refuse honest lines too.
 
 A line that was refused is not sent back to the model, which the person would pay for. The
 lines it names stand in its place, word for word and marked, each once however many refused
-lines name it. A line that names none of theirs is left out. Both are counted, so that the
-page can say so.
+lines name it. One that names none of theirs is left out. The page tells how many of both.
 
 What the check cannot catch in a line it cannot catch between two either: a line that is true
 of one job may stand under the heading of another.
@@ -95,8 +94,6 @@ def _listed(sent: object, name: str) -> list[object]:
 
 
 class _Reading:
-    """One draft on its way to be kept, with what was counted of it so far."""
-
     def __init__(self, own: Sequence[str]) -> None:
         self.own = own
         self.in_english = is_in_english(own)
@@ -212,7 +209,6 @@ def tailored(sent: object, own: Sequence[str]) -> Tailored:
 
 
 def as_text(written: Tailored) -> str:
-    """The whole of it as plain text, in the order it is shown."""
     contact = [written.source[number - 1] for number in written.contact]
     blocks = [contact] if contact else []
     for section in written.sections:

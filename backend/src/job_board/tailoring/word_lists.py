@@ -23,7 +23,6 @@ def separate(words: str) -> list[str]:
     return words.split()
 
 
-# Words of a degree, a certificate, a prize, or another thing that is given to a person to hold.
 CREDENTIALS = frozenset(
     separate("""
         accredited award awarded bachelor certificate certification certified chartered clearance
@@ -82,7 +81,6 @@ LOWERED_IN_CHINESE = (
     r"|[\u90e8\u9662\u6821\u793e\u5e97\u4f1a\u6703\u8bfe\u8ab2\u6240\u5904\u8655][\u957f\u9577])"
 )
 
-# How a rank is written short, as whole words of plain text.
 RANKS_WRITTEN_SHORT = {"sr": "senior", "jr": "junior", "vp": "vice president"}
 
 # Names people often write without their capital. One written small is caught by this list

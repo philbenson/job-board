@@ -222,12 +222,12 @@ def _handles(text: str) -> set[str]:
 
 
 def _words_in_place(text: str) -> list[tuple[str, str]]:
-    """Each word of the text, and what stands before it in the text."""
+    """Each word, and all that stands before it in the text."""
     return [(without_possession(found[0]), text[: found.start()]) for found in WORD.finditer(text)]
 
 
 def _may_be_named(word: str, before: str, source: Source) -> bool:
-    """Whether the word is no name, or one the person's own text has."""
+    """Whether the word is no name, or one the source has."""
     small = word.casefold()
     has_a_capital = word != small
     if word == "I" or not (has_a_capital or small in NAMES_WRITTEN_SMALL or _HAS_A_SIGN.search(word)

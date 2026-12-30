@@ -68,12 +68,10 @@ mark of a list, such as "•", where the line it comes from does.
 
 
 def numbered(own: Sequence[str]) -> str:
-    """The lines of the resume as the model reads them, each after its number."""
     return "\n".join(f"{number}: {line}" for number, line in enumerate(own, start=1))
 
 
 def prompt_messages(provider: Provider, *, own: Sequence[str], posting: str) -> list[BaseMessage]:
-    """The messages that ask for one tailored resume."""
     texts = {"resume": numbered(own), "posting": posting}
     blocks = [f"<{tag}>\n{_as_data(text)}\n</{tag}>" for tag, text in texts.items()]
     return [provider.cached_system(INSTRUCTIONS), HumanMessage("\n\n".join(blocks))]

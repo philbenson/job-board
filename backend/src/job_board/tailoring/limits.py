@@ -1,10 +1,9 @@
-"""What one tailored resume may take, and one person in a day: every limit, with its reason.
+"""What one tailored resume may take, and one person in a day.
 
-About the most one can cost, for text in English at 2.7 characters a token, with the dearest
-of the providers, Anthropic: 31 cents, so $3.10 for all of a day's. That is a reply of
-MAX_TOKENS (24 cents), and a resume and a posting that each fill every limit they have, some
-45,000 characters with the instructions (7 cents). For a resume of two pages, it is about 13
-cents. ``provider_choice/cost_estimates.py`` works both out for each provider.
+With the dearest of the providers, Anthropic, one in English costs at most about 31 cents, so
+$3.10 for all those of a day: a reply of MAX_TOKENS (24 cents), and a resume and a posting that
+each fill every limit they have (7 cents). With a resume of two pages it is about 13 cents.
+``provider_choice/cost_estimates.py`` works both out for each provider.
 """
 
 from datetime import timedelta
@@ -30,6 +29,5 @@ RUN_SECONDS = (
     max(reply_seconds(provider) for provider in PROVIDERS.values()) + CHECK_SECONDS + WRITE_SECONDS
 )
 # An unfinished one older than this has no run left to end it: its process died, or its end
-# could not be written. The minute over RUN_SECONDS is for the start of a run and the writing
-# of its end.
+# could not be written. The minute more is for the start of a run and the writing of its end.
 STALE_AFTER = timedelta(seconds=RUN_SECONDS + 60)
