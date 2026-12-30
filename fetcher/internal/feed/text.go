@@ -24,7 +24,6 @@ const (
 // log line, since a stranger wrote it.
 var textID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 
-// IsTextID reports whether a source's text id has the shape of one.
 func IsTextID(id string) bool { return textID.MatchString(id) }
 
 // WithoutNUL removes every NUL character. PostgreSQL refuses it in text, so one
@@ -103,8 +102,8 @@ func PlacesInOneText(text string) string {
 	return line
 }
 
-// Time is a moment as a feed writes it, in the form of RFC 3339, or false for any
-// other text and for a moment IsReadable refuses.
+// Time is a moment as a feed writes it, in the form of RFC 3339, if IsReadable
+// takes it.
 func Time(text string) (time.Time, bool) {
 	moment, err := time.Parse(time.RFC3339, text)
 	return moment, err == nil && IsReadable(moment)

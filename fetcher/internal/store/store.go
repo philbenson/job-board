@@ -24,7 +24,6 @@ type Store struct {
 	conn   *pgx.Conn
 }
 
-// Connect opens the connection and checks the database answers.
 func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
@@ -432,7 +431,6 @@ func (s *Store) RecordRun(ctx context.Context, run Run) error {
 	return err
 }
 
-// nullIfEmpty makes an absent optional text NULL rather than an empty string.
 func nullIfEmpty(value string) *string {
 	if value == "" {
 		return nil

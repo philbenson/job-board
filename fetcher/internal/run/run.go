@@ -86,11 +86,11 @@ type Runner struct {
 
 // Boards makes one run, in this order, and reports whether it succeeded.
 //
-//   - It records which boards the settings name, then reads each of them, source
-//     by source in the order given.
-//   - It closes the postings of the boards whose last link went. That comes
-//     before any linked board is read, so that a run whose time ends among those
-//     has done it.
+//   - It records which boards the settings name, and reads each of them.
+//   - It reads the links from the database, now and not at the start, since a
+//     link may be removed in the minutes the boards take.
+//   - It closes the postings of the boards whose last link went, before it reads
+//     any linked board, so that a run whose time ends among those has done it.
 //   - It reads the boards that only links people pasted name. Sources must hold
 //     every source a link can name, with no boards if the settings name none on
 //     it.
@@ -99,22 +99,19 @@ type Runner struct {
 //   - It reads the application forms that are due, last so that a slow form never
 //     costs a board its reading.
 //
-// The links are read from the database once the settings' boards have been read,
-// which can take minutes, so that a link removed meanwhile counts.
-//
 // The run succeeds when every board of the settings was read, or left alone
 // because its source had been asked enough, and nothing of the run's own went
-// wrong. A lock it turns out not to have held when it lets go of it is such a
-// fault. A board that only a link names may fail without failing the run, because
-// anyone can paste a link to a board that will never answer.
+// wrong, such as a lock it turns out not to have held. A board that only a link
+// names may fail without failing the run, because anyone can paste a link to a
+// board that will never answer.
 //
 // Invariant: one board failing never stops another, and a dropped database
 // connection fails at most the board in hand. The one exception is a source that
 // answers two boards in a row with 429, too many requests, or leaves three in a
 // row without an answer until the request is given up: it is asked for no other
-// board and no form in this run. It may count requests over all its boards, and a
-// source that is down would use up the run's time, half a minute a board. One
-// such board is not enough, since a board that is always like that would keep the
+// board and no form in this run. It may count requests over all its boards, and
+// one that is down would use up the run's time, half a minute a board. One such
+// board is not enough, since a board that is always like that would keep the
 // boards after it from ever being read.
 //
 // Invariant: each board is written whole or not at all, and each attempt is
@@ -161,7 +158,6 @@ func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 	return allSucceeded
 }
 
-// recordSettings records the boards of the settings and reports whether it could.
 func (r *Runner) recordSettings(ctx context.Context, sources []Source) bool {
 	for _, source := range sources {
 		if len(source.Boards) == 0 {
@@ -339,11 +335,10 @@ const (
 	timeoutsInARow = 3
 )
 
-// countAnswer counts what a source did when asked for a board, given the error of
-// fetching it. An answer sets the timeouts back, and the refusals too unless it
-// is one. A request that got no answer leaves the refusals, and counts as a
-// timeout only if it took all the time it had, since one cut off at once costs
-// the run none.
+// countAnswer counts a source's refusals and timeouts in a row, given the error
+// of fetching a board. A request that got no answer leaves the refusals as they
+// were, and is a timeout only if it took all the time it had, since one cut off
+// at once costs the run none.
 func (r *Runner) countAnswer(source string, err error) {
 	status := (*feed.StatusError)(nil)
 	switch {
@@ -372,7 +367,6 @@ func (r *Runner) leftAlone(source string) string {
 	return ""
 }
 
-// timedOut reports whether a request was given up because its time ran out.
 func timedOut(err error) bool {
 	var network net.Error
 	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout())

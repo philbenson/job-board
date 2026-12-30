@@ -109,7 +109,6 @@ func (r *Runner) problem(ctx context.Context, message string, err error, about .
 	r.Log.Log(ctx, level, message, slices.Concat(about, []any{"failure", code}, detail(code, err))...)
 }
 
-// notInSettings is the boards that no source's own list names, in their order.
 func notInSettings(boards []store.LinkedBoard, sources []Source) []store.LinkedBoard {
 	return slices.DeleteFunc(slices.Clone(boards), func(board store.LinkedBoard) bool {
 		return slices.ContainsFunc(sources, func(s Source) bool {

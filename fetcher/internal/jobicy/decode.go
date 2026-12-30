@@ -110,8 +110,7 @@ func level(said string) string {
 	return line
 }
 
-// period is one of Jobicy's pay periods in words; one it does not document stands
-// as it is.
+// period is one of Jobicy's pay periods in words.
 func period(said string) string {
 	switch said {
 	case "yearly":
@@ -139,8 +138,7 @@ type statuses struct {
 // longer shows, which it asks not to be read as closed.
 var words = map[string]posting.Status{"active": posting.Open, "closed": posting.Closed, "unknown": posting.Unknown}
 
-// decodeStatuses reads one status answer, by job id. A status in any other word
-// is refused.
+// decodeStatuses reads one status answer, by job id.
 func decodeStatuses(body []byte) (map[string]posting.Status, error) {
 	var decoded statuses
 	if err := json.Unmarshal(body, &decoded); err != nil {

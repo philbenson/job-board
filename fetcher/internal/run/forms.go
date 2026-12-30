@@ -96,8 +96,8 @@ func (r *Runner) forms(ctx context.Context, sources []Source) bool {
 	return true
 }
 
-// dueForms takes the lock on forms and finds those that are due. It returns the
-// lock it took even when what followed failed, for the caller to release.
+// dueForms returns the lock it took even when what followed failed, for the
+// caller to release.
 func (r *Runner) dueForms(ctx context.Context, sources []string) (*store.FormsLock, []store.DueForm, error) {
 	lock, err := r.Store.LockForms(ctx)
 	if err != nil {
