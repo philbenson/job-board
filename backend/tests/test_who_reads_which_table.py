@@ -71,6 +71,8 @@ READERS: Readers = {
         "who is scored is read with their key and profile, and whether they are still there",
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
+    # ``state`` and ``store`` use ``Posting`` for one job at a time, which ``duplicates`` is to
+    # answer.
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 

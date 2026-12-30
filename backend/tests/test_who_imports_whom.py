@@ -94,10 +94,8 @@ TIES: Ties = {
     ("scoring", "title_filters"): "a batch leaves out what the person's filters drop",
     ("standing", "marks"): "how a lead stands is told by its mark",
 }
-# The web files that every route shares.
-WEB: Parts = [
-    "web",
-]
+# The web files that routes of several features share.
+WEB: Parts = ["web"]
 # What starts something: a part, or one module of a feature.
 STARTS: Parts = [
     "app",
@@ -282,7 +280,8 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
     parts = {part_of(name) for name in there_are}
     listed = Counter([*shared, *features, *web, *starts])
     faults = [
-        f"{part} is in no list. Put it in FEATURES, SHARED, WEB or STARTS."
+        f"{part} is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
+        "routes of several features share it."
         for part in parts - {*listed}
     ]
     faults += [f"{part} is in two lists. Keep one." for part in listed if listed[part] > 1]
@@ -424,6 +423,7 @@ def test_lists_that_are_not_true() -> None:
         "gone is listed and is not there. Delete it.",
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
-        "links is in no list. Put it in FEATURES, SHARED, WEB or STARTS.",
+        "links is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
+        "routes of several features share it.",
         "people is in two lists. Keep one.",
     ]
