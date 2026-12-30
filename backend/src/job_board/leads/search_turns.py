@@ -20,5 +20,5 @@ class SearchTurns:
         self._turns: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
     def of(self, person_id: int) -> asyncio.Lock:
-        """To be held for the whole search and by nothing longer."""
+        """The person's turn. The caller holds it for the whole search and no longer."""
         return self._turns.setdefault(person_id, asyncio.Lock())

@@ -1,8 +1,4 @@
-"""``POST /leads/search``: the signed-in person's leads, a page at a time.
-
-Asked by ``POST`` because what is looked for goes in the body: ``search_request.py``
-says why.
-"""
+"""``POST /leads/search``: the signed-in person's leads, a page at a time."""
 
 from typing import Annotated
 

@@ -1,8 +1,7 @@
 """``/leads/{posting_id}/standing``: whether one lead is marked or starred, as it is now.
 
 The page asks it when a mark, an undo or a star got no answer, since only this
-says whether the change was made. It also asks when a mark or an undo was
-refused because the job holds another mark, to show the one there is now.
+says whether the change was made.
 
 Invariant: a person is told of their own marks and stars alone. A posting that
 is not there, one never rated for them and another person's lead all answer the
@@ -11,14 +10,16 @@ still answered once that is gone.
 
 Invariant: no mark or undo of theirs is under way when the answer is read. The
 read takes the person's turn, as those changes do, so one that took it first is
-in the answer, however it ended. Two kinds of change can still land after it: a
+in the answer, however it ended. The order is that in which they take the turn,
+not that in which they arrive. Two kinds of change can still land after it: a
 star, or a star taken away, which takes no turn, and a mark or an undo that has
-not taken its turn yet, though it may have arrived. So "not made" means "not made
-yet", which is what the page says when it offers the press again.
+not taken its turn yet. So "not made" means "not made yet", which is what the
+page says when it offers the press again.
 
-Pressing again is safe whichever way it was, but only with nothing between the two.
-A mark held up on its way, pressed again, saved and then undone is made again when
-the first press arrives at last.
+Pressing again is safe, whether or not the change was made: each of these changes
+made twice in a row is made once. That holds only with nothing between the two
+presses. A mark held up on its way, pressed again, saved and then undone is made
+again when the first press arrives at last.
 
 The wait for the turn has a limit, as each one holds a database connection that
 others need, and the page stops listening after five seconds.
@@ -60,7 +61,7 @@ class Standing(BaseModel):
 
 
 async def _took_turn(session: AsyncSession, person_id: int) -> bool:
-    """If not, nothing more can be read in the transaction.
+    """Whether their turn came in time. If not, nothing more can be read in the transaction.
 
     The limit is the transaction's own, so the connection's next user has none.
     """

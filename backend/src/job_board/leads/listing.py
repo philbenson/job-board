@@ -47,9 +47,6 @@ from job_board.table_codes import Workplace
 
 log = logging.getLogger(__name__)
 
-# No index orders the leads: the sort runs over one person's scored rows, which the unique
-# (person_id, posting_id) index finds. A run scores at most ``BATCH_SIZE``
-# (job_board.scoring.batch), and 100 is four runs' worth at 25 a run.
 MAX_LEADS = 100
 
 
@@ -76,8 +73,8 @@ class Lead(BaseModel):
     reason: str
     scored_at: datetime
     fit: int | None = Field(ge=0, le=100)
-    matches: list[str] | None  # what the posting asks for that the person has
-    gaps: list[str] | None  # what it asks for that their profile does not show
+    matches: list[str] | None
+    gaps: list[str] | None
     pay_ask: int | None  # like the posted pay, whole US dollars a year
     posted_pay_low: int | None
     posted_pay_high: int | None
@@ -130,6 +127,7 @@ class Leads(BaseModel):
 
 
 def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
+    """What a ``Lead`` is read from, of postings that the caller joins to their scores."""
     return select(
         Posting.id.label("posting_id"),
         Posting.title,
@@ -152,7 +150,7 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     )
 
 
-# Null when the form is unknown.
+# Over ``postings`` joined to the forms read for them. Null when the form is unknown.
 QUICK_APPLY = PostingForm.quick_apply
 
 
@@ -167,9 +165,9 @@ def _changed_since_rated() -> ColumnElement[bool]:
     A change that its board made between the fetcher's last reading and the
     rating is missed: the rating read the older text, and is the later of the two.
 
-    A posting listed after its rating reads one made from another board's. Its
-    date is then no change since, so nothing is said of it, even of a change
-    that it has later.
+    A posting listed after its rating shows one made from another board's posting,
+    of which its own date of change says nothing. The answer for it is False, even
+    after a later change.
     """
     return func.coalesce(
         and_(
@@ -196,7 +194,8 @@ def leads_statement(
     ``also`` is what a lead must be beside what the search says, over the same
     rows ``conditions`` reads, with each posting's form where one was read.
     """
-    # One statement for the page and the count, so the two always agree.
+    # One statement for the page and the count, so the two always agree. No index orders it: the
+    # sort runs over one person's scored rows, which the unique (person_id, posting_id) index finds.
     mine = leads_of(person_id)
     starred = is_starred(person_id)
     found = (
@@ -307,6 +306,7 @@ async def _names_for(
     if place is None and company is None:
         return None, None
     pairs = await named.pairs()
+    # The empty string stands for a posting that names no place, as ``found_for`` reads it.
     locations = {location or "" for location, _ in pairs}
     companies = {company for _, company in pairs}
 

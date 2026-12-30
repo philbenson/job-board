@@ -17,6 +17,8 @@ A lead may show an open posting while its rating was read from another copy of
 the same job, closed or gone stale since (see ``job_board.postings.duplicates``). Then
 the newness, the location, the company and the workplace the job board gives are the
 open posting's, and what the model read is the copy's.
+
+Every amount, location and company goes into the statement as a bound value.
 """
 
 from collections.abc import Iterable
@@ -67,7 +69,7 @@ PLACE_UNKNOWN = _mark("0.5")
 WORKPLACE: ColumnElement[str | None] = func.coalesce(Posting.workplace, Score.workplace)
 
 
-# The least when the posting names no most.
+# The most a posting says it pays, or the least when it names no most.
 TOP_PAY: ColumnElement[int | None] = func.coalesce(Score.posted_pay_high, Score.posted_pay_low)
 
 

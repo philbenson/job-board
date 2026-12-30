@@ -64,8 +64,8 @@ async def mark_lead(
 
     None when they have no rating of the posting to mark. A closed one can be
     marked: it may have closed while they were applying. A pass asked for again
-    takes the new reason, if one is given: undoing the pass is how a reason is
-    taken away.
+    takes the new reason, if one is given, and everything else of it stays:
+    undoing the pass is how a reason is taken away.
     """
     await take_turn(session, person_id)
     there = await mark_on_job(session, person_id, posting_id)
@@ -118,9 +118,9 @@ async def take_back(
     )
     if mark is None:
         return False
-    # The database answers in its session's zone, and Python calls no time in an hour that the
-    # clocks there repeat equal to one written another way. The page's has an offset, so it needs
-    # no such change, and putting a time of the year 1 in UTC can fail.
+    # In an hour that the clocks of its zone repeat, Python calls a time unequal to the same
+    # moment in any other zone. The database answers in its session's zone, so its time is put in
+    # UTC first. The page's has an offset and no such hour, and one of the year 1 can fail there.
     if marked_at is not None and mark.marked_at.astimezone(UTC) != marked_at:
         raise MarkedSince(_kind(mark))
     updates = await session.scalar(

@@ -8,9 +8,9 @@ A star covers its posting's job on every board (``job_board.postings.duplicates`
 taking it away removes every star they have on that job, whichever board's
 posting is named.
 
-Invariant: two requests at once end as one after the other would. Each change
-is one statement, and changes nothing when there is nothing left to change, so
-neither takes the person's turn first, as a mark does.
+Invariant: two requests at once end as one after the other would. A mark takes the
+person's turn for that. A star needs none, since each change is one statement, which
+changes nothing when there is nothing left to change.
 """
 
 from typing import Annotated

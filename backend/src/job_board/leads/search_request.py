@@ -83,10 +83,8 @@ class LeadSearch(LeadFilters):
 
 
 def companies_named(typed: str, companies: Iterable[str]) -> list[str]:
-    """Those of ``companies`` with ``typed`` in their name.
-
-    A full stop or an apostrophe alone is in no name.
-    """
+    """Those of ``companies`` with ``typed`` in their name."""
+    # Empty for a full stop or an apostrophe alone, and the empty string is in every name.
     part = folded(typed)
     return [company for company in companies if part and part in folded(company)]
 
