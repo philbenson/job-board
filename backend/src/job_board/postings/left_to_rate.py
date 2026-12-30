@@ -15,7 +15,6 @@ from job_board.postings.duplicates import (
 )
 from job_board.postings.head import PostingHead
 from job_board.postings.pasted import pasted_postings
-from job_board.table_codes import OWN
 
 # Postings with no date of publishing come last. The order is total, so that a batch
 # never depends on chance.
@@ -41,18 +40,18 @@ async def left_to_rate(
 
     They asked for one by pasting its link, or by adding its job with a text. When a board's
     posting is left to rate for a job that they added, it is that one they asked for, since the
-    other gives way to it. A board can have several with those words. They asked for one, the
-    newest, and only while the job has no rating: the rest are to be judged, as any other is.
+    other gives way to it. Of several with those words they asked for one, the newest, and only
+    while the job has no rating: the rest are to be judged, as any other is.
 
     Each list is newest first. A twin of a posting asked for is in neither, and reads its
     rating afterwards. Of any other job on several boards every posting left is here.
     """
     left = [OpenPosting(*row) for row in await _unscored_postings(session, person_id)]
     pasted = await pasted_postings(session, person_id)
-    named = {one.id: one.job_key for one in left if one.id in pasted or one.source == OWN}
-    by_words = await _jobs_added_and_not_rated(session, person_id) - {*named.values()}
+    linked = {one.job_key for one in left if one.id in pasted}
+    by_words = await _jobs_added_and_not_rated(session, person_id) - linked
     first = first_of_each_job(one for one in left if one.job_key in by_words)
-    asked_for = {*named, *(one.id for one in first.values())}
+    asked_for = pasted | {one.id for one in first.values()}
     return asked_for_first(
         (one for one in left if one.id in asked_for),
         (one for one in left if one.id not in asked_for),

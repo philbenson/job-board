@@ -179,6 +179,16 @@ async def test_a_job_added_asks_for_one_opening_the_newest_unless_a_link_names_a
     assert await jobs.batch(person) == Batch([], 1, [])
 
 
+async def test_a_job_added_twice_is_asked_for_once_with_the_text_given_last(jobs: Jobs) -> None:
+    person = await jobs.person()
+    await jobs.added(person, title="Chef", found=START)
+    last = await jobs.added(person, title="Chef", found=START + timedelta(days=1))
+
+    assert await jobs.batch(person) == Batch([last], 1, [])
+    await jobs.rate(person, last, 4)
+    assert (await jobs.batch(person), await jobs.leads(person)) == (Batch([], 1, []), [(last, 4)])
+
+
 async def test_a_job_added_asks_for_the_next_opening_when_the_one_rated_has_closed(
     jobs: Jobs,
 ) -> None:
