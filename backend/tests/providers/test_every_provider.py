@@ -300,8 +300,8 @@ async def test_a_connection_that_never_completes_is_given_up_long_before_a_slow_
         assert failure_reason(canned.provider, failed.value)[0] == "connection-error"
 
 
-@closed_by_whoever_built  # Anthropic's client follows one, which nothing here has changed
-async def test_a_key_is_not_taken_along_by_a_redirect(
+@every_provider
+async def test_nothing_is_taken_along_by_a_redirect(
     canned: Canned, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     code = canned.provider.code

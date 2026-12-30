@@ -1,16 +1,12 @@
 """The form a brief is asked for in, and what is read of a reply in it.
 
 The schema a provider is sent holds no bounds, since each takes only a part of JSON
-schema (their pages, read on 2026-12-25). The rules here hold the reply to them
-instead, as those of a rating do: the person has paid for the whole of it, so a
-line that breaks a rule leaves its list alone, and a reply is no brief only when it
-says nothing of the job.
+schema (their pages, read on 2026-12-25). The reply is held to them here instead. The
+person has paid for the whole of it, so a line that breaks a rule is left out by itself,
+and a reply is no brief only when it says nothing of the job.
 
-The fits that broke one are counted, because the page says how many it does not show. A
-fit given twice, or past the most asked for, is left out too and is not in that count:
-nothing was wrong with it.
-
-What a fit says was copied is not checked here (see ``job_board.briefs.brief``).
+The page says how many fits were left out for breaking a rule. One given twice, or past
+the most asked for, is not in that count: nothing was wrong with it.
 """
 
 from collections.abc import Callable
@@ -22,7 +18,7 @@ from job_board.model_runs.replies import line_in, sent_in
 from job_board.model_runs.run_errors import EmptyReply
 from job_board.providers.provider import Provider
 
-MAX_SENTENCES = 5  # on the job itself: what the work is, not the posting over again
+MAX_SENTENCES = 5
 MAX_FITS = 8  # as many as a person can speak to in one interview
 MAX_GAPS = 8
 MAX_QUESTIONS = 8  # more than there is ever time to ask, so there are some to choose from
@@ -69,7 +65,6 @@ def _parts(form: type[BaseModel]) -> Callable[[object], dict[str, str] | None]:
 
 _fit = _parts(Fit)
 
-# How each list's lines are read, and the most it keeps.
 _LISTS: dict[str, tuple[Callable[[object], object | None], int]] = {
     "job": (_line, MAX_SENTENCES),
     "fits": (_fit, MAX_FITS),
@@ -102,7 +97,7 @@ class Draft(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _the_lines_that_keep_the_rules(cls, reply: object) -> object:
+    def _keep_usable_lines(cls, reply: object) -> object:
         if not isinstance(reply, dict):
             return reply
         kept: dict[str, list[object]] = {}
@@ -125,10 +120,8 @@ class Draft(BaseModel):
 
 
 class ReadDraft(NamedTuple):
-    """What was read of a reply."""
-
     draft: Draft
-    unusable_fits: int  # entries of its fits that were too long or lacked a part
+    unusable_fits: int  # those too long or lacking a part
 
 
 def _unusable_fits(sent: object) -> int:
@@ -136,10 +129,10 @@ def _unusable_fits(sent: object) -> int:
 
 
 def draft_in(provider: Provider, answer: dict[str, Any]) -> ReadDraft:
-    """The draft in a reply, or the reason there is none, raised. That never quotes the reply."""
+    """The draft in a reply, or an error that never quotes the reply."""
     sent = sent_in(provider, answer)
     try:
         draft = Draft.model_validate(sent)
-    except ValueError:  # as pydantic says that it is no brief
+    except ValueError:  # pydantic's own, which quotes the reply
         raise EmptyReply from None
     return ReadDraft(draft, _unusable_fits(sent.get("fits")))

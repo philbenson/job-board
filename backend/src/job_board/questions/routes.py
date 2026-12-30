@@ -1,8 +1,7 @@
 """``/questions``: ask about one's own leads, and read the last question with its answer.
 
-Invariant: a question is written down only once it may be asked: with a working
-key, about no job but one rated for the person, with none of theirs still being
-answered, and with one left of the day's. Its run starts once it is committed.
+Invariant: a question is written down only once it may be asked (``take_question``), and its
+run starts once that is committed.
 
 Nothing here logs a question or an answer, and a refusal quotes neither.
 """

@@ -6,7 +6,8 @@ import unicodedata
 from job_board.tailoring.word_lists import RANKS_WRITTEN_SHORT, SAID_ANYWHERE
 from job_board.text.plain_words import holds, in_a_word
 
-# "B.Sc." is "BSc" and "U.S." is "US". Never "Node.js", nor a sentence that ends in a letter.
+# "B.Sc." is "BSc" and "U.S." is "US", and "Node.js" stays. A sentence that ends in one capital
+# loses its stop too: "in C. Then" is read as "in C Then".
 _LETTERS_WITH_STOPS = re.compile(r"\b(?:(?:[A-Z]|Ph|Ed|Sc)\.)+(?:[A-Z][a-z]{0,2}\b)?\.?(?=\W|$)")
 _SHORT_RANK = re.compile(rf"\b({'|'.join(RANKS_WRITTEN_SHORT)})\b\.?", re.I)
 # A word with the signs that are part of it, as in C++, .NET, Node.js, R&D and React-Native.
@@ -29,7 +30,7 @@ def words_of(text: str) -> list[str]:
 
 
 def stretches(text: str) -> list[str]:
-    """The text in parts, each of which says what it says of itself alone."""
+    """The text in parts, read apart: a no or a "helped" in one says nothing of another."""
     return _ENDS.split(text)
 
 
@@ -47,9 +48,11 @@ def stems_of(words: list[str]) -> set[str]:
 
 
 def shares(word: str, stems: set[str], text: str) -> bool:
-    """Whether a text with these stems has the word in a form of it, and it is no word of any line.
+    """Whether the text, which has these stems, holds the word or another form of it.
 
-    What parts no words with spaces has no stems, and there the word is looked for as it stands.
+    A word that any line may share (``SAID_ANYWHERE``) does not count. One in other letters than
+    the Latin ones is looked for as it stands too, since Chinese, for one, puts no spaces
+    between its words.
     """
     return not stems_of([word]).isdisjoint(stems) or (not is_latin(word) and holds(text, word))
 

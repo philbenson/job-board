@@ -1,8 +1,8 @@
 """Asking for a brief about one job, ending it, and reading the one a person has.
 
 What a brief is written from is read in the transaction that takes it, and held for its
-run. So the day it was asked for is the day the posting is read at, which the page says,
-and an edit made while the model writes is an edit since.
+run. So the day it was asked for is the day the posting is read at, and an edit made while
+the model writes is an edit since.
 """
 
 from dataclasses import dataclass, field
@@ -30,8 +30,6 @@ BRIEFS = Writing("a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code="b
 
 @dataclass(frozen=True)
 class AskedBrief(Taken):
-    """A brief taken, with all that it is written from."""
-
     posting_id: int
     posting: str = field(repr=False)
     profile: str = field(repr=False)
@@ -58,14 +56,13 @@ class BriefOfJob(WritingOfJob):
 def _digest(posting: str) -> str:
     """What tells one reading of a posting from another: the text that a model is sent of it.
 
-    So a change to how a posting is put to the model marks every brief kept by then as one
-    whose posting has changed since.
+    So a change to how a posting is put to the model marks every brief kept by then as changed.
     """
     return sha256(posting.encode()).hexdigest()
 
 
 async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> AskedBrief:
-    """Takes a brief, or raises why there can be none, having written nothing. Commits."""
+    """Takes a brief and commits, or raises why there can be none and writes nothing."""
     key = await turn_to_ask(session, BRIEFS, person_id, posting_id)
     resume = await checked_resume(session, person_id)
     profile = await profile_of(session, person_id)
@@ -95,8 +92,8 @@ async def end_brief(
 def _changed(now: str, digest: str) -> bool:
     """Whether the posting's text is another by now than the one a brief was written from.
 
-    A brief may have been written from the shorter text, which briefs once were. A change
-    to the part that it left out goes unnoticed for such a brief alone.
+    A brief may have been written from the shorter text, as they once were. A change to the
+    part left out goes unnoticed for such a brief alone.
     """
     return digest != _digest(now) and digest != _digest(cut_to_rate(now))
 

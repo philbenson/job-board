@@ -1,24 +1,21 @@
 """The interview's runs: each a task of the service's own, holding the interview's claim.
 
-Invariant: every run ends with its claim released, recording why it failed
-when it did, or left to go stale when the process dies or the release itself
-fails. A run that lost its claim, to another run or with an interview that was
-deleted, releases nothing: it never writes over the other run's claim, and it
-has not failed.
+Invariant: every run ends with its claim released, recording why it failed when it did, or
+left to go stale when the process dies or the release itself fails. A run that lost its
+claim, to another run or with an interview that was deleted, releases nothing, and it has
+not failed.
 
-Invariant: a run that finished or failed leaves its thread one saved step,
-the last, pruned while it still holds the claim, so each later request reads
-the conversation once rather than once per step. A run cut off by shutdown or
-taken over leaves its steps, as does one whose pruning fails, and the next run
-to end prunes them.
+A run that finished or failed prunes its thread to one saved step, the last, so each later
+request reads the conversation once and not once per step. One that is cut off by shutdown
+or taken over, or whose pruning fails, leaves its steps, and the next run to end prunes them.
 
-A turn asks on the key it started with and on no other. Once that key is
-removed, replaced or refused it sends nothing more and has failed, and a retry
-goes on from the last saved step on the key saved by then, or refuses without one.
+A turn asks on the key it started with and on no other. Once that key is removed, replaced
+or refused it sends nothing more and has failed, and a retry goes on from the last saved
+step on the key saved by then, and is refused when none is.
 
-Invariant: no log line or recorded failure quotes the resume, an answer, the
-profile or a reply. A failure is logged by its code, or by its type's name when
-it is unexpected, since an error's text may quote the request.
+Invariant: no log line or recorded failure quotes the resume, an answer, the profile or a
+reply. A failure is logged by its code, or by its type's name when it is unexpected, since
+an error's text may quote the request.
 """
 
 import asyncio
@@ -45,9 +42,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class InterviewServices:
-    """What an interview's runs reach the world through.
-
-    The run of a question, or of a writing about a job, has ``model_runs.one_run.RunServices``.
+    """What an interview's runs reach the world through. The run of a question, or of a writing
+    about a job, has ``model_runs.one_run.RunServices``.
     """
 
     graph: InterviewGraph = field(repr=False)
@@ -59,8 +55,6 @@ class InterviewServices:
 
 @dataclass(frozen=True)
 class Turn:
-    """One run of one person's interview, holding the claim ``run_id``."""
-
     person_id: int
     run_id: str
     thread_id: str
@@ -88,10 +82,9 @@ async def _has_lost_its_claim(services: InterviewServices, turn: Turn) -> bool:
 async def _converse(services: InterviewServices, turn: Turn) -> None:
     """Runs the graph until it waits or ends.
 
-    An answer is saved first, by the ``ask`` step alone, before anything that can
-    fail for a reason of its own: the client, the sealed key, the model. The page
-    has let go of the words by now, so a run that failed without them would lose
-    them, and a retry goes on from the last saved step.
+    An answer is saved first, by the ``ask`` step alone, before anything that can fail for a
+    reason of its own: the client, the sealed key, the model. The page has let go of the words
+    by now, so a run that failed before it saved them would lose them.
     """
     provider = turn.key.provider
     config = thread_config(turn.thread_id)
@@ -100,8 +93,8 @@ async def _converse(services: InterviewServices, turn: Turn) -> None:
     if isinstance(graph_input, Command):
         await services.graph.ainvoke(graph_input, config, context=context, interrupt_after=["ask"])
         graph_input = None
-    # In a thread: the first turn with a provider waits for its client to load, and
-    # the event loop has everybody else's requests to answer meanwhile.
+    # In a thread: the first turn with a provider waits for its client to load, and the event
+    # loop has everybody else's requests to answer meanwhile.
     await asyncio.to_thread(provider.load_client)
     key = open_sealed(
         turn.key.sealed, turn.person_id, provider.code, service_key=services.service_key
@@ -118,10 +111,9 @@ async def _converse(services: InterviewServices, turn: Turn) -> None:
 async def _count_unkept(services: InterviewServices, turn: Turn) -> None:
     """Counts a reply that was paid for and could not be kept, in the interview's own count.
 
-    The failed step keeps nothing, so without this neither the page nor the limit
-    on an interview would know of it, however often it was tried again. It is
-    written as though by the ``ask`` step, after which the interviewer comes next
-    as before. A failure to write is logged and changes nothing else.
+    The failed step keeps nothing, so without this neither the page nor the limit on an
+    interview would know of it, however often it was tried again. It is written as though by
+    the ``ask`` step, after which the interviewer comes next as before.
     """
     config = thread_config(turn.thread_id)
     try:
@@ -136,10 +128,9 @@ async def _count_unkept(services: InterviewServices, turn: Turn) -> None:
 async def _run(services: InterviewServices, turn: Turn) -> RunFailure | None:
     """Runs the graph. Gives the code of the failure that ended it, logged, or None.
 
-    Whatever fails, the claim is asked for before it is called a failure. Every
-    row of an interview goes with it and with its person, so between two
-    renewals a deletion can show as a write the database refuses, or go unseen
-    while the model fails on its own account.
+    Whatever fails, the claim is asked for before it is called a failure. Every row of an
+    interview goes with its person, so between two renewals a deletion can show as a write the
+    database refuses, or go unseen while the model fails on its own account.
     """
     try:
         await _converse(services, turn)
@@ -158,19 +149,14 @@ async def _run(services: InterviewServices, turn: Turn) -> RunFailure | None:
 
 
 async def _prune(services: InterviewServices, turn: Turn) -> None:
-    """Drops every step of the thread but the last, keeping that step's pending pause.
-
-    A failure is logged and changes nothing else: the steps stay, and the next
-    run to end prunes them.
-    """
+    """Drops every step of the thread but the last, keeping that step's pending pause."""
     try:
-        # Renewed first, so the prune runs only while this run holds the claim
-        # and never under a run that took it over.
+        # Renewed first, so that it never prunes under a run that took the claim over.
         if await renew_claim(services.sessionmaker, turn.person_id, turn.run_id):
             await services.saver.aprune([turn.thread_id], strategy="keep_latest")
     except Exception as error:
         if await _has_lost_its_claim(services, turn):
-            _lost_its_claim(turn)  # a deletion met it in the same rows
+            _lost_its_claim(turn)  # a deletion of the same rows, which may have ended the pruning
             return
         logger.warning(
             "person %d: could not prune the interview's steps: %s",

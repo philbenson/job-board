@@ -9,21 +9,24 @@ and nothing else: not the posting, not their profile, not the rest of the resume
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
 word of a title, a rank or a degree; or a no. It refuses one whose number means another thing
 than in the source: two things counted change numbers, "by 5%" becomes "to 5%", or "3 of 12"
-becomes 12. And it refuses one that leaves out a word by which the source says less, or moves
-it to another thing: a no, the "assistant" of a title, or the "helped" or "learning" before a
-claim. Last, it refuses a line that has no number and no telling word in common with its source.
+becomes 12. It refuses one that leaves out a word by which the source says less, or moves it
+to another thing: a no, the "assistant" of a title, or the "helped" or "learning" before a
+claim. Last, it refuses one with no number and no telling word in common with its source.
 
 What it cannot read it does not trust. A line of a resume that is not in English may use only
-the words of its source, and a line with a link, an address or a telephone number stands only
-as a whole copy. One with a handle, such as "@tidetools", needs the same handle in its source.
+the words of its source. A line stands only as a whole copy when it or its source has a link,
+an address or a telephone number, and one with a handle, such as "@tidetools", needs the same
+handle in its source.
 
 When in doubt it refuses, and the person's own words are shown instead, but for what is let by
-on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
+on purpose: a "supported" said of something else and help told as support, both told of in
+``said_of.py``, and, below, what a source says in words that are unknown here.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
 - a claim made in ordinary words, such as "designed" for "worked on", or a meaning made stronger;
-- a claim held back that is made outright beside a "supported" of something else;
+- a claim made outright that the source holds back, when the line says "supported" of something
+  else;
 - "served 70 customers" or "support for customers" where the source says "helped";
 - a degree, a title, an employer or a skill that the source names in words unknown here as one not
   held, somebody else's or only hoped for: "60 credits toward", "worked for the director" or
@@ -31,12 +34,12 @@ on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
 - a name or a title written in small letters that no list here has, such as "team leader";
 - two true facts of the source joined into a false one, as when the "fluent" of one language is
   given to another, or its number given to something it does not count;
-- a "helped" or a "not" that stands in the half of a sentence on a line that is not named;
+- a claim whose "helped" or "not" is in the half of its sentence on another line of the resume,
+  which the model did not name;
 - and what else a line leaves out.
 
-Only the person can tell those, which is why the page asks them to read each line against their
-own, and to look for a degree, a title or an employer they never had.
-``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
+Only the person can tell those, so the page asks them to read each line against their own.
+``tests/invented_rewordings.txt`` holds examples of them all, as its limits.
 """
 
 import re
@@ -112,7 +115,7 @@ def added_fact(line: str, source: Source, *, in_english: bool) -> Added | None:
         return "unread"
     if any(word in TITLE_WORDS and word not in source.titles for word in titles_of(words)):
         return "title"
-    if raises_a_title(rest, source.lowered_titles):
+    if raises_a_title(_as_written(line), source.lowered_titles):
         return "title"
     if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
         return "name"
@@ -130,22 +133,22 @@ def added_fact(line: str, source: Source, *, in_english: bool) -> Added | None:
 
 
 class Source:
-    """The person's own text that a line rests on, read once for all that any line is asked.
-
-    ``own`` is the text of those lines, as ``own_lines.text_of`` gives it.
-    """
+    """The person's own lines that a line rests on, as ``own_lines.text_of`` gives them."""
 
     def __init__(self, own: str) -> None:
         self.own = own
         readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
-        self.plain = unbroken(plain(_with_dashes(written_out(own)), keep_case=True))[0]
+        # One reading, since a no or a "helped" is read in its sentence: with a word that a line
+        # broke at a hyphen left in its halves.
+        self.plain = _as_written(own)
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
         self.lowered_titles = lowered_titles(self.plain)
         self._stems = stems_of(words)
+        # By an empty line, so that no number of one counts the words of the next.
         readings_apart = "\n\n".join(unbroken(own))
         self._counted = counted(readings_apart)
         self._wholes = wholes(readings_apart)
@@ -199,6 +202,11 @@ class Source:
         return any(holds(text, spelling) for text in self.with_capitals for spelling in spellings)
 
 
+def _as_written(text: str) -> str:
+    """The text as plain text that keeps its numbers and capitals."""
+    return plain(_with_dashes(written_out(text)), keep_case=True)
+
+
 def _with_dashes(text: str) -> str:
     """The text with a long dash as a short one between spaces, since it parts two things."""
     return re.sub("[\u2014\u2015]", " - ", text)
@@ -226,12 +234,12 @@ def _handles(text: str) -> set[str]:
 
 
 def _words_in_place(text: str) -> list[tuple[str, str]]:
-    """Each word of the text, and what stands before it in the text."""
+    """Each word, and all that stands before it in the text."""
     return [(without_possession(found[0]), text[: found.start()]) for found in WORD.finditer(text)]
 
 
 def _may_be_named(word: str, before: str, source: Source) -> bool:
-    """Whether the word is no name, or one the person's own text has."""
+    """Whether the word is no name, or one the source has."""
     small = word.casefold()
     has_a_capital = word != small
     if word == "I" or not (has_a_capital or small in NAMES_WRITTEN_SMALL or _HAS_A_SIGN.search(word)
@@ -240,6 +248,7 @@ def _may_be_named(word: str, before: str, source: Source) -> bool:
     if source.names(word):
         return True
     first, _, rest = word.partition("-")
+    # Only the first letter may be a capital for where the word stands: "GO" is still a name.
     if word[1:] == small[1:] and any(_opens(part, before) for part in (small, first.casefold())):
         return True
     if rest in ENDINGS_OF_A_NAME:
@@ -260,9 +269,7 @@ def _opens(word: str, before: str) -> bool:
 
 
 def _is_in_another_language(words: list[str], source: Source) -> bool:
-    """Whether the small words of the line, or where it has none, of its source, are not English.
-
-    This is for a line of another language in a resume in English. With no such word in either
-    it is held to the rules for English.
+    """Whether the line is not in English, by its small words, or by its source's where its own
+    tell neither way. Where neither tells, it is held to the rules for English.
     """
     return (english_over_others(words) or english_over_others(source.words)) < 0

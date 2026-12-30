@@ -1,29 +1,27 @@
 """A tailored resume as it is kept and shown: a model's draft, once each line was checked.
 
 Invariant: a line that is not marked as the person's own words passed the check
-(``job_board.tailoring.added_facts``) against the lines of their resume that it names, one
-to three of them, all of which are there. A heading is one of their own or a plain one,
+(``added_facts.py``) against the lines of their resume that it names, from one to
+MOST_SOURCES of them, all of which are there. A heading is one of their own or a plain one,
 and what tells how to reach them is copied whole, by its number.
 
 A sentence of the resume may run over several of its lines, and the model may name only one.
-The rest of the sentence is then shown with it, as the source of the line or in its place,
-so that the person sees a "helped" that stands in the half that was not named. The check
-does not read that rest, since it would then refuse honest lines too.
+The rest of the sentence is then shown with it, as the source of the line or in its place, so
+that the person sees a "helped" that stands in the half that was not named. The check does
+not read that rest, since it would then refuse honest lines too.
 
-A line that was refused is never dropped in silence, nor sent back to the model to be
-written again, which the person would pay for. The lines it names stand in its place, word
-for word and marked, each once however many refused lines name it. A line that names none
-of theirs has nothing to stand for it, and is left out. Both are counted, so that the page
-can say so.
+A line that was refused is not sent back to the model, which the person would pay for. The
+lines it names stand in its place, word for word and marked, each once however many refused
+lines name it. One that names none of theirs is left out. The page tells how many of both.
 
-What the check cannot catch in a line it cannot catch between two either: a line that is
-true of one job may stand under the heading of another.
+What the check cannot catch in a line it cannot catch between two either: a line that is true
+of one job may stand under the heading of another.
 
-The numbered lines are kept beside the result, so that what is shown as the person's own
-is what the line was held to, whatever becomes of their resume.
+The numbered lines are kept beside the result, so that what is shown as the person's own is
+what the line was held to, whatever becomes of their resume.
 
-Invariant: all of it as plain text is no longer than a resume's text may be, their own
-words included, so that whatever is shown can be changed and saved.
+Invariant: all of it as plain text is no longer than a resume's text may be, their own words
+included, so that whatever is shown can be changed and saved.
 """
 
 from collections.abc import Sequence
@@ -39,8 +37,8 @@ from job_board.tailoring.headings import INSTEAD, heading_in
 from job_board.tailoring.languages import is_in_english
 from job_board.tailoring.own_lines import LONGEST_SENTENCE, text_of, whole_sentences
 
-LONGEST_TAILORED_LINE = LONGEST_SENTENCE  # as long as the longest of their own may be
-MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of all of it as text: it is a resume, cut or ordered
+LONGEST_TAILORED_LINE = LONGEST_SENTENCE
+MAX_CHARACTERS = MAX_RESUME_TEXT_LENGTH  # of all of it as text
 MAX_LINES = 200  # that are read: some four pages, past which nobody would check them one by one
 MAX_SECTIONS = 30  # a heading for each job of a long life, and the rest of the headings
 MAX_CONTACT_LINES = 10
@@ -96,8 +94,6 @@ def _listed(sent: object, name: str) -> list[object]:
 
 
 class _Reading:
-    """One draft on its way to be kept, with what was counted of it so far."""
-
     def __init__(self, own: Sequence[str]) -> None:
         self.own = own
         self.in_english = is_in_english(own)
@@ -107,7 +103,7 @@ class _Reading:
         self._sources: dict[tuple[int, ...], Source] = {}
 
     def _numbers(self, sent: list[object]) -> list[int]:
-        """Those that are the number of a line. JSON's ``true`` is none, though Python's is 1."""
+        """Those that number a line. JSON's ``true`` does not, though Python's is 1."""
         return [
             number
             for number in sent
@@ -152,7 +148,7 @@ class _Reading:
         return True
 
     def _line(self, sent: object) -> TailoredLine | None:
-        """What stands for one line that was sent, or None, once it is counted why nothing does."""
+        """What stands for one line that was sent, or None when nothing does, which is counted."""
         named = _listed(sent, "rests_on")
         numbers = self._numbers(named)
         if not numbers or self._lines_read == MAX_LINES:
@@ -213,7 +209,6 @@ def tailored(sent: object, own: Sequence[str]) -> Tailored:
 
 
 def as_text(written: Tailored) -> str:
-    """The whole of it as plain text, in the order it is shown."""
     contact = [written.source[number - 1] for number in written.contact]
     blocks = [contact] if contact else []
     for section in written.sections:
