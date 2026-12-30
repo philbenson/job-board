@@ -1,8 +1,8 @@
 import { ClerkProvider } from '@clerk/react'
 import type { ReactNode } from 'react'
-import { Account } from './components/Account.tsx'
-import { Boundary } from './components/Boundary.tsx'
-import { ServiceStatus } from './components/ServiceStatus.tsx'
+import { Account } from './components/account/Account.tsx'
+import { ServiceStatus } from './components/account/ServiceStatus.tsx'
+import { ErrorBoundary } from './components/panel/ErrorBoundary.tsx'
 
 type AppProps = {
   /** Clerk's publishable key; without one the app runs with sign-in off. */
@@ -16,9 +16,9 @@ type AppProps = {
  */
 function App({ publishableKey }: AppProps) {
   return (
-    <Boundary fallback={<PageStopped />}>
+    <ErrorBoundary fallback={<PageStopped />}>
       <Content publishableKey={publishableKey} />
-    </Boundary>
+    </ErrorBoundary>
   )
 }
 

@@ -1,11 +1,11 @@
 """The most that a text or a list may hold, checked, and said in the API's description.
 
 The web app says these limits itself, before it sends anything, and its
-``numberLimits.test.ts`` holds its copies to the description. ``maxLength`` would say
-something else there: it counts what is sent, and these checks count what is left once
-the ends are trimmed and the letters composed, or the repeats dropped. A list's
-``maxItems`` is likewise the most that may be sent. So each number has a name of its
-own, which whatever reads the description may pass over.
+``frontend/src/api/numberLimits.test.ts`` holds its copies to the description.
+``maxLength`` would say something else there: it counts what is sent, and these checks
+count what is left once the ends are trimmed and the letters composed, or the repeats
+dropped. A list's ``maxItems`` is likewise the most that may be sent. So each number has
+a name of its own, which whatever reads the description may pass over.
 """
 
 from collections.abc import Callable, Hashable

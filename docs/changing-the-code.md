@@ -30,6 +30,8 @@ Each package holds to a few rules, and some have no test behind them.
 
 ## Where a new module goes
 
+This is about the backend. For the web app, read [where a component goes](../frontend/README.md#where-a-component-goes).
+
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
@@ -66,8 +68,8 @@ A person's provider is read from their key's own row, never from a constant. The
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest -n 0 tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `model_runs/run_errors.py`, with a migration, since each table's check is made from it, and in the pages' sentences, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
-7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
+6. **A failure no other provider has**, if there is one: in `model_runs/run_errors.py`, with a migration, since each table's check is made from it, and in the web app's sentences in `frontend/src/components/wording/modelFailures.ts`, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
+7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `frontend/src/components/modelKey/KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
 
 These rules hold for every provider:
@@ -87,10 +89,10 @@ A brief is one kind, a tailored resume the other.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
 4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on that test's `STILL_TO_GO`.
 5. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
-6. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
+6. **The web app**: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
 7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
 8. **The sentences that name each kind**, in these places:
-   - in `frontend/src/components/`: `WhatALimitStops` in `KeyStepParts.tsx`, `dailyLimit` in `ModelKeyPanel.tsx`, and what `DeleteMyDataPanel.tsx` and `ResumePanel.tsx` say is kept;
+   - in `frontend/src/components/`: `WhatALimitStops` in `modelKey/KeyStepParts.tsx`, `dailyLimit` in `modelKey/ModelKeyPanel.tsx`, and what `account/DeleteMyDataPanel.tsx` and `resume/ResumePanel.tsx` say is kept;
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
    - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md), [the glossary](glossary.md) and the [front page](../README.md).
 
@@ -108,8 +110,8 @@ A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the pers
 2. **A row for it** in `PLANTS` in `tests/test_deletion_reach.py`. A table or column that says nothing of anyone is named in `SHARED` there instead. The tests fail until one or the other is done.
 3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion/removal.py`. Nothing there is today, and nothing notices when it is missing.
 4. **A new route that writes** can find the person gone, and answers 409. `web/writes_after_deletion.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
-5. **A new panel for signed-in people** goes in `Panels` in `frontend/src/components/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew. Give it a heading and an address in `frontend/src/components/pageParts.ts`, which the links at the top of the page are made from. Put it inside a `PanelBoundary` with that part, so that an error in it leaves the other panels on the page, and add it to `frontend/src/components/Account.boundaries.test.tsx`. Nothing notices a panel with no boundary.
-6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
+5. **A new panel for signed-in people** has [a folder named like its client](../frontend/README.md#where-a-component-goes), listed in `PANELS` in `frontend/src/components/folders.test.ts`, which fails until it is. The panel goes in `Panels` in `frontend/src/components/account/Account.tsx`, which leaves the page as soon as a deletion is asked for. Any later request would make the person's row anew. Give it a heading and an address in `frontend/src/components/panel/pageParts.ts`, which the links at the top of the page are made from. Put it inside a `PanelBoundary` with that part, so that an error in it leaves the other panels on the page, and add it to `Account.boundaries.test.tsx`, beside `Account.tsx`. Nothing notices a panel with no boundary.
+6. **Two lists tell people what is kept.** Name the new thing in the one in `frontend/src/components/account/DeleteMyDataPanel.tsx`, which says what a deletion takes, and in the table of [Personal data](personal-data.md#what-is-kept-and-where). Nothing notices when either is missing.
 
 Work under way when a person goes ends quietly. The interview's run ends as one that lost its claim, and a scoring batch as `person gone`, which is no failure.
 
@@ -120,7 +122,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 3. **The interviewer's tool that saves it**, in `SectionName` and `SECTION_TOOLS` in `interview/tools.py`.
 4. **Its lines** in `scoring/profile_text.py`. A rating reads that text alone.
 5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `usage/estimates.py`.
-6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/sectionHeadings.ts`, and its part in `ProfilePanel.tsx`.
+6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/wording/sectionHeadings.ts`, and its part in `frontend/src/components/profile/ProfilePanel.tsx`.
 7. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
 
 A test or the type check fails while any of those is missing. Nothing notices these:
@@ -146,7 +148,7 @@ A stored profile is read through today's rules, and one value they refuse makes 
 | `fetcher/internal/sources/sources.go` | the source, and whether its feed lists every open job or only the newest (`Lists`) | it is never read |
 | `fetcher/internal/settings/settings.go` | its setting, and its place in the check that at least one source is named, with the message | it is never read, or a fetcher that reads it alone does not start |
 | `_LISTS_OTHERS_JOBS` in `duplicates.py`, if it lists other employers' jobs | that the employer's own posting goes first. It holds one name today: for a second, make it a set, and change both `_place` and `_place_of`, which must give one order | nothing notices |
-| `frontend/src/components/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
+| `frontend/src/components/job/SourceCredit.tsx`, if it asks to be credited | its name and link beside each job. It knows one source today | nothing notices |
 | `infra/app/variables.tf`, `every_list` in `infra/app/functions.tf`, and a `TF_VAR_` line in `.github/workflows/deploy-aws.yml` | its setting, for the scheduled fetcher | the deployed fetcher never reads it. Once it is in `every_list`, tests ask for the other places |
 | `ALL_LISTS` in `deploy-aws.yml` | that naming this source alone is enough to deploy | a test compares it, and the fetcher's own check, with `every_list` |
 | `infra/app/tests/app.tftest.hcl` | its setting, in the values and the map of `every_list_reaches_the_fetcher`, and in the text of `ALL_LISTS` that `jobicy_alone_is_enough_for_the_fetcher_to_read` expects | those two tests fail |
@@ -161,7 +163,7 @@ If a person can paste a link to it, there is more:
 | --- | --- | --- |
 | `Source` in `links/addresses.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
 | a migration in `backend/migrations/versions/` | its name in the check on `pasted_links`, which is made from `Source` | `tests/test_schema_catalog.py` fails. Once it is there, a test of the fetcher fails until the fetcher has that source |
-| `frontend/src/api/links.ts` and `LinksPanel.tsx` | its name, in two lists | the type check fails |
+| `frontend/src/api/links.ts` and `frontend/src/components/links/LinksPanel.tsx` | its name, in two lists | the type check fails |
 | `LinksPanel.tsx`, `links/routes.py`, [what the job board does](what-it-does.md) and the [front page](../README.md) | the sentences that name such sources | nothing notices |
 
 ## Adding a form of address
@@ -177,8 +179,8 @@ Title families, the titles that count as near one another, are in `searches/titl
 1. **Its name** in `Purpose` in `usage/purposes.py`, with a migration, since the table's check is made from it.
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
-4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `UsagePanel.tsx`. The type check asks for them.
-5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. What either file of the backend imports from a feature for this breaks the rules today, so it goes on that file's line of `STILL_TO_GO` in `tests/test_who_imports_whom.py`.
+4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`. The type check asks for them.
+5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. What either file of the backend imports from a feature for this breaks the rules today, so it goes on that file's line of `STILL_TO_GO` in `tests/test_who_imports_whom.py`.
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 
@@ -187,15 +189,15 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 The checks that drop postings by title are listed in `CHECKS` in `scoring/selection.py`. Measure a change to a word list, a language or the reading of a title with `tests/invented_titles.txt`: 231 made-up titles, each with what the rules of five made-up people should say. A new kind of drop is named in these places:
 
 1. `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one;
-2. `frontend/src/api/filters.ts`, and the sentences of `FilteredList.tsx`, which says why, and of `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
+2. `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. The type check asks for all three.
 
 ## Adding a limit the web app says too
 
 The web app says many of the service's limits before it sends anything, such as the longest title or the most skills, so it holds a copy of each. A test compares each copy with the API description.
 
 1. **The service publishes it** where it checks it. `text_up_to` and `list_up_to` in `text/length_limits.py` make the check of a short text or a list and put its number in the description; `Published` does it for a check of another kind. A number that belongs to a route, such as the most that it lists, goes in the route's `openapi_extra`. A smallest or a largest number is there already, from the field's own `ge` and `le`.
-2. **The web app's copy** goes in `frontend/src/api/serviceLimits.ts`, or in `frontend/src/components/profileLimits.ts` for the profile, and nowhere else.
-3. **Its place in the description** goes in `PLACES` in `frontend/src/components/numberLimits.test.ts`. The type check fails while one of the two files has a number with no place.
+2. **The web app's copy** goes in `frontend/src/api/serviceLimits.ts`, or in `profileLimits.ts` beside it for the profile, and nowhere else.
+3. **Its place in the description** goes in `PLACES` in `frontend/src/api/numberLimits.test.ts`. The type check fails while one of the two files has a number with no place.
 
 These lengths have names of their own, `x-longest-taken` and `x-most-taken`. A `maxLength` would be false: the service trims and composes a text, and drops a list's repeats, before it counts. `maxItems` is the most items that may be sent, which is more.
 
