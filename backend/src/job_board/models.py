@@ -51,6 +51,9 @@ from job_board.table_codes import (
     is_one_of,
 )
 
+# The largest number that a ``bigint`` holds, as every row's id and PostgreSQL's own offset are.
+LARGEST_BIGINT = 2**63 - 1
+
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
 # constraint over several columns is named after all of them.
