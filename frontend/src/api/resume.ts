@@ -38,7 +38,7 @@ const UPLOAD_LIMIT_MS = LONGEST_ARRIVAL_MS + 36_000
 
 type ReadingBusyBody = UploadOperation['responses'][503]['content']['application/json']
 
-// A 503 that says anything else is not the service's own.
+// An upload's 503 that says anything else is not the service's own.
 const READING_BUSY_DETAIL: ReadingBusyBody['detail'] = 'Resume reading is busy; try again in a minute'
 
 export function fetchResume(

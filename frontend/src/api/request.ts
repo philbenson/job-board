@@ -16,11 +16,11 @@
  *       })
  *     }
  *
- * The panel handles "aborted" by doing nothing. For a change that is "unknown"
- * it reads once how things stand before it says anything, since the change may
- * have been made, and says "not yet" where the service can be at work for longer
- * than that. Whatever else `failed` finds, `whyNot` words, and what asks again by
- * itself stops at what `isFinal` finds.
+ * The panel handles "aborted" by doing nothing. After a change that is "unknown" it
+ * reads once how things stand before it says anything, since the change may have been
+ * made. Where the service can still be at work on the change after that read, the panel
+ * says "not yet", and not "no". `whyNot` has the sentence for every other failure. A
+ * panel that asks again by itself stops at a failure that `isFinal` finds.
  */
 
 /** Clerk's session token, or null when nobody is signed in. */

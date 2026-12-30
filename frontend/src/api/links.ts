@@ -18,7 +18,6 @@ export type LinkToAddBody = LinksRoute['post']['requestBody']['content']['applic
 
 export type AddRefusedBody = LinksRoute['post']['responses'][422]['content']['application/json']
 
-// The answers to an add that carry a sentence for the person.
 const REFUSAL_STATUSES = new Set([409, 422, 429])
 
 type NoSuchLinkBody =
@@ -133,8 +132,9 @@ function isLink(body: unknown): body is Link {
   )
 }
 
-// A score and its reason come exactly with a job that is scored. Its fit may be
-// null, as in a rating made before one was asked for; any other job's is.
+// A score and its reason come exactly with a job that is scored. The fit of such a job
+// may be null, as in a rating made before one was asked for. Any other job has none of
+// the three.
 function isLinkedPosting(body: unknown): body is LinkedPosting {
   const fields = fieldsOf<LinkedPosting>(body)
   if (

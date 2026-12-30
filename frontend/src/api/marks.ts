@@ -75,8 +75,8 @@ export function readMarks(
 
 /**
  * The job may hold a mark already, made from another board's posting, and that mark is
- * then the answer. One refused as the job holds a mark of the other kind says which in
- * `other`.
+ * then the answer. A mark that is refused because the job holds one of the other kind
+ * says which in `other`.
  */
 export function markLead(
   getToken: GetToken,

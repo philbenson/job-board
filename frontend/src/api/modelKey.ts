@@ -22,28 +22,31 @@ export type RemovalRefusedBody =
 export type ModelKeyToSaveBody =
   ModelKeyRoute['put']['requestBody']['content']['application/json']
 
-// The answers to a save that hold a sentence for the person. A 409 says that their data
-// was deleted during the save.
+// A 409 says that the person's data was deleted during the save.
 const REFUSAL_STATUSES = new Set([409, 422, 429, 503])
 
-// A save waits on the provider's check, which the backend gives up on after 25 seconds.
+// A save waits on the provider's check, which the backend gives up on after 25 seconds,
+// so the page waits a little longer than that.
 const SAVE_LIMIT_MS = 30_000
 
-// Every reason the service keeps on a key that it no longer uses.
 const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
   rejected: true,
   'not-permitted': true,
   'no-credit': true,
 }
 
-// Every reason the service keeps for a stop of scoring on a key that it goes on using.
+// After each of these the service stops scoring on the key, and goes on using it
+// otherwise.
 const SCORING_STOPS: Record<NonNullable<SavedModelKeyBody['scoring_stopped']>, true> = {
   'spend-limit': true,
   'rate-limited': true,
   'billing-or-country': true,
 }
 
-/** Whether a run that ended in this failure can have had the service stop using the key. */
+/**
+ * Whether the service keeps this failure on a key. A run that ended in it may have had
+ * the service stop using the key.
+ */
 export function isKeyFailure(failure: string | null): boolean {
   return failure !== null && Object.hasOwn(KEY_FAILURES, failure)
 }

@@ -3,7 +3,9 @@ import { HIGHEST_FIT, HIGHEST_SCORE, LOWEST_SCORE } from './serviceLimits.ts'
 /**
  * What a client asks of one field of an answer before the page shows it. The clients
  * key their checks, and the values a field may have, by the generated types: one the
- * backend adds or renames then fails the type check until it is listed.
+ * backend adds or renames then fails the type check until it is listed. A sentence of
+ * the backend's that a client looks for is typed by them too, never as a plain
+ * `string`: another wording of it then fails the type check, where no test would tell.
  */
 export type Check = (value: unknown) => boolean
 

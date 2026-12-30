@@ -15,10 +15,6 @@ export type UpdateChange =
   | { do: 'correct'; id: number; says: UpdateToWrite }
   | { do: 'remove'; id: number }
 
-/**
- * What a change came to: the update as the service keeps it, or the id of the one that
- * has gone.
- */
 export type UpdateMade = { update: Update } | { removed: number }
 
 export type Stage = Update['stage']

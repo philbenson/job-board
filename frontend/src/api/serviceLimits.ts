@@ -1,8 +1,8 @@
-// The service's limits and scales that the page says or keeps to itself, so that a
-// person hears of one before anything is sent. The profile's are in profileLimits.ts.
-// Lengths are in characters. numberLimits.test.ts holds each to the service's API
-// description. No import here: that test reaches no code that needs the browser's
-// types.
+// The service's limits and scales that the page tells a person of, or holds them to,
+// before anything is sent. The profile's are in profileLimits.ts. Lengths are in
+// characters. numberLimits.test.ts holds each to the service's API description. Import
+// nothing here: that test is type-checked without the browser's types, and so is every
+// file it reaches.
 
 /** The longest company and place to look for among the leads. */
 export const MAX_SEARCH_LENGTH = 100

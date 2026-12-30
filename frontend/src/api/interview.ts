@@ -210,8 +210,9 @@ function isOneOf<T extends string>(choices: Record<T, unknown>, value: unknown):
 }
 
 /**
- * Whether the body has the interview's shape. A value this page does not know fails it,
- * and the body then reads as "page-too-old".
+ * Whether the body has the interview's shape. A value this page does not know fails it.
+ * A read of such a body comes to "page-too-old", and a start, an answer or a retry to
+ * "unknown".
  */
 function isInterview(body: unknown): body is InterviewBody {
   if (typeof body !== 'object' || body === null) {

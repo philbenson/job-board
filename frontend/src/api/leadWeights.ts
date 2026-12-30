@@ -6,7 +6,6 @@ import type { paths } from './schema.ts'
 type ReadOperation = paths['/lead-weights']['get']
 type SaveOperation = paths['/lead-weights']['put']
 
-/** The weights the person's leads are ranked by, and the defaults. */
 export type LeadWeightsBody = ReadOperation['responses'][200]['content']['application/json']
 
 /** A whole number from 0 to 100 for each part of a lead's rank. */
@@ -87,7 +86,6 @@ function refusedFrom(body: unknown): WeightsRefused | null {
     return null
   }
   const { says, at } = problem
-  // A rule about one part is placed at ["body", the part].
   const part: unknown = Array.isArray(at) && at[0] === 'body' ? at[1] : undefined
   return { refused: says, part: isPart(part) ? part : null }
 }

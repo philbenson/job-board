@@ -16,7 +16,10 @@ export type FilteredPostings =
 
 export type FilteredPosting = FilteredPostings['postings'][number]
 
-/** A check is already running: this person's, perhaps in another tab, or as many as run at once. */
+/**
+ * A check is already running for this person, perhaps in another tab, or as many run as
+ * the service runs at once.
+ */
 export type Busy = 'busy'
 
 type BusyBody =

@@ -125,7 +125,10 @@ export function fetchProfile(
   })
 }
 
-/** The section is null until it is first saved. */
+/**
+ * The section is null until it is first saved, but for the target titles, which are
+ * always a list.
+ */
 export async function fetchSection<Route extends SectionRoute>(
   getToken: GetToken,
   route: Route,

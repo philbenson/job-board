@@ -17,6 +17,7 @@ export type ThrownAway = Outcome<'thrown-away' | Refused>
 const NOT_RATED = 'This job is no longer among those rated for you.'
 
 export const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
+/** A whole number from 1. */
 export const isNumber = wholeFrom(1, Number.MAX_SAFE_INTEGER)
 
 export const listOf =
@@ -48,9 +49,9 @@ const DONE = {
 const THROWN_AWAY: keyof Brief['delete']['responses'] & keyof Resume['delete']['responses'] = 204
 
 /**
- * Asks a route of a job, whose path starts at the posting's number, how things stand or
- * for a change. What a model is asked to write comes back as it runs: the route does
- * not wait for the model.
+ * Asks how something written about a job stands, or for a change to it. `path` is what
+ * follows `/leads/`, from the posting's number on. The answer to asking for one to be
+ * written comes while the model is still at work: the route does not wait for it.
  */
 export function askHowItStands<Of extends WritingStanding>(
   getToken: GetToken,
