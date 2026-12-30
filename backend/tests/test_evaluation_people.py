@@ -122,7 +122,8 @@ def test_one_of_the_three_gives_each_section() -> None:
     missed = [section for section in Profile.model_fields if section not in given]
     assert not missed, (
         f"nobody in evaluation/people/ gives {', '.join(missed)}, so no interview is measured on "
-        "it: add an answer that does to one of them, and what is saved from it to their `expected`"
+        "it. Give one of them an answer that does, and put what should be saved from it in their "
+        "`expected`"
     )
 
 
