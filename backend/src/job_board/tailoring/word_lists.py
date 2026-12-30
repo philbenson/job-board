@@ -52,11 +52,23 @@ TITLE_WORDS = CREDENTIALS | frozenset(
     """)
 )
 
-# How a degree is written short. A line needs each as a name, by its capitals, and these are
-# here for what may be said beside one: "BSc, expected 2027".
+# How a degree is written short. A line needs each as a name, in any case, and these are here
+# for what may be said beside one: "BSc, expected 2027".
 DEGREES_WRITTEN_SHORT = frozenset(
-    separate("ba bs bsc bba bcom beng bfa ma ms msc mcom meng mfa mphil llb llm md jd edd dphil")
+    separate(
+        "ba bas bs bsc bba bcom beng bfa ma mas ms msc mcom meng mfa mphil llb llm md jd edd dphil"
+    )
 )
+# An "ms" that is no degree, as in "40 ms", "Ms. Rivera" and "MS Excel". One before "in" is a
+# degree in small letters too, "ms in physics", unless a number stands before it: "a few ms in
+# the browser" is read as one.
+MS_BUT_NO_DEGREE = (
+    r"(?<=\d[ -])ms\b|\b[Mm]s\b(?!\.? +(?i:in)\b)"
+    r"|\bMS(?=[ -](?i:access|azure|dynamics|excel|exchange|office|onenote|outlook|powerpoint"
+    r"|project(?! management)|publisher|sharepoint|sql|teams|visio|windows|word)\b)"
+)
+# "Masters in History" is a master's degree. "Two scrum masters" are people.
+A_DEGREE_LIKE_A_PLURAL = r"(?<!scrum )\b(master|bachelor)s\b"
 
 # Words that lower the title beside them, so that a line which leaves one out raises the person:
 # "assistant manager", "assistant to the president", "engineer intern", "PhD candidate".
