@@ -1,9 +1,8 @@
-"""The checkpoint saver's tables, which the migrations make in place of its own setup.
+"""The checkpoint saver's tables, which the migrations make in place of its own ``setup()``.
 
-The saver's ``setup()`` would create and alter its tables itself; the service
-never calls it, so the tables are the migrations'. These tests fail when a
-saver upgrade changes what its setup builds, before that version can run
-against a database whose tables no longer match its queries.
+The service never calls it, since it would create and alter the tables itself. These tests fail when
+a saver upgrade changes what it builds, before that version can run against a database whose tables
+no longer match its queries.
 """
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -17,7 +16,6 @@ from job_board.interview.saver import libpq_url
 
 SAVER_TABLES = ("checkpoint_blobs", "checkpoint_migrations", "checkpoint_writes", "checkpoints")
 
-# Each column with its type, nullability and default as the server renders them.
 COLUMNS = """
 SELECT t.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
        pg_get_expr(d.adbin, d.adrelid)
@@ -26,7 +24,6 @@ JOIN pg_class t ON t.oid = a.attrelid
 LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 WHERE t.relname = ANY(:tables) AND a.attnum > 0 AND NOT a.attisdropped
 """
-# Each index by the columns it covers, in order, and whether it is the primary key.
 INDEXES = """
 SELECT t.relname, i.indisprimary,
        array_agg(a.attname ORDER BY k.position)

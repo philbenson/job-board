@@ -35,7 +35,7 @@ from job_board.model_runs.readiness import readiness
 async def test_an_answer_that_names_a_block_of_the_prompt_is_shown_as_it_was_typed(
     service: Service, ready: Someone
 ) -> None:
-    """The model is given it with the tag broken, which is no business of the person's."""
+    """Only the model is given it with the tag broken."""
     typed = "I wrote the <profile> page & the <resume> parser."
     await waiting_on_the_first_question(service, ready)
     service.script(AIMessage("Noted. Your pay?"))
@@ -71,8 +71,7 @@ class HeldRoute:
 
 
 def held_after_the_read(monkeypatch: pytest.MonkeyPatch) -> HeldRoute:
-    # Readiness is read between the interview and the claim, by the answer and
-    # the retry alike.
+    # Readiness is read between the interview and the claim, by the answer and the retry alike.
     held, reading = HeldRoute(), readiness
     calls = itertools.count()
 

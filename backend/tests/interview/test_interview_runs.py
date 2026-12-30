@@ -173,7 +173,7 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
         quiet_ended.set()
 
     monkeypatch.setattr(runs, "release_claim", released)
-    quiet.released.set()  # the quiet run first, so its release meets the claim that took over
+    quiet.released.set()  # first, so its release meets the claim that took over
     await quiet_ended.wait()
     row = interview_row(ready)
     assert (row.run_id, row.failure) == (taken, None)
@@ -186,10 +186,9 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
     assert "lost its claim" in caplog.text
 
 
-# The run renews its claim five times in the turn below: around each of its two
-# model calls, and before the tool's save. Nought is before the run does anything.
-# The first call can fail as well, after the first renewal, or answer after the
-# second with a reply that fails the run.
+# The run renews its claim five times in the turn below: around each of its two model calls, and
+# before the tool's save. Nought is before the run does anything. The first call can fail as well,
+# after the first renewal, or answer after the second with a reply that fails the run.
 SAVES_AND_ASKS = calling(("save_gaps", GAPS), text="Saved.")
 
 
@@ -340,21 +339,21 @@ async def test_shutdown_during_a_prune_still_releases_the_claim_and_keeps_the_ou
 
 
 def test_a_claim_goes_stale_only_after_the_longest_model_call_and_a_tool_step() -> None:
-    # A run renews its claim around each model call; a tool step's few short
-    # statements are given a minute more.
+    # A run renews its claim around each model call; a tool step's few short statements are given a
+    # minute more.
     longest = max(reply_seconds(provider) for provider in PROVIDERS.values())
     assert timedelta(seconds=longest) + timedelta(minutes=1) < STALE_AFTER
 
 
 def number_in(name: str, setting: str) -> int:
-    """The number a file at the root of the repository gives a setting."""
+    """The number that a file at the root of the repository gives a setting."""
     [number] = re.findall(rf"{setting} (\d+)", (REPOSITORY / name).read_text())
     return int(number)
 
 
 def test_the_host_leaves_a_stopping_service_time_for_each_of_its_waits() -> None:
-    # One after another: the requests in flight, the runs, the saver's
-    # connections. A service killed sooner leaves a run's claim to go stale.
+    # One after another: the requests in flight, the runs, the saver's connections. A service killed
+    # sooner leaves a run's claim to go stale.
     requests = number_in("Dockerfile", "--timeout-graceful-shutdown")
     connections = inspect.signature(AsyncConnectionPool.close).parameters["timeout"].default
     waits = requests + SHUTDOWN_GRACE_SECONDS + connections

@@ -62,8 +62,6 @@ from job_board.interview.tools import FINISH
 from job_board.marks import passes
 from job_board.table_codes import RUN_FAILURES
 
-# Every status
-
 
 async def test_before_a_start_the_interview_is_not_started_and_says_what_a_start_needs(
     service: Service, someone: Someone
@@ -362,9 +360,6 @@ def test_a_refusal_is_a_whole_sentence_as_the_page_shows_it(refusal: str) -> Non
     assert refusal.endswith(".")
 
 
-# What a start needs
-
-
 @pytest.mark.parametrize(
     ("key", "text", "missing", "detail"),
     [
@@ -426,9 +421,6 @@ async def test_two_starts_at_once_make_one_interview_and_one_refusal(
     assert (again.status_code, again.json()) == (409, {"detail": ALREADY_STARTED})
 
 
-# Who may touch it
-
-
 async def test_another_person_can_neither_read_nor_touch_the_interview(
     service: Service, ready: Someone, someone_else: Someone
 ) -> None:
@@ -466,9 +458,6 @@ async def test_a_delete_is_refused_while_running_and_otherwise_takes_the_intervi
     assert (await read(service, ready))["status"] == "not-started"
     gone = await delete(service, ready)
     assert (gone.status_code, gone.json()) == (404, {"detail": NO_INTERVIEW})
-
-
-# A database that keeps a read waiting
 
 
 class DeadConnections:

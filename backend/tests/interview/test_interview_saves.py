@@ -211,7 +211,6 @@ async def test_a_save_of_a_section_no_longer_there_waiting_to_run_is_refused_and
 
 
 def property_names(schema: Any) -> set[str]:
-    """Every property name anywhere in a JSON schema."""
     if isinstance(schema, list):
         return {name for item in schema for name in property_names(item)}
     if not isinstance(schema, dict):

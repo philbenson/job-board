@@ -189,7 +189,7 @@ def test_reads_words_nested_past_any_real_description() -> None:
 def test_reads_a_style_of_any_length_in_no_time(style: str) -> None:
     started = time.monotonic()
     plain_text(f'<p style="{style}">Build.</p>')
-    assert time.monotonic() - started < 5  # it takes far less than a second, or minutes
+    assert time.monotonic() - started < 5  # far less than a second, or else minutes
 
 
 def test_leaves_out_unseen_characters_but_for_those_a_script_or_an_emoji_needs() -> None:

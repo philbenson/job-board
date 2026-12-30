@@ -168,7 +168,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
     await service.settled()
     assert (await read(service, ready))["entries"] == [
         said("interviewer", FIRST_QUESTION),
-        said("person", ANSWER),  # the answer saved before the failure, sent once
+        said("person", ANSWER),  # saved before the failure, sent once
         said("interviewer", NEXT_QUESTION),
     ]
 
@@ -316,8 +316,8 @@ async def test_an_answer_whose_run_could_record_nothing_is_not_asked_for_again(
     async def gone(*_: object) -> None:
         raise ConnectionError("the database went away")
 
-    # The answer is saved with the pause it ends, then neither the step nor the claim's
-    # release can be.
+    # The answer is saved with the pause it ends, then neither the step nor the claim's release can
+    # be.
     monkeypatch.setattr(graph, "profile_json", gone)
     monkeypatch.setattr(runs, "release_claim", gone)
     await answer(service, ready, ANSWER)
