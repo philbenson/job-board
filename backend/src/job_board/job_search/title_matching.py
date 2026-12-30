@@ -28,7 +28,7 @@ What this misses: a title that names the work in none of a family's words
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from job_board.searches.title_families import FAMILIES
+from job_board.job_search.title_families import FAMILIES
 from job_board.titles.levels import training_in
 from job_board.titles.reading import role_part, words
 from job_board.titles.role_names import roles_named

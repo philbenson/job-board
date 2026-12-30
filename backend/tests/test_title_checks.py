@@ -6,9 +6,9 @@ from typing import Any, get_args
 
 import pytest
 
+from job_board.job_search.search import search_for
 from job_board.profiles import Profile
 from job_board.scoring.selection import drops_among
-from job_board.searches.search import search_for
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, PostingHead, Seeker
 
