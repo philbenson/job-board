@@ -1,13 +1,12 @@
 """The bodies that replace one section of the profile each, and their rules.
 
-Requests are strict: a body with a key its section does not name is refused,
-and no value is converted to the type a field wants. Every field carries a
-description written for the person filling in a form and for a language model
-reading the model's schema as a tool's.
+Requests are strict: a body with a key its section does not name is refused, and no value is
+converted. Every field's description is written for the person filling in a form and for a
+language model reading the model's schema as a tool's.
 
-Every section but the target titles is read back through these same rules, but for the
-one on blank texts, so tightening another rule or a limit needs the stored documents
-migrated first. Stored titles are read as they are.
+Every section but the target titles is read back through these same rules, but for the one
+on blank texts. So tightening another rule or a limit needs the stored documents migrated
+first.
 
 Raising a limit or adding a choice has the same trouble the other way round: a version
 without the change cannot read a profile saved with it. So either it ships in two steps,
@@ -27,12 +26,13 @@ from job_board.text.short_text import (
     sent_limit,
 )
 
-# The validation context of a stored document, which tells the check of a text that nobody
-# is there to mend it: one it refused would make the whole profile unreadable.
+# The validation context of a stored document: a text that the check refused would make the
+# whole profile unreadable, with nobody there to mend it.
 STORED = object()
 
-MAX_TARGET_TITLES = 20  # enough to cover the variants of one search; more is a different search
-MAX_TITLE_LENGTH = 100  # longer than any real job title, short enough to show on one line
+# The limits on people's answers are judgements: each is past what a real answer needs.
+MAX_TARGET_TITLES = 20
+MAX_TITLE_LENGTH = 100
 MAX_SENT_TITLES = sent_limit(MAX_TARGET_TITLES)
 
 TARGET_TITLES = (
@@ -42,7 +42,7 @@ TARGET_TITLES = (
 
 
 def _text(noun: str, max_length: int) -> Published:
-    """The check of one kind of text, ``checked_text``'s, as it was sent or as it is stored."""
+    """The check of one kind of text, as it was sent or as it is stored."""
     sent = checked_text(noun, max_length)
     stored = checked_text(noun, max_length, stored=True)
 
@@ -70,12 +70,12 @@ class TargetTitles(BaseModel):
 class Section(BaseModel):
     """What every section's body keeps: no key it does not name, and no value converted."""
 
-    # Strict, so "100", 1.5 and true are refused where a whole number is
-    # wanted, and a string where a list is. JSON strings still match a Literal.
+    # Strict, so that "100", 1.5 and true are refused where a whole number is wanted. JSON
+    # strings still match a Literal.
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-MAX_NEARBY_TITLES = 20  # the target titles' cap: the same kind of list, one step out
+MAX_NEARBY_TITLES = 20
 
 NearbyTitle = Annotated[str, _text("a nearby title", MAX_TITLE_LENGTH)]
 
@@ -99,13 +99,13 @@ class TitleRange(Section):
     )
 
 
-MAX_OFFICES = 20  # more cities than anyone commutes between
-MAX_CITY_LENGTH = 100  # longer than any city's name
-MAX_RELOCATE_FOR = 20  # a short list of exceptions, not a search
-MAX_COMPANY_LENGTH = 100  # longer than any company's name
-DAYS_ON_SITE = 5  # a full working week in the office
+MAX_OFFICES = 20
+MAX_CITY_LENGTH = 100
+MAX_RELOCATE_FOR = 20
+MAX_COMPANY_LENGTH = 100
+DAYS_ON_SITE = 5
 
-# The two-letter postal codes of the fifty states and the District of Columbia.
+# The fifty states and the District of Columbia.
 US_STATES = frozenset(
     {
         *("AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID"),
@@ -120,7 +120,6 @@ CompanyName = Annotated[str, _text("a company", MAX_COMPANY_LENGTH)]
 
 
 def _checked_state(code: str) -> str:
-    """The code in upper case, or the rule it breaks."""
     # Only ASCII: some other letters upper-case to ASCII ones, dotless i to I.
     upper = code.upper()
     if not code.isascii() or upper not in US_STATES:
@@ -130,8 +129,8 @@ def _checked_state(code: str) -> str:
     return upper
 
 
-# The codes are published in the schema, so a form or a model can offer them;
-# the check stays a function, so its refusal is the sentence above, not a list.
+# The codes are published in the schema, so that a form or a model can offer them; the check
+# stays a function, so that its refusal is the sentence above and not a list.
 State = Annotated[
     str, AfterValidator(_checked_state), Field(json_schema_extra={"enum": sorted(US_STATES)})
 ]
@@ -195,8 +194,8 @@ class Places(Section):
     @field_validator("relocate_for")
     @classmethod
     def _none_when_moving_anyway(cls, companies: list[str], info: ValidationInfo) -> list[str]:
-        # will_relocate is checked first, being declared first; when it was
-        # refused it is missing here, and that refusal is the one answered.
+        # will_relocate is checked first, being declared first; when it was refused it is
+        # missing here, and that refusal is the one answered.
         if companies and info.data.get("will_relocate") is True:
             raise PydanticCustomError(
                 "relocate_for_while_relocating",
@@ -225,17 +224,17 @@ class Pay(Section):
     @field_validator("ask_usd")
     @classmethod
     def _not_below_the_floor(cls, ask: int, info: ValidationInfo) -> int:
-        # The floor is checked first, being declared first; when it was
-        # refused it is missing here, and that refusal is the one answered.
+        # The floor is checked first, being declared first; when it was refused it is missing
+        # here, and that refusal is the one answered.
         floor = info.data.get("floor_usd")
         if floor is not None and ask < floor:
             raise PydanticCustomError("ask_below_floor", "The ask cannot be below the floor")
         return ask
 
 
-MAX_SKILLS = 100  # a long career's worth, each named once
-MAX_SKILL_LENGTH = 60  # a skill is a name, not a sentence
-MAX_YEARS = 60  # a whole working life
+MAX_SKILLS = 100
+MAX_SKILL_LENGTH = 60
+MAX_YEARS = 60
 
 SkillName = Annotated[str, _text("a skill", MAX_SKILL_LENGTH)]
 
@@ -266,8 +265,8 @@ class Skills(Section):
     ]
 
 
-MAX_GAPS = 20  # a short list, each weighed when a posting is scored
-MAX_GAP_LENGTH = 200  # a sentence, enough to say what is missing and why it is fine
+MAX_GAPS = 20
+MAX_GAP_LENGTH = 200
 
 GapText = Annotated[str, _text("a gap", MAX_GAP_LENGTH)]
 TradeOff = Annotated[str, _text("a trade-off", MAX_GAP_LENGTH)]
@@ -300,8 +299,8 @@ class Gaps(Section):
     ]
 
 
-MAX_INDUSTRIES = 30  # more than this is a list of the few industries left
-MAX_INDUSTRY_LENGTH = 100  # longer than any industry's name
+MAX_INDUSTRIES = 30
+MAX_INDUSTRY_LENGTH = 100
 
 CompanySize = Literal[
     "1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"
@@ -338,8 +337,8 @@ class DealBreakers(Section):
     )
 
 
-MAX_WATCHED = 30  # companies worth checking by hand; past this it stops being a watch list
-MAX_APPLIED = 50  # a long search's applications, enough to keep from applying twice
+MAX_WATCHED = 30
+MAX_APPLIED = 50
 
 JobTitle = Annotated[str, _text("a job title", MAX_TITLE_LENGTH)]
 
@@ -386,8 +385,8 @@ class Companies(Section):
     ]
 
 
-MAX_RULES = 20  # a short list each posting is checked against
-MAX_RULE_LENGTH = 300  # a few sentences, enough to state one rule plainly
+MAX_RULES = 20
+MAX_RULE_LENGTH = 300
 
 Rule = Annotated[str, _text("a rule", MAX_RULE_LENGTH)]
 
