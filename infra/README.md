@@ -209,19 +209,19 @@ These go on the **Variables** tab:
 | `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
 | `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. Dispatch stays in UTC and starts every fifteen minutes. |
 
-In a public repository, anyone can read these in the workflow's log. The account's number is part of the first and the third; AWS does not count it as a secret.
+In a public repository, anyone can read these in the workflow's log, together with each deployment's plan, except the fetcher's settings in it. The account's number is part of the first and the third; AWS does not count it as a secret.
 
 The lists of boards go on the **Secrets** tab. They open nothing, but as variables they would show in that log which companies you follow:
 
 | Secret | Value |
 |---|---|
-| `GREENHOUSE_BOARDS` | The boards to read on Greenhouse |
-| `LEVER_BOARDS` | The boards to read on Lever, each with the capitals its address has |
-| `ASHBY_BOARDS` | The boards to read on Ashby |
+| `GREENHOUSE_BOARDS` | The boards to read on Greenhouse, each by [the last part of its address](../fetcher/README.md#settings) |
+| `LEVER_BOARDS` | The boards to read on Lever, each by [the last part of its address](../fetcher/README.md#settings), with the capitals it has there |
+| `ASHBY_BOARDS` | The boards to read on Ashby, each by [the last part of its address](../fetcher/README.md#settings) |
 
 Separate the boards of a list by commas with no spaces. Each is in letters, digits, `.`, `_` and `-`, and begins with a letter or a digit. Name each board once: on Greenhouse and Ashby, `Acme` and `acme` are the same one, and the fetcher does not start with both. Set at least one of these lists or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three.
 
-GitHub never shows a secret again, so keep a copy of each list: adding one board means setting the whole list anew. And the names are hidden from the log alone. They can still be read in the fetcher's settings on AWS and in Terraform's state.
+GitHub never shows a secret again, so keep a copy of each list: adding one board means setting the whole list anew. And the names are hidden from the workflow's log alone. They can still be read in the fetcher's settings on AWS, in Terraform's state, and in the fetcher's own log on AWS, which names each board in every run. The people you invite see these companies' jobs.
 
 ### 6. Deploy
 
