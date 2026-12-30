@@ -1,11 +1,12 @@
-// Command fetcher-lambda is the fetcher as a scheduled AWS Lambda function.
+// Command fetcher-lambda is the fetcher as a scheduled AWS Lambda function. Each
+// invocation is one run of what cmd/fetcher runs, with these differences:
 //
-// Each invocation is one run of what cmd/fetcher runs, with these differences:
-// DATABASE_URL_PARAMETER names the encrypted Systems Manager parameter that
-// holds the database's address; the connection must be encrypted, and the server
-// ends it when the function falls silent; the run ends shortly before Lambda
-// would stop it; and a run that cmd/fetcher would not exit 0 from is a failed
-// invocation.
+//   - DATABASE_URL_PARAMETER names the encrypted Systems Manager parameter that
+//     holds the database's address;
+//   - the connection must be encrypted, and the server ends it when the function
+//     falls silent;
+//   - the run ends shortly before Lambda would stop it;
+//   - a run that cmd/fetcher would not exit 0 from is a failed invocation.
 package main
 
 import (
@@ -22,11 +23,11 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/sources"
 )
 
-// A run ends this long before Lambda stops the function: time to roll back
-// the board in hand, record it as interrupted, close the postings that have
-// expired and close the connection. The record and the closing each wait up to
-// five seconds for a database that does not answer, and the rest is left for
-// the run to end with its own error.
+// A run ends this long before Lambda stops the function: time to roll back the
+// board in hand, record it as interrupted, close the postings that have expired
+// and close the connection. The record and the closing each wait up to five
+// seconds for a database that does not answer, and the rest is left for the run
+// to end with its own error.
 const timeToStop = 15 * time.Second
 
 func main() {
@@ -39,8 +40,8 @@ func main() {
 	lambda.Start(f.handle)
 }
 
-// function is one execution environment, which Lambda may keep for many runs,
-// one at a time. Its surroundings are passed in for the tests.
+// function is one execution environment, which Lambda may keep for many runs, one
+// at a time. Its surroundings are passed in for the tests.
 type function struct {
 	getenv        func(string) string
 	readParameter func(ctx context.Context, name string) (string, error)
@@ -50,8 +51,8 @@ type function struct {
 	address string // the parameter's value once read: kept here alone, never logged or written
 }
 
-// handle runs the fetcher once. Each run opens its own database connection and
-// closes it: one kept between runs would sit frozen with the environment.
+// handle runs the fetcher once. Each run opens and closes its own database
+// connection, since one kept between runs would sit frozen with the environment.
 //
 // Invariant: no error it returns carries the database's address, since Lambda
 // writes the error to the log.

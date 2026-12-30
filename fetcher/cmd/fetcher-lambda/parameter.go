@@ -12,8 +12,8 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// Long enough for the library's own retries; a store that does not answer
-// should fail the run, not use up its time.
+// Long enough for the library's own retries. A store that does not answer should
+// fail the run, not use up its time.
 const readTimeout = 20 * time.Second
 
 // fromParameterStore reads one Systems Manager parameter, decrypted.
